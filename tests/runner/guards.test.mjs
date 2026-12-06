@@ -1,0 +1,569 @@
+// Runner safety rules with fake binaries: the abort on approved-test changes, review and
+// hand-off limits, TEST-DISPUTE, plan-usage waits and limit retries, the runner lock,
+// public-check before every push and before gh, phase postconditions, smoke and facts.
+
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, test } from "node:test";
+import { leaksTerm, TERMS } from "../public-check/helpers.mjs";
+import {
+  approvals,
+  branchWith,
+  deadPid,
+  ghMerge,
+  git,
+  jsonResult,
+  makeRunnerRepo,
+} from "./helpers.mjs";
+import {
+  phaseEntry,
+  pnpmDefault,
+  ROLES,
+  runTask,
+  state,
+  T0,
+  verdictStream,
+  writeState,
+} from "./helpers.mjs";
+
+const MONEY = { id: "T001", slug: "money-helper", type: "feature", risk: "money" };
+const NORMAL = {
+  id: "T002",
+  slug: "config-helper",
+  type: "feature",
+  risk: "normal",
+  module: "config",
+};
+const CHORE = { id: "T003", slug: "tidy-helper", type: "chore", risk: "normal" };
+const claude = (r) => r.calls.filter((c) => c.bin === "claude");
+const fresh = (phase, extra = {}) => ({ phase, gates: {}, restarts: {}, ...extra });
+const gate = (commit) => ({ approved_at: "2026-12-06T00:00:00.000Z", commit });
+const usage = (dir, pct, resetIn) => {
+  mkdirSync(join(dir, ".claude/state"), { recursive: true });
+  const u = {
+    five_hour: { used_percentage: pct, resets_at: T0 / 1000 + resetIn },
+    seven_day: null,
+    ts: "x",
+  };
+  writeFileSync(join(dir, ".claude/state/usage.json"), JSON.stringify(u));
+};
+
+describe("implement and review rules", () => {
+  test("an approved test file changed by implement aborts the task, never reverts", async () => {
+    const { dir } = makeRunnerRepo([MONEY]);
+    const head = branchWith(dir, "task/T001-money-helper", {
+      "src/core/helper.test.ts": "// approved\n",
+    });
+    writeState(dir, {
+      T001: fresh("implement", { gates: { tests: gate(head), plan: gate(head) } }),
+    });
+    const edit = {
+      match: "-n T001-implement",
+      stdout: jsonResult(),
+      actions: [{ write: ["src/core/helper.test.ts", "// weakened\n"] }, { commit: "T001: tweak" }],
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [edit] } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /ABORT: approved test files changed.*src\/core\/helper\.test\.ts/);
+    assert.match(state(dir).T001.blocked, /helper\.test\.ts/);
+    assert.equal(git(dir, ["show", "HEAD:src/core/helper.test.ts"]), "// weakened\n");
+    const again = await runTask(dir, ["next"]);
+    assert.equal(again.code, 1);
+    assert.match(again.err, /blocked/);
+    assert.equal(claude(again).length, 0);
+    assert.equal((await runTask(dir, ["unblock", "T001"])).code, 0);
+    assert.equal(state(dir).T001.blocked, undefined);
+  });
+
+  test("review BLOCK goes back to implement at most review_loops_max times, then stops", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 1;\n",
+    });
+    writeState(dir, { T002: fresh("review", { gates: { spec: gate(head), plan: gate(head) } }) });
+    const block = {
+      match: "-n T002-review",
+      repeat: true,
+      stream: verdictStream(
+        "VERDICT: BLOCK\n[blocking] src/config/helper.ts:1: synthetic issue. Why. Fix.",
+      ),
+    };
+    const impl = { ...phaseEntry(NORMAL, "implement"), repeat: true };
+    const r = await runTask(dir, ["next"], { script: { claude: [block, impl] } });
+    const max = ROLES.runner.review_loops_max;
+    assert.equal(r.code, 1);
+    assert.deepEqual(
+      claude(r).map((c) => c.env.FINANCE_PHASE),
+      [...Array(max).fill(["review", "implement"]).flat(), "review"],
+    );
+    const st = state(dir).T002;
+    assert.equal(st.review_loops, max + 1);
+    assert.match(st.blocked, /review blocked/);
+    const review = git(dir, ["show", "HEAD:docs/reviews/T002.md"]);
+    assert.match(review, new RegExp(`## review, round ${max + 1}`));
+    assert.match(review, /\[blocking\] src\/config\/helper\.ts:1/);
+    assert.equal(git(dir, ["status", "--porcelain"]), "");
+  });
+
+  test("HANDOFF-COMPLETE without postconditions restarts the phase, at most handoff_restarts_max", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const handoff = {
+      match: "-n T003-plan",
+      repeat: true,
+      stdout: jsonResult("partial\nHANDOFF-COMPLETE s1"),
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [handoff] } });
+    const max = ROLES.runner.handoff_restarts_max;
+    assert.equal(r.code, 1);
+    assert.equal(claude(r).length, max + 1);
+    assert.match(r.err, /plan failed: docs\/tasks\/T003-plan\.md is missing/);
+    assert.equal(state(dir).T003.restarts.plan, max);
+  });
+
+  test("a restart that completes the phase moves on; no marker means no restart", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const handoff = { match: "-n T003-plan", stdout: jsonResult("partial\nHANDOFF-COMPLETE s1") };
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [handoff, phaseEntry(CHORE, "plan")] },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(claude(r).length, 2);
+    assert.equal(state(dir).T003.phase, "[plan]");
+    const { dir: d2 } = makeRunnerRepo([CHORE]);
+    const quiet = { match: "-n T003-plan", stdout: jsonResult("gave up") };
+    const q = await runTask(d2, ["next"], { script: { claude: [quiet] } });
+    assert.equal(q.code, 1);
+    assert.equal(claude(q).length, 1);
+  });
+
+  test("TEST-DISPUTE reopens the tests gate; approving it resumes implement", async () => {
+    const { dir } = makeRunnerRepo([MONEY]);
+    const head = branchWith(dir, "task/T001-money-helper", {
+      "src/core/helper.test.ts": "// approved\n",
+    });
+    writeState(dir, {
+      T001: fresh("implement", {
+        gates: { spec: gate(head), tests: gate(head), plan: gate(head) },
+      }),
+    });
+    const dispute = {
+      match: "-n T001-implement",
+      stdout: jsonResult(
+        "TEST-DISPUTE: src/core/helper.test.ts > adds: contradicts the SPEC\nHANDOFF-COMPLETE s",
+      ),
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [dispute] } });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /TEST-DISPUTE; the tests gate is open again/);
+    const st = state(dir).T001;
+    assert.equal(st.phase, "[tests]");
+    assert.equal(st.gates.tests, undefined);
+    assert.ok(st.gates.plan);
+    assert.equal((await runTask(dir, ["approve", "T001", "tests"])).code, 0);
+    assert.equal(state(dir).T001.phase, "implement");
+  });
+
+  test("TEST-DISPUTE in the task file's Progress section also counts", async () => {
+    const { dir } = makeRunnerRepo([MONEY]);
+    const head = branchWith(dir, "task/T001-money-helper", {
+      "src/core/helper.ts": "export const x = 1;\n",
+    });
+    writeState(dir, { T001: fresh("implement", { gates: { tests: gate(head) } }) });
+    const file = "docs/tasks/T001-money-helper.md";
+    const text = readFileSync(join(dir, file), "utf8").replace(
+      "Not started.",
+      "TEST-DISPUTE: src/core/a.test.ts > b: synthetic",
+    );
+    const dispute = {
+      match: "-n T001-implement",
+      stdout: jsonResult("done"),
+      actions: [{ write: [file, text] }, { commit: "T001: hand-off implement" }],
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [dispute] } });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(state(dir).T001.phase, "[tests]");
+  });
+});
+
+describe("phase postconditions", () => {
+  test("tests: files outside the test-writer's paths, or new tests that pass, fail the phase", async () => {
+    const { dir } = makeRunnerRepo([MONEY]);
+    const head = branchWith(dir, "task/T001-money-helper", {
+      "src/core/SPEC.md": "## Acceptance criteria\n",
+    });
+    writeState(dir, { T001: fresh("tests", { gates: { spec: gate(head) } }) });
+    const outside = {
+      match: "-n T001-tests",
+      stdout: jsonResult("done"),
+      actions: [
+        { write: ["src/core/helper.test.ts", "//\n"] },
+        { write: ["src/core/helper.ts", "//\n"] },
+        { commit: "T001: tests" },
+      ],
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [outside], pnpm: pnpmDefault() } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /outside the test-writer's paths changed: src\/core\/helper\.ts/);
+
+    const { dir: d2 } = makeRunnerRepo([MONEY]);
+    const h2 = branchWith(d2, "task/T001-money-helper", {
+      "src/core/SPEC.md": "## Acceptance criteria\n",
+    });
+    writeState(d2, { T001: fresh("tests", { gates: { spec: gate(h2) } }) });
+    const passing = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("done") };
+    const p = await runTask(d2, ["next"], { script: { claude: [passing], pnpm: [] } });
+    assert.equal(p.code, 1);
+    assert.match(p.err, /the new tests pass/);
+    const ran = p.calls.filter((c) => c.bin === "pnpm").map((c) => c.argv.join(" "));
+    assert.deepEqual(ran, [
+      "-s typecheck",
+      "-s fixtures:check",
+      "-s exec vitest run src/core/helper.test.ts",
+    ]);
+  });
+
+  test("plan: more than plan_steps_max steps fails", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const steps = Array.from(
+      { length: ROLES.runner.plan_steps_max + 1 },
+      (_, i) => `${i + 1}. step`,
+    ).join("\n");
+    const long = {
+      match: "-n T003-plan",
+      stdout: jsonResult("done"),
+      actions: [
+        { write: ["docs/tasks/T003-plan.md", `## Steps\n${steps}\n`] },
+        { commit: "T003: plan" },
+      ],
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [long] } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /has 8 steps/);
+  });
+
+  test("a dirty tree after a headless phase fails it; a dirty tree before refuses to start", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const dirty = {
+      match: "-n T003-plan",
+      stdout: jsonResult("done"),
+      actions: [{ write: ["docs/tasks/T003-plan.md", "## Steps\n1. a\n"] }],
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [dirty] } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /not clean afterwards: docs\/tasks\/T003-plan\.md/);
+    const again = await runTask(dir, ["next"]);
+    assert.equal(again.code, 1);
+    assert.match(again.err, /working tree is not clean; commit or stash first/);
+    assert.equal(claude(again).length, 0);
+  });
+
+  test("allow_deps: the runner installs and commits a changed lockfile, then pnpm check", async () => {
+    const t = { ...CHORE, allowDeps: true };
+    const { dir } = makeRunnerRepo([t]);
+    const head = branchWith(dir, "task/T003-tidy-helper", {
+      "docs/tasks/T003-plan.md": "## Steps\n1. a\n",
+    });
+    writeState(dir, { T003: fresh("implement", { gates: { plan: gate(head) } }) });
+    const pnpm = [
+      { match: "^install$", actions: [{ write: ["pnpm-lock.yaml", "lockfileVersion: '9.0'\n"] }] },
+    ];
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [phaseEntry(t, "implement")], pnpm },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(git(dir, ["log", "-1", "--format=%s"]).trim(), "T003: update pnpm-lock.yaml");
+    assert.deepEqual(
+      r.calls.filter((c) => c.bin === "pnpm").map((c) => c.argv.join(" ")),
+      ["install", "check"],
+    );
+    assert.equal(state(dir).T003.phase, "review");
+  });
+});
+
+describe("plan usage and limits", () => {
+  test("waits for the reset (plus margin) before a session; --no-wait exits 3", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    usage(dir, ROLES.runner.usage.five_hour_max_pct, 100);
+    const nw = await runTask(dir, ["next", "--no-wait"], {
+      script: { claude: [phaseEntry(CHORE, "plan")] },
+    });
+    assert.equal(nw.code, 3);
+    assert.match(nw.err, /five_hour is at 85%; not waiting/);
+    assert.equal(claude(nw).length, 0);
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [phaseEntry(CHORE, "plan")] },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.sleeps, [(100 + ROLES.runner.usage.reset_margin_s) * 1000]);
+    assert.equal(claude(r).length, 1);
+  });
+
+  test("a limit error with a reset time: wait and retry the phase once", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const limit = {
+      match: "-n T003-plan",
+      exit: 1,
+      stdout: {
+        type: "result",
+        subtype: "success",
+        is_error: true,
+        result: `You've hit your session limit · resets_at ${T0 / 1000 + 300}`,
+      },
+    };
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [limit, phaseEntry(CHORE, "plan")] },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(claude(r).length, 2);
+    assert.deepEqual(r.sleeps, [(300 + ROLES.runner.usage.reset_margin_s) * 1000]);
+    assert.equal(state(dir).T003.usage_retries, 1);
+
+    const { dir: d2 } = makeRunnerRepo([CHORE]);
+    const twice = await runTask(d2, ["next"], { script: { claude: [limit, limit] } });
+    assert.equal(twice.code, 1);
+    assert.equal(claude(twice).length, 2);
+    const { dir: d3 } = makeRunnerRepo([CHORE]);
+    const nw = await runTask(d3, ["next", "--no-wait"], { script: { claude: [limit] } });
+    assert.equal(nw.code, 3);
+  });
+});
+
+describe("runner lock", () => {
+  const lockFile = (dir, pid) => {
+    mkdirSync(join(dir, ".claude/state"), { recursive: true });
+    writeFileSync(join(dir, ".claude/state/runner.lock"), JSON.stringify({ pid, start: "x" }));
+  };
+
+  test("a live holder blocks the runner", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    lockFile(dir, 1);
+    const r = await runTask(dir, ["next"], { script: { claude: [phaseEntry(CHORE, "plan")] } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /another runner holds/);
+    assert.equal(claude(r).length, 0);
+    assert.ok(existsSync(join(dir, ".claude/state/runner.lock")));
+  });
+
+  test("a stale lock is taken over with a warning and released afterwards", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    lockFile(dir, deadPid());
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [phaseEntry(CHORE, "plan")] },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.err, /taking over a stale runner lock/);
+    assert.ok(!existsSync(join(dir, ".claude/state/runner.lock")));
+  });
+});
+
+describe("nothing private reaches GitHub", () => {
+  test("public-check runs before the push: a synthetic term in a commit blocks it", async () => {
+    const { dir, origin } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(
+      dir,
+      "task/T002-config-helper",
+      { "src/config/helper.ts": "export const y = 1;\n" },
+      `T002: about ${TERMS[0]}`,
+    );
+    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    const r = await runTask(dir, ["next"], { script: { gh: ghMerge() }, answers: ["y", "y"] });
+    assert.equal(r.code, 1);
+    assert.match(
+      r.err,
+      /public-check failed on main\.\.task\/T002-config-helper; nothing was pushed/,
+    );
+    assert.equal(git(origin, ["branch", "--list", "task/*"]).trim(), "");
+    assert.equal(r.calls.length, 0);
+    assert.equal(r.asked.length, 0);
+    assert.ok(!leaksTerm(`${r.out}\n${r.err}`));
+  });
+
+  test("PR text is scanned before gh: a synthetic term in the goal means gh is never called", async () => {
+    const t = { ...NORMAL, goal: `Synthetic goal mentioning ${TERMS[1]} by mistake.` };
+    const { dir, origin } = makeRunnerRepo([t]);
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 1;\n",
+    });
+    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    const r = await runTask(dir, ["next"], { script: { gh: ghMerge() }, answers: ["y", "y"] });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /PR title or body failed public-check; nothing was pushed/);
+    assert.equal(r.calls.filter((c) => c.bin === "gh").length, 0);
+    assert.equal(git(origin, ["branch", "--list", "task/T002-config-helper"]).trim(), "");
+    assert.ok(!leaksTerm(`${r.out}\n${r.err}`));
+    assert.deepEqual(
+      approvals(dir).map((l) => l.split(" ")[3]),
+      ["approved"],
+    );
+  });
+
+  test("the merge waits for checks; failing checks stop before the merge", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 1;\n",
+    });
+    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    const gh = [
+      { match: "^pr view", stdout: "7\n" },
+      { match: "^pr edit" },
+      { match: "^pr checks", exit: 1 },
+    ];
+    const r = await runTask(dir, ["next"], { script: { gh }, answers: ["y", "y"] });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /PR checks failed; not merging/);
+    const ran = r.calls.map((c) => c.argv.slice(0, 2).join(" "));
+    assert.deepEqual(ran, ["pr view", "pr edit", "pr checks"]);
+    assert.equal(state(dir).T002.phase, "[merge]");
+  });
+
+  test("new: a synthetic term in the title stops before claude", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const r = await runTask(dir, ["new", `Track ${TERMS[0]} imports`]);
+    assert.equal(r.code, 1);
+    assert.equal(r.calls.length, 0);
+    assert.ok(!leaksTerm(`${r.out}\n${r.err}`));
+    const ok = await runTask(dir, ["new", "Synthetic", "import", "summary"], {
+      script: { claude: [{ match: "new-task" }] },
+    });
+    assert.equal(ok.code, 0, ok.err);
+    assert.deepEqual(ok.calls[0].argv, [
+      "--rc",
+      "-n",
+      "new-task",
+      "/new-task Synthetic import summary",
+    ]);
+  });
+});
+
+describe("smoke, role and facts", () => {
+  const smokeScript = (wrong) =>
+    Object.entries(ROLES.roles).map(([role, cfg]) => ({
+      match: `--agent ${cfg.agent} `,
+      stdout: jsonResult(`SMOKE-OK ${role} ${role === wrong ? "haiku" : cfg.model} ${cfg.effort}`),
+    }));
+
+  test("smoke: one /smoke per role with --max-turns from roles.json; mismatch exits 1", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    usage(dir, 100, 1000);
+    const r = await runTask(dir, ["smoke", "--no-wait"], { script: { claude: smokeScript(null) } });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.sleeps, []);
+    const roles = Object.keys(ROLES.roles);
+    assert.deepEqual(
+      r.calls.map((c) => c.env.FINANCE_ROLE),
+      roles,
+    );
+    for (const c of r.calls) {
+      const a = c.argv.join(" ");
+      assert.match(
+        a,
+        new RegExp(`-p --output-format json --max-turns ${ROLES.runner.smoke_max_turns} /smoke$`),
+      );
+      assert.match(
+        a,
+        new RegExp(`--append-system-prompt-file \\.claude/roles/${c.env.FINANCE_ROLE}\\.md`),
+      );
+    }
+    assert.equal(r.out.split("\n").filter((l) => l.startsWith("OK ")).length, roles.length);
+    const bad = await runTask(dir, ["smoke", "--no-wait"], {
+      script: { claude: smokeScript("mechanic") },
+    });
+    assert.equal(bad.code, 1);
+    assert.match(
+      bad.out,
+      /MISMATCH {2}expected "SMOKE-OK mechanic sonnet low", got "SMOKE-OK mechanic haiku low"/,
+    );
+  });
+
+  test("role: an interactive session with the role's agent and prompt file", async () => {
+    const { dir } = makeRunnerRepo([CHORE]);
+    const r = await runTask(dir, ["role", "planner"], {
+      script: { claude: [{ match: "planner" }] },
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.calls[0].argv, [
+      "--agent",
+      "planner",
+      "--append-system-prompt-file",
+      ".claude/roles/planner.md",
+      "--rc",
+      "-n",
+      "planner",
+    ]);
+    assert.equal(r.calls[0].env.FINANCE_ROLE, "planner");
+  });
+
+  test("facts: none due stops; due facts run /reverify-facts and offer the merge flow", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    const none = await runTask(dir, ["facts"], { env });
+    assert.equal(none.code, 0, none.err);
+    assert.match(none.out, /none due/);
+    assert.equal(none.calls.length, 0);
+
+    const fact = { id: "synthetic.rate", value: "unknown", next_check: "2026-01-01" };
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Synthetic due fact"]);
+    const work = {
+      match: "reverify-facts",
+      stdout: jsonResult("Follow-up tasks: none"),
+      actions: [
+        {
+          write: [
+            "data/facts.json",
+            JSON.stringify({ facts: [{ ...fact, next_check: "2027-01-01" }] }),
+          ],
+        },
+        { write: ["docs/facts-log.md", "# Facts log\n\n- synthetic.rate confirmed\n"] },
+      ],
+    };
+    const r = await runTask(dir, ["facts"], {
+      env,
+      script: { claude: [work], gh: ghMerge() },
+      answers: ["y", "y"],
+    });
+    assert.equal(r.code, 0, r.err);
+    const c = r.calls.find((x) => x.bin === "claude");
+    assert.deepEqual(c.argv, [
+      "-n",
+      "facts-2026-12-06",
+      "-p",
+      "--output-format",
+      "json",
+      "--max-turns",
+      String(ROLES.runner.facts_max_turns),
+      "--permission-mode",
+      ROLES.runner.facts_permission_mode,
+      "/reverify-facts --due",
+    ]);
+    assert.equal(c.env.FINANCE_PHASE, "facts");
+    assert.equal(
+      git(dir, ["log", "-1", "--format=%s", "facts/2026-12-06"]).trim(),
+      "Update due facts",
+    );
+    assert.deepEqual(
+      r.calls.filter((x) => x.bin === "gh").map((x) => x.argv[1]),
+      ["view", "create", "checks", "merge"],
+    );
+  });
+
+  test("facts: changes outside data/ and the facts log are never staged", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    writeFileSync(
+      join(dir, "data/facts.json"),
+      JSON.stringify({ facts: [{ id: "s", next_check: "2026-01-01" }] }),
+    );
+    git(dir, ["commit", "-qam", "Synthetic due fact"]);
+    const work = {
+      match: "reverify-facts",
+      stdout: jsonResult("done"),
+      actions: [{ write: ["src/core/x.ts", "//\n"] }],
+    };
+    const r = await runTask(dir, ["facts"], { env, script: { claude: [work] } });
+    assert.equal(r.code, 1);
+    assert.match(r.err, /changed other files; nothing staged: src\/core\/x\.ts/);
+    assert.equal(git(dir, ["diff", "--cached", "--name-only"]), "");
+  });
+});

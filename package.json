@@ -25,7 +25,12 @@
     "facts:due": "node scripts/facts-due.mjs",
     "check:fast": "tsc --noEmit && vitest run --changed",
     "check": "pnpm -s typecheck && pnpm -s lint && pnpm -s format:check && pnpm -s test && pnpm -s test:tools && pnpm -s test:golden && pnpm -s fixtures:check && pnpm -s secrets:scan && pnpm -s public:check",
-    "task": "node scripts/task.mjs"
+    "task": "node scripts/task.mjs",
+    "claude:spec-writer": "node scripts/task.mjs role spec-writer",
+    "claude:test-writer": "node scripts/task.mjs role test-writer",
+    "claude:planner": "node scripts/task.mjs role planner",
+    "claude:implementer": "node scripts/task.mjs role implementer",
+    "claude:mechanic": "node scripts/task.mjs role mechanic"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
