@@ -18,38 +18,47 @@
 //
 // Usage: pnpm private-terms init | add | count | verify | remove <N>
 
-import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
-const HEADER = '# finance private-terms v1';
+const HEADER = "# finance private-terms v1";
 
 /** Path of the hashes file. */
 export function termsFilePath() {
-  return process.env.FINANCE_PRIVATE_TERMS || join(homedir(), '.config', 'finance', 'private-terms.hashes');
+  return (
+    process.env.FINANCE_PRIVATE_TERMS ||
+    join(homedir(), ".config", "finance", "private-terms.hashes")
+  );
 }
 
 /** NFKC, lower case, trimmed, internal whitespace runs collapsed to one space. */
 export function normaliseTerm(s) {
-  return s.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
+  return s.normalize("NFKC").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
 /** sha256 hex of salt + normalised term. */
 export function hashTerm(salt, normalised) {
-  return createHash('sha256').update(salt + normalised, 'utf8').digest('hex');
+  return createHash("sha256")
+    .update(salt + normalised, "utf8")
+    .digest("hex");
 }
 
 /** Variant strings for one normalised term (see the file header). */
 export function termVariants(normalised) {
-  const word = normalised.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(' ');
+  const word = normalised
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .join(" ");
   const variants = [normalised, word];
-  if (/^\p{N}+( \p{N}+)*$/u.test(word)) variants.push(word.replace(/ /g, ''));
+  if (/^\p{N}+( \p{N}+)*$/u.test(word)) variants.push(word.replace(/ /g, ""));
   return [...new Set(variants)].filter((v) => [...v].length >= 2);
 }
 
 /** Variant hashes for one normalised term. */
-export const termHashes = (salt, normalised) => termVariants(normalised).map((v) => hashTerm(salt, v));
+export const termHashes = (salt, normalised) =>
+  termVariants(normalised).map((v) => hashTerm(salt, v));
 
 function fail(code, message) {
   const err = new Error(message);
@@ -61,18 +70,27 @@ function fail(code, message) {
 function readTermsFile(path) {
   let text;
   try {
-    text = readFileSync(path, 'utf8');
+    text = readFileSync(path, "utf8");
   } catch (e) {
-    if (e.code === 'ENOENT') {
-      throw fail('NO_TERMS_FILE', `private terms file missing: ${path}. Run: pnpm private-terms init, then pnpm private-terms add (once per term). Failing closed.`);
+    if (e.code === "ENOENT") {
+      throw fail(
+        "NO_TERMS_FILE",
+        `private terms file missing: ${path}. Run: pnpm private-terms init, then pnpm private-terms add (once per term). Failing closed.`,
+      );
     }
-    throw fail('BAD_TERMS_FILE', `private terms file unreadable: ${path} (${e.code}). Failing closed.`);
+    throw fail(
+      "BAD_TERMS_FILE",
+      `private terms file unreadable: ${path} (${e.code}). Failing closed.`,
+    );
   }
-  const lines = text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
-  const salt = /^salt ([0-9a-f]{64})$/.exec(lines[1] ?? '')?.[1];
+  const lines = text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l !== "");
+  const salt = /^salt ([0-9a-f]{64})$/.exec(lines[1] ?? "")?.[1];
   const terms = lines.slice(2).map((l) => l.split(/\s+/));
   if (lines[0] !== HEADER || !salt || !terms.flat().every((h) => /^[0-9a-f]{64}$/.test(h))) {
-    throw fail('BAD_TERMS_FILE', `private terms file malformed: ${path}. Failing closed.`);
+    throw fail("BAD_TERMS_FILE", `private terms file malformed: ${path}. Failing closed.`);
   }
   return { salt, terms };
 }
@@ -84,7 +102,10 @@ function readTermsFile(path) {
 export function loadPrivateTerms(path = termsFilePath()) {
   const { salt, terms } = readTermsFile(path);
   if (terms.length === 0) {
-    throw fail('NO_TERMS', `private terms file has no terms: ${path}. Run: pnpm private-terms add (once per term). Failing closed.`);
+    throw fail(
+      "NO_TERMS",
+      `private terms file has no terms: ${path}. Run: pnpm private-terms add (once per term). Failing closed.`,
+    );
   }
   return { salt, hashes: new Map(terms.flatMap((hs, i) => hs.map((h) => [h, i + 1]))) };
 }
@@ -92,7 +113,9 @@ export function loadPrivateTerms(path = termsFilePath()) {
 /** Write atomically with mode 0600. */
 function writeTermsFile(path, salt, terms) {
   const tmp = `${path}.tmp-${process.pid}`;
-  writeFileSync(tmp, [HEADER, `salt ${salt}`, ...terms.map((hs) => hs.join(' ')), ''].join('\n'), { mode: 0o600 });
+  writeFileSync(tmp, [HEADER, `salt ${salt}`, ...terms.map((hs) => hs.join(" ")), ""].join("\n"), {
+    mode: 0o600,
+  });
   renameSync(tmp, path);
 }
 
@@ -102,32 +125,35 @@ function readHiddenTerm() {
   if (!stdin.isTTY) {
     return new Promise((resolve, reject) => {
       const chunks = [];
-      stdin.on('data', (c) => chunks.push(c));
-      stdin.on('end', () => resolve(Buffer.concat(chunks).toString('utf8').split(/\r?\n/)[0]));
-      stdin.on('error', reject);
+      stdin.on("data", (c) => chunks.push(c));
+      stdin.on("end", () => resolve(Buffer.concat(chunks).toString("utf8").split(/\r?\n/)[0]));
+      stdin.on("error", reject);
     });
   }
   return new Promise((resolve) => {
-    let value = '';
-    process.stderr.write('Term (hidden): ');
+    let value = "";
+    process.stderr.write("Term (hidden): ");
     stdin.setRawMode(true);
-    stdin.setEncoding('utf8');
+    stdin.setEncoding("utf8");
     const done = (result) => {
       stdin.setRawMode(false);
       stdin.pause();
-      stdin.removeListener('data', onData);
-      process.stderr.write('\n');
+      stdin.removeListener("data", onData);
+      process.stderr.write("\n");
       resolve(result);
     };
     const onData = (chunk) => {
       for (const ch of chunk) {
-        if (ch === '\r' || ch === '\n') return done(value);
-        if (ch === '\u0003') { process.stderr.write('\naborted\n'); process.exit(130); }
-        if (ch === '\u007f' || ch === '\b') value = [...value].slice(0, -1).join('');
-        else if (ch >= ' ') value += ch;
+        if (ch === "\r" || ch === "\n") return done(value);
+        if (ch === "\u0003") {
+          process.stderr.write("\naborted\n");
+          process.exit(130);
+        }
+        if (ch === "\u007f" || ch === "\b") value = [...value].slice(0, -1).join("");
+        else if (ch >= " ") value += ch;
       }
     };
-    stdin.on('data', onData);
+    stdin.on("data", onData);
     stdin.resume();
   });
 }
@@ -136,7 +162,7 @@ function readHiddenTerm() {
 async function promptTerm() {
   const term = normaliseTerm(await readHiddenTerm());
   if ([...term].length < 2) {
-    console.error('private-terms: term is empty or shorter than 2 characters; nothing done');
+    console.error("private-terms: term is empty or shorter than 2 characters; nothing done");
     process.exit(1);
   }
   return term;
@@ -146,24 +172,24 @@ async function main(argv) {
   const [cmd, arg] = argv;
   const path = termsFilePath();
   switch (cmd) {
-    case 'init': {
+    case "init": {
       if (existsSync(path)) {
         console.error(`private-terms: ${path} already exists; refusing to overwrite`);
         return 1;
       }
       mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-      writeTermsFile(path, randomBytes(32).toString('hex'), []);
+      writeTermsFile(path, randomBytes(32).toString("hex"), []);
       console.log(`Created ${path} (no terms yet). Add terms with: pnpm private-terms add`);
       return 0;
     }
-    case 'add':
-    case 'verify': {
+    case "add":
+    case "verify": {
       const { salt, terms } = readTermsFile(path);
       const hashes = termHashes(salt, await promptTerm());
       // Listed if any variant is already stored: the scanner would then catch it anyway.
       const index = terms.findIndex((hs) => hs.some((h) => hashes.includes(h))) + 1;
-      if (cmd === 'verify') {
-        console.log(index ? `listed as #${index}` : 'not listed');
+      if (cmd === "verify") {
+        console.log(index ? `listed as #${index}` : "not listed");
       } else if (index) {
         console.log(`Already listed as #${index}`);
       } else {
@@ -172,24 +198,28 @@ async function main(argv) {
       }
       return 0;
     }
-    case 'count': {
+    case "count": {
       const { terms } = readTermsFile(path);
       console.log(`${terms.length} private terms in ${path}`);
       return 0;
     }
-    case 'remove': {
+    case "remove": {
       const { salt, terms } = readTermsFile(path);
       const n = Number(arg);
       if (!Number.isInteger(n) || n < 1 || n > terms.length) {
         console.error(`private-terms: remove needs a term number between 1 and ${terms.length}`);
         return 2;
       }
-      writeTermsFile(path, salt, terms.filter((_, i) => i !== n - 1));
+      writeTermsFile(
+        path,
+        salt,
+        terms.filter((_, i) => i !== n - 1),
+      );
       console.log(`Removed private term #${n} (later terms move up one number)`);
       return 0;
     }
     default:
-      console.error('usage: private-terms init | add | count | verify | remove <N>');
+      console.error("usage: private-terms init | add | count | verify | remove <N>");
       return 2;
   }
 }
@@ -197,6 +227,9 @@ async function main(argv) {
 if (import.meta.main) {
   main(process.argv.slice(2)).then(
     (code) => process.exit(code),
-    (e) => { console.error(`private-terms: ${e.message}`); process.exit(1); },
+    (e) => {
+      console.error(`private-terms: ${e.message}`);
+      process.exit(1);
+    },
   );
 }

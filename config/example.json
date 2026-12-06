@@ -28,9 +28,27 @@
     }
   },
   "accounts": [
-    { "id": "acc-001", "bank": "bank-a", "nickname": "everyday", "kind": "checking", "on_budget": true },
-    { "id": "acc-002", "bank": "bank-a", "nickname": "savings", "kind": "savings", "on_budget": true },
-    { "id": "acc-003", "bank": "bank-b", "nickname": "card", "kind": "credit_card", "on_budget": true }
+    {
+      "id": "acc-001",
+      "bank": "bank-a",
+      "nickname": "everyday",
+      "kind": "checking",
+      "on_budget": true
+    },
+    {
+      "id": "acc-002",
+      "bank": "bank-a",
+      "nickname": "savings",
+      "kind": "savings",
+      "on_budget": true
+    },
+    {
+      "id": "acc-003",
+      "bank": "bank-b",
+      "nickname": "card",
+      "kind": "credit_card",
+      "on_budget": true
+    }
   ],
   "loans": [
     {

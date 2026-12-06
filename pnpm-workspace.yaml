@@ -1,0 +1,12 @@
+# pnpm settings (pnpm 12). Supply-chain hardening; see docs/tooling.md.
+# Versions must be at least 7 days old (minutes).
+minimumReleaseAge: 10080
+minimumReleaseAgeStrict: true
+# Fail if a package's publishing trust level drops compared with earlier releases.
+trustPolicy: no-downgrade
+# Only direct dependencies may come from git or tarball URLs.
+blockExoticSubdeps: true
+# Install scripts run only for packages listed here; anything else fails the install.
+strictDepBuilds: true
+allowBuilds: {}
+saveExact: true

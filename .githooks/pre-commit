@@ -6,7 +6,19 @@ set -u
 hooks_dir=$(cd "$(dirname "$0")" && pwd) || exit 1
 cd "$(git rev-parse --show-toplevel)" || exit 1
 
-# --- later stages (S3+): add format, lint, typecheck and fixture checks HERE, before the
-# --- privacy scan; when you do, replace `exec` below with a call that keeps the exit status.
+# Quality gates first (fast, whole repo), then the privacy scan on exactly what is staged.
+bin=./node_modules/.bin
+if ! grep -q '"name": "finance"' package.json 2>/dev/null; then
+  : # not this project (e.g. a test fixture repo): privacy scan only
+elif [ -x "$bin/tsc" ]; then
+  "$bin/biome" ci . >/dev/null 2>&1 || { echo "pre-commit: format check failed (run: pnpm format)" >&2; exit 1; }
+  "$bin/eslint" . || { echo "pre-commit: lint failed" >&2; exit 1; }
+  "$bin/tsc" --noEmit || { echo "pre-commit: type check failed" >&2; exit 1; }
+else
+  echo "pre-commit: node_modules missing; run pnpm install --frozen-lockfile" >&2; exit 1
+fi
+if grep -q '"name": "finance"' package.json 2>/dev/null; then
+  node "$hooks_dir/../scripts/fixtures-check.mjs" || exit 1
+fi
 
 exec node "$hooks_dir/../scripts/public-check.mjs" --staged
