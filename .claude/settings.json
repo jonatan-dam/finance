@@ -1,0 +1,277 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "availableModels": ["opus", "sonnet", "haiku"],
+  "effortLevel": "medium",
+  "ultracode": false,
+  "autoMemoryEnabled": false,
+  "disableClaudeAiConnectors": true,
+  "cleanupPeriodDays": 14,
+  "env": {
+    "DISABLE_TELEMETRY": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
+  },
+  "permissions": {
+    "defaultMode": "default",
+    "disableBypassPermissionsMode": "disable",
+    "disableAutoMode": "disable",
+    "allow": [
+      "Bash(pnpm test*)",
+      "Bash(pnpm check*)",
+      "Bash(pnpm lint*)",
+      "Bash(pnpm typecheck*)",
+      "Bash(pnpm format*)",
+      "Bash(pnpm facts:*)",
+      "Bash(pnpm fixtures:*)",
+      "Bash(pnpm public:check*)",
+      "Bash(pnpm install --frozen-lockfile)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(git show*)",
+      "Bash(git add *)",
+      "Bash(git commit -m *)",
+      "WebSearch",
+      "WebFetch(domain:skatteetaten.no)",
+      "WebFetch(domain:regjeringen.no)",
+      "WebFetch(domain:lovdata.no)",
+      "WebFetch(domain:stortinget.no)",
+      "WebFetch(domain:lanekassen.no)",
+      "WebFetch(domain:enablebanking.com)",
+      "WebFetch(domain:developer.sparebank1.no)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:code.claude.com)",
+      "WebFetch(domain:platform.claude.com)",
+      "WebFetch(domain:pnpm.io)",
+      "WebFetch(domain:nodejs.org)",
+      "WebFetch(domain:docs.github.com)",
+      "WebFetch(domain:actualbudget.org)"
+    ],
+    "deny": [
+      "Read(./.env*)",
+      "Edit(./.env*)",
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Read(./secrets/**)",
+      "Edit(./secrets/**)",
+      "Read(**/*.pem)",
+      "Edit(**/*.pem)",
+      "Read(**/*.key)",
+      "Edit(**/*.key)",
+      "Read(**/*.p12)",
+      "Edit(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Edit(**/*.pfx)",
+      "Read(./exports/**)",
+      "Edit(./exports/**)",
+      "Read(./backups/**)",
+      "Edit(./backups/**)",
+      "Read(**/*.sqlite*)",
+      "Edit(**/*.sqlite*)",
+      "Read(!fixtures/**/*.sqlite*)",
+      "Edit(!fixtures/**/*.sqlite*)",
+      "Read(./config/instance*)",
+      "Edit(./config/instance*)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+      "Read(~/.config/gh/**)",
+      "Edit(~/.config/gh/**)",
+      "Read(~/.aws/**)",
+      "Edit(~/.aws/**)",
+      "Edit(~/.config/finance/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Edit(~/.claude/.credentials.json)",
+      "Bash(git push *)",
+      "Bash(git merge *)",
+      "Bash(git rebase *)",
+      "Bash(git reset --hard*)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git config *)",
+      "Bash(git -c *)",
+      "Bash(ssh *)",
+      "Bash(scp *)",
+      "Bash(curl *)",
+      "Bash(wget *)",
+      "Bash(gh *)",
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(pnpm add *)",
+      "Bash(pnpm up*)",
+      "Bash(pnpm update *)",
+      "Bash(pnpm dlx *)",
+      "Bash(pnpx *)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "failIfUnavailable": true,
+    "allowUnsandboxedCommands": false,
+    "autoAllowBashIfSandboxed": true,
+    "network": {
+      "allowedDomains": [
+        "registry.npmjs.org",
+        "api.github.com",
+        "docs.github.com",
+        "code.claude.com",
+        "pnpm.io",
+        "nodejs.org"
+      ]
+    },
+    "filesystem": {
+      "allowWrite": ["~/.local/share/pnpm", "~/.cache/pnpm"],
+      "denyRead": [
+        "./.env",
+        "./secrets",
+        "./exports",
+        "./backups",
+        "~/.ssh",
+        "~/.config/gh",
+        "~/.aws",
+        "~/.gnupg",
+        "~/.git-credentials",
+        "~/.config/git/credentials",
+        "~/.npmrc",
+        "~/.docker",
+        "~/.kube",
+        "~/.local/share/keyrings",
+        "~/.bash_history",
+        "~/.claude/projects",
+        "~/.claude/history.jsonl",
+        "/mnt"
+      ]
+    },
+    "credentials": {
+      "envVars": [
+        {
+          "name": "GITHUB_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "GH_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "NPM_TOKEN",
+          "mode": "deny"
+        },
+        {
+          "name": "ANTHROPIC_API_KEY",
+          "mode": "deny"
+        },
+        {
+          "name": "CLAUDE_CODE_OAUTH_TOKEN",
+          "mode": "deny"
+        }
+      ],
+      "files": [
+        {
+          "path": "~/.ssh",
+          "mode": "deny"
+        },
+        {
+          "path": "~/.config/gh",
+          "mode": "deny"
+        }
+      ]
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-context.mjs"],
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/prompt-tripwire.mjs"],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.mjs"],
+            "timeout": 20,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format.mjs"],
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/stop.mjs"],
+            "timeout": 300
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "matcher": "auto|manual",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/precompact.mjs"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session-end.mjs"],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "node \"${CLAUDE_PROJECT_DIR:-.}/.claude/hooks/statusline.mjs\"",
+    "refreshInterval": 10
+  }
+}

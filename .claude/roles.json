@@ -1,0 +1,78 @@
+{
+  "$comment": [
+    "Per-role configuration, read by .claude/hooks/guard.mjs (write rules) and by the runner (scripts/task.mjs: agent, model, effort, mode, permissionMode, maxTurns).",
+    "write: globs relative to the repository root (** any depth, * within one path segment); a leading ! excludes.",
+    "Every role may also write common_write and its own task file docs/tasks/<FINANCE_TASK>-*.md (never another task's file, and not the -plan.md file unless its globs allow it).",
+    "write_from_task_paths: the role may also write the globs listed in its task file's paths: frontmatter (the mechanic).",
+    "write_if_allow_deps: extra globs, only when the task file says allow_deps: true.",
+    "Protected paths (.claude/settings*.json, .claude/hooks/, .claude/agents/, .claude/roles*, .claude/skills/, .claude/state/, scripts/, .githooks/, .github/, .gitleaks.toml, tools/) are denied for every role regardless of these globs.",
+    "subagents: write-limited subagents, matched by the hook input's agent_type."
+  ],
+  "common_write": ["docs/STATUS.md"],
+  "own_task_file": "docs/tasks/<FINANCE_TASK>-*.md",
+  "roles": {
+    "spec-writer": {
+      "agent": "spec-writer",
+      "model": "opus",
+      "effort": "high",
+      "mode": "interactive",
+      "permissionMode": "default",
+      "write": [
+        "src/**/SPEC.md",
+        "src/**/CLAUDE.md",
+        "docs/adr/**",
+        "docs/tasks/T*.md",
+        "data/facts.json"
+      ]
+    },
+    "test-writer": {
+      "agent": "test-writer",
+      "model": "opus",
+      "effort": "high",
+      "mode": "headless",
+      "permissionMode": "acceptEdits",
+      "maxTurns": 60,
+      "write": ["src/**/*.test.ts", "tests/**", "fixtures/**", "src/**/index.ts", "src/**/types.ts"]
+    },
+    "planner": {
+      "agent": "planner",
+      "model": "opus",
+      "effort": "high",
+      "mode": "headless",
+      "permissionMode": "default",
+      "maxTurns": 30,
+      "write": ["docs/tasks/T*-plan.md"]
+    },
+    "implementer": {
+      "agent": "implementer",
+      "model": "opus",
+      "effort": "medium",
+      "mode": "headless",
+      "permissionMode": "acceptEdits",
+      "maxTurns": 60,
+      "write": [
+        "src/**",
+        "!src/**/*.test.ts",
+        "!src/**/SPEC.md",
+        "!src/**/CLAUDE.md",
+        "config/example.json"
+      ],
+      "write_if_allow_deps": ["package.json", "pnpm-lock.yaml"]
+    },
+    "mechanic": {
+      "agent": "mechanic",
+      "model": "sonnet",
+      "effort": "low",
+      "mode": "headless",
+      "permissionMode": "acceptEdits",
+      "maxTurns": 60,
+      "write": [],
+      "write_from_task_paths": true
+    }
+  },
+  "subagents": {
+    "fact-checker": {
+      "write": ["data/**", "docs/facts-log.md"]
+    }
+  }
+}

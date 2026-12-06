@@ -19,3 +19,6 @@ backups/
 config/instance*
 *.private.*
 .claude/.cc-writes/
+
+# Temporary staging during setup
+.setup-staging/
