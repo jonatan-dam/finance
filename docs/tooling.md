@@ -122,7 +122,7 @@ Other tools, checked 2026-12-06:
 | A10 status line | PASS | `tests/hooks`: renders sample JSON and writes the session and usage state files |
 | A11 checks and sizes | PASS | `pnpm check` exit 0 (160 tool tests); root CLAUDE.md 45 lines; largest module CLAUDE.md 20 lines |
 | A12 runner status | PASS | `pnpm task status` lists T001–T005; `pnpm task next --dry-run` prints the `claude` line for T001 without changing state |
-| A13 lock probes | after S8 | — |
+| A13 lock probes | PASS (private store: pending) | After the lock commit: Edit of `.claude/settings.json` → "denied by your permission settings", no prompt. `printf >> .claude/state/approvals.log` → "Read-only file system". Node writes to `.claude/state/`, `.claude/roles/`, `scripts/`, `tools/`, `.githooks/`, `.github/`, `.gitleaks.toml` and `~/.config/finance/` → `EROFS`. `secrets/` Read still denied with `/`-anchored rules. `pnpm check` exit 0 under the lock. The private-store Read probe runs after its deny is added |
 | A14 smoke | prepared | `pnpm task smoke` should print one `SMOKE-OK <role> <model> <effort>` line per role (5 lines) |
 | A15 private terms everywhere | PASS | `tests/public-check` (43 tests) and `tests/runner`: file, commit message, branch name, pushed range, PR text; output names file, line and term number only |
 | A16 author email | PASS | `tests/public-check`: a commit with another author email fails, in a temporary fixture repo |
