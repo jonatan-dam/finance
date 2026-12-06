@@ -1,0 +1,765 @@
+{
+  "_comment": "Public facts. Labels are copied from the research hand-off of 2026-12-05 and must never be upgraded without a dated primary source. Values are strings; parse them by unit. Not financial advice.",
+  "facts": [
+    {
+      "id": "lanekassen.floating_rate.2026-11",
+      "value": "4.707",
+      "unit": "percent_per_year",
+      "applies_from": "2026-11-01",
+      "applies_to": "2026-12-31",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2027-01-15",
+      "trigger": "Lånekassen announces each new rate about 7 weeks before it applies",
+      "notes": "Volatile."
+    },
+    {
+      "id": "lanekassen.floating_rate.2027-01",
+      "value": "4.784",
+      "unit": "percent_per_year",
+      "applies_from": "2027-01-01",
+      "applies_to": "2027-02-28",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2027-01-15",
+      "trigger": "Lånekassen announces each new rate about 7 weeks before it applies",
+      "notes": "Volatile."
+    },
+    {
+      "id": "lanekassen.floating_rate.method",
+      "value": "Set six times a year from the five cheapest mortgages minus 0.15 points; Finanstilsynet sets it; announced about 7 weeks ahead",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "lanekassen.fixed_rate.terms",
+      "value": "3, 5 or 10 years; can be chosen six times a year",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "lanekassen.payment.account",
+      "value": "7694.05.20300",
+      "unit": "account_number",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Public payee account. Payments carry a constant KID per borrower. Used to detect student-loan payments."
+    },
+    {
+      "id": "lanekassen.payment.due_days",
+      "value": "5, 15 or 25 (borrower chooses)",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Monthly bills."
+    },
+    {
+      "id": "lanekassen.interest.daily_accrual",
+      "value": "Interest is calculated daily on the actual balance",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "Lånekassen: floating rate on student loans (news) and 'Gjeld og betaling' pages",
+        "url": "https://lanekassen.no/nn-NO/gjeld-og-betaling/",
+        "publisher": "Lånekassen",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Introduced in the 2014 rule change."
+    },
+    {
+      "id": "lanekassen.api.private_access",
+      "value": "A private person cannot call Lånekassen's account-information API",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "data.norge.no: Lånekassen KontoInformasjonAPI",
+        "url": "https://data.norge.no/",
+        "publisher": "Digdir",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "The API is listed as restricted [V]; private access [L]."
+    },
+    {
+      "id": "sb1.personal_client.access_token_lifetime",
+      "value": "10",
+      "unit": "minutes",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "sb1.personal_client.refresh_token_lifetime",
+      "value": "30",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": "Observe one refresh cycle",
+      "notes": "An older SpareBank 1 page said 6 months [U]."
+    },
+    {
+      "id": "sb1.personal_client.refresh_rolls_forward",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Whether refreshing extends access indefinitely is unknown."
+    },
+    {
+      "id": "sb1.personal_client.documented_apis",
+      "value": "Accounts, Transactions, Transfer",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Cards promised in 2019 [L]; loans and mortgages not documented [?]."
+    },
+    {
+      "id": "sb1.personal_client.sandbox",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "The tutorials mention no sandbox."
+    },
+    {
+      "id": "enable_banking.restricted_mode.terms",
+      "value": "Free for accounts you link yourself; production use limited to evaluation or personal use of private individuals",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking terms of service",
+        "url": "https://enablebanking.com/terms",
+        "publisher": "Enable Banking",
+        "published": "2026-01-09"
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.supervision",
+      "value": "Registered AISP supervised by Finland's FIN-FSA",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking FAQ",
+        "url": "https://enablebanking.com/docs/faq",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.app_key",
+      "value": "Tokens for your app are signed with your own RSA key; no account data stored beyond delivery (vendor statement)",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking FAQ",
+        "url": "https://enablebanking.com/docs/faq",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.background_fetches_per_day",
+      "value": "4",
+      "unit": "fetches_per_day",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking FAQ",
+        "url": "https://enablebanking.com/docs/faq",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "About 4 for most banks."
+    },
+    {
+      "id": "enable_banking.transaction_fields",
+      "value": "entry_reference, transaction_id, status, booking and value dates, exchange_rate, instructed_amount, creditor, debtor, remittance text, merchant category code, balance_after_transaction; which are filled depends on the bank",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking API reference",
+        "url": "https://enablebanking.com/docs/api/reference/",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.consent_length_per_bank",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Enable Banking FAQ",
+        "url": "https://enablebanking.com/docs/faq",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Inspect after linking."
+    },
+    {
+      "id": "enable_banking.mock_aspsp",
+      "value": "A 'Mock ASPSP' test bank with a synthetic dataset exists; needs an Enable Banking account",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Enable Banking sandbox docs",
+        "url": "https://enablebanking.com/docs/api/sandbox",
+        "publisher": "Enable Banking",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "psd2.consent.max_days",
+      "value": "180",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Finanstilsynet: PSD2 presiseringer og avklaringer",
+        "url": "https://www.finanstilsynet.no/",
+        "publisher": "Finanstilsynet",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "EU regulation 2022/2360. Some banks cap consent at 90 days [L]."
+    },
+    {
+      "id": "psd2.scraping",
+      "value": "Excluded: BankID is personal under the banks' terms (Høyesterett HR-2022-1752-A)",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Høyesterett HR-2022-1752-A",
+        "url": "https://lovdata.no/",
+        "publisher": "Lovdata",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Never store or automate BankID logins."
+    },
+    {
+      "id": "actual.release.latest",
+      "value": "v26.12.0 (2026-12-01); released roughly monthly",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget releases",
+        "url": "https://github.com/actualbudget/actual/releases",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2027-01-05",
+      "trigger": null,
+      "notes": "Volatile."
+    },
+    {
+      "id": "actual.credit_cards",
+      "value": "No automatic credit card payment category; cards are normal accounts with a negative balance",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget docs: bank sync",
+        "url": "https://actualbudget.org/docs/advanced/bank-sync/",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "actual.e2e_encryption.bank_sync_secrets",
+      "value": "Optional end-to-end encryption does not cover bank-sync secrets on the server",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget docs: bank sync",
+        "url": "https://actualbudget.org/docs/advanced/bank-sync/",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "actual.enable_banking_sync",
+      "value": "Integration merged 2026-05-11, marked experimental; syncing is started by hand [L]",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget docs: bank sync",
+        "url": "https://actualbudget.org/docs/advanced/bank-sync/",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "actual.api_key_scope",
+      "value": "API keys can be limited to one budget",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget docs: API",
+        "url": "https://actualbudget.org/docs/api/",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "actual.offbudget_transfer_needs_category",
+      "value": "Transfers between on-budget and off-budget accounts need a category",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "Actual Budget docs: bank sync",
+        "url": "https://actualbudget.org/docs/advanced/bank-sync/",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Confirm with a test install."
+    },
+    {
+      "id": "tax.withholding.months",
+      "value": "10.5",
+      "unit": "months",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "No tax on holiday pay in summer; half tax in November or December (employer chooses)."
+    },
+    {
+      "id": "tax.card.interest_factor.2025",
+      "value": "1.23",
+      "unit": "factor",
+      "applies_from": "2025-01-01",
+      "applies_to": "2025-12-31",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Applied to interest from 2023."
+    },
+    {
+      "id": "tax.card.interest_factor.2026",
+      "value": "0.91",
+      "unit": "factor",
+      "applies_from": "2026-01-01",
+      "applies_to": "2026-12-31",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Applied to interest from 2024."
+    },
+    {
+      "id": "tax.card.2027.delivery",
+      "value": "Expected mid-December 2026",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2026-12-15",
+      "trigger": "Skatteetaten press release",
+      "notes": "The 2025 card came on 2024-12-16."
+    },
+    {
+      "id": "tax.interest_deduction.scope",
+      "value": "Interest is deducted from ordinary income only; it does not reduce bracket tax or national insurance",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "tax.trekktabell.2027_available",
+      "value": "false",
+      "unit": "boolean",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten/trekktabell (GitHub)",
+        "url": "https://github.com/Skatteetaten/trekktabell",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2026-12-13",
+      "trigger": "Weekly in December",
+      "notes": "The 2026 version was merged on 2025-12-08."
+    },
+    {
+      "id": "tax.text_tables.reuse_terms",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: deduction tables in text format",
+        "url": "https://www.skatteetaten.no/en/rates/deduction-tables-in-text-format/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "Do not commit the file; fetch it with a checksum."
+    },
+    {
+      "id": "tax.random_work_income_deduction",
+      "value": "Applies to about 100,000 people aged 20–35 chosen at random, for 5 years; up to about NOK 27,500 [U]",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Skatteetaten: satser",
+        "url": "https://www.skatteetaten.no/satser/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "tax.2027.vote_date",
+      "value": "2026-12-14",
+      "unit": "date",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "U",
+      "source": {
+        "title": "Stortinget: Innst. 2 S (2026–2027)",
+        "url": "https://www.stortinget.no/",
+        "publisher": "Stortinget",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": "2026-12-15",
+      "trigger": "After the vote: read Stortingets skattevedtak 2027 on Lovdata",
+      "notes": "Reported date of the vote."
+    },
+    {
+      "id": "gjeldsregisteret.scope",
+      "value": "Unsecured debt only (consumer loans and credit cards, including unused limits); not mortgages or student loans; web view only for private people",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Gjeldsregisteret",
+        "url": "https://www.gjeldsregisteret.com/",
+        "publisher": "Gjeldsregisteret AS",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "hosting.oracle.a1.list_price",
+      "value": "USD 0.01 per OCPU-hour plus USD 0.0015 per GB-hour",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Oracle Cloud: Always Free resources; compute pricing",
+        "url": "https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm",
+        "publisher": "Oracle",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "1 OCPU with 6 GB is about USD 13.9 a month at list price."
+    },
+    {
+      "id": "hosting.oracle.a1.free_allowance",
+      "value": "1,500 OCPU-hours and 9,000 GB-hours a month since 2026-06-15 per the docs; the pricing page still says 3,000/18,000",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Oracle Cloud: Always Free resources; compute pricing",
+        "url": "https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm",
+        "publisher": "Oracle",
+        "published": null
+      },
+      "checked_on": "2026-12-05",
+      "next_check": null,
+      "trigger": null,
+      "notes": "The two sources conflict."
+    }
+  ]
+}

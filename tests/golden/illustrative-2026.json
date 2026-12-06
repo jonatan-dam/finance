@@ -1,0 +1,78 @@
+{
+  "_synthetic": true,
+  "illustrative": true,
+  "_comment": "ILLUSTRATIVE example from public research, not anyone's real data. Amounts in whole NOK. Label L: cross-checked against one third-party calculator, not against Skatteetaten. Not financial advice.",
+  "label": "L",
+  "checked_on": "2026-12-05",
+  "source": "Public research (docs/research/public-summary.md section 4); one third-party calculator",
+  "cases": [
+    {
+      "id": "2026-single-wages-650000-no-interest",
+      "income_year": 2026,
+      "profile": {
+        "civil_status": "single",
+        "finnmark_zone": false,
+        "wages_nok": 650000,
+        "interest_paid_nok": 0
+      },
+      "expected": {
+        "ordinary_income_nok": 554300,
+        "tax_on_ordinary_income_nok": 96747,
+        "national_insurance_nok": 49400,
+        "bracket_tax_nok": 14835,
+        "total_tax_nok": 160983,
+        "effective_rate_percent": "24.8",
+        "net_income_nok": 489017
+      },
+      "label": "L"
+    },
+    {
+      "id": "2026-single-wages-650000-interest-168000",
+      "income_year": 2026,
+      "profile": {
+        "civil_status": "single",
+        "finnmark_zone": false,
+        "wages_nok": 650000,
+        "interest_paid_nok": 168000
+      },
+      "expected": {
+        "total_tax_nok": 124023,
+        "effective_rate_percent": "19.1",
+        "net_income_nok": 525977,
+        "saving_vs_no_interest_nok": 36960,
+        "saving_rule": "22 % of interest paid (ordinary income rate)"
+      },
+      "label": "L"
+    },
+    {
+      "id": "2027-proposal-single-wages-650000-no-interest",
+      "income_year": 2027,
+      "rules_status": "proposal",
+      "profile": {
+        "civil_status": "single",
+        "finnmark_zone": false,
+        "wages_nok": 650000,
+        "interest_paid_nok": 0
+      },
+      "expected": {
+        "total_tax_nok": 157148
+      },
+      "label": "L"
+    },
+    {
+      "id": "2027-budget-deal-single-wages-650000-no-interest",
+      "income_year": 2027,
+      "rules_status": "proposal with budget-deal changes",
+      "profile": {
+        "civil_status": "single",
+        "finnmark_zone": false,
+        "wages_nok": 650000,
+        "interest_paid_nok": 0
+      },
+      "expected": {
+        "total_tax_nok": 157583
+      },
+      "label": "L"
+    }
+  ]
+}

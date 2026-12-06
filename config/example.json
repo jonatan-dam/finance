@@ -1,0 +1,100 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic example instance config. Real instance configs live outside this repository. Money is integer øre; rates are decimal strings in percent. T002 formalises the schema.",
+  "version": 1,
+  "banks": [
+    {
+      "id": "bank-a",
+      "adapter": "sb1",
+      "institution": "Example Savings Bank",
+      "profile": null,
+      "credentials_ref": "secret:bank-a"
+    },
+    {
+      "id": "bank-b",
+      "adapter": "enable-banking",
+      "institution": "Example Card Bank",
+      "profile": "example-card-profile",
+      "credentials_ref": "secret:enable-banking-app"
+    }
+  ],
+  "profiles": {
+    "example-card-profile": {
+      "consent_days": 90,
+      "dedup_fields": ["entry_reference", "booking_date", "amount"],
+      "pending_has_stable_id": false,
+      "amount_sign": "debit_negative",
+      "booking_date_field": "booking_date"
+    }
+  },
+  "accounts": [
+    { "id": "acc-001", "bank": "bank-a", "nickname": "everyday", "kind": "checking", "on_budget": true },
+    { "id": "acc-002", "bank": "bank-a", "nickname": "savings", "kind": "savings", "on_budget": true },
+    { "id": "acc-003", "bank": "bank-b", "nickname": "card", "kind": "credit_card", "on_budget": true }
+  ],
+  "loans": [
+    {
+      "id": "loan-001",
+      "nickname": "student",
+      "type": "student",
+      "amortisation": "annuity",
+      "rate": { "source": "fact", "fact_prefix": "lanekassen.floating_rate" },
+      "monthly_payment_ore": 250000,
+      "payment_day": 15,
+      "detection": {
+        "payee_account": "7694.05.20300",
+        "kid": "SYNTHETIC-KID",
+        "from_account": "acc-001"
+      },
+      "balance_entry": "monthly_manual"
+    },
+    {
+      "id": "loan-002",
+      "nickname": "mortgage",
+      "type": "annuity",
+      "rate": { "source": "config", "value": "5.25" },
+      "principal_ore": 300000000,
+      "term_months": 300,
+      "start_date": "2025-01-01",
+      "payment_day": 20,
+      "fees_per_payment_ore": 5000,
+      "detection": {
+        "payee_name_contains": "EXAMPLE MORTGAGE",
+        "from_account": "acc-001"
+      },
+      "balance_entry": "monthly_manual"
+    }
+  ],
+  "tax": {
+    "income_year": 2026,
+    "withholding": "table",
+    "table_number": "SYNTHETIC",
+    "finnmark_zone": false,
+    "holiday_pay_rate": "10.2",
+    "expected_interest_ore": null
+  },
+  "sync": {
+    "times_per_day": 4,
+    "times": ["06:00", "11:00", "16:00", "21:00"],
+    "timezone": "Europe/Oslo"
+  },
+  "hosting": {
+    "access": "vpn-only"
+  },
+  "alerts": {
+    "channel": "email",
+    "to": "alerts@example.com",
+    "consent_warn_days": [14, 3],
+    "balance_mismatch_tolerance_ore": 0,
+    "tax_card_gap_nok": 2000
+  },
+  "actual": {
+    "server_url": "https://actual.example",
+    "budget_ref": "secret:actual-budget-id",
+    "api_key_ref": "secret:actual-api-key"
+  },
+  "store": {
+    "path_ref": "secret:store-path",
+    "key_ref": "secret:store-key"
+  }
+}

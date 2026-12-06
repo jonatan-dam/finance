@@ -1,0 +1,193 @@
+{
+  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not yet voted. 'unknown' means the research did not record the value. Not financial advice.",
+  "year": 2027,
+  "status": "proposal",
+  "label": "V",
+  "checked_on": "2026-12-05",
+  "next_check": "2026-12-15",
+  "trigger": "After the Storting vote (reported for 2026-12-14 [U]): replace with Stortingets skattevedtak 2027 from Lovdata",
+  "sources": [
+    {
+      "title": "Regjeringen: skattesatser 2027 (budget proposal of 2026-10-07)",
+      "url": "https://www.regjeringen.no/",
+      "publisher": "Regjeringen",
+      "published": "2026-10-07"
+    },
+    {
+      "title": "Stortinget: Innst. 2 S (2026–2027), budget agreement of 2026-11-25",
+      "url": "https://www.stortinget.no/",
+      "publisher": "Stortinget",
+      "published": "2026-11-25"
+    }
+  ],
+  "ordinary_income": {
+    "rate": {
+      "value": "22",
+      "unit": "percent",
+      "label": "V"
+    },
+    "rate_finnmark_nord_troms": {
+      "value": "18.5",
+      "unit": "percent",
+      "label": "V"
+    }
+  },
+  "personal_allowance": {
+    "value": 120180,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "standard_deduction_wages": {
+    "rate": {
+      "value": "unknown",
+      "unit": "percent",
+      "label": "?",
+      "note": "Not recorded in the research"
+    },
+    "max": {
+      "value": 99550,
+      "unit": "NOK",
+      "label": "V"
+    }
+  },
+  "national_insurance_wages": {
+    "rate": {
+      "value": "7.4",
+      "unit": "percent",
+      "label": "V"
+    },
+    "floor": {
+      "value": "unknown",
+      "unit": "NOK",
+      "label": "?"
+    },
+    "cap_share_above_floor": {
+      "value": "unknown",
+      "unit": "percent",
+      "label": "?"
+    }
+  },
+  "bracket_tax": [
+    {
+      "threshold": {
+        "value": 235150,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "unknown",
+        "unit": "percent",
+        "label": "?"
+      }
+    },
+    {
+      "threshold": {
+        "value": 331050,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "unknown",
+        "unit": "percent",
+        "label": "?"
+      }
+    },
+    {
+      "threshold": {
+        "value": 754050,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "unknown",
+        "unit": "percent",
+        "label": "?"
+      }
+    },
+    {
+      "threshold": {
+        "value": 1019300,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "unknown",
+        "unit": "percent",
+        "label": "?"
+      }
+    },
+    {
+      "threshold": {
+        "value": 1525900,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "unknown",
+        "unit": "percent",
+        "label": "?"
+      }
+    }
+  ],
+  "finnmark_deduction": {
+    "value": 45000,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "union_fees_max": {
+    "value": "unknown",
+    "unit": "NOK",
+    "label": "?"
+  },
+  "commuting": {
+    "rate_per_km": {
+      "value": "1.90",
+      "unit": "NOK_per_km",
+      "label": "V"
+    },
+    "non_deductible_first": {
+      "value": 12000,
+      "unit": "NOK",
+      "label": "V"
+    },
+    "max": {
+      "value": 120000,
+      "unit": "NOK",
+      "label": "V"
+    }
+  },
+  "ips_max": {
+    "value": 25000,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "pending_changes": {
+    "label": "L",
+    "source": {
+      "title": "Stortinget: Innst. 2 S (2026–2027), budget agreement of 2026-11-25",
+      "url": "https://www.stortinget.no/",
+      "publisher": "Stortinget",
+      "published": "2026-11-25"
+    },
+    "changes": [
+      {
+        "path": "personal_allowance",
+        "value": 121155,
+        "unit": "NOK"
+      },
+      {
+        "path": "national_insurance_wages.rate",
+        "value": "7.5",
+        "unit": "percent"
+      },
+      {
+        "path": "bracket_tax[3].rate",
+        "change": "+0.1 percentage point"
+      },
+      {
+        "path": "bracket_tax[4].rate",
+        "change": "+0.1 percentage point"
+      }
+    ]
+  }
+}

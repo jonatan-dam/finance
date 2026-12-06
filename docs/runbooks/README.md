@@ -1,0 +1,16 @@
+# Runbooks
+
+Manual steps that only the owner of an installation can do. They are generic: no personal details,
+no real identifiers. Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
+
+The development machine never holds tokens, keys, bank exports, databases or backups. Steps that
+involve any of those happen on the production machine only.
+
+| Runbook | When |
+|---|---|
+| [sb1-personal-client.md](sb1-personal-client.md) | Setting up SpareBank 1's Personlig klient API access |
+| [enable-banking-app.md](enable-banking-app.md) | Setting up an Enable Banking restricted-mode app and linking accounts |
+| [consent-renewal.md](consent-renewal.md) | A consent-expiry alert arrives |
+| [monthly-loan-balances.md](monthly-loan-balances.md) | Once a month, for each loan |
+| [tax-golden-runs.md](tax-golden-runs.md) | Adding golden tests from Skatteetaten's tax calculator |
+| [tax-card-check.md](tax-card-check.md) | A new tax card is published |

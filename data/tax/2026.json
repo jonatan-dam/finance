@@ -1,0 +1,190 @@
+{
+  "_comment": "Tax rules for income year 2026, resident employee. Rates are decimal strings in percent; amounts are whole NOK. Not financial advice.",
+  "year": 2026,
+  "status": "adopted",
+  "label": "V",
+  "checked_on": "2026-12-05",
+  "next_check": null,
+  "sources": [
+    {
+      "title": "Regjeringen: skattesatser 2026",
+      "url": "https://www.regjeringen.no/",
+      "publisher": "Regjeringen",
+      "published": null
+    },
+    {
+      "title": "Skatteetaten: satser",
+      "url": "https://www.skatteetaten.no/satser/",
+      "publisher": "Skatteetaten",
+      "published": null
+    }
+  ],
+  "ordinary_income": {
+    "rate": {
+      "value": "22",
+      "unit": "percent",
+      "label": "V"
+    },
+    "rate_finnmark_nord_troms": {
+      "value": "18.5",
+      "unit": "percent",
+      "label": "V"
+    }
+  },
+  "personal_allowance": {
+    "value": 114540,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "standard_deduction_wages": {
+    "rate": {
+      "value": "46",
+      "unit": "percent",
+      "label": "V"
+    },
+    "max": {
+      "value": 95700,
+      "unit": "NOK",
+      "label": "V"
+    }
+  },
+  "national_insurance_wages": {
+    "rate": {
+      "value": "7.6",
+      "unit": "percent",
+      "label": "V"
+    },
+    "floor": {
+      "value": 99650,
+      "unit": "NOK",
+      "label": "V"
+    },
+    "cap_share_above_floor": {
+      "value": "25",
+      "unit": "percent",
+      "label": "V"
+    }
+  },
+  "bracket_tax": [
+    {
+      "threshold": {
+        "value": 226100,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "1.7",
+        "unit": "percent",
+        "label": "V"
+      }
+    },
+    {
+      "threshold": {
+        "value": 318300,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "4.0",
+        "unit": "percent",
+        "label": "V"
+      }
+    },
+    {
+      "threshold": {
+        "value": 725050,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "13.7",
+        "unit": "percent",
+        "label": "V"
+      }
+    },
+    {
+      "threshold": {
+        "value": 980100,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "16.8",
+        "unit": "percent",
+        "label": "V"
+      }
+    },
+    {
+      "threshold": {
+        "value": 1467200,
+        "unit": "NOK",
+        "label": "V"
+      },
+      "rate": {
+        "value": "17.8",
+        "unit": "percent",
+        "label": "V"
+      }
+    }
+  ],
+  "bracket_tax_finnmark_note": {
+    "value": "The lower bracket-3 rate in Finnmark/Nord-Troms ended after income year 2024",
+    "unit": "text",
+    "label": "V"
+  },
+  "finnmark_deduction": {
+    "value": 45000,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "union_fees_max": {
+    "value": 8700,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "commuting": {
+    "rate_per_km": {
+      "value": "1.90",
+      "unit": "NOK_per_km",
+      "label": "V"
+    },
+    "non_deductible_first": {
+      "value": 12000,
+      "unit": "NOK",
+      "label": "V"
+    },
+    "max": {
+      "value": 120000,
+      "unit": "NOK",
+      "label": "V"
+    }
+  },
+  "ips_max": {
+    "value": 25000,
+    "unit": "NOK",
+    "label": "V"
+  },
+  "wealth_tax_primary_home": {
+    "valuation_share": {
+      "value": "25",
+      "unit": "percent",
+      "label": "V",
+      "note": "Up to NOK 14 m of calculated value"
+    },
+    "valuation_share_limit": {
+      "value": 14000000,
+      "unit": "NOK",
+      "label": "V"
+    },
+    "tax_free_net_wealth": {
+      "value": 1900000,
+      "unit": "NOK",
+      "label": "V"
+    },
+    "debt_deductible": {
+      "value": "fully",
+      "unit": "text",
+      "label": "V"
+    }
+  }
+}
