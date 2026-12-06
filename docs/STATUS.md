@@ -4,7 +4,9 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Phase
 
-Setup in progress: repository skeleton, guards, runner and hooks. No application code yet.
+Setup in progress. Done: guards, skeleton, toolchain, Claude Code layer, task runner (`pnpm task`),
+CI (passing on `main`; repository private). Now: acceptance tests (A1–A18), then the settings lock,
+the public gate and the hand-over. No application code yet.
 
 ## Current task
 
@@ -19,7 +21,10 @@ None (setup).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- Setup acceptance (see `docs/tooling.md`).
+- Setup acceptance (see `docs/tooling.md`): the secret-path read probe and the gitleaks probe
+  need files only the owner creates.
+- A Dependabot PR proposes TypeScript 7; the toolchain stays on 6.0.x until typescript-eslint
+  supports 7 [L].
 
 ## Assumptions to watch
 
@@ -43,4 +48,4 @@ Run `pnpm facts:due` (once T002 lands) for the authoritative list.
 
 ## Last updated
 
-2026-12-06
+2026-12-07
