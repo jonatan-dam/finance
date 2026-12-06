@@ -3,7 +3,7 @@
 Versions, checked docs and deviations from the original setup design. Every entry carries a
 check date. Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-Status: **draft (S0)**. Acceptance evidence (A1–A20) is added in S7.
+Status: **S7 (acceptance)**. Acceptance evidence is in its own section below.
 
 ## Installed toolchain (dev machine: WSL2 Ubuntu)
 
@@ -102,8 +102,30 @@ Other tools, checked 2026-12-06:
 | Runner: facts session | `claude -p "/reverify-facts --due"` | Also `--permission-mode acceptEdits` (roles.json `runner.facts_permission_mode`): with no mode, `-p` runs start in Manual mode and deny the fact-checker's edits. The runner stages only `data/**` and `docs/facts-log.md` and refuses any other change | headless "Auto-approve tools", 2026-12-06 |
 | Runner: extra command and answers | — | `pnpm task unblock <id> [phase]` clears a blocked task (approved-test abort, review limit). End of input at a gate prompt means `q` (wait), never a rejection | design decision, 2026-12-06 |
 
+## Acceptance evidence (S7, 2026-12-07)
+
+| Test | Result | Evidence |
+|---|---|---|
+| A1 sandbox blocks writes outside the repo | PASS | `touch ~/sandbox-probe` → "Read-only file system", exit 1 |
+| A2 secret path unreadable | PASS | The owner created `secrets/probe.txt` (confirmed with `ls -l` outside the sandbox). Read tool: "denied by your permission settings". `cat` and `python3`: "No such file or directory", because the sandbox mounts `secrets/` as an empty directory, so the file is not visible at all. The owner deleted the probe |
+| A3 sandbox blocks network | PASS | `node -e "fetch('https://example.com')"` → `EAI_AGAIN` |
+| A4 prompt tripwire | PASS | `tests/hooks`: synthetic MOD11 account number and synthetic national ID blocked; the published agency account number and ordinary text allowed |
+| A5 guard hook | PASS | `tests/hooks`: role write rules, protected paths, credential patterns, synthetic hashed terms |
+| A6 Stop hook | PASS | `tests/hooks`: failing check → exit 2 with trimmed output; soft nudge; hard block until the hand-off marker; stops blocking after 2 in a row |
+| A7 fixtures check | PASS | a fixture without `"_synthetic": true` → `fixtures:check` FAIL, exit 1; fixture removed |
+| A8 gitleaks probe | PASS | An uncommitted file with a random token in GitHub-token format: `secrets:scan` → `a8-probe.txt:1 github-pat (secret redacted)`, FAIL, exit 1. File deleted; scan PASS again |
+| A9 runner | PASS | `tests/runner` (56 tests, fake `CLAUDE_BIN`/`GH_BIN`): transitions, gates, approved-test abort, review and restart limits, usage wait, lock, public-check before push, PR text scanned before `gh` |
+| A10 status line | PASS | `tests/hooks`: renders sample JSON and writes the session and usage state files |
+| A11 checks and sizes | PASS | `pnpm check` exit 0 (160 tool tests); root CLAUDE.md 45 lines; largest module CLAUDE.md 20 lines |
+| A12 runner status | PASS | `pnpm task status` lists T001–T005; `pnpm task next --dry-run` prints the `claude` line for T001 without changing state |
+| A13 lock probes | after S8 | — |
+| A14 smoke | prepared | `pnpm task smoke` should print one `SMOKE-OK <role> <model> <effort>` line per role (5 lines) |
+| A15 private terms everywhere | PASS | `tests/public-check` (43 tests) and `tests/runner`: file, commit message, branch name, pushed range, PR text; output names file, line and term number only |
+| A16 author email | PASS | `tests/public-check`: a commit with another author email fails, in a temporary fixture repo |
+| A17 workflow lint | PASS | `tests/public-check`: `pull_request_target`, `workflow_run`, unpinned action, no top-level `permissions`, `${{ github.event.* }}` in `run:`, `runs-on: self-hosted` each fail |
+| A18 missing hash file | PASS | `tests/public-check` and `tests/hooks`: hooks and guard fail closed with a clear message |
+| A19, A20 | at G4 | run by the owner |
+
 ## Still to check (by stage)
 
-- S6: GitHub docs listed in the design (Actions secure use, repo Actions settings, rulesets,
-  disabling pull requests, push protection, private vulnerability reporting, commit email);
-  `gh repo create` / `gh repo edit` manual pages.
+- S8: A13 after the lock is committed.
