@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+coverage/
+.cache/
+
+# Claude Code local state (written by the runner and hooks; never committed)
+.claude/state/
+.claude/runs/
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Secrets and real data: never in this repository
+.env*
+secrets/
+exports/
+backups/
+*.sqlite*
+!fixtures/**/*.sqlite*
+config/instance*
+*.private.*
+.claude/.cc-writes/

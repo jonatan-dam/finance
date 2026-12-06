@@ -1,0 +1,5 @@
+{
+  "allowedAuthorEmails": ["jonatan-dam@users.noreply.github.com"],
+  "allowedCommitterEmails": ["jonatan-dam@users.noreply.github.com", "noreply@github.com"],
+  "allowedBotAuthorPattern": "^[0-9]+\\+dependabot\\[bot\\]@users\\.noreply\\.github\\.com$"
+}

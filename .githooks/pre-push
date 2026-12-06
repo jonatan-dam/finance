@@ -1,0 +1,24 @@
+#!/bin/sh
+# pre-push: scan every commit about to be published (content, messages, author emails,
+# paths, workflows) and the remote branch name. No network access is needed.
+# stdin lines: <local ref> <local sha> <remote ref> <remote sha>
+set -u
+hooks_dir=$(cd "$(dirname "$0")" && pwd) || exit 1
+cd "$(git rev-parse --show-toplevel)" || exit 1
+check="$hooks_dir/../scripts/public-check.mjs"
+
+is_zero() { case "$1" in *[!0]*) return 1 ;; *) return 0 ;; esac; }
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  is_zero "$local_sha" && continue # deleting a remote ref: nothing to publish
+  if ! is_zero "$remote_sha" && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    range="$remote_sha..$local_sha"
+  else
+    range="$local_sha --not --remotes" # new branch (or unknown remote tip): unpublished commits
+  fi
+  branch=${remote_ref#refs/heads/}
+  node "$check" --range "$range" --branch "$branch" </dev/null || status=1
+done
+exit $status

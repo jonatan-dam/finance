@@ -1,0 +1,8 @@
+# gitleaks configuration for this public repository.
+# Run through scripts/public-check.mjs, which always adds --redact --no-banner
+# --ignore-gitleaks-allow (inline "gitleaks:allow" comments cannot silence a finding).
+# Extends the built-in default rule set; add repo-specific rules below when needed.
+title = "finance"
+
+[extend]
+useDefault = true
