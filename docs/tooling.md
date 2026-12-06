@@ -101,6 +101,10 @@ Other tools, checked 2026-12-06:
 | Runner: clean tree | after every headless phase | Checked after the interactive spec session too, so every gate approves a commit | design decision, 2026-12-06 |
 | Runner: facts session | `claude -p "/reverify-facts --due"` | Also `--permission-mode acceptEdits` (roles.json `runner.facts_permission_mode`): with no mode, `-p` runs start in Manual mode and deny the fact-checker's edits. The runner stages only `data/**` and `docs/facts-log.md` and refuses any other change | headless "Auto-approve tools", 2026-12-06 |
 | Runner: extra command and answers | — | `pnpm task unblock <id> [phase]` clears a blocked task (approved-test abort, review limit). End of input at a gate prompt means `q` (wait), never a rejection | design decision, 2026-12-06 |
+| Lock: `Write(path)` deny rules | Edit and Write deny on the lock paths | **Edit only.** `Write(path)` rules are accepted but never matched; `Edit(path)` covers Edit, Write and NotebookEdit | permissions "`Write(path)` … rules don't match", 2026-12-07 |
+| Permission rule anchors | `./path` | **`/path`.** In a rule, `./path` is relative to the current directory; `/path` anchors at the primary working directory for project settings. All project-path rules now use `/`. Sandbox paths keep `./` (project root in sandbox syntax) | permissions "How path patterns match", 2026-12-07 |
+| Lock: private store deny | added in S8 with the rest of the lock | Added as the last setup step, after the private hand-off is written, then probed (A13). Denying it earlier would stop the setup session writing the private hand-off | design decision, 2026-12-07 |
+| Sandbox setup hosts | removed in S8 | Removed: `network.allowedDomains` is only `registry.npmjs.org`. Docs are still read with WebFetch, which the permission allowlist governs | 2026-12-07 |
 
 ## Acceptance evidence (S7, 2026-12-07)
 
