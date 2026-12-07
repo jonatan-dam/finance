@@ -134,6 +134,22 @@ Other tools, checked 2026-12-06:
 | A19 full-history scan | PASS | 2026-12-07: `public-check --history` with the real hashed terms → `PASS (history)`, exit 0, on all commits up to the private-store lock. Owner's manual review of the tracked tree, commit messages and branch names, plus their own searches of the full history: clean |
 | A20 read-back | at G4 | run by the owner after the repository is public |
 
+## Vulnerability alerts
+
+One row per Dependabot alert, dated when logged. Any dependency change needs the owner's approval;
+an exception to the 7-day release-age rule is the owner's decision.
+
+| Logged | Alert | Package | Relationship | Scope | Advisory | Severity | Vulnerable | Patched | Status |
+|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-07 | #1 (`pnpm-lock.yaml`) | `minimatch` 11.0.9 | transitive (via `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`) | dev | GHSA-3924-r96c-gp9w / CVE-2026-141514 | low | `>= 11.0.6, <= 11.0.9` | 11.0.10 | Open. All three parents accept `^11.0.x`, so a lockfile-only update reaches 11.0.10 (no override). Release age of 11.0.10 not yet checked [?]. Proposed: lockfile update after the owner's approval. The only open Dependabot PR (#1, TypeScript 6 → 7) is a version update, not the fix |
+
+## CI on the first push (2026-12-07)
+
+| Item | Finding | Decision |
+|---|---|---|
+| `check` job, public-check `--history` | Failed with one `email` finding in a commit message not on `main`. CI checks out with `fetch-depth: 0`, and `--history` scans `rev-list --all`, which includes the remote Dependabot branch. The flagged value is GitHub's support address in Dependabot's `Signed-off-by` trailer (line 19, column 33) [L, from the redacted log] | Proposed: add that address to `ALLOWED_EMAILS` in `tools/patterns.mjs` (locked path; owner edits). Scanning every branch stays, since every branch of a public repository is public |
+| Dependabot TypeScript 7 PR | STATUS said Dependabot ignores TypeScript 7, but `.github/dependabot.yml` has no `ignore` entry | Proposed: add the `ignore` entry (locked path; owner edits) and close PR #1 |
+
 ## Still to check (by stage)
 
 - S8: A13 after the lock is committed.

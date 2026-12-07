@@ -25,8 +25,14 @@ None (setup).
 - The public gate (G4): full-history scan and manual review passed (A19); the owner pushes `main`,
   makes the repository public, applies the security settings and the `main` ruleset, then reads
   back (A20). A20's result is recorded later through a pull request.
-- The toolchain stays on TypeScript 6.0.x until typescript-eslint supports 7 [L]; Dependabot
-  is told to ignore that major version.
+- Dependabot alert #1 (2026-12-07): `minimatch` 11.0.9, transitive dev dependency, low,
+  GHSA-3924-r96c-gp9w, patched in 11.0.10. Owner: confirm 11.0.10 is at least 7 days old, then
+  approve a lockfile-only update or accept the alert. Details in `docs/tooling.md`.
+- First CI run on `main` failed: the full-history scan flags Dependabot's `Signed-off-by` trailer.
+  Owner: apply the proposed `tools/patterns.mjs` allowlist change (locked path).
+- The toolchain stays on TypeScript 6.0.x until typescript-eslint supports 7 [L]. The Dependabot
+  `ignore` entry for that major version is missing; owner: add it to `.github/dependabot.yml`
+  (locked path) and close Dependabot PR #1.
 
 ## Assumptions to watch
 
