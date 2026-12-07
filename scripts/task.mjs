@@ -3,7 +3,7 @@
 // postconditions checked here, not by Claude; push, PR and merge only after the owner's "y".
 // Commands: next [--id T###] [--once] [--dry-run] [--no-wait] (default) | status |
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
-//   role <role> | facts [--no-wait] | smoke [--no-wait] | approve-skill <name>
+//   role <role> | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>
 // Numbers and phase lists: .claude/roles.json "runner". State (gitignored, runner-only):
 // .claude/state/tasks.json, approvals.log, runner.lock; session output: .claude/runs/.
 // Binaries: CLAUDE_BIN, GH_BIN, PNPM_BIN (defaults claude, gh, pnpm); git is real git.
@@ -522,11 +522,23 @@ async function smoke(ctx) {
   }
 }
 
-async function facts(ctx) {
-  const due = run(ctx, process.execPath, [join(SCRIPTS, "facts-due.mjs")]);
-  if (due.status !== 0) fail(`facts-due failed: ${due.stderr.trim()}`);
-  ctx.io.out(due.stdout.trim());
-  if (/none due/.test(due.stdout)) return;
+async function facts(ctx, ids = []) {
+  if (ids.length) {
+    const known = new Set(
+      (readJson(join(ctx.root, "data", "facts.json"), { facts: [] }).facts ?? []).map((f) => f.id),
+    );
+    for (const a of ids) {
+      const taxFile = /^data\/tax\/\d{4}\.json$/.test(a) && existsSync(join(ctx.root, a));
+      if (!taxFile && !known.has(a))
+        throw new Stop(2, `unknown fact id or tax file: ${a}\n${USAGE}`);
+    }
+  } else {
+    const due = run(ctx, process.execPath, [join(SCRIPTS, "facts-due.mjs")]);
+    if (due.status !== 0) fail(`facts-due failed: ${due.stderr.trim()}`);
+    ctx.io.out(due.stdout.trim());
+    if (/none due/.test(due.stdout)) return;
+  }
+  const title = ids.length ? "Re-verify facts" : "Update due facts";
   const release = lock(ctx);
   try {
     const date = iso(ctx.io.now()).slice(0, 10);
@@ -538,7 +550,7 @@ async function facts(ctx) {
       headless: true,
       maxTurns: ctx.runner.facts_max_turns,
       permissionMode: ctx.runner.facts_permission_mode,
-      prompt: "/reverify-facts --due",
+      prompt: ids.length ? `/reverify-facts ${ids.join(" ")}` : "/reverify-facts --due",
     });
     const env = { FINANCE_TASK: "", FINANCE_PHASE: "facts", FINANCE_ROLE: "" };
     const r = session(ctx, { args, env, mode: "headless", label: `facts-${date}` });
@@ -550,14 +562,14 @@ async function facts(ctx) {
     if (!changed.length) return ctx.io.out("facts: no changes");
     gitOut(ctx, ["add", "-A", "--", ...changed]);
     if (!publicCheck(ctx, ["--staged"])) fail("public-check failed on the staged fact changes");
-    gitOut(ctx, ["commit", "-q", "-m", "Update due facts"]);
+    gitOut(ctx, ["commit", "-q", "-m", title]);
     const list = changed.map((f) => `- ${f}`).join("\n");
     await mergeFlow(ctx, {
       label: branch,
       branch,
       module: "data",
-      title: "Update due facts",
-      body: `Re-verified the facts that were due; sources are in docs/facts-log.md.\n\n${list}\n`,
+      title,
+      body: `${ids.length ? "Re-verified the named facts" : "Re-verified the facts that were due"}; sources are in docs/facts-log.md.\n\n${list}\n`,
     });
   } finally {
     release();
@@ -616,7 +628,7 @@ export async function main(argv, io = realIO()) {
       unblock: () => unblock(ctx, pos),
       new: () => newTask(ctx, pos),
       role: () => roleCmd(ctx, pos),
-      facts: () => facts(ctx),
+      facts: () => facts(ctx, pos),
       smoke: () => smoke(ctx),
       "approve-skill": () => approveSkill(ctx, pos),
     };

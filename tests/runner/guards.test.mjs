@@ -550,6 +550,36 @@ describe("smoke, role and facts", () => {
     );
   });
 
+  test("facts <id>: named ids run /reverify-facts without being due; unknown ids are refused", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    const fact = { id: "synthetic.rate", value: "unknown", next_check: null };
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Synthetic placeholder fact"]);
+
+    const bad = await runTask(dir, ["facts", "synthetic.missing"], { env });
+    assert.equal(bad.code, 2);
+    assert.equal(bad.calls.filter((x) => x.bin === "claude").length, 0);
+
+    const work = {
+      match: "reverify-facts",
+      stdout: jsonResult("Follow-up tasks: none"),
+      actions: [{ write: ["docs/facts-log.md", "# Facts log\n\n- synthetic.rate checked\n"] }],
+    };
+    const r = await runTask(dir, ["facts", "synthetic.rate"], {
+      env,
+      script: { claude: [work], gh: ghMerge() },
+      answers: ["y", "y"],
+    });
+    assert.equal(r.code, 0, r.err);
+    const c = r.calls.find((x) => x.bin === "claude");
+    assert.equal(c.argv.at(-1), "/reverify-facts synthetic.rate");
+    assert.equal(
+      git(dir, ["log", "-1", "--format=%s", "facts/2026-12-06"]).trim(),
+      "Re-verify facts",
+    );
+  });
+
   test("facts: changes outside data/ and the facts log are never staged", async () => {
     const env = { FACTS_TODAY: "2026-12-06" };
     const { dir } = makeRunnerRepo([CHORE]);

@@ -17,6 +17,11 @@ Re-verify these facts: $ARGUMENTS
 
 !`pnpm facts:due`
 
+## Before you start
+
+If WebFetch is not available in this session, change no file. Reply only:
+`No web access in this session; run pnpm task facts <ids> from a terminal.` and stop.
+
 ## Steps, for each fact
 
 1. Read the current entry: value, unit, status, label, source, `checked_on`, `next_check`, `trigger`.

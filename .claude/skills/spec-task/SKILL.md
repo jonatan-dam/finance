@@ -41,8 +41,10 @@ their personal details**. Nothing the owner says about their own situation goes 
 
 Also:
 - Copy the acceptance criteria into the task file's "Acceptance criteria" section.
-- New public facts the spec needs: add a placeholder to `data/facts.json` with label `?` and value
-  "unknown", or run `/reverify-facts <fact-id>`. Never type a rate or limit from memory.
+- New public facts the spec needs: add a placeholder to `data/facts.json` with label `?`, value
+  "unknown", status "unknown" and `next_check` set to today, so `pnpm task facts` picks it up.
+  Role sessions have no web access: do not run `/reverify-facts` here. List the fact as an open
+  question and tell the owner to run `pnpm task facts <fact-id>`. Never type a rate or limit from memory.
 - Decisions go in the task's "Decisions and assumptions" section, with labels; a lasting
   architectural decision gets `/new-adr`.
 - Set the SPEC's status line to "draft, awaiting spec gate".

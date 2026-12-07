@@ -37,7 +37,8 @@ and loan and tax modules. Priorities: privacy and security, then accuracy, then 
 ## Working style
 - One task phase per session. End with /end-session.
 - At the context limit the Stop hook asks you to hand off; do so. A fresh session continues.
-- Unsure about a fact: /reverify-facts. Unsure about intent: ask.
+- Unsure about a fact: /reverify-facts in a session with web access; in a runner role session, ask
+  the owner to run `pnpm task facts <fact-id>`. Unsure about intent: ask.
 - A procedure repeated twice: /propose-skill.
 
 # Compact instructions

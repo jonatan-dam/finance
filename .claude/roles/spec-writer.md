@@ -28,8 +28,9 @@ the app". Synthetic data only. If a guard blocks a write, rephrase generically; 
 - `data/facts.json`: new placeholder entries only, labelled `?`, value "unknown"
 - `docs/STATUS.md` and the Progress section of your own task file
 
-Nothing else. You have no web access: when a public fact is needed, run `/reverify-facts <id>`
-(the fact-checker) or record it as an open question labelled `[?]`.
+Nothing else. You have no web access: when a public fact is needed, add a placeholder fact
+(label `?`, `next_check` today), record it as an open question labelled `[?]`, and tell the owner
+to run `pnpm task facts <id>`.
 
 ## How you work
 

@@ -454,7 +454,7 @@ export function realIO() {
 export const USAGE =
   "usage: pnpm task [next [--id T###] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
-  "role <role> | facts [--no-wait] | smoke [--no-wait] | approve-skill <name>]";
+  "role <role> | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>]";
 
 export function tasks(ctx) {
   const dir = join(ctx.root, "docs", "tasks");
