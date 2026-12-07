@@ -94,6 +94,8 @@
       "Edit(/.github/**)",
       "Edit(/.gitleaks.toml)",
       "Edit(/tools/**)",
+      "Read(~/code/finance-private/**)",
+      "Edit(~/code/finance-private/**)",
       "Bash(git push *)",
       "Bash(git merge *)",
       "Bash(git rebase *)",
@@ -160,7 +162,8 @@
         "~/.bash_history",
         "~/.claude/projects",
         "~/.claude/history.jsonl",
-        "/mnt"
+        "/mnt",
+        "~/code/finance-private"
       ]
     },
     "credentials": {
