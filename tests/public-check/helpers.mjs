@@ -149,8 +149,8 @@ export function fakeGitleaks(fail = false) {
   writeFileSync(
     p,
     fail
-      ? '#!/bin/sh\necho "Finding: REDACTED"\necho "leaks found: 1" >&2\nexit 1\n'
-      : "#!/bin/sh\nexit 0\n",
+      ? '#!/bin/sh\ncat >/dev/null\necho "Finding: REDACTED"\necho "leaks found: 1" >&2\nexit 1\n'
+      : "#!/bin/sh\ncat >/dev/null\nexit 0\n",
   );
   chmodSync(p, 0o755);
   return p;
