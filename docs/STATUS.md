@@ -25,6 +25,10 @@ of øre, `bigint` inside rate arithmetic (ADR 0002 accepted, pending the gate).
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - T001 spec gate: `pnpm task approve T001 spec` or `pnpm task reject T001 spec "<reason>"`.
+- `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
+- Runner change (protected paths, owner only): role sessions have no web tools, so a forked
+  `/reverify-facts` there cannot fetch; let `pnpm task facts` take fact ids, and make new
+  placeholders due on creation.
 - Dependabot alert #1 (`minimatch`): the owner approved the lockfile-only update to 11.0.10 on
   2026-12-07, after its 7-day release age; this pull request applies it. Owner: confirm the alert
   closes after the merge. Details in `docs/tooling.md`.
