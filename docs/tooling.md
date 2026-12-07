@@ -132,7 +132,7 @@ Other tools, checked 2026-12-06:
 | A17 workflow lint | PASS | `tests/public-check`: `pull_request_target`, `workflow_run`, unpinned action, no top-level `permissions`, `${{ github.event.* }}` in `run:`, `runs-on: self-hosted` each fail |
 | A18 missing hash file | PASS | `tests/public-check` and `tests/hooks`: hooks and guard fail closed with a clear message |
 | A19 full-history scan | PASS | 2026-12-07: `public-check --history` with the real hashed terms → `PASS (history)`, exit 0, on all commits up to the private-store lock. Owner's manual review of the tracked tree, commit messages and branch names, plus their own searches of the full history: clean |
-| A20 read-back | at G4 | run by the owner after the repository is public |
+| A20 read-back | PASS | 2026-12-07, run by the owner after the repository was made public: visibility `PUBLIC`; secret scanning and push protection `enabled`; private vulnerability reporting `enabled`; CodeQL default setup `configured`; one ruleset on the default branch, `active`, with rules `deletion`, `non_fast_forward`, `pull_request` and `required_status_checks` (required check: `check`). Dependabot security updates are `disabled`, by design: dependency fixes are lockfile updates the owner approves after the 7-day release age |
 
 ## Vulnerability alerts
 
