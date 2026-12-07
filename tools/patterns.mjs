@@ -23,8 +23,11 @@ export const ALLOWED_TEST_CARDS = [
   "371449635398431",
   "6011111111111117",
 ];
-/** Exact addresses that are public by design. Suffix rule: GitHub per-user noreply addresses. */
-export const ALLOWED_EMAILS = ["noreply@anthropic.com", "noreply@github.com"];
+/**
+ * Exact addresses that are public by design. Suffix rule: GitHub per-user noreply addresses.
+ * support@github.com: the `Signed-off-by: dependabot[bot]` trailer in Dependabot commits.
+ */
+export const ALLOWED_EMAILS = ["noreply@anthropic.com", "noreply@github.com", "support@github.com"];
 const ALLOWED_EMAIL_SUFFIXES = ["@users.noreply.github.com"];
 const ALLOWED_EMAIL_DOMAINS =
   /(^|\.)(example\.(com|org|net)|[a-z0-9-]+\.(example|invalid|test|localhost)|example|invalid|test|localhost)$/i;
