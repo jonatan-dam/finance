@@ -147,8 +147,8 @@ an exception to the 7-day release-age rule is the owner's decision.
 
 | Item | Finding | Decision |
 |---|---|---|
-| `check` job, public-check `--history` | Failed with one `email` finding in a commit message not on `main`. CI checks out with `fetch-depth: 0`, and `--history` scans `rev-list --all`, which includes the remote Dependabot branch. The flagged value is GitHub's support address in Dependabot's `Signed-off-by` trailer (line 19, column 33) [L, from the redacted log] | Proposed: add that address to `ALLOWED_EMAILS` in `tools/patterns.mjs` (locked path; owner edits). Scanning every branch stays, since every branch of a public repository is public |
-| Dependabot TypeScript 7 PR | STATUS said Dependabot ignores TypeScript 7, but `.github/dependabot.yml` has no `ignore` entry | Proposed: add the `ignore` entry (locked path; owner edits) and close PR #1 |
+| `check` job, public-check `--history` | Failed with one `email` finding in a commit message not on `main`. CI checks out with `fetch-depth: 0`, and `--history` scans `rev-list --all`, which includes the remote Dependabot branch. The flagged value is GitHub's support address in Dependabot's `Signed-off-by` trailer (line 19, column 33) [L, from the redacted log] | Applied by the owner in `d275cda`: that address is in `ALLOWED_EMAILS` in `tools/patterns.mjs`. Scanning every branch stays, since every branch of a public repository is public. Next CI run not yet confirmed |
+| Dependabot TypeScript 7 PR | STATUS said Dependabot ignores TypeScript 7, but `.github/dependabot.yml` has no `ignore` entry | Applied by the owner in `d275cda`: the `ignore` entry is in `.github/dependabot.yml`. Closing PR #1 is the owner's step |
 
 ## Still to check (by stage)
 

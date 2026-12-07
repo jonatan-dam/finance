@@ -29,11 +29,9 @@ None (setup).
   GHSA-3924-r96c-gp9w, patched in 11.0.10 (published 2026-11-30T19:39:16Z [V], 7 days old from
   2026-12-07T19:39:16Z). Owner: approve a lockfile-only update after that time, or accept the
   alert. Details in `docs/tooling.md`.
-- First CI run on `main` failed: the full-history scan flags Dependabot's `Signed-off-by` trailer.
-  Owner: apply the proposed `tools/patterns.mjs` allowlist change (locked path).
-- The toolchain stays on TypeScript 6.0.x until typescript-eslint supports 7 [L]. The Dependabot
-  `ignore` entry for that major version is missing; owner: add it to `.github/dependabot.yml`
-  (locked path) and close Dependabot PR #1.
+- First CI run on `main` failed on Dependabot's `Signed-off-by` trailer. The owner applied the
+  allowlist change and the TypeScript 7 `ignore` entry (`d275cda`). Owner: confirm the next CI
+  run passes, and close Dependabot PR #1 if it is still open.
 
 ## Assumptions to watch
 
