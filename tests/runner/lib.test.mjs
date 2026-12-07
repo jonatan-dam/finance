@@ -92,6 +92,8 @@ describe("command building", () => {
       ".claude/roles/test-writer.md",
       "-n",
       "T009-tests",
+      "--effort",
+      "high",
       "-p",
       "--output-format",
       "json",
