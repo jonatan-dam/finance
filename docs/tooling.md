@@ -141,7 +141,7 @@ an exception to the 7-day release-age rule is the owner's decision.
 
 | Logged | Alert | Package | Relationship | Scope | Advisory | Severity | Vulnerable | Patched | Status |
 |---|---|---|---|---|---|---|---|---|---|
-| 2026-12-07 | #1 (`pnpm-lock.yaml`) | `minimatch` 11.0.9 | transitive (via `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`) | dev | GHSA-3924-r96c-gp9w / CVE-2026-141514 | low | `>= 11.0.6, <= 11.0.9` | 11.0.10 | Open. All three parents accept `^11.0.x`, so a lockfile-only update reaches 11.0.10 (no override). Release age of 11.0.10 not yet checked [?]. Proposed: lockfile update after the owner's approval. The only open Dependabot PR (#1, TypeScript 6 → 7) is a version update, not the fix |
+| 2026-12-07 | #1 (`pnpm-lock.yaml`) | `minimatch` 11.0.9 | transitive (via `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`) | dev | GHSA-3924-r96c-gp9w / CVE-2026-141514 | low | `>= 11.0.6, <= 11.0.9` | 11.0.10 | Open. All three parents accept `^11.0.x`, so a lockfile-only update reaches 11.0.10 (no override). 11.0.10 was published 2026-11-30T19:39:16Z [V] (npm registry `time`, read by the owner 2026-12-07), so it is 7 days old from 2026-12-07T19:39:16Z. Proposed: lockfile update after that time, with the owner's approval. The only open Dependabot PR (#1, TypeScript 6 → 7) is a version update, not the fix |
 
 ## CI on the first push (2026-12-07)
 
