@@ -6,8 +6,10 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 Setup done: guards, skeleton, toolchain, Claude Code layer, task runner (`pnpm task`), CI,
 acceptance tests (evidence in `docs/tooling.md`), the settings lock (approved), and the workflow
-write-up (`docs/ai-workflow.md`). Last step, run by the owner: the public gate (full-history scan,
-visibility, security settings, `main` ruleset). No application code yet; next is `pnpm task smoke`.
+write-up (`docs/ai-workflow.md`), and the public gate (G4): full-history scan (A19), then the
+repository made public with its security settings and the `main` ruleset, read back by the owner
+(A20 PASS, 2026-12-07). `main` now takes changes by pull request only. No application code yet;
+next is `pnpm task smoke`.
 
 ## Current task
 
@@ -22,9 +24,7 @@ None (setup).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- The public gate (G4): full-history scan and manual review passed (A19); the owner pushes `main`,
-  makes the repository public, applies the security settings and the `main` ruleset, then reads
-  back (A20). A20's result is recorded later through a pull request.
+- `pnpm task smoke`: five `SMOKE-OK` lines (A14), then `pnpm task next` starts T001's spec phase.
 - Dependabot alert #1 (2026-12-07): `minimatch` 11.0.9, transitive dev dependency, low,
   GHSA-3924-r96c-gp9w, patched in 11.0.10 (published 2026-11-30T19:39:16Z [V], 7 days old from
   2026-12-07T19:39:16Z). Owner: approve a lockfile-only update after that time, or accept the
