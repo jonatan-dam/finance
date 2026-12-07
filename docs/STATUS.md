@@ -22,7 +22,9 @@ None (setup).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- The public gate (G4): full-history scan with the real hashed terms, then visibility and settings.
+- The public gate (G4): full-history scan and manual review passed (A19); the owner pushes `main`,
+  makes the repository public, applies the security settings and the `main` ruleset, then reads
+  back (A20). A20's result is recorded later through a pull request.
 - The toolchain stays on TypeScript 6.0.x until typescript-eslint supports 7 [L]; Dependabot
   is told to ignore that major version.
 
