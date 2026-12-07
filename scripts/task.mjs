@@ -487,6 +487,7 @@ function roleCmd(ctx, [role]) {
     roleFile: `.claude/roles/${role}.md`,
     rc: true,
     name: role,
+    effort: cfg.effort,
   });
   interactive(ctx, args, { FINANCE_ROLE: role });
 }
@@ -501,6 +502,7 @@ async function smoke(ctx) {
       const args = lib.claudeArgs({
         agent: cfg.agent,
         roleFile: `.claude/roles/${role}.md`,
+        effort: cfg.effort,
         headless: true,
         maxTurns: ctx.runner.smoke_max_turns,
         prompt: "/smoke",

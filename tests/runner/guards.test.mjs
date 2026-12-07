@@ -490,6 +490,8 @@ describe("smoke, role and facts", () => {
       "--rc",
       "-n",
       "planner",
+      "--effort",
+      "high",
     ]);
     assert.equal(r.calls[0].env.FINANCE_ROLE, "planner");
   });

@@ -147,7 +147,7 @@ export function phaseSession(roles, task, phase) {
     roleFile: role ? `.claude/roles/${role}.md` : null,
     rc: mode === "interactive",
     name: `${task.id}-${phase}`,
-    effort: task.effort,
+    effort: task.effort ?? cfg?.effort,
     headless: mode === "headless",
     stream,
     maxTurns,
