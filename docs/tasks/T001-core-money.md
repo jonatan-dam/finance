@@ -47,19 +47,66 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), draft aw
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec phase done; waiting on the owner's spec gate (`pnpm task approve T001 spec`
-  or `pnpm task reject T001 spec "<reason>"`).
-- **Done:** two interview rounds; Money section of `src/core/SPEC.md` written (API, acceptance
-  criteria, invariants, synthetic examples, config, out of scope, open questions); criteria copied
-  above; ADR 0002 updated to accepted with the `bigint`/`number` comparison; placeholder fact
-  `actual.api.amount_integer_minor_unit` added, reverify attempted (unreachable, stays [?]).
-  Commit: "T001: hand-off spec".
-- **Next step:** after spec approval, the tests phase: the test-writer turns the acceptance criteria,
-  invariants and synthetic examples into vitest + fast-check tests under `src/core`.
-- **Failing checks:** none (`pnpm public:check` PASS).
-- **Files changed:** `src/core/SPEC.md`, `src/core/CLAUDE.md`, `docs/adr/0002-money-integer-ore.md`,
-  `docs/tasks/T001-core-money.md`, `data/facts.json`, `docs/facts-log.md`, `docs/STATUS.md`.
-- SPEC-QUESTION: `@actual-app/api` amount representation [?]; re-run
+- **Phase and state:** tests phase done (spec approved 2026-12-07); waiting on the owner's tests gate
+  (`pnpm task approve T001 tests` or `pnpm task reject T001 tests "<reason>"`).
+- **Done (tests phase):** interface stubs in `src/core/index.ts` and `src/core/types.ts` (exactly the
+  SPEC signatures; every function throws "not implemented", `ZERO` is the constant 0); 450 tests in 8
+  files; shared helpers with a `bigint` reference for exact rational rounding in
+  `tests/helpers/money.ts`; synthetic rounding-table fixture `fixtures/core/money-rounding-table.json`.
+  fast-check runs use a fixed seed (4242) and `includeErrorInReport`. Commit: "T001: hand-off tests".
+- **Test files** (criteria numbered 1–23 in the order listed above):
+  - `src/core/money.construction.test.ts`: criteria 1–3 (`ore`, `kroner`, `isMoney`), plus `ZERO`
+    and `toOre`. Fails: stubs throw "not implemented".
+  - `src/core/money.parse.test.ts`: criteria 4–6 (`parseMoney` grammar, exact values, error kinds
+    with input, `toDecimalString` canonical form and round trip); all parsing synthetic examples.
+    Fails: stubs throw.
+  - `src/core/money.arithmetic.test.ts`: criteria 7–9 (`add`…`abs` exact with `RangeError` at the
+    limits, `sum([])`, all comparisons against integer order, `min()`/`max()` with no arguments,
+    `withinTolerance` including |a − b| beyond the safe range). Fails: stubs throw.
+  - `src/core/money.rates.test.ts`: criteria 10–14 and 21 (`parseRate`/`parsePercent` grammar and
+    exact ÷ 100; rounding table from the fixture for all five functions and modes; all rate
+    synthetic examples; properties against the `bigint` reference; rounding invariants; exactness near
+    ±MAX_SAFE_INTEGER, e.g. rate 0.999999999999999999; `// @ts-expect-error` for an omitted mode;
+    structural `RangeError`s). Fails: stubs throw.
+  - `src/core/money.allocation.test.ts`: criteria 15–16 (synthetic examples, -0 parts, sign rule,
+    largest remainder with lower-index ties against a reference, invalid `n` and weights). Fails: stubs throw.
+  - `src/core/money.accounting.test.ts`: criteria 17–19 (`applyCredit`, `toDebitCredit`,
+    `fromDebitCredit`, `runningBalance`, synthetic examples and properties). Fails: stubs throw.
+  - `src/core/money.invariants.test.ts`: criterion 20 (no function returns -0 or a non-safe-integer
+    Money, a property per function group) and the Money brand (`@ts-expect-error`). Fails: stubs throw.
+  - `src/core/money.exports.test.ts`: criterion 22 (every SPEC function and type exported from
+    `index.ts`; no file outside `src/core` imports a core file other than its index). **Passes by
+    design:** it checks the interface stubs, which this phase delivers.
+- **Pass by design (42 of 450):** 38 export-surface checks (36 functions, `ZERO`, types), the
+  import-boundary scan, 2 `ZERO` checks (a constant in the stub), and the fixture's
+  `"_synthetic": true` check. All other 408 tests
+  fail, each because a stub throws "not implemented" (`toThrow(RangeError)` tests receive the stub's
+  plain `Error`); none fail for a syntax, import or fixture reason.
+- **Not covered by tests:** criterion 23 (ADR 0002 accepted) is a document check for review.
+  Criterion 21 (no floats on amounts) is covered by review plus the near-limit tests.
+- **Hand-computed expectations** near the safe limit were checked against the `bigint` reference
+  (`node -e`, read-only). The tests have not been run against any implementation: the guard keeps
+  the test-writer from writing a scratch implementation, even outside the repository.
+- **Lint note for the owner:** the module-boundary rule in `eslint.config.mjs` flags imports of
+  `tests/helpers/money.ts` from `src/core/*.test.ts` (and the helper's type import of
+  `src/core/index.ts`) as cross-module deep imports. Each such import has an
+  `eslint-disable-next-line no-restricted-imports` comment with a reason. Consider exempting test
+  helpers in the ESLint config; then the comments can go.
+- **Next step:** after the tests gate, the plan phase.
+- **Failing checks:** none expected beyond the new tests (`typecheck`, `eslint src/core tests/helpers`,
+  `biome ci`, `fixtures:check`, `public:check` PASS).
+- **Files changed (tests phase):** `src/core/index.ts`, `src/core/types.ts`, `src/core/money.*.test.ts`
+  (8 files), `tests/helpers/money.ts`, `fixtures/core/money-rounding-table.json`,
+  `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: `percentOf` when a negative exact value rounds to zero (e.g. part −1, whole 1000,
+  0 decimals, `toward-zero`): is the string `"0"` or `"-0"`? Not tested; the property test skips
+  this case.
+- SPEC-QUESTION: `parseMoney` for a string with 3+ decimals whose value is also outside the safe
+  range: `too-many-decimals` or `out-of-range`? The tests accept either kind for that case only.
+- SPEC-QUESTION: `sum` when a partial sum leaves the safe range but the total is inside (e.g.
+  [MAX, 1, −1]): `RangeError` (a left fold of `add`) or the exact total? Not tested; the overflow
+  tests use lists whose total is out of range.
+- SPEC-QUESTION (from the spec phase): `@actual-app/api` amount representation [?]; re-run
   `/reverify-facts actual.api.amount_integer_minor_unit` in a session with web access. Does not block
   T001.
 
@@ -83,3 +130,12 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), draft aw
 - Signed Money: negative = money out (debit). Bank sign conventions are normalised in adapters.
 - `MoneyResult` is local to Money; the general Result type (later task) may replace it if it keeps
   the same shape.
+- Tests phase: Rate is opaque, so two Rates count as equal when `multiply` gives the same result for
+  a fixed set of probe amounts (including ±MAX_SAFE_INTEGER) in every mode [L] (decision of the test
+  writer; deep equality would tie the tests to one internal representation).
+- Tests phase: a `-0` ban covers every returned Money, including the zero parts of `allocate` and
+  `allocateByWeights` for a negative amount and both columns of `toDebitCredit(ZERO)` [V] (SPEC
+  invariant "every returned Money … !Object.is(m, -0)").
+- Tests phase: `withinTolerance` must return a boolean, not throw, when |a − b| is beyond the safe
+  range [L] (the criterion "true exactly when |a − b| ≤ t" covers all Money; only a negative
+  tolerance throws).

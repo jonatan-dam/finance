@@ -12,28 +12,26 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money: spec phase done, awaiting the spec gate. Money is a branded safe-integer `number`
-of øre, `bigint` inside rate arithmetic (ADR 0002 accepted, pending the gate).
+T001 core Money (branded safe-integer øre, `bigint` rate arithmetic, ADR 0002): spec approved;
+tests done (stubs + 450 tests, 408 failing on the stubs), awaiting the tests gate.
 
 ## Next 3 tasks
 
-1. T001 core: tests phase after spec approval.
+1. T001 core: plan phase after the tests gate, then implement.
 2. T002 config: instance-config schema, `config/example.json`, facts loaders with zod.
 3. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001 spec gate: `pnpm task approve T001 spec` or `pnpm task reject T001 spec "<reason>"`.
+- T001 tests gate (`pnpm task approve|reject T001 tests`); three SPEC-QUESTIONs and an ESLint
+  test-helper exemption note in `docs/tasks/T001-core-money.md`.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
-- Runner change (protected paths, owner only): role sessions have no web tools, so a forked
-  `/reverify-facts` there cannot fetch; let `pnpm task facts` take fact ids, and make new
-  placeholders due on creation.
-- Dependabot alert #1 (`minimatch`): the owner approved the lockfile-only update to 11.0.10 on
-  2026-12-07, after its 7-day release age; this pull request applies it. Owner: confirm the alert
-  closes after the merge. Details in `docs/tooling.md`.
-- CI on `main` is green (2026-12-07), after the Dependabot sign-off fix (`d275cda`) and the
-  no-reply author fix (PR #3). Owner: close Dependabot PR #1 if it is still open.
+- Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
+  `pnpm task facts` take fact ids, and make new placeholders due on creation.
+- Dependabot alert #1 (`minimatch`): update to 11.0.10 merged (PR #4); owner: confirm the alert
+  closed. Details in `docs/tooling.md`.
+- CI on `main` is green (2026-12-07). Owner: close Dependabot PR #1 if it is still open.
 
 ## Assumptions to watch
 

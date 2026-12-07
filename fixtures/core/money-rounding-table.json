@@ -1,0 +1,61 @@
+{
+  "_synthetic": true,
+  "description": "Rounding table from src/core/SPEC.md (Money, Synthetic examples): an exact value in øre and the expected result per rounding mode. exactTenths is the exact value times 10, so tests can build it from whole øre.",
+  "source": "src/core/SPEC.md, Synthetic examples, rounding table (T001)",
+  "rows": [
+    {
+      "exact": "2.5",
+      "exactTenths": 25,
+      "half-away-from-zero": 3,
+      "half-even": 2,
+      "floor": 2,
+      "ceil": 3,
+      "toward-zero": 2
+    },
+    {
+      "exact": "3.5",
+      "exactTenths": 35,
+      "half-away-from-zero": 4,
+      "half-even": 4,
+      "floor": 3,
+      "ceil": 4,
+      "toward-zero": 3
+    },
+    {
+      "exact": "-2.5",
+      "exactTenths": -25,
+      "half-away-from-zero": -3,
+      "half-even": -2,
+      "floor": -3,
+      "ceil": -2,
+      "toward-zero": -2
+    },
+    {
+      "exact": "2.4",
+      "exactTenths": 24,
+      "half-away-from-zero": 2,
+      "half-even": 2,
+      "floor": 2,
+      "ceil": 3,
+      "toward-zero": 2
+    },
+    {
+      "exact": "-2.6",
+      "exactTenths": -26,
+      "half-away-from-zero": -3,
+      "half-even": -3,
+      "floor": -3,
+      "ceil": -2,
+      "toward-zero": -2
+    },
+    {
+      "exact": "4",
+      "exactTenths": 40,
+      "half-away-from-zero": 4,
+      "half-even": 4,
+      "floor": 4,
+      "ceil": 4,
+      "toward-zero": 4
+    }
+  ]
+}
