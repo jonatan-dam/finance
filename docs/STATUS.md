@@ -4,10 +4,10 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Phase
 
-Setup in progress. Done: guards, skeleton, toolchain, Claude Code layer, task runner (`pnpm task`),
-CI (passing on `main`; repository private), acceptance tests (evidence in `docs/tooling.md`), the
-settings lock. Now: owner approval of the lock (G3), then the public gate and the hand-over.
-No application code yet.
+Setup done: guards, skeleton, toolchain, Claude Code layer, task runner (`pnpm task`), CI,
+acceptance tests (evidence in `docs/tooling.md`), the settings lock (approved), and the workflow
+write-up (`docs/ai-workflow.md`). Last step, run by the owner: the public gate (full-history scan,
+visibility, security settings, `main` ruleset). No application code yet; next is `pnpm task smoke`.
 
 ## Current task
 
@@ -22,7 +22,7 @@ None (setup).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- Approval of the settings lock (G3); then the public gate (G4).
+- The public gate (G4): full-history scan with the real hashed terms, then visibility and settings.
 - The toolchain stays on TypeScript 6.0.x until typescript-eslint supports 7 [L]; Dependabot
   is told to ignore that major version.
 

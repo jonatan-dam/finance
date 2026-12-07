@@ -1,0 +1,165 @@
+# AI-assisted development workflow
+
+How this repository is built: AI agents (Claude Code) write the code, deterministic checks decide
+whether it is done, and one human approves at fixed gates. This page describes the design. The
+decision is in [ADR 0004](adr/0004-ai-workflow-automation.md); tool claims, versions, check dates and
+deviations are in [tooling.md](tooling.md).
+
+Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown. Claude Code details were checked
+against its documentation on 2026-12-06 and 2026-12-07 [V unless marked]; they change often.
+
+## Goals
+
+1. **A fresh context for every task phase.** Long sessions lose track of specs and rules.
+2. **The right model and effort per role**, chosen by configuration, not by the person typing.
+3. **A deterministic "done".** Type check, lint, tests, golden tests, fixture flags, gitleaks and
+   public-check pass or fail; an agent's opinion never does.
+4. **Nothing personal reaches GitHub.** The repository is public, and history is permanent.
+5. **The human approves only at gates**, and agents cannot approve for them.
+
+## The pieces
+
+| Piece | Where | What it does |
+|---|---|---|
+| Task runner | `scripts/task.mjs`, `pnpm task` | Starts one fresh `claude` process per phase, waits at gates, pushes and merges only after the human says yes |
+| Role agents | `.claude/agents/`, `.claude/roles.json`, `.claude/roles/*.md` | Model, effort, permission mode, turn limit and write paths per role |
+| Skills | `.claude/skills/<name>/SKILL.md` | One procedure per phase or chore, invoked by the runner as a slash command |
+| Hooks | `.claude/hooks/*.mjs`, wired in `.claude/settings.json` | Context at session start, write guard, formatting, done checks, hand-off pressure |
+| Scanner | `scripts/public-check.mjs`, `tools/patterns.mjs` | Credential patterns, hashed private terms, author emails, forbidden paths, workflow lint |
+| Git hooks | `.githooks/` | `pre-commit`, `commit-msg` and `pre-push` run the checks and the scanner |
+| CI | `.github/workflows/ci.yml` | `pnpm check` and a full-history scan on every push to `main` and every pull request |
+
+## Task phases
+
+A task is a file `docs/tasks/T###-slug.md` with a type (`feature`, `bug`, `chore`, `spec-only`) and a
+risk (`money`, `security`, `normal`). The pair selects the phases from `roles.json`:
+
+```
+money / security:  spec [gate] → tests [gate] → plan [gate] → implement → review → security → [merge]
+normal:            spec [gate] → plan [gate] → implement → review → [merge]
+chore:             plan [gate] → implement → review → [merge]
+spec-only:         spec [gate] → [merge]
+```
+
+| Phase | Role | Model, effort | Mode | Writes |
+|---|---|---|---|---|
+| spec | spec-writer | opus, high | interactive (interviews the human) | `SPEC.md`, module `CLAUDE.md`, ADRs, task files |
+| tests | test-writer | opus, high | headless | tests, fixtures, interface stubs |
+| plan | planner | opus, high | headless | `T###-plan.md` only |
+| implement | implementer (mechanic for chores) | opus, medium (sonnet, low) | headless | `src/**` except tests, specs and module rules |
+| review | reviewer subagent | — | headless, read-only | verdict only |
+| security | security-reviewer subagent | — | headless, read-only | verdict only |
+
+Rules the runner enforces, not the agents:
+- **Approved tests are frozen.** If the implement phase changes a file under the frozen test globs,
+  the runner aborts the phase.
+- **Review loop limit.** A `BLOCK` verdict sends the task back to implement; after the configured
+  number of loops the task is marked blocked for the human.
+- **Restart limit.** A phase that hands off at its context limit restarts fresh, a bounded number of
+  times.
+- **Plan usage.** Before each session the runner reads the plan usage the status line saved and waits
+  for the reset when the 5-hour or 7-day usage is above the configured percentage.
+- **One runner at a time** (a lock file in `.claude/state/`).
+- **Merge** is squash-only, after CI passes and the human answers "y". Modules on a configured list
+  get a reminder to run a deeper review first.
+
+Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
+`pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
+`pnpm task facts`, `pnpm task smoke`, `pnpm task role <role>`.
+
+## How each goal is met
+
+**Fresh context.** Claude Code cannot run `/clear` or `/compact` on itself [V], so the runner starts a
+new process per phase. A role agent used as the main session has an **empty body**, because a
+non-empty agent body replaces the default system prompt [V]; the role text is appended with
+`--append-system-prompt-file` instead [V]. A SessionStart hook (`startup`, `resume`, `clear`, `compact`)
+injects the role, write scope, task file, the top of `docs/STATUS.md` and recent commits.
+
+**Hand-off before the context degrades.** The status line saves token counts and plan usage to
+`.claude/state/`. The Stop hook nudges the session to run `/end-session` at a soft limit and blocks
+stopping at a hard limit until the hand-off marker is printed; the runner then restarts the phase.
+`/end-session` writes the task's Progress section and `docs/STATUS.md`. If compaction happens anyway,
+a PreCompact hook lists what the summary must keep.
+
+**Deterministic done.** The Stop hook runs `pnpm check:fast` for implementing roles and the type
+check for the test writer. A failure returns exit code 2 with trimmed output, which sends Claude back
+to work [V]; it does not loop forever. Reviews run as skills with `context: fork` and a read-only
+agent, so the reviewer never sees the conversation that produced the code [V].
+
+**Write scope.** The PreToolUse guard reads `roles.json` and denies writes outside the role's paths,
+writes to protected paths, credential-like content, private terms, and Bash commands that skip git
+hooks (`--no-verify`, `-n`, `core.hooksPath`). The guard is best effort; the real boundary is below.
+
+**Self-protection ("the lock").** The settings, hooks, agents, roles, skills, runner state, scripts,
+git hooks, workflows, scanner patterns and gitleaks config are protected twice:
+- permission deny rules on `Edit(...)`, which also cover Write and NotebookEdit [V];
+- the sandbox's `filesystem.denyWrite`, which stops shell commands too [V].
+
+Approvals and runner state live in `.claude/state/`, which is gitignored and written only by the
+runner, so an agent cannot approve its own gate.
+
+**Sandbox.** Bash runs in the OS sandbox with `allowUnsandboxedCommands: false`, network limited to
+the npm registry, reads denied for secrets, credentials, exports and backups, and bypass and auto
+permission modes disabled. Web documentation is read through WebFetch, limited to an allowlist of
+primary-source domains.
+
+## Nothing personal in the public repository
+
+The app is configured per instance; anything about the person using it lives in instance config
+outside the repository. The repository itself is checked by one scanner, run from six places:
+
+| Where | When | Checks |
+|---|---|---|
+| guard hook | every Edit and Write by Claude | patterns, private terms |
+| `pre-commit` | staged files | patterns, private terms, plus format, lint, types, fixtures |
+| `commit-msg` | the message | patterns, private terms |
+| `pre-push` | the pushed range and branch name | everything, including author emails |
+| runner | PR title and body, before `gh` is called | patterns, private terms |
+| CI | full history | everything except private terms |
+
+**Private terms** are words that would identify the person: names of institutions they use, places,
+and the like. They are stored outside the repository as salted hashes, added by the human in their own
+terminal; agents never see the plain terms. The scanner hashes candidate words and compares, and on a
+hit reports only the file, line and term number. If the hash file is missing, the hooks and the guard
+fail closed.
+
+Other layers: gitleaks with `--redact`, a UserPromptSubmit tripwire that blocks prompts containing
+account numbers, national ID numbers, IBANs, card numbers or tokens (by check digit, so synthetic test
+values pass), a fixture check that requires `"_synthetic": true` in every fixture, and GitHub secret
+scanning with push protection once the repository is public.
+
+## Facts and tax values
+
+No rate, limit or tax value is a literal in code. They live in `data/facts.json` and
+`data/tax/<year>.json` with a source, a check date and a label. `pnpm facts:due` lists facts whose
+check date has passed; `pnpm task facts` runs a fact-checker subagent that may write only `data/` and
+`docs/facts-log.md`, and the runner commits its changes. A label is never upgraded without a dated
+primary source.
+
+## CI and GitHub
+
+- Triggers are only `push` to `main` and `pull_request`; never `pull_request_target` or
+  `workflow_run`.
+- Top-level `permissions: {}`, `contents: read` per job; actions pinned to full commit hashes; no
+  secrets; GitHub-hosted runners only; event data never interpolated into `run:`.
+- The scanner lints the workflows for all of the above.
+- Dependabot opens grouped weekly updates with a cooldown; pnpm refuses packages younger than 7 days.
+- `main` is protected by a ruleset: changes by pull request only, CI must pass, no force pushes or
+  deletion.
+
+## What stays manual
+
+- The gates: spec, tests, plan and merge.
+- The spec interview, which runs interactively.
+- Adding private terms.
+- GitHub repository settings and visibility.
+- Anything in `docs/runbooks/`: steps only the person running the app can do.
+
+## Trade-offs and limits
+
+- More ceremony per task, in exchange for small, reviewable steps and a context that stays fresh.
+- The guard's Bash analysis is not a shell parser; the sandbox and the git hooks are the backstop.
+- Hashed private terms catch exact words and simple variants only; manual review before publishing
+  is still needed.
+- Claude Code changes monthly. Every tool claim here carries a check date in `tooling.md`;
+  re-check before relying on it.

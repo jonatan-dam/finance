@@ -19,7 +19,7 @@ the easy one and stop at the points where a human must decide.
 - Deterministic checks (types, lint, tests, golden tests, fixture flags, gitleaks, public-check) decide
   pass or fail; an agent's opinion never does.
 - Each session ends with a hand-off in the task file; `docs/STATUS.md` holds project state.
-- Details: `docs/ai-workflow.md` (written later).
+- Details: `docs/ai-workflow.md`.
 
 ## Consequences
 
