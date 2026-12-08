@@ -12,20 +12,22 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money (safe-integer øre, `bigint` rates, ADR 0002): spec and tests approved (450 tests,
-408 failing on the stubs); plan done (6 steps), awaiting the plan gate.
+T001 core Money (safe-integer øre, `bigint` rates, ADR 0002): implement phase blocked by a
+TEST-DISPUTE (one `roundTo` property test compares `result % step` with `Object.is`, which fails on
+`-0` for every negative result). Plan steps 1–4 done (construction, parsing, arithmetic, rates); steps
+5–6 (allocation, accounting, wire-up) not started.
 
 ## Next 3 tasks
 
-1. T001 core: implement after the plan gate.
+1. T001 core: settle the TEST-DISPUTE at the tests gate, then finish implementation at plan step 5.
 2. T002 config: instance-config schema, `config/example.json`, facts loaders with zod.
 3. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001 plan gate (`pnpm task approve|reject T001 plan`): the plan decides three SPEC-QUESTIONs
-  (D1–D3); ESLint test-helper exemption note in `docs/tasks/T001-core-money.md`.
+- T001 tests gate: TEST-DISPUTE on `src/core/money.rates.test.ts` (`roundTo` property, line 337),
+  details and a suggested fix in `docs/tasks/T001-core-money.md`; ESLint test-helper exemption note there.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.

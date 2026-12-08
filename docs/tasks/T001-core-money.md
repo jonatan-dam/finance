@@ -48,85 +48,54 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done (2026-12-08); `docs/tasks/T001-plan.md` is ready for the plan gate.
-  Spec and tests gates approved 2026-12-07.
-- **Done (plan phase):** the plan: 6 steps. Internal `bigint` helpers (`exact.ts`),
-  construction/parse/format and arithmetic/comparison (`money.ts`), rates and rounding (`rate.ts`),
-  allocation and accounting (`allocation.ts`, `accounting.ts`), then `index.ts` as re-exports plus a
-  no-float self-review. No dependency, no test, SPEC or ADR change. Every criterion maps to a step and
-  a test file. Commit: "T001: hand-off plan".
-- **Open for the plan gate:** the plan decides the three test-phase SPEC-QUESTIONs below (D1–D3 in
-  the plan); the owner can override any of them at the gate.
-- **Next step:** owner runs the plan gate (`pnpm task approve|reject T001 plan`); then the implement
-  phase follows `docs/tasks/T001-plan.md` step 1.
-- **Failing checks:** none new. The 408 Money tests still fail on the stubs, as expected until
-  implementation.
-- **Files changed (plan phase):** `docs/tasks/T001-plan.md`, `docs/tasks/T001-core-money.md`,
-  `docs/STATUS.md`.
-- **Criterion 23 (ADR 0002 accepted):** done before the plan phase. The ADR status line no longer
-  carries the "binding once the T001 spec gate approves" condition, and the SPEC status line says the
-  Money section is approved. The plan needs no ADR or SPEC step; review only confirms it.
-- **Done (tests phase):** interface stubs in `src/core/index.ts` and `src/core/types.ts` (exactly the
-  SPEC signatures; every function throws "not implemented", `ZERO` is the constant 0); 450 tests in 8
-  files; shared helpers with a `bigint` reference for exact rational rounding in
-  `tests/helpers/money.ts`; synthetic rounding-table fixture `fixtures/core/money-rounding-table.json`.
-  fast-check runs use a fixed seed (4242) and `includeErrorInReport`. Commit: "T001: hand-off tests".
-- **Test files** (criteria numbered 1–23 in the order listed above):
-  - `src/core/money.construction.test.ts`: criteria 1–3 (`ore`, `kroner`, `isMoney`), plus `ZERO`
-    and `toOre`. Fails: stubs throw "not implemented".
-  - `src/core/money.parse.test.ts`: criteria 4–6 (`parseMoney` grammar, exact values, error kinds
-    with input, `toDecimalString` canonical form and round trip); all parsing synthetic examples.
-    Fails: stubs throw.
-  - `src/core/money.arithmetic.test.ts`: criteria 7–9 (`add`…`abs` exact with `RangeError` at the
-    limits, `sum([])`, all comparisons against integer order, `min()`/`max()` with no arguments,
-    `withinTolerance` including |a − b| beyond the safe range). Fails: stubs throw.
-  - `src/core/money.rates.test.ts`: criteria 10–14 and 21 (`parseRate`/`parsePercent` grammar and
-    exact ÷ 100; rounding table from the fixture for all five functions and modes; all rate
-    synthetic examples; properties against the `bigint` reference; rounding invariants; exactness near
-    ±MAX_SAFE_INTEGER, e.g. rate 0.999999999999999999; `// @ts-expect-error` for an omitted mode;
-    structural `RangeError`s). Fails: stubs throw.
-  - `src/core/money.allocation.test.ts`: criteria 15–16 (synthetic examples, -0 parts, sign rule,
-    largest remainder with lower-index ties against a reference, invalid `n` and weights). Fails: stubs throw.
-  - `src/core/money.accounting.test.ts`: criteria 17–19 (`applyCredit`, `toDebitCredit`,
-    `fromDebitCredit`, `runningBalance`, synthetic examples and properties). Fails: stubs throw.
-  - `src/core/money.invariants.test.ts`: criterion 20 (no function returns -0 or a non-safe-integer
-    Money, a property per function group) and the Money brand (`@ts-expect-error`). Fails: stubs throw.
-  - `src/core/money.exports.test.ts`: criterion 22 (every SPEC function and type exported from
-    `index.ts`; no file outside `src/core` imports a core file other than its index). **Passes by
-    design:** it checks the interface stubs, which this phase delivers.
-- **Pass by design (42 of 450):** 38 export-surface checks (36 functions, `ZERO`, types), the
-  import-boundary scan, 2 `ZERO` checks (a constant in the stub), and the fixture's
-  `"_synthetic": true` check. All other 408 tests
-  fail, each because a stub throws "not implemented" (`toThrow(RangeError)` tests receive the stub's
-  plain `Error`); none fail for a syntax, import or fixture reason.
-- **Not covered by tests:** criterion 23 (ADR 0002 accepted) is a document check for review.
-  Criterion 21 (no floats on amounts) is covered by review plus the near-limit tests.
-- **Hand-computed expectations** near the safe limit were checked against the `bigint` reference
-  (`node -e`, read-only). The tests have not been run against any implementation: the guard keeps
-  the test-writer from writing a scratch implementation, even outside the repository.
-- **Lint note for the owner:** the module-boundary rule in `eslint.config.mjs` flags imports of
-  `tests/helpers/money.ts` from `src/core/*.test.ts` (and the helper's type import of
-  `src/core/index.ts`) as cross-module deep imports. Each such import has an
-  `eslint-disable-next-line no-restricted-imports` comment with a reason. Consider exempting test
-  helpers in the ESLint config; then the comments can go.
-- **Files changed (tests phase):** `src/core/index.ts`, `src/core/types.ts`, `src/core/money.*.test.ts`
-  (8 files), `tests/helpers/money.ts`, `fixtures/core/money-rounding-table.json`,
-  `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
-- SPEC-QUESTION: `percentOf` when a negative exact value rounds to zero (e.g. part −1, whole 1000,
-  0 decimals, `toward-zero`): is the string `"0"` or `"-0"`? Not tested; the property test skips
-  this case. Plan D1: `"0"` (no -0 anywhere), pending the plan gate.
-- SPEC-QUESTION: `parseMoney` for a string with 3+ decimals whose value is also outside the safe
-  range: `too-many-decimals` or `out-of-range`? The tests accept either kind for that case only.
-  Plan D2: `too-many-decimals` (grammar checks first), pending the plan gate.
-- SPEC-QUESTION: `sum` when a partial sum leaves the safe range but the total is inside (e.g.
-  [MAX, 1, −1]): `RangeError` (a left fold of `add`) or the exact total? Not tested; the overflow
-  tests use lists whose total is out of range. Plan D3: `RangeError`, following the SPEC invariant
-  "`sum(xs)` equals left-fold `add`", pending the plan gate.
-- SPEC-QUESTION (from the spec phase): `@actual-app/api` amount representation [?]; re-run
-  `/reverify-facts actual.api.amount_integer_minor_unit` in a session with web access. Does not block
-  T001.
+- **Phase and state:** implement, **blocked** by the TEST-DISPUTE below (2026-12-08). The runner
+  sends the task back to the tests gate. Plan steps 1–4 are done; steps 5–6 are not started.
+- **Done (implement phase):** `src/core/exact.ts` (bigint `roundDiv`, `moneyFromBig`, strict
+  `parseDecimal`), `src/core/money.ts` (construction, parse, format, arithmetic, comparison),
+  `src/core/rate.ts` (Rate as exact num/den with a per-Rate power-of-ten denominator, `parseRate`,
+  `parsePercent`, `multiply`, `addPercent`, `removePercent`, `percentOf`, `roundTo`), and
+  `src/core/index.ts` re-exports for these. Commits: "T001: internal bigint helpers for exact rounding
+  and decimal parsing", "T001: Money construction, parsing and formatting", "T001: Money arithmetic
+  and comparison", "T001: rates, percentages and rounding in bigint".
+- **Next step:** after the tests gate settles the dispute, continue at plan step 5:
+  `src/core/allocation.ts` and `src/core/accounting.ts`, re-exported from `index.ts`. Then do step 6:
+  remove the remaining stubs and the `eslint-disable` stub comment, run the no-float grep, and run `pnpm check`.
+- **Failing checks:** `pnpm test -- src/core`: construction, parse, arithmetic and exports pass;
+  `money.rates.test.ts` 228/229 (the disputed test); allocation, accounting and most invariants tests
+  fail because `allocate`…`runningBalance` are still "not implemented" stubs. `pnpm typecheck` and
+  `eslint src/core/` pass. `pnpm check` not run (tests are expected to fail until step 5).
+- **Files changed:** `src/core/exact.ts`, `src/core/money.ts`, `src/core/rate.ts`,
+  `src/core/index.ts`, `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
+- TEST-DISPUTE: src/core/money.rates.test.ts > rate functions compute the exact rational result and
+  round it once (properties against a bigint reference) > roundTo(m, step) is m ÷ step rounded once,
+  times step; a multiple of step; roundTo(m, 1) = m: the assertion `expect(result % step).toBe(0)`
+  (line 337) cannot pass for any negative result. JavaScript `%` keeps the sign of the dividend, so an
+  exact negative multiple gives `-0` (`-5 % 1` is `-0`), and `toBe` compares with `Object.is`, where
+  `-0` is not `0`. Line 336 of the same test requires a negative result for negative n (e.g.
+  `roundTo(ore(-MAX), 1, mode)` is `-MAX`), so the two assertions contradict each other for every
+  negative n. fast-check counterexample (seed 4242): `[-9007199254740991, 1, "half-away-from-zero"]`,
+  "expected -0 to be +0". The SPEC invariant `roundTo(m, step, mode) % step === 0` holds, because
+  `-0 === 0`; only the `Object.is` comparison fails. Possible fixes: `expect(result % step === 0).toBe(true)`,
+  or `toEqual(0)` if it treats -0 as 0, or check `Math.abs(result) % step`. No other assertion in
+  `src/core/*.test.ts` or `tests/helpers/money.ts` uses this pattern (grep).
+- SPEC-QUESTIONs D1–D3 (from the tests phase) are decided in the plan and implemented: `percentOf`
+  never returns `"-0"` (D1), `parseMoney` reports `too-many-decimals` before `out-of-range` (D2), and
+  `sum` is a left fold of `add` (D3).
+- SPEC-QUESTION (open, does not block T001): `@actual-app/api` amount representation [?]; re-run
+  `/reverify-facts actual.api.amount_integer_minor_unit` in a session with web access.
+- Lint note for the owner (from the tests phase, still open): the module-boundary rule flags
+  test-helper imports from `src/core/*.test.ts`. Each one carries an `eslint-disable-next-line`
+  comment. Consider exempting `tests/helpers/` in the ESLint config.
 
 ## Decisions and assumptions (with labels)
+
+- Implement phase: `add`/`subtract`/`kroner` compute in `number` and reject a result that is not a
+  safe integer. This works because a true result beyond ±(2^53 − 1) rounds to at least ±2^53 [L]
+  (plan risk; the limit tests pass). `withinTolerance` compares in `bigint`.
+- Implement phase: a value cast to `Rate` that was not built by `parseRate`/`parsePercent` makes the
+  rate functions throw `TypeError` [L] (plan risk; not a SPEC requirement).
+- Implement phase: JavaScript `%` gives `-0` for an exact negative dividend [V] (ECMAScript
+  Number::remainder; checked with `node -e`). This is the basis of the TEST-DISPUTE.
 
 - Plan phase: D1 `percentOf` never returns `"-0"` [L]; D2 `parseMoney` reports `too-many-decimals`
   before `out-of-range` [L]; D3 `sum` is a left fold of `add` and throws on a partial overflow [V]
