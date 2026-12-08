@@ -48,7 +48,21 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests gate approved 2026-12-07 (spec approved 2026-12-07); plan phase next.
+- **Phase and state:** plan done (2026-12-08); `docs/tasks/T001-plan.md` is ready for the plan gate.
+  Spec and tests gates approved 2026-12-07.
+- **Done (plan phase):** the plan: 6 steps. Internal `bigint` helpers (`exact.ts`),
+  construction/parse/format and arithmetic/comparison (`money.ts`), rates and rounding (`rate.ts`),
+  allocation and accounting (`allocation.ts`, `accounting.ts`), then `index.ts` as re-exports plus a
+  no-float self-review. No dependency, no test, SPEC or ADR change. Every criterion maps to a step and
+  a test file. Commit: "T001: hand-off plan".
+- **Open for the plan gate:** the plan decides the three test-phase SPEC-QUESTIONs below (D1–D3 in
+  the plan); the owner can override any of them at the gate.
+- **Next step:** owner runs the plan gate (`pnpm task approve|reject T001 plan`); then the implement
+  phase follows `docs/tasks/T001-plan.md` step 1.
+- **Failing checks:** none new. The 408 Money tests still fail on the stubs, as expected until
+  implementation.
+- **Files changed (plan phase):** `docs/tasks/T001-plan.md`, `docs/tasks/T001-core-money.md`,
+  `docs/STATUS.md`.
 - **Criterion 23 (ADR 0002 accepted):** done before the plan phase. The ADR status line no longer
   carries the "binding once the T001 spec gate approves" condition, and the SPEC status line says the
   Money section is approved. The plan needs no ADR or SPEC step; review only confirms it.
@@ -95,25 +109,32 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   `src/core/index.ts`) as cross-module deep imports. Each such import has an
   `eslint-disable-next-line no-restricted-imports` comment with a reason. Consider exempting test
   helpers in the ESLint config; then the comments can go.
-- **Next step:** after the tests gate, the plan phase.
-- **Failing checks:** none expected beyond the new tests (`typecheck`, `eslint src/core tests/helpers`,
-  `biome ci`, `fixtures:check`, `public:check` PASS).
 - **Files changed (tests phase):** `src/core/index.ts`, `src/core/types.ts`, `src/core/money.*.test.ts`
   (8 files), `tests/helpers/money.ts`, `fixtures/core/money-rounding-table.json`,
   `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
 - SPEC-QUESTION: `percentOf` when a negative exact value rounds to zero (e.g. part −1, whole 1000,
   0 decimals, `toward-zero`): is the string `"0"` or `"-0"`? Not tested; the property test skips
-  this case.
+  this case. Plan D1: `"0"` (no -0 anywhere), pending the plan gate.
 - SPEC-QUESTION: `parseMoney` for a string with 3+ decimals whose value is also outside the safe
   range: `too-many-decimals` or `out-of-range`? The tests accept either kind for that case only.
+  Plan D2: `too-many-decimals` (grammar checks first), pending the plan gate.
 - SPEC-QUESTION: `sum` when a partial sum leaves the safe range but the total is inside (e.g.
   [MAX, 1, −1]): `RangeError` (a left fold of `add`) or the exact total? Not tested; the overflow
-  tests use lists whose total is out of range.
+  tests use lists whose total is out of range. Plan D3: `RangeError`, following the SPEC invariant
+  "`sum(xs)` equals left-fold `add`", pending the plan gate.
 - SPEC-QUESTION (from the spec phase): `@actual-app/api` amount representation [?]; re-run
   `/reverify-facts actual.api.amount_integer_minor_unit` in a session with web access. Does not block
   T001.
 
 ## Decisions and assumptions (with labels)
+
+- Plan phase: D1 `percentOf` never returns `"-0"` [L]; D2 `parseMoney` reports `too-many-decimals`
+  before `out-of-range` [L]; D3 `sum` is a left fold of `add` and throws on a partial overflow [V]
+  (SPEC § Property-test invariants). All three await the plan gate.
+- Plan phase: a Rate stores its own power-of-ten denominator, because `parsePercent` of an
+  18-decimal string needs scale 20 [V] (test "a percent with 18 decimals is kept exactly").
+- Plan phase: 100 øre per krone, the decimal limits 2 and 18 and the `percentOf` range 0–10 are SPEC
+  definitions, not rates or limits from data/; they become named constants [L].
 
 - Money is integer øre (ADR 0002).
 - Representation: branded safe-integer `number`, with `bigint` only inside rate arithmetic (decided
