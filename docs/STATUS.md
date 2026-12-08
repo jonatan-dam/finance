@@ -12,19 +12,19 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: spec approved; plan approved at cc00cd7, re-run without changes and
-waiting for re-approval at the gate (HEAD moved). T001 merged (#8).
+T002 config + facts loaders: implement phase. All 7 plan steps are coded and `pnpm check` is green,
+but no approved tests exist yet (no tests gate on record). T001 merged (#8).
 
 ## Next 3 tasks
 
-1. T002: plan gate, then tests, implement.
+1. T002: tests phase and gate; then the implementer makes the tests green.
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 3. T004 ingest: dedup and pending-to-booked (spec).
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: `pnpm task approve T002 plan` again; the plan (D1–D7) is the same text approved at cc00cd7. After merge: point `facts:due` (package.json,
+- T002: send it back to the tests phase (the tests gate was skipped). After merge: point `facts:due` (package.json,
   task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let

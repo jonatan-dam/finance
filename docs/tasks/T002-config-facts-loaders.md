@@ -72,20 +72,34 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done. The plan was approved at the gate on 2026-12-08 (commit cc00cd7)
-  and is ready for the plan gate again, unchanged; no open questions. The spec gate was approved
-  2026-12-08.
-- **Done:** an earlier session wrote `docs/tasks/T002-plan.md`: 7 steps, criteria C1–C21 and
-  F1–F22 mapped to steps, and decisions D1–D7 (commit "T002: hand-off plan"). This session was a
-  plan re-run. The runner started the plan phase again because the approval was recorded while
-  the phase was still `plan`, and a later owner commit (turn limits in `.claude/roles.json`) moved
-  the branch head off the approved commit. The plan's inputs (SPEC, code, `data/`, ADRs) have not
-  changed since cc00cd7, so the plan stays as approved. Commit "T002: hand-off plan".
-- **Next step:** the owner approves again (`pnpm task approve T002 plan`). Then the test-writer
-  writes the tests for both criteria lists, following D1–D7 (`pnpm test -- src/config`,
-  `pnpm test -- src/facts`), and then the implementer follows the plan.
-- **Failing checks:** none (no code changed).
-- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- **Phase and state:** implement. All 7 plan steps are coded, but the work is **blocked on
+  missing tests**. No approved tests exist for T002: there are no `*.test.ts` files under
+  `src/config` or `src/facts`, and the runner state has no `tests` gate approval for T002. The plan
+  assumed tests would be written after it ("written after this plan"). So C1–C21 and F1–F22 are
+  not verified by tests. Only typecheck, lint and the existing suites pass.
+- **Done:**
+  - Steps 1–6, by an earlier implementer session. Commits: "T002: declare ExactRate fields so
+    native type stripping can load core", "T002: instance-config schema, rules and loader; example
+    fits the schema", "T002: fact schema, loaders, lookup, tax-year files and facts:due entry".
+  - Step 7, this session:
+    - Both `index.ts` files hold only re-exports.
+    - The import grep's only relative imports are `../core/index.js`.
+    - The write grep has no file-write calls. Its only hits are `.transform(`, a false match.
+    - Every numeric-literal hit is structural (the income-year range 2000–2100 from the SPEC, and
+      comments). None is a rate, limit or tax value.
+    - Not done: the step 6 side-by-side run (`node src/facts/due-main.ts` against
+      `node scripts/facts-due.mjs`). Running `node` directly needs approval that a headless
+      implementer session can't get.
+- **Next step:** the runner or the owner sends T002 to the tests phase. The test-writer writes the
+  tests for C1–C21 and F1–F22 following plan D1–D7, and the owner approves them at the tests gate.
+  Then an implementer session runs `pnpm test -- src/config src/facts src/core` and fixes the code
+  until it is green, without editing the tests. Someone with `node` access does the side-by-side
+  `facts:due` run with `FACTS_TODAY=2027-01-15`.
+- **Failing checks:** none. `pnpm check` exit 0 (450 vitest tests, 162 tool tests). Biome prints an
+  internal permission notice for the sandbox placeholder `.mcp.json`, but the step does not fail.
+- **Files changed:** this session changed only `docs/tasks/T002-config-facts-loaders.md` and
+  `docs/STATUS.md`. Earlier steps changed `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`
+  and `config/example.json`.
 - The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
 - `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
   with no behaviour change (plan D5).
@@ -132,3 +146,6 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   - zod `z.iso.date()` rejects impossible dates [V] (probe).
   - `Intl.DateTimeFormat` accepts offset time zones, so plan D4 also requires a leading letter
     [V] (probe).
+- Implement phase (2026-12-08):
+  - The runner moved T002 from the plan gate straight to implement, with no tests gate on record [V]
+    (runner state). The implementer may not write tests, so the code waits for the tests phase.
