@@ -30,94 +30,27 @@ export type {
 
 export { isMoney, kroner, ore, parseMoney, toDecimalString, toOre, ZERO } from "./money.js";
 
-// ---- Arithmetic (exact; throws RangeError on leaving the safe range) ----
+// ---- Arithmetic and comparison ----
 
-/** a + b. */
-export function add(a: Money, b: Money): Money {
-  throw new Error("not implemented");
-}
-
-/** a − b. */
-export function subtract(a: Money, b: Money): Money {
-  throw new Error("not implemented");
-}
-
-/** Sum of all amounts; ZERO for an empty list. */
-export function sum(ms: readonly Money[]): Money {
-  throw new Error("not implemented");
-}
-
-/** −m. */
-export function negate(m: Money): Money {
-  throw new Error("not implemented");
-}
-
-/** Accounting reversal of an entry: same as negate, named for full reversals and credit notes. */
-export function reverse(m: Money): Money {
-  throw new Error("not implemented");
-}
-
-/** |m|. */
-export function abs(m: Money): Money {
-  throw new Error("not implemented");
-}
-
-// ---- Comparison ----
-
-/** -1, 0 or 1 as a is less than, equal to or greater than b. */
-export function compare(a: Money, b: Money): -1 | 0 | 1 {
-  throw new Error("not implemented");
-}
-
-/** a === b. */
-export function equals(a: Money, b: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** a < b. */
-export function lessThan(a: Money, b: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** a > b. */
-export function greaterThan(a: Money, b: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** Smallest amount; throws RangeError for an empty list. */
-export function min(first: Money, ...rest: readonly Money[]): Money {
-  throw new Error("not implemented");
-}
-
-/** Largest amount; throws RangeError for an empty list. */
-export function max(first: Money, ...rest: readonly Money[]): Money {
-  throw new Error("not implemented");
-}
-
-/** m === 0. */
-export function isZero(m: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** m < 0. */
-export function isNegative(m: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** m > 0. */
-export function isPositive(m: Money): boolean {
-  throw new Error("not implemented");
-}
-
-/** -1, 0 or 1 by the sign of m. */
-export function sign(m: Money): -1 | 0 | 1 {
-  throw new Error("not implemented");
-}
-
-/** True if |a − b| ≤ tolerance; throws RangeError if tolerance is negative. */
-export function withinTolerance(a: Money, b: Money, tolerance: Money): boolean {
-  throw new Error("not implemented");
-}
+export {
+  abs,
+  add,
+  compare,
+  equals,
+  greaterThan,
+  isNegative,
+  isPositive,
+  isZero,
+  lessThan,
+  max,
+  min,
+  negate,
+  reverse,
+  sign,
+  subtract,
+  sum,
+  withinTolerance,
+} from "./money.js";
 
 // ---- Rates and rounding ----
 
