@@ -49,7 +49,9 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 ## Progress / hand-off (written by /end-session)
 
 - **Phase and state:** implement done (plan steps 1–6); ready for the review gate. One check that
-  T001 does not touch fails (see Failing checks); this role cannot fix it.
+  T001 does not touch fails (see Failing checks); this role cannot fix it. A later implement
+  session (2026-12-08) re-ran every check, found the same result and changed no code. It is blocked
+  on the owner and should not be restarted until the runner test is fixed.
 - **Done (implement phase, all sessions):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, and in this session `src/core/allocation.ts` (`allocate`, `allocateByWeights`,
   all in bigint) and `src/core/accounting.ts` (`applyCredit`, `toDebitCredit`, `fromDebitCredit`,
@@ -70,9 +72,11 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   (outside T001) set it to `acceptEdits` in the role config but did not update the test. T001
   changes neither file, and this role may not edit either. Every other step passes: typecheck, lint,
   format:check, `pnpm test` (450/450 in `src/core`), test:golden (no files yet), fixtures:check,
-  secrets:scan and public:check (each run on its own after the failure).
-- **Files changed (this session):** `src/core/allocation.ts`, `src/core/accounting.ts`,
-  `src/core/index.ts`, `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
+  secrets:scan and public:check (each run on its own after the failure). Confirmed again on
+  2026-12-08: still the only failure.
+- **Files changed (implement phase):** `src/core/exact.ts`, `src/core/money.ts`,
+  `src/core/rate.ts`, `src/core/allocation.ts`, `src/core/accounting.ts`, `src/core/index.ts`,
+  `docs/tasks/T001-core-money.md`, `docs/STATUS.md`. The 2026-12-08 session changed only this file.
 - The earlier TEST-DISPUTE (`roundTo` and `-0`) is resolved by the test fix in commit 65dc068.
 - SPEC-QUESTIONs D1–D3 (from the tests phase) are decided in the plan and implemented: `percentOf`
   never returns `"-0"` (D1), `parseMoney` reports `too-many-decimals` before `out-of-range` (D2), and
