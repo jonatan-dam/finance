@@ -54,45 +54,15 @@ export {
 
 // ---- Rates and rounding ----
 
-/** Parse a strict decimal factor `-?[0-9]+(\.[0-9]{1,18})?`, e.g. "0.22" or "1.5". */
-export function parseRate(s: string): MoneyResult<Rate, RateParseError> {
-  throw new Error("not implemented");
-}
-
-/** Parse a decimal percent (same syntax as parseRate) and divide by 100 exactly: "22" → 0.22. */
-export function parsePercent(s: string): MoneyResult<Rate, RateParseError> {
-  throw new Error("not implemented");
-}
-
-/** Exact m × rate, rounded once to whole øre with the given mode. */
-export function multiply(m: Money, rate: Rate, mode: RoundingMode): Money {
-  throw new Error("not implemented");
-}
-
-/** Exact m × (1 + pct), rounded once: gross from net, e.g. interest or a fee on top. */
-export function addPercent(m: Money, pct: Rate, mode: RoundingMode): Money {
-  throw new Error("not implemented");
-}
-
-/** Exact m ÷ (1 + pct), rounded once: net from gross when pct is already included. Throws RangeError if 1 + pct is 0. */
-export function removePercent(m: Money, pct: Rate, mode: RoundingMode): Money {
-  throw new Error("not implemented");
-}
-
-/** part ÷ whole × 100 as a decimal string with exactly `decimals` (0–10) fractional digits, e.g. "25.00". */
-export function percentOf(
-  part: Money,
-  whole: Money,
-  decimals: number,
-  mode: RoundingMode,
-): MoneyResult<string, PercentOfError> {
-  throw new Error("not implemented");
-}
-
-/** Round m to a multiple of `step` øre (a positive safe integer), e.g. step 100 for whole kroner. */
-export function roundTo(m: Money, step: number, mode: RoundingMode): Money {
-  throw new Error("not implemented");
-}
+export {
+  addPercent,
+  multiply,
+  parsePercent,
+  parseRate,
+  percentOf,
+  removePercent,
+  roundTo,
+} from "./rate.js";
 
 // ---- Allocation ----
 
