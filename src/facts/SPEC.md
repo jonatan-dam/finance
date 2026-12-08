@@ -1,6 +1,6 @@
 # Facts: specification
 
-Status: draft, not approved
+Status: draft, awaiting spec gate (T002)
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -14,19 +14,264 @@ All exports go through `src/facts/index.ts`.
 
 ### Fact schema
 
-TBD (spec phase)
+```ts
+import type { Money, Rate } from "../core/index.js";
+
+/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
+export type IsoDate = string;
+
+export type Label = "V" | "L" | "U" | "?";
+export type FactStatus = "current" | "unknown";
+
+/** Closed list; a new unit is a schema change. */
+export type FactUnit =
+  | "text" | "account_number"           // string
+  | "percent" | "percent_per_year"      // Rate via parsePercent
+  | "factor" | "months"                 // Rate via parseRate (exact decimal)
+  | "days" | "minutes" | "fetches_per_day" // non-negative safe integer
+  | "NOK"                               // Money via parseMoney (decimal kroner)
+  | "boolean"                           // "true" | "false"
+  | "date";                             // IsoDate
+
+export type FactSource = { readonly title: string; readonly url: string; readonly publisher: string; readonly published: IsoDate | null };
+
+/** One record of data/facts.json, as stored (value stays a string). */
+export type Fact = {
+  readonly id: string;
+  readonly value: string;
+  readonly unit: FactUnit;
+  readonly applies_from: IsoDate | null;
+  readonly applies_to: IsoDate | null;
+  readonly status: FactStatus;
+  readonly label: Label;
+  readonly source: FactSource | null;
+  readonly checked_on: IsoDate | null;
+  readonly next_check: IsoDate | null;
+  readonly trigger: string | null;
+  readonly notes: string;
+};
+
+// ---- Loading ----
+
+export type FactsResult<T, E = FactsLoadError> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
+
+/** One problem; `path` is "" for file-level problems, else e.g. "facts[3].applies_to". */
+export type FactsIssue = {
+  readonly kind: "not-found" | "unreadable" | "invalid-json" | "invalid-schema";
+  readonly file: string;
+  readonly path: string;
+  readonly message: string;
+};
+
+/** Every problem in every file read, never just the first; `issues` is non-empty. */
+export type FactsLoadError = { readonly issues: readonly FactsIssue[] };
+
+/** Validated, deeply frozen facts with an id index. Opaque. */
+export type FactIndex = { readonly __brand: "FactIndex" };
+
+/** All loaded data: facts plus every tax-year file, keyed by year. */
+export type FactsData = { readonly facts: FactIndex; readonly taxYears: ReadonlyMap<number, TaxYear> };
+
+/** Read and validate a facts file (read-only). */
+export function loadFacts(path: string): FactsResult<FactIndex>;
+
+/** Validate an already-parsed facts document (pure). */
+export function parseFacts(input: unknown, file: string): FactsResult<FactIndex>;
+
+/** Read `<dataDir>/facts.json` and every `<dataDir>/tax/<year>.json`; issues from all files are combined. */
+export function loadData(dataDir: string): FactsResult<FactsData>;
+
+/** One line per issue: `<file>: <path>: <message>`. */
+export function formatFactsIssues(error: FactsLoadError): string;
+```
+
+#### Fact validation rules
+
+- Top level: `{ facts: Fact[] }` plus optional `_comment` (string) and `_synthetic` (`true`). Unknown
+  keys are rejected at every level; all twelve fact keys must be present (null where allowed).
+- `id` matches `^[a-z][a-z0-9_]*(\.[a-z0-9][a-z0-9_-]*)*$` and is unique.
+- `value` is a string. Unknown triple: `label` is `"?"` ⇔ `status` is `"unknown"` ⇔ `value` is `"unknown"`.
+- Otherwise `value` must parse under its `unit` (table above), so typed reads can only fail on unit
+  mismatch.
+- `source` and `checked_on` may be null only when `label` is `"?"`.
+- Dates are valid YYYY-MM-DD. `applies_to` non-null requires `applies_from`; `applies_from ≤ applies_to`.
+- Dated series: facts whose `applies_from` is non-null, grouped by parent id (the id without its last
+  segment). Within a group, all facts have the same `unit` and no two periods overlap
+  (`applies_to: null` means open-ended).
 
 ### Lookup
 
-TBD (spec phase)
+```ts
+/** The fact with this id. Throws UnknownFactError (a programming error) when there is none. */
+export function getFact(index: FactIndex, id: string): Fact;
+
+/** Every fact, in file order. */
+export function allFacts(index: FactIndex): readonly Fact[];
+
+export class UnknownFactError extends Error { readonly id: string }
+
+export type FactLookupError = { readonly kind: "no-period"; readonly prefix: string; readonly date: IsoDate };
+
+/**
+ * The fact in series `prefix` (ids `prefix.<segment>` with non-null applies_from) whose period covers
+ * `date`. `no-period` when none does. Throws UnknownFactError when no such series exists at all.
+ */
+export function factOn(index: FactIndex, prefix: string, date: IsoDate): FactsResult<Fact, FactLookupError>;
+
+export type FactValueError =
+  | { readonly kind: "unknown-value"; readonly id: string }
+  | { readonly kind: "unit-mismatch"; readonly id: string; readonly unit: FactUnit; readonly expected: readonly FactUnit[] };
+
+/** percent | percent_per_year → Rate (e.g. "4.5" → 0.045). */
+export function asRate(f: Fact): FactsResult<Rate, FactValueError>;
+/** factor | months → exact decimal Rate (e.g. "10.5" → 10.5). */
+export function asDecimal(f: Fact): FactsResult<Rate, FactValueError>;
+/** days | minutes | fetches_per_day → non-negative safe integer. */
+export function asInteger(f: Fact): FactsResult<number, FactValueError>;
+/** NOK → Money (decimal kroner string to øre). */
+export function asMoney(f: Fact): FactsResult<Money, FactValueError>;
+/** boolean → true | false. */
+export function asBoolean(f: Fact): FactsResult<boolean, FactValueError>;
+/** date → IsoDate. */
+export function asDate(f: Fact): FactsResult<IsoDate, FactValueError>;
+/** text | account_number → string. */
+export function asText(f: Fact): FactsResult<string, FactValueError>;
+```
+
+Every typed accessor returns `unknown-value` for a fact whose value is `"unknown"` (before checking
+the unit) and `unit-mismatch` when the unit is not in its list. None returns a default.
+
+### Tax-year files
+
+```ts
+/** A leaf of a tax-year file; `path` is its location in the file, e.g. "bracket_tax[2].rate". */
+export type TaxValue<T> =
+  | { readonly known: true; readonly value: T; readonly label: Label; readonly path: string; readonly note?: string }
+  | { readonly known: false; readonly label: "?"; readonly path: string; readonly note?: string };
+
+export type TaxBracket = { readonly threshold: TaxValue<Money>; readonly rate: TaxValue<Rate> };
+
+export type TaxYear = {
+  readonly year: number;
+  readonly status: "adopted" | "proposal";
+  readonly label: Label;
+  readonly checked_on: IsoDate;
+  readonly next_check: IsoDate | null;
+  readonly trigger?: string;
+  readonly sources: readonly FactSource[];
+  readonly ordinary_income: { readonly rate: TaxValue<Rate>; readonly rate_finnmark_nord_troms: TaxValue<Rate> };
+  readonly personal_allowance: TaxValue<Money>;
+  readonly standard_deduction_wages: { readonly rate: TaxValue<Rate>; readonly max: TaxValue<Money> };
+  readonly national_insurance_wages: { readonly rate: TaxValue<Rate>; readonly floor: TaxValue<Money>; readonly cap_share_above_floor: TaxValue<Rate> };
+  readonly bracket_tax: readonly TaxBracket[];
+  readonly finnmark_deduction: TaxValue<Money>;
+  readonly union_fees_max: TaxValue<Money>;
+  readonly commuting: { readonly rate_per_km: TaxValue<Money>; readonly non_deductible_first: TaxValue<Money>; readonly max: TaxValue<Money> };
+  readonly ips_max: TaxValue<Money>;
+  readonly bracket_tax_finnmark_note?: TaxValue<string>;
+  readonly wealth_tax_primary_home?: {
+    readonly valuation_share: TaxValue<Rate>;
+    readonly valuation_share_limit: TaxValue<Money>;
+    readonly tax_free_net_wealth: TaxValue<Money>;
+    readonly debt_deductible: TaxValue<string>;
+  };
+  /** Carried as data, never applied to the values above. */
+  readonly pending_changes?: {
+    readonly label: Label;
+    readonly source: FactSource;
+    readonly changes: readonly { readonly path: string; readonly value?: string | number; readonly unit?: string; readonly change?: string }[];
+  };
+};
+
+/** Read and validate one tax-year file; the file name must be `<year>.json` matching `year`. */
+export function loadTaxYear(path: string): FactsResult<TaxYear>;
+
+/** Validate an already-parsed tax-year document (pure). */
+export function parseTaxYear(input: unknown, file: string): FactsResult<TaxYear>;
+
+export type TaxYearError = { readonly kind: "missing-year"; readonly year: number };
+export type TaxValueError = { readonly kind: "unknown-value"; readonly path: string };
+
+/** The loaded tax year, or `missing-year`. */
+export function taxYear(data: FactsData, year: number): FactsResult<TaxYear, TaxYearError>;
+
+/** The value of a known leaf, or `unknown-value` with its path. */
+export function known<T>(v: TaxValue<T>): FactsResult<T, TaxValueError>;
+```
+
+#### Tax-year validation rules
+
+- Leaves are `{ value, unit, label, note? }`, strict. The unit is fixed per key: `NOK` for amounts,
+  `percent` for rates, `NOK_per_km` for `commuting.rate_per_km`, `text` for notes.
+- `NOK` values are JSON integers of whole kroner, converted with core `kroner()`; `NOK_per_km` is a
+  decimal string converted with `parseMoney`; `percent` is a decimal string converted with
+  `parsePercent`; `text` is a string.
+- `value: "unknown"` is allowed only with `label: "?"` and gives `{ known: false }`; `label: "?"` with
+  any other value is rejected.
+- Required keys as in `TaxYear`; optional keys are those marked `?`. Unknown keys are rejected; the top
+  level also allows `_comment` and `_synthetic`.
+- `bracket_tax` is non-empty; its known thresholds are strictly increasing.
+- `status: "proposal"` requires non-null `next_check`.
 
 ### facts:due
 
-TBD (spec phase)
+```ts
+export type DueItem =
+  | { readonly kind: "fact"; readonly id: string; readonly next_check: IsoDate; readonly trigger: string | null }
+  | { readonly kind: "tax-year"; readonly file: string; readonly next_check: IsoDate };
+
+/** Facts and tax-year files with next_check ≤ today, sorted by next_check, then id or file. Pure. */
+export function dueFacts(data: FactsData, today: IsoDate): readonly DueItem[];
+
+/**
+ * The `pnpm facts:due` command as a testable function. Loads `dataDir`; on load issues prints them to
+ * `err` and returns 1. Otherwise prints the due list to `out` and returns 0. `today` comes from
+ * `env.FACTS_TODAY` (must be a valid IsoDate, else exit code 2) or the current UTC date.
+ */
+export function runFactsDue(opts: {
+  readonly dataDir: string;
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly now: () => Date;
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+}): 0 | 1 | 2;
+```
+
+Output stays compatible with the current `scripts/facts-due.mjs`, which the runner and CI parse:
+`facts:due: none due on <today>` when nothing is due; otherwise `facts due on <today>:` followed by one
+line per item: `- <id> (next_check <date>; <trigger or "no trigger">)` or
+`- data/tax/<year>.json (next_check <date>)`.
+
+A small entry file in `src/facts` calls `runFactsDue` with `data/`, `process.env`, the clock and the
+console, and exits with its code. Pointing `package.json`, `scripts/task.mjs` and CI at it is an owner
+chore after T002 (agents may not edit `scripts/` or `.github/`).
 
 ## Acceptance criteria
 
-- [ ] TBD (spec phase)
+### Facts (T002)
+
+- [ ] `loadData("data")` on the repository's own `data/` returns `ok: true` (every fact in `data/facts.json`, and every tax-year file present).
+- [ ] `loadFacts` / `loadTaxYear` / `loadData` return `not-found`, `unreadable` and `invalid-json` issues for a missing file, a directory and malformed JSON; `loadData` reports issues from all broken files at once.
+- [ ] A facts document with several problems returns all of them, each with its `path`.
+- [ ] Unknown keys, a missing fact key, a duplicate id, an id not matching the pattern, an unknown unit, label, or status are each rejected.
+- [ ] The unknown triple is enforced: `label "?"` with status `current`, status `unknown` with a real value, and value `"unknown"` with label `V` are each rejected.
+- [ ] A known value that does not parse under its unit is rejected at load (e.g. `percent` `"4,5"`, `days` `"1.5"`, `boolean` `"yes"`, `date` `"2026-02-30"`, `NOK` `"10.001"`).
+- [ ] Null `source` or `checked_on` is rejected unless the label is `"?"`.
+- [ ] `applies_to` without `applies_from`, and `applies_from > applies_to`, are rejected.
+- [ ] Two overlapping periods in one dated series, or mixed units in one series, are rejected; adjacent periods (one ends the day before the next starts) are accepted.
+- [ ] `getFact` returns the stored record unchanged (label included); an unknown id throws `UnknownFactError` carrying the id.
+- [ ] `factOn` returns the fact whose period covers the date, including both end dates; `no-period` for a date in a gap or outside all periods; open-ended `applies_to` covers every later date; an unknown prefix throws `UnknownFactError`; undated facts sharing the prefix are ignored.
+- [ ] Each typed accessor returns the parsed value for each of its units, `unknown-value` for an unknown fact, and `unit-mismatch` (with `expected`) for any other unit; `asRate` of `"4.5"` equals core `parsePercent("4.5")`; `asDecimal` of `"10.5"` equals `parseRate("10.5")`.
+- [ ] Tax files: the repository's 2026 file gives `personal_allowance` as known Money equal to `kroner(<file value>)`; 2027 `unknown` leaves are `{ known: false }` and `known()` on them returns `unknown-value` with the path.
+- [ ] Tax files: a wrong unit for a key, a `NOK` value given as a string or fraction, a `percent` given as a number, `"unknown"` with a label other than `"?"`, non-increasing bracket thresholds, a file name not matching `year`, and `proposal` without `next_check` are each rejected.
+- [ ] `pending_changes` is returned as data and does not change any leaf value.
+- [ ] `taxYear(data, y)` returns the year when loaded and `missing-year` otherwise.
+- [ ] `dueFacts` returns exactly the facts and tax files with `next_check ≤ today`, sorted by `next_check`, then id or file; items with `next_check` null are never due.
+- [ ] `runFactsDue` prints the exact lines described above (golden strings for none due, a due fact with and without trigger, a due tax file), returns 0; returns 1 with the issues on `err` when data is invalid; returns 2 for an invalid `FACTS_TODAY`.
+- [ ] Returned facts and tax years are deeply frozen.
+- [ ] `src/facts` only reads files under the given data directory, never writes, and imports only `src/core/index.ts` (checked by test or lint rule).
+- [ ] No rate, limit or tax value appears as a literal in `src/facts` code; tests use synthetic fixtures with `"_synthetic": true` except the load test of the repository's own `data/`.
+- [ ] Everything above is exported from `src/facts/index.ts`.
 
 ## Invariants
 
@@ -37,19 +282,79 @@ TBD (spec phase)
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
 
+Property-test invariants (T002):
+- `parseFacts(x)` never throws for any JSON value; it is `ok` or has non-empty `issues`.
+- For every valid fact, `getFact(index, f.id)` deep-equals the input record, label included.
+- For a generated non-overlapping series and any date, `factOn` returns the unique fact whose period
+  contains the date, or `no-period` exactly when no period contains it.
+- `dueFacts(data, t)` is monotone in `t`: every item due at `t` is due at any later date.
+- Every typed accessor either returns the value parsed by core for its unit or an error; never a number
+  from `parseFloat`/`Number()` of a rate or money string.
+
 ## Synthetic examples
 
-TBD (spec phase). Every example and fixture carries `"_synthetic": true`.
+Every example and fixture carries `"_synthetic": true`.
+
+Synthetic series `example.rate` (unit `percent_per_year`):
+
+| id | value | applies_from | applies_to |
+|---|---|---|---|
+| `example.rate.p1` | `"4.0"` | 2030-01-01 | 2030-06-30 |
+| `example.rate.p2` | `"5.0"` | 2030-07-01 | null |
+| `example.rate.note` | `"how the rate is set"` (unit `text`) | null | null |
+
+| Call | Result |
+|---|---|
+| `factOn(ix, "example.rate", "2030-01-01")` | `example.rate.p1` |
+| `factOn(ix, "example.rate", "2030-06-30")` | `example.rate.p1` |
+| `factOn(ix, "example.rate", "2030-07-01")` | `example.rate.p2` |
+| `factOn(ix, "example.rate", "2099-12-31")` | `example.rate.p2` |
+| `factOn(ix, "example.rate", "2029-12-31")` | `no-period` |
+| `factOn(ix, "example.nothing", "2030-01-01")` | throws `UnknownFactError` |
+| `asRate(getFact(ix, "example.rate.p1"))` | `parsePercent("4.0")` (0.04) |
+| `asRate(getFact(ix, "example.rate.note"))` | `unit-mismatch`, expected `["percent", "percent_per_year"]` |
+| changing p2's `applies_from` to `2030-06-30` | load fails: overlap in `example.rate` |
+
+Other synthetic facts:
+
+| Fact | Accessor | Result |
+|---|---|---|
+| `{id: "example.wait", unit: "days", value: "30"}` | `asInteger` | `30` |
+| `{id: "example.months", unit: "months", value: "10.5"}` | `asDecimal` | `parseRate("10.5")` |
+| `{id: "example.flag", unit: "boolean", value: "false"}` | `asBoolean` | `false` |
+| `{id: "example.fee", unit: "NOK", value: "49.50"}` | `asMoney` | `4950` øre |
+| `{id: "example.open", unit: "text", value: "unknown", label: "?", status: "unknown"}` | `asText` | `unknown-value` |
+
+Synthetic tax leaf: `{"value": 100000, "unit": "NOK", "label": "V"}` → `{known: true, value: 10000000 øre}`;
+`{"value": "unknown", "unit": "percent", "label": "?"}` → `{known: false}`.
+
+facts:due with `FACTS_TODAY=2030-03-01` and synthetic facts `a.b` (next_check 2030-03-01, trigger "T"),
+`c.d` (next_check 2030-02-01, trigger null), `e.f` (next_check 2030-03-02), and a tax file
+`data/tax/2031.json` with next_check 2030-01-15:
+
+```
+facts due on 2030-03-01:
+- data/tax/2031.json (next_check 2030-01-15)
+- c.d (next_check 2030-02-01; no trigger)
+- a.b (next_check 2030-03-01; T)
+```
 
 ## Config options
 
-TBD (spec phase). Options are documented generically; owner values live in the private instance config.
+| Option | Type | Default | Description | Synthetic example |
+|---|---|---|---|---|
+| `FACTS_TODAY` (env, `facts:due` only) | IsoDate | current UTC date | Overrides "today" for tests and the runner | `2030-03-01` |
 
 ## Out of scope
 
-TBD (spec phase)
+- Fetching or re-verifying facts from the web (`/reverify-facts`, `pnpm task facts`).
+- Applying `pending_changes` to a tax year, or merging proposal and adopted values.
+- Choosing a tax year by date; callers pass the year.
+- Editing `package.json`, `scripts/` or CI to call the new entry (owner chore).
+- Schemas for future `data/` files other than `facts.json` and `tax/<year>.json`.
 
 ## Open questions
 
-- How to pick the fact valid on a given date when periods overlap [?].
-- Schema for `data/tax/<year>.json` beside the fact schema [?].
+- How the `facts:due` entry runs under Node without a build step and without a new dependency (imports use `.js` specifiers); to settle in the plan phase [?].
+- Whether "today" for `facts:due` should be the Europe/Oslo date rather than UTC; UTC is kept for compatibility with the current script [L].
+- Whether tax-year files should move to the fact schema (one leaf per fact id) later; kept as typed files for T003 [?].
