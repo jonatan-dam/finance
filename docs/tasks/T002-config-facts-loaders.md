@@ -72,14 +72,20 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done, awaiting the plan gate (owner: `pnpm task approve T002 plan`).
-  The spec gate was approved 2026-12-08.
-- **Done:** wrote `docs/tasks/T002-plan.md`, with 7 steps, criteria C1–C21 and F1–F22 mapped to
-  steps, and decisions D1–D7 for the gate. Commit "T002: hand-off plan".
-- **Next step:** after approval, the test-writer writes the tests for both criteria lists, following
-  D1–D7 (`pnpm test -- src/config`, `pnpm test -- src/facts`). Then the implementer follows the plan.
+- **Phase and state:** plan done. The plan was approved at the gate on 2026-12-08 (commit cc00cd7)
+  and is ready for the plan gate again, unchanged; no open questions. The spec gate was approved
+  2026-12-08.
+- **Done:** an earlier session wrote `docs/tasks/T002-plan.md`: 7 steps, criteria C1–C21 and
+  F1–F22 mapped to steps, and decisions D1–D7 (commit "T002: hand-off plan"). This session was a
+  plan re-run. The runner started the plan phase again because the approval was recorded while
+  the phase was still `plan`, and a later owner commit (turn limits in `.claude/roles.json`) moved
+  the branch head off the approved commit. The plan's inputs (SPEC, code, `data/`, ADRs) have not
+  changed since cc00cd7, so the plan stays as approved. Commit "T002: hand-off plan".
+- **Next step:** the owner approves again (`pnpm task approve T002 plan`). Then the test-writer
+  writes the tests for both criteria lists, following D1–D7 (`pnpm test -- src/config`,
+  `pnpm test -- src/facts`), and then the implementer follows the plan.
 - **Failing checks:** none (no code changed).
-- **Files changed:** `docs/tasks/T002-plan.md`, `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
 - The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
 - `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
   with no behaviour change (plan D5).

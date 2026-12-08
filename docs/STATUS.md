@@ -12,8 +12,8 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: spec approved; plan written (`docs/tasks/T002-plan.md`), awaiting the
-plan gate. T001 merged (#8).
+T002 config + facts loaders: spec approved; plan approved at cc00cd7, re-run without changes and
+waiting for re-approval at the gate (HEAD moved). T001 merged (#8).
 
 ## Next 3 tasks
 
@@ -24,7 +24,7 @@ plan gate. T001 merged (#8).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: `pnpm task approve T002 plan` (review D1–D7). After merge: point `facts:due` (package.json,
+- T002: `pnpm task approve T002 plan` again; the plan (D1–D7) is the same text approved at cc00cd7. After merge: point `facts:due` (package.json,
   task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
