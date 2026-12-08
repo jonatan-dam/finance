@@ -41,7 +41,7 @@
       "effort": "high",
       "mode": "headless",
       "permissionMode": "acceptEdits",
-      "maxTurns": 30,
+      "maxTurns": 50,
       "write": ["docs/tasks/T*-plan.md"]
     },
     "implementer": {
@@ -82,7 +82,7 @@
     "handoff_restarts_max": 3,
     "usage_retries_max": 1,
     "plan_steps_max": 7,
-    "review_max_turns": 30,
+    "review_max_turns": 50,
     "facts_max_turns": 40,
     "smoke_max_turns": 2,
     "status_max_turns": 15,
