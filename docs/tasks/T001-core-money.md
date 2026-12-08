@@ -55,6 +55,7 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   the task on: `pnpm task unblock T001 [tests]`, `pnpm task approve T001 tests`,
   `pnpm task unblock T001 implement`, `pnpm task next`. A later runner implement session
   (2026-12-08) changed no code: it re-ran `pnpm check` (green) and confirmed ADR 0002 is accepted.
+  A mechanic status session (2026-12-08) found no chore to do and changed only this section.
 - **Done (implement phase, all sessions):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, and in this session `src/core/allocation.ts` (`allocate`, `allocateByWeights`,
   all in bigint) and `src/core/accounting.ts` (`applyCredit`, `toDebitCredit`, `fromDebitCredit`,
