@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Synthetic example instance config. Real instance configs live outside this repository. Money is integer øre; rates are decimal strings in percent. T002 formalises the schema.",
+  "_comment": "Synthetic example instance config. Real instance configs live outside this repository. Money is integer øre; rates are decimal strings in percent; secrets are secret:<name> references. The schema is in src/config (SPEC.md).",
   "version": 1,
   "banks": [
     {
@@ -54,7 +54,7 @@
     {
       "id": "loan-001",
       "nickname": "student",
-      "type": "student",
+      "kind": "student",
       "amortisation": "annuity",
       "rate": { "source": "fact", "fact_prefix": "lanekassen.floating_rate" },
       "monthly_payment_ore": 250000,
@@ -69,7 +69,8 @@
     {
       "id": "loan-002",
       "nickname": "mortgage",
-      "type": "annuity",
+      "kind": "mortgage",
+      "amortisation": "annuity",
       "rate": { "source": "config", "value": "5.25" },
       "principal_ore": 300000000,
       "term_months": 300,
@@ -92,7 +93,6 @@
     "expected_interest_ore": null
   },
   "sync": {
-    "times_per_day": 4,
     "times": ["06:00", "11:00", "16:00", "21:00"],
     "timezone": "Europe/Oslo"
   },
@@ -104,7 +104,7 @@
     "to": "alerts@example.com",
     "consent_warn_days": [14, 3],
     "balance_mismatch_tolerance_ore": 0,
-    "tax_card_gap_nok": 2000
+    "tax_card_gap_ore": 200000
   },
   "actual": {
     "server_url": "https://actual.example",
