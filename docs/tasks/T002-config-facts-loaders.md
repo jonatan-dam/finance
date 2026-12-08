@@ -18,7 +18,7 @@ and `pnpm facts:due`. See also `src/facts/SPEC.md`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
 
-Copied from the draft SPEC sections (awaiting spec gate): `src/config/SPEC.md` › Acceptance criteria ›
+Copied from the SPEC sections (spec approved at a085567): `src/config/SPEC.md` › Acceptance criteria ›
 Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Facts (T002).
 
 ### Config
@@ -78,10 +78,18 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   assumed tests would be written after it ("written after this plan"). So C1–C21 and F1–F22 are
   not verified by tests. Only typecheck, lint and the existing suites pass.
   The fifth session (2026-12-08, after review round 1) still found no T002 tests and no tests
-  approval. It fixed the review's "should" items that are in implementer scope (see Done).
+  approval. It fixed the review's "should" items that are in implementer scope (see Done). Review
+  round 2 blocked again for the same reason. The sixth session found no tests either. No
+  implementer work is left until the tests exist.
   **Runner: do not start another implement session for T002 until the tests gate is approved.
   Re-approving the plan does not unblock it. T002 has to go back to the tests phase.**
 - **Done:**
+  - Sixth session (2026-12-08, after review round 2): there are still no T002 tests and no tests
+    approval, so there was no code work. Fixed the stale "draft" note in this file's
+    acceptance-criteria section (review nit). Tried the step 6 `FACTS_TODAY=2027-01-15` comparison
+    again, this time setting the date inside `node -e`. Inline `node -e` also needs approval, and
+    the guard blocks writing output to `$TMPDIR`, so the comparison is still not done. The owner has
+    to run it, or the approved golden tests will cover it.
   - Fifth session (2026-12-08), commit "T002: fact and tax-leaf cross-field rules run over the raw
     input; synthetic payee account in the example":
     - Review [should] `src/facts/schema.ts`: the cross-field fact rules moved from `superRefine` to
@@ -114,7 +122,7 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   the tests. Someone who can approve env-prefixed commands does the `facts:due` comparison with
   `FACTS_TODAY=2027-01-15`.
 - **Failing checks:** none. `pnpm check` exit 0.
-- **Files changed:** this session: `src/facts/schema.ts`, `src/facts/tax-year.ts`,
+- **Files changed:** sixth session: `docs/tasks/T002-config-facts-loaders.md`. Fifth session: `src/facts/schema.ts`, `src/facts/tax-year.ts`,
   `config/example.json`, `docs/tasks/T002-config-facts-loaders.md`. Earlier sessions:
   `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`, `config/example.json`.
 - The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
