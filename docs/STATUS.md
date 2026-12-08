@@ -12,20 +12,20 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money: implement blocked by a TEST-DISPUTE (a `roundTo` test fails on `-0`); plan steps
-1–4 done, steps 5–6 (allocation, accounting, wire-up) not started.
+T001 core Money: implement paused at the reopened tests gate; the `roundTo` `-0` test dispute is
+fixed in the test, awaiting re-approval. Plan steps 1–4 done, steps 5–6 not started.
 
 ## Next 3 tasks
 
-1. T001 core: settle the TEST-DISPUTE at the tests gate, then finish implementation at plan step 5.
+1. T001 core: re-approve the tests gate, then finish implementation at plan step 5.
 2. T002 config: instance-config schema, `config/example.json`, facts loaders with zod.
 3. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001 tests gate: TEST-DISPUTE on `src/core/money.rates.test.ts` (`roundTo` property, line 337),
-  details and a suggested fix in `docs/tasks/T001-core-money.md`; ESLint test-helper exemption note there.
+- T001 tests gate (reopened): review the one-line fix in `src/core/money.rates.test.ts` (`roundTo`
+  property, `Math.abs` on the `%` check); ESLint test-helper exemption note in the task file.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.

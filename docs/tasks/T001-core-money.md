@@ -48,8 +48,9 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement, **blocked** by the TEST-DISPUTE below (2026-12-08). The runner
-  sends the task back to the tests gate. Plan steps 1–4 are done; steps 5–6 are not started.
+- **Phase and state:** implement, paused for the tests gate after the test dispute below
+  (2026-12-08, resolved by a one-line test fix for the owner to approve). Plan steps 1–4 are done;
+  steps 5–6 are not started.
 - **Done (implement phase):** `src/core/exact.ts` (bigint `roundDiv`, `moneyFromBig`, strict
   `parseDecimal`), `src/core/money.ts` (construction, parse, format, arithmetic, comparison),
   `src/core/rate.ts` (Rate as exact num/den with a per-Rate power-of-ten denominator, `parseRate`,
@@ -66,7 +67,9 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   `eslint src/core/` pass. `pnpm check` not run (tests are expected to fail until step 5).
 - **Files changed:** `src/core/exact.ts`, `src/core/money.ts`, `src/core/rate.ts`,
   `src/core/index.ts`, `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
-- TEST-DISPUTE: src/core/money.rates.test.ts > rate functions compute the exact rational result and
+- Test dispute (resolved 2026-12-08, outside the implement phase; the tests gate re-approves it):
+  the assertion now reads `expect(Math.abs(result % step)).toBe(0)`, which checks the same SPEC
+  invariant without the `-0` contradiction. Original dispute: src/core/money.rates.test.ts > rate functions compute the exact rational result and
   round it once (properties against a bigint reference) > roundTo(m, step) is m ÷ step rounded once,
   times step; a multiple of step; roundTo(m, 1) = m: the assertion `expect(result % step).toBe(0)`
   (line 337) cannot pass for any negative result. JavaScript `%` keeps the sign of the dividend, so an

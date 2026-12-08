@@ -334,7 +334,8 @@ describe("rate functions compute the exact rational result and round it once (pr
       fc.property(safeIntArb, stepArb, modeArb, (n, step, mode) => {
         const result = orRangeError(() => roundTo(ore(n), step, mode));
         expect(result).toBe(expectedMoney(roundDiv(BigInt(n), BigInt(step), mode) * BigInt(step)));
-        if (result !== "RangeError") expect(result % step).toBe(0);
+        // Math.abs: JavaScript % gives -0 for an exact negative multiple, and toBe(0) rejects -0.
+        if (result !== "RangeError") expect(Math.abs(result % step)).toBe(0);
         expect(roundTo(ore(n), 1, mode)).toBe(n === 0 ? 0 : n);
       }),
     );
