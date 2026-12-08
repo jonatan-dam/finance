@@ -290,7 +290,20 @@ async function mergeTask(ctx, task) {
       }),
   });
 }
-
+/**
+ * `gh pr checks --watch`, retried while GitHub has registered no check yet: right after a push,
+ * gh exits non-zero with "no checks reported" before CI has started. True when the checks pass.
+ */
+async function watchChecks(ctx, branch, tries = 12, waitMs = 10_000) {
+  for (let i = 1; ; i++) {
+    if (gh(ctx, ["pr", "checks", branch, "--watch"], { stdio: ctx.io.stdio }).status === 0)
+      return true;
+    const probe = gh(ctx, ["pr", "checks", branch]);
+    if (i >= tries || !/no checks reported/i.test(`${probe.stdout}${probe.stderr}`)) return false;
+    ctx.io.out(`no checks reported yet on ${branch}; retrying in ${waitMs / 1000}s`);
+    await ctx.io.sleep(waitMs);
+  }
+}
 /** public-check range -> owner's y -> PR text check -> push -> gh -> checks -> y -> merge. */
 async function mergeFlow(ctx, m) {
   if (!publicCheck(ctx, ["--range", `main..${m.branch}`, "--branch", m.branch]))
@@ -320,8 +333,7 @@ async function mergeFlow(ctx, m) {
   if (pr.status !== 0) fail(`gh pr ${num ? "edit" : "create"} failed: ${pr.stderr.trim()}`);
   num ||= /\/pull\/(\d+)/.exec(pr.stdout)?.[1] ?? "";
   ctx.io.out(`${m.label}: PR ${num || "?"} is up; waiting for checks`);
-  if (gh(ctx, ["pr", "checks", m.branch, "--watch"], { stdio: ctx.io.stdio }).status !== 0)
-    fail(`${m.label}: PR checks failed; not merging`);
+  if (!(await watchChecks(ctx, m.branch))) fail(`${m.label}: PR checks failed; not merging`);
   if (ctx.runner.ultrareview_modules.includes(String(m.module).split("/")[0]))
     ctx.io.out(
       `Module ${m.module} is on the ultrareview list. Run it yourself before merging ` +
