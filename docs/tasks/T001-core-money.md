@@ -53,7 +53,8 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   and `pnpm check` passes in full. The runner state is still at implement with 3 restarts used, and
   that commit changes a file under the frozen `tests/**` globs after the tests gate. The owner moves
   the task on: `pnpm task unblock T001 [tests]`, `pnpm task approve T001 tests`,
-  `pnpm task unblock T001 implement`, `pnpm task next`.
+  `pnpm task unblock T001 implement`, `pnpm task next`. A later runner implement session
+  (2026-12-08) changed no code: it re-ran `pnpm check` (green) and confirmed ADR 0002 is accepted.
 - **Done (implement phase, all sessions):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, and in this session `src/core/allocation.ts` (`allocate`, `allocateByWeights`,
   all in bigint) and `src/core/accounting.ts` (`applyCredit`, `toDebitCredit`, `fromDebitCredit`,
