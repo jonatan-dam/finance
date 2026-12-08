@@ -12,20 +12,20 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money: implement paused at the reopened tests gate; the `roundTo` `-0` test dispute is
-fixed in the test, awaiting re-approval. Plan steps 1–4 done, steps 5–6 not started.
+T001 core Money: implement done (450/450 core tests), ready for the review gate. `pnpm check` is
+blocked only by an out-of-date runner test (see Waiting on the owner).
 
 ## Next 3 tasks
 
-1. T001 core: re-approve the tests gate, then finish implementation at plan step 5.
+1. T001 core: review gate (`/review-task`, `/security-pass`), then merge.
 2. T002 config: instance-config schema, `config/example.json`, facts loaders with zod.
 3. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001 tests gate (reopened): review the one-line fix in `src/core/money.rates.test.ts` (`roundTo`
-  property, `Math.abs` on the `%` check); ESLint test-helper exemption note in the task file.
+- Runner dry-run test (A12) still expects the planner in permission mode `default` after the
+  `acceptEdits` role change; update it so `pnpm check` is green. ESLint test-helper note in T001.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.

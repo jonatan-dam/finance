@@ -48,39 +48,32 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement, paused for the tests gate after the test dispute below
-  (2026-12-08, resolved by a one-line test fix for the owner to approve). Plan steps 1–4 are done;
-  steps 5–6 are not started.
-- **Done (implement phase):** `src/core/exact.ts` (bigint `roundDiv`, `moneyFromBig`, strict
-  `parseDecimal`), `src/core/money.ts` (construction, parse, format, arithmetic, comparison),
-  `src/core/rate.ts` (Rate as exact num/den with a per-Rate power-of-ten denominator, `parseRate`,
-  `parsePercent`, `multiply`, `addPercent`, `removePercent`, `percentOf`, `roundTo`), and
-  `src/core/index.ts` re-exports for these. Commits: "T001: internal bigint helpers for exact rounding
-  and decimal parsing", "T001: Money construction, parsing and formatting", "T001: Money arithmetic
-  and comparison", "T001: rates, percentages and rounding in bigint".
-- **Next step:** after the tests gate settles the dispute, continue at plan step 5:
-  `src/core/allocation.ts` and `src/core/accounting.ts`, re-exported from `index.ts`. Then do step 6:
-  remove the remaining stubs and the `eslint-disable` stub comment, run the no-float grep, and run `pnpm check`.
-- **Failing checks:** `pnpm test -- src/core`: construction, parse, arithmetic and exports pass;
-  `money.rates.test.ts` 228/229 (the disputed test); allocation, accounting and most invariants tests
-  fail because `allocate`…`runningBalance` are still "not implemented" stubs. `pnpm typecheck` and
-  `eslint src/core/` pass. `pnpm check` not run (tests are expected to fail until step 5).
-- **Files changed:** `src/core/exact.ts`, `src/core/money.ts`, `src/core/rate.ts`,
+- **Phase and state:** implement done (plan steps 1–6); ready for the review gate. One check that
+  T001 does not touch fails (see Failing checks); this role cannot fix it.
+- **Done (implement phase, all sessions):** `src/core/exact.ts`, `src/core/money.ts`,
+  `src/core/rate.ts`, and in this session `src/core/allocation.ts` (`allocate`, `allocateByWeights`,
+  all in bigint) and `src/core/accounting.ts` (`applyCredit`, `toDebitCredit`, `fromDebitCredit`,
+  `runningBalance`). `index.ts` now holds only re-exports; the stubs and the stub `eslint-disable`
+  comment are gone. Commits: "T001: internal bigint helpers for exact rounding and decimal parsing",
+  "T001: Money construction, parsing and formatting", "T001: Money arithmetic and comparison",
+  "T001: rates, percentages and rounding in bigint", "T001: allocation and accounting helpers;
+  index.ts is re-exports only".
+- **Step 6 no-float review (criterion 21):** grep for `Math.`, `parseFloat`, `Number(`, `/`, `%`
+  and `*` in `src/core/*.ts` (tests excluded). Every `/`, `%` and `*` on amounts is on `bigint`,
+  except `kroner`'s `n * 100`, which `Number.isSafeInteger` checks. `Number(n)` appears only in
+  `moneyFromBig`, after the range check. `add`/`subtract` use `number` with the same safe-integer
+  check (see Decisions).
+- **Next step:** review gate (`/review-task T001`, `/security-pass T001`). Before the merge, the
+  owner brings the runner test below in line with the role config, so `pnpm check` is fully green.
+- **Failing checks:** `pnpm check` stops at `test:tools`: the runner dry-run test (A12) in the
+  runner flow tests expects the planner role with permission mode `default`. Owner commit 78d81fa
+  (outside T001) set it to `acceptEdits` in the role config but did not update the test. T001
+  changes neither file, and this role may not edit either. Every other step passes: typecheck, lint,
+  format:check, `pnpm test` (450/450 in `src/core`), test:golden (no files yet), fixtures:check,
+  secrets:scan and public:check (each run on its own after the failure).
+- **Files changed (this session):** `src/core/allocation.ts`, `src/core/accounting.ts`,
   `src/core/index.ts`, `docs/tasks/T001-core-money.md`, `docs/STATUS.md`.
-- Test dispute (resolved 2026-12-08, outside the implement phase; the tests gate re-approves it):
-  the assertion now reads `expect(Math.abs(result % step)).toBe(0)`, which checks the same SPEC
-  invariant without the `-0` contradiction. Original dispute: src/core/money.rates.test.ts > rate functions compute the exact rational result and
-  round it once (properties against a bigint reference) > roundTo(m, step) is m ÷ step rounded once,
-  times step; a multiple of step; roundTo(m, 1) = m: the assertion `expect(result % step).toBe(0)`
-  (line 337) cannot pass for any negative result. JavaScript `%` keeps the sign of the dividend, so an
-  exact negative multiple gives `-0` (`-5 % 1` is `-0`), and `toBe` compares with `Object.is`, where
-  `-0` is not `0`. Line 336 of the same test requires a negative result for negative n (e.g.
-  `roundTo(ore(-MAX), 1, mode)` is `-MAX`), so the two assertions contradict each other for every
-  negative n. fast-check counterexample (seed 4242): `[-9007199254740991, 1, "half-away-from-zero"]`,
-  "expected -0 to be +0". The SPEC invariant `roundTo(m, step, mode) % step === 0` holds, because
-  `-0 === 0`; only the `Object.is` comparison fails. Possible fixes: `expect(result % step === 0).toBe(true)`,
-  or `toEqual(0)` if it treats -0 as 0, or check `Math.abs(result) % step`. No other assertion in
-  `src/core/*.test.ts` or `tests/helpers/money.ts` uses this pattern (grep).
+- The earlier TEST-DISPUTE (`roundTo` and `-0`) is resolved by the test fix in commit 65dc068.
 - SPEC-QUESTIONs D1–D3 (from the tests phase) are decided in the plan and implemented: `percentOf`
   never returns `"-0"` (D1), `parseMoney` reports `too-many-decimals` before `out-of-range` (D2), and
   `sum` is a left fold of `add` (D3).
@@ -91,6 +84,12 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   comment. Consider exempting `tests/helpers/` in the ESLint config.
 
 ## Decisions and assumptions (with labels)
+
+- Implement phase: in `allocateByWeights` a zero weight never gets an extra øre. The leftover is
+  smaller than the number of positive remainders, and the loop stops at the first zero remainder
+  [V] (leftover = Σr ÷ W with every r < W; the property test compares with the reference).
+- Implement phase: `applyCredit` checks `negative-amount` before `over-credit` [L] (the test with a
+  negative original and a larger credit expects `negative-amount`).
 
 - Implement phase: `add`/`subtract`/`kroner` compute in `number` and reject a result that is not a
   safe integer. This works because a true result beyond ±(2^53 − 1) rounds to at least ±2^53 [L]
