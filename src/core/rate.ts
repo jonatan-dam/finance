@@ -25,10 +25,14 @@ const PERCENT_OF_MAX_DECIMALS = 10;
  * parsePercent of an 18-decimal string needs 20 decimals.
  */
 class ExactRate {
-  constructor(
-    readonly num: bigint,
-    readonly den: bigint,
-  ) {}
+  // Declared fields, not parameter properties: Node's native type stripping (facts:due) only accepts
+  // erasable syntax (T002 plan D5).
+  readonly num: bigint;
+  readonly den: bigint;
+  constructor(num: bigint, den: bigint) {
+    this.num = num;
+    this.den = den;
+  }
 }
 
 function makeRate(num: bigint, den: bigint): Rate {
