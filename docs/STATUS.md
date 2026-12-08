@@ -12,20 +12,24 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: spec drafted (`src/config/SPEC.md`, `src/facts/SPEC.md`), awaiting the
-spec gate. T001 merged (#8).
+T002 config + facts loaders: spec approved; plan written (`docs/tasks/T002-plan.md`), awaiting the
+plan gate. T001 merged (#8).
 
 ## Next 3 tasks
 
-1. T002: spec gate, then tests, plan, implement.
+1. T002: plan gate, then tests, implement.
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 3. T004 ingest: dedup and pending-to-booked (spec).
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: `pnpm task approve T002 spec` (or reject with a reason). After T002 merges, point
-  `facts:due` in `package.json`, `scripts/task.mjs` and CI at the new `src/facts` entry.
+- T002: `pnpm task approve T002 plan` (or reject with a reason). Review decisions D1–D7 in the plan.
+  D5 runs `facts:due` as `node src/facts/due-main.ts` and makes a no-behaviour-change edit to
+  `src/core/rate.ts`.
+- After T002 merges:
+  - point `facts:due` in `package.json`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;
+  - add `erasableSyntaxOnly: true` to `tsconfig.json`.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.

@@ -72,18 +72,22 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, awaiting the spec gate (owner: `pnpm task approve T002 spec`).
-- **Done:** wrote `src/config/SPEC.md` (Instance config: API, validation rules, criteria, invariants,
-  examples, options, scope, open questions) and filled `src/facts/SPEC.md` (fact schema, lookup,
-  dated series, tax-year files, facts:due); copied criteria here. Commit "T002: hand-off spec".
-- **Next step:** after approval, the test-writer writes tests for both criteria lists
-  (`pnpm test -- src/config`, `pnpm test -- src/facts`).
-- **Failing checks:** none (`pnpm public:check` PASS).
-- **Files changed:** `src/config/SPEC.md`, `src/facts/SPEC.md`, `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
-- `SPEC-QUESTION:` how the `facts:due` entry runs under Node without a build step or new dependency;
-  for the plan phase [?].
-- `SCOPE:` after T002 merges, the owner points `package.json` `facts:due`, `scripts/task.mjs` and CI
-  at the new entry (agents may not edit those paths).
+- **Phase and state:** plan done, awaiting the plan gate (owner: `pnpm task approve T002 plan`).
+  The spec gate was approved 2026-12-08.
+- **Done:** wrote `docs/tasks/T002-plan.md`, with 7 steps, criteria C1–C21 and F1–F22 mapped to
+  steps, and decisions D1–D7 for the gate. Commit "T002: hand-off plan".
+- **Next step:** after approval, the test-writer writes the tests for both criteria lists, following
+  D1–D7 (`pnpm test -- src/config`, `pnpm test -- src/facts`). Then the implementer follows the plan.
+- **Failing checks:** none (no code changed).
+- **Files changed:** `docs/tasks/T002-plan.md`, `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
+- `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
+  with no behaviour change (plan D5).
+- `SCOPE:` owner chores after T002 merges:
+  - point `package.json` `facts:due`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;
+  - add `erasableSyntaxOnly: true` to `tsconfig.json`.
+
+  Agents may not edit those paths.
 
 ## Decisions and assumptions (with labels)
 
@@ -113,3 +117,12 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   shape until core's general Result lands [L].
 - Cross-checks between config and facts (e.g. consent length against the PSD2 maximum) are left to
   the composition root, because `config` and `facts` may not import each other [V] (module CLAUDE.md).
+- Plan phase (2026-12-08):
+  - Node 26 strip-only type stripping rejects the parameter property in `src/core/rate.ts`. Node 26
+    has no transform-types mode. The rest of core and zod load natively with a `.js`→`.ts` resolve
+    hook [V] (local probe, Node 26.13.1).
+  - The repository's `data/facts.json` and `data/tax/*.json` fit the drafted schemas [V] (scripted
+    check).
+  - zod `z.iso.date()` rejects impossible dates [V] (probe).
+  - `Intl.DateTimeFormat` accepts offset time zones, so plan D4 also requires a leading letter
+    [V] (probe).
