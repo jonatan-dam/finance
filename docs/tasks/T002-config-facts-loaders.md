@@ -77,6 +77,9 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   `src/config` or `src/facts`, and the runner state has no `tests` gate approval for T002. The plan
   assumed tests would be written after it ("written after this plan"). So C1–C21 and F1–F22 are
   not verified by tests. Only typecheck, lint and the existing suites pass.
+  A third implementer session (2026-12-08) found the same state: still no T002 tests, still no
+  tests gate in the approvals log. It changed no code, re-ran `pnpm check` (exit 0) and handed off.
+  **Runner: do not start another implement session for T002 until the tests gate is approved.**
 - **Done:**
   - Steps 1–6, by an earlier implementer session. Commits: "T002: declare ExactRate fields so
     native type stripping can load core", "T002: instance-config schema, rules and loader; example
@@ -97,8 +100,8 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   `facts:due` run with `FACTS_TODAY=2027-01-15`.
 - **Failing checks:** none. `pnpm check` exit 0 (450 vitest tests, 162 tool tests). Biome prints an
   internal permission notice for the sandbox placeholder `.mcp.json`, but the step does not fail.
-- **Files changed:** this session changed only `docs/tasks/T002-config-facts-loaders.md` and
-  `docs/STATUS.md`. Earlier steps changed `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`
+- **Files changed:** the latest session changed only `docs/tasks/T002-config-facts-loaders.md`.
+  Earlier steps changed `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`
   and `config/example.json`.
 - The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
 - `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
