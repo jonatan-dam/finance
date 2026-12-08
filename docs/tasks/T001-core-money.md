@@ -48,12 +48,12 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement done (plan steps 1–6); ready for the review gate. One check that
-  T001 does not touch fails (see Failing checks); this role cannot fix it. Three later implement
-  sessions (all 2026-12-08) re-ran every check, found the same result and changed no code. `main`
-  (at "Pass each role's effort to the CLI in runner sessions (#5)") still has the old test. Blocked
-  on the owner: do not restart the implement phase until the runner test is fixed; send T001 to the
-  review gate instead.
+- **Phase and state:** implement done (plan steps 1–6). The runner test (A12) is fixed in commit
+  "Expect the planner's acceptEdits mode in the runner dry-run test" (ad-hoc session, 2026-12-08),
+  and `pnpm check` passes in full. The runner state is still at implement with 3 restarts used, and
+  that commit changes a file under the frozen `tests/**` globs after the tests gate. The owner moves
+  the task on: `pnpm task unblock T001 [tests]`, `pnpm task approve T001 tests`,
+  `pnpm task unblock T001 implement`, `pnpm task next`.
 - **Done (implement phase, all sessions):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, and in this session `src/core/allocation.ts` (`allocate`, `allocateByWeights`,
   all in bigint) and `src/core/accounting.ts` (`applyCredit`, `toDebitCredit`, `fromDebitCredit`,
@@ -67,15 +67,10 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   except `kroner`'s `n * 100`, which `Number.isSafeInteger` checks. `Number(n)` appears only in
   `moneyFromBig`, after the range check. `add`/`subtract` use `number` with the same safe-integer
   check (see Decisions).
-- **Next step:** review gate (`/review-task T001`, `/security-pass T001`). Before the merge, the
-  owner brings the runner test below in line with the role config, so `pnpm check` is fully green.
-- **Failing checks:** `pnpm check` stops at `test:tools`: the runner dry-run test (A12) in the
-  runner flow tests expects the planner role with permission mode `default`. Owner commit 78d81fa
-  (outside T001) set it to `acceptEdits` in the role config but did not update the test. T001
-  changes neither file, and this role may not edit either. Every other step passes: typecheck, lint,
-  format:check, `pnpm test` (450/450 in `src/core`), test:golden (no files yet), fixtures:check,
-  secrets:scan and public:check (each run on its own after the failure). Confirmed three more times
-  on 2026-12-08: still the only failure.
+- **Next step:** the owner's runner commands above, then the review phase (`/review-task T001`,
+  `/security-pass T001`) and the merge gate.
+- **Failing checks:** none (`pnpm check` passes in full: 450/450 core tests, 160/160 runner and hook
+  tests, fixtures, secrets, public-check).
 - **Files changed (implement phase):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, `src/core/allocation.ts`, `src/core/accounting.ts`, `src/core/index.ts`,
   `docs/tasks/T001-core-money.md`, `docs/STATUS.md`. The 2026-12-08 sessions changed only this file.

@@ -12,8 +12,7 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money: implement done (450/450 core tests), ready for the review gate. `pnpm check` is
-blocked only by an out-of-date runner test (see Waiting on the owner).
+T001 core Money: implement done, `pnpm check` green; runner steps for the owner, then review.
 
 ## Next 3 tasks
 
@@ -24,8 +23,9 @@ blocked only by an out-of-date runner test (see Waiting on the owner).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- Runner dry-run test (A12) still expects the planner in permission mode `default` after the
-  `acceptEdits` role change; update it so `pnpm check` is green. ESLint test-helper note in T001.
+- T001: runner dry-run test (A12) fixed, `pnpm check` green. Move the runner on with
+  `unblock T001 [tests]`, `approve T001 tests`, `unblock T001 implement`, `next` (details in the
+  task file). ESLint test-helper note in T001.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.
