@@ -4,7 +4,8 @@ Purpose: Shared value types: Money (integer øre), calendar dates without time z
 Read SPEC.md first. Public API: `src/core/index.ts` (nothing else is imported from outside).
 
 ## Invariants
-- Money is an integer number of øre; T001 decides `bigint` or safe integer (ADR 0002).
+- Money is an integer number of øre: a branded safe-integer `number`; rate arithmetic uses `bigint` internally (ADR 0002, T001).
+- Every rounding call names its mode; there is no default rounding mode.
 - Arithmetic never silently loses øre: rounding is explicit and named at the call site.
 - Dates are plain calendar dates (YYYY-MM-DD) unless a timestamp is really needed.
 - Pure functions only; no dependency on any other module.

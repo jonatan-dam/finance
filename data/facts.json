@@ -534,6 +534,20 @@
       "notes": "Confirm with a test install."
     },
     {
+      "id": "actual.api.amount_integer_minor_unit",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-07",
+      "trigger": "First check pending: the spec session had no web access",
+      "notes": "Placeholder (T001). Question: does @actual-app/api take and return transaction amounts as JavaScript integer numbers in the currency's minor unit (e.g. 1234 = 12.34), and are they plain numbers rather than bigint? Also note any helper such as amountToInteger/integerToAmount."
+    },
+    {
       "id": "tax.withholding.months",
       "value": "10.5",
       "unit": "months",
