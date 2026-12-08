@@ -12,10 +12,8 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money (safe-integer øre, `bigint` rates, ADR 0002): implement phase blocked by a
-TEST-DISPUTE (one `roundTo` property test compares `result % step` with `Object.is`, which fails on
-`-0` for every negative result). Plan steps 1–4 done (construction, parsing, arithmetic, rates); steps
-5–6 (allocation, accounting, wire-up) not started.
+T001 core Money: implement blocked by a TEST-DISPUTE (a `roundTo` test fails on `-0`); plan steps
+1–4 done, steps 5–6 (allocation, accounting, wire-up) not started.
 
 ## Next 3 tasks
 
