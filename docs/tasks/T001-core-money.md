@@ -19,7 +19,8 @@ proposed to accepted.
 
 ## Acceptance criteria (copied from the approved SPEC section)
 
-Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), draft awaiting the spec gate.
+Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved at the spec gate
+(2026-12-07).
 
 - [ ] `ore(n)` returns n for every safe integer n and throws `RangeError` for non-integers, `NaN`, `±Infinity` and |n| > `Number.MAX_SAFE_INTEGER`; `ore(-0)` is `0` (`Object.is(x, -0)` is false).
 - [ ] `kroner(n)` returns n × 100 øre; throws `RangeError` for non-integers and when n × 100 is not a safe integer.
@@ -47,8 +48,10 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), draft aw
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests phase done (spec approved 2026-12-07); waiting on the owner's tests gate
-  (`pnpm task approve T001 tests` or `pnpm task reject T001 tests "<reason>"`).
+- **Phase and state:** tests gate approved 2026-12-07 (spec approved 2026-12-07); plan phase next.
+- **Criterion 23 (ADR 0002 accepted):** done before the plan phase. The ADR status line no longer
+  carries the "binding once the T001 spec gate approves" condition, and the SPEC status line says the
+  Money section is approved. The plan needs no ADR or SPEC step; review only confirms it.
 - **Done (tests phase):** interface stubs in `src/core/index.ts` and `src/core/types.ts` (exactly the
   SPEC signatures; every function throws "not implemented", `ZERO` is the constant 0); 450 tests in 8
   files; shared helpers with a `bigint` reference for exact rational rounding in

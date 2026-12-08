@@ -1,6 +1,6 @@
 # Core: specification
 
-Status: draft, awaiting spec gate (Money section, T001). Dates and Result: not yet specified.
+Status: Money section approved at the T001 spec gate (2026-12-07). Dates and Result: not yet specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

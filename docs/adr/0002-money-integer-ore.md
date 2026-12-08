@@ -1,7 +1,7 @@
 # ADR 0002: Money is integer øre
 
-- Status: accepted (representation decided in the T001 spec phase, 2026-12-07; binding once the
-  T001 spec gate approves)
+- Status: accepted (representation decided in the T001 spec phase and approved at the T001 spec
+  gate, 2026-12-07)
 - Date: 2026-12-06, updated 2026-12-07
 
 ## Context
