@@ -60,7 +60,7 @@
       "monthly_payment_ore": 250000,
       "payment_day": 15,
       "detection": {
-        "payee_account": "7694.05.20300",
+        "payee_account": "SYNTHETIC-PAYEE-ACCOUNT",
         "kid": "SYNTHETIC-KID",
         "from_account": "acc-001"
       },

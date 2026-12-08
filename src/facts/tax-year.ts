@@ -22,24 +22,14 @@ import type {
 const unknownValue = z.literal(UNKNOWN);
 
 function leaf<U extends string, V extends z.ZodType>(unit: U, value: V) {
-  return z
-    .strictObject({
-      value: z.union([unknownValue, value], { error: `value is not valid for unit ${unit}` }),
-      unit: z.literal(unit, { error: `unit must be ${unit}` }),
-      label: labelSchema,
-      note: z.string({ error: "note must be a string" }).exactOptional(),
-    })
-    .superRefine((parsed, ctx) => {
-      // The generic output type stays deferred inside this function; read the two fields it checks.
-      const l: Readonly<Record<string, unknown>> = parsed;
-      if ((l.value === UNKNOWN) !== (l.label === "?")) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["label"],
-          message: 'value "unknown" must go with label "?"',
-        });
-      }
-    });
+  // The rule "value unknown ⇔ label ?" is checked in checkRaw, so it is reported even when the leaf
+  // has other problems (review round 1).
+  return z.strictObject({
+    value: z.union([unknownValue, value], { error: `value is not valid for unit ${unit}` }),
+    unit: z.literal(unit, { error: `unit must be ${unit}` }),
+    label: labelSchema,
+    note: z.string({ error: "note must be a string" }).exactOptional(),
+  });
 }
 
 const decimalString = (parse: (s: string) => { ok: boolean }, what: string) =>
@@ -135,6 +125,8 @@ type Leaf<V> = {
 type Obj = Readonly<Record<string, unknown>>;
 const isObj = (x: unknown): x is Obj => typeof x === "object" && x !== null && !Array.isArray(x);
 
+const LABELS: ReadonlySet<string> = new Set(["V", "L", "U", "?"]);
+
 /** `<year>.json` (plan D6). */
 const FILE_NAME = /^([0-9]+)\.json$/;
 
@@ -144,6 +136,30 @@ function checkRaw(input: unknown, file: string): FactsIssue[] {
   const add = (path: string, message: string) => {
     issues.push({ kind: "invalid-schema", file, path, message });
   };
+
+  // Every leaf (an object with `value` and `label`): value "unknown" goes with label "?".
+  // `sources` and `pending_changes` hold no leaves.
+  const walk = (node: unknown, path: readonly PropertyKey[]): void => {
+    if (Array.isArray(node)) {
+      node.forEach((child: unknown, i) => {
+        walk(child, [...path, i]);
+      });
+      return;
+    }
+    if (!isObj(node)) return;
+    if ("value" in node && "label" in node) {
+      const labelOk = typeof node.label === "string" && LABELS.has(node.label);
+      if (labelOk && (node.value === UNKNOWN) !== (node.label === "?")) {
+        add(renderPath([...path, "label"]), 'value "unknown" must go with label "?"');
+      }
+      return;
+    }
+    for (const [key, child] of Object.entries(node)) {
+      if (path.length === 0 && (key === "sources" || key === "pending_changes")) continue;
+      walk(child, [...path, key]);
+    }
+  };
+  walk(input, []);
 
   // Known bracket thresholds strictly increase.
   if (Array.isArray(input.bracket_tax)) {
