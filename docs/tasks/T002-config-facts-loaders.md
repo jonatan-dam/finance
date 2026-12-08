@@ -3,7 +3,7 @@ id: T002
 title: Instance-config schema and facts loaders
 module: config
 type: feature
-risk: normal
+risk: security
 spec: src/config/SPEC.md#instance-config
 allow_deps: false
 paths: []
