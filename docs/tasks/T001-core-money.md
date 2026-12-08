@@ -49,8 +49,8 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
 ## Progress / hand-off (written by /end-session)
 
 - **Phase and state:** implement done (plan steps 1–6); ready for the review gate. One check that
-  T001 does not touch fails (see Failing checks); this role cannot fix it. Two later implement
-  sessions (both 2026-12-08) re-ran every check, found the same result and changed no code. `main`
+  T001 does not touch fails (see Failing checks); this role cannot fix it. Three later implement
+  sessions (all 2026-12-08) re-ran every check, found the same result and changed no code. `main`
   (at "Pass each role's effort to the CLI in runner sessions (#5)") still has the old test. Blocked
   on the owner: do not restart the implement phase until the runner test is fixed; send T001 to the
   review gate instead.
@@ -74,8 +74,8 @@ Copied from `src/core/SPEC.md` § Acceptance criteria › Money (T001), approved
   (outside T001) set it to `acceptEdits` in the role config but did not update the test. T001
   changes neither file, and this role may not edit either. Every other step passes: typecheck, lint,
   format:check, `pnpm test` (450/450 in `src/core`), test:golden (no files yet), fixtures:check,
-  secrets:scan and public:check (each run on its own after the failure). Confirmed twice more on
-  2026-12-08: still the only failure.
+  secrets:scan and public:check (each run on its own after the failure). Confirmed three more times
+  on 2026-12-08: still the only failure.
 - **Files changed (implement phase):** `src/core/exact.ts`, `src/core/money.ts`,
   `src/core/rate.ts`, `src/core/allocation.ts`, `src/core/accounting.ts`, `src/core/index.ts`,
   `docs/tasks/T001-core-money.md`, `docs/STATUS.md`. The 2026-12-08 sessions changed only this file.
