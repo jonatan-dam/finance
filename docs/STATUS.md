@@ -24,7 +24,7 @@ but no approved tests exist yet (no tests gate on record). T001 merged (#8).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: send it back to the tests phase (the tests gate was skipped). After merge: point `facts:due` (package.json,
+- T002: send it back to the tests phase (the tests gate was skipped; re-approving the plan does not unblock it). After merge: point `facts:due` (package.json,
   task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let

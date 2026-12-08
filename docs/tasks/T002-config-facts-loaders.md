@@ -79,8 +79,14 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   not verified by tests. Only typecheck, lint and the existing suites pass.
   A third implementer session (2026-12-08) found the same state: still no T002 tests, still no
   tests gate in the approvals log. It changed no code, re-ran `pnpm check` (exit 0) and handed off.
-  **Runner: do not start another implement session for T002 until the tests gate is approved.**
+  A fourth session (2026-12-08) found the same. The approvals log has a third *plan* approval, at
+  the hand-off commit, but still no `tests` approval. That session changed no code and `pnpm check`
+  passed (exit 0).
+  **Runner: do not start another implement session for T002 until the tests gate is approved.
+  Re-approving the plan does not unblock it. T002 has to go back to the tests phase.**
 - **Done:**
+  - Fourth session (2026-12-08): no code changes. It re-checked the tests gate and `pnpm check`,
+    and wrote this hand-off.
   - Steps 1–6, by an earlier implementer session. Commits: "T002: declare ExactRate fields so
     native type stripping can load core", "T002: instance-config schema, rules and loader; example
     fits the schema", "T002: fact schema, loaders, lookup, tax-year files and facts:due entry".
