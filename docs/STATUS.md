@@ -24,12 +24,8 @@ plan gate. T001 merged (#8).
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: `pnpm task approve T002 plan` (or reject with a reason). Review decisions D1–D7 in the plan.
-  D5 runs `facts:due` as `node src/facts/due-main.ts` and makes a no-behaviour-change edit to
-  `src/core/rate.ts`.
-- After T002 merges:
-  - point `facts:due` in `package.json`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;
-  - add `erasableSyntaxOnly: true` to `tsconfig.json`.
+- T002: `pnpm task approve T002 plan` (review D1–D7). After merge: point `facts:due` (package.json,
+  task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.
