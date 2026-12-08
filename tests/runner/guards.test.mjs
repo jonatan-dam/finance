@@ -413,8 +413,38 @@ describe("nothing private reaches GitHub", () => {
     assert.equal(r.code, 1);
     assert.match(r.err, /PR checks failed; not merging/);
     const ran = r.calls.map((c) => c.argv.slice(0, 2).join(" "));
-    assert.deepEqual(ran, ["pr view", "pr edit", "pr checks"]);
+    assert.deepEqual(ran, ["pr view", "pr edit", "pr checks", "pr checks"]);
     assert.equal(state(dir).T002.phase, "[merge]");
+  });
+
+  test("the merge retries the checks while GitHub reports none yet", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 1;\n",
+    });
+    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    const none = "no checks reported on the 'task/T002-config-helper' branch\n";
+    const gh = [
+      { match: "^pr view", stdout: "7\n" },
+      { match: "^pr edit" },
+      { match: "^pr checks .*--watch$", exit: 1 },
+      { match: "^pr checks", stdout: none, exit: 1 },
+      { match: "^pr checks .*--watch$" },
+      { match: "^pr merge" },
+    ];
+    const r = await runTask(dir, ["next"], { script: { gh }, answers: ["y", "y"] });
+    assert.equal(r.code, 0, r.err);
+    const ran = r.calls.filter((c) => c.bin === "gh").map((c) => c.argv.slice(0, 2).join(" "));
+    assert.deepEqual(ran, [
+      "pr view",
+      "pr edit",
+      "pr checks",
+      "pr checks",
+      "pr checks",
+      "pr merge",
+    ]);
+    assert.ok(r.sleeps.includes(10_000));
+    assert.equal(state(dir).T002.phase, "merged");
   });
 
   test("new: a synthetic term in the title stops before claude", async () => {
