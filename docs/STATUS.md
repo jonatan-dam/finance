@@ -12,9 +12,8 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money (branded safe-integer øre, `bigint` rate arithmetic, ADR 0002): spec approved;
-tests approved (stubs + 450 tests, 408 failing on the stubs); plan done (6 steps), awaiting the
-plan gate.
+T001 core Money (safe-integer øre, `bigint` rates, ADR 0002): spec and tests approved (450 tests,
+408 failing on the stubs); plan done (6 steps), awaiting the plan gate.
 
 ## Next 3 tasks
 
@@ -25,9 +24,8 @@ plan gate.
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001 plan gate (`pnpm task approve|reject T001 plan`); the plan decides the three SPEC-QUESTIONs
-  (D1–D3 in `docs/tasks/T001-plan.md`); ESLint test-helper exemption note in
-  `docs/tasks/T001-core-money.md`.
+- T001 plan gate (`pnpm task approve|reject T001 plan`): the plan decides three SPEC-QUESTIONs
+  (D1–D3); ESLint test-helper exemption note in `docs/tasks/T001-core-money.md`.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.
