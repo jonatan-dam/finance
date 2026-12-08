@@ -28,38 +28,7 @@ export type {
 
 // ---- Construction and conversion ----
 
-/** Zero øre. */
-export const ZERO: Money = 0 as Money;
-
-/** Money from an integer number of øre; throws RangeError if n is not a safe integer. Normalises -0 to 0. */
-export function ore(n: number): Money {
-  throw new Error("not implemented");
-}
-
-/** Money from a whole number of kroner (n × 100 øre); throws RangeError if n is not an integer or the result is unsafe. */
-export function kroner(n: number): Money {
-  throw new Error("not implemented");
-}
-
-/** True if x is a number that is a safe integer and not -0 (type guard). */
-export function isMoney(x: unknown): x is Money {
-  throw new Error("not implemented");
-}
-
-/** Parse a strict decimal string `-?[0-9]+(\.[0-9]{1,2})?` into Money; nothing else is accepted. */
-export function parseMoney(s: string): MoneyResult<Money, MoneyParseError> {
-  throw new Error("not implemented");
-}
-
-/** Canonical decimal string in kroner with exactly two decimals, e.g. "-1234.56", "0.00"; no separators. */
-export function toDecimalString(m: Money): string {
-  throw new Error("not implemented");
-}
-
-/** The plain integer number of øre, for JSON, SQLite and external APIs. */
-export function toOre(m: Money): number {
-  throw new Error("not implemented");
-}
+export { isMoney, kroner, ore, parseMoney, toDecimalString, toOre, ZERO } from "./money.js";
 
 // ---- Arithmetic (exact; throws RangeError on leaving the safe range) ----
 
