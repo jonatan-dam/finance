@@ -77,16 +77,26 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   `src/config` or `src/facts`, and the runner state has no `tests` gate approval for T002. The plan
   assumed tests would be written after it ("written after this plan"). So C1–C21 and F1–F22 are
   not verified by tests. Only typecheck, lint and the existing suites pass.
-  A third implementer session (2026-12-08) found the same state: still no T002 tests, still no
-  tests gate in the approvals log. It changed no code, re-ran `pnpm check` (exit 0) and handed off.
-  A fourth session (2026-12-08) found the same. The approvals log has a third *plan* approval, at
-  the hand-off commit, but still no `tests` approval. That session changed no code and `pnpm check`
-  passed (exit 0).
+  The fifth session (2026-12-08, after review round 1) still found no T002 tests and no tests
+  approval. It fixed the review's "should" items that are in implementer scope (see Done).
   **Runner: do not start another implement session for T002 until the tests gate is approved.
   Re-approving the plan does not unblock it. T002 has to go back to the tests phase.**
 - **Done:**
-  - Fourth session (2026-12-08): no code changes. It re-checked the tests gate and `pnpm check`,
-    and wrote this hand-off.
+  - Fifth session (2026-12-08), commit "T002: fact and tax-leaf cross-field rules run over the raw
+    input; synthetic payee account in the example":
+    - Review [should] `src/facts/schema.ts`: the cross-field fact rules moved from `superRefine` to
+      `checkFactRules`, which runs on every raw fact item. A fact that has these problems is left
+      out of the parsed facts.
+    - Review [should] `src/facts/tax-year.ts`: the leaf rule "unknown ⇔ ?" moved into `checkRaw`
+      as a walk over the raw input. It skips `sources` and `pending_changes`.
+    - Review [should] `config/example.json`: `payee_account` is now an obviously synthetic string.
+    - Smoke run: `node src/facts/due-main.ts` loads the repo's `data/` and prints the same output
+      as `node scripts/facts-due.mjs` for today (exit 0 for both). The `FACTS_TODAY=2027-01-15`
+      comparison still needs an env-prefixed command, and that needs approval.
+  - Not in implementer scope, left for the owner or runner: the review's [blocking] items (no tests
+    gate; an import and no-write boundary check by test or lint rule), [should] runner tuning commit
+    bc64ef1 on this branch, and [nit] the stale "draft" status in both SPECs and in this file's
+    acceptance-criteria note.
   - Steps 1–6, by an earlier implementer session. Commits: "T002: declare ExactRate fields so
     native type stripping can load core", "T002: instance-config schema, rules and loader; example
     fits the schema", "T002: fact schema, loaders, lookup, tax-year files and facts:due entry".
@@ -96,19 +106,17 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
     - The write grep has no file-write calls. Its only hits are `.transform(`, a false match.
     - Every numeric-literal hit is structural (the income-year range 2000–2100 from the SPEC, and
       comments). None is a rate, limit or tax value.
-    - Not done: the step 6 side-by-side run (`node src/facts/due-main.ts` against
-      `node scripts/facts-due.mjs`). Running `node` directly needs approval that a headless
-      implementer session can't get.
 - **Next step:** the runner or the owner sends T002 to the tests phase. The test-writer writes the
-  tests for C1–C21 and F1–F22 following plan D1–D7, and the owner approves them at the tests gate.
-  Then an implementer session runs `pnpm test -- src/config src/facts src/core` and fixes the code
-  until it is green, without editing the tests. Someone with `node` access does the side-by-side
-  `facts:due` run with `FACTS_TODAY=2027-01-15`.
-- **Failing checks:** none. `pnpm check` exit 0 (450 vitest tests, 162 tool tests). Biome prints an
-  internal permission notice for the sandbox placeholder `.mcp.json`, but the step does not fail.
-- **Files changed:** the latest session changed only `docs/tasks/T002-config-facts-loaders.md`.
-  Earlier steps changed `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`
-  and `config/example.json`.
+  tests for C1–C21 and F1–F22 following plan D1–D7, including a test with two problems in one fact
+  and in one tax leaf (review round 1) and the import and no-write boundary check (C20, F20). The
+  owner approves them at the tests gate. Then an implementer session runs
+  `pnpm test -- src/config src/facts src/core` and fixes the code until it is green, without editing
+  the tests. Someone who can approve env-prefixed commands does the `facts:due` comparison with
+  `FACTS_TODAY=2027-01-15`.
+- **Failing checks:** none. `pnpm check` exit 0.
+- **Files changed:** this session: `src/facts/schema.ts`, `src/facts/tax-year.ts`,
+  `config/example.json`, `docs/tasks/T002-config-facts-loaders.md`. Earlier sessions:
+  `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`, `config/example.json`.
 - The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
 - `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
   with no behaviour change (plan D5).
@@ -158,3 +166,9 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 - Implement phase (2026-12-08):
   - The runner moved T002 from the plan gate straight to implement, with no tests gate on record [V]
     (runner state). The implementer may not write tests, so the code waits for the tests phase.
+  - Review round 1 "should" items: the fact cross-field rules and the tax-leaf rule "unknown ⇔ ?"
+    moved out of zod `superRefine` into raw-input passes that always run (`checkFactRules` in
+    `src/facts/schema.ts`, the leaf walk in `checkRaw` in `src/facts/tax-year.ts`), as config does.
+    So a fact with a bad field still reports its other problems [L]. zod's skipping behaviour itself
+    was not probed: the guard blocks probe files outside `src/` [?]. The example config's
+    `payee_account` is now an obviously synthetic string [V].

@@ -12,8 +12,9 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: implement phase. All 7 plan steps are coded and `pnpm check` is green,
-but no approved tests exist yet (no tests gate on record). T001 merged (#8).
+T002 config + facts loaders: implement phase. All 7 plan steps are coded, and the in-scope review
+round 1 items are fixed. `pnpm check` is green, but there are still no approved tests (no tests gate
+on record), and the review's blocking items wait on that. T001 merged (#8).
 
 ## Next 3 tasks
 
