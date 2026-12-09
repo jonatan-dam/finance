@@ -15,8 +15,8 @@ T003 tax, spec phase done; awaiting the spec gate. Merged: T001 (#8), T002 (#11)
 ## Next 3 tasks
 
 1. T003 tax: 2026 withholding by lookup in the published text tables (ADR 0008, proposed). SPEC
-   rewritten 2026-12-09; next: spec gate, then tests phase. Follow-up task to create: fetch and load
-   the tables for the running app.
+   rewritten 2026-12-09; next: spec gate, then tests phase. Follow-up: T009 (store) fetches and loads
+   the tables for the running app; starts after T003.
 2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
