@@ -15,3 +15,106 @@ Append-only record of every fact check. Newest last. Each entry: date, fact ids,
   current -> unknown. Value stays "unknown", label stays ?, checked_on stays null. Source to read
   next time: the official Actual Budget API documentation (https://actualbudget.org/docs/api/
   and its reference page for transactions and the amountToInteger/integerToAmount helpers).
+
+## 2026-12-09 — reverify tax.text_tables.2026.url, tax.withholding.* (T003 placeholders)
+Checked 2026-12-09 by a reverify-facts session with web access. Quotes were read today. The fetch
+tool returns short quotes (up to about 125 characters), so longer provisions appear as consecutive
+quoted fragments.
+- tax.text_tables.2026.url: unknown/? -> zip URL/V, status current.
+  Source: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated;
+  the 2026 year is selected). Quote: "Trekktabellene for 2026 er lagt ut samlet i én tekstfil som
+  inneholder alle tabellene." Link text "Alle tabellene i en tekst-fil, pakket i en zip-fil" ->
+  https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip.
+  When fetched today the URL returned application/zip (about 5.3 MB). The local header shows the
+  entry alleTabelleneIEnFilTilSkatteetatenNo.txt. The body is compressed and was not read, so any
+  further entries are unknown. No checksum was taken.
+- tax.withholding.text_table_format: unknown/? -> five-column layout/V (units, encoding, line
+  endings, header/trailer unknown), status current. Source: same page (undated). Quote:
+  "Trekktabellene har fem kolonner. De inneholder:" then Tabellnummer (4 positions), Trekkperiode
+  (1 position; "1: måned", "2: 14 dager", "3: uke", "4: 4 dager", "5: 3 dager", "6: 2 dager",
+  "7: 1 dag"), Tabelltype (1 position; "0: Lønn"), Trekkgrunnlag (6 positions), Trekk (6 positions).
+- tax.withholding.periods: unknown/? -> seven period types with codes 1-7 plus the table-choice
+  rules/V (periods counted per year unknown), status current. Sources: the page above (undated) and
+  https://www.skatteetaten.no/rettskilder/type/uttalelser/uttalelser/forskuddsutskrivingen-2026/
+  (Skatteetaten, "Avgitt 15.12.2025"). Quote: "Trekktabeller for lønnstakere finnes i måneds-,
+  14 dagers-, ukes-, 4-, 3-, 2- og 1-dagstabell." Also skattebetalingsforskriften § 5-10-2 (1) on
+  https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/KAPITTEL_2-2 (Lovdata; the section was
+  last amended by FOR-2026-06-26-1385). Quotes: "I lønn for høyst 4 dager skal arbeidsgiveren
+  trekke etter den nærmest passende dagtabell." "I lønn for 5 til 10 dager skal det trekkes etter
+  uketabellen." "I lønn for 11 til 17 dager skal det trekkes etter 14-dagers-tabellen." "I lønn for
+  minst 25 dager og høyst 1 måned og 3 dager skal det trekkes etter månedstabellen."
+- tax.withholding.table_number_scheme.2026: unknown/? -> 8000-8400 / 9010-9400 scheme plus special
+  tables/V, status current. Source: Forskuddsutskrivingen 2026 (Skatteetaten, 2025-12-15). Quotes:
+  "Fradragstabellene har nå nummerserie 8000 – 8400." "Tilleggstabellene har nå nummerserie 9010 –
+  9400." "De siste tre sifrene i tabellnummeret angir inntektstillegg/fradrag i hele kr 1 000."
+  "Utgjør fradragene mer enn kr 400 000 vil det alltid bli beregnet prosentkort." "Utgjør
+  inntektstilleggene mer enn kr 400 000 vil det alltid bli beregnet prosenttrekk + eventuell
+  forskuddsskatt." "Det brukes ikke lenger tabell for pensjonsutbetalinger." Also
+  https://www.skatteetaten.no/bedrift-og-organisasjon/arbeidsgiver/skattekort-og-skattetrekk/forskuddstrekk/oversikt-over-tabelltrinnene-for-trekktabeller-fra-og-med-2025/
+  (Skatteetaten, undated). Quote: "Tabelltrinnene for trekktabeller gjelder fra og med 2025." Rows:
+  "8000 | 0 | | 10,5" through "8400 | 400 000 | | 10,5"; special-table rows include "6300 | 10,5 |
+  10 % standardfradrag | Trygdeavgift mellomsats. Skattepliktig etter petroleum-skatteloven.
+  Opphold i Finnmark" and "0100 | 12 | ... Skrives ikke ut, arbeidsgiver trekker etter sjøtabell."
+- tax.withholding.calculation_method.2026: unknown/? -> published components/V (annualisation,
+  period factors and per-period division unknown), status current. Source: Forskuddsutskrivingen
+  2026 (Skatteetaten, 2025-12-15). Quotes: "Det er i alle trekktabellene tatt hensyn til
+  minstefradrag og personfradrag." "Utover dette er det innarbeidet inntektsfradrag opp til kr
+  400 000 og inntektstillegg opp til kr 400 000." "Eventuell formueskatt er omberegnet til
+  inntektstillegg." "Det er innarbeidet trygdeavgift mellomsats og trekkfritak i 1,5 måneder."
+  "Skatt på feriepenger og halvt skattetrekk i desember er i skattekortet fordelt ut på de
+  resterende 10,5 månedene." The 2026 README of github.com/Skatteetaten/trekktabell (commit 155f8df,
+  2025-12-07) has no period factors. The current README (2027, commit 42814eb, 2026-11-10) gives
+  factors for 2027 only, so they were not used for 2026.
+- tax.withholding.income_bands.2026: unknown/? -> unknown/?, status unknown (checked; not found).
+  No published band width, lookup rule or highest line was found on the text-table page, the
+  table-steps page, Forskuddsutskrivingen 2026 or the 2026 README. The text file is compressed and
+  could not be read in this session.
+- tax.withholding.rounding: unknown/? -> final-amount and percentage-basis rounding/V
+  (intermediate and half-tax rounding unknown), status current. Source: skattebetalingsforskriften
+  on Lovdata (URL above; regulation last amended FOR-2026-06-26-1385). Quotes: § 5-5-4
+  "Trekkbeløpet skal rundes av nedover til nærmeste hele krone." § 5-10-4 "Ved gjennomføring av
+  prosenttrekk skal beregningsgrunnlaget rundes av nedover til nærmeste hele krone."
+- tax.withholding.above_table_rule.2026: unknown/? -> no fixed excess percentage since 2025/V
+  (highest line of the 2026 file unknown), status current. Source:
+  https://github.com/Skatteetaten/trekktabell/blob/155f8df/Readme.md (Skatteetaten, 2026 version,
+  commit 2025-12-07). Quotes: "Trekkrutina har tidligere (før 2025) beregnet forskuddstrekket etter
+  vanlige skatteregler opp til en viss grense." "For månedstabeller var denne grensen 99800." "Vi
+  fjerner nå bruken av overskytende prosent, og lar trekkrutinen beregne trekket på vanlig måte også
+  over denne grensen." "Denne bør uansett ikke benyttes på beløp som tilsvarer en årsinntekt lavere
+  enn det høyeste trinnet på trinnskatten, for 2026 1 467 200."
+- tax.withholding.holiday_pay_month_rule: unknown/? -> statutory exemptions/V (lower holiday pay and
+  overtime unknown), status current. Sources: skattebetalingsforskriften § 5-7-1 on Lovdata (last
+  amended 9 Feb 2023 nr. 166) and https://lovdata.no/lov/2005-06-17-67/§5-7 (law last amended
+  LOV-2026-06-19-45). Quotes: § 5-7-1 (1) "Det skal ikke foretas forskuddstrekk i:" a. "feriepenger
+  som utbetales i ferieåret (kalenderåret etter opptjeningsåret) og som er beregnet etter" "lov 29.
+  april 1988 nr. 21 om ferie § 10 nr. 2, jf. nr. 1"; b. "Overstiger utbetalingen feriepenger
+  beregnet etter ferieloven med mer enn 21 prosent," "skal det foretas forskuddstrekk i det
+  overskytende beløpet,"; (2) "For månedslønte som har hatt lønn hos arbeidsgiveren i hele
+  opptjeningsåret," "kan trekkfritak gjennomføres for en vanlig månedslønn i stedet for etter første
+  ledd bokstav a eller b." Law § 5-7 (1) a: "Skattytere med månedsbetaling kan fritas for trekk for
+  en måned i ferietiden om sommeren og for en halv måned før jul." § 5-10-2 (2): "Tidsrom som det
+  etter § 5-7-1 og § 5-7-2 ikke skal foretas forskuddstrekk for, skal ikke medregnes." "Når
+  skattyteren ikke har lønn i ferien, skal feriedager ikke medregnes."
+- tax.withholding.half_tax_month_rule: unknown/? -> § 5-7-2 rule with a derived half-month
+  amount/L, status current. Source: skattebetalingsforskriften on Lovdata (§ 5-7-2 last amended
+  20 May 2016 nr. 511). Quotes: § 5-7-2 (1) "Skattepliktige med månedsbetaling av lønn og annen
+  ytelse som skattlegges som lønn" "er fritatt for forskuddstrekk for siste halvdel av november
+  eller første halvdel av desember." (4) "Dette gjelder likevel bare så langt den samlede ytelsen
+  ikke overstiger" "arbeidstakerens gjennomsnittsfortjeneste hos arbeidsgiveren i denne del av
+  inntektsåret." § 5-10-2 (1) c "Når det gjelder lønn for en halv måned, skal arbeidsgiveren likevel
+  bruke månedstabellen på det dobbelte lønnsbeløp" "og dele trekkbeløpet med 2." Label L because
+  "half of the month-table amount on full monthly pay" is derived from these provisions, not
+  stated in them.
+- tax.withholding.percent_card_month_rules: unknown/? -> the exemptions also apply to percentage
+  withholding/L, status current. Source: https://lovdata.no/lov/2005-06-17-67/§5-7 (law last
+  amended LOV-2026-06-19-45). Quotes: "(2) Fritaket etter første ledd bokstav a og b gjelder ikke
+  når trekket beregnes etter § 5-5 fjerde ledd." § 5-5 (4): "Forskuddstrekk etter § 5-6 første ledd
+  bokstav e beregnes av utbetaleren til det beløp skatten vil utgjøre". Forskrift § 5-10-3: "Har
+  arbeidsgiver innhentet prosentkort for skattyter for inntektsåret, eller tabellkort med påført
+  trekkprosent," "skal det trekkes med den prosenten som kortet lyder på." Label L: the provisions
+  do not distinguish table and percentage withholding, and no source read today says so explicitly
+  for percentage cards.
+- Seen in passing, not re-labelled (out of scope): the commit list of
+  github.com/Skatteetaten/trekktabell shows "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine
+  2027" dated 2026-12-07. This contradicts tax.trekktabell.2027_available = "false" [V]
+  (checked 2026-12-05).
