@@ -128,58 +128,27 @@ Config (src/config, T003 change)
 
 ## Progress / hand-off (written by /end-session)
 
-### Tests phase (2026-12-09)
-
-- **State:** tests written; awaiting the tests gate. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
-  New run: 117 failed, 40 passed, 9 skipped. No implementation existed (1a did not apply).
-- **Stubs:** `src/tax/types.ts` (SPEC types), `src/tax/index.ts` (six functions throwing "not implemented",
-  with a file-level eslint-disable for unused stub parameters, which goes when the functions are implemented).
-- **Test files** (criterion → why it fails now):
-  - `src/tax/withholding.exports.test.ts`: Exports criterion 1. Passes with the stubs (exports and type names are already right).
-  - `src/tax/withholding.boundaries.test.ts`: Exports criterion 2 (imports, no I/O, no literals, no year
-    literal). Static checks pass on the stubs. The run-time no-fs check fails with "not implemented".
-  - `src/tax/withholding.parse.test.ts`: all eight Parsing criteria plus examples 22 and 23. Fails with "not implemented".
-  - `src/tax/withholding.rules.test.ts`: all five Rules criteria plus examples 19, 20 and 21. It uses the synthetic
-    tax years in `fixtures/facts/data` (2031 is a proposal) for `proposal-year`. Fails with "not implemented".
-  - `src/tax/withholding.card.test.ts`: both Card criteria plus example 24. Fails with "not implemented" or the
-    config rejection.
-  - `src/tax/withholding.period.test.ts`: all eight unit Period criteria plus examples 1–11 and Sources. The
-    module-level `rulesOf` throws "not implemented".
-  - `src/tax/withholding.month.test.ts`: all seven Month and year criteria plus examples 12–18. Same failure.
-  - `src/tax/withholding.properties.test.ts`: every Withholding invariant (fast-check, seed 3003). Fails with "not implemented".
-  - `src/config/config.tax-withholding.test.ts`: all five Config criteria. It fails because the schema
-    rejects the new keys and `config/example.json` lacks them. Some rejections already pass, because strict
-    unknown-key rejection reports at the same path.
-  - `tests/golden/withholding-2026.test.ts`: all ten golden criteria; helper `tests/helpers/zip.ts`
-    (node:zlib). Its pins and `.cache`-ignored checks pass. The file checks are skipped locally, see below.
-- **Fixtures:** `fixtures/tax/withholding-synthetic.json` (the SPEC table). `fixtures/config/valid.json` now carries
-  `half_tax_month: 12` and `holiday_pay_rule` (required by the SPEC). Until the config change lands, existing
-  `src/config` tests fail on these keys. `tests/golden/sources.json` pins the zip and text SHA-256 (from
-  `docs/facts-log.md`, re-hashed against the local copy). Name `alletabelleneienfiltilskatteetatenno.zip`.
-- **Owner action:** run `pnpm golden:fetch`. The guard blocks this role from writing `.cache/`, and the
-  existing local copy is under `.cache/golden/2026/`, not at the path the fetch script writes
-  (`.cache/golden/<name>`), so the golden suite is skipped locally until then.
-- **Decision [decision]:** `src/config/types.ts` `TaxConfig` is not changed in the tests phase: adding the
-  required fields breaks the type check of the existing loader (`load.ts`). The implementer adds them per
-  `src/config/SPEC.md`. The tests use an intersection type.
-- **Inferred [U]:** in the holiday-pay month the tests expect `appliedTo` = wages ("holiday-pay-exempt") or
-  holidayPay ("month-pay-exempt"), following the `appliedTo` definition.
-- SPEC-QUESTION: Is "\r\n" alone an empty text (`empty`), or one empty line (`bad-line` 1)? Not tested.
-- SPEC-QUESTION: For a year whose rule fact is absent from facts.json (not just `?`), should the result be
-  `unknown-value` or a thrown error? Not tested.
-- SPEC-QUESTION: When one line has both a bad period code and a bad table type, which error comes first? Not tested.
-
-- **Phase and state:** tests phase done; waiting on the owner's tests gate.
-- **Done:** see "Tests phase" above. Commit: "T003: hand-off tests".
-- **Next step:** the owner runs `pnpm golden:fetch`, reviews the tests and approves the tests gate
-  (`pnpm task approve T003 tests`); then the plan phase.
-- **Failing checks:** `pnpm test`: the new T003 tests fail ("not implemented" or missing config fields), as
-  expected; existing `src/config` tests fail on the new `valid.json` keys until the schema change lands.
-  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
-- **Files changed:** src/tax/index.ts, src/tax/types.ts, src/tax/withholding.*.test.ts,
-  src/config/config.tax-withholding.test.ts, tests/golden/withholding-2026.test.ts, tests/golden/sources.json,
-  tests/helpers/tax.ts, tests/helpers/zip.ts, fixtures/tax/withholding-synthetic.json,
-  fixtures/config/valid.json, docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
+- **Phase and state:** plan phase done; `docs/tasks/T003-plan.md` (7 steps) awaits the owner's plan gate.
+- **Done:** plan written (config fields; parser; rules; card and period; month and year; index and
+  invariants; golden run plus `pnpm check`), with design notes on speed, opaque types and literals.
+  Commit: "T003: hand-off plan". Earlier: tests written and committed ("T003: hand-off tests").
+- **Next step:** the owner runs `pnpm golden:fetch` and approves the plan gate (`pnpm task approve
+  T003 plan`); then the implement phase follows the plan from step 1.
+- **Failing checks:** `pnpm test`: the T003 tests fail on the stubs ("not implemented") and the
+  `src/config` tests fail on the new `valid.json` keys, as expected before implementation.
+  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass. The golden suite is skipped locally
+  (zip not at `.cache/golden/<name>`).
+- **Files changed:** docs/tasks/T003-plan.md, docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
+- **Approved tests (frozen):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
+  `src/config/config.tax-withholding.test.ts`, `tests/golden/withholding-2026.test.ts`; helpers
+  `tests/helpers/tax.ts`, `tests/helpers/zip.ts`; fixtures `fixtures/tax/withholding-synthetic.json`,
+  `fixtures/config/valid.json`; pins in `tests/golden/sources.json`. Stubs in `src/tax/index.ts` and
+  `src/tax/types.ts`.
+- **Owner:** step 1 edits `src/config` and `config/example.json` (the T003 config change in the SPEC);
+  confirm the implementer may write there.
+- SPEC-QUESTION (answered in the plan as [decision], untested; the owner may overrule at the plan gate):
+  `"\r\n"` alone is `empty`; a period code is checked before the table type; a rule fact absent from
+  facts.json gives `unknown-value`.
 - SCOPE: runtime fetch and load of the tables for the running app is task T009.
 
 ## Decisions and assumptions (with labels)
@@ -235,3 +204,9 @@ Config (src/config, T003 change)
   entry with `node:zlib` and passes the text to `parseWithholdingTables`; `src/tax` does no I/O
   [decision]. Both SHA-256 values (zip and text file) are in `docs/facts-log.md`; the tests phase pins
   them.
+- Plan phase 2026-12-09 [decision, untested; details in `docs/tasks/T003-plan.md`]: `"\r\n"` alone is
+  `empty`; the period code is checked before the table type; a rule fact absent from facts.json gives
+  `unknown-value`; `duplicate-line` and `not-monotone` are checked over all series before the
+  `options.tables` filter; a hand-built card with `holidayPayMonth === halfTaxMonth` makes
+  `monthWithholding` throw `RangeError`. The config default 6 for `holiday_pay_month` is a named
+  constant in `src/config/schema.ts` [U].
