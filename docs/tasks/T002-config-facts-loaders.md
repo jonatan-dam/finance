@@ -77,8 +77,8 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 - **Done:**
   - Earlier session: security round 1 fixes (commit "T002: security round 1: no user info in server
     URL, safe key names in issue paths").
-  - This session (2026-12-09): triaged review round 2 (see Decisions), no code change; re-ran
-    `pnpm check` (exit 0).
+  - Review round 3 (2026-12-09) repeated the round 2 findings (BLOCK on the absolute paths in the
+    review file; tuning, tests, SPEC wording). This session made no code change.
   - Approved tests untouched. Test map: `src/config/config.{load,schema,messages,properties,
     boundaries,exports}.test.ts` and `src/facts/facts.{load,schema,lookup,tax-year,due,properties,
     boundaries,exports}.test.ts`; fixtures in `fixtures/config/` and `fixtures/facts/data/`.

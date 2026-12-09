@@ -12,7 +12,7 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: implement done, `pnpm check` passes. Review round 2 findings all need
+T002 config + facts loaders: implement done, `pnpm check` passes. Review rounds 2 and 3 findings (same set) all need
 the owner or a later gate (review-file paths, runner tuning, new tests, SPEC wording). T001 merged (#8).
 
 ## Next 3 tasks
