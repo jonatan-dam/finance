@@ -12,23 +12,23 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: at the merge gate. Security PASS; review to re-run once (its last
-BLOCK predates the review-file path fix). T001 merged (#8).
+T008 chore (task file added, not started): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
+Start with `pnpm task next --id T008`. Merged: T001 (#8), T002 (#11), the runner hardening (#12:
+current PASS before merge, findings routed by fixer, no skipped gates, tests phase for normal-risk
+features, turn-budget hook), and `facts:due` from `src/facts/due-main.ts` in package.json, the
+runner and CI, with the old script removed.
 
 ## Next 3 tasks
 
-1. T002: re-run review and security, then merge; follow-up task for server URL/key tests.
+1. T008 chore (above).
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
-3. T004 ingest: dedup and pending-to-booked (spec).
+3. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: `pnpm task unblock T002 review`, then the merge gate. Runner gaps: tests phase vs prior code.
-  After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
+- Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
-- Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
-  `pnpm task facts` take fact ids, and make new placeholders due on creation.
 - Dependabot alert #1 (`minimatch`): update to 11.0.10 merged (PR #4); owner: confirm the alert
   closed. Details in `docs/tooling.md`.
 - CI on `main` is green (2026-12-07). Owner: close Dependabot PR #1 if it is still open.
@@ -53,8 +53,6 @@ BLOCK predates the review-file path fix). T001 merged (#8).
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Run `pnpm facts:due` (once T002 lands) for the authoritative list.
-
 ## Last updated
 
-2026-12-08
+2026-12-09
