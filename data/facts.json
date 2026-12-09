@@ -535,17 +535,22 @@
     },
     {
       "id": "actual.api.amount_integer_minor_unit",
-      "value": "unknown",
+      "value": "Amounts are integers: the value multiplied by 100, whatever the currency",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-07",
-      "trigger": "First check pending: the spec session had no web access",
-      "notes": "Placeholder (T001). Question: does @actual-app/api take and return transaction amounts as JavaScript integer numbers in the currency's minor unit (e.g. 1234 = 12.34), and are they plain numbers rather than bigint? Also note any helper such as amountToInteger/integerToAmount."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual Budget docs: API reference (Primitives, amount)",
+        "url": "https://actualbudget.org/docs/api/reference",
+        "publisher": "Actual Budget",
+        "published": null
+      },
+      "checked_on": "2026-12-09",
+      "next_check": "2027-06-09",
+      "trigger": "Breaking change to amounts in @actual-app/api release notes; otherwise every six months",
+      "notes": "Placeholder from T001, checked 2026-12-09. [V] The factor is always 100, not the currency's minor unit (docs example: ¥1,500 is 150000); for NOK that is øre. The transaction field `amount` has type `amount` (integer). [L] Amounts are plain JS numbers, not bigint: utils.amountToInteger/integerToAmount are documented as `(number) → number` (https://actualbudget.org/docs/api/) and getAccountBalance returns Promise<number>; the docs never mention bigint, but they do not state it for the amount field itself."
     },
     {
       "id": "tax.withholding.months",
