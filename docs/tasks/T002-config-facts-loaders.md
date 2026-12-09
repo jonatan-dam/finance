@@ -72,16 +72,22 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests, done. The tests are ready for the owner's tests gate. The
-  implementation was written before the tests (the tests gate was skipped), so against the current
-  code all 757 tests in the 14 files pass. None could be seen failing against stubs.
+- **Phase and state:** tests, done, but blocked by the runner. The tests are ready for the owner's
+  tests gate. The implementation was written before the tests (the tests gate was skipped), so
+  against the current code all 757 tests in the 14 files pass. None could be seen failing against
+  stubs.
+- **Why the runner keeps restarting this phase:** the runner only accepts a tests phase if that
+  session changed a test file and those tests fail. T002's code already exists, so no honest
+  test-writer session can meet that rule. Adding a test that fails on purpose would be faking it,
+  so none was added. **Owner:** approve the tests gate by hand (`pnpm task approve T002 tests`).
+  If T002 still shows `tests` after that, move it on with `pnpm task unblock T002 implement`. Do
+  not start more test-writer sessions for T002.
 - **Done:**
   - The partial test-writer session (commit "T002: tests phase, partial (session hit max turns)")
     wrote the tests, fixtures and helpers.
-  - Two later test-writer sessions (2026-12-09) re-ran the checks and changed nothing: typecheck
-    passes, 757 of 757 tests pass, `pnpm fixtures:check` passes. They found no gaps and wrote no
-    new tests. The runner keeps starting the tests phase again. It should move T002 to the tests
-    gate and stop starting new test-writer sessions.
+  - Three later test-writer sessions (2026-12-09, the last one being this one) re-ran the checks
+    and changed nothing: typecheck passes, 757 of 757 tests pass, `pnpm fixtures:check` passes.
+    They found no gaps and wrote no new tests.
   - The session that wrote "T002: hand-off tests" checked them against both acceptance lists: every criterion has a test
     block. In test titles, config criteria are AC1–AC21 and facts criteria AC1–AC22, in the order of
     the lists above. Runs: `pnpm exec vitest run src/config src/facts` gives 757 passed;
