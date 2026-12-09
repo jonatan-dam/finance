@@ -26,15 +26,13 @@ Then bring `docs/STATUS.md` up to date.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done; waiting at the plan gate.
-- **Done:** `docs/tasks/T008-plan.md` (4 steps), committed as "T008: hand-off plan".
-- **Next step:** after the plan gate passes, a mechanic session runs the plan from step 1 (add the flag
-  to `tsconfig.json`).
-- **Failing checks:** none run (this session made only plan and doc changes).
-- **Files changed:** `docs/tasks/T008-plan.md`, `docs/tasks/T008-erasable-syntax-status.md`,
-  `docs/STATUS.md`.
-- SCOPE: `docs/STATUS.md` is not in this chore's `paths:`, but the goal and an acceptance criterion
-  require it. The plan assumes the mechanic role may write it; the gate should confirm.
+- **Phase and state:** implement done; ready for review and merge gate.
+- **Done:** "T008: enable erasableSyntaxOnly" (one line in `tsconfig.json`); "T008: refresh STATUS"
+  (merged list, open item for the stale `facts:due` wording, 60 lines).
+- **Next step:** review, then merge gate.
+- **Failing checks:** none. `pnpm check`, `pnpm typecheck` and `pnpm -s facts:due` exit 0.
+- **Files changed:** `tsconfig.json`, `docs/STATUS.md`, `docs/tasks/T008-erasable-syntax-status.md`.
+- SCOPE: `docs/STATUS.md` is outside `paths:` but the task requires it; the mechanic role may write it.
 
 ## Decisions and assumptions (with labels)
 
