@@ -72,60 +72,53 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement. All 7 plan steps are coded, but the work is **blocked on
-  missing tests**. No approved tests exist for T002: there are no `*.test.ts` files under
-  `src/config` or `src/facts`, and the runner state has no `tests` gate approval for T002. The plan
-  assumed tests would be written after it ("written after this plan"). So C1–C21 and F1–F22 are
-  not verified by tests. Only typecheck, lint and the existing suites pass.
-  The fifth session (2026-12-08, after review round 1) still found no T002 tests and no tests
-  approval. It fixed the review's "should" items that are in implementer scope (see Done). Review
-  round 2 blocked again for the same reason. The sixth session found no tests either. No
-  implementer work is left until the tests exist.
-  **Runner: do not start another implement session for T002 until the tests gate is approved.
-  Re-approving the plan does not unblock it. T002 has to go back to the tests phase.**
+- **Phase and state:** tests, done. The tests are ready for the owner's tests gate. The
+  implementation was written before the tests (the tests gate was skipped), so against the current
+  code all 757 tests in the 14 files pass. None could be seen failing against stubs.
 - **Done:**
-  - Sixth session (2026-12-08, after review round 2): there are still no T002 tests and no tests
-    approval, so there was no code work. Fixed the stale "draft" note in this file's
-    acceptance-criteria section (review nit). Tried the step 6 `FACTS_TODAY=2027-01-15` comparison
-    again, this time setting the date inside `node -e`. Inline `node -e` also needs approval, and
-    the guard blocks writing output to `$TMPDIR`, so the comparison is still not done. The owner has
-    to run it, or the approved golden tests will cover it.
-  - Fifth session (2026-12-08), commit "T002: fact and tax-leaf cross-field rules run over the raw
-    input; synthetic payee account in the example":
-    - Review [should] `src/facts/schema.ts`: the cross-field fact rules moved from `superRefine` to
-      `checkFactRules`, which runs on every raw fact item. A fact that has these problems is left
-      out of the parsed facts.
-    - Review [should] `src/facts/tax-year.ts`: the leaf rule "unknown ⇔ ?" moved into `checkRaw`
-      as a walk over the raw input. It skips `sources` and `pending_changes`.
-    - Review [should] `config/example.json`: `payee_account` is now an obviously synthetic string.
-    - Smoke run: `node src/facts/due-main.ts` loads the repo's `data/` and prints the same output
-      as `node scripts/facts-due.mjs` for today (exit 0 for both). The `FACTS_TODAY=2027-01-15`
-      comparison still needs an env-prefixed command, and that needs approval.
-  - Not in implementer scope, left for the owner or runner: the review's [blocking] items (no tests
-    gate; an import and no-write boundary check by test or lint rule), [should] runner tuning commit
-    bc64ef1 on this branch, and [nit] the stale "draft" status in both SPECs and in this file's
-    acceptance-criteria note.
-  - Steps 1–6, by an earlier implementer session. Commits: "T002: declare ExactRate fields so
-    native type stripping can load core", "T002: instance-config schema, rules and loader; example
-    fits the schema", "T002: fact schema, loaders, lookup, tax-year files and facts:due entry".
-  - Step 7, this session:
-    - Both `index.ts` files hold only re-exports.
-    - The import grep's only relative imports are `../core/index.js`.
-    - The write grep has no file-write calls. Its only hits are `.transform(`, a false match.
-    - Every numeric-literal hit is structural (the income-year range 2000–2100 from the SPEC, and
-      comments). None is a rate, limit or tax value.
-- **Next step:** the runner or the owner sends T002 to the tests phase. The test-writer writes the
-  tests for C1–C21 and F1–F22 following plan D1–D7, including a test with two problems in one fact
-  and in one tax leaf (review round 1) and the import and no-write boundary check (C20, F20). The
-  owner approves them at the tests gate. Then an implementer session runs
-  `pnpm test -- src/config src/facts src/core` and fixes the code until it is green, without editing
-  the tests. Someone who can approve env-prefixed commands does the `facts:due` comparison with
-  `FACTS_TODAY=2027-01-15`.
-- **Failing checks:** none. `pnpm check` exit 0.
-- **Files changed:** sixth session: `docs/tasks/T002-config-facts-loaders.md`. Fifth session: `src/facts/schema.ts`, `src/facts/tax-year.ts`,
-  `config/example.json`, `docs/tasks/T002-config-facts-loaders.md`. Earlier sessions:
-  `src/config/*.ts`, `src/facts/*.ts`, `src/core/rate.ts`, `config/example.json`.
-- The earlier SPEC-QUESTION (how `facts:due` runs without a build step) is settled by plan D5.
+  - The partial test-writer session (commit "T002: tests phase, partial (session hit max turns)")
+    wrote the tests, fixtures and helpers.
+  - This session (2026-12-09) checked them against both acceptance lists: every criterion has a test
+    block. In test titles, config criteria are AC1–AC21 and facts criteria AC1–AC22, in the order of
+    the lists above. Runs: `pnpm exec vitest run src/config src/facts` gives 757 passed;
+    `pnpm typecheck`, eslint on the test files and `pnpm fixtures:check` pass. There were no gaps, so
+    no test files changed.
+  - Test map:
+  - `src/config/config.load.test.ts`: AC1 (example loads), AC2 (not-found, unreadable,
+    invalid-json, comments and trailing commas), AC3 (`configPathFromEnv`), AC19
+    (`formatConfigIssues`).
+  - `src/config/config.schema.test.ts`: AC4–AC9 and AC11–AC18 (several problems, unknown keys,
+    version, money, rates, secrets, ids, references, loan, tax, sync, dates and ranges, server URL,
+    deep freeze).
+  - `src/config/config.messages.test.ts`: AC10 (no input value in any message), example-based and as
+    a property.
+  - `src/config/config.properties.test.ts`: invariants (parse never throws; valid configs accepted and
+    round-trip; any unknown key rejected).
+  - `src/config/config.boundaries.test.ts`: AC20 (run time: reads only the given file, no writes;
+    static: imports only `src/core/index.ts`, no write calls).
+  - `src/config/config.exports.test.ts`: AC21.
+  - `src/facts/facts.load.test.ts`: AC1 (the repository's own `data/`), AC2 (file-level issues for
+    every loader, all broken files at once), `formatFactsIssues`.
+  - `src/facts/facts.schema.test.ts`: AC3–AC9, including two problems in one fact.
+  - `src/facts/facts.lookup.test.ts`: AC10–AC12, AC19 for facts.
+  - `src/facts/facts.tax-year.test.ts`: AC13–AC16, AC19 for tax years, including two problems in
+    one tax leaf.
+  - `src/facts/facts.due.test.ts`: AC17, AC18 (golden output strings, exit codes 0, 1 and 2).
+  - `src/facts/facts.properties.test.ts`: invariants (parse never throws; `getFact` gives back the
+    input; `factOn` uniqueness and gaps; `dueFacts` is monotone and exact; accessors agree with core).
+  - `src/facts/facts.boundaries.test.ts`: AC20 (reads only under the data dir, no writes, core-only
+    imports), AC21 (no rate, limit or tax literal).
+  - `src/facts/facts.exports.test.ts`: AC22.
+  - Fixtures: `fixtures/config/valid.json`, `fixtures/facts/data/` (facts, tax 2030 and 2031), all
+    `"_synthetic": true`. Helpers in `tests/helpers/`.
+- **Next step:** the owner reviews and approves the tests at the tests gate. Then an implementer
+  session runs `pnpm check`. It is expected to be green already. If it is not, the implementer fixes
+  the code without editing the tests, and the review rounds resume. Someone who can approve
+  env-prefixed commands still runs the `facts:due` comparison with `FACTS_TODAY=2027-01-15`, or
+  accepts the golden tests in `facts.due.test.ts` in its place.
+- **Failing checks:** none.
+- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- No SPEC-QUESTION is open.
 - `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
   with no behaviour change (plan D5).
 - `SCOPE:` owner chores after T002 merges:
@@ -180,3 +173,7 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
     So a fact with a bad field still reports its other problems [L]. zod's skipping behaviour itself
     was not probed: the guard blocks probe files outside `src/` [?]. The example config's
     `payee_account` is now an obviously synthetic string [V].
+- Tests phase (2026-12-09):
+  - The implementation existed before the tests, so the "fail first" step could not be shown. No
+    stubs were written, because replacing working exports with stubs would delete implementation
+    code. All 757 tests pass against the current code [V] (vitest run).
