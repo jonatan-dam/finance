@@ -39,6 +39,22 @@ const CHORE = { id: "T003", slug: "tidy-helper", type: "chore", risk: "normal" }
 const claude = (r) => r.calls.filter((c) => c.bin === "claude");
 const fresh = (phase, extra = {}) => ({ phase, gates: {}, restarts: {}, ...extra });
 const gate = (commit) => ({ approved_at: "2026-12-06T00:00:00.000Z", commit });
+const allGates = (c) => ({ spec: gate(c), tests: gate(c), plan: gate(c) });
+const mergeReady = (c) => ({
+  gates: allGates(c),
+  verdicts: { review: "VERDICT: PASS" },
+  verdict_commits: { review: c },
+});
+/** Commit files on an existing branch, then check out main again; returns the new head. */
+function commitOn(dir, branch, files, message) {
+  git(dir, ["checkout", "-q", branch]);
+  for (const [rel, text] of Object.entries(files)) writeFileSync(join(dir, rel), text);
+  git(dir, ["add", "-A"]);
+  git(dir, ["commit", "-q", "-m", message]);
+  const head = git(dir, ["rev-parse", "HEAD"]).trim();
+  git(dir, ["checkout", "-q", "main"]);
+  return head;
+}
 const usage = (dir, pct, resetIn) => {
   mkdirSync(join(dir, ".claude/state"), { recursive: true });
   const u = {
@@ -56,7 +72,7 @@ describe("implement and review rules", () => {
       "src/core/helper.test.ts": "// approved\n",
     });
     writeState(dir, {
-      T001: fresh("implement", { gates: { tests: gate(head), plan: gate(head) } }),
+      T001: fresh("implement", { gates: allGates(head) }),
     });
     const edit = {
       match: "-n T001-implement",
@@ -81,7 +97,7 @@ describe("implement and review rules", () => {
     const head = branchWith(dir, "task/T002-config-helper", {
       "src/config/helper.ts": "export const y = 1;\n",
     });
-    writeState(dir, { T002: fresh("review", { gates: { spec: gate(head), plan: gate(head) } }) });
+    writeState(dir, { T002: fresh("review", { gates: allGates(head) }) });
     const block = {
       match: "-n T002-review",
       repeat: true,
@@ -169,7 +185,7 @@ describe("implement and review rules", () => {
     const head = branchWith(dir, "task/T001-money-helper", {
       "src/core/helper.ts": "export const x = 1;\n",
     });
-    writeState(dir, { T001: fresh("implement", { gates: { tests: gate(head) } }) });
+    writeState(dir, { T001: fresh("implement", { gates: allGates(head) }) });
     const file = "docs/tasks/T001-money-helper.md";
     const text = readFileSync(join(dir, file), "utf8").replace(
       "Not started.",
@@ -366,7 +382,7 @@ describe("nothing private reaches GitHub", () => {
       { "src/config/helper.ts": "export const y = 1;\n" },
       `T002: about ${TERMS[0]}`,
     );
-    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(head), status_commit: head }) });
     const r = await runTask(dir, ["next"], { script: { gh: ghMerge() }, answers: ["y", "y"] });
     assert.equal(r.code, 1);
     assert.match(
@@ -385,7 +401,7 @@ describe("nothing private reaches GitHub", () => {
     const head = branchWith(dir, "task/T002-config-helper", {
       "src/config/helper.ts": "export const y = 1;\n",
     });
-    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(head), status_commit: head }) });
     const r = await runTask(dir, ["next"], { script: { gh: ghMerge() }, answers: ["y", "y"] });
     assert.equal(r.code, 1);
     assert.match(r.err, /PR title or body failed public-check; nothing was pushed/);
@@ -403,7 +419,7 @@ describe("nothing private reaches GitHub", () => {
     const head = branchWith(dir, "task/T002-config-helper", {
       "src/config/helper.ts": "export const y = 1;\n",
     });
-    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(head), status_commit: head }) });
     const gh = [
       { match: "^pr view", stdout: "7\n" },
       { match: "^pr edit" },
@@ -422,7 +438,7 @@ describe("nothing private reaches GitHub", () => {
     const head = branchWith(dir, "task/T002-config-helper", {
       "src/config/helper.ts": "export const y = 1;\n",
     });
-    writeState(dir, { T002: fresh("[merge]", { status_commit: head }) });
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(head), status_commit: head }) });
     const none = "no checks reported on the 'task/T002-config-helper' branch\n";
     const gh = [
       { match: "^pr view", stdout: "7\n" },
@@ -627,5 +643,191 @@ describe("smoke, role and facts", () => {
     assert.equal(r.code, 1);
     assert.match(r.err, /changed other files; nothing staged: src\/core\/x\.ts/);
     assert.equal(git(dir, ["diff", "--cached", "--name-only"]), "");
+  });
+});
+
+describe("lessons from the first two tasks", () => {
+  const branch = "task/T002-config-helper";
+  const code = { "src/config/helper.ts": "export const y = 1;\n" };
+
+  test("merge gate: no review PASS for the branch head sends the task back to review", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const reviewed = branchWith(dir, branch, code);
+    const head = commitOn(
+      dir,
+      branch,
+      { "src/config/helper.ts": "export const y = 2;\n" },
+      "T002: change after the review",
+    );
+    for (const extra of [
+      { verdict_commits: { review: reviewed } }, // a PASS, but code changed since
+      { verdicts: { review: "VERDICT: BLOCK" } }, // the last verdict is BLOCK
+    ]) {
+      writeState(dir, {
+        T002: fresh("[merge]", { ...mergeReady(head), status_commit: head, ...extra }),
+      });
+      const r = await runTask(dir, ["next", "--once"]);
+      assert.equal(r.code, 0, r.err);
+      assert.match(r.out, /no review PASS covers the branch head; running review again/);
+      assert.equal(state(dir).T002.phase, "review");
+      assert.equal(r.asked.length, 0);
+      assert.equal(r.calls.length, 0);
+    }
+  });
+
+  test("merge gate: a PASS followed only by hand-off and status commits still counts", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const reviewed = branchWith(dir, branch, code);
+    const file = "docs/tasks/T002-config-helper.md";
+    const head = commitOn(
+      dir,
+      branch,
+      {
+        "docs/STATUS.md": "# Project status\n\nSynthetic, updated.\n",
+        [file]: `${readFileSync(join(dir, file), "utf8")}\nSynthetic hand-off line.\n`,
+      },
+      "T002: hand-off status",
+    );
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(reviewed), status_commit: head }) });
+    const r = await runTask(dir, ["next"], { answers: ["q"] });
+    assert.equal(r.code, 0, r.err);
+    assert.deepEqual(r.asked, ["Approve merge for T002? [y/N/d(iff)/q] "]);
+    assert.equal(state(dir).T002.phase, "[merge]");
+  });
+
+  test("review BLOCK with findings the implementer cannot fix stops at once", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, branch, code);
+    writeState(dir, { T002: fresh("review", { gates: allGates(head) }) });
+    const block = {
+      match: "-n T002-review",
+      stream: verdictStream(
+        [
+          "VERDICT: BLOCK",
+          "[blocking:implement] src/config/helper.ts:1: synthetic issue. Why. Fix.",
+          "[blocking:tests] src/config/helper.ts:1: synthetic gap. Why. Fix.",
+        ].join("\n"),
+      ),
+    };
+    const r = await runTask(dir, ["next"], { script: { claude: [block] } });
+    assert.equal(r.code, 1);
+    assert.deepEqual(
+      claude(r).map((c) => c.env.FINANCE_PHASE),
+      ["review"],
+    );
+    assert.match(state(dir).T002.blocked, /review findings need: tests/);
+    assert.match(r.err, /pnpm task unblock T002 tests/);
+    assert.match(git(dir, ["show", "HEAD:docs/reviews/T002.md"]), /\[blocking:tests\]/);
+  });
+
+  test("findings are saved with repository-relative paths; a home-directory path is refused", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const root = git(dir, ["rev-parse", "--show-toplevel"]).trim();
+    const head = branchWith(dir, branch, code);
+    writeState(dir, { T002: fresh("review", { gates: allGates(head) }) });
+    const abs = {
+      match: "-n T002-review",
+      stream: verdictStream(
+        `VERDICT: BLOCK\n[blocking] ${root}/src/config/helper.ts:1: synthetic issue. Why. Fix.`,
+      ),
+    };
+    const r = await runTask(dir, ["next", "--once"], { script: { claude: [abs] } });
+    assert.equal(r.code, 0, r.err);
+    const saved = git(dir, ["show", "HEAD:docs/reviews/T002.md"]);
+    assert.match(saved, /^\[blocking\] src\/config\/helper\.ts:1:/m);
+    assert.ok(!saved.includes(root));
+
+    const { dir: d2 } = makeRunnerRepo([NORMAL]);
+    const h2 = branchWith(d2, branch, code);
+    writeState(d2, { T002: fresh("review", { gates: allGates(h2) }) });
+    const home = {
+      match: "-n T002-review",
+      stream: verdictStream(
+        "VERDICT: BLOCK\n[blocking] /home/someone/elsewhere/x.ts:1: synthetic. Why. Fix.",
+      ),
+    };
+    const h = await runTask(d2, ["next", "--once"], { script: { claude: [home] } });
+    assert.equal(h.code, 1);
+    assert.match(h.err, /absolute home-directory path/);
+    assert.equal(git(d2, ["log", "-1", "--format=%s", branch]).trim(), "synthetic work");
+  });
+
+  test("a phase whose earlier gates were never approved blocks the task", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, branch, code);
+    writeState(dir, {
+      T002: fresh("implement", { gates: { spec: gate(head), plan: gate(head) } }),
+    });
+    const r = await runTask(dir, ["next"]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /no approval for the tests gate/);
+    assert.equal(claude(r).length, 0);
+    assert.match(state(dir).T002.blocked, /tests gate/);
+    assert.equal((await runTask(dir, ["unblock", "T002", "tests"])).code, 0);
+    assert.equal(state(dir).T002.phase, "tests");
+  });
+
+  test("owner-only files on the task branch stop the runner before any session", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, branch, {
+      ...code,
+      "scripts/synthetic-tweak.mjs": "// synthetic\n",
+    });
+    writeState(dir, { T002: fresh("implement", { gates: allGates(head) }) });
+    const r = await runTask(dir, ["next"]);
+    assert.equal(r.code, 1);
+    assert.match(r.err, /owner-only files: scripts\/synthetic-tweak\.mjs/);
+    assert.equal(claude(r).length, 0);
+  });
+
+  test("tests phase after the code: passing tests are accepted, index.ts and types.ts stay", async () => {
+    const files = {
+      "src/core/SPEC.md": "## Acceptance criteria\n",
+      "src/core/helper.ts": "export const x = 1;\n",
+    };
+    const { dir } = makeRunnerRepo([MONEY]);
+    const head = branchWith(dir, "task/T001-money-helper", files);
+    writeState(dir, { T001: fresh("tests", { gates: { spec: gate(head) } }) });
+    const passing = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("done") };
+    const r = await runTask(dir, ["next"], { script: { claude: [passing], pnpm: [] } });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(state(dir).T001.phase, "[tests]");
+
+    const { dir: d2 } = makeRunnerRepo([MONEY]);
+    const h2 = branchWith(d2, "task/T001-money-helper", files);
+    writeState(d2, { T001: fresh("tests", { gates: { spec: gate(h2) } }) });
+    const stubs = {
+      match: "-n T001-tests",
+      stdout: jsonResult("done"),
+      actions: [
+        { write: ["src/core/helper.test.ts", "// synthetic\n"] },
+        {
+          write: [
+            "src/core/index.ts",
+            'export function x() { throw new Error("not implemented"); }\n',
+          ],
+        },
+        { commit: "T001: tests" },
+      ],
+    };
+    const s = await runTask(d2, ["next"], { script: { claude: [stubs], pnpm: [] } });
+    assert.equal(s.code, 1);
+    assert.match(s.err, /may not change src\/core\/index\.ts/);
+  });
+
+  test("review gets the runner's checks; headless sessions get their turn limit", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, branch, code);
+    writeState(dir, { T002: fresh("review", { gates: allGates(head) }) });
+    const r = await runTask(dir, ["next", "--once"], {
+      script: { claude: [phaseEntry(NORMAL, "review")] },
+    });
+    assert.equal(r.code, 0, r.err);
+    const env = claude(r)[0].env;
+    assert.match(env.FINANCE_EVIDENCE, /pnpm check: passed/);
+    assert.match(env.FINANCE_EVIDENCE, /approved tests: unchanged since the tests gate/);
+    assert.equal(env.FINANCE_MAX_TURNS, String(ROLES.runner.review_max_turns));
+    assert.ok(r.calls.some((c) => c.bin === "pnpm" && c.argv.join(" ") === "check"));
+    assert.equal(state(dir).T002.verdict_commits.review, git(dir, ["rev-parse", branch]).trim());
   });
 });

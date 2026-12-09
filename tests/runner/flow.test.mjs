@@ -27,8 +27,8 @@ const SHAPES = {
   },
   "feature/normal": {
     t: { id: "T002", slug: "config-helper", type: "feature", risk: "normal", module: "config" },
-    phases: ["spec", "plan", "implement", "review", "status"],
-    gates: ["spec", "plan", "merge"],
+    phases: ["spec", "tests", "plan", "implement", "review", "status"],
+    gates: ["spec", "tests", "plan", "merge"],
   },
   chore: {
     t: { id: "T003", slug: "tidy-helper", type: "chore", risk: "normal" },
@@ -195,8 +195,19 @@ describe("gates", () => {
   test("merge rejected: nothing pushed, back to implement", async () => {
     const tn = SHAPES["feature/normal"].t;
     const { dir, origin } = makeRunnerRepo([tn]);
-    branchWith(dir, "task/T002-config-helper", { "src/config/helper.ts": "export const y = 2;\n" });
-    writeState(dir, { T002: { phase: "[merge]", gates: {}, restarts: {} } });
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 2;\n",
+    });
+    const g = { approved_at: "x", commit: head };
+    writeState(dir, {
+      T002: {
+        phase: "[merge]",
+        gates: { spec: g, tests: g, plan: g },
+        restarts: {},
+        verdicts: { review: "VERDICT: PASS" },
+        verdict_commits: { review: head },
+      },
+    });
     const script = { claude: [phaseEntry(tn, "status")] };
     const r = await runTask(dir, ["next"], { script, answers: ["n", ""] });
     assert.equal(r.code, 0, r.err);
@@ -219,7 +230,7 @@ describe("status and dry run", () => {
       lines[1],
       /^T001\s+feature\s+money\s+\[spec\]\s+spec:- tests:- plan:- merge:-\s+spec ok 2026-12-06T/,
     );
-    assert.match(lines[2], /^T002\s+feature\s+normal\s+spec\s+spec:- plan:- merge:-\s+-$/);
+    assert.match(lines[2], /^T002\s+feature\s+normal\s+spec\s+spec:- tests:- plan:- merge:-\s+-$/);
     assert.match(lines[3], /^T003\s+chore\s+normal\s+plan\s+plan:- merge:-\s+-$/);
     assert.match(lines[4], /^T004\s+spec-only\s+normal\s+spec\s+spec:- merge:-\s+-$/);
   });

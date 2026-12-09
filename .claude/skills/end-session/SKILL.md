@@ -40,6 +40,9 @@ New decisions or assumptions go in "Decisions and assumptions", each with a labe
 
 At most 60 lines. Generic wording only: current task and phase, next 3 tasks, what waits on the
 owner, assumptions to watch. Change only what this session changed.
+Count the lines before you commit (`wc -l docs/STATUS.md`). Above 60, cut resolved or repeated
+items until it fits. Do not leave the trim for another session.
+
 
 ## 4. Commit
 

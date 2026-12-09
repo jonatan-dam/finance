@@ -17,6 +17,14 @@ must pass and every new test must fail at runtime, for the right reason. No impl
   `src/<module>/SPEC.md`. That SPEC section is the only source of truth.
 - `src/<module>/CLAUDE.md`, existing tests in the module, `tests/golden/README.md` if relevant.
 
+## 1a. If the code came first
+
+Run `git diff --name-only main...HEAD -- src`. If it lists source files other than tests,
+`index.ts`, `types.ts` and `.md` files, implementation already exists (a reopened tests gate).
+Then write no stubs and do not change `index.ts` or `types.ts`: the runner rejects that. The new
+tests may pass. Say so in the Progress section.
+
+
 ## 2. Write
 
 - **Interface stubs** in `src/<module>/index.ts` and `src/<module>/types.ts`: the public API
@@ -35,7 +43,7 @@ must pass and every new test must fail at runtime, for the right reason. No impl
 ## 3. Verify
 
 1. `pnpm typecheck` must pass.
-2. `pnpm test -- <each new test file>`: every new test must fail, and fail because of
+2. `pnpm test -- <each new test file>`: unless 1a applies, every new test must fail, and fail because of
    "not implemented" or a wrong value, not because of a syntax, import or fixture error.
    Fix any test that fails for the wrong reason, or that passes.
 3. `pnpm fixtures:check` must pass.
