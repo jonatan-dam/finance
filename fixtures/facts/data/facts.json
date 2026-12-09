@@ -1,0 +1,357 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic facts for the src/facts tests (T002). Every value is invented.",
+  "facts": [
+    {
+      "id": "example.rate.p1",
+      "value": "4.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-01-01",
+      "applies_to": "2030-06-30",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.rate.p2",
+      "value": "5.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-07-01",
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": "2030-06-01"
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.rate.note",
+      "value": "how the rate is set",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.percent",
+      "value": "4.5",
+      "unit": "percent",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.factor",
+      "value": "1.25",
+      "unit": "factor",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "U",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.months",
+      "value": "10.5",
+      "unit": "months",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.wait",
+      "value": "30",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.minutes",
+      "value": "15",
+      "unit": "minutes",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.fetches",
+      "value": "4",
+      "unit": "fetches_per_day",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.fee",
+      "value": "49.50",
+      "unit": "NOK",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.flag",
+      "value": "false",
+      "unit": "boolean",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.flag_on",
+      "value": "true",
+      "unit": "boolean",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.day",
+      "value": "2030-05-17",
+      "unit": "date",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.account",
+      "value": "SYNTHETIC-ACCOUNT",
+      "unit": "account_number",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.open",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": null,
+      "trigger": null,
+      "notes": "Not recorded"
+    },
+    {
+      "id": "example.open_rate",
+      "value": "unknown",
+      "unit": "percent",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "a.b",
+      "value": "1",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": "2030-03-01",
+      "trigger": "T",
+      "notes": ""
+    },
+    {
+      "id": "c.d",
+      "value": "2",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": "2030-02-01",
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "e.f",
+      "value": "3",
+      "unit": "days",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": "2030-03-02",
+      "trigger": "later",
+      "notes": ""
+    }
+  ]
+}

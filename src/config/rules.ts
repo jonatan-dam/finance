@@ -1,0 +1,170 @@
+// Cross-field and cross-reference rules, run over the raw parsed JSON (plan D1). They always run,
+// even when the schema failed, so every problem is reported at once. Each check reads only fields
+// that have the right type; the schema reports wrong types.
+
+import { childPath } from "./issues.js";
+import { ID_PATTERN } from "./schema.js";
+import type { ConfigIssue, ConfigIssueKind } from "./types.js";
+
+type Obj = Readonly<Record<string, unknown>>;
+
+function isObj(x: unknown): x is Obj {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+function has(o: Obj, key: string): boolean {
+  return Object.hasOwn(o, key) && o[key] !== undefined;
+}
+
+/** Objects of a list field, with their index; non-objects are skipped. */
+function items(root: Obj, key: string): [number, Obj][] {
+  const list = root[key];
+  if (!Array.isArray(list)) return [];
+  const out: [number, Obj][] = [];
+  list.forEach((item: unknown, i) => {
+    if (isObj(item)) out.push([i, item]);
+  });
+  return out;
+}
+
+/** String ids of a list field. */
+function ids(root: Obj, key: string): Set<string> {
+  const out = new Set<string>();
+  for (const [, item] of items(root, key)) {
+    const v = item.id;
+    if (typeof v === "string") out.add(v);
+  }
+  return out;
+}
+
+export function checkRules(input: unknown, file: string): ConfigIssue[] {
+  const issues: ConfigIssue[] = [];
+  const add = (kind: ConfigIssueKind, path: string, message: string) => {
+    issues.push({ kind, file, path, message });
+  };
+  if (!isObj(input)) return issues;
+
+  // Duplicate ids within banks, accounts, loans.
+  for (const list of ["banks", "accounts", "loans"]) {
+    const seen = new Set<string>();
+    for (const [i, item] of items(input, list)) {
+      const v = item.id;
+      if (typeof v !== "string") continue;
+      if (seen.has(v)) add("invalid-schema", childPath(childPath(list, i), "id"), "duplicate id");
+      seen.add(v);
+    }
+  }
+
+  // Cross-references.
+  const profiles = input.profiles;
+  for (const [i, bank] of items(input, "banks")) {
+    const p = bank.profile;
+    if (
+      typeof p === "string" &&
+      ID_PATTERN.test(p) &&
+      isObj(profiles) &&
+      !Object.hasOwn(profiles, p)
+    ) {
+      add(
+        "invalid-reference",
+        childPath(childPath("banks", i), "profile"),
+        "profile is not a key of profiles",
+      );
+    }
+  }
+  const bankIds = ids(input, "banks");
+  for (const [i, account] of items(input, "accounts")) {
+    const b = account.bank;
+    if (typeof b === "string" && ID_PATTERN.test(b) && !bankIds.has(b)) {
+      add(
+        "invalid-reference",
+        childPath(childPath("accounts", i), "bank"),
+        "bank is not a bank id",
+      );
+    }
+  }
+  const accountIds = ids(input, "accounts");
+  for (const [i, loan] of items(input, "loans")) {
+    const base = childPath("loans", i);
+    const det = loan.detection;
+    if (isObj(det)) {
+      const from = det.from_account;
+      if (typeof from === "string" && ID_PATTERN.test(from) && !accountIds.has(from)) {
+        add(
+          "invalid-reference",
+          `${base}.detection.from_account`,
+          "from_account is not an account id",
+        );
+      }
+      if (!has(det, "payee_account") && !has(det, "kid") && !has(det, "payee_name_contains")) {
+        add(
+          "invalid-schema",
+          `${base}.detection`,
+          "detection needs payee_account, kid or payee_name_contains",
+        );
+      }
+    }
+    const fullSchedule =
+      has(loan, "principal_ore") && has(loan, "term_months") && has(loan, "start_date");
+    if (!has(loan, "monthly_payment_ore") && !fullSchedule) {
+      add(
+        "invalid-schema",
+        base,
+        "loan needs monthly_payment_ore or all of principal_ore, term_months and start_date",
+      );
+    }
+  }
+
+  // Tax withholding pairing; the issue sits at the missing or forbidden field.
+  const tax = input.tax;
+  if (isObj(tax)) {
+    if (tax.withholding === "table") {
+      if (!has(tax, "table_number"))
+        add("invalid-schema", "tax.table_number", "required when withholding is table");
+      if (has(tax, "withholding_percent")) {
+        add("invalid-schema", "tax.withholding_percent", "not allowed when withholding is table");
+      }
+    } else if (tax.withholding === "percent") {
+      if (!has(tax, "withholding_percent")) {
+        add("invalid-schema", "tax.withholding_percent", "required when withholding is percent");
+      }
+      if (has(tax, "table_number"))
+        add("invalid-schema", "tax.table_number", "not allowed when withholding is percent");
+    }
+  }
+
+  // sync.times strictly ascending (which also means unique).
+  const sync = input.sync;
+  if (isObj(sync) && Array.isArray(sync.times)) {
+    const times: unknown[] = sync.times;
+    for (let i = 1; i < times.length; i++) {
+      const prev = times[i - 1];
+      const cur = times[i];
+      if (typeof prev === "string" && typeof cur === "string" && cur <= prev) {
+        add("invalid-schema", "sync.times", "times must be unique and in ascending order");
+        break;
+      }
+    }
+  }
+
+  // Unique lists.
+  const alerts = input.alerts;
+  if (isObj(alerts)) checkUnique(alerts.consent_warn_days, "alerts.consent_warn_days", add);
+  if (isObj(profiles)) {
+    for (const [key, p] of Object.entries(profiles)) {
+      if (isObj(p)) checkUnique(p.dedup_fields, `${childPath("profiles", key)}.dedup_fields`, add);
+    }
+  }
+
+  return issues;
+}
+
+function checkUnique(
+  list: unknown,
+  path: string,
+  add: (kind: ConfigIssueKind, path: string, message: string) => void,
+): void {
+  if (!Array.isArray(list)) return;
+  const values: unknown[] = list;
+  if (new Set(values).size !== values.length) add("invalid-schema", path, "entries must be unique");
+}

@@ -1,0 +1,108 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic valid instance config for the src/config tests (T002). Every value is invented.",
+  "version": 1,
+  "banks": [
+    {
+      "id": "bank-a",
+      "adapter": "sb1",
+      "institution": "Example Bank A",
+      "profile": null,
+      "credentials_ref": "secret:bank-a"
+    },
+    {
+      "id": "bank-b",
+      "adapter": "enable-banking",
+      "institution": "Example Bank B",
+      "profile": "profile-b",
+      "credentials_ref": "secret:bank-b"
+    }
+  ],
+  "profiles": {
+    "profile-b": {
+      "consent_days": 90,
+      "dedup_fields": ["entry_reference", "booking_date"],
+      "pending_has_stable_id": false,
+      "amount_sign": "debit_negative",
+      "booking_date_field": "booking_date"
+    }
+  },
+  "accounts": [
+    {
+      "id": "acc-001",
+      "bank": "bank-a",
+      "nickname": "everyday",
+      "kind": "checking",
+      "on_budget": true
+    },
+    {
+      "id": "acc-002",
+      "bank": "bank-b",
+      "nickname": "card",
+      "kind": "credit_card",
+      "on_budget": false
+    }
+  ],
+  "loans": [
+    {
+      "id": "loan-x",
+      "nickname": "example",
+      "kind": "other",
+      "amortisation": "serial",
+      "rate": { "source": "config", "value": "4.5" },
+      "principal_ore": 10000000,
+      "term_months": 120,
+      "start_date": "2026-01-01",
+      "payment_day": 20,
+      "detection": { "from_account": "acc-001", "payee_name_contains": "EXAMPLE LENDER" },
+      "balance_entry": "monthly_manual"
+    },
+    {
+      "id": "loan-y",
+      "nickname": "second example",
+      "kind": "student",
+      "amortisation": "annuity",
+      "rate": { "source": "fact", "fact_prefix": "example.rate" },
+      "monthly_payment_ore": 250000,
+      "fees_per_payment_ore": 5000,
+      "payment_day": 15,
+      "detection": {
+        "from_account": "acc-002",
+        "payee_account": "SYNTHETIC-PAYEE",
+        "kid": "SYNTHETIC-KID"
+      },
+      "balance_entry": "monthly_manual"
+    }
+  ],
+  "tax": {
+    "income_year": 2030,
+    "withholding": "table",
+    "table_number": "SYNTHETIC-TABLE",
+    "finnmark_zone": false,
+    "holiday_pay_rate": "10.0",
+    "expected_interest_ore": null
+  },
+  "sync": {
+    "times": ["06:00", "18:00"],
+    "timezone": "Europe/Oslo"
+  },
+  "hosting": {
+    "access": "vpn-only"
+  },
+  "alerts": {
+    "channel": "email",
+    "to": "alerts@example.com",
+    "consent_warn_days": [14, 3],
+    "balance_mismatch_tolerance_ore": 0,
+    "tax_card_gap_ore": 100000
+  },
+  "actual": {
+    "server_url": "https://actual.example",
+    "budget_ref": "secret:actual-budget",
+    "api_key_ref": "secret:actual-key"
+  },
+  "store": {
+    "path_ref": "secret:store-path",
+    "key_ref": "secret:store-key"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic adopted tax-year file for the src/facts tests (T002). Every value is invented.",
+  "year": 2030,
+  "status": "adopted",
+  "label": "V",
+  "checked_on": "2030-01-01",
+  "next_check": null,
+  "sources": [
+    {
+      "title": "Synthetic source",
+      "url": "https://example.com/source",
+      "publisher": "Example Publisher",
+      "published": "2029-12-01"
+    }
+  ],
+  "ordinary_income": {
+    "rate": { "value": "20", "unit": "percent", "label": "V" },
+    "rate_finnmark_nord_troms": { "value": "15.5", "unit": "percent", "label": "V" }
+  },
+  "personal_allowance": { "value": 100000, "unit": "NOK", "label": "V" },
+  "standard_deduction_wages": {
+    "rate": { "value": "40", "unit": "percent", "label": "V" },
+    "max": { "value": 90000, "unit": "NOK", "label": "V" }
+  },
+  "national_insurance_wages": {
+    "rate": { "value": "8.0", "unit": "percent", "label": "V" },
+    "floor": { "value": 70000, "unit": "NOK", "label": "V" },
+    "cap_share_above_floor": { "value": "25", "unit": "percent", "label": "V" }
+  },
+  "bracket_tax": [
+    {
+      "threshold": { "value": 200000, "unit": "NOK", "label": "V" },
+      "rate": { "value": "1.5", "unit": "percent", "label": "V" }
+    },
+    {
+      "threshold": { "value": 300000, "unit": "NOK", "label": "V" },
+      "rate": { "value": "4.0", "unit": "percent", "label": "V" }
+    },
+    {
+      "threshold": { "value": 700000, "unit": "NOK", "label": "V" },
+      "rate": { "value": "13.5", "unit": "percent", "label": "V" }
+    }
+  ],
+  "bracket_tax_finnmark_note": { "value": "A synthetic note", "unit": "text", "label": "V" },
+  "finnmark_deduction": { "value": 40000, "unit": "NOK", "label": "V" },
+  "union_fees_max": { "value": 8000, "unit": "NOK", "label": "L", "note": "Synthetic note" },
+  "commuting": {
+    "rate_per_km": { "value": "1.50", "unit": "NOK_per_km", "label": "V" },
+    "non_deductible_first": { "value": 10000, "unit": "NOK", "label": "V" },
+    "max": { "value": 100000, "unit": "NOK", "label": "V" }
+  },
+  "ips_max": { "value": 20000, "unit": "NOK", "label": "V" },
+  "wealth_tax_primary_home": {
+    "valuation_share": { "value": "25", "unit": "percent", "label": "V" },
+    "valuation_share_limit": { "value": 10000000, "unit": "NOK", "label": "V" },
+    "tax_free_net_wealth": { "value": 1000000, "unit": "NOK", "label": "V" },
+    "debt_deductible": { "value": "fully", "unit": "text", "label": "V" }
+  }
+}

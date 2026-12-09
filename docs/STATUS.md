@@ -12,20 +12,20 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T001 core Money: implement done, `pnpm check` green; runner steps for the owner, then review.
+T002 config + facts loaders: at the merge gate. Security PASS; review to re-run once (its last
+BLOCK predates the review-file path fix). T001 merged (#8).
 
 ## Next 3 tasks
 
-1. T001 core: review gate (`/review-task`, `/security-pass`), then merge.
-2. T002 config: instance-config schema, `config/example.json`, facts loaders with zod.
-3. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
+1. T002: re-run review and security, then merge; follow-up task for server URL/key tests.
+2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
+3. T004 ingest: dedup and pending-to-booked (spec).
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T001: runner dry-run test (A12) fixed, `pnpm check` green. Move the runner on with
-  `unblock T001 [tests]`, `approve T001 tests`, `unblock T001 implement`, `next` (details in the
-  task file). ESLint test-helper note in T001.
+- T002: `pnpm task unblock T002 review`, then the merge gate. Runner gaps: tests phase vs prior code.
+  After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.
@@ -57,4 +57,4 @@ Run `pnpm facts:due` (once T002 lands) for the authoritative list.
 
 ## Last updated
 
-2026-12-07
+2026-12-08

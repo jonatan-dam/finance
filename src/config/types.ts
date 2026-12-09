@@ -1,0 +1,134 @@
+// Public types of src/config (SPEC.md § Instance config, T002).
+
+import type { Money, Rate } from "../core/index.js";
+
+// ---- Results and errors ----
+
+/** Same shape as core's MoneyResult; replaced by core's general Result when that lands. */
+export type ConfigResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: ConfigLoadError };
+
+export type ConfigIssueKind =
+  | "not-configured"
+  | "not-found"
+  | "unreadable"
+  | "invalid-json"
+  | "invalid-schema"
+  | "invalid-reference";
+
+/** One problem found while loading. `path` is "" for file-level problems, else e.g. "accounts[1].bank". */
+export type ConfigIssue = {
+  readonly kind: ConfigIssueKind;
+  readonly file: string;
+  readonly path: string;
+  /** Names the rule that failed; never contains a value from the file. */
+  readonly message: string;
+};
+
+/** Every problem found, never just the first; `issues` is non-empty. */
+export type ConfigLoadError = { readonly issues: readonly ConfigIssue[] };
+
+// ---- Shapes after validation ----
+
+/** `secret:<name>`, name matching ^[a-z0-9][a-z0-9-]*$. A reference only; resolving it is a later task. */
+export type SecretRef = string & { readonly __brand: "SecretRef" };
+
+/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
+export type IsoDate = string;
+
+export type InstanceConfig = {
+  readonly version: 1;
+  readonly banks: readonly BankConfig[];
+  readonly profiles: Readonly<Record<string, BankProfile>>;
+  readonly accounts: readonly AccountConfig[];
+  readonly loans: readonly LoanConfig[];
+  readonly tax: TaxConfig;
+  readonly sync: SyncConfig;
+  readonly hosting: HostingConfig;
+  readonly alerts: AlertsConfig;
+  readonly actual: ActualConfig;
+  readonly store: StoreConfig;
+};
+
+/** One access route to one institution (ADR 0003). */
+export type BankConfig = {
+  readonly id: string;
+  readonly adapter: "sb1" | "enable-banking";
+  /** Display name only; code never branches on it. */
+  readonly institution: string;
+  /** Key in `profiles`, or null for the adapter's defaults. */
+  readonly profile: string | null;
+  readonly credentials_ref: SecretRef;
+};
+
+/** Bank-specific behaviour behind an adapter (ADR 0003). */
+export type BankProfile = {
+  readonly consent_days: number;
+  readonly dedup_fields: readonly string[];
+  readonly pending_has_stable_id: boolean;
+  readonly amount_sign: "debit_negative" | "debit_positive";
+  readonly booking_date_field: string;
+};
+
+export type AccountConfig = {
+  readonly id: string;
+  readonly bank: string;
+  readonly nickname: string;
+  readonly kind: "checking" | "savings" | "credit_card" | "other";
+  readonly on_budget: boolean;
+};
+
+export type LoanRate =
+  | { readonly source: "fact"; readonly fact_prefix: string }
+  | { readonly source: "config"; readonly value: Rate };
+
+export type LoanDetection = {
+  readonly from_account: string;
+  readonly payee_account?: string;
+  readonly kid?: string;
+  readonly payee_name_contains?: string;
+};
+
+export type LoanConfig = {
+  readonly id: string;
+  readonly nickname: string;
+  readonly kind: "student" | "mortgage" | "other";
+  readonly amortisation: "annuity" | "serial";
+  readonly rate: LoanRate;
+  readonly principal_ore?: Money;
+  readonly term_months?: number;
+  readonly start_date?: IsoDate;
+  readonly monthly_payment_ore?: Money;
+  /** ZERO when absent. */
+  readonly fees_per_payment_ore: Money;
+  readonly payment_day: number;
+  readonly detection: LoanDetection;
+  readonly balance_entry: "monthly_manual";
+};
+
+export type TaxConfig = {
+  readonly income_year: number;
+  readonly withholding: "table" | "percent";
+  readonly table_number?: string;
+  readonly withholding_percent?: Rate;
+  readonly finnmark_zone: boolean;
+  readonly holiday_pay_rate: Rate;
+  readonly expected_interest_ore: Money | null;
+};
+
+export type SyncConfig = { readonly times: readonly string[]; readonly timezone: string };
+export type HostingConfig = { readonly access: "vpn-only" };
+export type AlertsConfig = {
+  readonly channel: "email";
+  readonly to: string;
+  readonly consent_warn_days: readonly number[];
+  readonly balance_mismatch_tolerance_ore: Money;
+  readonly tax_card_gap_ore: Money;
+};
+export type ActualConfig = {
+  readonly server_url: string;
+  readonly budget_ref: SecretRef;
+  readonly api_key_ref: SecretRef;
+};
+export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: SecretRef };

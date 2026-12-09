@@ -1,0 +1,242 @@
+// Instance-config zod schema (SPEC.md § Instance config › Validation rules).
+// Strict objects at every level; every rule carries a fixed message naming the rule (plan D2).
+// Cross-field and cross-reference rules live in rules.ts, because zod skips object refinements once
+// an object has an issue (plan D1).
+
+import * as z from "zod";
+import { isMoney, type Money, parsePercent, type Rate, ZERO } from "../core/index.js";
+import type { SecretRef } from "./types.js";
+
+/** Id pattern for banks, accounts, loans and profile keys (SPEC). */
+export const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+/**
+ * Fact-id pattern, copied from src/facts/SPEC.md § Fact validation rules, because config may not
+ * import facts.
+ */
+export const FACT_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9][a-z0-9_-]*)*$/;
+/** `secret:<name>` (SPEC). */
+const SECRET_REF_PATTERN = /^secret:[a-z0-9][a-z0-9-]*$/;
+/** Non-negative decimal string; the sign and exponent forms are rejected before parsePercent. */
+const DECIMAL_PATTERN = /^[0-9]+(\.[0-9]+)?$/;
+/** HH:MM, 00:00–23:59 (SPEC). */
+export const TIME_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+/** A time-zone name starts with a letter; rejects offset forms like "+01:00" (plan D4). */
+const ZONE_NAME_PATTERN = /^[A-Za-z]/;
+
+/** Schema bounds from the SPEC (not rates, limits or tax values). */
+const MIN_INCOME_YEAR = 2000;
+const MAX_INCOME_YEAR = 2100;
+const MIN_PAYMENT_DAY = 1;
+const MAX_PAYMENT_DAY = 31;
+/** The only config version (SPEC). */
+const CONFIG_VERSION = 1;
+
+/** The only host allowed over plain http (SPEC). */
+const LOCAL_HOST = "localhost";
+
+const id = z.string({ error: "must be an id string" }).regex(ID_PATTERN, {
+  error: "must match the id pattern",
+});
+
+const nonEmpty = (what: string) =>
+  z.string({ error: `${what} must be a string` }).min(1, { error: `${what} must not be empty` });
+
+function moneySchema(positive: boolean) {
+  return z.custom<Money>((x) => isMoney(x) && (positive ? x > 0 : x >= 0), {
+    error: positive
+      ? "must be a positive integer amount in øre"
+      : "must be a non-negative integer amount in øre",
+  });
+}
+const money = moneySchema(false);
+const positiveMoney = moneySchema(true);
+
+const rate = z
+  .string({ error: "rate must be a decimal string in percent" })
+  .regex(DECIMAL_PATTERN, { error: "rate must be a non-negative decimal string in percent" })
+  .transform((s, ctx): Rate => {
+    const parsed = parsePercent(s);
+    if (!parsed.ok) {
+      ctx.addIssue({ code: "custom", message: "rate must be a decimal string in percent" });
+      return z.NEVER;
+    }
+    return parsed.value;
+  });
+
+const secretRef = z
+  .string({ error: "must be a secret reference secret:<name>" })
+  .regex(SECRET_REF_PATTERN, { error: "must be a secret reference secret:<name>" })
+  .transform((s) => s as SecretRef);
+
+const isoDate = z.iso.date({ error: "must be a valid date YYYY-MM-DD" });
+
+const int = (min: number, max: number | undefined, message: string) => {
+  const base = z.int({ error: message }).min(min, { error: message });
+  return max === undefined ? base : base.max(max, { error: message });
+};
+
+function isKnownTimeZone(zone: string): boolean {
+  if (!ZONE_NAME_PATTERN.test(zone)) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedServerUrl(s: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(s);
+  } catch {
+    return false;
+  }
+  // No user info, query or fragment: a credential must never sit inline (security round 1).
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
+    return false;
+  return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
+}
+
+const bank = z.strictObject({
+  id,
+  adapter: z.enum(["sb1", "enable-banking"], { error: "adapter must be sb1 or enable-banking" }),
+  institution: nonEmpty("institution"),
+  profile: id.nullable(),
+  credentials_ref: secretRef,
+});
+
+const profile = z.strictObject({
+  consent_days: int(1, undefined, "consent_days must be an integer ≥ 1"),
+  dedup_fields: z
+    .array(nonEmpty("dedup field"), { error: "dedup_fields must be a list" })
+    .min(1, { error: "dedup_fields must not be empty" }),
+  pending_has_stable_id: z.boolean({ error: "must be true or false" }),
+  amount_sign: z.enum(["debit_negative", "debit_positive"], {
+    error: "amount_sign must be debit_negative or debit_positive",
+  }),
+  booking_date_field: nonEmpty("booking_date_field"),
+});
+
+const account = z.strictObject({
+  id,
+  bank: id,
+  nickname: nonEmpty("nickname"),
+  kind: z.enum(["checking", "savings", "credit_card", "other"], {
+    error: "kind must be checking, savings, credit_card or other",
+  }),
+  on_budget: z.boolean({ error: "must be true or false" }),
+});
+
+const loanRate = z.discriminatedUnion(
+  "source",
+  [
+    z.strictObject({
+      source: z.literal("fact"),
+      fact_prefix: z
+        .string({ error: "fact_prefix must be a fact id" })
+        .regex(FACT_ID_PATTERN, { error: "fact_prefix must match the fact-id pattern" }),
+    }),
+    z.strictObject({ source: z.literal("config"), value: rate }),
+  ],
+  { error: "rate.source must be fact or config" },
+);
+
+const detection = z.strictObject({
+  from_account: id,
+  payee_account: nonEmpty("payee_account").exactOptional(),
+  kid: nonEmpty("kid").exactOptional(),
+  payee_name_contains: nonEmpty("payee_name_contains").exactOptional(),
+});
+
+const loan = z.strictObject({
+  id,
+  nickname: nonEmpty("nickname"),
+  kind: z.enum(["student", "mortgage", "other"], {
+    error: "kind must be student, mortgage or other",
+  }),
+  amortisation: z.enum(["annuity", "serial"], { error: "amortisation must be annuity or serial" }),
+  rate: loanRate,
+  principal_ore: positiveMoney.exactOptional(),
+  term_months: int(1, undefined, "term_months must be an integer ≥ 1").exactOptional(),
+  start_date: isoDate.exactOptional(),
+  monthly_payment_ore: positiveMoney.exactOptional(),
+  fees_per_payment_ore: money.default(ZERO),
+  payment_day: int(MIN_PAYMENT_DAY, MAX_PAYMENT_DAY, "payment_day must be an integer from 1 to 31"),
+  detection,
+  balance_entry: z.literal("monthly_manual", { error: "balance_entry must be monthly_manual" }),
+});
+
+const tax = z.strictObject({
+  income_year: int(
+    MIN_INCOME_YEAR,
+    MAX_INCOME_YEAR,
+    "income_year must be a year from 2000 to 2100",
+  ),
+  withholding: z.enum(["table", "percent"], { error: "withholding must be table or percent" }),
+  table_number: nonEmpty("table_number").exactOptional(),
+  withholding_percent: rate.exactOptional(),
+  finnmark_zone: z.boolean({ error: "must be true or false" }),
+  holiday_pay_rate: rate,
+  expected_interest_ore: money.nullable(),
+});
+
+const sync = z.strictObject({
+  times: z
+    .array(
+      z
+        .string({ error: "time must be HH:MM" })
+        .regex(TIME_PATTERN, { error: "time must be HH:MM from 00:00 to 23:59" }),
+      { error: "times must be a list" },
+    )
+    .min(1, { error: "times must not be empty" }),
+  timezone: z
+    .string({ error: "timezone must be a time-zone name" })
+    .refine(isKnownTimeZone, { error: "timezone must be a time-zone name the runtime accepts" }),
+});
+
+const hosting = z.strictObject({
+  access: z.literal("vpn-only", { error: "access must be vpn-only" }),
+});
+
+const alerts = z.strictObject({
+  channel: z.literal("email", { error: "channel must be email" }),
+  to: z.email({ error: "to must be a valid e-mail address" }),
+  consent_warn_days: z
+    .array(int(1, undefined, "consent_warn_days entries must be integers ≥ 1"), {
+      error: "consent_warn_days must be a list",
+    })
+    .min(1, { error: "consent_warn_days must not be empty" }),
+  balance_mismatch_tolerance_ore: money,
+  tax_card_gap_ore: money,
+});
+
+const actual = z.strictObject({
+  server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
+    error:
+      "server_url must be an absolute https URL (http only for localhost), with no user info, query or fragment",
+  }),
+  budget_ref: secretRef,
+  api_key_ref: secretRef,
+});
+
+const store = z.strictObject({ path_ref: secretRef, key_ref: secretRef });
+
+export const configSchema = z.strictObject({
+  _comment: z.string({ error: "_comment must be a string" }).exactOptional(),
+  _synthetic: z.literal(true, { error: "_synthetic must be true" }).exactOptional(),
+  version: z.literal(CONFIG_VERSION, { error: "version must be 1" }),
+  banks: z.array(bank, { error: "banks must be a list" }),
+  profiles: z.record(id, profile, {
+    // Only for a wrong type; a bad key falls through to the fixed id-pattern message.
+    error: (iss) => (iss.code === "invalid_type" ? "profiles must be an object" : undefined),
+  }),
+  accounts: z.array(account, { error: "accounts must be a list" }),
+  loans: z.array(loan, { error: "loans must be a list" }),
+  tax,
+  sync,
+  hosting,
+  alerts,
+  actual,
+  store,
+});
