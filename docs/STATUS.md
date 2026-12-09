@@ -12,8 +12,8 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: security round 1 "should" fixes done; `pnpm check` passes. The
-blocking finding (absolute local paths in `docs/reviews/T002.md`) needs the owner. T001 merged (#8).
+T002 config + facts loaders: implement done, `pnpm check` passes. Review round 2 findings all need
+the owner or a later gate (review-file paths, runner tuning, new tests, SPEC wording). T001 merged (#8).
 
 ## Next 3 tasks
 
@@ -24,7 +24,8 @@ blocking finding (absolute local paths in `docs/reviews/T002.md`) needs the owne
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: make the paths in `docs/reviews/T002.md` repository-relative; run `facts:due` old vs new.
+- T002: make the paths in `docs/reviews/T002.md` repository-relative; move the runner tuning to a
+  chore on `main`; run `facts:due` old vs new.
   After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let

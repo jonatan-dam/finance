@@ -72,56 +72,28 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement, done (security round 1 fixes). `pnpm check` exits 0. Blocked on
-  the owner for the one blocking security finding (see Next step).
+- **Phase and state:** implement, done. `pnpm check` exits 0. Blocked on the owner and on later
+  gates for the review round 2 findings; none is in the implementer's write list.
 - **Done:**
-  - This session (2026-12-09) fixed the two "should" findings from security round 1. Commit:
-    "T002: security round 1: no user info in server URL, safe key names in issue paths".
-    - `actual.server_url` rejects user info, a query and a fragment (`src/config/schema.ts`).
-    - Key names in issue paths go through `safeKey`. A key with unusual characters, or longer than
-      64 characters, shows as `<unprintable key>` (`src/config/issues.ts`, `src/facts/issues.ts`).
-  - The two nits (permission warning and size cap on the config read) are not done. See Decisions.
-  - Approved tests untouched. Test map (from the tests phase):
-  - `src/config/config.load.test.ts`: AC1 (example loads), AC2 (not-found, unreadable,
-    invalid-json, comments and trailing commas), AC3 (`configPathFromEnv`), AC19
-    (`formatConfigIssues`).
-  - `src/config/config.schema.test.ts`: AC4–AC9 and AC11–AC18 (several problems, unknown keys,
-    version, money, rates, secrets, ids, references, loan, tax, sync, dates and ranges, server URL,
-    deep freeze).
-  - `src/config/config.messages.test.ts`: AC10 (no input value in any message), example-based and as
-    a property.
-  - `src/config/config.properties.test.ts`: invariants (parse never throws; valid configs accepted and
-    round-trip; any unknown key rejected).
-  - `src/config/config.boundaries.test.ts`: AC20 (run time: reads only the given file, no writes;
-    static: imports only `src/core/index.ts`, no write calls).
-  - `src/config/config.exports.test.ts`: AC21.
-  - `src/facts/facts.load.test.ts`: AC1 (the repository's own `data/`), AC2 (file-level issues for
-    every loader, all broken files at once), `formatFactsIssues`.
-  - `src/facts/facts.schema.test.ts`: AC3–AC9, including two problems in one fact.
-  - `src/facts/facts.lookup.test.ts`: AC10–AC12, AC19 for facts.
-  - `src/facts/facts.tax-year.test.ts`: AC13–AC16, AC19 for tax years, including two problems in
-    one tax leaf.
-  - `src/facts/facts.due.test.ts`: AC17, AC18 (golden output strings, exit codes 0, 1 and 2).
-  - `src/facts/facts.properties.test.ts`: invariants (parse never throws; `getFact` gives back the
-    input; `factOn` uniqueness and gaps; `dueFacts` is monotone and exact; accessors agree with core).
-  - `src/facts/facts.boundaries.test.ts`: AC20 (reads only under the data dir, no writes, core-only
-    imports), AC21 (no rate, limit or tax literal).
-  - `src/facts/facts.exports.test.ts`: AC22.
-  - Fixtures: `fixtures/config/valid.json`, `fixtures/facts/data/` (facts, tax 2030 and 2031), all
-    `"_synthetic": true`. Helpers in `tests/helpers/`.
-- **Next step:** owner: rewrite the absolute local paths in `docs/reviews/T002.md` (review rounds 2
-  and 3) as repository-relative paths. This is the blocking security finding, and role sessions may
-  not write that file. Then `/security-pass T002` round 2.
+  - Earlier session: security round 1 fixes (commit "T002: security round 1: no user info in server
+    URL, safe key names in issue paths").
+  - This session (2026-12-09): triaged review round 2 (see Decisions), no code change; re-ran
+    `pnpm check` (exit 0).
+  - Approved tests untouched. Test map: `src/config/config.{load,schema,messages,properties,
+    boundaries,exports}.test.ts` and `src/facts/facts.{load,schema,lookup,tax-year,due,properties,
+    boundaries,exports}.test.ts`; fixtures in `fixtures/config/` and `fixtures/facts/data/`.
+- **Next step:** owner: rewrite the absolute local paths in `docs/reviews/T002.md` (lines 20–24 and
+  32–36) as repository-relative paths; move the runner turn-limit tuning to a separate chore on
+  `main`. Then a tests gate for the `server_url` user-info/query/fragment rule and `safeKey`, then
+  `/security-pass T002` and `/review-task T002` again.
 - **Failing checks:** none.
-- **Files changed:** `src/config/schema.ts`, `src/config/issues.ts`, `src/facts/issues.ts`,
-  `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
-- `SCOPE:` the review runner should write only repository-relative paths in `docs/reviews/`.
+- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
 - No TEST-DISPUTE or SPEC-QUESTION is open.
-- `SCOPE:` owner chores after T002 merges:
-  - point `package.json` `facts:due`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;
-  - add `erasableSyntaxOnly: true` to `tsconfig.json`.
-
-  Agents may not edit those paths.
+- `SCOPE:` the review runner should write only repository-relative paths in `docs/reviews/`.
+- `SCOPE:` SPEC edits: state the stricter `server_url` rule; fix the stale "draft" status line in
+  `src/config/SPEC.md` and `src/facts/SPEC.md`.
+- `SCOPE:` owner chores after T002 merges: point `package.json` `facts:due`, `scripts/task.mjs` and
+  CI at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to `tsconfig.json`.
 
 ## Decisions and assumptions (with labels)
 
@@ -187,3 +159,12 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   - Blocking finding (absolute local paths in `docs/reviews/T002.md`): the implementer may not write
     that file. The owner or review runner rewrites those lines with repository-relative paths [V]
     (role write list).
+- Review round 2 triage (2026-12-09): no finding is in the implementer's write list, so no code
+  changed; `pnpm check` exits 0 [V] (local run).
+  - [blocking] absolute paths in `docs/reviews/T002.md` lines 20–24 and 32–36: owner or review runner.
+  - [should] runner turn-limit tuning (`.claude/roles.json`, `tests/runner/flow.test.mjs`): owner
+    chore on `main`, then drop from this branch.
+  - [should] no tests for the `server_url` user-info/query/fragment rule or `safeKey`: needs a tests
+    gate (implementer may not write tests).
+  - [should] and [nit] SPEC wording (`server_url` rule, stale "draft" status in both SPECs): next
+    spec edit.
