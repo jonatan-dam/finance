@@ -24,8 +24,7 @@ every acceptance criterion; all 757 pass against the existing implementation. T0
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: approve the tests by hand (`pnpm task approve T002 tests`). The runner's tests check
-  needs tests that fail, and here the code came first, so it restarts the phase over and over. Run `facts:due` old vs new with `FACTS_TODAY` set. After merge: point `facts:due` (package.json,
+- T002: `pnpm task approve T002 tests` by hand (code came first, so the runner's tests check loops). Run `facts:due` old vs new with `FACTS_TODAY` set. After merge: point `facts:due` (package.json,
   task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
