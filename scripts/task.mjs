@@ -665,8 +665,8 @@ async function facts(ctx, ids = []) {
         throw new Stop(2, `unknown fact id or tax file: ${a}\n${USAGE}`);
     }
   } else {
-    const due = run(ctx, process.execPath, [join(SCRIPTS, "facts-due.mjs")]);
-    if (due.status !== 0) fail(`facts-due failed: ${due.stderr.trim()}`);
+    const due = run(ctx, process.execPath, [join(SCRIPTS, "..", "src", "facts", "due-main.ts")]);
+    if (due.status !== 0) fail(`facts:due failed: ${due.stderr.trim()}`);
     ctx.io.out(due.stdout.trim());
     if (/none due/.test(due.stdout)) return;
   }
