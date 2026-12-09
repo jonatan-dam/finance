@@ -24,9 +24,8 @@ blocking finding (absolute local paths in `docs/reviews/T002.md`) needs the owne
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: rewrite the absolute local paths in `docs/reviews/T002.md` as repository-relative paths.
-- T002: run `facts:due` old vs new with `FACTS_TODAY` set. After merge: point `facts:due` (package.json,
-  task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
+- T002: make the paths in `docs/reviews/T002.md` repository-relative; run `facts:due` old vs new.
+  After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
   `pnpm task facts` take fact ids, and make new placeholders due on creation.
