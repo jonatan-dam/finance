@@ -142,3 +142,18 @@ were counted from the file with awk; no quote applies (the file is data without 
   and that 0100 and 0101 have periods 1-3 only. Label V unchanged.
 - tax.withholding.above_table_rule.2026: the highest line is now known (see income_bands); what
   applies above it is still unknown. Label V unchanged.
+
+## 2026-12-09 — reverify actual.api.amount_integer_minor_unit
+- actual.api.amount_integer_minor_unit: "unknown"/? -> "Amounts are integers: the value
+  multiplied by 100, whatever the currency"/V, status current.
+  Source: https://actualbudget.org/docs/api/reference (Actual Budget, undated). Quote (Primitives
+  table, `amount` row): "A currency amount is an integer: the value multiplied by 100, whatever
+  the currency. For example, `$120.30` is `12030` and `¥1,500` is `150000`." Transaction object
+  row: "| `amount` | `amount` | no |  |".
+  Note: the factor is a fixed 100, not the currency's minor unit; for NOK it equals øre.
+  The claim that amounts are plain numbers and not bigint is only [L], in notes. It rests on the
+  documented signatures `utils.amountToInteger(numberamount) → number` and
+  `utils.integerToAmount(numberamount) → number` (https://actualbudget.org/docs/api/, undated)
+  and `getAccountBalance` returning `Promise<number>`. The docs do not state the JS type of the
+  amount field itself. Could not quote the helper descriptions verbatim (the tool only
+  paraphrased them): they convert 123.45 <-> 12345. Checked 2026-12-09.

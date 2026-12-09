@@ -26,7 +26,13 @@ Then bring `docs/STATUS.md` up to date.
 
 ## Progress / hand-off (written by /end-session)
 
-Not started.
+- **Phase and state:** implement done; ready for review and merge gate.
+- **Done:** "T008: enable erasableSyntaxOnly" (one line in `tsconfig.json`); "T008: refresh STATUS"
+  (merged list, open item for the stale `facts:due` wording, 60 lines).
+- **Next step:** review, then merge gate.
+- **Failing checks:** none. `pnpm check`, `pnpm typecheck` and `pnpm -s facts:due` exit 0.
+- **Files changed:** `tsconfig.json`, `docs/STATUS.md`, `docs/tasks/T008-erasable-syntax-status.md`.
+- SCOPE: `docs/STATUS.md` is outside `paths:` but the task requires it; the mechanic role may write it.
 
 ## Decisions and assumptions (with labels)
 
@@ -37,3 +43,6 @@ Not started.
 - `src/facts/SPEC.md` (facts:due) and the comment at the top of `src/facts/due.ts` still name the
   removed script as the output format to match. Reword at the next spec gate for `src/facts` [L].
 - The tests for the server URL and key in the config loader (T002 follow-up) are a separate task.
+- Installed TypeScript is 6.0.3 [V]. `erasableSyntaxOnly` exists from 5.8 on [L].
+- `pnpm facts:due` returns 0 when facts are due; only load issues (1) or a bad `FACTS_TODAY` (2)
+  fail it, per `src/facts/due.ts` [V].

@@ -12,27 +12,32 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T008 chore (task file added, not started): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
-Start with `pnpm task next --id T008`. Merged: T001 (#8), T002 (#11), the runner hardening (#12:
+T003 tax (spec phase; see Next 3 tasks). Merged: T008 `erasableSyntaxOnly` and STATUS refresh
+(#15), facts re-verification (#16), T001 (#8), T002 (#11), the runner hardening (#12:
 current PASS before merge, findings routed by fixer, no skipped gates, tests phase for normal-risk
 features, turn-budget hook), and `facts:due` from `src/facts/due-main.ts` in package.json, the
-runner and CI, with the old script removed.
+runner and CI, with the old script removed (#13), and the T008 task file (#14).
 
 ## Next 3 tasks
 
-1. T008 chore (above).
-2. T003 tax: 2026 withholding with golden tests. Spec drafted (2026-12-09), awaiting spec gate; the
-   tests phase waits on 11 `tax.withholding.*` / `tax.text_tables.2026.url` facts [?].
-3. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
+1. T003 tax: 2026 withholding with golden tests. Spec drafted (2026-12-09). The 11 withholding facts
+   are re-verified and the 2026 text file inspected (bands, highest lines, layout); still unknown:
+   field units, lookup between lines, withholding above the highest line, periods per year. Next: a
+   spec session updates the SPEC, then the spec gate.
+2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
+3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
+
+Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
+which still name the removed script, at the next spec gate for `src/facts` [L].
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- `pnpm task facts` for `actual.api.amount_integer_minor_unit` and the T003 withholding facts (the
-  list is in the T003 task file's hand-off); then the T003 spec gate.
-- Dependabot: confirm alert #1 (`minimatch`) closed after PR #4 and close PR #1 if still open.
-  Details in `docs/tooling.md`. CI on `main` is green (2026-12-07).
+- T003: a spec session updates `src/tax/SPEC.md` from the verified withholding facts (2026-12-09);
+  then the T003 spec gate.
+- Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
+  Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
 ## Assumptions to watch
 
@@ -41,8 +46,9 @@ runner and CI, with the old script removed.
 - Trekktabell 2027 is not yet published [V].
 - Reuse terms of Skatteetaten's text-format withholding tables are unknown [?]; they are fetched, never
   committed.
-- `@actual-app/api` takes amounts as integer minor units [L]; fact
-  `actual.api.amount_integer_minor_unit` is [?] until re-checked with web access.
+- `@actual-app/api` takes amounts as integers, the value times 100 [V] (fact
+  `actual.api.amount_integer_minor_unit`, checked 2026-12-09); that they are plain numbers, not
+  bigint, is [L].
 
 ## Upcoming fact triggers
 
