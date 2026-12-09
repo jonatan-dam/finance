@@ -4,19 +4,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Phase
 
-Setup done: guards, skeleton, toolchain, Claude Code layer, task runner (`pnpm task`), CI,
-acceptance tests (evidence in `docs/tooling.md`), the settings lock (approved), and the workflow
-write-up (`docs/ai-workflow.md`), and the public gate (G4): full-history scan (A19), then the
-repository made public with its security settings and the `main` ruleset, read back by the owner
-(A20 PASS, 2026-12-07). `main` now takes changes by pull request only. No application code yet.
+Setup done (guards, toolchain, runner, CI, settings lock, public gate G4 with A20 PASS 2026-12-07;
+details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pull request only.
 
 ## Current task
 
-T003 tax (spec phase; see Next 3 tasks). Merged: T008 `erasableSyntaxOnly` and STATUS refresh
-(#15), facts re-verification (#16), T001 (#8), T002 (#11), the runner hardening (#12:
-current PASS before merge, findings routed by fixer, no skipped gates, tests phase for normal-risk
-features, turn-budget hook), and `facts:due` from `src/facts/due-main.ts` in package.json, the
-runner and CI, with the old script removed (#13), and the T008 task file (#14).
+T003 tax, spec phase reopened (see Next 3 tasks). Merged: T001 (#8), T002 (#11), runner hardening
+(#12), `facts:due` switch (#13), T008 (#14, #15), facts re-verification (#16, #17).
 
 ## Next 3 tasks
 
@@ -34,8 +28,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: a spec session updates `src/tax/SPEC.md` from the verified withholding facts (2026-12-09);
-  then the T003 spec gate.
+- T003: `pnpm task reject T003 spec "<reason>"`, then `pnpm task next --id T003`; then the spec gate.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
