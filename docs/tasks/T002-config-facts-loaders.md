@@ -72,15 +72,16 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement, done. No code change was needed: the implementation from the
-  earlier implement sessions passes the approved tests as they are.
+- **Phase and state:** implement, done (security round 1 fixes). `pnpm check` exits 0. Blocked on
+  the owner for the one blocking security finding (see Next step).
 - **Done:**
-  - This session (2026-12-09) ran `pnpm check`, which exited 0. Types, lint, 1207 vitest tests
-    (22 files, including the 14 T002 files), the runner tests, golden, `fixtures:check`,
-    `secrets:scan` and `public-check` all pass. Biome prints a "Permission denied (os error 13)"
-    diagnostic, most likely from a sandbox placeholder file, but lint still passes. Commit:
-    "T002: hand-off implement".
-  - Test map (from the tests phase):
+  - This session (2026-12-09) fixed the two "should" findings from security round 1. Commit:
+    "T002: security round 1: no user info in server URL, safe key names in issue paths".
+    - `actual.server_url` rejects user info, a query and a fragment (`src/config/schema.ts`).
+    - Key names in issue paths go through `safeKey`. A key with unusual characters, or longer than
+      64 characters, shows as `<unprintable key>` (`src/config/issues.ts`, `src/facts/issues.ts`).
+  - The two nits (permission warning and size cap on the config read) are not done. See Decisions.
+  - Approved tests untouched. Test map (from the tests phase):
   - `src/config/config.load.test.ts`: AC1 (example loads), AC2 (not-found, unreadable,
     invalid-json, comments and trailing commas), AC3 (`configPathFromEnv`), AC19
     (`formatConfigIssues`).
@@ -108,11 +109,13 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   - `src/facts/facts.exports.test.ts`: AC22.
   - Fixtures: `fixtures/config/valid.json`, `fixtures/facts/data/` (facts, tax 2030 and 2031), all
     `"_synthetic": true`. Helpers in `tests/helpers/`.
-- **Next step:** review phase: `/review-task T002`, then `/security-pass T002` (risk is security).
-  Someone who can approve env-prefixed commands still runs the `facts:due` comparison with
-  `FACTS_TODAY=2027-01-15`, or accepts the golden tests in `facts.due.test.ts` in its place.
+- **Next step:** owner: rewrite the absolute local paths in `docs/reviews/T002.md` (review rounds 2
+  and 3) as repository-relative paths. This is the blocking security finding, and role sessions may
+  not write that file. Then `/security-pass T002` round 2.
 - **Failing checks:** none.
-- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- **Files changed:** `src/config/schema.ts`, `src/config/issues.ts`, `src/facts/issues.ts`,
+  `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- `SCOPE:` the review runner should write only repository-relative paths in `docs/reviews/`.
 - No TEST-DISPUTE or SPEC-QUESTION is open.
 - `SCOPE:` owner chores after T002 merges:
   - point `package.json` `facts:due`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;

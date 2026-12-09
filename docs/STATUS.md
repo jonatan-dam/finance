@@ -12,18 +12,19 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: implement phase done; `pnpm check` passes with no code change
-(1207 tests). Next: review and security pass. T001 merged (#8).
+T002 config + facts loaders: security round 1 "should" fixes done; `pnpm check` passes. The
+blocking finding (absolute local paths in `docs/reviews/T002.md`) needs the owner. T001 merged (#8).
 
 ## Next 3 tasks
 
-1. T002: review and security pass; then the merge gate.
+1. T002: security pass round 2 after the owner fixes the review file; then the merge gate.
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 3. T004 ingest: dedup and pending-to-booked (spec).
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
+- T002: rewrite the absolute local paths in `docs/reviews/T002.md` as repository-relative paths.
 - T002: run `facts:due` old vs new with `FACTS_TODAY` set. After merge: point `facts:due` (package.json,
   task.mjs, CI) at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
