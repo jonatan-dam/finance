@@ -720,7 +720,7 @@
     },
     {
       "id": "tax.text_tables.2026.url",
-      "value": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip — one zip file holding all 2026 tables in one text file; the zip's first entry is alleTabelleneIEnFilTilSkatteetatenNo.txt (whether the zip holds further entries: unknown)",
+      "value": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip — one zip file holding all 2026 tables in one text file; the zip holds exactly one entry, alleTabelleneIEnFilTilSkatteetatenNo.txt (21,275,980 bytes, entry dated 2025-12-07)",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
@@ -739,7 +739,7 @@
     },
     {
       "id": "tax.withholding.text_table_format",
-      "value": "Five columns in this order: table number (4 positions); withholding period (1 position: 1 month, 2 14 days, 3 week, 4 4 days, 5 3 days, 6 2 days, 7 1 day); table type (1 position: 0 wages); withholding basis (6 positions); withholding amount (6 positions). Unit of the amount fields, separators, character encoding, line endings and any header or trailer line: unknown (not stated by the source)",
+      "value": "Five columns in this order: table number (4 positions); withholding period (1 position: 1 month, 2 14 days, 3 week, 4 4 days, 5 3 days, 6 2 days, 7 1 day); table type (1 position: 0 wages); withholding basis (6 positions); withholding amount (6 positions). The 2026 file: 1,063,799 lines of exactly 18 digits with no separators, ASCII, CRLF line endings, no header or trailer line; table type is 0 on every line; within each table and period the basis rises strictly and the amount never falls; lines are not ordered by table number. Unit of the basis and amount fields: not stated by the source or the file (the values are consistent with whole NOK; unconfirmed)",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
@@ -753,7 +753,7 @@
       },
       "checked_on": "2026-12-09",
       "next_check": "2026-12-16",
-      "trigger": "2027 text tables published; also inspect the 2026 file for units, encoding and line endings",
+      "trigger": "Unknown part: look for a published statement of the field units; recheck the layout when the 2027 file is used",
       "notes": "Placeholder (T003). Question: the line layout of the text-format withholding tables: fields, their positions and widths, the codes for table type (wages or pension) and period, the unit of the income and withholding fields (whole NOK?), the character encoding and line endings, and whether there is a header or trailer line."
     },
     {
@@ -777,7 +777,7 @@
     },
     {
       "id": "tax.withholding.table_number_scheme.2026",
-      "value": "Deduction tables 8000-8400 and addition tables 9010-9400, in steps of 10; the last three digits give the income deduction (8xxx) or income addition (9xxx) in whole NOK 1,000 (8000 = no deduction; 8400 and 9400 = NOK 400,000). All of them have 10.5 withholding months. Above NOK 400,000 of deductions a percentage card is always issued; above NOK 400,000 of additions percentage withholding plus any advance tax. Special tables: 7150, 7160, 7170, 7300, 7350, 7500, 7550, 7700, Finnmark-stay variants 6300, 6350, 6500, 6550, 6700, and seamen's tables 0100, 0101 (not printed; employer uses the sea table). No tables for pension payments. No Nord-Troms table variants are listed",
+      "value": "Deduction tables 8000-8400 and addition tables 9010-9400, in steps of 10; the last three digits give the income deduction (8xxx) or income addition (9xxx) in whole NOK 1,000 (8000 = no deduction; 8400 and 9400 = NOK 400,000). All of them have 10.5 withholding months. Above NOK 400,000 of deductions a percentage card is always issued; above NOK 400,000 of additions percentage withholding plus any advance tax. Special tables: 7150, 7160, 7170, 7300, 7350, 7500, 7550, 7700, Finnmark-stay variants 6300, 6350, 6500, 6550, 6700, and seamen's tables 0100, 0101 (not printed; employer uses the sea table). No tables for pension payments. No Nord-Troms table variants are listed. The 2026 text file holds exactly these 96 tables; 0100 and 0101 have lines for periods 1-3 only (month, 14 days, week), all other tables for all seven periods",
       "unit": "text",
       "applies_from": "2026-01-01",
       "applies_to": "2026-12-31",
@@ -815,21 +815,21 @@
     },
     {
       "id": "tax.withholding.income_bands.2026",
-      "value": "unknown",
+      "value": "From the 2026 text file. Basis step and highest basis line per period, identical for every table that has the period: 1 month step 100, highest 200000; 2 14 days step 50, highest 100000; 3 week step 20, highest 50000; 4 4 days step 20, highest 40000; 5 3 days step 20, highest 30000; 6 2 days step 20, highest 20000; 7 1 day step 20, highest 10000. No gaps between the first and highest line. The first line differs by table: in 461 of the 664 table-period series it carries amount 0 (e.g. table 8000 month starts at basis 8100 with amount 0); the other 203 series, all in 9xxx addition tables, start with an amount above 0. Units as in fact tax.withholding.text_table_format (not stated). Which point of a band the amount is computed at, how an income between two lines is looked up, and what applies below the first line: unknown (not stated by the source or the file)",
       "unit": "text",
       "applies_from": "2026-01-01",
       "applies_to": "2026-12-31",
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: alleTabelleneIEnFilTilSkatteetatenNo.txt in the 2026 text-table zip (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
-        "published": null
+        "published": "2025-12-07"
       },
       "checked_on": "2026-12-09",
       "next_check": "2026-12-16",
-      "trigger": "No published description found; read the band width and highest line from the 2026 text file (fact tax.text_tables.2026.url)",
+      "trigger": "Unknown parts: look for a published rule on the lookup between lines and below the first line",
       "notes": "Placeholder (T003). Question: per period type, the width of the income bands in the tables, which point of a band the amount is computed at, how an income between two lines is looked up, and the highest income each table covers. Give numeric values as separate facts with unit NOK."
     },
     {
@@ -853,7 +853,7 @@
     },
     {
       "id": "tax.withholding.above_table_rule.2026",
-      "value": "No fixed percentage of the excess since 2025: Skatteetaten's withholding routine computes the amount by the ordinary rules also above the former limit (NOK 99,800 for month tables before 2025). Its optional estimated excess percentage is only an approximation and should not be used below an amount matching the top bracket-tax threshold (NOK 1,467,200 for 2026). The highest income line in the 2026 text file and what an employer does above it: unknown",
+      "value": "No fixed percentage of the excess since 2025: Skatteetaten's withholding routine computes the amount by the ordinary rules also above the former limit (NOK 99,800 for month tables before 2025). Its optional estimated excess percentage is only an approximation and should not be used below an amount matching the top bracket-tax threshold (NOK 1,467,200 for 2026). The 2026 text file stops at the highest basis line per period given in fact tax.withholding.income_bands.2026 (month 200000). What an employer withholds above that line: unknown (not stated by the source or the file)",
       "unit": "text",
       "applies_from": "2026-01-01",
       "applies_to": "2026-12-31",
@@ -867,7 +867,7 @@
       },
       "checked_on": "2026-12-09",
       "next_check": "2026-12-16",
-      "trigger": "Unknown part: read the highest line from the 2026 text file (fact tax.text_tables.2026.url)",
+      "trigger": "Unknown part: look for a published rule for withholding above the highest table line",
       "notes": "Placeholder (T003). Question: how table withholding is computed for income above the highest line of a table in 2026 (e.g. the top amount plus a percentage of the excess), per period type. Give percentages as separate facts with unit percent."
     },
     {

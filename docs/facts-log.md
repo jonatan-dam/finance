@@ -118,3 +118,27 @@ quoted fragments.
   github.com/Skatteetaten/trekktabell shows "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine
   2027" dated 2026-12-07. This contradicts tax.trekktabell.2027_available = "false" [V]
   (checked 2026-12-05).
+
+## 2026-12-09 — 2026 text file inspected (T003)
+Checked 2026-12-09 in a main session without changing labels to V for anything not read from the
+file. The owner downloaded the zip from the URL in tax.text_tables.2026.url into `.cache/golden/2026/`
+(git-ignored; nothing from the file is committed). SHA-256 of the zip:
+7efc309a1a0b5a815956aa12bda7c373813649b747a56f5ea044faad2a3a3a39; of the text file:
+51f7d0de944f979e8faaf38b8aa55678de7ac167a2e9896860cfcd197647feca. `unzip -l`: one entry,
+alleTabelleneIEnFilTilSkatteetatenNo.txt, 21,275,980 bytes, dated 2025-12-07 16:25. Values below
+were counted from the file with awk; no quote applies (the file is data without text).
+- tax.text_tables.2026.url: "further entries: unknown" -> exactly one entry. Label V unchanged.
+- tax.withholding.text_table_format: added ASCII, CRLF, no separators, no header or trailer,
+  1,063,799 lines of 18 digits, type 0 on every line, basis strictly rising and amount never
+  falling within a table and period, lines not ordered by table number. Units stay unknown: neither
+  the source page nor the file states them (whole NOK is only consistent with the values). Label V
+  unchanged.
+- tax.withholding.income_bands.2026: unknown/? -> step and highest line per period/V, status
+  current. Month 100/200000, 14 days 50/100000, week 20/50000, 4 days 20/40000, 3 days 20/30000,
+  2 days 20/20000, 1 day 20/10000; same for every table with the period; no gaps. 664 table-period
+  series; 461 start at amount 0, the 203 others (all 9xxx) start above 0. Lookup between lines,
+  the point of a band the amount is computed at, and below the first line: still unknown.
+- tax.withholding.table_number_scheme.2026: added that the file holds exactly the 96 listed tables
+  and that 0100 and 0101 have periods 1-3 only. Label V unchanged.
+- tax.withholding.above_table_rule.2026: the highest line is now known (see income_bands); what
+  applies above it is still unknown. Label V unchanged.
