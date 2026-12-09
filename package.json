@@ -22,7 +22,7 @@
     "secrets:scan": "node scripts/secrets-scan.mjs",
     "public:check": "node scripts/public-check.mjs",
     "private-terms": "node scripts/private-terms.mjs",
-    "facts:due": "node scripts/facts-due.mjs",
+    "facts:due": "node src/facts/due-main.ts",
     "check:fast": "tsc --noEmit && vitest run --changed",
     "check": "pnpm -s typecheck && pnpm -s lint && pnpm -s format:check && pnpm -s test && pnpm -s test:tools && pnpm -s test:golden && pnpm -s fixtures:check && pnpm -s secrets:scan && pnpm -s public:check",
     "task": "node scripts/task.mjs",

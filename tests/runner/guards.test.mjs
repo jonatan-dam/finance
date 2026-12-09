@@ -55,6 +55,20 @@ function commitOn(dir, branch, files, message) {
   git(dir, ["checkout", "-q", "main"]);
   return head;
 }
+const syntheticFact = (id, next_check) => ({
+  id,
+  value: "unknown",
+  unit: "percent",
+  applies_from: null,
+  applies_to: null,
+  status: "unknown",
+  label: "?",
+  source: null,
+  checked_on: null,
+  next_check,
+  trigger: null,
+  notes: "Synthetic.",
+});
 const usage = (dir, pct, resetIn) => {
   mkdirSync(join(dir, ".claude/state"), { recursive: true });
   const u = {
@@ -550,7 +564,7 @@ describe("smoke, role and facts", () => {
     assert.match(none.out, /none due/);
     assert.equal(none.calls.length, 0);
 
-    const fact = { id: "synthetic.rate", value: "unknown", next_check: "2026-01-01" };
+    const fact = syntheticFact("synthetic.rate", "2026-01-01");
     writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
     git(dir, ["commit", "-qam", "Synthetic due fact"]);
     const work = {
@@ -599,7 +613,7 @@ describe("smoke, role and facts", () => {
   test("facts <id>: named ids run /reverify-facts without being due; unknown ids are refused", async () => {
     const env = { FACTS_TODAY: "2026-12-06" };
     const { dir } = makeRunnerRepo([CHORE]);
-    const fact = { id: "synthetic.rate", value: "unknown", next_check: null };
+    const fact = syntheticFact("synthetic.rate", null);
     writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
     git(dir, ["commit", "-qam", "Synthetic placeholder fact"]);
 
@@ -631,7 +645,7 @@ describe("smoke, role and facts", () => {
     const { dir } = makeRunnerRepo([CHORE]);
     writeFileSync(
       join(dir, "data/facts.json"),
-      JSON.stringify({ facts: [{ id: "s", next_check: "2026-01-01" }] }),
+      JSON.stringify({ facts: [syntheticFact("synthetic.rate", "2026-01-01")] }),
     );
     git(dir, ["commit", "-qam", "Synthetic due fact"]);
     const work = {
