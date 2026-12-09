@@ -157,3 +157,14 @@ were counted from the file with awk; no quote applies (the file is data without 
   and `getAccountBalance` returning `Promise<number>`. The docs do not state the JS type of the
   amount field itself. Could not quote the helper descriptions verbatim (the tool only
   paraphrased them): they convert 123.45 <-> 12345. Checked 2026-12-09.
+
+## 2026-12-09 — reverify tax.trekktabell.2027_available
+- tax.trekktabell.2027_available: "false"/V -> "true"/V, status current.
+  Source: https://github.com/Skatteetaten/trekktabell (Skatteetaten, 2026-12-07: merge date of
+  "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine 2027" on master, per the commit history).
+  Quote (Readme.md on master): "Disse java-klassene beregner tabelltrekk for inntektsåret 2027."
+  and "ArtifactId i pom-filen er også endret fra 2026 til 2027."
+  Also in history: "Pull request #25: SPAP-55902 oppdatere satser etter budsjettavtale"
+  (2026-12-02), so the 2027 constants include the budget agreement. Not checked here: whether
+  data/tax/2027.json matches those constants. next_check 2026-12-16 (trigger: weekly in December).
+  Checked 2026-12-09.
