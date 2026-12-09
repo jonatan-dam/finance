@@ -12,11 +12,11 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T008 chore (plan ready, waiting at the plan gate): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
+T008 chore (implemented, awaiting review): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
 Plan: `docs/tasks/T008-plan.md`. Merged: T001 (#8), T002 (#11), the runner hardening (#12:
 current PASS before merge, findings routed by fixer, no skipped gates, tests phase for normal-risk
 features, turn-budget hook), and `facts:due` from `src/facts/due-main.ts` in package.json, the
-runner and CI, with the old script removed.
+runner and CI, with the old script removed (#13), and the T008 task file (#14).
 
 ## Next 3 tasks
 
@@ -24,14 +24,16 @@ runner and CI, with the old script removed.
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 3. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 
+Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
+which still name the removed script, at the next spec gate for `src/facts` [L].
+
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
-- Dependabot alert #1 (`minimatch`): update to 11.0.10 merged (PR #4); owner: confirm the alert
-  closed. Details in `docs/tooling.md`.
-- CI on `main` is green (2026-12-07). Owner: close Dependabot PR #1 if it is still open.
+- Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
+  Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
 ## Assumptions to watch
 
