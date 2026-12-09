@@ -24,8 +24,7 @@ the owner or a later gate (review-file paths, runner tuning, new tests, SPEC wor
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: make the paths in `docs/reviews/T002.md` repository-relative; move the runner tuning to a
-  chore on `main`; run `facts:due` old vs new.
+- T002: repo-relative paths in `docs/reviews/T002.md`; runner tuning to `main`; `facts:due` old vs new.
   After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let
