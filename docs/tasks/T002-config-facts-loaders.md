@@ -172,3 +172,15 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
     code. All 757 tests pass against the current code [V] (vitest run).
 - Implement phase (2026-12-09): with the tests approved, `pnpm check` passes with no code change [V]
   (local run, exit 0).
+- Security round 1 fixes (2026-12-09):
+  - `actual.server_url` also rejects user info, a query and a fragment, so a credential cannot sit
+    inline. This is stricter than SPEC rule "absolute https, http only for localhost"; it adds to the
+    rule and does not change it [L]. The SPEC line should say so at the next spec edit.
+  - Key names in issue paths go through `safeKey` in both modules: a key is shown as-is only if it
+    is at most 64 characters of `[A-Za-z0-9_.-]`, otherwise it becomes `<unprintable key>`. This
+    stops forged log lines and pasted values in `path` [L].
+  - Not done (nits): file-permission warning and size cap on the config read. Left for the task that
+    adds the composition root [L].
+  - Blocking finding (absolute local paths in `docs/reviews/T002.md`): the implementer may not write
+    that file. The owner or review runner rewrites those lines with repository-relative paths [V]
+    (role write list).

@@ -4,12 +4,26 @@
 import type * as z from "zod";
 import type { ConfigIssue } from "./types.js";
 
-/** Render a path as `a.b[1].c`; "" for the root. */
+/** Longest key name shown in a path; longer or unusual keys are replaced (security round 1). */
+const MAX_KEY_LENGTH = 64;
+const SAFE_KEY = /^[A-Za-z0-9_.-]+$/;
+/** Placeholder for a key that may hold pasted data or control characters. */
+export const UNSAFE_KEY = "<unprintable key>";
+
+/** A key as it may appear in a path: shown as-is only if short and plain, else a placeholder. */
+export function safeKey(key: string): string {
+  return key.length <= MAX_KEY_LENGTH && SAFE_KEY.test(key) ? key : UNSAFE_KEY;
+}
+
+/** Render a path as `a.b[1].c`; "" for the root. Keys go through safeKey. */
 export function renderPath(path: readonly PropertyKey[]): string {
   let out = "";
   for (const seg of path) {
     if (typeof seg === "number") out += `[${String(seg)}]`;
-    else out += out === "" ? String(seg) : `.${String(seg)}`;
+    else {
+      const name = typeof seg === "string" ? safeKey(seg) : UNSAFE_KEY;
+      out += out === "" ? name : `.${name}`;
+    }
   }
   return out;
 }
@@ -17,7 +31,8 @@ export function renderPath(path: readonly PropertyKey[]): string {
 /** Join a parent path and a child key in the same form as renderPath. */
 export function childPath(parent: string, key: string | number): string {
   if (typeof key === "number") return `${parent}[${String(key)}]`;
-  return parent === "" ? key : `${parent}.${key}`;
+  const name = safeKey(key);
+  return parent === "" ? name : `${parent}.${name}`;
 }
 
 /** Fixed message per zod issue code, used when the schema itself names no rule. */

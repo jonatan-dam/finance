@@ -92,6 +92,9 @@ function isAllowedServerUrl(s: string): boolean {
   } catch {
     return false;
   }
+  // No user info, query or fragment: a credential must never sit inline (security round 1).
+  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
+    return false;
   return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
 }
 
@@ -210,7 +213,8 @@ const alerts = z.strictObject({
 
 const actual = z.strictObject({
   server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
-    error: "server_url must be an absolute https URL (http only for localhost)",
+    error:
+      "server_url must be an absolute https URL (http only for localhost), with no user info, query or fragment",
   }),
   budget_ref: secretRef,
   api_key_ref: secretRef,
