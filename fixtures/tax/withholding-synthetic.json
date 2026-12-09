@@ -1,0 +1,13 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic text-format wage table from src/tax/SPEC.md § Synthetic examples (T003). Each line is table (4) + period code (1) + table type (1) + basis NOK (6) + amount NOK (6). Invented values, not from any published table.",
+  "lines": [
+    "123410000100000000",
+    "123410000200000015",
+    "123410000300000040",
+    "123430000020000000",
+    "123430000040000005",
+    "567810000100000100",
+    "567810000200000150"
+  ]
+}

@@ -9,7 +9,7 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T003 tax, spec phase done; awaiting the spec gate. Merged: T001 (#8), T002 (#11), runner hardening
+T003 tax, tests phase done; awaiting the tests gate (owner: run `pnpm golden:fetch` first). Merged: T001 (#8), T002 (#11), runner hardening
 (#12), `facts:due` switch (#13), T008 (#14, #15), facts re-verification (#16, #17).
 
 ## Next 3 tasks
@@ -27,7 +27,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: spec gate (`pnpm task approve T003 spec`); `pnpm task facts tax.withholding.amount_above_pay_rule`.
+- T003: `pnpm golden:fetch`, then tests gate (`pnpm task approve T003 tests`); `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
