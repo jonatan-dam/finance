@@ -92,25 +92,39 @@ Config (src/config, T003 change)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec phase done; the draft is waiting for the owner's spec gate. The tests phase
-  is also blocked until the 11 withholding placeholder facts are verified and the 2026 text file's
-  SHA-256 is known.
-- **Done:** wrote `src/tax/SPEC.md` § Withholding (API, acceptance criteria, invariants, examples,
-  config options, out of scope, open questions); added `tax.holiday_pay_month` and
-  `tax.half_tax_month` to `src/config/SPEC.md`; added 11 `?` placeholder facts to `data/facts.json`;
-  copied the acceptance criteria here. Commit "T003: hand-off spec".
-- **Next step:** the owner runs `pnpm task facts tax.text_tables.2026.url tax.withholding.text_table_format
-  tax.withholding.periods tax.withholding.table_number_scheme.2026 tax.withholding.calculation_method.2026
-  tax.withholding.income_bands.2026 tax.withholding.rounding tax.withholding.above_table_rule.2026
-  tax.withholding.holiday_pay_month_rule tax.withholding.half_tax_month_rule
-  tax.withholding.percent_card_month_rules`, then approves or rejects the spec
-  (`pnpm task approve T003 spec`). If verified facts change the SPEC (e.g. the `PayPeriod` set), a spec
-  session updates it before the tests phase.
-- **Failing checks:** none (`public:check` and `format:check` pass; the facts tests load the new
-  placeholders).
-- **Files changed:** `src/tax/SPEC.md`, `src/config/SPEC.md`, `data/facts.json`,
-  `docs/tasks/T003-tax-2026-withholding.md`, `docs/STATUS.md`.
-- SPEC-QUESTION: `PayPeriod` literals are [U] until `tax.withholding.periods` is verified.
+- **Phase and state:** spec phase reopened (owner rejects the spec gate so a spec session can apply the
+  verified facts). Facts work is done; the SPEC has not been changed since "T003: hand-off spec".
+- **Done (ad-hoc session, 2026-12-09):** re-verified the 11 withholding facts: 8 [V], 2 [L]
+  (`tax.withholding.half_tax_month_rule`, `tax.withholding.percent_card_month_rules`), and
+  `tax.withholding.income_bands.2026` [V] from the 2026 text file itself. The owner downloaded the file
+  to `.cache/golden/2026/` (git-ignored); its layout, tables, steps and highest lines were counted from
+  it; both SHA-256 values are in `docs/facts-log.md` (entry "2026 text file inspected"). Merged `main`
+  twice (facts-log: both entries kept). Commits: "T003: re-verify the 2026 withholding facts",
+  "T003: record the 2026 text-table layout and income bands from the file", "Merge main into T003: keep
+  both facts-log entries, refresh STATUS", "status: Trekktabell 2027 published; weekly trigger now for
+  rate updates".
+- **Next step:** spec session (`pnpm task next --id T003` after the reject). Read the 11 facts in
+  `data/facts.json` and update `src/tax/SPEC.md`:
+  1. `PayPeriod` set and codes from `tax.withholding.periods` (codes 1-7) and the table-choice rules.
+  2. Ask for separate fact ids with units for the numbers now only in text values: band step and
+     highest basis line per period (`tax.withholding.income_bands.2026`), the NOK 400,000 limit and
+     the NOK 1,000 table step (`tax.withholding.table_number_scheme.2026`). Only the fact-checker may
+     add them; list the ids the spec expects.
+  3. Golden source: the zip URL from `tax.text_tables.2026.url`; the zip's SHA-256 from the facts log
+     goes into `tests/golden/sources.json` in the tests phase. The file is ASCII, CRLF, no header,
+     lines not ordered by table: the parser must not rely on line order.
+  4. Tables 0100 and 0101 have month, 14-day and week lines only: decide how the API and the golden
+     test treat the other periods for them.
+  5. Remaining unknowns (do not guess; state behaviour for each or mark out of scope): field units
+     (not stated; whole NOK only consistent), lookup between lines and below the first line,
+     withholding above the highest line, periods counted per year.
+  6. Holiday-pay, half-tax and percentage-card rules from their facts; the two [L] facts stay [L].
+  Then the owner's spec gate.
+- **Failing checks:** none (`pnpm check` passes).
+- **Files changed:** `data/facts.json`, `docs/facts-log.md`, `docs/STATUS.md`,
+  `docs/tasks/T003-tax-2026-withholding.md` (plus files from `main` via merge).
+- SPEC-QUESTION: `PayPeriod` literals in `src/tax/SPEC.md` are still [U]; `tax.withholding.periods` is
+  now [V], so the spec session can settle them.
 
 ## Decisions and assumptions (with labels)
 
@@ -137,10 +151,12 @@ Config (src/config, T003 change)
   `tax.withholding.above_table_rule.2026`, `tax.withholding.holiday_pay_month_rule`,
   `tax.withholding.half_tax_month_rule`, `tax.withholding.percent_card_month_rules`), all [?].
   The fact-checker records numeric parameters as separate facts with units; the plan lists their ids.
+  Update 2026-12-09: all 11 checked; 9 [V], 2 [L]; each keeps its unknown parts as "unknown".
 - Gate: the tests phase starts only after those facts are verified with `pnpm task facts`, and after
   the owner pins the SHA-256 of the 2026 text file (first download) in `tests/golden/sources.json` (tests
   phase) [decision].
 - The golden test lives in `tests/golden/` and parses the text file there; `src/tax` exports no parser
   and does no I/O [decision].
 - `periodWithholding` takes the line's income as is; how incomes between lines are looked up follows
-  `tax.withholding.income_bands.2026` [?].
+  `tax.withholding.income_bands.2026`; that fact now gives steps and highest lines [V] but the lookup
+  rule between lines is still unknown [?].
