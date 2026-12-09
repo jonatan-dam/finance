@@ -1,0 +1,68 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic proposal tax-year file for the src/facts tests (T002): unknown leaves and pending_changes. Every value is invented.",
+  "year": 2031,
+  "status": "proposal",
+  "label": "V",
+  "checked_on": "2030-01-01",
+  "next_check": "2030-01-15",
+  "trigger": "Synthetic trigger",
+  "sources": [
+    {
+      "title": "Synthetic source",
+      "url": "https://example.com/source",
+      "publisher": "Example Publisher",
+      "published": null
+    }
+  ],
+  "ordinary_income": {
+    "rate": { "value": "20", "unit": "percent", "label": "V" },
+    "rate_finnmark_nord_troms": { "value": "15.5", "unit": "percent", "label": "V" }
+  },
+  "personal_allowance": { "value": 100000, "unit": "NOK", "label": "V" },
+  "standard_deduction_wages": {
+    "rate": { "value": "unknown", "unit": "percent", "label": "?", "note": "Not recorded" },
+    "max": { "value": 90000, "unit": "NOK", "label": "V" }
+  },
+  "national_insurance_wages": {
+    "rate": { "value": "8.0", "unit": "percent", "label": "V" },
+    "floor": { "value": "unknown", "unit": "NOK", "label": "?" },
+    "cap_share_above_floor": { "value": "25", "unit": "percent", "label": "V" }
+  },
+  "bracket_tax": [
+    {
+      "threshold": { "value": 200000, "unit": "NOK", "label": "V" },
+      "rate": { "value": "unknown", "unit": "percent", "label": "?" }
+    },
+    {
+      "threshold": { "value": "unknown", "unit": "NOK", "label": "?" },
+      "rate": { "value": "4.0", "unit": "percent", "label": "V" }
+    },
+    {
+      "threshold": { "value": 700000, "unit": "NOK", "label": "V" },
+      "rate": { "value": "unknown", "unit": "percent", "label": "?" }
+    }
+  ],
+  "finnmark_deduction": { "value": 40000, "unit": "NOK", "label": "V" },
+  "union_fees_max": { "value": "unknown", "unit": "NOK", "label": "?" },
+  "commuting": {
+    "rate_per_km": { "value": "1.50", "unit": "NOK_per_km", "label": "V" },
+    "non_deductible_first": { "value": 10000, "unit": "NOK", "label": "V" },
+    "max": { "value": 100000, "unit": "NOK", "label": "V" }
+  },
+  "ips_max": { "value": 20000, "unit": "NOK", "label": "V" },
+  "pending_changes": {
+    "label": "L",
+    "source": {
+      "title": "Synthetic source",
+      "url": "https://example.com/source",
+      "publisher": "Example Publisher",
+      "published": null
+    },
+    "changes": [
+      { "path": "personal_allowance", "value": 110000, "unit": "NOK" },
+      { "path": "national_insurance_wages.rate", "value": "8.5", "unit": "percent" },
+      { "path": "bracket_tax[2].rate", "change": "+0.5 percentage point" }
+    ]
+  }
+}
