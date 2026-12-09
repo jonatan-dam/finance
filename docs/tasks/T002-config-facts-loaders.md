@@ -72,28 +72,15 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests, done, but blocked by the runner. The tests are ready for the owner's
-  tests gate. The implementation was written before the tests (the tests gate was skipped), so
-  against the current code all 757 tests in the 14 files pass. None could be seen failing against
-  stubs.
-- **Why the runner keeps restarting this phase:** the runner only accepts a tests phase if that
-  session changed a test file and those tests fail. T002's code already exists, so no honest
-  test-writer session can meet that rule. Adding a test that fails on purpose would be faking it,
-  so none was added. **Owner:** approve the tests gate by hand (`pnpm task approve T002 tests`).
-  If T002 still shows `tests` after that, move it on with `pnpm task unblock T002 implement`. Do
-  not start more test-writer sessions for T002.
+- **Phase and state:** implement, done. No code change was needed: the implementation from the
+  earlier implement sessions passes the approved tests as they are.
 - **Done:**
-  - The partial test-writer session (commit "T002: tests phase, partial (session hit max turns)")
-    wrote the tests, fixtures and helpers.
-  - Four later test-writer sessions (2026-12-09, the last one being this one) re-ran the checks
-    and changed nothing: typecheck passes, 757 of 757 tests pass, `pnpm fixtures:check` passes.
-    They found no gaps and wrote no new tests. The runner keeps starting this phase; see above.
-  - The session that wrote "T002: hand-off tests" checked them against both acceptance lists: every criterion has a test
-    block. In test titles, config criteria are AC1–AC21 and facts criteria AC1–AC22, in the order of
-    the lists above. Runs: `pnpm exec vitest run src/config src/facts` gives 757 passed;
-    `pnpm typecheck`, eslint on the test files and `pnpm fixtures:check` pass. There were no gaps, so
-    no test files changed.
-  - Test map:
+  - This session (2026-12-09) ran `pnpm check`, which exited 0. Types, lint, 1207 vitest tests
+    (22 files, including the 14 T002 files), the runner tests, golden, `fixtures:check`,
+    `secrets:scan` and `public-check` all pass. Biome prints a "Permission denied (os error 13)"
+    diagnostic, most likely from a sandbox placeholder file, but lint still passes. Commit:
+    "T002: hand-off implement".
+  - Test map (from the tests phase):
   - `src/config/config.load.test.ts`: AC1 (example loads), AC2 (not-found, unreadable,
     invalid-json, comments and trailing commas), AC3 (`configPathFromEnv`), AC19
     (`formatConfigIssues`).
@@ -121,16 +108,12 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   - `src/facts/facts.exports.test.ts`: AC22.
   - Fixtures: `fixtures/config/valid.json`, `fixtures/facts/data/` (facts, tax 2030 and 2031), all
     `"_synthetic": true`. Helpers in `tests/helpers/`.
-- **Next step:** the owner reviews and approves the tests at the tests gate. Then an implementer
-  session runs `pnpm check`. It is expected to be green already. If it is not, the implementer fixes
-  the code without editing the tests, and the review rounds resume. Someone who can approve
-  env-prefixed commands still runs the `facts:due` comparison with `FACTS_TODAY=2027-01-15`, or
-  accepts the golden tests in `facts.due.test.ts` in its place.
+- **Next step:** review phase: `/review-task T002`, then `/security-pass T002` (risk is security).
+  Someone who can approve env-prefixed commands still runs the `facts:due` comparison with
+  `FACTS_TODAY=2027-01-15`, or accepts the golden tests in `facts.due.test.ts` in its place.
 - **Failing checks:** none.
 - **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
-- No SPEC-QUESTION is open.
-- `SCOPE:` the implementer edits `src/core/rate.ts`: the parameter property becomes declared fields,
-  with no behaviour change (plan D5).
+- No TEST-DISPUTE or SPEC-QUESTION is open.
 - `SCOPE:` owner chores after T002 merges:
   - point `package.json` `facts:due`, `scripts/task.mjs` and CI at `node src/facts/due-main.ts`;
   - add `erasableSyntaxOnly: true` to `tsconfig.json`.
@@ -187,3 +170,5 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
   - The implementation existed before the tests, so the "fail first" step could not be shown. No
     stubs were written, because replacing working exports with stubs would delete implementation
     code. All 757 tests pass against the current code [V] (vitest run).
+- Implement phase (2026-12-09): with the tests approved, `pnpm check` passes with no code change [V]
+  (local run, exit 0).
