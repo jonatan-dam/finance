@@ -253,6 +253,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/turns.mjs"],
+            "timeout": 5
+          }
+        ]
       }
     ],
     "Stop": [

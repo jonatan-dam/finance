@@ -16,7 +16,17 @@ and the plan. Read any other repository file you need. If the diff arrived as a 
 The FIRST line of your reply is exactly `VERDICT: PASS` or `VERDICT: BLOCK`, with nothing before it.
 BLOCK if and only if there is at least one blocking finding. Then one finding per line:
 
-`[blocking|should|nit] path:line: problem. Attack or failure it enables. Suggested fix.`
+`[blocking:<fixer>|should|nit] path:line: problem. Attack or failure it enables. Suggested fix.`
+`<fixer>` names who can fix a blocking finding. The runner sends the task back to the
+implementer only when every blocking finding is `implement`; anything else stops for the owner.
+- `implement`: the fix is in `src/` (not tests, SPEC.md or CLAUDE.md) or in `config/example.json`.
+- `tests`: tests, fixtures or golden files must be added or changed (a new tests gate).
+- `spec`: the SPEC or the acceptance criteria must change (a new spec gate).
+- `owner`: anything else, for example the runner, hooks, settings, CI, review files, git history,
+  or a decision only the owner can make.
+If a finding needs more than one, tag the one that must happen first.
+Cite paths relative to the repository root, never absolute paths.
+
 
 End with at most 3 lines of summary. If there are no findings, write `No findings.`
 Your reply may be published in docs/reviews/. Never quote a secret, token or personal detail back;

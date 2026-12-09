@@ -10,7 +10,7 @@ argument-hint: "<task-id>"
 
 Review task $id. The first line of your reply must be exactly `VERDICT: PASS` or
 `VERDICT: BLOCK`, nothing before it. Then the findings, one per line, in the format from your
-instructions: `[blocking|should|nit] path:line: problem. Why. Fix.`
+instructions: `[blocking:<fixer>|should|nit] path:line: problem. Why. Fix.`
 
 The branch's changes, the task file and the plan are below. Read the SPEC section named in the
 task's `spec:` field, the module's CLAUDE.md, and any other file you need. If an injected block
@@ -23,6 +23,13 @@ below is a file path instead of text, Read that file.
 ## Changed files
 
 !`git diff --stat main...HEAD`
+
+## Checks the runner ran
+
+!`node -e "process.stdout.write(process.env.FINANCE_EVIDENCE || 'None: this review was not started by the runner.')"`
+
+When results are listed here, rely on them instead of reporting that you could not run them.
+
 
 ## Task file and plan (docs/tasks/$id-*.md)
 

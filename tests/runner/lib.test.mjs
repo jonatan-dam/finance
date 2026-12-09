@@ -24,8 +24,14 @@ describe("phase planning (Appendix F)", () => {
       ["bug", "security"],
     ])
       assert.equal(s(type, risk), full);
-    assert.equal(s("feature", "normal"), "spec [spec] plan [plan] implement review [merge]");
-    assert.equal(s("bug", "normal"), "spec [spec] plan [plan] implement review [merge]");
+    assert.equal(
+      s("feature", "normal"),
+      "spec [spec] tests [tests] plan [plan] implement review [merge]",
+    );
+    assert.equal(
+      s("bug", "normal"),
+      "spec [spec] tests [tests] plan [plan] implement review [merge]",
+    );
     assert.equal(s("chore", "normal"), "plan [plan] implement review [merge]");
     assert.equal(s("chore", "money"), "plan [plan] implement review [merge]");
     assert.equal(s("spec-only", "security"), "spec [spec] [merge]");
@@ -335,5 +341,52 @@ describe("plan usage", () => {
     assert.equal(new Date(clock.until).getHours(), 15);
     assert.deepEqual(task.limitReset("You've hit your session limit", T0, 0), { until: null });
     assert.equal(task.limitReset("TypeError: something else", T0, 0), null);
+  });
+});
+
+describe("helpers from the first two tasks", () => {
+  test("missingGates: gates before the phase without approval; null for an unknown phase", () => {
+    const steps = task.planSteps(runner, mk("feature", "normal"));
+    const ok = { approved_at: "x", commit: "c" };
+    assert.deepEqual(task.missingGates(steps, "spec", {}), []);
+    assert.deepEqual(task.missingGates(steps, "implement", { spec: ok, plan: ok }), ["tests"]);
+    assert.deepEqual(task.missingGates(steps, "[merge]", { spec: ok, tests: ok, plan: ok }), []);
+    assert.equal(task.missingGates(steps, "security", {}), null);
+  });
+
+  test("blockingFixers: one per blocking line; untagged is implement, unknown is owner", () => {
+    const text = [
+      "VERDICT: BLOCK",
+      "[blocking] a.ts:1: x.",
+      "[blocking:tests] b.ts:2: y.",
+      "[blocking:spec] S.md:3: z.",
+      "[blocking:owner] r.md:1: w.",
+      "[blocking:later] c.ts:1: v.",
+      "[should] d.ts:1: u.",
+      "  [blocking:implement] not at the start of a line",
+    ].join("\n");
+    assert.deepEqual(task.blockingFixers(text), ["implement", "tests", "spec", "owner", "owner"]);
+    assert.deepEqual(task.blockingFixers("VERDICT: PASS\nNo findings."), []);
+  });
+
+  test("relativizePaths and HOME_PATH", () => {
+    const root = "/srv/synthetic/repo";
+    assert.equal(task.relativizePaths(`${root}/src/x.ts:1 and ${root}`, root), "src/x.ts:1 and .");
+    assert.ok(task.HOME_PATH.test("see /home/someone/x.ts:1"));
+    assert.ok(task.HOME_PATH.test("`/Users/someone/x`"));
+    assert.ok(task.HOME_PATH.test("C:\\Users\\someone\\x"));
+    assert.ok(!task.HOME_PATH.test("src/root/x.ts:1 and docs/home/y.md"));
+  });
+
+  test("isImplementation: source files only, not tests, stubs or docs", () => {
+    assert.ok(task.isImplementation("src/config/load.ts"));
+    for (const f of [
+      "src/config/x.test.ts",
+      "src/config/index.ts",
+      "src/config/types.ts",
+      "src/config/SPEC.md",
+      "docs/a.ts",
+    ])
+      assert.ok(!task.isImplementation(f), f);
   });
 });

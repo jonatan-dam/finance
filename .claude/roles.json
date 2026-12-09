@@ -7,7 +7,7 @@
     "write_if_allow_deps: extra globs, only when the task file says allow_deps: true.",
     "Protected paths (.claude/settings*.json, .claude/hooks/, .claude/agents/, .claude/roles*, .claude/skills/, .claude/state/, scripts/, .githooks/, .github/, .gitleaks.toml, tools/) are denied for every role regardless of these globs.",
     "subagents: write-limited subagents, matched by the hook input's agent_type.",
-    "runner: every number and list the task runner uses (the guard ignores this key). usage: plan-usage limits in percent and the margin in seconds added to a reset time. phases: steps per '<type>:<risk>' (or '<type>:*'); '[gate]' is a gate. sessions: which role and skill run each phase; role null = no --agent (review, security). review_max_turns, facts_max_turns, smoke_max_turns, status_max_turns: --max-turns for sessions without a role maxTurns. frozen_test_globs: files the implement phase may not change after the tests (or plan) gate."
+    "runner: every number and list the task runner uses (the guard ignores this key). usage: plan-usage limits in percent and the margin in seconds added to a reset time. phases: steps per '<type>:<risk>' (or '<type>:*'); '[gate]' is a gate. sessions: which role and skill run each phase; role null = no --agent (review, security). review_max_turns, facts_max_turns, smoke_max_turns, status_max_turns: --max-turns for sessions without a role maxTurns. frozen_test_globs: files the implement phase may not change after the tests (or plan) gate. turn_warn_margin: turns before --max-turns at which the turn hook asks for a hand-off. verdict_ignore_globs: files (<id> = task id) that may change after a review PASS without voiding it. owner_only_globs: files a task branch may never change."
   ],
   "common_write": ["docs/STATUS.md"],
   "own_task_file": "docs/tasks/<FINANCE_TASK>-*.md",
@@ -90,6 +90,21 @@
     "facts_write": ["data/**", "docs/facts-log.md"],
     "ultrareview_modules": ["tax", "store"],
     "frozen_test_globs": ["src/**/*.test.ts", "tests/**", "fixtures/**"],
+    "turn_warn_margin": 10,
+    "verdict_ignore_globs": ["docs/STATUS.md", "docs/tasks/<id>-*.md", "docs/reviews/<id>.md"],
+    "owner_only_globs": [
+      ".claude/**",
+      "!.claude/skill-drafts/**",
+      "scripts/**",
+      ".githooks/**",
+      ".github/**",
+      "tools/**",
+      ".gitleaks.toml",
+      "tests/runner/**",
+      "tests/hooks/**",
+      "tests/public-check/**"
+    ],
+
     "phases": {
       "feature:money": [
         "spec",
@@ -139,8 +154,28 @@
         "security",
         "[merge]"
       ],
-      "feature:normal": ["spec", "[spec]", "plan", "[plan]", "implement", "review", "[merge]"],
-      "bug:normal": ["spec", "[spec]", "plan", "[plan]", "implement", "review", "[merge]"],
+      "feature:normal": [
+        "spec",
+        "[spec]",
+        "tests",
+        "[tests]",
+        "plan",
+        "[plan]",
+        "implement",
+        "review",
+        "[merge]"
+      ],
+      "bug:normal": [
+        "spec",
+        "[spec]",
+        "tests",
+        "[tests]",
+        "plan",
+        "[plan]",
+        "implement",
+        "review",
+        "[merge]"
+      ],
       "chore:*": ["plan", "[plan]", "implement", "review", "[merge]"],
       "spec-only:*": ["spec", "[spec]", "[merge]"]
     },

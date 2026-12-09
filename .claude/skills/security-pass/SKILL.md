@@ -10,7 +10,7 @@ argument-hint: "<task-id>"
 
 Do a security review of task $id. The first line of your reply must be exactly `VERDICT: PASS`
 or `VERDICT: BLOCK`, nothing before it. Then the findings, one per line, in the format from your
-instructions: `[blocking|should|nit] path:line: problem. Attack or failure. Fix.`
+instructions: `[blocking:<fixer>|should|nit] path:line: problem. Attack or failure. Fix.`
 
 The branch's changes, the task file and the plan are below. Read any other file you need, for
 example the code around a changed line, config schemas or `.github/workflows/`. If an injected
@@ -23,6 +23,13 @@ block below is a file path instead of text, Read that file.
 ## Changed files
 
 !`git diff --stat main...HEAD`
+
+## Checks the runner ran
+
+!`node -e "process.stdout.write(process.env.FINANCE_EVIDENCE || 'None: this review was not started by the runner.')"`
+
+When results are listed here, rely on them instead of reporting that you could not run them.
+
 
 ## Task file and plan (docs/tasks/$id-*.md)
 

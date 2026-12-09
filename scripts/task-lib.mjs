@@ -78,6 +78,47 @@ export function disputeGate(steps) {
   return null;
 }
 
+/** Gates before `phase` in steps that have no approval; null if `phase` is not a step. */
+export function missingGates(steps, phase, gates = {}) {
+  const i = steps.indexOf(phase);
+  if (i < 0) return null;
+  return steps
+    .slice(0, i)
+    .map(gateName)
+    .filter((g) => g && !gates[g]);
+}
+
+/** A source file that is implementation: not a test, an interface stub (index.ts, types.ts) or a doc. */
+export const isImplementation = (f) =>
+  /^src\/.+\.[cm]?[jt]s$/.test(f) &&
+  !/\.test\.[cm]?[jt]s$/.test(f) &&
+  !/\/(index|types)\.ts$/.test(f);
+
+const FIXERS = ["implement", "tests", "spec", "owner"];
+/**
+ * Who can fix each blocking finding, from "[blocking:<fixer>]" at the start of a line. Untagged
+ * means implement (the old format); an unknown tag means owner (fail closed).
+ */
+export function blockingFixers(review) {
+  return [...String(review ?? "").matchAll(/^\[blocking(?::([\w-]+))?\]/gm)].map((m) =>
+    m[1] === undefined ? "implement" : FIXERS.includes(m[1]) ? m[1] : "owner",
+  );
+}
+
+/** text with the repository root taken out of absolute paths: "<root>/src/x.ts" -> "src/x.ts". */
+export function relativizePaths(text, root) {
+  const r = String(root).replace(/\/+$/, "");
+  return String(text ?? "")
+    .split(`${r}/`)
+    .join("")
+    .split(r)
+    .join(".");
+}
+
+/** An absolute path into a home directory (Linux, macOS, Windows): a detail of the owner's machine. */
+export const HOME_PATH =
+  /(?:^|[\s`'"(:=])(?:\/home\/|\/Users\/|\/root\/|[A-Za-z]:[\\/]Users[\\/])/m;
+
 /** Numbered items under "## Steps" in a plan file. */
 export function planStepCount(text) {
   return section(text, "Steps")
