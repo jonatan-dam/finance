@@ -26,7 +26,15 @@ Then bring `docs/STATUS.md` up to date.
 
 ## Progress / hand-off (written by /end-session)
 
-Not started.
+- **Phase and state:** plan done; waiting at the plan gate.
+- **Done:** `docs/tasks/T008-plan.md` (4 steps), committed as "T008: hand-off plan".
+- **Next step:** after the plan gate passes, a mechanic session runs the plan from step 1 (add the flag
+  to `tsconfig.json`).
+- **Failing checks:** none run (this session made only plan and doc changes).
+- **Files changed:** `docs/tasks/T008-plan.md`, `docs/tasks/T008-erasable-syntax-status.md`,
+  `docs/STATUS.md`.
+- SCOPE: `docs/STATUS.md` is not in this chore's `paths:`, but the goal and an acceptance criterion
+  require it. The plan assumes the mechanic role may write it; the gate should confirm.
 
 ## Decisions and assumptions (with labels)
 
@@ -37,3 +45,6 @@ Not started.
 - `src/facts/SPEC.md` (facts:due) and the comment at the top of `src/facts/due.ts` still name the
   removed script as the output format to match. Reword at the next spec gate for `src/facts` [L].
 - The tests for the server URL and key in the config loader (T002 follow-up) are a separate task.
+- Installed TypeScript is 6.0.3 [V]. `erasableSyntaxOnly` exists from 5.8 on [L].
+- `pnpm facts:due` returns 0 when facts are due; only load issues (1) or a bad `FACTS_TODAY` (2)
+  fail it, per `src/facts/due.ts` [V].

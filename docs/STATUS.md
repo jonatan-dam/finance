@@ -12,8 +12,8 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T008 chore (task file added, not started): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
-Start with `pnpm task next --id T008`. Merged: T001 (#8), T002 (#11), the runner hardening (#12:
+T008 chore (plan ready, waiting at the plan gate): `erasableSyntaxOnly` in tsconfig, STATUS refresh.
+Plan: `docs/tasks/T008-plan.md`. Merged: T001 (#8), T002 (#11), the runner hardening (#12:
 current PASS before merge, findings routed by fixer, no skipped gates, tests phase for normal-risk
 features, turn-budget hook), and `facts:due` from `src/facts/due-main.ts` in package.json, the
 runner and CI, with the old script removed.
