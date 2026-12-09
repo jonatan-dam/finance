@@ -78,8 +78,10 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 - **Done:**
   - The partial test-writer session (commit "T002: tests phase, partial (session hit max turns)")
     wrote the tests, fixtures and helpers.
-  - A later test-writer session (2026-12-09) re-ran the checks with no changes: typecheck passes,
-    757 of 757 tests pass, `pnpm fixtures:check` passes. It found no gaps and wrote no new tests.
+  - Two later test-writer sessions (2026-12-09) re-ran the checks and changed nothing: typecheck
+    passes, 757 of 757 tests pass, `pnpm fixtures:check` passes. They found no gaps and wrote no
+    new tests. The runner keeps starting the tests phase again. It should move T002 to the tests
+    gate and stop starting new test-writer sessions.
   - The session that wrote "T002: hand-off tests" checked them against both acceptance lists: every criterion has a test
     block. In test titles, config criteria are AC1–AC21 and facts criteria AC1–AC22, in the order of
     the lists above. Runs: `pnpm exec vitest run src/config src/facts` gives 757 passed;
