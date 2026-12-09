@@ -137,6 +137,10 @@ export type TaxConfig = {
   readonly finnmark_zone: boolean;
   readonly holiday_pay_rate: Rate;
   readonly expected_interest_ore: Money | null;
+  /** Month the payer pays holiday pay, 1–12; 6 when absent (T003). */
+  readonly holiday_pay_month: number;
+  /** Month the payer takes half withholding (T003). */
+  readonly half_tax_month: 11 | 12;
 };
 
 export type SyncConfig = { readonly times: readonly string[]; readonly timezone: string };
@@ -173,6 +177,8 @@ export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: Secr
   `rate.fact_prefix` matches the fact-id pattern of `src/facts` (its existence is not checked here).
 - `tax.withholding` `"table"` requires `table_number` (non-empty) and forbids `withholding_percent`;
   `"percent"` requires `withholding_percent` and forbids `table_number`.
+- `tax.holiday_pay_month` is optional, an integer 1–12, default 6. `tax.half_tax_month` is required
+  and is `11` or `12` (T003).
 - `sync.times` non-empty, unique, strictly ascending; `sync.timezone` is an IANA zone name the runtime
   accepts.
 - `alerts.to` is a syntactically valid e-mail address when `channel` is `"email"`.
@@ -262,6 +268,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
 | `tax.expected_interest_ore` | Money or null | required | Expected deductible interest for the year, null if unknown | `null` |
+| `tax.holiday_pay_month` | integer 1–12 | `6` | Month the payer pays holiday pay (T003) | `6` |
+| `tax.half_tax_month` | `11` \| `12` | required | Month the payer takes half withholding (T003) | `12` |
 | `sync.times` | `HH:MM[]` | required | Local times to fetch | `["06:00", "16:00"]` |
 | `sync.timezone` | IANA zone | required | Zone for `sync.times` | `"Europe/Oslo"` |
 | `alerts.consent_warn_days` | int[] | required | Days before consent expiry to warn | `[14, 3]` |

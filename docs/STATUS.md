@@ -21,17 +21,18 @@ runner and CI, with the old script removed.
 ## Next 3 tasks
 
 1. T008 chore (above).
-2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
+2. T003 tax: 2026 withholding with golden tests. Spec drafted (2026-12-09), awaiting spec gate; the
+   tests phase waits on 11 `tax.withholding.*` / `tax.text_tables.2026.url` facts [?].
 3. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
-- Dependabot alert #1 (`minimatch`): update to 11.0.10 merged (PR #4); owner: confirm the alert
-  closed. Details in `docs/tooling.md`.
-- CI on `main` is green (2026-12-07). Owner: close Dependabot PR #1 if it is still open.
+- `pnpm task facts` for `actual.api.amount_integer_minor_unit` and the T003 withholding facts (the
+  list is in the T003 task file's hand-off); then the T003 spec gate.
+- Dependabot: confirm alert #1 (`minimatch`) closed after PR #4 and close PR #1 if still open.
+  Details in `docs/tooling.md`. CI on `main` is green (2026-12-07).
 
 ## Assumptions to watch
 
