@@ -933,6 +933,25 @@
       "notes": "Placeholder (T003). Question: with percentage withholding, is the percentage applied to all pay every month, including holiday pay, with no holiday-pay month and no half-tax month? Any rounding rule."
     },
     {
+      "id": "tax.withholding.amount_above_pay_rule",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Lovdata: skattebetalingsloven and skattebetalingsforskriften, chapter 5",
+        "url": "https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/KAPITTEL_2-2",
+        "publisher": "Finansdepartementet (Lovdata)",
+        "published": null
+      },
+      "checked_on": "2026-12-09",
+      "next_check": "2026-12-09",
+      "trigger": null,
+      "notes": "Placeholder (T003). Question: may table withholding for a pay period exceed the pay of that period? If a table line's amount is above the pay (possible when an income between lines is looked up at the next line up, or below a table's first line in addition tables), what does the payer withhold? Any rule that withholding must leave part of the pay."
+    },
+    {
       "id": "gjeldsregisteret.scope",
       "value": "Unsecured debt only (consumer loans and credit cards, including unused limits); not mortgages or student loans; web view only for private people",
       "unit": "text",

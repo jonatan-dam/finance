@@ -18,9 +18,10 @@ Implement table withholding for income year 2026 in `src/tax` from published rul
 committed. Tests skip with a clear message when the file is missing locally; CI always fetches, so it
 never skips.
 
-## Acceptance criteria (copied from the approved SPEC section)
+## Acceptance criteria (copied from the SPEC section)
 
-From `src/tax/SPEC.md` § Acceptance criteria › Withholding (T003), draft awaiting the spec gate.
+From `src/tax/SPEC.md` § Acceptance criteria › Withholding (T003), draft awaiting the spec gate
+(rewritten 2026-12-09 for table lookup, ADR 0008).
 
 Exports and boundaries
 - [ ] `src/tax/index.ts` exports exactly the Withholding names in the SPEC (types and functions), and
@@ -28,59 +29,89 @@ Exports and boundaries
 - [ ] `src/tax` imports only `src/core/index.ts`, `src/config/index.ts` and `src/facts/index.ts`, does
       no I/O, and has no rate, limit or tax literal (boundaries test).
 
+Parsing (synthetic text fixtures)
+- [ ] A synthetic table text parses with `ok: true`; with LF and with CRLF line endings, and with or
+      without a final newline, the results give identical lookups.
+- [ ] Shuffling the lines of a synthetic text gives identical lookups for every line.
+- [ ] A line that is not exactly 18 digits (17 digits, 19 digits, a letter, an empty line in the middle)
+      gives `{ kind: "bad-line", line }` with the 1-based line number.
+- [ ] Period code `0`, `8` or `9` gives `unknown-period-code`; table type other than `0` gives
+      `unknown-table-type`; both name the line and the code.
+- [ ] The same table, period and basis twice gives `duplicate-line` naming the second line.
+- [ ] An amount that falls as the basis rises within one table and period gives `not-monotone`
+      naming the table and period.
+- [ ] An empty text (or only a newline) gives `{ kind: "empty" }`.
+- [ ] With `options.tables: ["1234"]`, a lookup in table 1234 works and a lookup in another table of
+      the same text gives `unknown-table`; a bad line in a filtered-out table still fails the parse.
+
 Rules
-- [ ] `withholdingRules(loadData("data"), 2026)` returns `ok: true` once the withholding facts are
-      verified.
+- [ ] `withholdingRules(loadData("data"), 2026, tables)` returns `ok: true` with tables parsed for
+      2026, and with `tables` null.
 - [ ] A year with no tax file returns `{ kind: "missing-year", year }`.
 - [ ] A year whose tax file has `status: "proposal"` returns `{ kind: "proposal-year", year }`.
-- [ ] A needed fact or tax-year value that is unknown (`?`) returns `{ kind: "unknown-value", source }`
-      naming that fact id or `data/tax/<year>.json#<path>`; tested with synthetic `FactsData`.
+- [ ] Tables parsed for another year return `{ kind: "table-year-mismatch", year, tablesYear }`.
+- [ ] Each of the eight facts listed under Rules resolution, made unknown (`?`) in synthetic
+      `FactsData`, returns `{ kind: "unknown-value", source }` naming that fact id (with the year
+      substituted); with two unknown, the first in sorted order is named.
 
 Card
 - [ ] `cardFromConfig` maps a `"table"` config to `{ method: "table", tableNumber, holidayPayMonth,
-      halfTaxMonth }` and a `"percent"` config to `{ method: "percent", percent, ... }`.
+      halfTaxMonth, holidayPayRule }` and a `"percent"` config to `{ method: "percent", percent, ... }`.
 - [ ] `holidayPayMonth` is 6 when `tax.holiday_pay_month` is absent from the config.
 
 Period withholding (golden, from Skatteetaten's text-format tables)
-- [ ] `tests/golden/sources.json` pins the 2026 text-format tables (name, url, sha256);
-      `pnpm golden:fetch` downloads and verifies them into `.cache/golden/`.
-- [ ] For every wage-table line of the 2026 file, across all period types,
-      `periodWithholding(rules, tableCard, period, kroner(income))` returns `ok: true` with `amount`
-      equal to the line's withholding (whole NOK × 100 øre). Tolerance zero.
-- [ ] The golden test fails if it compares zero lines, if any `PayPeriod` has no line in the file, or
-      if the file holds a period or table-type code the parser does not know.
+- [ ] `tests/golden/sources.json` pins the 2026 zip (name, url from fact `tax.text_tables.2026.url`,
+      sha256 of the zip); `pnpm golden:fetch` downloads and verifies it into `.cache/golden/`. The
+      golden test extracts its single entry with `node:zlib` (no new dependency) and checks the text
+      file's SHA-256 against a second pinned value; a mismatch fails the test.
+- [ ] The whole file parses with `ok: true`, no filter.
+- [ ] For every line of the 2026 file, `periodWithholding(rules, tableCard, period, basis)` returns
+      `ok: true` with `amount` equal to the line's amount (both × 100 øre), `lineBasis` equal to the
+      line's basis, and `capped` false. Tolerance zero.
+- [ ] For every line except the first of its series, gross = previous line's basis + 1 øre gives
+      `ok: true` with amount = min(line amount, gross rounded down to whole krone) and `lineBasis`
+      equal to this line's basis.
+- [ ] For every series, gross = highest basis + 1 øre gives `above-table` with that `highestBasis`.
+- [ ] For tables 0100 and 0101, each of `"4-days"`, `"3-days"`, `"2-days"`, `"1-day"` gives
+      `no-period-in-table`.
+- [ ] The golden test fails if it compares zero lines or if any `PayPeriod` has no line in the file.
+      It prints the number of lines, series and tables compared.
 - [ ] On mismatch the failure message gives the number of lines compared, the number of mismatches,
-      and the first 20 mismatches (table, period, income, expected, actual).
-- [ ] Pension-table lines are skipped and counted; the count is printed.
+      and the first 20 mismatches (table, period, gross, expected, actual).
 - [ ] When the file is missing and `CI` is not set, the golden test is skipped with a message that
       names the expected path and says to run `pnpm golden:fetch`. When `CI` is set, a missing file
       fails the test.
 - [ ] No part of the fetched file is committed; `.cache/` stays ignored (existing `public:check`).
 
-Period withholding (unit)
-- [ ] `gross` 0 gives `amount` 0 for every period and a valid table.
+Period withholding (unit, synthetic tables)
+- [ ] `gross` 0 gives `amount` 0 for every period of a valid synthetic table, including a series whose
+      first line has an amount above 0.
 - [ ] A negative `gross` returns `{ kind: "negative-amount", field: "gross" }`.
-- [ ] A table number outside the 2026 scheme returns `{ kind: "unknown-table", tableNumber }`; a
-      pension table number returns `{ kind: "pension-table", tableNumber }`.
-- [ ] Income above a table's highest line follows `tax.withholding.above_table_rule.2026` and sets
-      `basis.aboveTable` to true; below or at the top line it is false. Expected values in these tests
-      are derived by hand from the verified fact and labelled with that fact's label.
-- [ ] A percentage card returns `multiply(gross, percent, <rounding from fact>)` for every period.
-- [ ] `basis.sources` is non-empty, sorted and unique, and every entry names a fact id present in the
-      data or an existing `data/tax/<year>.json#<path>`.
+- [ ] A gross between two lines uses the higher line; a gross below the first line uses the first line.
+- [ ] A line amount above gross gives amount = gross rounded down to whole krone and `capped: true`.
+- [ ] A table card with rules built from `tables` null returns `{ kind: "no-tables" }`.
+- [ ] A table number not in the tables returns `unknown-table`; a period without lines in the table
+      returns `no-period-in-table`; gross above the highest basis returns `above-table`.
+- [ ] A percentage card returns (gross rounded down to whole krone) × percent, rounded down to whole
+      krone, for every period, with `lineBasis` null; it works with rules built from `tables` null.
+- [ ] `basis.sources` equals the set listed under Sources for each case, sorted and unique, and every
+      entry names a fact id present in the data or an existing `data/tax/<year>.json#<path>`.
 
 Month and year withholding
-- [ ] In a month that is neither the holiday-pay month nor the half-tax month,
-      `monthWithholding` equals `periodWithholding(..., "month", wages)` and `monthRule` is `"ordinary"`.
-- [ ] In the half-tax month the amount follows `tax.withholding.half_tax_month_rule` and `monthRule` is
-      `"half-tax-month"`.
-- [ ] In the holiday-pay month the amount follows `tax.withholding.holiday_pay_month_rule` and
-      `monthRule` is `"holiday-pay-month"`.
-- [ ] A percentage card follows `tax.withholding.percent_card_month_rules` in those two months.
+- [ ] In a month that is neither the holiday-pay month nor the half-tax month, `monthWithholding`
+      equals `periodWithholding(..., "month", wages)` except for `monthRule: "ordinary"`.
+- [ ] Half-tax month, table card: amount = the month amount on `wages` ÷ 2 rounded down to whole krone
+      (an odd number of kroner loses 50 øre); `monthRule: "half-tax-month"`.
+- [ ] Half-tax month, percentage card: amount = (wages ÷ 2 rounded down to whole krone) × percent,
+      rounded down to whole krone.
+- [ ] Holiday-pay month with `"holiday-pay-exempt"`: amount equals the month amount on `wages`, for any
+      `holidayPay`; with `"month-pay-exempt"`: amount equals the month amount on `holidayPay`, for any
+      `wages`; both for table and percentage cards; `monthRule: "holiday-pay-month"`.
 - [ ] `holidayPay` above 0 in any other month returns `{ kind: "holiday-pay-outside-month", month }`;
-      negative `wages` or `holidayPay` return `negative-amount` with that field.
+      negative `wages` or `holidayPay` return `negative-amount` with that field (wages first).
 - [ ] `yearWithholding` returns 12 entries, months 1 to 12 in order; entry m equals `monthWithholding`
-      for month m (holiday pay only in the holiday-pay month), and `total` is their sum.
+      for month m (holiday pay only in the holiday-pay month), and `total` is their sum. An error in
+      any month is returned as the result (lowest month first).
 - [ ] A month outside 1–12 at runtime throws `RangeError`.
 
 Config (src/config, T003 change)
@@ -88,43 +119,31 @@ Config (src/config, T003 change)
       rejected with `invalid-schema` at `tax.holiday_pay_month`.
 - [ ] `tax.half_tax_month` is required and accepts 11 or 12; any other value or absence is rejected
       with `invalid-schema` at `tax.half_tax_month`.
-- [ ] `config/example.json` carries both fields with synthetic values and still loads with `ok: true`.
+- [ ] An explicit `tax.holiday_pay_month` equal to `tax.half_tax_month` is rejected with
+      `invalid-schema` at `tax.holiday_pay_month` (the default 6 never clashes).
+- [ ] `tax.holiday_pay_rule` is required and accepts `"holiday-pay-exempt"` or `"month-pay-exempt"`;
+      any other value or absence is rejected with `invalid-schema` at `tax.holiday_pay_rule`.
+- [ ] `config/example.json` carries all three fields with synthetic values and still loads with
+      `ok: true`.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec phase reopened (owner rejects the spec gate so a spec session can apply the
-  verified facts). Facts work is done; the SPEC has not been changed since "T003: hand-off spec".
-- **Done (ad-hoc session, 2026-12-09):** re-verified the 11 withholding facts: 8 [V], 2 [L]
-  (`tax.withholding.half_tax_month_rule`, `tax.withholding.percent_card_month_rules`), and
-  `tax.withholding.income_bands.2026` [V] from the 2026 text file itself. The owner downloaded the file
-  to `.cache/golden/2026/` (git-ignored); its layout, tables, steps and highest lines were counted from
-  it; both SHA-256 values are in `docs/facts-log.md` (entry "2026 text file inspected"). Merged `main`
-  twice (facts-log: both entries kept). Commits: "T003: re-verify the 2026 withholding facts",
-  "T003: record the 2026 text-table layout and income bands from the file", "Merge main into T003: keep
-  both facts-log entries, refresh STATUS", "status: Trekktabell 2027 published; weekly trigger now for
-  rate updates".
-- **Next step:** spec session (`pnpm task next --id T003` after the reject). Read the 11 facts in
-  `data/facts.json` and update `src/tax/SPEC.md`:
-  1. `PayPeriod` set and codes from `tax.withholding.periods` (codes 1-7) and the table-choice rules.
-  2. Ask for separate fact ids with units for the numbers now only in text values: band step and
-     highest basis line per period (`tax.withholding.income_bands.2026`), the NOK 400,000 limit and
-     the NOK 1,000 table step (`tax.withholding.table_number_scheme.2026`). Only the fact-checker may
-     add them; list the ids the spec expects.
-  3. Golden source: the zip URL from `tax.text_tables.2026.url`; the zip's SHA-256 from the facts log
-     goes into `tests/golden/sources.json` in the tests phase. The file is ASCII, CRLF, no header,
-     lines not ordered by table: the parser must not rely on line order.
-  4. Tables 0100 and 0101 have month, 14-day and week lines only: decide how the API and the golden
-     test treat the other periods for them.
-  5. Remaining unknowns (do not guess; state behaviour for each or mark out of scope): field units
-     (not stated; whole NOK only consistent), lookup between lines and below the first line,
-     withholding above the highest line, periods counted per year.
-  6. Holiday-pay, half-tax and percentage-card rules from their facts; the two [L] facts stay [L].
-  Then the owner's spec gate.
-- **Failing checks:** none (`pnpm check` passes).
-- **Files changed:** `data/facts.json`, `docs/facts-log.md`, `docs/STATUS.md`,
-  `docs/tasks/T003-tax-2026-withholding.md` (plus files from `main` via merge).
-- SPEC-QUESTION: `PayPeriod` literals in `src/tax/SPEC.md` are still [U]; `tax.withholding.periods` is
-  now [V], so the spec session can settle them.
+- **Phase and state:** spec phase done; SPEC rewritten for table lookup, status "draft, awaiting spec
+  gate". Waiting on the owner: spec gate, and `pnpm task facts tax.withholding.amount_above_pay_rule`.
+- **Done (spec session, 2026-12-09):** two interview rounds; `src/tax/SPEC.md` § Withholding
+  rewritten: lookup in the published text tables (pure parser `parseWithholdingTables`), "line at or
+  above" between lines, typed errors `above-table`, `no-period-in-table`, `no-tables`,
+  `table-year-mismatch`, cap at gross, month rules from the facts, config option
+  `tax.holiday_pay_rule`; 47 acceptance criteria copied here; `src/config/SPEC.md` updated; ADR 0008
+  (proposed); placeholder fact `tax.withholding.amount_above_pay_rule` [?]. Commit: "T003: hand-off spec".
+- **Next step:** owner approves (`pnpm task approve T003 spec`) or rejects; then the tests phase pins
+  the zip and text-file SHA-256 (from `docs/facts-log.md`) in `tests/golden/sources.json` and writes
+  the tests from the SPEC criteria.
+- **Failing checks:** none (`pnpm public:check` PASS, `pnpm check:fast` PASS).
+- **Files changed:** `src/tax/SPEC.md`, `src/config/SPEC.md`, `docs/adr/0008-withholding-table-lookup.md`,
+  `data/facts.json`, `docs/tasks/T003-tax-2026-withholding.md`, `docs/STATUS.md`.
+- SCOPE: runtime fetch and load of the tables for the running app is a follow-up task (not yet in
+  `docs/tasks/`); create it after the spec gate.
 
 ## Decisions and assumptions (with labels)
 
@@ -136,12 +155,32 @@ Config (src/config, T003 change)
 - Scope (owner, spec session 2026-12-09): wage tables only; all pay-period types; golden test over
   every wage line, zero tolerance; percentage withholding included; month and year functions with the
   holiday-pay month and half-tax month; result carries the amount plus a basis.
-- Pension tables are out of scope and return a typed error; their golden lines are skipped and
-  counted [decision].
+- Pension tables: superseded 2026-12-09. The 2026 scheme has no pension tables [V] (fact
+  `tax.withholding.table_number_scheme.2026`); a table-type code other than wages fails the parse. The
+  `pension-table` error and the skipped-line count are removed [decision].
 - T003 also changes `src/config`: optional `tax.holiday_pay_month` (default 6 [U], a common choice,
-  not a rule) and required `tax.half_tax_month` (11 or 12, the payer's choice). Required, not
-  defaulted, because a wrong default would silently misstate November or December. Existing
-  instance configs fail to load until they add the field [decision].
+  not a rule), required `tax.half_tax_month` (11 or 12, the payer's choice) and required
+  `tax.holiday_pay_rule` (`"holiday-pay-exempt"` or `"month-pay-exempt"`, the two exemptions in
+  fact `tax.withholding.holiday_pay_month_rule` [V]). Required, not defaulted, because a wrong default
+  would silently misstate a month. An explicit holiday-pay month equal to the half-tax month is
+  rejected. Existing instance configs fail to load until they add the fields [decision].
+- Spec session 2026-12-09 (owner answers, recorded as requirements):
+  - Table amounts by **lookup** in the published text tables, not computed: the 2026 method is not
+    published [V]. ADR 0008 (proposed). `src/tax` exports a pure parser
+    `parseWithholdingTables(text, year)`; this supersedes "src/tax exports no parser" [decision].
+  - Between lines and below the first line: the line **at or above** the gross [U: owner's choice;
+    the rule is not published].
+  - Above the highest line: typed error `above-table` [decision; rule unknown ?].
+  - Amount capped at gross, rounded down to whole krone (`capped: true`) [U: decision]; no 2026 line
+    has an amount above its basis (checked against the cached file). New placeholder fact
+    `tax.withholding.amount_above_pay_rule` [?].
+  - Tables 0100 and 0101 with day periods: typed error `no-period-in-table` [decision].
+  - `"month-pay-exempt"`: `wages` is taken as the exempt ordinary month's pay; the table is applied to
+    `holidayPay` [decision].
+  - Half-tax month: month amount on full wages ÷ 2, rounded down; percentage card: percent of half the
+    wages [L, from `tax.withholding.half_tax_month_rule` and `percent_card_month_rules`].
+  - Runtime fetch and load of the tables for the running app: a follow-up task, not T003 [decision].
+  - `withholdingRules(data, year, tables | null)`: percentage cards need no table file [decision].
 - `withholdingRules` refuses a proposal year (`proposal-year`): no withholding from unadopted rules
   [decision].
 - Rules for table withholding are not yet in `data/`: 11 placeholder facts were added on 2026-12-09
@@ -155,8 +194,7 @@ Config (src/config, T003 change)
 - Gate: the tests phase starts only after those facts are verified with `pnpm task facts`, and after
   the owner pins the SHA-256 of the 2026 text file (first download) in `tests/golden/sources.json` (tests
   phase) [decision].
-- The golden test lives in `tests/golden/` and parses the text file there; `src/tax` exports no parser
-  and does no I/O [decision].
-- `periodWithholding` takes the line's income as is; how incomes between lines are looked up follows
-  `tax.withholding.income_bands.2026`; that fact now gives steps and highest lines [V] but the lookup
-  rule between lines is still unknown [?].
+- The golden test lives in `tests/golden/`, reads the zip from `.cache/golden/`, extracts its single
+  entry with `node:zlib` and passes the text to `parseWithholdingTables`; `src/tax` does no I/O
+  [decision]. Both SHA-256 values (zip and text file) are in `docs/facts-log.md`; the tests phase pins
+  them.
