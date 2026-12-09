@@ -43,7 +43,8 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
   reported for 2026-12-14 [U].
-- Trekktabell 2027 is not yet published [V].
+- Trekktabell 2027 was published on 2026-12-07 [V] (fact `tax.trekktabell.2027_available`); further
+  rate updates after the budget vote are possible.
 - Reuse terms of Skatteetaten's text-format withholding tables are unknown [?]; they are fetched, never
   committed.
 - `@actual-app/api` takes amounts as integers, the value times 100 [V] (fact
@@ -55,7 +56,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 | Date | Trigger | Facts |
 |---|---|---|
 | 2026-12-15 | 2027 rates after the budget vote | `tax.2027.vote_date`, `data/tax/2027.json` |
-| Weekly in December | Trekktabell 2027 published | `tax.trekktabell.2027_available` |
+| Weekly in December (next 2026-12-16) | Trekktabell 2027 rate updates | `tax.trekktabell.2027_available` |
 | Mid-December | 2027 tax card published | `tax.card.2027.delivery` |
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
