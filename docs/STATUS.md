@@ -12,19 +12,19 @@ repository made public with its security settings and the `main` ruleset, read b
 
 ## Current task
 
-T002 config + facts loaders: implement done, `pnpm check` passes. Review rounds 2 and 3 findings (same set) all need
-the owner or a later gate (review-file paths, runner tuning, new tests, SPEC wording). T001 merged (#8).
+T002 config + facts loaders: at the merge gate. Security PASS; review to re-run once (its last
+BLOCK predates the review-file path fix). T001 merged (#8).
 
 ## Next 3 tasks
 
-1. T002: security pass round 2 after the owner fixes the review file; then the merge gate.
+1. T002: re-run review and security, then merge; follow-up task for server URL/key tests.
 2. T003 tax: 2026 withholding with golden tests from Skatteetaten's text-format tables.
 3. T004 ingest: dedup and pending-to-booked (spec).
 
 ## Waiting on the owner
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
-- T002: repo-relative paths in `docs/reviews/T002.md`; runner tuning to `main`; `facts:due` old vs new.
+- T002: `pnpm task unblock T002 review`, then the merge gate. Runner gaps: tests phase vs prior code.
   After merge: point `facts:due` at `src/facts/due-main.ts`; `erasableSyntaxOnly: true` in tsconfig.
 - `pnpm task facts` for the pending fact `actual.api.amount_integer_minor_unit` (now due).
 - Runner change (owner only): role sessions cannot fetch for `/reverify-facts`; let

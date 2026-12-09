@@ -72,28 +72,31 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement, done. `pnpm check` exits 0. Blocked on the owner and on later
-  gates for the review round 2 findings; none is in the implementer's write list.
-- **Done:**
-  - Earlier session: security round 1 fixes (commit "T002: security round 1: no user info in server
-    URL, safe key names in issue paths").
-  - Review round 3 (2026-12-09) repeated the round 2 findings (BLOCK on the absolute paths in the
-    review file; tuning, tests, SPEC wording). This session made no code change.
-  - Approved tests untouched. Test map: `src/config/config.{load,schema,messages,properties,
-    boundaries,exports}.test.ts` and `src/facts/facts.{load,schema,lookup,tax-year,due,properties,
-    boundaries,exports}.test.ts`; fixtures in `fixtures/config/` and `fixtures/facts/data/`.
-- **Next step:** owner: rewrite the absolute local paths in `docs/reviews/T002.md` (lines 20–24 and
-  32–36) as repository-relative paths; move the runner turn-limit tuning to a separate chore on
-  `main`. Then a tests gate for the `server_url` user-info/query/fragment rule and `safeKey`, then
-  `/security-pass T002` and `/review-task T002` again.
-- **Failing checks:** none.
-- **Files changed:** `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
+- **Phase and state:** at the merge gate. Security round 2: PASS. The last recorded review verdict
+  is still BLOCK (round 3), from before the review-file path fix; review has not run since.
+- **Done (ad-hoc owner-support session, 2026-12-09):**
+  - Restored the real `src/config/index.ts` and `src/facts/index.ts` (a cut-off tests session had
+    left "not implemented" stubs), fixed lint in the partial tests (no assertion changed) and
+    committed them: "T002: tests phase, partial (session hit max turns)".
+  - Owner approved the tests gate by hand and moved T002 to implement with `pnpm task unblock`.
+  - Rewrote the branch's own commits so `docs/reviews/T002.md` uses repository-relative paths in
+    every version (the security round 1 blocker). A local backup branch of the old history exists.
+  - Runner turn-limit tuning landed on `main` as its own PR (#10).
+- **Next step:** owner: update local `main`, then `pnpm task unblock T002 review` and
+  `pnpm task next` so review and security run again; answer the merge gate with `y` or `d` only.
+- **Failing checks:** none known.
+- **Files changed:** `src/config/*.test.ts`, `src/facts/*.test.ts`, `tests/helpers/*`,
+  `fixtures/config/`, `fixtures/facts/`, `docs/reviews/T002.md` (history rewrite),
+  `docs/tasks/T002-config-facts-loaders.md`, `docs/STATUS.md`.
 - No TEST-DISPUTE or SPEC-QUESTION is open.
-- `SCOPE:` the review runner should write only repository-relative paths in `docs/reviews/`.
-- `SCOPE:` SPEC edits: state the stricter `server_url` rule; fix the stale "draft" status line in
-  `src/config/SPEC.md` and `src/facts/SPEC.md`.
-- `SCOPE:` owner chores after T002 merges: point `package.json` `facts:due`, `scripts/task.mjs` and
-  CI at `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to `tsconfig.json`.
+- `SCOPE:` keep the local backup branch until T002 merges (the tests-gate commit lives only there);
+  never push it; delete it after the merge.
+- `SCOPE:` follow-up task: tests for the stricter `server_url` rule and `safeKey`; state the rule in
+  `src/config/SPEC.md`; fix the stale "draft" status line in both SPECs.
+- `SCOPE:` runner (owner only): the tests phase cannot pass when code predates the tests, and
+  `approve` does not advance a task that is not waiting at the gate.
+- `SCOPE:` owner chores after T002 merges: point `facts:due` (package.json, task runner, CI) at
+  `node src/facts/due-main.ts`; add `erasableSyntaxOnly: true` to `tsconfig.json`.
 
 ## Decisions and assumptions (with labels)
 
