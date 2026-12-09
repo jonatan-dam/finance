@@ -78,7 +78,9 @@ Instance config (T002), and `src/facts/SPEC.md` › Acceptance criteria › Fact
 - **Done:**
   - The partial test-writer session (commit "T002: tests phase, partial (session hit max turns)")
     wrote the tests, fixtures and helpers.
-  - This session (2026-12-09) checked them against both acceptance lists: every criterion has a test
+  - A later test-writer session (2026-12-09) re-ran the checks with no changes: typecheck passes,
+    757 of 757 tests pass, `pnpm fixtures:check` passes. It found no gaps and wrote no new tests.
+  - The session that wrote "T002: hand-off tests" checked them against both acceptance lists: every criterion has a test
     block. In test titles, config criteria are AC1–AC21 and facts criteria AC1–AC22, in the order of
     the lists above. Runs: `pnpm exec vitest run src/config src/facts` gives 757 passed;
     `pnpm typecheck`, eslint on the test files and `pnpm fixtures:check` pass. There were no gaps, so
