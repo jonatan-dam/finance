@@ -129,7 +129,9 @@ Config (src/config, T003 change)
 ## Progress / hand-off (written by /end-session)
 
 - **Phase and state:** implement, done. All 7 plan steps complete; ready for the review gate.
-- **Done:** this session (implementer, 2026-12-10) ran plan step 7; no code change was needed.
+- **Done:** status session (mechanic, 2026-12-10): checked this hand-off and STATUS.md against the
+  branch; no code change. `pnpm check:fast` exits 0 (types; no changed test files to run).
+  Before it, the implement session (2026-12-10) ran plan step 7; no code change was needed.
   `pnpm test:golden`: 11/11 pass, not skipped, zero mismatches, run time about 1.5 s (wall clock
   1.8 s). Printed: "golden withholding 2026: 1063799 lines, 664 series, 96 tables compared". The
   cached zip and its text entry match both pinned SHA-256 values. `pnpm check` exits 0 (types,

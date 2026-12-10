@@ -56,4 +56,4 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 ## Last updated
 
-2026-12-09
+2026-12-10
