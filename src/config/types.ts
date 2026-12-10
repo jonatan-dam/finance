@@ -137,4 +137,9 @@ export type ActualConfig = {
   readonly budget_ref: SecretRef;
   readonly api_key_ref: SecretRef;
 };
-export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: SecretRef };
+export type StoreConfig = {
+  readonly path_ref: SecretRef;
+  readonly key_ref: SecretRef;
+  /** Absolute path of the private directory for the withholding-table files; absent when the instance has none (T009). */
+  readonly tables_dir?: string;
+};

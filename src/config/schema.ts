@@ -237,7 +237,21 @@ const actual = z.strictObject({
   api_key_ref: secretRef,
 });
 
-const store = z.strictObject({ path_ref: secretRef, key_ref: secretRef });
+/** An absolute POSIX path (starts with `/`) with no `..` segment (SPEC, T009). */
+function isAbsoluteNoDotDot(s: string): boolean {
+  return s.startsWith("/") && !s.split("/").includes("..");
+}
+
+const store = z.strictObject({
+  path_ref: secretRef,
+  key_ref: secretRef,
+  tables_dir: z
+    .string({ error: "tables_dir must be an absolute path" })
+    .refine(isAbsoluteNoDotDot, {
+      error: "tables_dir must be an absolute path with no .. segment",
+    })
+    .exactOptional(),
+});
 
 export const configSchema = z.strictObject({
   _comment: z.string({ error: "_comment must be a string" }).exactOptional(),

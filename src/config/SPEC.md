@@ -1,6 +1,6 @@
 # Config: specification
 
-Status: draft, awaiting spec gate (T002)
+Status: draft, awaiting spec gate (T009: `store.tables_dir`)
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -155,7 +155,12 @@ export type AlertsConfig = {
   readonly tax_card_gap_ore: Money;
 };
 export type ActualConfig = { readonly server_url: string; readonly budget_ref: SecretRef; readonly api_key_ref: SecretRef };
-export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: SecretRef };
+export type StoreConfig = {
+  readonly path_ref: SecretRef;
+  readonly key_ref: SecretRef;
+  /** Absolute path of the private directory for the withholding-table files; absent when the instance has none (T009). */
+  readonly tables_dir?: string;
+};
 ```
 
 #### Validation rules
@@ -187,6 +192,8 @@ export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: Secr
   accepts.
 - `alerts.to` is a syntactically valid e-mail address when `channel` is `"email"`.
 - `actual.server_url` is an absolute `https:` URL; `http:` only for the host name `localhost`.
+- `store.tables_dir` is optional; when present it is a non-empty string that starts with `/` and has
+  no `..` path segment (T009).
 - Cross-references (`invalid-reference`): `banks[].profile` names a key of `profiles`;
   `accounts[].bank` names a bank id; `loans[].detection.from_account` names an account id.
 
@@ -215,6 +222,14 @@ export type StoreConfig = { readonly path_ref: SecretRef; readonly key_ref: Secr
 - [ ] `formatConfigIssues` prints one line per issue as `<file>: <path>: <message>`.
 - [ ] `src/config` reads only the file passed to `loadConfig`, never writes, and imports only `src/core/index.ts` (checked by test or lint rule).
 - [ ] Everything above is exported from `src/config/index.ts`.
+
+### Store tables directory (T009)
+
+- [ ] `store.tables_dir` is optional. When present it must be an absolute path (it starts with `/`)
+      with no `..` segment; a relative path, `..`, an empty string or a non-string is rejected with
+      `invalid-schema` at `store.tables_dir`.
+- [ ] `config/example.json` carries `store.tables_dir` with a synthetic value and still loads with
+      `ok: true`; a config without it also loads.
 
 ## Invariants
 
@@ -281,6 +296,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `alerts.balance_mismatch_tolerance_ore` | Money | required | Allowed difference before a balance alert | `0` |
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
 | `actual.server_url` | URL | required | Actual Budget server | `https://actual.example` |
+| `store.tables_dir` | absolute path | absent | Private directory for the downloaded withholding tables, outside the repository; absent when the instance has none (T009, `src/store/SPEC.md`) | `"/var/lib/example-app/tables"` |
 
 ## Out of scope
 

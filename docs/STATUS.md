@@ -9,15 +9,14 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T003 tax, implement done: all plan steps committed; golden suite passes over every 2026 line (zero
-mismatches) and `pnpm check` is green. Next: review gate. Merged: T001 (#8), T002 (#11), runner
-hardening (#12), `facts:due` switch (#13), T008 (#14, #15), facts re-verification (#16, #17).
+T009 store, implement done (`pnpm check` passes); next: review and security passes, then the
+merge gate. Merged: T001 (#8), T002 (#11), T003 (#18),
+T008 (#14, #15), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
 ## Next 3 tasks
 
-1. T003 tax: 2026 withholding by lookup in the published text tables (ADR 0008, proposed). SPEC
-   implemented and checked; next: review and security pass, then the merge gate.
-   Follow-up: T009 (store) fetches and loads the tables for the running app; starts after T003.
+1. T009 store: fetch the withholding tables (pinned sizes and SHA-256 from facts) into a private
+   directory and load the verified text; next: review, then merge. Startup wiring is a later task.
 2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
@@ -28,7 +27,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: `pnpm task facts tax.withholding.amount_above_pay_rule`; merge gate after review.
+- T009: merge gate after the review passes.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
