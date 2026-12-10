@@ -9,16 +9,16 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T004 ingest spec (spec and merge gates passed): dedup and pending-to-booked SPEC
-(D1–D19, E1–E15), ADR 0009 proposed. Merged: T001 (#8), T002 (#11), T003 (#18), T008 (#14, #15),
+T010 config spec drafted (M1–M12, ingest matching fields), awaiting the spec gate. T004 ingest spec (spec and
+merge gates passed): dedup and pending-to-booked SPEC (D1–D19, E1–E15), ADR 0009 proposed. Merged: T001 (#8), T002 (#11), T003 (#18), T008 (#14, #15),
 T009 (#21), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
 ## Next 3 tasks
 
-1. T010 config: schema for the new `ingest` section and profile matching fields; then the T004
-   tests and implementation as a new task. Follow-up: config server URL/key tests.
-2. Runner: read facts from `main` in `pnpm task facts` (ids added on a task branch fail to resolve).
-3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
+1. T010 config: spec gate, then tests (update `fixtures/config/valid.json` for the required
+   `ingest` section), plan, implement; then the T004 tests and implementation as a new task.
+   Follow-up: config server URL/key tests.
+2. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
 Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
 which still name the removed script, at the next spec gate for `src/facts` [L].
