@@ -9,16 +9,14 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T003 tax, implement done: all plan steps committed; golden suite passes over every 2026 line (zero
-mismatches) and `pnpm check` is green. Next: review gate. Merged: T001 (#8), T002 (#11), runner
-hardening (#12), `facts:due` switch (#13), T008 (#14, #15), facts re-verification (#16, #17).
+T004 ingest, spec done: dedup and pending-to-booked SPEC (D1–D19, E1–E15), ADR 0009 proposed;
+awaiting the spec gate. T003 merged (#18). Merged earlier: T001 (#8), T002 (#11), T008 (#14, #15).
 
 ## Next 3 tasks
 
-1. T003 tax: 2026 withholding by lookup in the published text tables (ADR 0008, proposed). SPEC
-   implemented and checked; next: review and security pass, then the merge gate.
-   Follow-up: T009 (store) fetches and loads the tables for the running app; starts after T003.
-2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
+1. T004 ingest: spec gate, then tests. Needs T010 (config schema for the new `ingest` section and
+   profile matching fields) before the implementation. Follow-up: config server URL/key tests.
+2. T009 (store): fetch and load the withholding tables for the running app (after T003, merged).
 3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
 Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
@@ -28,7 +26,9 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: `pnpm task facts tax.withholding.amount_above_pay_rule`; merge gate after review.
+- T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
+- T004: `pnpm task facts enable_banking.pending_id_stable_on_booking enable_banking.pending_date_range
+  sb1.personal_client.pending_transactions`; spec gate.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 

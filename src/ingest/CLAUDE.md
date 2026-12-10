@@ -7,6 +7,9 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - Every raw response is stored (encrypted, via store) before it is parsed.
 - Re-running an import never creates duplicates (idempotent).
 - A pending transaction becomes booked exactly once; a vanished pending item is flagged, not deleted silently.
+- Dedup keys are deterministic and double as record ids (ADR 0009): no random ids, no clock (pass `asOf`).
+  Changing how keys are built needs a migration.
+- `planImport` / `applyPlan` are pure; bank behaviour comes only from `IngestRules`, never from a bank name.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
