@@ -49,9 +49,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      - run: pnpm golden:fetch
       - run: pnpm test
       - run: pnpm test:tools
-      - run: pnpm golden:fetch
       - run: pnpm test:golden
       - run: pnpm fixtures:check
       - run: pnpm secrets:scan
