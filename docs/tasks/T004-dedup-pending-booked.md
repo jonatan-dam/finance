@@ -41,8 +41,7 @@ From `src/ingest/SPEC.md` §Acceptance criteria, "Dedup and pending to booked (T
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec revised after the spec gate rejection; awaiting the spec gate again
-  (owner: `pnpm task approve T004 spec`).
+- **Phase and state:** done. The spec and merge gates are approved (2026-12-10).
 - **Done:** earlier session wrote the Dedup and Pending to booked sections (D1–D19, E1–E15),
   ADR 0009 (proposed), three [?] fact placeholders and T010 (commit "T004: hand-off spec"). This
   session applied the rejection: `enable_banking.pending_id_stable_on_booking` is now [V], so the
@@ -50,11 +49,11 @@ From `src/ingest/SPEC.md` §Acceptance criteria, "Dedup and pending to booked (T
   warns against `transaction_id` in profiles, a new [L] open question covers a null id under
   `pending_has_stable_id: true`, and ADR 0009 context and sources cite the fact as [V].
   Commit "T004: hand-off spec".
-- **Next step:** spec gate. After approval: tests phase for T004's criteria (needs T010 for the
-  config types), and accept or revise ADR 0009.
-- **Failing checks:** none (`pnpm public:check` passes).
+- **Next step:** merge the branch (runner or owner). Then T010, followed by a new task for the
+  T004 tests and implementation; accept or revise ADR 0009 there.
+- **Failing checks:** none.
 - **Files changed:** `src/ingest/SPEC.md`, `docs/adr/0009-deterministic-dedup-keys.md`,
-  `docs/tasks/T004-dedup-pending-booked.md`.
+  `docs/tasks/T004-dedup-pending-booked.md`, `docs/STATUS.md`.
 - SCOPE: the SPEC needs new config fields (`ingest` section, `profiles.<id>.pending_match`,
   `profiles.<id>.stable_id_field`); they are deferred to T010, not added to `src/config` here.
 

@@ -9,7 +9,7 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T004 ingest spec approved (spec gate passed; merge pending): dedup and pending-to-booked SPEC
+T004 ingest spec (spec and merge gates passed): dedup and pending-to-booked SPEC
 (D1–D19, E1–E15), ADR 0009 proposed. Merged: T001 (#8), T002 (#11), T003 (#18), T008 (#14, #15),
 T009 (#21), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
@@ -28,9 +28,8 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
-- T004: merge gate. Facts `enable_banking.pending_date_range` and
-  `sb1.personal_client.pending_transactions` stay [?] (source silent or unreachable); re-check
-  before the T005 spec gate.
+- T004: facts `enable_banking.pending_date_range` and `sb1.personal_client.pending_transactions`
+  stay [?] (source silent or unreachable); re-check before the T005 spec gate.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
