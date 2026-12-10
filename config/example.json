@@ -116,6 +116,7 @@
   },
   "store": {
     "path_ref": "secret:store-path",
-    "key_ref": "secret:store-key"
+    "key_ref": "secret:store-key",
+    "tables_dir": "/var/lib/example-app/tables"
   }
 }
