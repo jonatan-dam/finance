@@ -128,26 +128,18 @@ Config (src/config, T003 change)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests gate (reopened for the TEST-DISPUTE), done; waiting for the owner to
-  re-approve the tests. Implement plan steps 1–6 are committed; step 7 (golden run, `pnpm check`)
-  not started.
-- **Done:** this session (test-writer, 2026-12-10) upheld the TEST-DISPUTE. In
-  `src/tax/withholding.properties.test.ts` › "percentage card, period withholding, every period", the
-  gross generator is now `fc.maxSafeNat()` instead of `fc.maxSafeInteger()`. This matches the SPEC
-  invariant "random non-negative gross"; negative gross is still covered by period example 9
-  (`negative-amount`). No other test, fixture, `index.ts` or `types.ts` changed (the implementation
-  already exists, write-tests step 1a). Commit "T003: hand-off tests (dispute resolved)". Earlier
-  implement commits: "T003: config fields for holiday-pay month, half-tax month and holiday-pay rule"
-  and "T003: table parser, rules, card, period, month and year withholding".
-- **Next step:** owner approves the tests gate again. Then a fresh implement session runs plan step 7:
-  `pnpm test:golden` (record the run time and the printed lines, series and tables here), then
-  `pnpm check`.
-- **Failing checks:** none known. `pnpm typecheck` clean; `pnpm vitest run src/tax` 235/235 pass;
-  `pnpm fixtures:check` PASS. Golden suite not run; it skips locally while the zip is not at
-  `.cache/golden/<zip name>` (the owner runs `pnpm golden:fetch`). `pnpm check` not run.
-- **Files changed:** src/tax/withholding.properties.test.ts, docs/tasks/T003-tax-2026-withholding.md,
-  docs/STATUS.md.
-- **Approved tests (frozen once re-approved):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
+- **Phase and state:** implement, done. All 7 plan steps complete; ready for the review gate.
+- **Done:** this session (implementer, 2026-12-10) ran plan step 7; no code change was needed.
+  `pnpm test:golden`: 11/11 pass, not skipped, zero mismatches, run time about 1.5 s (wall clock
+  1.8 s). Printed: "golden withholding 2026: 1063799 lines, 664 series, 96 tables compared". The
+  cached zip and its text entry match both pinned SHA-256 values. `pnpm check` exits 0 (types,
+  lint, format, all tests, tools tests, golden, fixtures, secrets, public:check). Implement commits:
+  "T003: config fields for holiday-pay month, half-tax month and holiday-pay rule" and "T003: table
+  parser, rules, card, period, month and year withholding"; this hand-off "T003: hand-off implement".
+- **Next step:** review gate (`/review-task T003`, `/security-pass`), then the owner's merge gate.
+- **Failing checks:** none.
+- **Files changed:** docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
+- **Approved tests (frozen):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
   `src/config/config.tax-withholding.test.ts`, `tests/golden/withholding-2026.test.ts`; helpers
   `tests/helpers/tax.ts`, `tests/helpers/zip.ts`; fixtures `fixtures/tax/withholding-synthetic.json`,
   `fixtures/config/valid.json`; pins in `tests/golden/sources.json`.
