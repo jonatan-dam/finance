@@ -934,20 +934,20 @@
     },
     {
       "id": "tax.withholding.amount_above_pay_rule",
-      "value": "unknown",
+      "value": "Withholding is held back from the payment to the taxpayer (skattebetalingsloven § 5-10 (1)). With benefits in kind it is made only as far as the cash payments reach, and the payer must report an uncovered amount to the tax office at once (§ 5-10 (3)). For pay advances, trekk that the remaining pay does not cover may be taken from later pay (skattebetalingsforskriften § 5-10-10 (2)). No source states a rule for a cash-only table line above the pay; that withholding cannot exceed the cash paid is inferred from these rules.",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "L",
       "source": {
-        "title": "Lovdata: skattebetalingsloven and skattebetalingsforskriften, chapter 5",
-        "url": "https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/KAPITTEL_2-2",
+        "title": "Lovdata: skattebetalingsloven § 5-10; skattebetalingsforskriften § 5-10-10",
+        "url": "https://lovdata.no/lov/2005-06-17-67/§5-10",
         "publisher": "Finansdepartementet (Lovdata)",
-        "published": null
+        "published": "2026-06-19"
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-09",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-06-30",
       "trigger": null,
       "notes": "Placeholder (T003). Question: may table withholding for a pay period exceed the pay of that period? If a table line's amount is above the pay (possible when an income between lines is looked up at the next line up, or below a table's first line in addition tables), what does the payer withhold? Any rule that withholding must leave part of the pay."
     },

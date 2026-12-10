@@ -168,3 +168,33 @@ were counted from the file with awk; no quote applies (the file is data without 
   (2026-12-02), so the 2027 constants include the budget agreement. Not checked here: whether
   data/tax/2027.json matches those constants. next_check 2026-12-16 (trigger: weekly in December).
   Checked 2026-12-09.
+
+## 2026-12-10 — reverify tax.withholding.amount_above_pay_rule
+Checked 2026-12-10 by a reverify-facts session with web access. Quotes were read today; the fetch
+tool returns short quotes, so longer provisions appear as consecutive quoted fragments.
+- tax.withholding.amount_above_pay_rule: "unknown"/? -> trekk is held back from the payment and
+  limited to the cash paid (inferred)/L, status current. next_check 2027-06-30.
+  Source: https://lovdata.no/lov/2005-06-17-67/§5-10 (Finansdepartementet via Lovdata; law last
+  amended LOV-2026-06-19-45, § 5-10 last amended by lov 22 June 2018 nr. 65). Quotes: § 5-10 (1)
+  "Forskuddstrekket eller skattetrekket etter § 5-4 første ledd (kildeskatteordning) gjennomføres ved
+  at arbeidsgiveren," ... "beregner trekkbeløpet" "og holder dette tilbake i oppgjøret med
+  skattyteren." § 5-10 (3) "Når skattyteren mottar naturalytelser, skal arbeidsgiveren gjennomføre
+  forskuddstrekk eller skattetrekk" "så langt de kontante ytelser rekker." "Er det ikke dekning for
+  det samlede beregnede trekk i de kontante ytelsene, plikter arbeidsgiveren" "straks å melde fra om
+  forholdet til skattekontoret."
+  Also https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/%C2%A75-10-10 (Lovdata; regulation
+  last amended FOR-2026-06-26-1385). Quotes: § 5-10-10 (2) "På samme måte skal forskuddstrekk
+  foretas i den samlede forskudds- og restlønn når lønnsoppgjøret blir foretatt" "til forutsatt tid,
+  men restlønnen ikke gir dekning for trekkbeløpet." "Trekkbeløp som i slike tilfeller ikke kan
+  avkortes med det samme, kan arbeidsgiveren så snart det er adgang til det," "avkorte i annen lønn
+  mv. etter at det er foretatt pliktig forskuddstrekk i denne."
+  Supporting (secondary to the law): Skattebetalingshåndboken 2023, 5-10.6,
+  https://www.skatteetaten.no/en/rettskilder/type/handboker/skattebetalingshandboken/gjeldende/kapittel-5.-forskuddstrekk-og-skattetrekk/ID-5-12.001/ID-5-12.007/
+  (Skatteetaten, undated): "Er det ikke dekning for det samlede beregnede trekket i de kontante
+  ytelsene arbeidstakeren mottar," "må arbeidsgiveren straks melde fra om forholdet til
+  skattekontoret,".
+  Label L, not V: no source read today addresses a cash-only pay period where the table line is
+  above the pay; the cap at the cash paid is inferred from "holder dette tilbake i oppgjøret" and the
+  benefits-in-kind and advance rules. Whether the uncovered rest is carried to later pay in that
+  case is not stated (the carry-forward in § 5-10-10 (2) applies to advances only). The pending
+  amendment FOR-2026-11-23-2460 (in force 2027-01-01) was read and does not touch chapter 5.
