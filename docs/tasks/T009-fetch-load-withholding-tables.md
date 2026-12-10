@@ -124,6 +124,10 @@ Facts (data, T009)
   the approvals log). The committed plan was re-checked against the approved tests (argument order
   dir → source → options, the RangeError cases, the redirect reasons including protocol-relative and
   `ftp:` locations) and left unchanged. Ready for the plan gate; no open questions.
+- **Plan re-run 2 (2026-12-10):** the runner restarted the plan phase again (restart 2, still no
+  rejection in the approvals log). No code, test, data or config file changed since the tests gate
+  commit; the plan was spot-checked again (redirect `too-many` with `maxRedirects` 0, 304 as
+  `http-status`, the `content-length` cap, the config `exactOptional` style) and left unchanged.
 - **Done:** `docs/tasks/T009-plan.md`, a 7-step plan: config rule, arguments, zip reader, verify,
   load, fetch, finish. Every acceptance criterion maps to a step and a test file. No code, test or
   SPEC changed. Commit "T009: hand-off plan". Earlier commits: "T009: hand-off spec", "T009: pin the
