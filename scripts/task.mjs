@@ -418,7 +418,15 @@ async function mergeFlow(ctx, m) {
   const dir = mkdtempSync(join(tmpdir(), "task-pr-"));
   const bodyFile = join(dir, "body.md");
   writeFileSync(bodyFile, m.body);
-  const view = gh(ctx, ["pr", "view", m.branch, "--json", "number", "--jq", ".number"]);
+  const view = gh(ctx, [
+    "pr",
+    "view",
+    m.branch,
+    "--json",
+    "number,state",
+    "--jq",
+    'select(.state == "OPEN") | .number',
+  ]);
   let num = view.status === 0 ? view.stdout.trim() : "";
   const head = ["--title", m.title, "--body-file", bodyFile];
   const pr = num
@@ -437,7 +445,7 @@ async function mergeFlow(ctx, m) {
   const yes = ((await ctx.io.ask(`Merge ${m.label} (squash) now? [y/N] `)) ?? "").trim();
   if (!/^y(es)?$/i.test(yes))
     throw new Stop(0, `${m.label}: not merged; run pnpm task to continue`);
-  const mg = gh(ctx, ["pr", "merge", m.branch, "--squash", "--delete-branch"]);
+  const mg = gh(ctx, ["pr", "merge", num || m.branch, "--squash", "--delete-branch"]);
   if (mg.status !== 0) fail(`gh pr merge failed: ${mg.stderr.trim()}`);
   gitOut(ctx, ["checkout", "-q", "main"]);
   gitOut(ctx, ["pull", "-q", "--ff-only"]);
@@ -653,6 +661,24 @@ async function smoke(ctx) {
     release();
   }
 }
+/** A branch name that has had a PR (any state) or exists on origin is not reused. */
+function branchUsed(ctx, branch) {
+  const prs = gh(ctx, [
+    "pr",
+    "list",
+    "--head",
+    branch,
+    "--state",
+    "all",
+    "--json",
+    "number",
+    "--jq",
+    "length",
+  ]);
+  if (prs.status !== 0) fail(`gh pr list failed: ${prs.stderr.trim()}`);
+  if (Number(prs.stdout.trim() || 0) > 0) return true;
+  return git(ctx, ["ls-remote", "--exit-code", "--heads", "origin", branch]).status === 0;
+}
 
 async function facts(ctx, ids = []) {
   // Facts are read from main, the branch the facts session starts from, so the id check,
@@ -685,7 +711,8 @@ async function facts(ctx, ids = []) {
     }
     const title = ids.length ? "Re-verify facts" : "Update due facts";
     const date = iso(ctx.io.now()).slice(0, 10);
-    const branch = `facts/${date}`;
+    let branch = `facts/${date}`;
+    for (let n = 2; branchUsed(ctx, branch); n++) branch = `facts/${date}-${n}`;
     preflight(ctx, branch);
     await usageOk(ctx);
     const args = lib.claudeArgs({
