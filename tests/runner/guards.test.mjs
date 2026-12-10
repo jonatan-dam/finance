@@ -639,6 +639,33 @@ describe("smoke, role and facts", () => {
       "Re-verify facts",
     );
   });
+  test("facts <id>: ids are read from main; an id only on another branch is refused", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    git(dir, ["checkout", "-qb", "task/T001-side"]);
+    const fact = syntheticFact("synthetic.rate", null);
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Placeholder fact on a side branch"]);
+
+    const r = await runTask(dir, ["facts", "synthetic.rate"], { env });
+    assert.equal(r.code, 2);
+    assert.match(r.err, /only on task\/T001-side/);
+    assert.equal(r.calls.filter((x) => x.bin === "claude").length, 0);
+  });
+
+  test("facts: the due check reads main, not the current branch", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    git(dir, ["checkout", "-qb", "task/T001-side"]);
+    const fact = syntheticFact("synthetic.rate", "2026-12-01");
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Due fact on a side branch"]);
+
+    const r = await runTask(dir, ["facts"], { env });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /none due/);
+    assert.equal(r.calls.filter((x) => x.bin === "claude").length, 0);
+  });
 
   test("facts: changes outside data/ and the facts log are never staged", async () => {
     const env = { FACTS_TODAY: "2026-12-06" };

@@ -655,24 +655,35 @@ async function smoke(ctx) {
 }
 
 async function facts(ctx, ids = []) {
-  if (ids.length) {
-    const known = new Set(
-      (readJson(join(ctx.root, "data", "facts.json"), { facts: [] }).facts ?? []).map((f) => f.id),
-    );
-    for (const a of ids) {
-      const taxFile = /^data\/tax\/\d{4}\.json$/.test(a) && existsSync(join(ctx.root, a));
-      if (!taxFile && !known.has(a))
-        throw new Stop(2, `unknown fact id or tax file: ${a}\n${USAGE}`);
-    }
-  } else {
-    const due = run(ctx, process.execPath, [join(SCRIPTS, "..", "src", "facts", "due-main.ts")]);
-    if (due.status !== 0) fail(`facts:due failed: ${due.stderr.trim()}`);
-    ctx.io.out(due.stdout.trim());
-    if (/none due/.test(due.stdout)) return;
-  }
-  const title = ids.length ? "Re-verify facts" : "Update due facts";
+  // Facts are read from main, the branch the facts session starts from, so the id check,
+  // the due check and the session all see the same data/facts.json.
   const release = lock(ctx);
   try {
+    const dirty = dirtyFiles(ctx);
+    if (dirty.length)
+      fail(`the working tree is not clean; commit or stash first: ${dirty.join(", ")}`);
+    const from = gitOut(ctx, ["branch", "--show-current"]);
+    if (from !== "main") gitOut(ctx, ["checkout", "-q", "main"]);
+    if (ids.length) {
+      const known = new Set(
+        (readJson(join(ctx.root, "data", "facts.json"), { facts: [] }).facts ?? []).map(
+          (f) => f.id,
+        ),
+      );
+      for (const a of ids) {
+        const taxFile = /^data\/tax\/\d{4}\.json$/.test(a) && existsSync(join(ctx.root, a));
+        if (taxFile || known.has(a)) continue;
+        const elsewhere =
+          from && from !== "main" ? ` (on main; it may exist only on ${from}: merge it first)` : "";
+        throw new Stop(2, `unknown fact id or tax file: ${a}${elsewhere}\n${USAGE}`);
+      }
+    } else {
+      const due = run(ctx, process.execPath, [join(SCRIPTS, "..", "src", "facts", "due-main.ts")]);
+      if (due.status !== 0) fail(`facts:due failed: ${due.stderr.trim()}`);
+      ctx.io.out(due.stdout.trim());
+      if (/none due/.test(due.stdout)) return;
+    }
+    const title = ids.length ? "Re-verify facts" : "Update due facts";
     const date = iso(ctx.io.now()).slice(0, 10);
     const branch = `facts/${date}`;
     preflight(ctx, branch);
