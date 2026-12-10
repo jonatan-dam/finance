@@ -199,6 +199,46 @@ tool returns short quotes, so longer provisions appear as consecutive quoted fra
   case is not stated (the carry-forward in § 5-10-10 (2) applies to advances only). The pending
   amendment FOR-2026-11-23-2460 (in force 2027-01-01) was read and does not touch chapter 5.
 
+## 2026-12-10 — reverify enable_banking.pending_id_stable_on_booking enable_banking.pending_date_range sb1.personal_client.pending_transactions
+Checked 2026-12-10 by a reverify-facts session with web access. The fetch tool returns short quotes
+only, so a long sentence appears as a quoted start plus a paraphrase, marked as such.
+- enable_banking.pending_id_stable_on_booking: "unknown"/? -> "Depends on the bank: entry_reference
+  is normally set only on BOOK items; set on PDNG items only when the bank's id stays unchanged after
+  booking, otherwise exclude pending items from matching. transaction_id is not stable."/V, status
+  current. next_check 2027-06-10 (no trigger; undated docs).
+  Source: https://enablebanking.com/docs/faq/ (Enable Banking, undated), heading "Are there unique
+  identifiers for transactions?". Quote: "If an ASPSP provides a unique identifier for pending
+  transactions" [sentence continues, paraphrased by the fetch tool: and that identifier remains
+  unchanged after the transaction becomes booked, the API also returns entry_reference values for
+  pending transactions.] "Otherwise, pending transactions should be excluded when matching
+  transactions." Same page, on transaction_id: "the value may change if the list of transactions is
+  retrieved again."
+  Also https://enablebanking.com/docs/api/reference/ (Enable Banking, undated), Transaction schema.
+  entry_reference: "This identifier is both unique and immutable for accounts with the same
+  identification hashes". transaction_id: "This value can not be used to uniquely identify
+  transactions". TransactionStatus: PDNG "Instant Balance Transaction (ISO20022 Expected)", BOOK
+  "Accounted transaction (ISO20022 Closing Booked)".
+- enable_banking.pending_date_range: "unknown"/? -> "unknown"/?, status unknown. Source reached but
+  silent: neither page says whether pending items are returned outside date_from/date_to, or how a
+  pending item's booking_date/value_date/transaction_date are filled. next_check 2027-03-10.
+  Read: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated). date_from: "Date to
+  fetch transactions from (including the date, UTC timezone is assumed)". TransactionsFetchStrategy
+  default: "Fetches transactions as requested by the user by passing the `date_from` and `date_to`
+  parameters to an ASPSP." So date filtering is delegated to each bank, and behaviour for pending
+  items may differ by bank; this is an inference, not a documented rule.
+  Unverified lead, not used for any label: a search result attributed to the SpareBank 1 PSD2
+  (Berlin Group) documentation a known issue that bookingStatus=both or pending always returns all
+  pending items and that dateFrom, dateTo and limit do not filter them. The page fetched
+  (https://psd2.soa.sparebank1.no/portal-sandbox/documentation) is a landing page and did not contain
+  that text; its "Documentation" and "Release notes" subpages were not read.
+- sb1.personal_client.pending_transactions: unreachable (https://developer.sparebank1.no/ and the
+  Transactions API page https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422 are a
+  script-rendered app; the fetch returned only the title. The official tutorials
+  github.com/SpareBank1/sb1-personal-client-python-tutorial and github.com/SpareBank1/sb1-open-api-tutorial
+  do not describe pending items or id fields.) Status unknown, label ?, checked_on left empty;
+  next_check moved to 2027-01-10. Third-party client code on GitHub was found but is not a primary
+  source. Read the portal in a browser, or inspect a synthetic/sandbox response, to settle this.
+
 ## 2026-12-10 — pin tax.text_tables.2026.{zip_sha256,zip_bytes,entry_name,entry_sha256,entry_bytes} (T009 placeholders)
 Checked 2026-12-10 in a main session. The owner downloaded the zip with curl from the URL in
 tax.text_tables.2026.url into `.cache/` (git-ignored; nothing from the file is committed). The
