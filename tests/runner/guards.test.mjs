@@ -606,7 +606,7 @@ describe("smoke, role and facts", () => {
     );
     assert.deepEqual(
       r.calls.filter((x) => x.bin === "gh").map((x) => x.argv[1]),
-      ["view", "create", "checks", "merge"],
+      ["list", "view", "create", "checks", "merge"],
     );
   });
 
@@ -638,6 +638,58 @@ describe("smoke, role and facts", () => {
       git(dir, ["log", "-1", "--format=%s", "facts/2026-12-06"]).trim(),
       "Re-verify facts",
     );
+  });
+  test("facts: a date branch that already had a PR is not reused", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    const fact = syntheticFact("synthetic.rate", null);
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Synthetic placeholder fact"]);
+    git(dir, ["push", "-q", "origin", "main"]);
+
+    const work = {
+      match: "reverify-facts",
+      stdout: jsonResult("Follow-up tasks: none"),
+      actions: [{ write: ["docs/facts-log.md", "# Facts log\n\n- synthetic.rate checked\n"] }],
+    };
+    const r = await runTask(dir, ["facts", "synthetic.rate"], {
+      env,
+      script: {
+        claude: [work],
+        gh: [{ match: "^pr list --head facts/2026-12-06 ", stdout: "1" }, ...ghMerge()],
+      },
+      answers: ["y", "y"],
+    });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(
+      git(dir, ["log", "-1", "--format=%s", "facts/2026-12-06-2"]).trim(),
+      "Re-verify facts",
+    );
+  });
+
+  test("merge flow: only an open PR is reused; the merge names the PR number", async () => {
+    const env = { FACTS_TODAY: "2026-12-06" };
+    const { dir } = makeRunnerRepo([CHORE]);
+    const fact = syntheticFact("synthetic.rate", null);
+    writeFileSync(join(dir, "data/facts.json"), JSON.stringify({ facts: [fact] }));
+    git(dir, ["commit", "-qam", "Synthetic placeholder fact"]);
+    git(dir, ["push", "-q", "origin", "main"]);
+
+    const work = {
+      match: "reverify-facts",
+      stdout: jsonResult("Follow-up tasks: none"),
+      actions: [{ write: ["docs/facts-log.md", "# Facts log\n\n- synthetic.rate checked\n"] }],
+    };
+    const r = await runTask(dir, ["facts", "synthetic.rate"], {
+      env,
+      script: { claude: [work], gh: ghMerge() },
+      answers: ["y", "y"],
+    });
+    assert.equal(r.code, 0, r.err);
+    const gh = r.calls.filter((x) => x.bin === "gh").map((x) => x.argv.join(" "));
+    assert.ok(gh.some((l) => l.startsWith("pr view") && l.includes('select(.state == "OPEN")')));
+    assert.ok(gh.some((l) => l.startsWith("pr create")));
+    assert.ok(gh.includes("pr merge 7 --squash --delete-branch"));
   });
   test("facts <id>: ids are read from main; an id only on another branch is refused", async () => {
     const env = { FACTS_TODAY: "2026-12-06" };
