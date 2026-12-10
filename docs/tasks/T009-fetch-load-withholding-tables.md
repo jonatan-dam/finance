@@ -118,19 +118,66 @@ Facts (data, T009)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, waiting for the spec gate (`pnpm task approve T009 spec`).
-- **Done:** SPEC section `src/store/SPEC.md` § Withholding tables, written from two interview rounds
-  (API, rules, 36 acceptance criteria, invariants, examples, config, out of scope, open questions).
-  Config option `store.tables_dir` added in `src/config/SPEC.md`. Five placeholder facts
-  `tax.text_tables.2026.{zip_sha256,zip_bytes,entry_name,entry_sha256,entry_bytes}` added. Store
-  `CLAUDE.md`: the encryption exception for the table zip and the network rule. Commit
-  "T009: hand-off spec".
-- **Next step:** the owner runs `pnpm task facts tax.text_tables.2026.zip_sha256
-  tax.text_tables.2026.zip_bytes tax.text_tables.2026.entry_name tax.text_tables.2026.entry_sha256
-  tax.text_tables.2026.entry_bytes` and approves the spec; then the tests phase.
-- **Failing checks:** none (`pnpm public:check` PASS; `pnpm test -- src/facts` passes).
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/config/SPEC.md`,
-  `data/facts.json`, `docs/tasks/T009-fetch-load-withholding-tables.md`, `docs/STATUS.md`.
+### Tests phase (test-writer)
+
+- **State:** tests written; `pnpm typecheck`, eslint, biome and `pnpm fixtures:check` pass. New tests:
+  248 fail (all with "not implemented" or a wrong value, checked), 36 pass by nature (see below).
+- **Stubs:** `src/store/types.ts` (the SPEC types), `src/store/index.ts` (four functions that throw
+  "not implemented"; a stub-only `no-unused-vars` disable, removed with the stubs).
+  `src/config/types.ts`: `StoreConfig.tables_dir?: string`.
+- `tests/helpers/tables.ts`: synthetic zip builder (`node:zlib`, header overrides for the bad-zip
+  cases), T from the T003 fixture with CRLF, S/O builders, scripted fake fetch, pull-counting body
+  stream (high-water mark 0), temp dirs, dir snapshots. `installGuards()` runs in every table test:
+  it fails the test on any `console` call or any global `fetch` call. `errOf()` checks every error
+  for leaks (body, header and location markers, table-text lines, zlib and fs error messages).
+- `src/store/tables.exports.test.ts`: Exports criterion 1 (four functions, six types, twelve error
+  kinds) and Facts (five ids). Fails: the stubs throw. Type and facts-id checks already pass.
+- `src/store/tables.boundaries.test.ts`: Exports criterion 2. The static import, network and console
+  checks pass on the stubs by nature. The run-time half fails: the stubs throw.
+- `src/store/tables.arguments.test.ts`: all Arguments criteria, examples 1, 6 and 16. Also checks
+  every pair of bad fields, the order dir → source → options, and the boundaries 2000/2100 and 2^53−1.
+  Fails: "not implemented", or not a RangeError.
+- `src/store/tables.verify.test.ts`: all Verification criteria, examples 2–5, plus each zip64 marker
+  and a truncated deflate stream. Fails: "not implemented".
+- `src/store/tables.inflate-cap.test.ts`: the "without allocating more than entryBytes" part. It
+  records `node:zlib` decompression calls; each must pass `maxOutputLength` ≤ entryBytes (SPEC
+  step 5). Fails: "not implemented".
+- `src/store/tables.load.test.ts`: all Load criteria and example 7. Each case snapshots the directory
+  (listing, bytes, mtimes, modes). Fails: "not implemented".
+- `src/store/tables.fetch.test.ts`: all Fetch criteria and examples 8–15. Timeouts use fake timers
+  (`setTimeout`/`clearTimeout`/`setInterval`/`clearInterval`/`Date`) with `timeoutMs` 60 000.
+  `failedFetch()` checks the target and the dir listing after every failure. Fails: "not implemented".
+- `src/store/tables.properties.test.ts`: the eight Withholding-tables invariants (fast-check, seed
+  9009). Fails: "not implemented".
+- `src/config/config.store-tables-dir.test.ts`: both Config criteria. Fails because `config/example.json`
+  has no `store.tables_dir` and the schema rejects an absolute path. The rejection cases already pass:
+  the strict schema rejects the unknown key at the same path.
+- Decisions [decision]: `write-failed.path` is the target path `withholdingTablesPath(dir, year)`.
+  The declared-size mismatch reports `actual` as the declared size; an inflated-length mismatch
+  reports the inflated length. The timeout must use a timer that vitest's fake timers control
+  (`setTimeout` + `AbortController`, not `AbortSignal.timeout`), as the AC "(fake timers)" implies.
+  Fetch must call the injected function as a property (`options.fetch(...)` or similar). The static
+  check forbids only `globalThis.fetch` and similar; a bare `fetch(` is caught at run time.
+- Helper behaviour was checked once with a temporary self-test (deleted): the zip builder round-trips
+  through `tests/helpers/zip.ts`, the bomb trips `maxOutputLength`, the streams pull only on demand,
+  and fake timers drive an AbortController timeout. A scratch reference implementation outside the
+  repo was blocked by the guard, so the tests are not yet run against an implementation.
+- **Next step:** tests gate (`pnpm task approve T009 tests`), then the plan.
+
+- **Phase and state:** tests done, waiting for the tests gate (`pnpm task approve T009 tests`).
+- **Done:** the tests and stubs listed above; commit "T009: hand-off tests". A second session
+  re-ran typecheck, fixtures:check and the new tests (248 fail on "not implemented" or the missing
+  `store.tables_dir` in `config/example.json`, as listed) and made the commit. Earlier phase: spec
+  (commits "T009: hand-off spec", "T009: pin the 2026 text-table checksums and sizes").
+- **Next step:** the owner approves the tests gate; then the plan phase.
+- **Failing checks:** the new tests fail by design (`pnpm test -- src/store`,
+  `pnpm test -- src/config/config.store-tables-dir.test.ts`), so the full `pnpm check` fails until
+  the implementation is done. typecheck, lint, format and fixtures:check pass.
+- **Files changed:** `src/store/types.ts`, `src/store/index.ts`, `src/config/types.ts`,
+  `src/store/tables.{exports,boundaries,arguments,verify,inflate-cap,load,fetch,properties}.test.ts`,
+  `src/config/config.store-tables-dir.test.ts`, `tests/helpers/tables.ts`,
+  `docs/tasks/T009-fetch-load-withholding-tables.md`, `docs/STATUS.md`.
+- No open SPEC-QUESTION. The decisions about the tests are listed above.
 
 ## Decisions and assumptions (with labels)
 

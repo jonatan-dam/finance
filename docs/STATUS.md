@@ -9,8 +9,8 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T009 store, spec done (`src/store/SPEC.md` § Withholding tables, plus `store.tables_dir` in
-`src/config/SPEC.md`); waiting for the spec gate. Merged: T001 (#8), T002 (#11), T003 (#18),
+T009 store, tests done (`src/store/tables.*.test.ts`, `src/config/config.store-tables-dir.test.ts`,
+stubs in `src/store/index.ts`); waiting for the tests gate. Merged: T001 (#8), T002 (#11), T003 (#18),
 T008 (#14, #15), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
 ## Next 3 tasks
