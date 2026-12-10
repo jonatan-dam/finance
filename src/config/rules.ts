@@ -131,6 +131,18 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
       if (has(tax, "table_number"))
         add("invalid-schema", "tax.table_number", "not allowed when withholding is percent");
     }
+    // Only an explicit holiday_pay_month can clash; the default never equals 11 or 12.
+    if (
+      has(tax, "holiday_pay_month") &&
+      typeof tax.holiday_pay_month === "number" &&
+      tax.holiday_pay_month === tax.half_tax_month
+    ) {
+      add(
+        "invalid-schema",
+        "tax.holiday_pay_month",
+        "holiday_pay_month must differ from half_tax_month",
+      );
+    }
   }
 
   // sync.times strictly ascending (which also means unique).
