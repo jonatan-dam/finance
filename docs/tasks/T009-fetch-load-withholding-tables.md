@@ -120,6 +120,10 @@ Facts (data, T009)
 
 - **Phase and state:** plan done, waiting for the plan gate (`pnpm task approve T009 plan`).
   Earlier phases: spec and tests.
+- **Plan re-run (2026-12-10):** the runner restarted the plan phase once (restart 1, no rejection in
+  the approvals log). The committed plan was re-checked against the approved tests (argument order
+  dir → source → options, the RangeError cases, the redirect reasons including protocol-relative and
+  `ftp:` locations) and left unchanged. Ready for the plan gate; no open questions.
 - **Done:** `docs/tasks/T009-plan.md`, a 7-step plan: config rule, arguments, zip reader, verify,
   load, fetch, finish. Every acceptance criterion maps to a step and a test file. No code, test or
   SPEC changed. Commit "T009: hand-off plan". Earlier commits: "T009: hand-off spec", "T009: pin the
