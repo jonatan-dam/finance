@@ -38,17 +38,17 @@ All new store files sit directly in `src/store/` (the boundaries test allows `./
 3. **Zip reader**: `src/store/zip.ts` (pure, no I/O).
    `readSingleEntry(bytes, entryName)` returns either a `bad-zip` reason or
    `{ method, declaredSize, data }` (the compressed bytes as a subarray, no copy):
-   1. Find the end-of-central-directory record (signature `0x06054b50`) scanning back from
+   - (a) Find the end-of-central-directory record (signature `0x06054b50`) scanning back from
       `length − 22` over at most 22 + 65 535 bytes; a candidate counts only if its comment length
       reaches exactly to the end. None → `no-end-record`.
-   2. End record: entry counts (`0xFFFF`), central-directory size or offset (`0xFFFFFFFF`) →
+   - (b) End record: entry counts (`0xFFFF`), central-directory size or offset (`0xFFFFFFFF`) →
       `zip64`. Count ≠ 1 → `entry-count`. The central directory must lie inside the bytes and start
       with `0x02014b50`, else `no-end-record` [decision: a damaged directory is treated like a
       missing end record].
-   3. Central header: compressed size, uncompressed size or local-header offset `0xFFFFFFFF` →
+   - (c) Central header: compressed size, uncompressed size or local-header offset `0xFFFFFFFF` →
       `zip64`. Name bytes ≠ `Buffer.from(entryName, "utf8")` (byte compare) → `entry-name`.
       Flag bit 0 → `encrypted`. Method not 0 or 8 → `method`.
-   4. Local header at the offset: signature `0x04034b50`, data start = offset + 30 + local name
+   - (d) Local header at the offset: signature `0x04034b50`, data start = offset + 30 + local name
       length + local extra length (the local extra field may differ from the central one), data end
       = start + central compressed size. Any part outside the bytes → `inflate` [decision: the
       payload cannot be read].

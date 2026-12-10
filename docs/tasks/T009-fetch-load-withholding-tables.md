@@ -120,25 +120,25 @@ Facts (data, T009)
 
 - **Phase and state:** plan done, waiting for the plan gate (`pnpm task approve T009 plan`).
   Earlier phases: spec and tests.
-- **Plan re-run (2026-12-10):** the runner restarted the plan phase once (restart 1, no rejection in
-  the approvals log). The committed plan was re-checked against the approved tests (argument order
-  dir → source → options, the RangeError cases, the redirect reasons including protocol-relative and
-  `ftp:` locations) and left unchanged. Ready for the plan gate; no open questions.
-- **Plan re-run 2 (2026-12-10):** the runner restarted the plan phase again (restart 2, still no
-  rejection in the approvals log). No code, test, data or config file changed since the tests gate
-  commit; the plan was spot-checked again (redirect `too-many` with `maxRedirects` 0, 304 as
-  `http-status`, the `content-length` cap, the config `exactOptional` style) and left unchanged.
+- **Plan restarts 1–3 (2026-12-10), cause found and fixed:** the runner's plan postcondition
+  (`planStepCount`, which counts every `1.`-style line with up to 3 spaces of indent under
+  `## Steps`) counted 11 steps: the 7 steps plus the 4 numbered sub-items in step 3 (zip reader). The
+  postcondition failed, and each hand-off restarted the phase. The two earlier re-runs left the plan
+  unchanged and did not find the cause. Fix: step 3's sub-items are now bullets `(a)`–`(d)`, with the
+  same content. The counter now gives 7. Nothing else in the plan changed. Note for later plans:
+  nested numbered lists under `## Steps` count as steps.
 - **Done:** `docs/tasks/T009-plan.md`, a 7-step plan: config rule, arguments, zip reader, verify,
   load, fetch, finish. Every acceptance criterion maps to a step and a test file. No code, test or
-  SPEC changed. Commit "T009: hand-off plan". Earlier commits: "T009: hand-off spec", "T009: pin the
-  2026 text-table checksums and sizes", "T009: hand-off tests".
-- **Next step:** the owner approves the plan gate; then the implement phase follows
-  `docs/tasks/T009-plan.md` step 1.
+  SPEC changed. This session changed only the format of step 3's sub-list (see above). Commit
+  "T009: hand-off plan". Earlier commits: "T009: hand-off spec", "T009: pin the 2026 text-table
+  checksums and sizes", "T009: hand-off tests".
+- **Next step:** the runner's plan postcondition should now pass (7 steps). Then the owner approves
+  the plan gate, and the implement phase follows `docs/tasks/T009-plan.md` step 1. If the runner
+  still reports a failed plan phase, run `pnpm task` again (the restart budget was used).
 - **Failing checks:** the approved T009 tests fail by design until the implementation lands
   (`pnpm test -- src/store`, `pnpm test -- src/config/config.store-tables-dir.test.ts`), so
   `pnpm check` fails. Typecheck, lint, format and fixtures:check pass.
-- **Files changed:** `docs/tasks/T009-plan.md`, `docs/tasks/T009-fetch-load-withholding-tables.md`,
-  `docs/STATUS.md`.
+- **Files changed:** `docs/tasks/T009-plan.md`, `docs/tasks/T009-fetch-load-withholding-tables.md`.
 - Test files and helpers (tests phase): `src/store/tables.{exports,boundaries,arguments,verify,
   inflate-cap,load,fetch,properties}.test.ts`, `src/config/config.store-tables-dir.test.ts`,
   `tests/helpers/tables.ts`. Stubs: `src/store/index.ts` (with a stub-only `no-unused-vars`
