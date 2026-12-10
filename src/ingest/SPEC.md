@@ -275,7 +275,7 @@ Amounts are in øre, and `entry_reference` is null throughout.
 | E9 revive | vanished 03-10 −5000 "SHOP 3" | pending 03-10 −5000 "SHOP 3" | → `pending`, `pending-revived` |
 | E10 late booking | vanished 03-10 −5000 "SHOP 3" | booked 03-13 −5000 "SHOP 3" | → `booked`, event `booked` from `vanished` |
 | E11 changed booked | booked 03-05 −3000 "SHOP 4" | same key, description "SHOP 4 REF 9" | `booked-changed`; stored description stays "SHOP 4"; again → empty |
-| E12 stable id | rules `pendingHasStableId: true`, `stableIdField: "transaction_id"`; pending `transaction_id` "SYN-1" 03-10 −5000 | booked "SYN-1" 03-12 −5200 | → `booked`, amountDiff −200 |
+| E12 stable id | rules `pendingHasStableId: true`, `stableIdField: "entry_reference"`; pending `entry_reference` "SYN-1" 03-10 −5000 (overrides the shared null) | booked `entry_reference` "SYN-1" 03-12 −5200 | → `booked`, amountDiff −200 |
 | E13 stale | pending 03-09 −8000 "HOLD 1" | same pending again | age 11 > 10: `pending-stale` once; next batch → empty |
 | E14 pending changed | pending 03-15 −30000 "HOTEL 1" | pending 03-15 −32000 "HOTEL 1" | update amount, `pending-changed` (before −30000, after −32000); no insert |
 | E15 error | none | booked item with `bookingDate: null` | `missing-booking-date`, index 0 |
@@ -292,11 +292,15 @@ Owner values live in the private instance config; the values below are synthetic
 | `ingest.pending_stale_after_days` | integer ≥ 1 | required | A pending item older than this is flagged once | `10` |
 | `profiles.<id>.pending_match.window_days` | integer ≥ 0 | absent (use `ingest`) | Per-bank override of the window | `3` |
 | `profiles.<id>.pending_match.amount_tolerance_ore` | Money ≥ 0 | absent (use `ingest`) | Per-bank override of the tolerance | `0` |
-| `profiles.<id>.stable_id_field` | string | required iff `pending_has_stable_id` is true | Name of the source field holding the bank's id | `"transaction_id"` |
+| `profiles.<id>.stable_id_field` | string | required iff `pending_has_stable_id` is true | Name of the source field holding the bank's id, which must stay the same from pending to booked | `"entry_reference"` |
 | `profiles.<id>.dedup_fields` (existing) | string[] | required | Source fields that, with account and booking date, identify a booked item | `["entry_reference", "booking_date", "amount"]` |
 | `profiles.<id>.pending_has_stable_id` (existing) | boolean | required | The bank keeps the same id from pending to booked | `false` |
 
 A bank with `profile: null` uses its adapter's default profile (T005 and the SB1 adapter spec define it).
+
+On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
+[V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
+not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the documented stable id.
 
 ## Out of scope
 
@@ -312,7 +316,16 @@ A bank with `profile: null` uses its adapter's default profile (T005 and the SB1
 ## Open questions
 
 - Which source fields are stable enough for dedup per route, and the adapters' default profiles [?] (T005; SB1 adapter spec).
-- Whether the aggregator keeps `entry_reference` or `transaction_id` from pending to booked [?]: fact `enable_banking.pending_id_stable_on_booking`.
+- Resolved [V] (fact `enable_banking.pending_id_stable_on_booking`, checked 2026-12-10): on the
+  aggregator route, `entry_reference` stays the same from pending to booked, and is set on pending
+  items, only when the bank keeps its id; otherwise pending items carry no `entry_reference`.
+  `transaction_id` is not stable and can change between fetches. So `pending_has_stable_id` is a
+  per-bank profile setting with `stable_id_field: "entry_reference"` when true. Which banks keep the
+  id is per-instance config, not part of this repository.
+- If a profile sets `pending_has_stable_id: true` but a pending item still arrives with a null
+  `entry_reference`, it gets a `"p"` key and is not matched by tolerance (D10); its booked version is
+  inserted as new and the pending record later vanishes [L]. This follows the aggregator's advice to
+  leave pending items without an id out of matching.
 - Whether pending items are returned regardless of the requested date range [?]: fact `enable_banking.pending_date_range`. This matters for the `window.from` rule in step 4.
 - Whether the SB1 personal client returns pending (reserved) items, and with which ids [?]: fact `sb1.personal_client.pending_transactions`.
 - Whether some banks list a pending item and its booked version in the same response [?]. If so, the first import can insert both, and the pending one later vanishes.

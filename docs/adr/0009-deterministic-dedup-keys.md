@@ -6,8 +6,8 @@
 ## Context
 
 Fetches overlap in time and are repeated, so the same transaction arrives many times. Banks behind
-the same route fill different fields [V] (`enable_banking.transaction_fields`). Some may give no
-stable id for pending items [?], and a booked amount can differ from the pending one [L]. Identical
+the same route fill different fields [V] (`enable_banking.transaction_fields`). Some give no
+stable id for pending items [V] (`enable_banking.pending_id_stable_on_booking`), and a booked amount can differ from the pending one [L]. Identical
 real purchases on one day can look the same in every field [L]. Ingest must be idempotent, keep
 both look-alikes, and move a pending item to booked exactly once. The repository is public, so bank
 behaviour is config (ADR 0003).
@@ -38,4 +38,6 @@ behaviour is config (ADR 0003).
 
 - `src/ingest/SPEC.md` §Dedup, §Pending to booked (T004), 2026-12-10.
 - `data/facts.json` `enable_banking.transaction_fields` [V, checked 2026-12-05];
-  `enable_banking.pending_id_stable_on_booking` [?].
+  `enable_banking.pending_id_stable_on_booking` [V, checked 2026-12-10]: `entry_reference` stays the
+  same from pending to booked only when the bank keeps it; `transaction_id` is not stable and can
+  change between fetches. The stable-id path therefore uses `entry_reference`, enabled per profile.

@@ -41,18 +41,20 @@ From `src/ingest/SPEC.md` §Acceptance criteria, "Dedup and pending to booked (T
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, awaiting the spec gate (owner: `pnpm task approve T004 spec`).
-- **Done:** wrote the Dedup and Pending to booked sections of `src/ingest/SPEC.md` after a
-  two-round owner interview: API, steps, acceptance criteria D1–D19, invariants, examples E1–E15,
-  config options, out of scope, open questions. Also: ADR 0009 (proposed), three [?] fact
-  placeholders, follow-up task T010 (config schema). Commit "T004: hand-off spec".
-- **Next step:** owner runs `pnpm task facts enable_banking.pending_id_stable_on_booking
-  enable_banking.pending_date_range sb1.personal_client.pending_transactions`, then the spec gate.
-  After approval: tests phase for T004's criteria (needs T010 for the config types), and accept or
-  revise ADR 0009.
-- **Failing checks:** none (`pnpm test -- src/facts`, `pnpm facts:due`, `pnpm public:check` pass).
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `docs/adr/0009-deterministic-dedup-keys.md`,
-  `docs/tasks/T004-dedup-pending-booked.md`, `docs/tasks/T010-config-ingest-matching.md`, `data/facts.json`.
+- **Phase and state:** spec revised after the spec gate rejection; awaiting the spec gate again
+  (owner: `pnpm task approve T004 spec`).
+- **Done:** earlier session wrote the Dedup and Pending to booked sections (D1–D19, E1–E15),
+  ADR 0009 (proposed), three [?] fact placeholders and T010 (commit "T004: hand-off spec"). This
+  session applied the rejection: `enable_banking.pending_id_stable_on_booking` is now [V], so the
+  SPEC open question is resolved, E12 and the `stable_id_field` example use `entry_reference`, a note
+  warns against `transaction_id` in profiles, a new [L] open question covers a null id under
+  `pending_has_stable_id: true`, and ADR 0009 context and sources cite the fact as [V].
+  Commit "T004: hand-off spec".
+- **Next step:** spec gate. After approval: tests phase for T004's criteria (needs T010 for the
+  config types), and accept or revise ADR 0009.
+- **Failing checks:** none (`pnpm public:check` passes).
+- **Files changed:** `src/ingest/SPEC.md`, `docs/adr/0009-deterministic-dedup-keys.md`,
+  `docs/tasks/T004-dedup-pending-booked.md`.
 - SCOPE: the SPEC needs new config fields (`ingest` section, `profiles.<id>.pending_match`,
   `profiles.<id>.stable_id_field`); they are deferred to T010, not added to `src/config` here.
 
@@ -60,9 +62,14 @@ From `src/ingest/SPEC.md` §Acceptance criteria, "Dedup and pending to booked (T
 
 - Transaction fields vary by bank behind the same aggregator [V]; dedup rules must be profile-driven
   (ADR 0003).
-- Stable ids for pending transactions [?] per bank; profile `pending_has_stable_id` and new
-  `stable_id_field` cover both cases. Facts `enable_banking.pending_id_stable_on_booking`,
-  `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` added as [?].
+- Stable ids for pending transactions depend on the bank [V] (fact
+  `enable_banking.pending_id_stable_on_booking`, checked 2026-12-10): on the aggregator route
+  `entry_reference` stays the same from pending to booked only when the bank keeps it, and
+  `transaction_id` is not stable. Profile `pending_has_stable_id` and new `stable_id_field` cover both
+  cases; the SPEC example and E12 use `entry_reference`. Facts `enable_banking.pending_date_range`
+  and `sb1.personal_client.pending_transactions` stay [?].
+- Spec gate rejection 2026-12-10 (stable-id fact now [V]) addressed: SPEC open question, E12,
+  `stable_id_field` example, a note against `transaction_id` in profiles, ADR 0009 sources.
 - Deterministic keys double as record ids; dedup is a pure plan applied by store (ADR 0009, proposed).
 - Owner decisions at the spec interview (behaviour, 2026-12-10):
   - Keep look-alike purchases by occurrence ordinals; don't collapse them.
