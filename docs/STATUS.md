@@ -9,15 +9,14 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T009 store, plan done (`docs/tasks/T009-plan.md`, 7 steps); waiting for the plan gate, then the
-implement phase. Merged: T001 (#8), T002 (#11), T003 (#18),
+T009 store, implement done (`pnpm check` passes); next: review and security passes, then the
+merge gate. Merged: T001 (#8), T002 (#11), T003 (#18),
 T008 (#14, #15), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
 ## Next 3 tasks
 
 1. T009 store: fetch the withholding tables (pinned sizes and SHA-256 from facts) into a private
-   directory and load the verified text; next: plan gate, then implement. Startup wiring is a later
-   task.
+   directory and load the verified text; next: review, then merge. Startup wiring is a later task.
 2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
@@ -28,8 +27,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T009: plan gate (`pnpm task approve T009 plan`). The five 2026 table pins are filled
-  (2026-12-10).
+- T009: merge gate after the review passes.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 

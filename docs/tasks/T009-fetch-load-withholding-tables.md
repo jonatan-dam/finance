@@ -118,31 +118,18 @@ Facts (data, T009)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done, waiting for the plan gate (`pnpm task approve T009 plan`).
-  Earlier phases: spec and tests.
-- **Plan restarts 1–3 (2026-12-10), cause found and fixed:** the runner's plan postcondition
-  (`planStepCount`, which counts every `1.`-style line with up to 3 spaces of indent under
-  `## Steps`) counted 11 steps: the 7 steps plus the 4 numbered sub-items in step 3 (zip reader). The
-  postcondition failed, and each hand-off restarted the phase. The two earlier re-runs left the plan
-  unchanged and did not find the cause. Fix: step 3's sub-items are now bullets `(a)`–`(d)`, with the
-  same content. The counter now gives 7. Nothing else in the plan changed. Note for later plans:
-  nested numbered lists under `## Steps` count as steps.
-- **Done:** `docs/tasks/T009-plan.md`, a 7-step plan: config rule, arguments, zip reader, verify,
-  load, fetch, finish. Every acceptance criterion maps to a step and a test file. No code, test or
-  SPEC changed. This session changed only the format of step 3's sub-list (see above). Commit
-  "T009: hand-off plan". Earlier commits: "T009: hand-off spec", "T009: pin the 2026 text-table
-  checksums and sizes", "T009: hand-off tests".
-- **Next step:** the runner's plan postcondition should now pass (7 steps). Then the owner approves
-  the plan gate, and the implement phase follows `docs/tasks/T009-plan.md` step 1. If the runner
-  still reports a failed plan phase, run `pnpm task` again (the restart budget was used).
-- **Failing checks:** the approved T009 tests fail by design until the implementation lands
-  (`pnpm test -- src/store`, `pnpm test -- src/config/config.store-tables-dir.test.ts`), so
-  `pnpm check` fails. Typecheck, lint, format and fixtures:check pass.
-- **Files changed:** `docs/tasks/T009-plan.md`, `docs/tasks/T009-fetch-load-withholding-tables.md`.
-- Test files and helpers (tests phase): `src/store/tables.{exports,boundaries,arguments,verify,
-  inflate-cap,load,fetch,properties}.test.ts`, `src/config/config.store-tables-dir.test.ts`,
-  `tests/helpers/tables.ts`. Stubs: `src/store/index.ts` (with a stub-only `no-unused-vars`
-  disable that is removed along with the stubs) and `src/store/types.ts`.
+- **Phase and state:** implement done; `pnpm check` passes (2026-12-10). Next: review gates.
+- **Done:** all 7 plan steps. Commits "T009: config store.tables_dir option" (step 1) and
+  "T009: store withholding tables: arguments, zip reader, verify, load, fetch" (steps 2–6, see
+  Decisions). Step 7: stubs and the `no-unused-vars` disable removed; `index.ts` re-exports the
+  six types and four functions. No test, fixture, golden file or SPEC changed.
+- **Next step:** the runner's review and security passes (`/review-task T009`,
+  `/security-pass T009`), then the merge gate.
+- **Failing checks:** none (`pnpm check` exit 0; store and config tests 730/730).
+- **Files changed:** `src/config/schema.ts`, `config/example.json`, `src/store/args.ts`,
+  `src/store/zip.ts`, `src/store/verify.ts`, `src/store/load.ts`, `src/store/download.ts`,
+  `src/store/fetch.ts`, `src/store/index.ts`, `docs/tasks/T009-fetch-load-withholding-tables.md`,
+  `docs/STATUS.md`.
 - No open TEST-DISPUTE, SPEC-QUESTION or SCOPE line.
 
 ## Decisions and assumptions (with labels)
@@ -157,6 +144,15 @@ Facts (data, T009)
   central directory gives `no-end-record`. A local header or payload outside the bytes gives
   `inflate`. The redirect checks run in the order no-location, scheme, host, too-many. Every network
   await is raced against the timeout timer.
+- Implement phase [decision]: the body of a redirect, of a non-200 response and of a response with
+  a too-large `content-length` is released with `cancel()` (not awaited, never read), so a real
+  connection is not held open. Cancelling pulls no chunk; the tests' pull counts stay 0.
+- Implement phase [decision]: the entry is decoded with `TextDecoder("utf-8", { ignoreBOM: true })`,
+  so a leading byte-order mark is kept and the text is exactly the pinned entry bytes.
+- Implement phase [decision]: a `read()` error of the body that is not caused by the timeout gives
+  `network`.
+- Implement phase [process]: steps 2–6 landed in one commit, because a failed commit attempt had
+  left every store file staged. The commit message lists all five steps.
 - `inflateRawSync` with `maxOutputLength` equal to the output length succeeds. One byte more throws
   `ERR_BUFFER_TOO_LARGE`, and a truncated stream throws `Z_BUF_ERROR` [V, run on Node 26,
   2026-12-10].
