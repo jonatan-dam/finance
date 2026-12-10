@@ -198,3 +198,17 @@ tool returns short quotes, so longer provisions appear as consecutive quoted fra
   benefits-in-kind and advance rules. Whether the uncovered rest is carried to later pay in that
   case is not stated (the carry-forward in § 5-10-10 (2) applies to advances only). The pending
   amendment FOR-2026-11-23-2460 (in force 2027-01-01) was read and does not touch chapter 5.
+
+## 2026-12-10 — pin tax.text_tables.2026.{zip_sha256,zip_bytes,entry_name,entry_sha256,entry_bytes} (T009 placeholders)
+Checked 2026-12-10 in a main session. The owner downloaded the zip with curl from the URL in
+tax.text_tables.2026.url into `.cache/` (git-ignored; nothing from the file is committed). The
+response was HTTP 200 with no redirect, content-type application/x-zip-compressed,
+content-length 5573779, last-modified 2026-01-05. The file is byte-identical to the copy
+inspected on 2026-12-09. Source: the file itself; no quote applies (binary data).
+- tax.text_tables.2026.zip_sha256: unknown/? -> 7efc309a1a0b5a815956aa12bda7c373813649b747a56f5ea044faad2a3a3a39/V (sha256sum), status current.
+- tax.text_tables.2026.zip_bytes: unknown/? -> 5573779/V (file size), status current.
+- tax.text_tables.2026.entry_name: unknown/? -> alleTabelleneIEnFilTilSkatteetatenNo.txt/V (unzip -lv, one entry), status current.
+- tax.text_tables.2026.entry_sha256: unknown/? -> 51f7d0de944f979e8faaf38b8aa55678de7ac167a2e9896860cfcd197647feca/V (sha256sum of unzip -p), status current.
+- tax.text_tables.2026.entry_bytes: unknown/? -> 21275980/V (byte count of unzip -p, equal to unzip -lv), status current.
+- Open question in src/store/SPEC.md answered: the download is not redirected and carries a
+  content-length header (observed 2026-12-10).

@@ -744,98 +744,98 @@
     },
     {
       "id": "tax.text_tables.2026.zip_sha256",
-      "value": "unknown",
+      "value": "7efc309a1a0b5a815956aa12bda7c373813649b747a56f5ea044faad2a3a3a39",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: 2026 text-table zip file (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": null,
-      "next_check": "2026-12-10",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-01-15",
       "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
-      "notes": "Placeholder (T009). Question: the SHA-256 (64 lowercase hex digits) of the zip file at the URL in fact tax.text_tables.2026.url, as downloaded. Value: the bare digest only."
+      "notes": "Read 2026-12-10 from the file downloaded with curl from the URL in fact tax.text_tables.2026.url (HTTP 200, no redirect, content-length 5573779, last-modified 2026-01-05); byte-identical to the copy inspected 2026-12-09. Method: sha256sum of the zip."
     },
     {
       "id": "tax.text_tables.2026.zip_bytes",
-      "value": "unknown",
+      "value": "5573779",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: 2026 text-table zip file (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": null,
-      "next_check": "2026-12-10",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-01-15",
       "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
-      "notes": "Placeholder (T009). Question: the exact size in bytes of the zip file at the URL in fact tax.text_tables.2026.url. Value: a bare decimal integer (unit text: the facts schema has no byte unit)."
+      "notes": "Read 2026-12-10 from the file downloaded with curl from the URL in fact tax.text_tables.2026.url (HTTP 200, no redirect, content-length 5573779, last-modified 2026-01-05); byte-identical to the copy inspected 2026-12-09. Method: file size of the zip (unit text: the facts schema has no byte unit)."
     },
     {
       "id": "tax.text_tables.2026.entry_name",
-      "value": "unknown",
+      "value": "alleTabelleneIEnFilTilSkatteetatenNo.txt",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: 2026 text-table zip file (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": null,
-      "next_check": "2026-12-10",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-01-15",
       "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
-      "notes": "Placeholder (T009). Question: the name of the single entry in the zip file at the URL in fact tax.text_tables.2026.url, exactly as stored in the zip. Value: the bare name only."
+      "notes": "Read 2026-12-10 from the file downloaded with curl from the URL in fact tax.text_tables.2026.url (HTTP 200, no redirect, content-length 5573779, last-modified 2026-01-05); byte-identical to the copy inspected 2026-12-09. Method: unzip -lv; the zip holds exactly one entry."
     },
     {
       "id": "tax.text_tables.2026.entry_sha256",
-      "value": "unknown",
+      "value": "51f7d0de944f979e8faaf38b8aa55678de7ac167a2e9896860cfcd197647feca",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: 2026 text-table zip file (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": null,
-      "next_check": "2026-12-10",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-01-15",
       "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
-      "notes": "Placeholder (T009). Question: the SHA-256 (64 lowercase hex digits) of the uncompressed single entry of the zip file at the URL in fact tax.text_tables.2026.url. Value: the bare digest only."
+      "notes": "Read 2026-12-10 from the file downloaded with curl from the URL in fact tax.text_tables.2026.url (HTTP 200, no redirect, content-length 5573779, last-modified 2026-01-05); byte-identical to the copy inspected 2026-12-09. Method: sha256sum of the entry streamed with unzip -p."
     },
     {
       "id": "tax.text_tables.2026.entry_bytes",
-      "value": "unknown",
+      "value": "21275980",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
-        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "title": "Skatteetaten: 2026 text-table zip file (fact tax.text_tables.2026.url)",
+        "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": null,
-      "next_check": "2026-12-10",
+      "checked_on": "2026-12-10",
+      "next_check": "2027-01-15",
       "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
-      "notes": "Placeholder (T009). Question: the exact uncompressed size in bytes of the single entry of the zip file at the URL in fact tax.text_tables.2026.url. Value: a bare decimal integer (unit text)."
+      "notes": "Read 2026-12-10 from the file downloaded with curl from the URL in fact tax.text_tables.2026.url (HTTP 200, no redirect, content-length 5573779, last-modified 2026-01-05); byte-identical to the copy inspected 2026-12-09. Method: byte count of the entry streamed with unzip -p, equal to the length in unzip -lv (unit text)."
     },
     {
       "id": "tax.withholding.text_table_format",
