@@ -128,27 +128,31 @@ Config (src/config, T003 change)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan phase done; `docs/tasks/T003-plan.md` (7 steps) awaits the owner's plan gate.
-- **Done:** plan written (config fields; parser; rules; card and period; month and year; index and
-  invariants; golden run plus `pnpm check`), with design notes on speed, opaque types and literals.
-  Commit: "T003: hand-off plan". Earlier: tests written and committed ("T003: hand-off tests").
-- **Next step:** the owner runs `pnpm golden:fetch` and approves the plan gate (`pnpm task approve
-  T003 plan`); then the implement phase follows the plan from step 1.
-- **Failing checks:** `pnpm test`: the T003 tests fail on the stubs ("not implemented") and the
-  `src/config` tests fail on the new `valid.json` keys, as expected before implementation.
-  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass. The golden suite is skipped locally
-  (zip not at `.cache/golden/<name>`).
-- **Files changed:** docs/tasks/T003-plan.md, docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
+- TEST-DISPUTE: src/tax/withholding.properties.test.ts > Invariant: every amount is a safe integer ≥ 0
+  in whole kroner, and never above gross > percentage card, period withholding, every period: the
+  generator `fc.maxSafeInteger()` also yields negative integers (90 of 200 samples are negative; shrunk
+  counterexample `-1`), and the test requires `ok: true` for each. The SPEC (§ Period withholding,
+  step 1) says a negative `gross` returns `negative-amount`, which the approved period test (example 9)
+  also expects. The SPEC invariant is stated "over ... random non-negative gross". A non-negative
+  generator (for example `fc.maxSafeNat()`) would match the SPEC. The implementation follows the SPEC.
+- **Phase and state:** implement phase, blocked by the TEST-DISPUTE above. Plan steps 1–6 are
+  implemented and committed; step 7 (golden run, `pnpm check`) not started.
+- **Done:** "T003: config fields for holiday-pay month, half-tax month and holiday-pay rule" (step 1;
+  `pnpm vitest run src/config` 416/416 pass). "T003: table parser, rules, card, period, month and year
+  withholding" (steps 2–6; `pnpm vitest run src/tax` 234/235 pass; typecheck and lint clean).
+- **Next step:** the tests gate settles the dispute. Once the generator is non-negative, a fresh
+  implement session re-runs `pnpm vitest run src/tax`, then plan step 7: `pnpm test:golden` (record
+  the run time and the printed lines, series and tables here), then `pnpm check`.
+- **Failing checks:** `pnpm test`: 1 failure, the disputed property test. Golden suite not run; it
+  skips locally while the zip is not at `.cache/golden/<zip name>` (a copy sits under
+  `.cache/golden/2026/`; the owner runs `pnpm golden:fetch`). `pnpm check` not run.
+- **Files changed:** src/config/types.ts, src/config/schema.ts, src/config/rules.ts,
+  config/example.json, src/tax/tables.ts, src/tax/rules.ts, src/tax/card.ts, src/tax/period.ts,
+  src/tax/month.ts, src/tax/index.ts, docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
 - **Approved tests (frozen):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
   `src/config/config.tax-withholding.test.ts`, `tests/golden/withholding-2026.test.ts`; helpers
   `tests/helpers/tax.ts`, `tests/helpers/zip.ts`; fixtures `fixtures/tax/withholding-synthetic.json`,
-  `fixtures/config/valid.json`; pins in `tests/golden/sources.json`. Stubs in `src/tax/index.ts` and
-  `src/tax/types.ts`.
-- **Owner:** step 1 edits `src/config` and `config/example.json` (the T003 config change in the SPEC);
-  confirm the implementer may write there.
-- SPEC-QUESTION (answered in the plan as [decision], untested; the owner may overrule at the plan gate):
-  `"\r\n"` alone is `empty`; a period code is checked before the table type; a rule fact absent from
-  facts.json gives `unknown-value`.
+  `fixtures/config/valid.json`; pins in `tests/golden/sources.json`.
 - SCOPE: runtime fetch and load of the tables for the running app is task T009.
 
 ## Decisions and assumptions (with labels)
@@ -210,3 +214,8 @@ Config (src/config, T003 change)
   `options.tables` filter; a hand-built card with `holidayPayMonth === halfTaxMonth` makes
   `monthWithholding` throw `RangeError`. The config default 6 for `holiday_pay_month` is a named
   constant in `src/config/schema.ts` [U].
+- Implement phase 2026-12-10 [decision]: plan steps 2–6 were written together and committed as one
+  commit, because each file depends on the parser and rules types; step 1 is its own commit. Each
+  series is an `Int32Array` in øre with a lower-bound binary search; source lists are precomputed once
+  per rules. The digit bounds come from `"0".charCodeAt(0)` and `"9".charCodeAt(0)`, so no numeric
+  literal outside the structural set appears.

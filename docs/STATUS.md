@@ -9,14 +9,15 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T003 tax, plan phase done (`docs/tasks/T003-plan.md`, 7 steps); awaiting the plan gate. Merged: T001 (#8), T002 (#11), runner hardening
+T003 tax, implement phase: plan steps 1–6 committed; blocked by a TEST-DISPUTE (task Progress), back
+to the tests gate. Merged: T001 (#8), T002 (#11), runner hardening
 (#12), `facts:due` switch (#13), T008 (#14, #15), facts re-verification (#16, #17).
 
 ## Next 3 tasks
 
 1. T003 tax: 2026 withholding by lookup in the published text tables (ADR 0008, proposed). SPEC
-   rewritten 2026-12-09; plan written; next: plan gate, then implement. Follow-up: T009 (store) fetches and loads
-   the tables for the running app; starts after T003.
+   implemented except the golden run and `pnpm check`; next: tests gate (dispute), then step 7.
+   Follow-up: T009 (store) fetches and loads the tables for the running app; starts after T003.
 2. T004 ingest: dedup and pending-to-booked (spec). Follow-up task: config server URL/key tests.
 3. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
 
@@ -27,9 +28,8 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: `pnpm golden:fetch` (needed for the golden run in the implement phase), then plan gate
-  (`pnpm task approve T003 plan`); confirm step 1 may edit `src/config` and `config/example.json`;
-  `pnpm task facts tax.withholding.amount_above_pay_rule`.
+- T003: settle the TEST-DISPUTE on one property test (negative gross from its generator) at the tests
+  gate; `pnpm golden:fetch` (needed for step 7); `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - Dependabot alert #1 (`minimatch`): fix merged (PR #4); confirm the alert closed and close
   Dependabot PR #1 if open. CI on `main` green (2026-12-07). Details in `docs/tooling.md`.
 
