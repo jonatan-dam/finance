@@ -743,6 +743,101 @@
       "notes": "Placeholder (T003). Question: the direct download URL of Skatteetaten's withholding tables in text format for income year 2026 (the file, not the landing page), its file name, and whether it is one file or one per table range. The SHA-256 is pinned in tests/golden/sources.json by the tests phase, not here."
     },
     {
+      "id": "tax.text_tables.2026.zip_sha256",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
+        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-10",
+      "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
+      "notes": "Placeholder (T009). Question: the SHA-256 (64 lowercase hex digits) of the zip file at the URL in fact tax.text_tables.2026.url, as downloaded. Value: the bare digest only."
+    },
+    {
+      "id": "tax.text_tables.2026.zip_bytes",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
+        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-10",
+      "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
+      "notes": "Placeholder (T009). Question: the exact size in bytes of the zip file at the URL in fact tax.text_tables.2026.url. Value: a bare decimal integer (unit text: the facts schema has no byte unit)."
+    },
+    {
+      "id": "tax.text_tables.2026.entry_name",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
+        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-10",
+      "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
+      "notes": "Placeholder (T009). Question: the name of the single entry in the zip file at the URL in fact tax.text_tables.2026.url, exactly as stored in the zip. Value: the bare name only."
+    },
+    {
+      "id": "tax.text_tables.2026.entry_sha256",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
+        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-10",
+      "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
+      "notes": "Placeholder (T009). Question: the SHA-256 (64 lowercase hex digits) of the uncompressed single entry of the zip file at the URL in fact tax.text_tables.2026.url. Value: the bare digest only."
+    },
+    {
+      "id": "tax.text_tables.2026.entry_bytes",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026)",
+        "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
+        "publisher": "Skatteetaten",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-10",
+      "trigger": "Pin for the running app (T009); re-check when the file at tax.text_tables.2026.url changes",
+      "notes": "Placeholder (T009). Question: the exact uncompressed size in bytes of the single entry of the zip file at the URL in fact tax.text_tables.2026.url. Value: a bare decimal integer (unit text)."
+    },
+    {
       "id": "tax.withholding.text_table_format",
       "value": "Five columns in this order: table number (4 positions); withholding period (1 position: 1 month, 2 14 days, 3 week, 4 4 days, 5 3 days, 6 2 days, 7 1 day); table type (1 position: 0 wages); withholding basis (6 positions); withholding amount (6 positions). The 2026 file: 1,063,799 lines of exactly 18 digits with no separators, ASCII, CRLF line endings, no header or trailer line; table type is 0 on every line; within each table and period the basis rises strictly and the amount never falls; lines are not ordered by table number. Unit of the basis and amount fields: not stated by the source or the file (the values are consistent with whole NOK; unconfirmed)",
       "unit": "text",
