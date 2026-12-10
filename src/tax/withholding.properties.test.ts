@@ -78,7 +78,7 @@ describe("Invariant: every amount is a safe integer ≥ 0 in whole kroner, and n
     const rules = ok(withholdingRules(repoData(), YEAR, null));
     fc.assert(
       fc.property(
-        fc.maxSafeInteger(),
+        fc.maxSafeNat(),
         percentArb,
         fc.constantFrom(...PERIODS),
         (gross, pct, period) => {

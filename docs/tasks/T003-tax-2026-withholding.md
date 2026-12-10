@@ -128,28 +128,26 @@ Config (src/config, T003 change)
 
 ## Progress / hand-off (written by /end-session)
 
-- TEST-DISPUTE: src/tax/withholding.properties.test.ts > Invariant: every amount is a safe integer ≥ 0
-  in whole kroner, and never above gross > percentage card, period withholding, every period: the
-  generator `fc.maxSafeInteger()` also yields negative integers (90 of 200 samples are negative; shrunk
-  counterexample `-1`), and the test requires `ok: true` for each. The SPEC (§ Period withholding,
-  step 1) says a negative `gross` returns `negative-amount`, which the approved period test (example 9)
-  also expects. The SPEC invariant is stated "over ... random non-negative gross". A non-negative
-  generator (for example `fc.maxSafeNat()`) would match the SPEC. The implementation follows the SPEC.
-- **Phase and state:** implement phase, blocked by the TEST-DISPUTE above. Plan steps 1–6 are
-  implemented and committed; step 7 (golden run, `pnpm check`) not started.
-- **Done:** "T003: config fields for holiday-pay month, half-tax month and holiday-pay rule" (step 1;
-  `pnpm vitest run src/config` 416/416 pass). "T003: table parser, rules, card, period, month and year
-  withholding" (steps 2–6; `pnpm vitest run src/tax` 234/235 pass; typecheck and lint clean).
-- **Next step:** the tests gate settles the dispute. Once the generator is non-negative, a fresh
-  implement session re-runs `pnpm vitest run src/tax`, then plan step 7: `pnpm test:golden` (record
-  the run time and the printed lines, series and tables here), then `pnpm check`.
-- **Failing checks:** `pnpm test`: 1 failure, the disputed property test. Golden suite not run; it
-  skips locally while the zip is not at `.cache/golden/<zip name>` (a copy sits under
-  `.cache/golden/2026/`; the owner runs `pnpm golden:fetch`). `pnpm check` not run.
-- **Files changed:** src/config/types.ts, src/config/schema.ts, src/config/rules.ts,
-  config/example.json, src/tax/tables.ts, src/tax/rules.ts, src/tax/card.ts, src/tax/period.ts,
-  src/tax/month.ts, src/tax/index.ts, docs/tasks/T003-tax-2026-withholding.md, docs/STATUS.md.
-- **Approved tests (frozen):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
+- **Phase and state:** tests gate (reopened for the TEST-DISPUTE), done; waiting for the owner to
+  re-approve the tests. Implement plan steps 1–6 are committed; step 7 (golden run, `pnpm check`)
+  not started.
+- **Done:** this session (test-writer, 2026-12-10) upheld the TEST-DISPUTE. In
+  `src/tax/withholding.properties.test.ts` › "percentage card, period withholding, every period", the
+  gross generator is now `fc.maxSafeNat()` instead of `fc.maxSafeInteger()`. This matches the SPEC
+  invariant "random non-negative gross"; negative gross is still covered by period example 9
+  (`negative-amount`). No other test, fixture, `index.ts` or `types.ts` changed (the implementation
+  already exists, write-tests step 1a). Commit "T003: hand-off tests (dispute resolved)". Earlier
+  implement commits: "T003: config fields for holiday-pay month, half-tax month and holiday-pay rule"
+  and "T003: table parser, rules, card, period, month and year withholding".
+- **Next step:** owner approves the tests gate again. Then a fresh implement session runs plan step 7:
+  `pnpm test:golden` (record the run time and the printed lines, series and tables here), then
+  `pnpm check`.
+- **Failing checks:** none known. `pnpm typecheck` clean; `pnpm vitest run src/tax` 235/235 pass;
+  `pnpm fixtures:check` PASS. Golden suite not run; it skips locally while the zip is not at
+  `.cache/golden/<zip name>` (the owner runs `pnpm golden:fetch`). `pnpm check` not run.
+- **Files changed:** src/tax/withholding.properties.test.ts, docs/tasks/T003-tax-2026-withholding.md,
+  docs/STATUS.md.
+- **Approved tests (frozen once re-approved):** `src/tax/withholding.{exports,boundaries,parse,rules,card,period,month,properties}.test.ts`,
   `src/config/config.tax-withholding.test.ts`, `tests/golden/withholding-2026.test.ts`; helpers
   `tests/helpers/tax.ts`, `tests/helpers/zip.ts`; fixtures `fixtures/tax/withholding-synthetic.json`,
   `fixtures/config/valid.json`; pins in `tests/golden/sources.json`.
