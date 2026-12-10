@@ -252,3 +252,26 @@ inspected on 2026-12-09. Source: the file itself; no quote applies (binary data)
 - tax.text_tables.2026.entry_bytes: unknown/? -> 21275980/V (byte count of unzip -p, equal to unzip -lv), status current.
 - Open question in src/store/SPEC.md answered: the download is not redirected and carries a
   content-length header (observed 2026-12-10).
+
+## 2026-12-10 — reverify enable_banking.pending_date_range
+Second pass today by a reverify-facts session with web access; it reads pages the first pass did not.
+- enable_banking.pending_date_range: "unknown"/? -> "unknown"/?, status unknown. No file change
+  (checked_on already 2026-12-10; next_check stays 2027-03-10). No primary source read today says
+  whether PDNG items are returned outside date_from/date_to, or how a pending item's dates are filled.
+  Read: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated), full page incl.
+  schemas. booking_date: "Booking date of the transaction on the account, i.e. the date at which the
+  transaction has been recorded on books" (optional; value_date and transaction_date also optional).
+  GET /accounts/{account_id}/transactions also takes transaction_status: "Filter transactions by
+  provided status". TransactionsFetchStrategy default: "Fetches transactions as requested by the
+  user by passing the `date_from` and `date_to` parameters to an ASPSP."; longest: "date_to is
+  ignored in this strategy." Neither mentions status.
+  Read: https://enablebanking.com/docs/faq/ (Enable Banking, undated). Silent on date ranges.
+  Read: https://enablebanking.com/blog/2024/03/11/changelog-february-2024 (Enable Banking, 2024-03-11
+  per URL). Quote: "the date_from and date_to parameters are handled in the same way as before."
+  Silent on pending items.
+  Read: https://enablebanking.com/blog/2024/10/29/how-to-sync-account-transactions-from-open-banking-apis-without-unique-transaction-ids
+  (Enable Banking, 2024-10-29 per URL). Quote: "This algorithm synchronises only "accounted"
+  transactions i.e. those with a status of BOOK in the Enable Banking API." Silent on pending items.
+  Not read, so not used: search summaries of per-bank changelog lines (e.g. one bank's "invalid
+  booking date values for pending transactions" removed) suggest that pending-item dates and fetching
+  vary by bank. That fits the delegation to the ASPSP but does not make a rule.
