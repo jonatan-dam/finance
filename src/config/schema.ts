@@ -28,6 +28,12 @@ const MIN_INCOME_YEAR = 2000;
 const MAX_INCOME_YEAR = 2100;
 const MIN_PAYMENT_DAY = 1;
 const MAX_PAYMENT_DAY = 31;
+const FIRST_MONTH = 1;
+const LAST_MONTH = 12;
+/** The two months a payer may choose for half withholding (SPEC, T003). */
+const HALF_TAX_MONTHS = [11, 12] as const;
+/** SPEC default for `tax.holiday_pay_month`: a common choice [U], not a rule. */
+export const DEFAULT_HOLIDAY_PAY_MONTH = 6;
 /** The only config version (SPEC). */
 const CONFIG_VERSION = 1;
 
@@ -179,6 +185,17 @@ const tax = z.strictObject({
   finnmark_zone: z.boolean({ error: "must be true or false" }),
   holiday_pay_rate: rate,
   expected_interest_ore: money.nullable(),
+  holiday_pay_month: int(
+    FIRST_MONTH,
+    LAST_MONTH,
+    "holiday_pay_month must be an integer from 1 to 12",
+  ).default(DEFAULT_HOLIDAY_PAY_MONTH),
+  half_tax_month: z.union([z.literal(HALF_TAX_MONTHS[0]), z.literal(HALF_TAX_MONTHS[1])], {
+    error: "half_tax_month must be 11 or 12",
+  }),
+  holiday_pay_rule: z.enum(["holiday-pay-exempt", "month-pay-exempt"], {
+    error: "holiday_pay_rule must be holiday-pay-exempt or month-pay-exempt",
+  }),
 });
 
 const sync = z.strictObject({

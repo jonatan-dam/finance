@@ -115,6 +115,12 @@ export type TaxConfig = {
   readonly finnmark_zone: boolean;
   readonly holiday_pay_rate: Rate;
   readonly expected_interest_ore: Money | null;
+  /** Month the payer pays holiday pay, 1–12; 6 when absent (T003). */
+  readonly holiday_pay_month: number;
+  /** Month the payer takes half withholding (T003). */
+  readonly half_tax_month: 11 | 12;
+  /** Which holiday-month exemption the payer uses (T003). */
+  readonly holiday_pay_rule: "holiday-pay-exempt" | "month-pay-exempt";
 };
 
 export type SyncConfig = { readonly times: readonly string[]; readonly timezone: string };

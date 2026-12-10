@@ -1,5 +1,14 @@
 {
   "_synthetic": true,
-  "_comment": "Pinned third-party reference files for golden tests: {name, url, sha256}. Filled by task T003.",
-  "sources": []
+  "_comment": "Pinned third-party reference files for golden tests: {name, url, sha256}; pnpm golden:fetch downloads each into .cache/golden/<name> and verifies sha256. Never committed. entry and entry_sha256 pin the single text file inside a zip (T003; values from docs/facts-log.md, 2026-12-09). url equals fact tax.text_tables.2026.url.",
+  "sources": [
+    {
+      "name": "alletabelleneienfiltilskatteetatenno.zip",
+      "url": "https://www.skatteetaten.no/contentassets/62ac7c2863c245398f9caa8b0c6b058a/alletabelleneienfiltilskatteetatenno.zip",
+      "sha256": "7efc309a1a0b5a815956aa12bda7c373813649b747a56f5ea044faad2a3a3a39",
+      "entry": "alleTabelleneIEnFilTilSkatteetatenNo.txt",
+      "entry_sha256": "51f7d0de944f979e8faaf38b8aa55678de7ac167a2e9896860cfcd197647feca",
+      "income_year": 2026
+    }
+  ]
 }

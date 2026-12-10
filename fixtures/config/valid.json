@@ -80,7 +80,9 @@
     "table_number": "SYNTHETIC-TABLE",
     "finnmark_zone": false,
     "holiday_pay_rate": "10.0",
-    "expected_interest_ore": null
+    "expected_interest_ore": null,
+    "half_tax_month": 12,
+    "holiday_pay_rule": "holiday-pay-exempt"
   },
   "sync": {
     "times": ["06:00", "18:00"],
