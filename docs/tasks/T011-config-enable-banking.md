@@ -116,6 +116,11 @@ a bank with `adapter: "enable-banking"`.
   owner's approval, or the SPEC? The T011 tests follow the SPEC (E7).
 - SPEC-QUESTION: E6 does not say where a missing `aspsp.name` or `aspsp.country`, or a non-object
   `aspsp`, is reported. The tests accept any `invalid-schema` issue at or below `banks[i].aspsp`.
+- **Re-run of the tests phase (2026-12-11, restart 1):** the files above were already committed and
+  nothing was changed. Checked again: `pnpm typecheck` and `pnpm fixtures:check` pass. 121 of the 129
+  T011 tests fail for the expected reasons: "expected the config to be accepted", "no generated config
+  was accepted", `example.json` has no `adapters.enable_banking`, and E12's `InstanceConfig.adapters`
+  check. The 8 that pass are the E12 type-level checks on the stub types, as noted above.
 - **Next step:** the owner reviews and runs `pnpm task approve T011 tests` (and decides the
   SPEC-QUESTION on the T002 test); then the plan phase.
 - **Failing checks:** the new tests and the fixture-based config tests listed above (expected before
