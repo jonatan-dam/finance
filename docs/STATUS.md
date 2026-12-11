@@ -18,7 +18,7 @@ T004 ingest spec gates passed; ADR 0009 proposed. Merged: T001–T004, T008, T00
 
 1. T010 config: review and merge gate (update the `src/config/SPEC.md` "draft" status line at merge);
    then T004 tests and implementation as a new task. Follow-up: config server URL/key tests.
-2. T011 tests gate (remove the untracked `.vitest/` first; decide its SPEC-QUESTION), then plan and implement; T005 tests phase after.
+2. T011 tests gate (decide its SPEC-QUESTION; `.vitest/` already removed), then plan and implement; T005 tests phase after.
 3. Planner specs T006/T007 per the owner's priority.
 
 Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,

@@ -130,7 +130,10 @@ a bank with `adapter: "enable-banking"`.
   report written during the first tests session) leaves the working tree dirty, and the runner's
   postcondition rejects a dirty tree. The test-writer guard does not allow deleting it. **Owner:**
   remove `.vitest/` (or add it to `.gitignore`), then `pnpm task unblock T011 tests` or approve.
-- **Next step:** the owner removes the untracked `.vitest/` directory, reviews, and runs
+- **Re-run of the tests phase (2026-12-11, restart 4):** nothing changed in the tests. `.vitest/` is
+  gone now and the tree was clean at session start. Same result: `pnpm typecheck` and
+  `pnpm fixtures:check` pass, and 121 of 129 T011 tests fail for the reasons above.
+- **Next step:** the owner reviews (the untracked `.vitest/` is already removed) and runs
   `pnpm task approve T011 tests` (and decides the
   SPEC-QUESTION on the T002 test); then the plan phase.
 - **Failing checks:** the new tests and the fixture-based config tests listed above (expected before
