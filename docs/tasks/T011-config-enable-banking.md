@@ -121,6 +121,9 @@ a bank with `adapter: "enable-banking"`.
   T011 tests fail for the expected reasons: "expected the config to be accepted", "no generated config
   was accepted", `example.json` has no `adapters.enable_banking`, and E12's `InstanceConfig.adapters`
   check. The 8 that pass are the E12 type-level checks on the stub types, as noted above.
+- **Re-run of the tests phase (2026-12-11, restart 2):** nothing changed. Checked again with the same
+  result: `pnpm typecheck` and `pnpm fixtures:check` pass, and 121 of 129 T011 tests fail for the
+  reasons above. No failure comes from a syntax, import or fixture error.
 - **Next step:** the owner reviews and runs `pnpm task approve T011 tests` (and decides the
   SPEC-QUESTION on the T002 test); then the plan phase.
 - **Failing checks:** the new tests and the fixture-based config tests listed above (expected before
