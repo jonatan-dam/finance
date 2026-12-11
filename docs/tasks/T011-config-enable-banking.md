@@ -77,73 +77,23 @@ a bank with `adapter: "enable-banking"`.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests written (tests phase); they await the tests gate. Implementation has not
-  started (`git diff main...HEAD -- src` lists only `.md`, `index.ts`, `types.ts` and tests).
-- **Done:** wrote the T011 tests, interface types and fixture update below. Commit "T011: hand-off tests".
-- **Test files** (all fail at run time because `src/config` does not implement T011 yet):
-  - `src/config/config.enable-banking.test.ts`: E1–E11, plus the SPEC § Synthetic examples rows for
-    T011 and the Enable Banking example. Fails because the schema rejects `adapters`, `aspsp` and
-    `balance_type` as unknown keys, so valid configs are refused ("expected the config to be accepted"),
-    and `config/example.json` has no `adapters.enable_banking` yet. Each rejection test first checks that
-    the unedited fixture loads, so none passes by refusing the new fields wholesale.
-  - `src/config/config.enable-banking.properties.test.ts`: the four T011 property invariants (aspsp iff
-    EB bank, EB profile non-null with `balance_type`, `adapters` always present with integers in
-    range, removal of `adapters.enable_banking` valid iff no EB bank, sb1→EB switch fails at `aspsp`),
-    plus "returned unchanged". Fixed seed via `tests/helpers/money.ts`. Fails because no generated
-    valid config is accepted.
-  - `src/config/config.enable-banking-types.test.ts`: E12 type-level checks with the compiler API.
-    "InstanceConfig.adapters is a required AdaptersConfig" fails (not in the type yet); the checks on
-    the stub types `AspspConfig`, `AdaptersConfig`, `EnableBankingConfig`, `BankConfig.aspsp` and
-    `BankProfile.balance_type` pass, as type-level tests on stubs do (same as T010's M12).
-- **Fixture:** `fixtures/config/valid.json` now has `banks[1].aspsp`, `profiles.profile-b.balance_type:
-  "ITAV"` and `adapters.enable_banking` (synthetic), as the SPEC asks. Until the implementation lands,
-  the T002, T009/T003 and T010 config tests and `src/tax/withholding.card.test.ts` fail too, because
-  the current schema refuses the fixture's new keys; they should pass after implementation, except
-  the test named in the SPEC-QUESTION below.
-- **Stubs:** `src/config/types.ts` and `index.ts` export `AspspConfig`, `AdaptersConfig`,
-  `EnableBankingConfig`; `BankConfig.aspsp?` and `BankProfile.balance_type?` added. No function stubs
-  (T011 adds no functions).
-- **For the implementer:** add `readonly adapters: AdaptersConfig` to `InstanceConfig` (left out of the
-  stub because `load.ts` builds an `InstanceConfig` literal and the type check would break; the tests
-  read it through a cast, as T010 did with `ingest`), and update `config/example.json` (E1; this role
-  may not write it).
-- SPEC-QUESTION: the approved T002 test `src/config/config.schema.test.ts` "AC12 … profile: null needs
-  no entry in profiles" sets `banks[1].profile: null` and `profiles: {}` and expects `ok: true`. In the
-  shared fixture `banks[1]` is the EB bank (E1 requires one), and E7 rejects an EB bank with
-  `profile: null`; with `profiles: {}` the bank cannot name a profile either. No fixture change makes
-  both hold, so the SPEC's "existing T002 and T010 tests then pass unchanged" is not true for this one
-  test. Which should change: that T002 test (for example to null the sb1 bank `banks[0]`), with the
-  owner's approval, or the SPEC? The T011 tests follow the SPEC (E7).
-  - Owner decision (2026-12-11): the T002 AC12 test setup changes (banks[1] becomes sb1); SPEC line
-    updated.
-- SPEC-QUESTION: E6 does not say where a missing `aspsp.name` or `aspsp.country`, or a non-object
-  `aspsp`, is reported. The tests accept any `invalid-schema` issue at or below `banks[i].aspsp`.
-  - Owner decision (2026-12-11): missing aspsp fields are reported at their own path (E6 updated).
-- **Re-run of the tests phase (2026-12-11, restart 1):** the files above were already committed and
-  nothing was changed. Checked again: `pnpm typecheck` and `pnpm fixtures:check` pass. 121 of the 129
-  T011 tests fail for the expected reasons: "expected the config to be accepted", "no generated config
-  was accepted", `example.json` has no `adapters.enable_banking`, and E12's `InstanceConfig.adapters`
-  check. The 8 that pass are the E12 type-level checks on the stub types, as noted above.
-- **Re-run of the tests phase (2026-12-11, restart 2):** nothing changed. Checked again with the same
-  result: `pnpm typecheck` and `pnpm fixtures:check` pass, and 121 of 129 T011 tests fail for the
-  reasons above. No failure comes from a syntax, import or fixture error.
-- **Re-run of the tests phase (2026-12-11, restart 3):** nothing changed in the tests. Same result:
-  `pnpm typecheck` and `pnpm fixtures:check` pass; 121 of 129 T011 tests fail for the reasons above.
-  Likely cause of the repeated restarts [L]: an untracked `.vitest/json/output.json` (a vitest JSON
-  report written during the first tests session) leaves the working tree dirty, and the runner's
-  postcondition rejects a dirty tree. The test-writer guard does not allow deleting it. **Owner:**
-  remove `.vitest/` (or add it to `.gitignore`), then `pnpm task unblock T011 tests` or approve.
-- **Re-run of the tests phase (2026-12-11, restart 4):** nothing changed in the tests. `.vitest/` is
-  gone now and the tree was clean at session start. Same result: `pnpm typecheck` and
-  `pnpm fixtures:check` pass, and 121 of 129 T011 tests fail for the reasons above.
-- **Next step:** the owner reviews (the untracked `.vitest/` is already removed) and runs
-  `pnpm task approve T011 tests` (and decides the
-  SPEC-QUESTION on the T002 test); then the plan phase.
-- **Failing checks:** the new tests and the fixture-based config tests listed above (expected before
-  implementation). `pnpm typecheck`, lint, format and `pnpm fixtures:check` pass.
-- **Files changed:** `fixtures/config/valid.json`, `src/config/types.ts`, `src/config/index.ts`,
-  `src/config/config.enable-banking.test.ts`, `src/config/config.enable-banking.properties.test.ts`,
-  `src/config/config.enable-banking-types.test.ts`, this file, `docs/STATUS.md`.
+- **Phase and state:** plan phase done. `docs/tasks/T011-plan.md` is written and awaits the plan gate.
+  Tests were approved earlier (files: `src/config/config.enable-banking.test.ts`,
+  `config.enable-banking.properties.test.ts`, `config.enable-banking-types.test.ts`; fixture
+  `fixtures/config/valid.json` updated). Implementation has not started.
+- **Done:** wrote the plan (6 steps: zod shapes for `aspsp`, `balance_type`, `adapters.enable_banking`
+  and the redirect-URL check; cross-field rules in `rules.ts`; loader default `adapters: {}`;
+  `InstanceConfig.adapters` in `types.ts`; synthetic fields in `config/example.json`; full check).
+  Commit "T011: hand-off plan".
+- **Next step:** the owner reviews the plan and runs `pnpm task approve T011 plan`; then the implement
+  phase follows `docs/tasks/T011-plan.md`.
+- **Failing checks:** the T011 tests, the fixture-based T002/T009/T010 config tests and
+  `src/tax/withholding.card.test.ts` fail until implementation (the current schema refuses the
+  fixture's new keys). Expected. `pnpm typecheck`, lint and `pnpm fixtures:check` passed at the tests phase.
+- **Files changed (this session):** `docs/tasks/T011-plan.md`, this file, `docs/STATUS.md`.
+- Closed SPEC-QUESTIONs (owner decisions 2026-12-11): the T002 AC12 test setup makes `banks[1]` an
+  `sb1` bank (SPEC updated); missing `aspsp.name`/`aspsp.country` are reported at their own path (E6
+  updated). No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
 
 ## Decisions and assumptions (with labels)
 
@@ -174,5 +124,9 @@ a bank with `adapter: "enable-banking"`.
 - Tests phase (2026-12-11): the T011 property generators live in the new T011 properties file, not in
   the approved T002 generator file, so no approved test file is edited. The shared fixture now covers
   the new fields for the T002 generators [L].
+- Plan phase (2026-12-11): `redirect_url` rejects any `#` in the raw string, because
+  `new URL("https://app.example/cb#").hash` is `""` [V] (checked in the local Node runtime,
+  2026-12-11). The loader builds `adapters` as `d.adapters ?? {}` rather than a zod default, so no
+  default object is shared between parses [L].
 - Tests phase: removing the EB bank "along with its accounts" also moves `loans[1].detection.from_account`
   from acc-002 to acc-001 in the tests, because the fixture's second loan points at that account [L].
