@@ -114,8 +114,11 @@ a bank with `adapter: "enable-banking"`.
   both hold, so the SPEC's "existing T002 and T010 tests then pass unchanged" is not true for this one
   test. Which should change: that T002 test (for example to null the sb1 bank `banks[0]`), with the
   owner's approval, or the SPEC? The T011 tests follow the SPEC (E7).
+  - Owner decision (2026-12-11): the T002 AC12 test setup changes (banks[1] becomes sb1); SPEC line
+    updated.
 - SPEC-QUESTION: E6 does not say where a missing `aspsp.name` or `aspsp.country`, or a non-object
   `aspsp`, is reported. The tests accept any `invalid-schema` issue at or below `banks[i].aspsp`.
+  - Owner decision (2026-12-11): missing aspsp fields are reported at their own path (E6 updated).
 - **Re-run of the tests phase (2026-12-11, restart 1):** the files above were already committed and
   nothing was changed. Checked again: `pnpm typecheck` and `pnpm fixtures:check` pass. 121 of the 129
   T011 tests fail for the expected reasons: "expected the config to be accepted", "no generated config

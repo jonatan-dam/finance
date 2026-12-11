@@ -370,7 +370,9 @@ export type StoreConfig = {
 
 The tests phase updates the shared fixture `fixtures/config/valid.json`. Its `enable-banking` bank
 gets `aspsp`, that bank's profile gets `balance_type`, and the fixture gets `adapters.enable_banking`,
-all with synthetic values. The existing T002 and T010 tests then pass unchanged. "EB bank" below means
+all with synthetic values. The existing T002 and T010 tests then pass unchanged, except the setup of
+the T002 AC12 test "profile: null needs no entry in profiles", which makes `banks[1]` an `sb1` bank
+because of E7. "EB bank" below means
 a bank with `adapter: "enable-banking"`.
 
 - [ ] E1 `config/example.json` and `fixtures/config/valid.json` load with `ok: true`. Each carries
@@ -396,7 +398,9 @@ a bank with `adapter: "enable-banking"`.
 - [ ] E6 An EB bank without `aspsp`, and an `sb1` bank with `aspsp`, each return `invalid-schema` at
       `banks[i].aspsp`. `aspsp.name` as `""`, `null` or a number is rejected at `banks[i].aspsp.name`.
       `aspsp.country` as `"no"`, `"NOR"`, `"N"`, `""` or `47` is rejected at `banks[i].aspsp.country`.
-      `"NO"`, `"SE"` and `"ZZ"` are accepted (format only).
+      `"NO"`, `"SE"` and `"ZZ"` are accepted (format only). A missing `name` or `country` is reported
+      at `banks[i].aspsp.name` or `banks[i].aspsp.country`; an `aspsp` that is not an object at
+      `banks[i].aspsp`.
 - [ ] E7 An EB bank with `profile: null` returns `invalid-schema` at `banks[i].profile`. An `sb1` bank
       with `profile: null` still loads. An EB bank naming a missing profile still returns
       `invalid-reference` at `banks[i].profile`.
