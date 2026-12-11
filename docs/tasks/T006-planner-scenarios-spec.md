@@ -100,7 +100,7 @@ General
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec phase done; draft awaiting the owner's spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** owner interview (3 rounds, 11 answers); `src/planner/SPEC.md` § Scenarios (API, rules,
   scenario JSON v1, P1–P22, invariants, examples E1–E21, config options, out of scope, open
   questions); `src/planner/CLAUDE.md`; seven `lending.*` placeholder facts (`?`); follow-up task
