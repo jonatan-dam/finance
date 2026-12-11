@@ -65,20 +65,20 @@ spec gate):
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan done (2026-12-11), ready for the plan gate. The spec gate passed
-  2026-12-10 and the tests gate 2026-12-11.
-- **Done:** `docs/tasks/T010-plan.md`, 5 steps: (1) zod schema for `ingest`, `pending_match` and
-  `stable_id_field` in `schema.ts`; (2) the stable-id pairing and non-empty `pending_match` rules in
-  `rules.ts`; (3) `InstanceConfig.ingest` in `types.ts` and `ingest: d.ingest` in `load.ts`;
-  (4) the T010 fields in `config/example.json`; (5) `pnpm check`. Commit "T010: hand-off plan".
-- **Next step:** owner runs `pnpm task approve T010 plan`; then the implement phase follows the plan.
-- **Failing checks:** `pnpm test -- src/config`: the approved T010 tests and the fixture-based
-  config tests fail until implementation (expected, unchanged since the tests phase).
-- **Files changed:** `docs/tasks/T010-plan.md`, `docs/tasks/T010-config-ingest-matching.md`,
+- **Phase and state:** implement done (2026-12-11), all 5 plan steps followed without deviation;
+  ready for review and the merge gate.
+- **Done:** commits "T010: schema for ingest, pending_match and stable_id_field",
+  "T010: stable-id pairing and non-empty pending_match rules",
+  "T010: InstanceConfig.ingest in types and loader",
+  "T010: ingest matching fields in the example config". `pnpm check` passes (all tests, golden,
+  fixtures, secrets, public:check). No approved test, fixture or golden file was touched.
+- **Next step:** review (`/review-task T010`, `/security-pass T010`), then the owner's merge gate.
+  At merge, update the `src/config/SPEC.md` status line from "draft".
+- **Failing checks:** none.
+- **Files changed:** `src/config/schema.ts`, `src/config/rules.ts`, `src/config/types.ts`,
+  `src/config/load.ts`, `config/example.json`, `docs/tasks/T010-config-ingest-matching.md`,
   `docs/STATUS.md`.
-- Earlier phases: the spec (commit "T010: hand-off spec") and tests (commit "T010: hand-off tests")
-  are done. The test-writer left `InstanceConfig.ingest` out of `types.ts` on purpose, and
-  `config/example.json` unchanged. Both are plan steps 3 and 4.
+- Earlier phases: spec, tests and plan done (commits "T010: hand-off spec/tests/plan").
 - No open TEST-DISPUTE, SPEC-QUESTION or SCOPE line.
 
 ## Decisions and assumptions (with labels)

@@ -9,14 +9,14 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T010 config (ingest matching fields, M1–M12): spec and tests gates passed; plan ready, awaiting the
-plan gate (`docs/tasks/T010-plan.md`). T004 ingest spec (spec and
+T010 config (ingest matching fields, M1–M12): implemented, `pnpm check` green; awaiting review and
+the merge gate. T004 ingest spec (spec and
 merge gates passed): dedup and pending-to-booked SPEC (D1–D19, E1–E15), ADR 0009 proposed. Merged: T001 (#8), T002 (#11), T003 (#18), T008 (#14, #15),
 T009 (#21), runner and CI changes (#12, #13, #19), facts re-verification (#16, #17, #20).
 
 ## Next 3 tasks
 
-1. T010 config: plan gate, then implement (5 steps); then the T004 tests and implementation as a
+1. T010 config: review and merge gate; then the T004 tests and implementation as a
    new task. The `src/config/SPEC.md` status line still says "draft"; update it at merge.
    Follow-up: config server URL/key tests.
 2. T005 (see `docs/tasks/`), or the planner specs T006/T007 per the owner's priority.
