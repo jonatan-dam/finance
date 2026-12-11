@@ -6,8 +6,11 @@ Read SPEC.md first. Public API: `src/adapters/enable-banking/index.ts` (nothing 
 ## Invariants
 - Bank-agnostic: no bank name or bank-specific branch in code; differences come from profiles (ADR 0003).
 - Read-only account information; no payment initiation.
-- The private key and JWTs are never logged and never leave the production machine.
-- At most the configured fetches per day; default from facts (`enable_banking.background_fetches_per_day`).
+- The private key never reaches the adapter (injected `Signer`). JWTs, session ids, codes, states, account uids and response bodies are never logged or put in an error, and never leave the production machine.
+- Stateless: fetches only when called. The per-day limit (default from fact `enable_banking.background_fetches_per_day`) is enforced by the ingest schedule, not here.
+- Only GET is retried; a rate-limit answer is never retried. Requests go only to `options.baseUrl`.
+- Fetch (I/O) returns raw bodies; parsing is pure and separate, so raw responses are stored before parsing.
+- Public API facts (base URL, JWT claims, error codes) arrive through options; the adapter never imports `facts`.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
