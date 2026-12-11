@@ -194,6 +194,45 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
   }
 
+  // Enable Banking options (T011). Only presence is checked here; the schema reports wrong types.
+  const ebProfiles = new Set<string>();
+  let anyEb = false;
+  for (const [i, bank] of items(input, "banks")) {
+    const base = childPath("banks", i);
+    if (bank.adapter === "enable-banking") {
+      anyEb = true;
+      if (!has(bank, "aspsp"))
+        add("invalid-schema", `${base}.aspsp`, "required when adapter is enable-banking");
+      if (bank.profile === null) {
+        add("invalid-schema", `${base}.profile`, "must not be null when adapter is enable-banking");
+      } else if (typeof bank.profile === "string") {
+        ebProfiles.add(bank.profile);
+      }
+    } else if (bank.adapter === "sb1" && has(bank, "aspsp")) {
+      add("invalid-schema", `${base}.aspsp`, "not allowed when adapter is not enable-banking");
+    }
+  }
+  if (anyEb) {
+    const adapters = input.adapters;
+    // A non-object adapters is left to the schema.
+    if (!has(input, "adapters") || (isObj(adapters) && !has(adapters, "enable_banking"))) {
+      add("invalid-schema", "adapters.enable_banking", "required when a bank uses enable-banking");
+    }
+  }
+  if (isObj(profiles)) {
+    for (const key of ebProfiles) {
+      if (!Object.hasOwn(profiles, key)) continue;
+      const p = profiles[key];
+      if (isObj(p) && !has(p, "balance_type")) {
+        add(
+          "invalid-schema",
+          `${childPath("profiles", key)}.balance_type`,
+          "required when an enable-banking bank names the profile",
+        );
+      }
+    }
+  }
+
   return issues;
 }
 

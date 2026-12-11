@@ -77,6 +77,8 @@ export function parseConfig(input: unknown, file: string): ConfigResult<Instance
     loans: d.loans,
     tax: d.tax,
     ingest: d.ingest,
+    // A fresh object per parse, so deepFreeze never freezes a shared default (plan step 3).
+    adapters: d.adapters ?? {},
     sync: d.sync,
     hosting: d.hosting,
     alerts: d.alerts,

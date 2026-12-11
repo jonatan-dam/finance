@@ -91,18 +91,49 @@ function isKnownTimeZone(zone: string): boolean {
   }
 }
 
-function isAllowedServerUrl(s: string): boolean {
-  let url: URL;
+function parseUrl(s: string): URL | undefined {
   try {
-    url = new URL(s);
+    return new URL(s);
   } catch {
-    return false;
+    return undefined;
   }
-  // No user info, query or fragment: a credential must never sit inline (security round 1).
-  if (url.username !== "" || url.password !== "" || url.search !== "" || url.hash !== "")
-    return false;
+}
+
+/** https, or http only for localhost; no user info (shared by server_url and redirect_url). */
+function isHttpsOrLocalNoUserInfo(url: URL): boolean {
+  // A credential must never sit inline (security round 1).
+  if (url.username !== "" || url.password !== "") return false;
   return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
 }
+
+function isAllowedServerUrl(s: string): boolean {
+  const url = parseUrl(s);
+  if (url === undefined) return false;
+  // No query or fragment either.
+  if (url.search !== "" || url.hash !== "") return false;
+  return isHttpsOrLocalNoUserInfo(url);
+}
+
+/**
+ * Consent redirect URL (T011): the server_url rule, but a query string is allowed. Any `#` in the raw
+ * string is rejected, because a bare trailing `#` parses to an empty `hash` (plan step 1).
+ */
+function isAllowedRedirectUrl(s: string): boolean {
+  if (s.includes("#")) return false;
+  const url = parseUrl(s);
+  return url !== undefined && isHttpsOrLocalNoUserInfo(url);
+}
+
+/** Two upper-case letters; format only (SPEC, T011). */
+const COUNTRY_PATTERN = /^[A-Z]{2}$/;
+
+/** The aggregator's institution key (T011); required or forbidden by adapter in rules.ts. */
+const aspsp = z.strictObject({
+  name: nonEmpty("aspsp.name"),
+  country: z
+    .string({ error: "country must be a string" })
+    .regex(COUNTRY_PATTERN, { error: "country must be two upper-case letters" }),
+});
 
 const bank = z.strictObject({
   id,
@@ -110,6 +141,7 @@ const bank = z.strictObject({
   institution: nonEmpty("institution"),
   profile: id.nullable(),
   credentials_ref: secretRef,
+  aspsp: aspsp.exactOptional(),
 });
 
 /** Per-bank override of the ingest matching defaults (T010); non-emptiness is checked in rules.ts. */
@@ -130,6 +162,7 @@ const profile = z.strictObject({
   booking_date_field: nonEmpty("booking_date_field"),
   stable_id_field: nonEmpty("stable_id_field").exactOptional(),
   pending_match: pendingMatch.exactOptional(),
+  balance_type: nonEmpty("balance_type").exactOptional(),
 });
 
 const account = z.strictObject({
@@ -268,6 +301,20 @@ const store = z.strictObject({
     .exactOptional(),
 });
 
+/** Enable Banking route settings (T011); required when a bank uses it, checked in rules.ts. */
+const enableBanking = z.strictObject({
+  redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
+    error:
+      "redirect_url must be an absolute https URL (http only for localhost), with no user info or fragment",
+  }),
+  max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
+  retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
+  max_pages: int(1, undefined, "max_pages must be an integer ≥ 1"),
+  request_timeout_ms: int(1, undefined, "request_timeout_ms must be an integer ≥ 1"),
+});
+
+const adapters = z.strictObject({ enable_banking: enableBanking.exactOptional() });
+
 export const configSchema = z.strictObject({
   _comment: z.string({ error: "_comment must be a string" }).exactOptional(),
   _synthetic: z.literal(true, { error: "_synthetic must be true" }).exactOptional(),
@@ -281,6 +328,7 @@ export const configSchema = z.strictObject({
   loans: z.array(loan, { error: "loans must be a list" }),
   tax,
   ingest,
+  adapters: adapters.exactOptional(),
   sync,
   hosting,
   alerts,

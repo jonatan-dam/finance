@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010). Every value is invented.",
+  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010, T011). Every value is invented.",
   "version": 1,
   "banks": [
     {
@@ -15,7 +15,8 @@
       "adapter": "enable-banking",
       "institution": "Example Bank B",
       "profile": "profile-b",
-      "credentials_ref": "secret:bank-b"
+      "credentials_ref": "secret:bank-b",
+      "aspsp": { "name": "Example Bank B", "country": "NO" }
     }
   ],
   "profiles": {
@@ -25,7 +26,8 @@
       "pending_has_stable_id": false,
       "amount_sign": "debit_negative",
       "booking_date_field": "booking_date",
-      "pending_match": { "window_days": 3 }
+      "pending_match": { "window_days": 3 },
+      "balance_type": "ITAV"
     },
     "profile-c": {
       "consent_days": 180,
@@ -120,5 +122,14 @@
     "pending_match_window_days": 5,
     "pending_amount_tolerance_ore": 5000,
     "pending_stale_after_days": 10
+  },
+  "adapters": {
+    "enable_banking": {
+      "redirect_url": "https://app.example/consent/callback",
+      "max_retries": 2,
+      "retry_backoff_ms": 1000,
+      "max_pages": 50,
+      "request_timeout_ms": 10000
+    }
   }
 }

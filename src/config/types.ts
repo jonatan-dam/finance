@@ -45,6 +45,8 @@ export type InstanceConfig = {
   readonly loans: readonly LoanConfig[];
   readonly tax: TaxConfig;
   readonly ingest: IngestConfig;
+  /** `{}` when the input has none (T011). */
+  readonly adapters: AdaptersConfig;
   readonly sync: SyncConfig;
   readonly hosting: HostingConfig;
   readonly alerts: AlertsConfig;
@@ -58,9 +60,38 @@ export type BankConfig = {
   readonly adapter: "sb1" | "enable-banking";
   /** Display name only; code never branches on it. */
   readonly institution: string;
-  /** Key in `profiles`, or null for the adapter's defaults. */
+  /** Key in `profiles`, or null for the adapter's defaults; never null for `enable-banking` (T011). */
   readonly profile: string | null;
   readonly credentials_ref: SecretRef;
+  /** The bank as the aggregator lists it; present exactly when `adapter` is `enable-banking` (T011). */
+  readonly aspsp?: AspspConfig;
+};
+
+/** Bank name and country at the aggregator, used to start consent (T011). */
+export type AspspConfig = {
+  /** Non-empty. */
+  readonly name: string;
+  /** Two upper-case letters (ISO 3166-1 alpha-2 format; no list of codes is checked). */
+  readonly country: string;
+};
+
+/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
+export type AdaptersConfig = {
+  readonly enable_banking?: EnableBankingConfig;
+};
+
+/** Settings for the Enable Banking route (`src/adapters/enable-banking/SPEC.md` § Config options, T011). */
+export type EnableBankingConfig = {
+  /** Where the bank sends the person back after consent; absolute https URL (http only for localhost). */
+  readonly redirect_url: string;
+  /** Retries of a GET after a network error or 5xx; integer ≥ 0. */
+  readonly max_retries: number;
+  /** Wait before each retry in milliseconds; integer ≥ 0. */
+  readonly retry_backoff_ms: number;
+  /** Most transaction pages fetched per account per call; integer ≥ 1. */
+  readonly max_pages: number;
+  /** Timeout for one HTTP request in milliseconds; integer ≥ 1. */
+  readonly request_timeout_ms: number;
 };
 
 /** Bank-specific behaviour behind an adapter (ADR 0003). */
@@ -74,6 +105,8 @@ export type BankProfile = {
   readonly stable_id_field?: string;
   /** Per-bank override of the `ingest` matching defaults; absent means no override (T010). */
   readonly pending_match?: PendingMatchOverride;
+  /** Balance type code reported as the account balance; required when an `enable-banking` bank uses the profile (T011). */
+  readonly balance_type?: string;
 };
 
 /** Per-bank matching override; at least one field is present. A missing field falls back to `ingest` (T010). */

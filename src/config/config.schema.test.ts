@@ -466,6 +466,9 @@ describe("AC12: cross-references return invalid-reference", () => {
 
   it("profile: null needs no entry in profiles", () => {
     const result = parseEdited((c) => {
+      // T011 E7: an enable-banking bank needs a profile, so make bank 1 an sb1 bank here.
+      setAt(c, "banks[1].adapter", "sb1");
+      deleteAt(c, "banks[1].aspsp");
       setAt(c, "banks[1].profile", null);
       setAt(c, "profiles", {});
     });
