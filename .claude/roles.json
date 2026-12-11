@@ -186,7 +186,7 @@
       "implement": { "role": "implementer", "chore_role": "mechanic", "skill": "implement-task" },
       "review": { "role": null, "skill": "review-task", "permissionMode": "default" },
       "security": { "role": null, "skill": "security-pass", "permissionMode": "default" },
-      "status": { "role": "mechanic", "skill": "end-session" }
+      "status": { "role": "mechanic", "skill": "merge-status" }
     }
   }
 }

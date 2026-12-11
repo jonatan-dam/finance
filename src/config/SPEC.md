@@ -1,7 +1,7 @@
 # Config: specification
 
-Status: draft, awaiting spec gate (T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
-The T010 section (`ingest` and profile matching fields) is implemented and awaits the merge gate.
+Status: approved and merged (T002: instance config; T010: `ingest` and profile matching fields;
+T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
