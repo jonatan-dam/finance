@@ -76,6 +76,7 @@ export function parseConfig(input: unknown, file: string): ConfigResult<Instance
     accounts: d.accounts,
     loans: d.loans,
     tax: d.tax,
+    ingest: d.ingest,
     sync: d.sync,
     hosting: d.hosting,
     alerts: d.alerts,

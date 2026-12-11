@@ -44,6 +44,7 @@ export type InstanceConfig = {
   readonly accounts: readonly AccountConfig[];
   readonly loans: readonly LoanConfig[];
   readonly tax: TaxConfig;
+  readonly ingest: IngestConfig;
   readonly sync: SyncConfig;
   readonly hosting: HostingConfig;
   readonly alerts: AlertsConfig;
@@ -81,11 +82,7 @@ export type PendingMatchOverride = {
   readonly amount_tolerance_ore?: Money;
 };
 
-/**
- * Instance-wide pending-to-booked matching settings (T010).
- * SPEC: `InstanceConfig.ingest: IngestConfig` (required). Not added to `InstanceConfig` in the tests
- * phase, because the existing loader would then fail the type check; the implementer adds it.
- */
+/** Instance-wide pending-to-booked matching settings (T010); required. */
 export type IngestConfig = {
   /** A booking may be at most this many days after the pending item's date; integer ≥ 0. */
   readonly pending_match_window_days: number;
