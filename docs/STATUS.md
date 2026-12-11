@@ -9,8 +9,8 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T005 Enable Banking adapter spec (A1–A28, X1–X25): written, awaiting the spec gate. T011 config
-spec (E1–E12, `src/config/SPEC.md#enable-banking-options`): written, awaiting the spec gate after T005.
+T005 Enable Banking adapter spec (A1–A28, X1–X25): awaiting the spec gate. T011 config: tests written
+(E1–E12, fixture updated), awaiting the tests gate; one SPEC-QUESTION on a T002 test (task file).
 T010 config: implemented, `pnpm check` green; awaiting review and the merge gate.
 T004 ingest spec gates passed; ADR 0009 proposed. Merged: T001–T004, T008, T009, runner/CI and facts PRs.
 
@@ -18,7 +18,7 @@ T004 ingest spec gates passed; ADR 0009 proposed. Merged: T001–T004, T008, T00
 
 1. T010 config: review and merge gate (update the `src/config/SPEC.md` "draft" status line at merge);
    then T004 tests and implementation as a new task. Follow-up: config server URL/key tests.
-2. T005 spec gate, then T011 spec gate and tests (fixture update), then the T005 tests phase.
+2. T011 tests gate (decide its SPEC-QUESTION), then plan and implement; T005 tests phase after.
 3. Planner specs T006/T007 per the owner's priority.
 
 Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
