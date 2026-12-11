@@ -69,6 +69,30 @@ export type BankProfile = {
   readonly pending_has_stable_id: boolean;
   readonly amount_sign: "debit_negative" | "debit_positive";
   readonly booking_date_field: string;
+  /** Source field holding the bank's id that stays the same from pending to booked; present exactly when `pending_has_stable_id` is true (T010). */
+  readonly stable_id_field?: string;
+  /** Per-bank override of the `ingest` matching defaults; absent means no override (T010). */
+  readonly pending_match?: PendingMatchOverride;
+};
+
+/** Per-bank matching override; at least one field is present. A missing field falls back to `ingest` (T010). */
+export type PendingMatchOverride = {
+  readonly window_days?: number;
+  readonly amount_tolerance_ore?: Money;
+};
+
+/**
+ * Instance-wide pending-to-booked matching settings (T010).
+ * SPEC: `InstanceConfig.ingest: IngestConfig` (required). Not added to `InstanceConfig` in the tests
+ * phase, because the existing loader would then fail the type check; the implementer adds it.
+ */
+export type IngestConfig = {
+  /** A booking may be at most this many days after the pending item's date; integer ≥ 0. */
+  readonly pending_match_window_days: number;
+  /** Largest |booked − pending| amount still treated as the same purchase; Money ≥ 0. */
+  readonly pending_amount_tolerance_ore: Money;
+  /** A pending item older than this many days is flagged once; integer ≥ 1. */
+  readonly pending_stale_after_days: number;
 };
 
 export type AccountConfig = {

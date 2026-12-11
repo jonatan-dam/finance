@@ -65,6 +65,43 @@ spec gate):
 
 ## Progress / hand-off (written by /end-session)
 
+- **Phase and state:** tests done (2026-12-11), awaiting the tests gate.
+- **Done:** tests and stubs for M1–M12 plus the T010 property invariants (commit "T010: hand-off tests").
+- **Next step:** owner runs `pnpm task approve T010 tests`; then the plan phase.
+- **Failing checks:** `pnpm test -- src/config`: the new T010 tests and the fixture-based config
+  tests fail until implementation (expected). `pnpm typecheck`, `eslint src/config`, `fixtures:check` pass.
+- **Files changed:** `fixtures/config/valid.json`, `src/config/types.ts`, `src/config/index.ts`,
+  `src/config/config.properties.test.ts`, `src/config/config.ingest-matching.test.ts`,
+  `src/config/config.ingest-matching.properties.test.ts`, `src/config/config.ingest-types.test.ts`,
+  this task file. `docs/STATUS.md` was not updated (turn budget); next session: set T010 to "tests done, awaiting tests gate".
+- The earlier spec-phase entry below is superseded.
+
+### Tests phase (2026-12-11)
+
+- `src/config/config.ingest-matching.test.ts`: M1–M11 (examples, SPEC synthetic-example rows,
+  boundaries 0/1/-1/2.5/"5"/null/2**53/MAX_SAFE_INTEGER). Fails: the current schema rejects
+  `ingest`, `pending_match` and `stable_id_field` as unknown keys, and `config/example.json` has no
+  T010 fields yet (M1). Rejection tests carry a contrast case (same path, valid value must load), so
+  they do not pass on the old unknown-key rejection.
+- `src/config/config.ingest-matching.properties.test.ts`: the four T010 property invariants. Fails:
+  no generated config is accepted (non-vacuity guard), flip and no-cross-check properties reject.
+- `src/config/config.ingest-types.test.ts`: M12, compiled with the TypeScript compiler API at test
+  time. Fails: `Property 'ingest' does not exist on type 'InstanceConfig'`. The other type checks pass
+  against the stubs.
+- `src/config/config.properties.test.ts` (T002): generator extended to `ingest`, `pending_match` and
+  `stable_id_field`, as the SPEC requires. Its valid/round-trip/unknown-key properties fail until
+  the implementation lands.
+- `fixtures/config/valid.json`: `ingest` 5/5000/10, `profile-b.pending_match {window_days: 3}`, new
+  unreferenced `profile-c` with `pending_has_stable_id: true` and `stable_id_field`. Every existing
+  config test that relies on the fixture fails until the implementation lands (expected).
+- Stubs: `types.ts` gains `IngestConfig`, `PendingMatchOverride` and the two optional `BankProfile`
+  fields; `index.ts` exports both types.
+- Decision [L]: `InstanceConfig.ingest` was NOT added to `types.ts`. Being required, it would break
+  `pnpm typecheck` in `load.ts`, which the test-writer may not edit. The implementer adds it, plus
+  `ingest: d.ingest` in `load.ts`. The tests read it through a cast (`ingestOf`) until then.
+- The implementer must also update `config/example.json` (M1; not writable in the tests phase).
+- No SPEC-QUESTION.
+
 - **Phase and state:** spec done (draft, awaiting the spec gate, 2026-12-10).
 - **Done:** owner interview (6 questions; every answer was the recommended default). Updated
   `src/config/SPEC.md` (§Public API types `IngestConfig` and `PendingMatchOverride`, plus
