@@ -30,8 +30,7 @@ Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
 - T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
-- SPEC.md status line for planner still says draft; ADR 0007 still says proposed (due at spec gate).
-- T007: approve or reject the planner-web spec; then accept ADR 0007 and ADR 0010.
+- T007 spec gate; then set the planner and planner-web SPEC status lines, accept ADRs 0007 and 0010.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
