@@ -1,6 +1,6 @@
 # Tax: specification
 
-Status: draft, awaiting spec gate (T003: Withholding)
+Status: Withholding approved and merged (T003).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

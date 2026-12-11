@@ -1,6 +1,6 @@
 # Ingest: specification
 
-Status: draft, awaiting spec gate (sections Dedup and Pending to booked, task T004; Schedule is still TBD)
+Status: Dedup and Pending to booked approved (T004 spec gate); not yet implemented. Schedule is still TBD.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

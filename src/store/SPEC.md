@@ -1,6 +1,6 @@
 # Store: specification
 
-Status: draft, awaiting spec gate (T009: Withholding tables)
+Status: Withholding tables approved and merged (T009).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

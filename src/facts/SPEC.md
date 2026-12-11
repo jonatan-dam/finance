@@ -1,6 +1,6 @@
 # Facts: specification
 
-Status: draft, awaiting spec gate (T002)
+Status: approved and merged (T002).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

@@ -9,28 +9,28 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T005 Enable Banking adapter spec (A1–A28, X1–X25): awaiting the spec gate. T011 config: implemented
-(E1–E12), `pnpm check` green; awaiting review and the merge gate.
-T010 config: implemented, `pnpm check` green; awaiting review and the merge gate.
-T004 ingest spec gates passed; ADR 0009 proposed. Merged: T001–T004, T008, T009, runner/CI and facts PRs.
+T006 planner scenarios spec: spec phase started, nothing committed yet; resume with
+`pnpm task next --id T006`. T007 planner page spec: not started.
+Merged: T001–T005 (T004 and T005 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
+Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T010 config: review and merge gate (update the `src/config/SPEC.md` "draft" status line at merge);
-   then T004 tests and implementation as a new task. Follow-up: config server URL/key tests.
-2. T011 review and merge gate; T005 tests phase after.
-3. Planner specs T006/T007 per the owner's priority.
+1. T006 spec, then T007 spec (planner, ADR 0007).
+2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
+   accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
+3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
 
-Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
-which still name the removed script, at the next spec gate for `src/facts` [L].
+Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the removed script [L].
 
 ## Waiting on the owner
 
-- Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
-- T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?]; re-check before T005 gate.
-- T005: `pnpm task facts` for `enable_banking.api.*` and `enable_banking.access_limit_unit` (all [?]).
+- T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
+- T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
+- STATUS lag fix: approve the draft `.claude/skill-drafts/merge-status/` and point the runner's
+  `status` session at it in `.claude/roles.json`.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch

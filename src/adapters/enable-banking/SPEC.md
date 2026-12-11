@@ -1,6 +1,6 @@
 # Adapter: Enable Banking: specification
 
-Status: draft, awaiting spec gate (T005: adapter interface, signing, consent, errors, profiles)
+Status: approved (T005 spec gate: adapter interface, signing, consent, errors, profiles); not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
