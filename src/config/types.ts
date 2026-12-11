@@ -45,6 +45,8 @@ export type InstanceConfig = {
   readonly loans: readonly LoanConfig[];
   readonly tax: TaxConfig;
   readonly ingest: IngestConfig;
+  /** `{}` when the input has none (T011). */
+  readonly adapters: AdaptersConfig;
   readonly sync: SyncConfig;
   readonly hosting: HostingConfig;
   readonly alerts: AlertsConfig;
@@ -73,11 +75,7 @@ export type AspspConfig = {
   readonly country: string;
 };
 
-/**
- * Adapter settings by route; a route's key is required when any bank uses that route (T011).
- * `InstanceConfig.adapters: AdaptersConfig` (SPEC § Public API) is added by the implementation: adding
- * the required field here would break the type check of the existing loader before then.
- */
+/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
 export type AdaptersConfig = {
   readonly enable_banking?: EnableBankingConfig;
 };
