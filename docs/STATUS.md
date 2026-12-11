@@ -3,14 +3,13 @@
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 ## Phase
 
-Setup done (guards, toolchain, runner, CI, settings lock, public gate G4 with A20 PASS 2026-12-07;
-details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
+Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`).
+`main` takes changes by PR only.
 
 ## Current task
 
 T007 planner page spec: **merged** (spec approved).
-Open task files: T012 loans amortisation spec, T013 core Rate helpers, T014 planner and planner-web
-config options, T015 store scenario and baseline ports.
+Open: T012 loans spec, T013 Rate helpers, T014 planner(-web) config, T015 store ports.
 Merged: T001–T007 (T004–T007 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
@@ -22,7 +21,7 @@ Runner state (`pnpm task status`) is the source of truth for phases; this file f
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
 
-Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the removed script [L].
+Open item: `src/facts/SPEC.md` and `src/facts/due.ts` still name the removed script (facts:due) [L].
 
 ## Waiting on the owner
 
@@ -31,9 +30,7 @@ Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
 - T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
-- SPEC.md status line for planner still says draft.
-- SPEC.md status line for planner-web still says draft.
-- ADRs 0007 and 0010 still say proposed (due at spec gate).
+- SPEC.md status line for planner and planner-web still says draft; ADRs 0007, 0010 still proposed.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
@@ -42,8 +39,7 @@ Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the
   reported for 2026-12-14 [U].
 - Trekktabell 2027 was published on 2026-12-07 [V] (fact `tax.trekktabell.2027_available`); further
   rate updates after the budget vote are possible.
-- Reuse terms of Skatteetaten's text-format withholding tables are unknown [?]; they are fetched, never
-  committed.
+- Reuse terms of Skatteetaten's text-format withholding tables are unknown [?]; never committed.
 - `@actual-app/api` takes amounts as integers, the value times 100 [V] (fact
   `actual.api.amount_integer_minor_unit`, checked 2026-12-09); that they are plain numbers, not
   bigint, is [L].
