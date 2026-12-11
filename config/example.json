@@ -24,6 +24,15 @@
       "dedup_fields": ["entry_reference", "booking_date", "amount"],
       "pending_has_stable_id": false,
       "amount_sign": "debit_negative",
+      "booking_date_field": "booking_date",
+      "pending_match": { "window_days": 3 }
+    },
+    "example-stable-id-profile": {
+      "consent_days": 90,
+      "dedup_fields": ["entry_reference", "booking_date", "amount"],
+      "pending_has_stable_id": true,
+      "stable_id_field": "entry_reference",
+      "amount_sign": "debit_negative",
       "booking_date_field": "booking_date"
     }
   },
@@ -94,6 +103,11 @@
     "holiday_pay_month": 6,
     "half_tax_month": 12,
     "holiday_pay_rule": "holiday-pay-exempt"
+  },
+  "ingest": {
+    "pending_match_window_days": 5,
+    "pending_amount_tolerance_ore": 5000,
+    "pending_stale_after_days": 10
   },
   "sync": {
     "times": ["06:00", "11:00", "16:00", "21:00"],
