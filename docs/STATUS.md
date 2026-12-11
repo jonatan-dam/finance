@@ -9,15 +9,16 @@ details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pu
 
 ## Current task
 
-T005 Enable Banking adapter spec (A1–A28, X1–X25): written, awaiting the spec gate; config follow-up
-T011 created. T010 config: implemented, `pnpm check` green; awaiting review and the merge gate.
+T005 Enable Banking adapter spec (A1–A28, X1–X25): written, awaiting the spec gate. T011 config
+spec (E1–E12, `src/config/SPEC.md#enable-banking-options`): written, awaiting the spec gate after T005.
+T010 config: implemented, `pnpm check` green; awaiting review and the merge gate.
 T004 ingest spec gates passed; ADR 0009 proposed. Merged: T001–T004, T008, T009, runner/CI and facts PRs.
 
 ## Next 3 tasks
 
 1. T010 config: review and merge gate (update the `src/config/SPEC.md` "draft" status line at merge);
    then T004 tests and implementation as a new task. Follow-up: config server URL/key tests.
-2. T005 spec gate, then T011 (config fields for the adapter) and the T005 tests phase.
+2. T005 spec gate, then T011 spec gate and tests (fixture update), then the T005 tests phase.
 3. Planner specs T006/T007 per the owner's priority.
 
 Open item: reword `src/facts/SPEC.md` (facts:due) and the header comment in `src/facts/due.ts`,
@@ -28,8 +29,7 @@ which still name the removed script, at the next spec gate for `src/facts` [L].
 - Gate approvals for each task phase: spec, tests, plan, merge.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
-- T004: facts `enable_banking.pending_date_range` and `sb1.personal_client.pending_transactions`
-  stay [?] (source silent or unreachable); re-check before the T005 spec gate.
+- T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?]; re-check before T005 gate.
 - T005: `pnpm task facts` for `enable_banking.api.*` and `enable_banking.access_limit_unit` (all [?]).
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 

@@ -1,6 +1,7 @@
 # Config: specification
 
-Status: draft, awaiting spec gate (T010: `ingest` section and profile matching fields)
+Status: draft, awaiting spec gate (T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
+The T010 section (`ingest` and profile matching fields) is implemented and awaits the merge gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -73,6 +74,8 @@ export type InstanceConfig = {
   readonly store: StoreConfig;
   /** Pending-to-booked matching defaults for every bank (T010, `src/ingest/SPEC.md` §Config options). */
   readonly ingest: IngestConfig;
+  /** Per-route adapter settings; always present, `{}` when the input has no `adapters` (T011). */
+  readonly adapters: AdaptersConfig;
 };
 
 /** One access route to one institution (ADR 0003). */
@@ -81,9 +84,38 @@ export type BankConfig = {
   readonly adapter: "sb1" | "enable-banking";
   /** Display name only; code never branches on it. */
   readonly institution: string;
-  /** Key in `profiles`, or null for the adapter's defaults. */
+  /** Key in `profiles`, or null for the adapter's defaults; never null for `enable-banking` (T011). */
   readonly profile: string | null;
   readonly credentials_ref: SecretRef;
+  /** The bank as the aggregator lists it; present exactly when `adapter` is `enable-banking` (T011). */
+  readonly aspsp?: AspspConfig;
+};
+
+/** Bank name and country at the aggregator, used to start consent (T011). */
+export type AspspConfig = {
+  /** Non-empty. */
+  readonly name: string;
+  /** Two upper-case letters (ISO 3166-1 alpha-2 format; no list of codes is checked). */
+  readonly country: string;
+};
+
+/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
+export type AdaptersConfig = {
+  readonly enable_banking?: EnableBankingConfig;
+};
+
+/** Settings for the Enable Banking route (`src/adapters/enable-banking/SPEC.md` §Config options, T011). */
+export type EnableBankingConfig = {
+  /** Where the bank sends the person back after consent; absolute https URL (http only for localhost). */
+  readonly redirect_url: string;
+  /** Retries of a GET after a network error or 5xx; integer ≥ 0. */
+  readonly max_retries: number;
+  /** Wait before each retry in milliseconds; integer ≥ 0. */
+  readonly retry_backoff_ms: number;
+  /** Most transaction pages fetched per account per call; integer ≥ 1. */
+  readonly max_pages: number;
+  /** Timeout for one HTTP request in milliseconds; integer ≥ 1. */
+  readonly request_timeout_ms: number;
 };
 
 /** Bank-specific behaviour behind an adapter (ADR 0003). */
@@ -97,6 +129,8 @@ export type BankProfile = {
   readonly stable_id_field?: string;
   /** Per-bank override of the `ingest` matching defaults; absent means no override (T010). */
   readonly pending_match?: PendingMatchOverride;
+  /** Balance type code reported as the account balance; required when an `enable-banking` bank uses the profile (T011). */
+  readonly balance_type?: string;
 };
 
 /** Per-bank matching override; at least one field is present. A missing field falls back to `ingest` (T010). */
@@ -230,6 +264,30 @@ export type StoreConfig = {
   upper bound beyond the safe-integer limit (T010).
 - Cross-references (`invalid-reference`): `banks[].profile` names a key of `profiles`;
   `accounts[].bank` names a bank id; `loans[].detection.from_account` names an account id.
+- Enable Banking options (T011), all `invalid-schema`:
+  - `adapters` is an optional top-level object. Its only key is `enable_banking`, which is optional.
+    When the input has no `adapters`, the returned config has `adapters: {}`.
+  - When at least one bank has `adapter: "enable-banking"`, `adapters.enable_banking` is required. A
+    missing one is reported at `adapters.enable_banking`, also when `adapters` itself is absent.
+    When no bank uses that route, `adapters.enable_banking` may still be present, and it is validated
+    and returned unchanged.
+  - `adapters.enable_banking` has five required fields: `redirect_url`, `max_retries` (integer ≥ 0),
+    `retry_backoff_ms` (integer ≥ 0), `max_pages` (integer ≥ 1) and `request_timeout_ms`
+    (integer ≥ 1). The integers are safe integers with no upper bound. Fractions, strings, `null` and
+    negative values are rejected.
+  - `redirect_url` is an absolute URL with scheme `https:`, or `http:` only when the host name is
+    `localhost`, the same rule as `actual.server_url`. The string must not contain `#`, and the parsed
+    URL must have an empty user name and password. A query string is allowed.
+  - `banks[i].aspsp` is required when `banks[i].adapter` is `"enable-banking"` and rejected otherwise,
+    both at `banks[i].aspsp`. It is an object with exactly `name` (non-empty string) and `country`
+    (matches `^[A-Z]{2}$`).
+  - `banks[i].profile` must not be `null` when `banks[i].adapter` is `"enable-banking"`, reported at
+    `banks[i].profile`.
+  - `profiles.<id>.balance_type` is optional, a non-empty string when present. It is required when an
+    `enable-banking` bank names the profile; a missing one is reported once per profile at
+    `profiles.<id>.balance_type`, however many banks name it. A profile that only `sb1` banks name, or
+    that no bank names, may carry it or not.
+  - Config does not check `aspsp` or `balance_type` against what the aggregator lists or delivers.
 
 ## Acceptance criteria
 
@@ -306,6 +364,59 @@ export type StoreConfig = {
       `InstanceConfig.ingest`, `BankProfile.stable_id_field` and `BankProfile.pending_match` have the
       types in §Public API (type-level test).
 
+<a id="enable-banking-options"></a>
+
+### Enable Banking options (T011)
+
+The tests phase updates the shared fixture `fixtures/config/valid.json`. Its `enable-banking` bank
+gets `aspsp`, that bank's profile gets `balance_type`, and the fixture gets `adapters.enable_banking`,
+all with synthetic values. The existing T002 and T010 tests then pass unchanged. "EB bank" below means
+a bank with `adapter: "enable-banking"`.
+
+- [ ] E1 `config/example.json` and `fixtures/config/valid.json` load with `ok: true`. Each carries
+      `adapters.enable_banking` with all five fields, an EB bank with `aspsp`, and `balance_type` on
+      that bank's profile. The returned config holds these values unchanged.
+- [ ] E2 With an EB bank present: a config without `adapters`, and a config with `adapters: {}`, each
+      return `invalid-schema` at `adapters.enable_banking`. With no EB bank (the EB bank removed along
+      with its accounts), the config loads in three forms: without `adapters` (the returned config
+      has `adapters` equal to `{}`), with `adapters: {}`, and with a full `adapters.enable_banking`
+      (returned unchanged).
+- [ ] E3 Removing any one of `redirect_url`, `max_retries`, `retry_backoff_ms`, `max_pages` or
+      `request_timeout_ms` returns `invalid-schema` at `adapters.enable_banking.<field>`. An unknown
+      key inside `adapters`, inside `adapters.enable_banking` or inside `banks[i].aspsp` returns
+      `invalid-schema` at that key's path.
+- [ ] E4 `max_retries` and `retry_backoff_ms` accept `0`. `max_pages` and `request_timeout_ms` accept
+      `1` and reject `0`. All four reject `-1`, `2.5`, `"5"`, `null` and `2**53`, each at its own path,
+      and accept `1000000`.
+- [ ] E5 `redirect_url` accepts `"https://app.example/consent/callback"`,
+      `"https://app.example/cb?x=1"` and `"http://localhost:8080/cb"`. It rejects
+      `"http://app.example/cb"`, `"/consent/callback"`, `""`, `"ftp://app.example/cb"`,
+      `"https://app.example/cb#top"`, `"https://user:pw@app.example/cb"`, `"https://user@app.example/cb"`,
+      `42` and `null`, each at `adapters.enable_banking.redirect_url`.
+- [ ] E6 An EB bank without `aspsp`, and an `sb1` bank with `aspsp`, each return `invalid-schema` at
+      `banks[i].aspsp`. `aspsp.name` as `""`, `null` or a number is rejected at `banks[i].aspsp.name`.
+      `aspsp.country` as `"no"`, `"NOR"`, `"N"`, `""` or `47` is rejected at `banks[i].aspsp.country`.
+      `"NO"`, `"SE"` and `"ZZ"` are accepted (format only).
+- [ ] E7 An EB bank with `profile: null` returns `invalid-schema` at `banks[i].profile`. An `sb1` bank
+      with `profile: null` still loads. An EB bank naming a missing profile still returns
+      `invalid-reference` at `banks[i].profile`.
+- [ ] E8 A profile named by an EB bank without `balance_type` returns `invalid-schema` at
+      `profiles.<id>.balance_type`, exactly once when two EB banks name it. A profile named only by
+      `sb1` banks, or by no bank, loads with or without `balance_type`. Without it the returned
+      profile has no `balance_type` key. `"ITAV"` is accepted and returned unchanged. `""`, `null`, a
+      number and a list are rejected at `profiles.<id>.balance_type`.
+- [ ] E9 The new problems are reported together. A config whose EB bank has no `aspsp`, with
+      `adapters.enable_banking.max_pages: 0` and with `balance_type: ""` in a profile, returns at least
+      those three issues, each at its path.
+- [ ] E10 No issue `message` contains a value from the new fields. This is checked with distinctive
+      synthetic values that fail validation, for example `redirect_url:
+      "http://zz-distinct-host-zz.example/cb"`, `aspsp.country: "zzq"`, an `sb1` bank with
+      `aspsp.name: "ZZ-DISTINCT-BANK-ZZ"`, and `max_retries: 987654.5`.
+- [ ] E11 The returned `adapters` object, `adapters.enable_banking` and each `aspsp` object are frozen.
+- [ ] E12 `AspspConfig`, `AdaptersConfig` and `EnableBankingConfig` are exported from
+      `src/config/index.ts`. `InstanceConfig.adapters`, `BankConfig.aspsp` and `BankProfile.balance_type`
+      have the types in §Public API (type-level test).
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -332,6 +443,18 @@ Property-test invariants (T010; the T002 generators cover `ingest`, `pending_mat
   `stable_id_field`, makes it invalid, with an issue at that profile's `stable_id_field`.
 - Validity does not depend on how `pending_stale_after_days` relates to any window value.
 
+Property-test invariants (T011; the T002 generators cover `adapters`, `aspsp` and `balance_type`):
+- In every `ok` config, each bank has `aspsp` exactly when its `adapter` is `"enable-banking"`. Every
+  such bank has a non-null `profile` whose profile has `balance_type`. When any such bank exists,
+  `adapters.enable_banking` is present.
+- In every `ok` config, `adapters` is present. When `adapters.enable_banking` is present, its four
+  integers are safe integers, with `max_retries` and `retry_backoff_ms` ≥ 0 and `max_pages` and
+  `request_timeout_ms` ≥ 1.
+- Removing `adapters.enable_banking` from a valid config keeps it valid exactly when no bank has
+  `adapter: "enable-banking"`.
+- Switching any `sb1` bank of a valid config to `"enable-banking"`, with nothing else changed, makes
+  it invalid with an issue at that bank's `aspsp`.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -356,6 +479,26 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `profiles.p1.pending_has_stable_id: true`, no `stable_id_field` | `invalid-schema` at `profiles.p1.stable_id_field` |
 | `profiles.p1.pending_has_stable_id: false`, `stable_id_field: "entry_reference"` | `invalid-schema` at `profiles.p1.stable_id_field` |
 | `ingest.pending_stale_after_days: 1`, `ingest.pending_match_window_days: 30` | `ok: true` (no cross-check) |
+| no `adapters` key, an EB bank present (T011) | `invalid-schema` at `adapters.enable_banking` |
+| no `adapters` key, no EB bank | `ok: true`, returned `adapters` is `{}` |
+| `adapters.enable_banking.max_pages: 0` | `invalid-schema` at `adapters.enable_banking.max_pages` |
+| `adapters.enable_banking.max_retries: 0` | `ok: true` |
+| `adapters.enable_banking.redirect_url: "http://app.example/cb"` | `invalid-schema` at `adapters.enable_banking.redirect_url` |
+| `adapters.enable_banking.redirect_url: "http://localhost:8080/cb"` | `ok: true` |
+| `adapters.enable_banking.redirect_url: "https://app.example/cb#top"` | `invalid-schema` at `adapters.enable_banking.redirect_url` |
+| `banks[1]` (EB) without `aspsp` | `invalid-schema` at `banks[1].aspsp` |
+| `banks[0]` (sb1) with `aspsp: {"name": "Example Bank", "country": "NO"}` | `invalid-schema` at `banks[0].aspsp` |
+| `banks[1].aspsp.country: "no"` | `invalid-schema` at `banks[1].aspsp.country` |
+| `banks[1].profile: null` (EB) | `invalid-schema` at `banks[1].profile` |
+| `profiles.p1.balance_type` removed, `p1` named by an EB bank | `invalid-schema` at `profiles.p1.balance_type` |
+| `profiles.p1.balance_type` removed, `p1` named by no EB bank | `ok: true` |
+
+Enable Banking example (synthetic, T011):
+`"adapters": {"enable_banking": {"redirect_url": "https://app.example/consent/callback", "max_retries": 2,
+"retry_backoff_ms": 1000, "max_pages": 50, "request_timeout_ms": 10000}}`. Bank:
+`{"id": "bank-b", "adapter": "enable-banking", "institution": "Example Card Bank", "profile": "p1",
+"credentials_ref": "secret:enable-banking-app", "aspsp": {"name": "Example Bank", "country": "NO"}}`;
+profile `p1` carries `"balance_type": "ITAV"`. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -403,6 +546,15 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `profiles.<id>.pending_match.window_days` | integer ≥ 0 | absent (use `ingest`) | Per-bank override of the match window (T010) | `3` |
 | `profiles.<id>.pending_match.amount_tolerance_ore` | Money ≥ 0 | absent (use `ingest`) | Per-bank override of the amount tolerance (T010) | `0` |
 | `profiles.<id>.stable_id_field` | non-empty string | required iff `pending_has_stable_id` is true, else forbidden | Source field holding the bank's id that stays the same from pending to booked (T010) | `"entry_reference"` |
+| `banks[].aspsp.name` | non-empty string | required iff `adapter` is `enable-banking`, else forbidden | The bank's name as the aggregator lists it, used to start consent (T011, `src/adapters/enable-banking/SPEC.md`) | `"Example Bank"` |
+| `banks[].aspsp.country` | `^[A-Z]{2}$` | same as `aspsp.name` | The bank's country at the aggregator (T011) | `"NO"` |
+| `profiles.<id>.balance_type` | non-empty string | required on a profile an `enable-banking` bank names, else optional | Balance type code reported as the account balance (T011) | `"ITAV"` |
+| `adapters` | object | `{}` | Per-route adapter settings (T011) | see below |
+| `adapters.enable_banking.redirect_url` | https URL (http only for `localhost`), no fragment, no user info | required when any bank uses `enable-banking`, else optional | Where the bank sends the person back after consent; registered with the aggregator app (T011) | `"https://app.example/consent/callback"` |
+| `adapters.enable_banking.max_retries` | integer ≥ 0 | required with the section | Retries of a GET after a network error or 5xx (T011) | `2` |
+| `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
+| `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
+| `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required with the section | Timeout for one HTTP request, in milliseconds (T011) | `10000` |
 
 ## Out of scope
 
@@ -420,6 +572,16 @@ values in `config/example.json`. Owner values live in the private instance confi
   know a route's field names (T010).
 - A rule that ties `pending_stale_after_days` to a match window, and upper bounds on the new
   fields (decided against at the T010 interview).
+- T011 leaves these out:
+  - Checking `aspsp` against the aggregator's list of banks.
+  - Checking `balance_type` against the codes a route delivers.
+  - Checking that `redirect_url` is registered with the aggregator app.
+  - Upper bounds on the four Enable Banking integers (decided against at the T011 interview).
+  - Building `EbOptions` from config and facts, which is the composition root's job.
+  - Defaults for `adapters.enable_banking` values.
+  - Settings for the `sb1` route under `adapters`.
+  - The adapter's own `checkBank` checks (`src/adapters/enable-banking/SPEC.md` §Profiles). They stay
+    in place as defence even where config now rejects the same case at load.
 
 ## Open questions
 
@@ -433,3 +595,12 @@ values in `config/example.json`. Owner values live in the private instance confi
   route (for example the aggregator's `transaction_id`) [?]; belongs to T005 (T010).
 - Whether config should warn, not reject, when `pending_stale_after_days` ≤ the effective window.
   Config has no warning channel today [?] (T010).
+- Whether the aggregator accepts an `http://localhost` redirect URL for an app, and whether it allows
+  a query string in it [?]. Config allows both, the same rule as `actual.server_url`. Tighten it if
+  fact `enable_banking.api.auth_flow` shows otherwise (T011).
+- Which balance type codes the aggregator delivers [U]; config checks only for a non-empty string
+  (fact `enable_banking.api.balances`, T011).
+- The T005 adapter SPEC is still awaiting its spec gate. If field names in its §Config options change
+  at that gate, this section follows them [L] (T011).
+- Whether `aspsp.name` should be unique across banks [?]. Today two banks may name the same bank, for
+  example two consents at one bank (T011).
