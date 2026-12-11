@@ -77,23 +77,18 @@ a bank with `adapter: "enable-banking"`.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan phase done. `docs/tasks/T011-plan.md` is written and awaits the plan gate.
-  Tests were approved earlier (files: `src/config/config.enable-banking.test.ts`,
-  `config.enable-banking.properties.test.ts`, `config.enable-banking-types.test.ts`; fixture
-  `fixtures/config/valid.json` updated). Implementation has not started.
-- **Done:** wrote the plan (6 steps: zod shapes for `aspsp`, `balance_type`, `adapters.enable_banking`
-  and the redirect-URL check; cross-field rules in `rules.ts`; loader default `adapters: {}`;
-  `InstanceConfig.adapters` in `types.ts`; synthetic fields in `config/example.json`; full check).
-  Commit "T011: hand-off plan".
-- **Next step:** the owner reviews the plan and runs `pnpm task approve T011 plan`; then the implement
-  phase follows `docs/tasks/T011-plan.md`.
-- **Failing checks:** the T011 tests, the fixture-based T002/T009/T010 config tests and
-  `src/tax/withholding.card.test.ts` fail until implementation (the current schema refuses the
-  fixture's new keys). Expected. `pnpm typecheck`, lint and `pnpm fixtures:check` passed at the tests phase.
-- **Files changed (this session):** `docs/tasks/T011-plan.md`, this file, `docs/STATUS.md`.
-- Closed SPEC-QUESTIONs (owner decisions 2026-12-11): the T002 AC12 test setup makes `banks[1]` an
-  `sb1` bank (SPEC updated); missing `aspsp.name`/`aspsp.country` are reported at their own path (E6
-  updated). No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
+- **Phase and state:** implement phase done. All six plan steps are implemented and `pnpm check` is
+  green. Awaiting review and the merge gate.
+- **Done:** commits "T011: schema shapes for aspsp, balance_type and adapters.enable_banking",
+  "T011: cross-field rules for the enable-banking options", "T011: return adapters from the loader
+  and add InstanceConfig.adapters", "T011: synthetic enable-banking options in the example config".
+  `pnpm test -- src/config src/tax`: 47 files, 2027 tests pass.
+- **Next step:** review (`/review-task T011`, `/security-pass T011`), then the merge gate. At merge,
+  update the `src/config/SPEC.md` "draft" status of §Enable Banking options.
+- **Failing checks:** none.
+- **Files changed:** `src/config/schema.ts`, `src/config/rules.ts`, `src/config/load.ts`,
+  `src/config/types.ts`, `config/example.json`, this file, `docs/STATUS.md`.
+- No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
 
 ## Decisions and assumptions (with labels)
 
@@ -130,3 +125,6 @@ a bank with `adapter: "enable-banking"`.
   default object is shared between parses [L].
 - Tests phase: removing the EB bank "along with its accounts" also moves `loans[1].detection.from_account`
   from acc-002 to acc-001 in the tests, because the fixture's second loan points at that account [L].
+- Implement phase (2026-12-11): the https/localhost and no-user-info part of the URL rule is a shared
+  helper used by `server_url` and `redirect_url`; `server_url` behaviour is unchanged (its tests
+  pass) [V]. No deviation from the plan.
