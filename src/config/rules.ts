@@ -164,7 +164,33 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
   if (isObj(alerts)) checkUnique(alerts.consent_warn_days, "alerts.consent_warn_days", add);
   if (isObj(profiles)) {
     for (const [key, p] of Object.entries(profiles)) {
-      if (isObj(p)) checkUnique(p.dedup_fields, `${childPath("profiles", key)}.dedup_fields`, add);
+      if (!isObj(p)) continue;
+      const base = childPath("profiles", key);
+      checkUnique(p.dedup_fields, `${base}.dedup_fields`, add);
+      // Stable-id pairing (T010); the issue sits at stable_id_field. A non-boolean flag is left to
+      // the schema.
+      if (p.pending_has_stable_id === true && !has(p, "stable_id_field")) {
+        add(
+          "invalid-schema",
+          `${base}.stable_id_field`,
+          "required when pending_has_stable_id is true",
+        );
+      } else if (p.pending_has_stable_id === false && has(p, "stable_id_field")) {
+        add(
+          "invalid-schema",
+          `${base}.stable_id_field`,
+          "not allowed when pending_has_stable_id is false",
+        );
+      }
+      // A pending_match override must set at least one field (T010).
+      const pm = p.pending_match;
+      if (isObj(pm) && !has(pm, "window_days") && !has(pm, "amount_tolerance_ore")) {
+        add(
+          "invalid-schema",
+          `${base}.pending_match`,
+          "pending_match needs window_days or amount_tolerance_ore",
+        );
+      }
     }
   }
 

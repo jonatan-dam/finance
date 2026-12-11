@@ -1,5 +1,7 @@
 // T002 config: property-test invariants (src/config/SPEC.md § Invariants › Property-test invariants):
 // parseConfig never throws; valid configs round-trip through JSON; any unknown key makes a config invalid.
+// T010: the generator also covers `ingest`, `pending_match` and `stable_id_field` (SPEC § Property-test
+// invariants (T010)); the T010 invariants themselves are in config.ingest-matching.properties.test.ts.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -81,6 +83,13 @@ const rateArb = fc
   .map(([i, f]) => (f === undefined ? String(i) : `${String(i)}.${f}`));
 const positiveMoney = fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER });
 const money = fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER });
+// T010: day counts have no upper bound beyond the safe-integer limit.
+const days = fc.integer({ min: 0, max: Number.MAX_SAFE_INTEGER });
+/** A non-empty pending_match override (T010). */
+const pendingMatchArb = fc
+  .record({ window_days: days, amount_tolerance_ore: money }, { requiredKeys: [] })
+  .filter((o) => Object.keys(o).length > 0);
+const fieldNameArb = fc.stringMatching(/^[a-z][a-z0-9_]{0,23}$/);
 
 /** A valid config built from the fixture with generated values in every varying field. */
 const validConfigArb = fc
@@ -100,6 +109,14 @@ const validConfigArb = fc
     term: fc.integer({ min: 1, max: 600 }),
     year: fc.integer({ min: 2000, max: 2100 }),
     consent: fc.integer({ min: 1, max: 1000 }),
+    // T010 fields
+    window: days,
+    ingestTolerance: money,
+    stale: fc.integer({ min: 1, max: Number.MAX_SAFE_INTEGER }),
+    matchB: fc.option(pendingMatchArb, { nil: undefined }),
+    matchC: fc.option(pendingMatchArb, { nil: undefined }),
+    stableIdB: fc.option(fieldNameArb, { nil: undefined }),
+    stableIdC: fieldNameArb,
   })
   .map((g) => {
     const c = validConfig();
@@ -123,6 +140,25 @@ const validConfigArb = fc
     setAt(c, "alerts.consent_warn_days", g.warn);
     setAt(c, "sync.times", g.times);
     setAt(c, "profiles.profile-b.consent_days", g.consent);
+    // T010: ingest, pending_match (absent or one/both fields) and stable_id_field (iff the flag).
+    setAt(c, "ingest", {
+      pending_match_window_days: g.window,
+      pending_amount_tolerance_ore: g.ingestTolerance,
+      pending_stale_after_days: g.stale,
+    });
+    for (const [id, match] of [
+      ["profile-b", g.matchB],
+      ["profile-c", g.matchC],
+    ] as const) {
+      const profile = getAt(c, `profiles.${id}`) as JsonObject;
+      if (match === undefined) delete profile.pending_match;
+      else profile.pending_match = { ...match };
+    }
+    const profileB = getAt(c, "profiles.profile-b") as JsonObject;
+    profileB.pending_has_stable_id = g.stableIdB !== undefined;
+    if (g.stableIdB === undefined) delete profileB.stable_id_field;
+    else profileB.stable_id_field = g.stableIdB;
+    setAt(c, "profiles.profile-c.stable_id_field", g.stableIdC);
     return c;
   });
 

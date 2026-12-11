@@ -1,6 +1,6 @@
 # Config: specification
 
-Status: draft, awaiting spec gate (T009: `store.tables_dir`)
+Status: draft, awaiting spec gate (T010: `ingest` section and profile matching fields)
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -71,6 +71,8 @@ export type InstanceConfig = {
   readonly alerts: AlertsConfig;
   readonly actual: ActualConfig;
   readonly store: StoreConfig;
+  /** Pending-to-booked matching defaults for every bank (T010, `src/ingest/SPEC.md` §Config options). */
+  readonly ingest: IngestConfig;
 };
 
 /** One access route to one institution (ADR 0003). */
@@ -91,6 +93,26 @@ export type BankProfile = {
   readonly pending_has_stable_id: boolean;
   readonly amount_sign: "debit_negative" | "debit_positive";
   readonly booking_date_field: string;
+  /** Source field holding the bank's id that stays the same from pending to booked; present exactly when `pending_has_stable_id` is true (T010). */
+  readonly stable_id_field?: string;
+  /** Per-bank override of the `ingest` matching defaults; absent means no override (T010). */
+  readonly pending_match?: PendingMatchOverride;
+};
+
+/** Per-bank matching override; at least one field is present. A missing field falls back to `ingest` (T010). */
+export type PendingMatchOverride = {
+  readonly window_days?: number;
+  readonly amount_tolerance_ore?: Money;
+};
+
+/** Instance-wide pending-to-booked matching settings (T010). */
+export type IngestConfig = {
+  /** A booking may be at most this many days after the pending item's date; integer ≥ 0. */
+  readonly pending_match_window_days: number;
+  /** Largest |booked − pending| amount still treated as the same purchase; Money ≥ 0. */
+  readonly pending_amount_tolerance_ore: Money;
+  /** A pending item older than this many days is flagged once; integer ≥ 1. */
+  readonly pending_stale_after_days: number;
 };
 
 export type AccountConfig = {
@@ -194,6 +216,18 @@ export type StoreConfig = {
 - `actual.server_url` is an absolute `https:` URL; `http:` only for the host name `localhost`.
 - `store.tables_dir` is optional; when present it is a non-empty string that starts with `/` and has
   no `..` path segment (T009).
+- `ingest` is a required top-level object with three required fields (T010):
+  `pending_match_window_days` (integer ≥ 0), `pending_amount_tolerance_ore` (Money ≥ 0) and
+  `pending_stale_after_days` (integer ≥ 1). All are safe integers; fractions, strings and negatives
+  are rejected.
+- `profiles.<id>.pending_match` is optional. When present it is an object with `window_days`
+  (integer ≥ 0) and/or `amount_tolerance_ore` (Money ≥ 0), at least one of them. An empty object
+  is rejected at `profiles.<id>.pending_match` (T010).
+- `profiles.<id>.stable_id_field` is a non-empty string. It is required when `pending_has_stable_id`
+  is `true` and rejected when it is `false`, both at `profiles.<id>.stable_id_field` (T010). Config
+  does not check the name against the fields a route delivers.
+- No cross-field rule links `pending_stale_after_days` to a match window, and the new fields have no
+  upper bound beyond the safe-integer limit (T010).
 - Cross-references (`invalid-reference`): `banks[].profile` names a key of `profiles`;
   `accounts[].bank` names a bank id; `loans[].detection.from_account` names an account id.
 
@@ -231,6 +265,47 @@ export type StoreConfig = {
 - [ ] `config/example.json` carries `store.tables_dir` with a synthetic value and still loads with
       `ok: true`; a config without it also loads.
 
+<a id="ingest-matching"></a>
+
+### Ingest matching options (T010)
+
+- [ ] M1 `config/example.json` loads with `ok: true`. It carries an `ingest` section with all three
+      fields, a profile with `pending_match`, and a profile with `pending_has_stable_id: true` and
+      `stable_id_field`. The returned config holds these values unchanged.
+- [ ] M2 A config without `ingest` returns `invalid-schema` at `ingest`. Removing any one of
+      `pending_match_window_days`, `pending_amount_tolerance_ore` or `pending_stale_after_days`
+      returns `invalid-schema` at `ingest.<field>`.
+- [ ] M3 `ingest.pending_match_window_days` and `ingest.pending_amount_tolerance_ore` accept `0`;
+      `ingest.pending_stale_after_days` accepts `1` and rejects `0`. All three reject `-1`, a
+      fraction (`2.5`), a string (`"5"`), `null` and an unsafe integer (`2**53`), each at its own path.
+- [ ] M4 An unknown key inside `ingest` or inside `profiles.<id>.pending_match` returns
+      `invalid-schema` at that key's path.
+- [ ] M5 `pending_match` is optional. A profile without it loads, and the returned profile has no
+      `pending_match` key. A profile with only `window_days`, or only `amount_tolerance_ore`, loads.
+      `pending_match: {}` returns `invalid-schema` at `profiles.<id>.pending_match`. `window_days` and
+      `amount_tolerance_ore` follow the M3 rules for window and tolerance (`0` accepted; `-1`, fraction,
+      string, `null` and unsafe integer rejected at `profiles.<id>.pending_match.<field>`).
+- [ ] M6 `pending_has_stable_id: true` without `stable_id_field` returns `invalid-schema` at
+      `profiles.<id>.stable_id_field`. `pending_has_stable_id: false` with a `stable_id_field` returns
+      `invalid-schema` at the same path. `true` with `stable_id_field: "entry_reference"` loads, and
+      the returned profile carries the value; `false` without it loads, and the returned profile has
+      no `stable_id_field` key.
+- [ ] M7 `stable_id_field` as `""`, `null`, a number or a list is rejected at
+      `profiles.<id>.stable_id_field`.
+- [ ] M8 No cross-field check: `pending_stale_after_days: 1` with `pending_match_window_days: 30`,
+      and with a profile override `window_days: 30`, loads with `ok: true`. Large safe integers (e.g.
+      `100000` days, `1000000000` øre) load too.
+- [ ] M9 Problems in the new fields are reported together with others: a config missing
+      `ingest.pending_stale_after_days`, with `pending_match: {}` in one profile and a missing
+      `stable_id_field` in another returns at least those three issues, each at its path.
+- [ ] M10 No issue `message` contains a value from the new fields. Checked with distinctive
+      synthetic values that fail validation, e.g. `stable_id_field: "zz-distinct-field-zz"` under
+      `pending_has_stable_id: false`, and `pending_stale_after_days: 987654.5`.
+- [ ] M11 The returned `ingest` object and each returned `pending_match` object are frozen.
+- [ ] M12 `IngestConfig` and `PendingMatchOverride` are exported from `src/config/index.ts`;
+      `InstanceConfig.ingest`, `BankProfile.stable_id_field` and `BankProfile.pending_match` have the
+      types in §Public API (type-level test).
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -245,6 +320,17 @@ Property-test invariants (T002):
 - For any valid config, re-serialising the returned value to JSON (money as integers, rates via the original strings) and parsing again gives an equal config.
 - Adding any unknown key to any object in a valid config makes it invalid.
 - No `issue.message` contains a value from the input (fuzzed string and number values).
+
+Property-test invariants (T010; the T002 generators cover `ingest`, `pending_match` and
+`stable_id_field`):
+- In every `ok` config, each profile has `stable_id_field` exactly when `pending_has_stable_id` is
+  true.
+- In every `ok` config, each present `pending_match` has at least one of `window_days` and
+  `amount_tolerance_ore`. Every day count and tolerance is a safe integer ≥ 0, and
+  `pending_stale_after_days` ≥ 1.
+- Flipping `pending_has_stable_id` on any profile of a valid config, without changing
+  `stable_id_field`, makes it invalid, with an issue at that profile's `stable_id_field`.
+- Validity does not depend on how `pending_stale_after_days` relates to any window value.
 
 ## Synthetic examples
 
@@ -262,6 +348,20 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `tax.withholding: "table"`, no `table_number` | `invalid-schema` at `tax.table_number` |
 | extra key `accounts[1].colour` | `invalid-schema` at `accounts[1].colour` |
 | `"version": 2` and `accounts[0].bank: "bank-z"` | two issues, both reported |
+| no `ingest` key (T010) | `invalid-schema` at `ingest` |
+| `ingest.pending_stale_after_days: 0` | `invalid-schema` at `ingest.pending_stale_after_days` |
+| `ingest.pending_amount_tolerance_ore: 50.5` | `invalid-schema` at `ingest.pending_amount_tolerance_ore` |
+| `profiles.p1.pending_match: {}` | `invalid-schema` at `profiles.p1.pending_match` |
+| `profiles.p1.pending_match: {"window_days": 0}` | `ok: true` |
+| `profiles.p1.pending_has_stable_id: true`, no `stable_id_field` | `invalid-schema` at `profiles.p1.stable_id_field` |
+| `profiles.p1.pending_has_stable_id: false`, `stable_id_field: "entry_reference"` | `invalid-schema` at `profiles.p1.stable_id_field` |
+| `ingest.pending_stale_after_days: 1`, `ingest.pending_match_window_days: 30` | `ok: true` (no cross-check) |
+
+Ingest example (synthetic, T010):
+`"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
+Profiles (synthetic): `"p1": {..., "pending_has_stable_id": false, "pending_match": {"window_days": 3}}`
+loads; its effective tolerance comes from `ingest` (the merge is `ingestRules` in `src/ingest`, not
+config). `"p2": {..., "pending_has_stable_id": true, "stable_id_field": "entry_reference"}` loads.
 
 Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "other", "amortisation": "serial",
 "rate": {"source": "config", "value": "4.5"}, "principal_ore": 10000000, "term_months": 120,
@@ -297,6 +397,12 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
 | `actual.server_url` | URL | required | Actual Budget server | `https://actual.example` |
 | `store.tables_dir` | absolute path | absent | Private directory for the downloaded withholding tables, outside the repository; absent when the instance has none (T009, `src/store/SPEC.md`) | `"/var/lib/example-app/tables"` |
+| `ingest.pending_match_window_days` | integer ≥ 0 | required | A booking may be at most this many days after the pending item's date to match it (T010, `src/ingest/SPEC.md`) | `5` |
+| `ingest.pending_amount_tolerance_ore` | Money ≥ 0 | required | Largest booked − pending difference still treated as the same purchase (T010) | `5000` |
+| `ingest.pending_stale_after_days` | integer ≥ 1 | required | A pending item older than this is flagged once (T010) | `10` |
+| `profiles.<id>.pending_match.window_days` | integer ≥ 0 | absent (use `ingest`) | Per-bank override of the match window (T010) | `3` |
+| `profiles.<id>.pending_match.amount_tolerance_ore` | Money ≥ 0 | absent (use `ingest`) | Per-bank override of the amount tolerance (T010) | `0` |
+| `profiles.<id>.stable_id_field` | non-empty string | required iff `pending_has_stable_id` is true, else forbidden | Source field holding the bank's id that stays the same from pending to booked (T010) | `"entry_reference"` |
 
 ## Out of scope
 
@@ -307,6 +413,13 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Versioning of bank profiles and migrations between config versions (`version` is fixed at 1).
 - JSONC, YAML or any format other than plain JSON.
 - Hot reload; the config is loaded once at start.
+- Merging `pending_match` overrides with `ingest` into effective rules (`ingestRules` in `src/ingest`,
+  T004 D1) and the adapters' default profiles for `profile: null` (T005, SB1 adapter spec) (T010).
+- Checking `stable_id_field` or `dedup_fields` against the fields a route actually delivers, or
+  refusing a field documented as unstable (`src/ingest/SPEC.md` §Config options); config does not
+  know a route's field names (T010).
+- A rule that ties `pending_stale_after_days` to a match window, and upper bounds on the new
+  fields (decided against at the T010 interview).
 
 ## Open questions
 
@@ -314,3 +427,9 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Whether more `adapter`, `kind`, `channel` or `access` values are needed; each addition is a schema change [?].
 - How bank quirk profiles are versioned (ADR 0003); deferred to the adapter tasks [?].
 - Whether `payment_day` 29–31 needs a month-end rule; left to the loans module [?].
+- Whether a profile that no bank references should be rejected or reported [?]. Today it is valid,
+  and `config/example.json` carries one to show the stable-id branch (T010).
+- Whether an adapter should reject a profile whose `stable_id_field` it knows to be unstable on its
+  route (for example the aggregator's `transaction_id`) [?]; belongs to T005 (T010).
+- Whether config should warn, not reject, when `pending_stale_after_days` ≤ the effective window.
+  Config has no warning channel today [?] (T010).

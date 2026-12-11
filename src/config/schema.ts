@@ -112,6 +112,12 @@ const bank = z.strictObject({
   credentials_ref: secretRef,
 });
 
+/** Per-bank override of the ingest matching defaults (T010); non-emptiness is checked in rules.ts. */
+const pendingMatch = z.strictObject({
+  window_days: int(0, undefined, "window_days must be an integer ≥ 0").exactOptional(),
+  amount_tolerance_ore: money.exactOptional(),
+});
+
 const profile = z.strictObject({
   consent_days: int(1, undefined, "consent_days must be an integer ≥ 1"),
   dedup_fields: z
@@ -122,6 +128,8 @@ const profile = z.strictObject({
     error: "amount_sign must be debit_negative or debit_positive",
   }),
   booking_date_field: nonEmpty("booking_date_field"),
+  stable_id_field: nonEmpty("stable_id_field").exactOptional(),
+  pending_match: pendingMatch.exactOptional(),
 });
 
 const account = z.strictObject({
@@ -198,6 +206,13 @@ const tax = z.strictObject({
   }),
 });
 
+/** Instance-wide pending-to-booked matching settings (T010). */
+const ingest = z.strictObject({
+  pending_match_window_days: int(0, undefined, "pending_match_window_days must be an integer ≥ 0"),
+  pending_amount_tolerance_ore: money,
+  pending_stale_after_days: int(1, undefined, "pending_stale_after_days must be an integer ≥ 1"),
+});
+
 const sync = z.strictObject({
   times: z
     .array(
@@ -265,6 +280,7 @@ export const configSchema = z.strictObject({
   accounts: z.array(account, { error: "accounts must be a list" }),
   loans: z.array(loan, { error: "loans must be a list" }),
   tax,
+  ingest,
   sync,
   hosting,
   alerts,

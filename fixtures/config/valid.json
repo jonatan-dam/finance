@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Synthetic valid instance config for the src/config tests (T002). Every value is invented.",
+  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010). Every value is invented.",
   "version": 1,
   "banks": [
     {
@@ -24,7 +24,16 @@
       "dedup_fields": ["entry_reference", "booking_date"],
       "pending_has_stable_id": false,
       "amount_sign": "debit_negative",
-      "booking_date_field": "booking_date"
+      "booking_date_field": "booking_date",
+      "pending_match": { "window_days": 3 }
+    },
+    "profile-c": {
+      "consent_days": 180,
+      "dedup_fields": ["entry_reference"],
+      "pending_has_stable_id": true,
+      "amount_sign": "debit_positive",
+      "booking_date_field": "value_date",
+      "stable_id_field": "entry_reference"
     }
   },
   "accounts": [
@@ -106,5 +115,10 @@
   "store": {
     "path_ref": "secret:store-path",
     "key_ref": "secret:store-key"
+  },
+  "ingest": {
+    "pending_match_window_days": 5,
+    "pending_amount_tolerance_ore": 5000,
+    "pending_stale_after_days": 10
   }
 }
