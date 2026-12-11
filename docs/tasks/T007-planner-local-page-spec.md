@@ -109,7 +109,7 @@ General
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, awaiting spec gate (owner: `pnpm task approve T007 spec`).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** owner interview (3 rounds). Wrote `src/planner-web/SPEC.md` § Local server (API, request
   pipeline, sessions, routes, pages, logging, baseline document v1, formatting, W1–W24, invariants,
   examples, config, out of scope, open questions) and `src/planner-web/CLAUDE.md`. Added ADR 0010
