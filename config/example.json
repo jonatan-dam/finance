@@ -15,7 +15,8 @@
       "adapter": "enable-banking",
       "institution": "Example Card Bank",
       "profile": "example-card-profile",
-      "credentials_ref": "secret:enable-banking-app"
+      "credentials_ref": "secret:enable-banking-app",
+      "aspsp": { "name": "Example Bank", "country": "NO" }
     }
   ],
   "profiles": {
@@ -25,7 +26,8 @@
       "pending_has_stable_id": false,
       "amount_sign": "debit_negative",
       "booking_date_field": "booking_date",
-      "pending_match": { "window_days": 3 }
+      "pending_match": { "window_days": 3 },
+      "balance_type": "ITAV"
     },
     "example-stable-id-profile": {
       "consent_days": 90,
@@ -108,6 +110,15 @@
     "pending_match_window_days": 5,
     "pending_amount_tolerance_ore": 5000,
     "pending_stale_after_days": 10
+  },
+  "adapters": {
+    "enable_banking": {
+      "redirect_url": "https://app.example/consent/callback",
+      "max_retries": 2,
+      "retry_backoff_ms": 1000,
+      "max_pages": 50,
+      "request_timeout_ms": 10000
+    }
   },
   "sync": {
     "times": ["06:00", "11:00", "16:00", "21:00"],
