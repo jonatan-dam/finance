@@ -1,22 +1,22 @@
 # Project status
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
-
 ## Phase
 
 Setup done (guards, toolchain, runner, CI, settings lock, public gate G4 with A20 PASS 2026-12-07;
-details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by pull request only.
+details in `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
 
-T006 planner scenarios spec: spec phase started, nothing committed yet; resume with
-`pnpm task next --id T006`. T007 planner page spec: not started.
-Merged: T001–T005 (T004 and T005 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
+T006 planner scenarios spec: **merged** (spec approved). T007 planner page spec: not started.
+New task files: T012 loans amortisation spec, T013 core Rate helpers, T014 planner config options.
+Merged: T001–T006 (T004–T006 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T006 spec, then T007 spec (planner, ADR 0007).
+1. T007 planner page spec, then T012 loans amortisation spec. Planner tests and implementation need
+   T012, T013 and T014 first.
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
@@ -29,8 +29,8 @@ Open item: `src/facts/SPEC.md` (facts:due) and `src/facts/due.ts` still name the
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
-- STATUS lag fix: approve the draft `.claude/skill-drafts/merge-status/` and point the runner's
-  `status` session at it in `.claude/roles.json`.
+- T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
+- SPEC.md status line for planner still says draft; ADR 0007 still says proposed (due at spec gate).
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
