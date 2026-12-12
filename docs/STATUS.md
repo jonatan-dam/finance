@@ -27,8 +27,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- SPEC.md status line for config still says draft (planner options, T014).
-- Config SPEC PL preamble: older tests "pass unchanged", but one helper line changed (T014, D14).
+- Config SPEC (T014): status line still says draft; one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
