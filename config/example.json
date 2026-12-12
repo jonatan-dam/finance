@@ -143,5 +143,16 @@
     "path_ref": "secret:store-path",
     "key_ref": "secret:store-key",
     "tables_dir": "/var/lib/example-app/tables"
+  },
+  "planner": {
+    "savings": { "kind": "percent", "percent": "10" },
+    "past_spending_months": 6
+  },
+  "planner_web": {
+    "port": 8790,
+    "allowed_hosts": ["planner.example"],
+    "session_idle_minutes": 30,
+    "cookie_secure": false,
+    "baseline_path_ref": "secret:planner-baseline-path"
   }
 }
