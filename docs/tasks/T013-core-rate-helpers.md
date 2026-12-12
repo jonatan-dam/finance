@@ -48,14 +48,53 @@ From `src/core/SPEC.md` § Acceptance criteria › Rate helpers (T013); draft un
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done; awaiting the spec gate (`pnpm task approve T013 spec`).
-- **Done:** `src/core/SPEC.md` § Money › Rate helpers (T013): public API (10 functions), acceptance
-  criteria R1–R13, property invariants, synthetic examples, config (none), out of scope, open
-  questions; criteria copied above. Commit "T013: hand-off spec".
-- **Next step:** after approval, the tests phase writes tests for R1–R13 in `src/core`.
-- **Failing checks:** none run (spec only).
-- **Files changed:** `src/core/SPEC.md`, `docs/tasks/T013-core-rate-helpers.md`, `docs/STATUS.md`.
-- No facts needed; no open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
+- **Phase and state:** tests written; awaiting the tests gate (`pnpm task approve T013 tests`).
+- **Done (tests phase):** interface stubs for the ten functions in `src/core/index.ts` (each body
+  `throw new Error("not implemented")`, inside an `eslint-disable no-unused-vars` block that the
+  implement phase removes once it moves them into the implementation files). Test files, which map to
+  the criteria by their `describe` names:
+  - `src/core/rate-helpers.arithmetic.test.ts`: R1 (every addRates/subtractRates example, including
+    0.1 + 0.2 = "0.3", 20-decimal and 7 × 10^29 sums, properties against the exact sum, commutative,
+    associative, zero, add-back), R2 (0.5 = 0.50 = 50 %, P("8") < R("0.09"), rateSign table including
+    `R("-0")`, 20th-decimal comparison, properties: exact comparison/sign, antisymmetric, total order,
+    rateEquals ⇔ equal strings), R3 (the SPEC's maxRate/minRate examples, ties return the earliest
+    argument by `===`, single argument, no arguments throw RangeError, property against the first
+    extreme index). Fails: "not implemented"; the no-arguments test fails because the stub throws
+    a plain Error, not RangeError.
+  - `src/core/rate-helpers.strings.test.ts`: R4 (every string example, zero in six forms gives "0",
+    properties: equals the canonical form of the exact value, parseRate grammar, ≤ 18 percent
+    decimals), R5 (percent round trip, 20-decimal example and property), R6 (20- and 19-decimal factor
+    strings give `too-many-decimals` with the input, an 18-decimal string reads back, property), R7
+    (canonical strings unchanged, examples and property). Fails: "not implemented".
+  - `src/core/rate-helpers.multiply-divide.test.ts`: R8 (the SPEC table × five modes, including the
+    tie at ÷ 12 and the double-rounding case; property against a `bigint` reference built from the
+    recipe's input strings; zero and negation properties), R9 (d = 1 equals `multiply` for every mode
+    as a property; MAX × 2 ÷ 2 is MAX; MAX × 2 ÷ 1 and MAX × 1.000000000000000001 rounded up throw
+    RangeError), R10 (divisors 0, -0, -12, -1, 1.5, 0.5, NaN, ±Infinity, 2 ** 53 throw RangeError for
+    every mode; divisors 1 and MAX are accepted), R11 (`// @ts-expect-error` without a mode), R13
+    (18-/20-decimal rates and amounts near the safe limit, examples and property). Fails: "not
+    implemented"; the RangeError tests fail because the stub throws a plain Error.
+  - `src/core/rate-helpers.exports.test.ts`: R12 (TypeError for `{}`, a Rate-shaped object and a
+    null-prototype object in every Rate argument position of all ten functions; fails: the stub
+    throws a plain Error, not TypeError) and R13 exports (the ten names are exported functions; these
+    10 tests **pass** already, because the stubs are exported; they guard against removal).
+  - `tests/helpers/rate.ts`: shared oracle and arbitraries (rate recipes over parseRate,
+    parsePercent, addRates and subtractRates; exact values in `bigint` from the input strings; the
+    canonical string; equal-value pairs in different representations). Checked once against the
+    existing `multiply` with a temporary test, then deleted: the oracle agrees, about half of the pairs
+    are equal values, and about 16 % of the rates have 19–20 decimals.
+- **Next step:** tests gate (`pnpm task approve T013 tests`); then the implement phase (move the
+  stubs from `index.ts` into `rate.ts`, re-export them, remove the eslint-disable block).
+- **Failing checks:** `pnpm test -- src/core/rate-helpers`: 187 new tests fail as intended (not
+  implemented); 10 export tests pass; all other test files pass. `pnpm typecheck`, eslint and biome
+  on the new files, and `pnpm fixtures:check` pass (no new fixtures; examples are inline tables
+  from the SPEC).
+- **Files changed:** `src/core/index.ts`, the four `src/core/rate-helpers.*.test.ts`,
+  `tests/helpers/rate.ts`, this file, `docs/STATUS.md`.
+- No facts needed; no open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines. Note: the status line at the
+  top of `src/core/SPEC.md` still says the Rate helpers section is a draft awaiting the spec gate; the
+  runner started the tests phase, so the gate has passed. A later spec or mechanic session can update
+  that line (the test-writer may not edit the SPEC).
 
 ## Decisions and assumptions (with labels)
 
@@ -73,3 +112,9 @@ From `src/core/SPEC.md` § Acceptance criteria › Rate helpers (T013); draft un
   be in the safe range.
 - A non-core Rate throws `TypeError`, matching the existing Rate functions [V: `src/core/rate.ts`].
 - No ADR: this extends ADR 0002 (exact `bigint` rate arithmetic) without changing it.
+- Tests phase: the R8 property reference is computed from the recipe's input strings, not from
+  `rateToDecimalString`, so it does not depend on the code under test [L: reading of "from the
+  rate's decimal string"].
+- Tests phase: divisor `-0` counts as 0 and must throw `RangeError` [L: SPEC "a safe integer ≥ 1"].
+- Tests phase: large synthetic values are built with `"0".repeat(n)`, because the public-repo guard
+  flags long digit runs.
