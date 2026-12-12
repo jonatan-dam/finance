@@ -27,7 +27,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T014: tests gate (`pnpm task approve T014 tests`); fixture-based config tests fail until implementation.
+- T014: tests gate (`pnpm task approve T014 tests`); the first rejection looked mistyped; tests unchanged.
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].

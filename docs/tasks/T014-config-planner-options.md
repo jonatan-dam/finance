@@ -100,6 +100,12 @@ documentation range `192.0.2.0/24` only.
 
 - **Phase and state:** tests written (tests phase); they await the tests gate. Implementation has not
   started (`git diff main...HEAD -- src` lists only `.md`, `index.ts`, `types.ts` and tests).
+- **Tests gate rerun (2026-12-12):** the first tests gate is logged as rejected, and its only reason
+  is the text `pnpm test approve`. That looks like a mistyped approve command, not feedback on the
+  tests [L]. This session re-checked the tests against PL1–PL14 and changed nothing:
+  `pnpm typecheck` and `pnpm fixtures:check` pass, and the T014 tests fail for the reasons listed
+  below. If the rejection was meant, the owner should give a content reason with
+  `pnpm task reject T014 tests "<reason>"`. Otherwise approve with `pnpm task approve T014 tests`.
 - **Done (spec phase):** `src/config/SPEC.md` § Planner options (T014), criteria PL1–PL14 copied above.
 - **Done (tests phase):** the T014 tests, interface types and fixture update below. Commit
   "T014: hand-off tests".
