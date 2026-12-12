@@ -277,8 +277,9 @@ export function evaluateScenario(
 
 #### Needed from other modules
 
-- **`src/loans`** (amortisation; specified by follow-up task T012, which must give these names and
-  meanings or this SPEC is amended at that gate):
+- **`src/loans`** (amortisation; specified in `src/loans/SPEC.md` § Amortisation by T012, which keeps
+  these names and meanings and adds an optional last `conventions` argument to both functions; the
+  planner omits it, so `DEFAULT_LOAN_CONVENTIONS` apply):
 
   ```ts
   export type Amortisation = "annuity" | "serial";
@@ -294,8 +295,10 @@ export function evaluateScenario(
   export function scheduleFromPayment(balance: Money, annualRate: Rate, payment: Money, feePerPayment: Money): MoneyResult<readonly ScheduleRow[], LoanTermsError>;
   ```
 
-  The monthly-rate and rounding conventions are decided in T012 [?]. The planner does no
-  amortisation arithmetic of its own (ADR 0007: no copies).
+  Conventions (T012): each month's interest is the opening balance × annual rate ÷ 12, rounded once
+  (default half-away-from-zero); the annuity payment is the smallest whole-øre payment that clears the
+  balance within the term; a schedule longer than 1 200 rows gives `payment-too-low`. The planner does
+  no amortisation arithmetic of its own (ADR 0007: no copies).
 - **`src/core`**: adding two `Rate`s and taking the larger of two `Rate`s, for the stressed rate.
   Core has neither today [V: `src/core/SPEC.md`]; follow-up task T013 adds them.
 - **`src/tax`**: `periodWithholding` (exists, T003).
@@ -574,9 +577,9 @@ property value 750 000.
 
 Lending and deduction, with synthetic facts (invented values, not the real rules): `rate_addition`
 "2", `minimum_rate` "8", `max_factor` "4", `max_share` "80", text facts "synthetic", all label `V`;
-synthetic tax year with ordinary rate "20". Interest figures in E14 and E18 assume the loans module
-charges annual rate ÷ 12 on the opening balance each month [U: decided in T012; if it decides
-otherwise, these two expected values are recomputed at the T012 gate].
+synthetic tax year with ordinary rate "20". Interest figures in E14 and E18 use the loans convention
+of annual rate ÷ 12 on the opening balance each month (decided in T012; the values involve no
+rounding, so they hold for every interest rounding mode; loans criterion A14 checks them).
 
 | # | Scenario | Expected |
 |---|---|---|
@@ -633,6 +636,6 @@ config; the values below are synthetic.
   the added loan [U].
 - After a rate change, does a fixed-payment debt keep its payment (this SPEC) or its end date [U]?
   Lenders differ; it may become an option.
-- Monthly-rate convention and rounding of the loans schedule [?]: decided in T012; E14 and E18 assume
-  annual ÷ 12 on the opening balance.
+- Monthly-rate convention and rounding of the loans schedule: decided in T012 (annual ÷ 12 on the
+  opening balance, rounded once; see `src/loans/SPEC.md` § Amortisation). Resolved.
 - Core needs `Rate` addition, maximum and a canonical decimal string [V that they are missing]: T013.

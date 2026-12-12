@@ -11,6 +11,8 @@ Read SPEC.md first. Public API: `src/loans/index.ts` (nothing else is imported f
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
+- Schedules are pure: interest is balance × annual rate ÷ 12 rounded once (core `multiplyDivide`), with
+  the rounding mode and row cap passed in as `LoanConventions`; never a float, never a closed-form exponent.
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/store/index.ts`.
