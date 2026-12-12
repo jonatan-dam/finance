@@ -132,22 +132,19 @@ Facts (data, T015)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan written (plan phase); `docs/tasks/T015-plan.md` is ready for the plan
-  gate (`pnpm task approve T015 plan`). Tests gate passed.
-- **Done (plan phase):** commit "T015: hand-off plan". The plan has 7 steps: `seal.ts` (HKDF,
-  AES-256-GCM), `schema.ts` (migration 1), argument checks in `args.ts`, `open.ts` (`openStore`),
-  `scenarios.ts` (repository), `baseline.ts`, then exports and `pnpm check`. Every S1–S39 criterion is
-  mapped to a step and a test file. No code changed.
-- **Next step:** owner reviews and approves the plan; then the implement phase follows the plan's
-  steps in order.
-- **Failing checks:** unchanged from the tests phase: `pnpm test -- src/store` has 144 T015 tests
-  failing on "not implemented" (intended until implementation).
-- **Files changed (plan phase):** `docs/tasks/T015-plan.md`, `docs/tasks/T015-store-scenarios-baseline.md`,
-  `docs/STATUS.md`.
-- Open questions for the plan gate (also in the plan's Risks): (a) a FIFO at the baseline path
-  blocks `O_RDONLY` before `fstat` can refuse it. The plan implements the SPEC flags as written and
-  records adding `O_NONBLOCK` as a later SPEC change. (b) Very large valid `busyTimeoutMs` values
-  may be clamped by SQLite's C `int`. The plan records this as a note and makes no code change.
+- **Phase and state:** implement phase done; all 7 plan steps implemented, `pnpm check` passes.
+  Ready for review (`/review-task`, `/security-pass`, risk `security`).
+- **Done (implement phase):** commits "T015: encryption primitives, schema migration 1 and argument
+  checks" and "T015: openStore, scenario repository and baseline source". `pnpm test -- src/store`:
+  15 files, 469 tests pass (T009 included); no approved test, fixture or helper edited.
+- **Next step:** review gate: `/review-task T015` and `/security-pass T015`.
+- **Failing checks:** none.
+- **Files changed:** `src/store/seal.ts`, `src/store/schema.ts`, `src/store/args.ts`,
+  `src/store/open.ts`, `src/store/scenarios.ts`, `src/store/baseline.ts`, `src/store/index.ts`,
+  `docs/tasks/T015-store-scenarios-baseline.md`, `docs/STATUS.md`.
+- Notes kept open from the plan (no code change): (a) a FIFO at the baseline path blocks
+  `O_RDONLY` before `fstat` can refuse it; adding `O_NONBLOCK` would be a later SPEC change.
+  (b) Very large valid `busyTimeoutMs` values may be clamped by SQLite's C `int`.
 
 Tests-phase record (kept for the implementer):
 - **Stubs:** `src/store/types.ts` (the nine § Scenarios types), `src/store/index.ts` (`openStore`,
@@ -175,6 +172,14 @@ Tests-phase record (kept for the implementer):
   approved the tests. The plan follows that order.
 
 ## Decisions and assumptions (with labels)
+
+- Implement phase [U: decision]: the baseline reader reads in 64 KiB chunks until EOF or
+  `maxBytes + 1` bytes, instead of the plan's single `maxBytes + 1` buffer. Same observable
+  behaviour; a large valid `maxBytes` (up to 2^53 − 1) no longer makes `Buffer.alloc` throw.
+- Implement phase [U: decision]: steps 1–3 and 4–7 were committed as two commits, not one per
+  step, because the files depend on each other and were checked together.
+- Implement phase [L]: `node -e 'require("node:sqlite")'` on Node 26.13.1 printed no
+  `ExperimentalWarning` (local observation; fact `node.sqlite.stability` stays [?]).
 
 - Plan phase [U: decision]: subkeys are derived and copied at open, so the store keeps no reference
   to the caller's key (S18). Create and update return `JSON.parse` of the stored text (S7, S27).
