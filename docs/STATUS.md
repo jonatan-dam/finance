@@ -9,15 +9,15 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T012 loans amortisation spec: **merged** (spec approved). T007 planner page spec: merged.
-Open: T013 Rate helpers, T014 planner(-web) config, T015 store ports.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
+T013 core Rate helpers: **merged**. T012 loans amortisation spec: merged (spec approved).
+T007 planner page spec: merged. Open: T014 planner(-web) config, T015 store ports.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T013 (now also `multiplyDivide` and a rate sign check), then a new task: loans amortisation tests
-   and implementation. Planner tests need T013, T014; planner-web also T015 (in-memory fakes first).
+1. New task: loans amortisation tests and implementation. Planner and planner-web tasks name core's
+   `rateToPercentString` [U]. Planner tests need T014; planner-web also T015 (in-memory fakes first).
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
@@ -33,7 +33,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
 - T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
-- SPEC.md status line for loans, planner, planner-web still says draft; ADRs 0007, 0010 still proposed.
+- SPEC.md status line for core, loans, planner, planner-web still says draft; ADRs 0007, 0010 still proposed.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch

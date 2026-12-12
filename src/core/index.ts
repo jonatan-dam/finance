@@ -51,6 +51,21 @@ export {
   roundTo,
 } from "./rate.js";
 
+// ---- Rate helpers (T013, SPEC.md § Money › Rate helpers) ----
+
+export {
+  addRates,
+  compareRates,
+  maxRate,
+  minRate,
+  multiplyDivide,
+  rateEquals,
+  rateSign,
+  rateToDecimalString,
+  rateToPercentString,
+  subtractRates,
+} from "./rate.js";
+
 // ---- Allocation ----
 
 export { allocate, allocateByWeights } from "./allocation.js";

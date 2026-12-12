@@ -123,3 +123,117 @@ export function roundTo(m: Money, step: number, mode: RoundingMode): Money {
   const bigStep = BigInt(step);
   return moneyFromBig(roundDiv(BigInt(m), bigStep, mode) * bigStep);
 }
+
+// ---- Rate helpers (T013, SPEC.md § Money › Rate helpers) ----
+
+/** Decimal digits between a factor and a percent: percent = factor × 10^PERCENT_DIGITS (PERCENT = 100). */
+const PERCENT_DIGITS = 2;
+/** The largest scale a Rate can have: an 18-decimal percent string is a 20-decimal factor (plan D4). */
+const MAX_RATE_DECIMALS = RATE_DECIMALS + PERCENT_DIGITS;
+const MAX_RATE_DEN = 10n ** BigInt(MAX_RATE_DECIMALS);
+
+/** The numerator of `parts` over `den`; `den` must be a power of ten ≥ parts.den (exact). */
+function numeratorAt(parts: ExactRate, den: bigint): bigint {
+  return parts.num * (den / parts.den);
+}
+
+function signOf(n: bigint): -1 | 0 | 1 {
+  if (n < 0n) return -1;
+  return n > 0n ? 1 : 0;
+}
+
+function compareParts(a: ExactRate, b: ExactRate): -1 | 0 | 1 {
+  // Both denominators are positive, so cross-multiplication keeps the order (plan D3).
+  return signOf(a.num * b.den - b.num * a.den);
+}
+
+/** Exact a + b, at the larger of the two power-of-ten denominators (plan D2). */
+export function addRates(a: Rate, b: Rate): Rate {
+  const pa = rateParts(a);
+  const pb = rateParts(b);
+  const den = pa.den > pb.den ? pa.den : pb.den;
+  return makeRate(numeratorAt(pa, den) + numeratorAt(pb, den), den);
+}
+
+/** Exact a − b. */
+export function subtractRates(a: Rate, b: Rate): Rate {
+  const pa = rateParts(a);
+  const pb = rateParts(b);
+  const den = pa.den > pb.den ? pa.den : pb.den;
+  return makeRate(numeratorAt(pa, den) - numeratorAt(pb, den), den);
+}
+
+/** -1, 0 or 1 as a is less than, equal to or greater than b. */
+export function compareRates(a: Rate, b: Rate): -1 | 0 | 1 {
+  return compareParts(rateParts(a), rateParts(b));
+}
+
+/** True if a and b have the same exact value. */
+export function rateEquals(a: Rate, b: Rate): boolean {
+  return compareRates(a, b) === 0;
+}
+
+/** -1, 0 or 1 by the sign of r; loans checks a rate is ≥ 0 with rateSign(r) >= 0. */
+export function rateSign(r: Rate): -1 | 0 | 1 {
+  return signOf(rateParts(r).num);
+}
+
+/**
+ * The argument that wins by `better` (the earliest of equal ones). Checks for no arguments, then
+ * validates every argument before comparing (plan D5).
+ */
+function extremeRate(
+  name: string,
+  first: Rate | undefined,
+  rest: readonly Rate[],
+  better: (order: -1 | 0 | 1) => boolean,
+): Rate {
+  if (first === undefined) throw new RangeError(`${name}: needs at least one rate`);
+  let bestRate = first;
+  let best = rateParts(first);
+  const others = rest.map((r) => ({ rate: r, parts: rateParts(r) }));
+  for (const { rate, parts } of others) {
+    if (better(compareParts(parts, best))) {
+      bestRate = rate;
+      best = parts;
+    }
+  }
+  return bestRate;
+}
+
+/** The largest argument (the first of those with the largest value); throws RangeError for no arguments. */
+export function maxRate(first: Rate, ...rest: readonly Rate[]): Rate {
+  return extremeRate("maxRate", first, rest, (order) => order > 0);
+}
+
+/** The smallest argument (the first of those with the smallest value); throws RangeError for no arguments. */
+export function minRate(first: Rate, ...rest: readonly Rate[]): Rate {
+  return extremeRate("minRate", first, rest, (order) => order < 0);
+}
+
+/** Drop trailing fractional zeros, then a trailing "." (canonical form, SPEC rule). */
+function canonical(s: string): string {
+  if (!s.includes(".")) return s;
+  return s.replace(/0+$/, "").replace(/\.$/, "");
+}
+
+/** The rate as a canonical decimal factor, e.g. "0.0525"; parseRate reads it back when it has ≤ 18 decimals. */
+export function rateToDecimalString(r: Rate): string {
+  const scaled = numeratorAt(rateParts(r), MAX_RATE_DEN);
+  return canonical(formatScaled(scaled, MAX_RATE_DECIMALS));
+}
+
+/** The rate × 100 as a canonical decimal percent, e.g. "5.25"; parsePercent always reads it back. */
+export function rateToPercentString(r: Rate): string {
+  const scaled = numeratorAt(rateParts(r), MAX_RATE_DEN);
+  return canonical(formatScaled(scaled, MAX_RATE_DECIMALS - PERCENT_DIGITS));
+}
+
+/** Exact m × rate ÷ divisor (divisor a safe integer ≥ 1), rounded once to whole øre with the given mode. */
+export function multiplyDivide(m: Money, rate: Rate, divisor: number, mode: RoundingMode): Money {
+  const { num, den } = rateParts(rate);
+  if (!Number.isSafeInteger(divisor) || divisor < 1) {
+    throw new RangeError("multiplyDivide: divisor must be a safe integer ≥ 1");
+  }
+  return moneyFromBig(roundDiv(BigInt(m) * num, den * BigInt(divisor), mode));
+}
