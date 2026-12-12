@@ -2,6 +2,7 @@
 
 Status: approved and merged (T002: instance config; T010: `ingest` and profile matching fields;
 T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
+Planner options (T014: `planner`, `planner_web`): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -76,6 +77,36 @@ export type InstanceConfig = {
   readonly ingest: IngestConfig;
   /** Per-route adapter settings; always present, `{}` when the input has no `adapters` (T011). */
   readonly adapters: AdaptersConfig;
+  /** Planner settings (T014, `src/planner/SPEC.md` §Config options); absent when the input has none. */
+  readonly planner?: PlannerConfig;
+  /** Local planner page settings (T014, `src/planner-web/SPEC.md` §Config options); absent when the input has none. */
+  readonly planner_web?: PlannerWebConfig;
+};
+
+/** Planner settings; required when `planner_web` is present (T014). */
+export type PlannerConfig = {
+  readonly savings: SavingsTargetConfig;
+  /** How many recent months of past spending count; integer ≥ 1; 6 when absent. */
+  readonly past_spending_months: number;
+};
+
+/** Monthly savings target: a fixed amount, or a share of net income (0–100 %) (T014). */
+export type SavingsTargetConfig =
+  | { readonly kind: "amount"; readonly monthly_ore: Money }
+  | { readonly kind: "percent"; readonly percent: Rate };
+
+/** Local planner page settings; every field but `baseline_path_ref` has a default filled in by config (T014). */
+export type PlannerWebConfig = {
+  /** Loopback TCP port; integer 1024–65535; 8790 when absent. */
+  readonly port: number;
+  /** Extra accepted Host values, lower-case `host` or `host:port`, unique; `[]` when absent. */
+  readonly allowed_hosts: readonly string[];
+  /** Idle minutes before a session ends; integer 1–1440; 30 when absent. */
+  readonly session_idle_minutes: number;
+  /** Add `Secure` to the session cookie; false when absent. */
+  readonly cookie_secure: boolean;
+  /** Reference to the baseline file's path; required. */
+  readonly baseline_path_ref: SecretRef;
 };
 
 /** One access route to one institution (ADR 0003). */
@@ -288,6 +319,39 @@ export type StoreConfig = {
     `profiles.<id>.balance_type`, however many banks name it. A profile that only `sb1` banks name, or
     that no bank names, may carry it or not.
   - Config does not check `aspsp` or `balance_type` against what the aggregator lists or delivers.
+- Planner options (T014), all `invalid-schema`:
+  - `planner` and `planner_web` are optional top-level objects. When the input has neither, the
+    returned config has neither key. `planner` may be present without `planner_web`.
+  - When `planner_web` is present, `planner` is required; a missing one is reported at `planner`.
+  - `planner.savings` is required. Its `kind` is `"amount"` or `"percent"`. `"amount"` requires
+    `monthly_ore` (Money ≥ 0) and forbids `percent`; `"percent"` requires `percent` and forbids
+    `monthly_ore`. A missing or forbidden field is reported at its own path
+    (`planner.savings.monthly_ore` or `planner.savings.percent`), a bad or missing `kind` at
+    `planner.savings.kind`.
+  - `planner.savings.percent` is a decimal string in percent, parsed with core `parsePercent` like
+    the other rate fields, and must be between 0 and 100 inclusive (compared with core
+    `compareRates`). A share above 100 % is rejected.
+  - `planner.past_spending_months` is optional, a safe integer ≥ 1 with no upper bound, default 6.
+  - `planner_web.baseline_path_ref` is required and a `SecretRef`.
+  - `planner_web.port` is optional, an integer 1024–65535, default 8790. `0` is rejected (only
+    `startServer` in tests accepts it).
+  - `planner_web.session_idle_minutes` is optional, an integer 1–1440, default 30.
+  - `planner_web.cookie_secure` is optional, a JSON boolean, default `false`.
+  - `planner_web.allowed_hosts` is optional, a list, default `[]`. Each entry is a host, optionally
+    followed by `:` and a port. The host is a DNS name (such as `localhost` or `planner.example`) or an IPv4 address:
+    - A DNS name is dot-separated labels of 1–63 characters from `[a-z0-9-]`, not starting or ending
+      with `-`, at most 253 characters in all, with no empty label and no trailing dot.
+    - A host whose labels are all digits must be an IPv4 address: exactly four decimal parts 0–255,
+      without leading zeros.
+    - The port is decimal 1–65535 without leading zeros.
+    - Upper case, a scheme, a path, a query, a fragment, user info, whitespace, an IPv6 literal and
+      an empty string are therefore rejected. A bad entry is reported at `planner_web.allowed_hosts[i]`.
+    - Entries are unique; a repeat is reported at the index of the repeat. Config compares the strings
+      only (`a.example` and `a.example:8790` are different entries).
+  - Defaults are filled in by config: the returned `planner` always has `past_spending_months`, and
+    the returned `planner_web` always has all five fields.
+  - Config does not map these sections to `PlannerOptions` or `PlannerWebSettings`; that is
+    `settingsFromConfig` in `src/planner-web`.
 
 ## Acceptance criteria
 
@@ -421,6 +485,75 @@ a bank with `adapter: "enable-banking"`.
       `src/config/index.ts`. `InstanceConfig.adapters`, `BankConfig.aspsp` and `BankProfile.balance_type`
       have the types in §Public API (type-level test).
 
+<a id="planner-options"></a>
+
+### Planner options (T014)
+
+The tests phase adds a `planner` section and a `planner_web` section, with synthetic values, to the
+shared fixture `fixtures/config/valid.json`. The existing T002, T010 and T011 tests then pass
+unchanged. "Page config" below means a config with `planner_web` present. IPv4 values use the
+documentation range `192.0.2.0/24` only.
+
+- [ ] PL1 `config/example.json` and `fixtures/config/valid.json` load with `ok: true`. Each carries
+      `planner` with `savings` and `past_spending_months`, and `planner_web` with all five fields.
+      The returned config holds these values unchanged; `planner.savings.percent` (when the kind is
+      `percent`) equals `parsePercent` of the file's string by `rateEquals`.
+- [ ] PL2 A config with neither `planner` nor `planner_web` loads, and the returned config has no
+      `planner` key and no `planner_web` key. A config with `planner` and no `planner_web` loads. A
+      page config without `planner` returns `invalid-schema` at `planner`.
+- [ ] PL3 `savings: {"kind": "amount", "monthly_ore": 400000}` loads and is returned unchanged.
+      `savings: {"kind": "percent", "percent": "10"}` loads. `amount` without `monthly_ore`, and
+      `percent` with `monthly_ore`, each return `invalid-schema` at `planner.savings.monthly_ore`.
+      `percent` without `percent`, and `amount` with `percent`, each return `invalid-schema` at
+      `planner.savings.percent`. A missing `kind`, `"fixed"`, `null` and `1` are rejected at
+      `planner.savings.kind`. `planner` without `savings` is rejected at `planner.savings`; `savings`
+      that is not an object at `planner.savings`.
+- [ ] PL4 `planner.savings.monthly_ore` accepts `0` and `1000000000`. It rejects `-1`, `2.5`, `"5"`,
+      `null` and `2**53`, each at `planner.savings.monthly_ore`.
+- [ ] PL5 `planner.savings.percent` accepts `"0"`, `"10"`, `"12.5"` and `"100"`. It rejects
+      `"100.01"`, `"150"`, `"-1"`, `""`, `"abc"`, `10` (a number) and `null`, each at
+      `planner.savings.percent`.
+- [ ] PL6 Without `past_spending_months` the returned `planner.past_spending_months` is `6`. It
+      accepts `1` and `100000`, and rejects `0`, `-1`, `2.5`, `"6"`, `null` and `2**53`, each at
+      `planner.past_spending_months`.
+- [ ] PL7 A `planner_web` with only `baseline_path_ref` loads, and the returned `planner_web` has
+      `port` 8790, `allowed_hosts` `[]`, `session_idle_minutes` 30 and `cookie_secure` false. Without
+      `baseline_path_ref` it returns `invalid-schema` at `planner_web.baseline_path_ref`;
+      `"abc123token"`, `"secret:"`, `"secret:Upper"`, `42` and `null` are rejected at the same path.
+- [ ] PL8 `port` accepts `1024`, `8790` and `65535`, and rejects `1023`, `0`, `65536`, `-1`, `8790.5`,
+      `"8790"` and `null` at `planner_web.port`. `session_idle_minutes` accepts `1` and `1440`, and
+      rejects `0`, `1441`, `2.5`, `"30"` and `null` at `planner_web.session_idle_minutes`.
+      `cookie_secure` accepts `true` and `false`, and rejects `"true"`, `1` and `null` at
+      `planner_web.cookie_secure`.
+- [ ] PL9 `allowed_hosts` accepts `[]`, `["planner.example"]`, `["planner.example:8443"]`,
+      `["localhost"]`, `["192.0.2.10"]`, `["192.0.2.10:8790"]`, `["a-b.example", "c.example"]` and
+      `["planner.example", "planner.example:8790"]`, each returned unchanged. Each of these entries,
+      put at index 1 after a valid entry, is rejected at `planner_web.allowed_hosts[1]`: `""`,
+      `"Planner.example"`, `"https://planner.example"`, `"planner.example/"`,
+      `"planner.example/path"`, `"planner.example?x=1"`, `"planner.example#x"`,
+      `"user@planner.example"`, `" planner.example"`, `"planner.example:"`, `"planner.example:0"`,
+      `"planner.example:65536"`, `"planner.example:080"`, `"[::1]"`, `"[fd00::1]:8790"`,
+      `"-bad.example"`, `"bad-.example"`, `"a..example"`, `"planner.example."`, a label of 64
+      characters, a name of 254 characters, `"192.0.2.256"` (a part above 255), `192.0.2.10` with a
+      leading zero added to its last part, `"192.0.2"` (three all-digit parts), `42` and `null`.
+      `["planner.example", "planner.example"]` is rejected at `planner_web.allowed_hosts[1]`.
+      `allowed_hosts: "planner.example"` (not a list) is rejected at `planner_web.allowed_hosts`.
+- [ ] PL10 An unknown key inside `planner`, `planner.savings` or `planner_web` returns
+      `invalid-schema` at that key's path.
+- [ ] PL11 The new problems are reported together. A page config with
+      `planner.past_spending_months: 0`, `planner_web.port: 80` and
+      `planner_web.allowed_hosts: ["Bad.Example"]` returns at least those three issues, each at its
+      path.
+- [ ] PL12 No issue `message` contains a value from the new fields. This is checked with distinctive
+      synthetic values that fail validation, for example `baseline_path_ref: "zz-distinct-token-zz"`,
+      `allowed_hosts: ["ZZ-DISTINCT-HOST-ZZ"]`, `percent: "987.5"` and
+      `past_spending_months: 987654.5`.
+- [ ] PL13 The returned `planner`, `planner.savings`, `planner_web` and `planner_web.allowed_hosts`
+      are frozen.
+- [ ] PL14 `PlannerConfig`, `SavingsTargetConfig` and `PlannerWebConfig` are exported from
+      `src/config/index.ts`. `InstanceConfig.planner` and `InstanceConfig.planner_web` have the types
+      in §Public API (type-level test).
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -459,6 +592,22 @@ Property-test invariants (T011; the T002 generators cover `adapters`, `aspsp` an
 - Switching any `sb1` bank of a valid config to `"enable-banking"`, with nothing else changed, makes
   it invalid with an issue at that bank's `aspsp`.
 
+Property-test invariants (T014; the T002 generators cover `planner` and `planner_web`):
+- In every `ok` config, `planner` is present whenever `planner_web` is present.
+- In every `ok` config with `planner`, `savings` has `monthly_ore` exactly when its `kind` is
+  `"amount"` and `percent` exactly when it is `"percent"`; a `percent` lies between 0 and 100
+  inclusive; `past_spending_months` is a safe integer ≥ 1.
+- In every `ok` config with `planner_web`, all five fields are present, `port` is in 1024–65535,
+  `session_idle_minutes` in 1–1440, and `allowed_hosts` has no repeats and every entry matches the
+  host grammar in §Validation rules.
+- Removing `planner_web` from a valid config keeps it valid. Removing `planner` from a valid config
+  keeps it valid exactly when `planner_web` is absent.
+- Removing any defaulted field (`past_spending_months`, `port`, `allowed_hosts`,
+  `session_idle_minutes`, `cookie_secure`) from a valid config gives the same returned config, except
+  that field equals its default.
+- Upper-casing any letter of an `allowed_hosts` entry makes a valid config invalid, with an issue at
+  that entry.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -496,6 +645,25 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `banks[1].profile: null` (EB) | `invalid-schema` at `banks[1].profile` |
 | `profiles.p1.balance_type` removed, `p1` named by an EB bank | `invalid-schema` at `profiles.p1.balance_type` |
 | `profiles.p1.balance_type` removed, `p1` named by no EB bank | `ok: true` |
+| no `planner`, no `planner_web` (T014) | `ok: true`; neither key in the returned config |
+| `planner_web` present, no `planner` | `invalid-schema` at `planner` |
+| `planner.savings: {"kind": "amount"}` | `invalid-schema` at `planner.savings.monthly_ore` |
+| `planner.savings: {"kind": "percent", "percent": "10", "monthly_ore": 0}` | `invalid-schema` at `planner.savings.monthly_ore` |
+| `planner.savings.percent: "100"` | `ok: true` |
+| `planner.savings.percent: "100.01"` | `invalid-schema` at `planner.savings.percent` |
+| `planner.past_spending_months` removed | `ok: true`, returned value `6` |
+| `planner_web: {"baseline_path_ref": "secret:planner-baseline-path"}` | `ok: true`, defaults 8790, `[]`, 30, `false` |
+| `planner_web.port: 80` | `invalid-schema` at `planner_web.port` |
+| `planner_web.session_idle_minutes: 1441` | `invalid-schema` at `planner_web.session_idle_minutes` |
+| `planner_web.allowed_hosts: ["planner.example", "Planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[1]` |
+| `planner_web.allowed_hosts: ["planner.example", "planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[1]` |
+| `planner_web.allowed_hosts: ["https://planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[0]` |
+
+Planner example (synthetic, T014):
+`"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
+`"planner_web": {"port": 8790, "allowed_hosts": ["planner.example"], "session_idle_minutes": 30,
+"cookie_secure": false, "baseline_path_ref": "secret:planner-baseline-path"}`. This loads with
+`ok: true`. The amount form is `"savings": {"kind": "amount", "monthly_ore": 400000}`.
 
 Enable Banking example (synthetic, T011):
 `"adapters": {"enable_banking": {"redirect_url": "https://app.example/consent/callback", "max_retries": 2,
@@ -559,6 +727,17 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
 | `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required with the section | Timeout for one HTTP request, in milliseconds (T011) | `10000` |
+| `planner` | object | absent; required when `planner_web` is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
+| `planner.savings.kind` | `"amount"` \| `"percent"` | required with the section | How the monthly savings target is set (T014) | `"percent"` |
+| `planner.savings.monthly_ore` | Money ≥ 0 | required iff kind is `amount`, else forbidden | Fixed monthly savings target (T014) | `400000` |
+| `planner.savings.percent` | percent string, 0–100 | required iff kind is `percent`, else forbidden | Savings target as a share of net income (T014) | `"10"` |
+| `planner.past_spending_months` | integer ≥ 1 | `6` | How many recent months of spending set the category weights (T014) | `6` |
+| `planner_web` | object | absent (page not configured) | Local planner page settings (T014, `src/planner-web/SPEC.md` §Config options) | see below |
+| `planner_web.port` | integer 1024–65535 | `8790` | Loopback port (T014) | `8790` |
+| `planner_web.allowed_hosts` | list of unique lower-case `host` or `host:port` (DNS name or IPv4) | `[]` | Extra Host values, for access through a proxy set up outside the app (T014) | `["planner.example"]` |
+| `planner_web.session_idle_minutes` | integer 1–1440 | `30` | Idle time before a session ends (T014) | `30` |
+| `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the session cookie, for HTTPS through a proxy (T014) | `false` |
+| `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
 
 ## Out of scope
 
@@ -586,6 +765,15 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Settings for the `sb1` route under `adapters`.
   - The adapter's own `checkBank` checks (`src/adapters/enable-banking/SPEC.md` §Profiles). They stay
     in place as defence even where config now rejects the same case at load.
+- T014 leaves these out:
+  - Mapping `planner`, `planner_web`, `tax.income_year` and `tax.finnmark_zone` to `PlannerOptions`
+    and `PlannerWebSettings` (`settingsFromConfig` in `src/planner-web`, T007).
+  - Resolving `baseline_path_ref`, and checking that the baseline file exists.
+  - Checking that the port is free, or that an `allowed_hosts` name resolves or is served by a proxy.
+  - IPv6 literals in `allowed_hosts`, and lower-casing entries for the user (they are rejected).
+  - Upper bounds on `past_spending_months` and `savings.monthly_ore`.
+  - Making the page's protocol limits (body size, timeouts) config options; they stay constants in
+    `src/planner-web/limits.ts`.
 
 ## Open questions
 
@@ -608,3 +796,15 @@ values in `config/example.json`. Owner values live in the private instance confi
   at that gate, this section follows them [L] (T011).
 - Whether `aspsp.name` should be unique across banks [?]. Today two banks may name the same bank, for
   example two consents at one bank (T011).
+- `settingsFromConfig(config)` in `src/planner-web` returns `PlannerOptions` without an optional
+  case, while `InstanceConfig.planner` and `planner_web` are optional in the type. Config guarantees
+  `planner` whenever `planner_web` is present, so the caller narrows on `planner_web` first [L]. The
+  planner-web tests task decides how `settingsFromConfig` reports a missing `planner_web` (T014).
+- Whether an `allowed_hosts` entry equal to a loopback default (`127.0.0.1:<port>`,
+  `localhost:<port>`) should be rejected as redundant [?]. Today it is accepted and harmless (T014).
+- Whether a proxy setup needs IPv6 literals in `allowed_hosts` [?]. Rejected today (T014).
+- Whether `planner` without `planner_web` should be reported as unused [?]. Today it is valid, since
+  another caller may use the planner later (T014).
+- The 0–100 bound on `planner.savings.percent` is a range check on a share, not a financial value, so
+  it is not a fact [U: decision]. The same holds for the port and idle-minute ranges, which come from
+  `src/planner-web/SPEC.md` (T014).

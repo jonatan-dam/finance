@@ -9,8 +9,7 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T013 core Rate helpers: **merged**. T012 loans amortisation spec: merged (spec approved).
-T007 planner page spec: merged. Open: T014 planner(-web) config, T015 store ports.
+T014 planner(-web) config: spec written, awaiting spec gate. Open: T015 store ports.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
@@ -28,6 +27,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
+- T014: spec gate (`pnpm task approve T014 spec`).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
