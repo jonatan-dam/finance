@@ -9,9 +9,8 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T014 planner(-web) config: **merged**. Open: T015 store ports.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, T014, runner/CI and facts PRs. ADR 0009 proposed.
-Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
+T015 store ports (plus minimal Schema, Encryption): **spec written**, awaiting spec gate.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, T014, runner/CI and facts PRs. ADR 0009 proposed. Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
@@ -27,13 +26,14 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
+- T015: approve or reject the spec; `pnpm task facts node.sqlite.stability` [?].
 - Config SPEC (T014): status line still says draft; one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
 - T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
-- SPEC.md status line for core, loans, planner, planner-web still says draft; ADRs 0007, 0010 still proposed.
+- SPEC.md status line for core, loans, planner, planner-web still says draft; ADRs 0007, 0010, 0011 still proposed.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch

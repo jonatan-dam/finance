@@ -1,6 +1,6 @@
 # Store: specification
 
-Status: Withholding tables approved and merged (T009).
+Status: Withholding tables approved and merged (T009). Schema, Encryption and Scenarios: draft, awaiting spec gate (T015).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -17,11 +17,213 @@ All exports go through `src/store/index.ts`.
 
 ### Schema
 
-TBD (spec phase)
+Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with the built-in
+`node:sqlite` (`DatabaseSync`); no new dependency. Its schema version is `PRAGMA user_version`.
+Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
+`user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
+`src/store/schema.ts` (a format version, not a financial value).
+
+Version 1 (migration 1):
+
+```sql
+CREATE TABLE store_meta (name TEXT PRIMARY KEY, value BLOB NOT NULL) WITHOUT ROWID;
+CREATE TABLE scenarios (
+  id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+-- plus one store_meta row, name 'key-check' (see Encryption)
+```
+
+No column holds a time stamp, a name or any other plain-text detail of a document. Later tasks add
+tables for transactions, balances, tokens and loan entries as new migrations.
 
 ### Encryption
 
-TBD (spec phase)
+Minimal, introduced by T015 (ADR 0011): field encryption, one sealed value per stored document, with
+`node:crypto` only. Whole-database encryption (SQLCipher style) would need a new dependency and is not
+used.
+
+- **Key**: the caller passes the data key as exactly 32 bytes. Resolving `store.key_ref` into those
+  bytes is a later task. Store never writes the key or anything derived from it to disk, a log or an
+  error.
+- **Subkeys**: HKDF-SHA256 (`hkdfSync`) of the data key, empty salt, 32 bytes each, with info
+  `"finance-store/key-check/v1"` and `"finance-store/scenario/v1"`. The subkeys are derived once when
+  the store opens; the caller may overwrite its key buffer after that.
+- **Seal**: AES-256-GCM with a fresh 12-byte nonce from `randomBytes` and a 16-byte tag. Stored blob
+  = `0x01` (format byte) ‖ nonce ‖ ciphertext ‖ tag.
+- **Associated data** (UTF-8, not stored): for a scenario `"scenario\0" + id + "\0" + revision`
+  (revision in decimal); for the key check `"key-check"`. A blob copied to another id or revision
+  therefore fails to open.
+- **Key check**: migration 1 stores the sealed constant plain text `"finance-store key check v1"`
+  under `store_meta` name `key-check`. Opening an existing store opens this blob first; if that fails
+  the result is `wrong-key`.
+- **Opening a blob** fails on a format byte other than `0x01`, a blob shorter than 29 bytes, or a tag
+  that does not verify. Store does not distinguish these cases in its errors.
+
+<a id="scenarios"></a>
+
+### Scenarios
+
+The two ports that `src/planner-web/SPEC.md` § Local server defines (T007), implemented in store
+(T015). Store may not import `planner` or `planner-web`, so it declares structurally identical types
+under the same names, and the composition root passes store's objects where planner-web expects its
+own. The result type is core's `MoneyResult`.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+// ---- Port types, structurally identical to src/planner-web/SPEC.md § Local server ----
+
+/** A saved scenario: an opaque JSON document with its revision (1 on create, +1 per update). */
+export type ScenarioRecord = { readonly id: string; readonly revision: number; readonly document: unknown };
+
+export type RepositoryError =
+  | { readonly kind: "not-found" }
+  | { readonly kind: "already-exists" }
+  | { readonly kind: "revision-conflict" }
+  | { readonly kind: "storage" };
+
+/** Scenario persistence. Each call is atomic; documents are encrypted at rest. */
+export type ScenarioRepository = {
+  /** Every saved scenario, sorted by id. */
+  list(): Promise<MoneyResult<readonly ScenarioRecord[], RepositoryError>>;
+  get(id: string): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Saves with revision 1; `already-exists` if the id is taken. */
+  create(id: string, document: unknown): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Saves with `revision + 1` only if the stored revision equals `revision`, else `revision-conflict`. */
+  update(id: string, revision: number, document: unknown): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Deletes only if the stored revision equals `revision`, else `revision-conflict`. */
+  remove(id: string, revision: number): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+export type BaselineReadError =
+  | { readonly kind: "missing" }
+  | { readonly kind: "unreadable" }
+  | { readonly kind: "invalid-json" };
+
+/** Reads the baseline document (parsed JSON) again on every call; there is no way to write it. */
+export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadError>>;
+
+// ---- Store's own types ----
+
+/** Arguments of `openStore`; the caller (composition root) resolves the path and key references. */
+export type OpenStoreOptions = {
+  /** Absolute path of the database file, no `..` segment (resolved from `store.path_ref`). */
+  readonly path: string;
+  /** The data key: exactly 32 bytes (resolved from `store.key_ref`). */
+  readonly key: Uint8Array;
+  /** SQLite busy timeout in milliseconds; a non-negative safe integer. */
+  readonly busyTimeoutMs: number;
+  /** Largest scenario document, in UTF-8 bytes of its JSON text; a positive safe integer. */
+  readonly maxScenarioBytes: number;
+};
+
+/** Why a store could not be opened. Carries no path, key or library message. */
+export type StoreOpenError =
+  | { readonly kind: "open-failed" }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number }
+  | { readonly kind: "wrong-key" }
+  | { readonly kind: "corrupt"; readonly reason: "unknown-tables" | "missing-key-check" };
+
+/** An open store. Later tasks add more repositories next to `scenarios`. */
+export type Store = {
+  readonly scenarios: ScenarioRepository;
+  /** Closes the database; idempotent. Every repository call after it gives `storage`. */
+  close(): void;
+};
+
+/** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */
+export type BaselineSourceOptions = {
+  /** Absolute path of the baseline JSON file, no `..` segment. */
+  readonly path: string;
+  /** Largest accepted file in bytes; a positive safe integer. */
+  readonly maxBytes: number;
+};
+
+// ---- Functions ----
+
+/** Opens (and if needed creates and migrates) the store database, checks the key and returns its repositories. */
+export function openStore(options: OpenStoreOptions): Promise<MoneyResult<Store, StoreOpenError>>;
+
+/** Returns a read-only baseline source for a plain JSON file; touches no disk until called. */
+export function createBaselineSource(options: BaselineSourceOptions): BaselineSource;
+```
+
+#### Rules
+
+**Arguments** (programmer or wiring errors, so they throw instead of returning an error; a message
+names the argument only, never its value):
+1. `openStore`: `path` absolute (`node:path` `isAbsolute`) with no `..` segment; `key` a `Uint8Array`
+   of length 32; `busyTimeoutMs` a non-negative safe integer; `maxScenarioBytes` a positive safe
+   integer. Otherwise the returned promise rejects with `RangeError`, and nothing touches disk.
+2. `createBaselineSource`: `path` absolute with no `..` segment and `maxBytes` a positive safe integer,
+   else it throws `RangeError` synchronously.
+3. Repository methods: `id` matches `^[a-z0-9][a-z0-9-]{0,63}$` (planner-web's `scn-` plus 16 hex
+   digits fits); `revision` is a safe integer ≥ 1. Otherwise the promise rejects with `RangeError` and
+   nothing is read or written.
+4. Repository `create` and `update`: the document is serialised with `JSON.stringify(document)`. If
+   that throws (a cycle, a bigint) or returns `undefined` (top-level `undefined`, a function, a
+   symbol), the promise rejects with `TypeError` and nothing is written. Otherwise the stored text is
+   exactly that output, so nested values follow `JSON.stringify` (an `undefined` property is dropped).
+
+**Open** (`openStore`), in this order:
+1. Arguments.
+2. If the parent directory is missing it is created (recursive, mode `0o700`). If the file is missing
+   it is created empty with flag `wx` and mode `0o600` before SQLite opens it, so the database never
+   exists with a wider mode. The modes of an existing directory or file are left as they are. A
+   file-system or SQLite error here, or a file that SQLite cannot read as a database, gives
+   `open-failed`.
+3. `PRAGMA busy_timeout = busyTimeoutMs`. The journal mode is left at SQLite's default.
+4. Read `user_version`. Above `SUPPORTED_SCHEMA_VERSION`: `schema-too-new` with `found` and
+   `supported`, and nothing is written. 0 with any table in `sqlite_master`: `corrupt`
+   `unknown-tables`, nothing written. 0 and empty: run migration 1 and write the key check (one
+   transaction). Between 1 and the supported version: run the missing migrations in order, each in
+   its own transaction. A failing migration is rolled back and gives `open-failed`.
+5. Key check: no `key-check` row gives `corrupt` `missing-key-check`; a row that fails to open gives
+   `wrong-key`.
+6. On any error after the database was opened, it is closed again before the result is returned.
+
+**Repository calls**: each call is one SQLite transaction (`BEGIN IMMEDIATE` for writes, a plain read
+otherwise) and either completes or changes nothing. Order inside a call: arguments (throw), then
+serialisation (throw), then size, then the database.
+- **Size**: the UTF-8 length of the JSON text above `maxScenarioBytes` gives `storage`, nothing
+  written. Exactly `maxScenarioBytes` is accepted.
+- **`list`**: every row, ascending by id (SQLite `BINARY` order, equal to JavaScript's default string
+  order for the allowed ids). Empty store: `ok: true` with `[]`. If any row's document fails to open
+  or to parse, the whole call gives `storage`; rows are never skipped silently.
+- **`get`**: no row gives `not-found`; a document that fails to open or parse gives `storage`.
+- **`create`**: an existing id gives `already-exists`. Otherwise the row is written with revision 1
+  and the document sealed with associated data for revision 1.
+- **`update`**: no row gives `not-found`; a stored revision other than `revision` gives
+  `revision-conflict`. `revision + 1` above `Number.MAX_SAFE_INTEGER` gives `storage`. Otherwise the
+  row gets `revision + 1` and the new document, sealed for that revision. The old document is not
+  opened.
+- **`remove`**: no row gives `not-found`; a stored revision other than `revision` gives
+  `revision-conflict`; otherwise the row is deleted and the result is `ok: true` with `null`.
+- **Returned records** carry `JSON.parse` of the stored JSON text, a fresh value on every call.
+  Mutating a returned document, or the document passed in after the call, never changes what is
+  stored.
+- **Storage errors**: `SQLITE_BUSY` after the busy timeout, an I/O error, a call after `close()`,
+  or any other SQLite error give `storage`. `node:sqlite` is synchronous, so a busy wait blocks the
+  event loop for up to `busyTimeoutMs`.
+
+**Baseline** (each call of the returned `BaselineSource`, nothing cached between calls):
+1. Open the path read-only with `O_RDONLY | O_NOFOLLOW`. `ENOENT` gives `missing`. A symbolic link
+   as the last path component (`ELOOP`), `ENOTDIR`, `EACCES` or any other error gives `unreadable`.
+   Symbolic links in parent directories are followed.
+2. `fstat` of the open file: not a regular file, or a size above `maxBytes`, gives `unreadable`. The
+   read stops after `maxBytes + 1` bytes; more bytes than `maxBytes` (a file that grew) also give
+   `unreadable`. The file is always closed.
+3. A leading UTF-8 byte-order mark (`EF BB BF`) is dropped. The bytes are decoded with a fatal UTF-8
+   `TextDecoder`. Invalid UTF-8, an empty file or text that `JSON.parse` rejects give `invalid-json`.
+4. `ok: true` with the parsed value. Nothing is validated here: planner-web's `parseBaseline` does
+   that.
+5. The source never creates, writes, renames, deletes or changes the mode of a file or a directory.
+
+**Errors and logs**: the store functions in this section do not log and write nothing to `console`.
+Returned errors carry only the fields in the types above. Thrown errors name the argument, never a
+value, a document, a key byte or a path.
 
 ### Withholding tables
 
@@ -279,11 +481,118 @@ Facts (data, T009)
       until the owner runs `pnpm task facts`. The tests phase checks only that the ids exist; the
       values are not asserted.
 
+### Scenarios, Schema and Encryption (T015)
+
+Tests use temporary directories, synthetic documents (each with `"_synthetic": true`) and synthetic
+keys. No test reads the instance config, a real key or a real baseline.
+
+Exports and boundaries
+- [ ] S1 `src/store/index.ts` exports `openStore`, `createBaselineSource` and the types
+      `ScenarioRecord`, `RepositoryError`, `ScenarioRepository`, `BaselineReadError`,
+      `BaselineSource`, `OpenStoreOptions`, `StoreOpenError`, `Store`, `BaselineSourceOptions`.
+- [ ] S2 A type-level test in `src/store` declares the five port types copied from
+      `src/planner-web/SPEC.md` § Local server and checks that each is mutually assignable with
+      store's export of the same name. The test imports nothing from `planner` or `planner-web`.
+- [ ] S3 The boundaries test still passes: `src/store` imports only `src/core/index.ts`,
+      `src/config/index.ts` and `node:` built-ins (now including `node:sqlite`); no `planner` or
+      `planner-web` import, no new dependency in `package.json`.
+
+Arguments
+- [ ] S4 `openStore` rejects with `RangeError`, and creates no file or directory, for: a relative
+      path; a path with a `..` segment; a key of 31 or 33 bytes; a key that is not a `Uint8Array`;
+      `busyTimeoutMs` −1, 1.5 or 2^53; `maxScenarioBytes` 0, −1 or 1.5.
+- [ ] S5 `createBaselineSource` throws `RangeError` synchronously for a relative path, a `..`
+      segment, or `maxBytes` 0, −1, 1.5 or 2^53, and touches no disk.
+- [ ] S6 Each repository method rejects with `RangeError` for the ids `""`, `"Scn-1"`, `"-a"`,
+      `"a/b"`, `"a b"` and a 65-character id, and (`update`, `remove`) for revisions 0, −1, 1.5, `NaN`
+      and 2^53. The stored rows are unchanged afterwards.
+- [ ] S7 `create` and `update` reject with `TypeError` for the documents `undefined`, a function, a
+      cyclic object and `1n`, and nothing is written. `{ a: undefined, b: 1 }` is stored and read
+      back as `{ b: 1 }`.
+- [ ] S8 No thrown message contains the bad value (checked with distinctive synthetic markers in the
+      id, the path and the document).
+
+Open, schema and encryption
+- [ ] S9 Opening a path whose directory does not exist creates the directory with mode `0o700` and
+      the file with mode `0o600`; `user_version` is 1, and the tables `store_meta` and `scenarios`
+      and the `key-check` row exist (POSIX only).
+- [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
+      their modes after open (POSIX only).
+- [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
+      there. Reopening with another 32-byte key gives `wrong-key`, and the file bytes are unchanged.
+- [ ] S12 A database with `user_version` 2 gives `{ kind: "schema-too-new", found: 2, supported: 1 }`
+      and the file bytes are unchanged.
+- [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
+      version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
+      changed.
+- [ ] S14 A file of synthetic non-SQLite bytes, a directory at the path, and a parent path that is a
+      file each give `open-failed`.
+- [ ] S15 After writing a document holding a distinctive marker string, no file in the store
+      directory (including any journal file, checked after each call returns) contains the marker as
+      UTF-8, nor the key bytes.
+- [ ] S16 A stored blob starts with `0x01`, is 29 bytes longer than the JSON text, and two saves of
+      the same document (create, then update with the same document) store different blobs.
+- [ ] S17 A blob copied in the test to another row (other id), or a row whose revision is changed by
+      the test without re-sealing, gives `storage` from `get` and from `list`. So does a blob with one
+      flipped byte, a format byte `0x02`, or a length of 28 bytes.
+- [ ] S18 The caller zeroes its key buffer after `openStore` resolves; create, get and reopen with a
+      fresh copy of the original key still work.
+
+Repository behaviour
+- [ ] S19 `list` on a new store gives `ok: true` with `[]`.
+- [ ] S20 `create` gives `{ id, revision: 1, document }` with the document deep-equal to the input; a
+      second `create` with the same id gives `already-exists` and leaves the first document.
+- [ ] S21 `update` with the stored revision gives revision + 1 and the new document; with any other
+      revision it gives `revision-conflict` and `get` still returns the old revision and document.
+- [ ] S22 `update` and `remove` of a missing id give `not-found`; `get` of a missing id gives
+      `not-found`.
+- [ ] S23 `remove` with the stored revision gives `ok: true` with `null` and the row is gone; with
+      any other revision it gives `revision-conflict` and the row stays.
+- [ ] S24 `list` returns every record sorted by id (e.g. ids `scn-b`, `scn-a`, `scn-c` created in
+      that order come back `scn-a`, `scn-b`, `scn-c`).
+- [ ] S25 A document whose JSON text is exactly `maxScenarioBytes` UTF-8 bytes (with multi-byte
+      characters) is stored; one byte more gives `storage` and nothing is written, for create and
+      update.
+- [ ] S26 `update` on a row whose stored revision is `Number.MAX_SAFE_INTEGER` (set by the test)
+      gives `storage` and leaves the row unchanged.
+- [ ] S27 Mutating a returned document, or the input document after `create` resolves, does not
+      change the next `get`.
+- [ ] S28 After `close()`, every repository method gives `storage`; a second `close()` does not
+      throw.
+- [ ] S29 Two stores opened on the same file: an update through one is seen by `get` through the
+      other; an update with the old revision through the second then gives `revision-conflict`.
+- [ ] S30 While another connection holds a write lock (`BEGIN IMMEDIATE` in the test), a write
+      with `busyTimeoutMs` 0 gives `storage`, and the row is unchanged after the lock is released.
+
+Baseline
+- [ ] S31 A file holding a synthetic JSON document gives `ok: true` with a deep-equal value; with a
+      leading UTF-8 BOM, the same value.
+- [ ] S32 No file gives `missing`. A missing parent directory gives `missing`.
+- [ ] S33 A directory at the path, a symbolic link at the path (to a valid file, and dangling), and
+      a file whose size is `maxBytes + 1` give `unreadable`. A file of exactly `maxBytes` is read.
+      A file without read permission gives `unreadable` (POSIX only; skipped as root).
+- [ ] S34 An empty file, `{`, a file of invalid UTF-8 bytes, and a BOM alone give `invalid-json`.
+- [ ] S35 Changing the file between two calls of the same source gives the new value on the second
+      call.
+- [ ] S36 For success and every error above, the directory listing, file contents, modes and
+      modification times are unchanged after the call, and the parent directory is never created.
+
+Errors and logs
+- [ ] S37 For every error case above, `JSON.stringify(error)` contains only the fields of the types
+      in § Scenarios, and none of the synthetic markers (document, path, key).
+- [ ] S38 The functions in § Scenarios write nothing to `console` (spied in every test above).
+
+Facts (data, T015)
+- [ ] S39 `data/facts.json` has the placeholder fact `node.sqlite.stability` and `pnpm check`
+      passes. The tests phase checks only that the id exists.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
   Exception (T009 decision): the withholding-table zip is public data, so it is stored as fetched,
   not encrypted. Its integrity rests on the pinned SHA-256 values, which are checked on every load.
+  Scenario documents are sealed one by one with AES-256-GCM (§ Encryption, T015); ids and revisions
+  are plain text. The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
 - Tests use temporary databases with synthetic data only.
@@ -305,6 +614,21 @@ Withholding tables (property tests):
 - Every request goes to `source.url` or to an `https:` URL on the same host and port, and there are at
   most `maxRedirects + 1` requests per fetch.
 - No more than `zipBytes` plus one chunk is read from any response body.
+
+Scenarios and baseline (property tests, T015):
+- Model test: for any sequence of `create`, `update`, `remove`, `get` and `list` calls with ids from
+  a small valid set, revisions from 1 to 5 and arbitrary JSON documents (fast-check `jsonValue`) within
+  the size cap, every result equals that of an in-memory reference map that stores
+  `JSON.parse(JSON.stringify(document))`. The same holds after closing and reopening the store between
+  any two calls.
+- A failed call (`not-found`, `already-exists`, `revision-conflict`, `storage`, or a throw) never
+  changes the stored rows.
+- Revisions start at 1 and grow by exactly 1 per successful `update`; `list` ids are strictly
+  ascending.
+- For any JSON document, the stored blob never contains the JSON text, and opening it with a
+  different key or for a different id or revision fails.
+- For any JSON value written to the baseline file within `maxBytes`, with or without a BOM, the
+  source returns a deep-equal value; the source never writes.
 
 ## Synthetic examples
 
@@ -334,6 +658,45 @@ entryBytes: T.length }`. `D` is an empty temporary directory, and `F` is a fake 
 | 15 | `F` answers 200 with `Z` flipped at byte 10 | `checksum-mismatch`, part `zip`; `D` stays empty |
 | 16 | `fetchWithholdingTables("tables", S, O)` | `invalid-dir` |
 
+### Scenarios (T015)
+
+`D` is an empty temporary directory, `P = D + "/store/app.db"`, `K = new Uint8Array(32).fill(7)` and
+`K2 = new Uint8Array(32).fill(8)`. `O = { path: P, key: K, busyTimeoutMs: 1_000, maxScenarioBytes:
+65_536 }`. Documents: `A = { "version": 1, "name": "Synthetic plan A", "_synthetic": true }`, `B` the
+same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
+
+| # | Call | Expected |
+|---|---|---|
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 |
+| 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
+| 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
+| 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
+| 5 | `scenarios.update(id, 1, B)` | `{ id, revision: 2, document: B }` |
+| 6 | `scenarios.update(id, 1, A)` | `revision-conflict`; `get(id)` still gives revision 2, `B` |
+| 7 | `scenarios.remove(id, 1)` | `revision-conflict` |
+| 8 | `scenarios.remove(id, 2)` | `{ ok: true, value: null }`; then `get(id)` gives `not-found` |
+| 9 | `scenarios.get("Scn-1")` | rejects with `RangeError` |
+| 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
+| 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
+| 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }` |
+| 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
+
+### Baseline (T015)
+
+`Q = D + "/baseline.json"`, `src = createBaselineSource({ path: Q, maxBytes: 1_024 })`.
+
+| # | File at `Q` | `src()` |
+|---|---|---|
+| 1 | none | `{ ok: false, error: { kind: "missing" } }` |
+| 2 | `{"version":1,"_synthetic":true}` | `{ ok: true, value: { version: 1, _synthetic: true } }` |
+| 3 | the same with a leading BOM | the same value |
+| 4 | `{` | `invalid-json` |
+| 5 | a symbolic link to the file of row 2 | `unreadable` |
+| 6 | 1 025 bytes of valid JSON | `unreadable` |
+| 7 | a directory | `unreadable` |
+| — | `createBaselineSource({ path: "baseline.json", maxBytes: 1_024 })` | throws `RangeError` |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -358,6 +721,18 @@ by pull request after a fact check). The caller passes them as `PinnedTablesSour
 `timeoutMs` and `maxRedirects` are arguments. The later task that adds the fetch command chooses
 where their values come from.
 
+T015 adds no config option. Every value is an argument that the composition root (planner-web's
+`main.ts`) passes in:
+
+| Argument | Type | Comes from | Synthetic example |
+|---|---|---|---|
+| `OpenStoreOptions.path` | absolute path | `store.path_ref`, resolved by a later task | `"/var/lib/example-app/store/app.db"` |
+| `OpenStoreOptions.key` | 32 bytes | `store.key_ref`, resolved by a later task | `new Uint8Array(32).fill(7)` (tests only) |
+| `OpenStoreOptions.busyTimeoutMs` | integer ≥ 0 | a constant of the composition root [U: decision] | `1_000` |
+| `OpenStoreOptions.maxScenarioBytes` | integer ≥ 1 | a constant of the composition root [U: decision] | `65_536` |
+| `BaselineSourceOptions.path` | absolute path | `planner_web.baseline_path_ref`, resolved by a later task | `"/var/lib/example-app/planner/baseline.json"` |
+| `BaselineSourceOptions.maxBytes` | integer ≥ 1 | a constant of the composition root [U: decision] | `1_048_576` |
+
 ## Out of scope
 
 - Wiring at startup: reading the facts into a `PinnedTablesSource`, calling
@@ -369,13 +744,39 @@ where their values come from.
 - Choosing which income years to fetch or load (the caller passes one year per call).
 - Removing the files of old years.
 - Encrypting the table file. Checking or fixing the mode of an existing directory.
-- The encrypted SQLite store itself (Schema, Encryption: later tasks).
+- The encrypted SQLite store itself (Schema, Encryption: later tasks). T015 adds the minimal Schema
+  and Encryption for scenarios only.
 - 2027 tables: their pins are new facts (a facts update, no code change).
 - Resolving `secret:<name>` references.
 
+T015 (Scenarios, Schema, Encryption):
+- Resolving `store.path_ref`, `store.key_ref` and `planner_web.baseline_path_ref`; generating or
+  storing the data key; wiring in planner-web's `main.ts`.
+- Key rotation and re-encryption; more than one key; a passphrase or KDF beyond HKDF subkeys.
+- Tables for transactions, balances, tokens or loan entries; any migration other than 1.
+- Backups, export and import of scenarios; history or undo of old revisions.
+- Validating scenario or baseline content (planner's `parseScenario`, planner-web's
+  `parseBaseline`); encrypting or writing the baseline file.
+- Checking or fixing the modes of existing files and directories; refusing symbolic links in parent
+  directories of the baseline path.
+- Windows support for the mode and `O_NOFOLLOW` rules (the app runs on Linux).
+
 ## Open questions
 
-- Encryption approach (SQLCipher-style page encryption or field encryption) [?].
+- Encryption approach [U: decision, owner chose, T015]: field encryption with AES-256-GCM on `node:sqlite`
+  (ADR 0011, proposed). Replaces the earlier open question.
+- Stability of `node:sqlite` in the pinned Node version, and whether loading it prints an
+  `ExperimentalWarning` to stderr [?] (placeholder fact `node.sqlite.stability`; the owner runs
+  `pnpm task facts node.sqlite.stability`). A warning is not `console` output, but would appear in
+  service logs. If the module is not usable without a flag, ADR 0011 must be revisited.
+- Whether SQLite gives its journal file the same mode as the database file [L]. The journal holds
+  only ids, revisions and sealed blobs, so a wider mode leaks no document.
+- `node:sqlite` error codes for a non-database file and for `SQLITE_BUSY` [U]; the rules map every
+  SQLite error to `open-failed` or `storage`, so the implementation need not tell them apart.
+- Where the composition root takes `busyTimeoutMs`, `maxScenarioBytes` and the baseline `maxBytes`
+  from: constants in `src/planner-web/limits.ts` or config options [U: decision, constants].
+- Random 96-bit nonces are safe for far more documents than a single user writes [L]; no counter is
+  kept.
 - Backup format and key handling [?].
 - Read-only file access for config and facts loaders [?].
 - Reuse terms of the text-format tables [?] (fact `tax.text_tables.reuse_terms`). Until they are
