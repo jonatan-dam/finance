@@ -98,8 +98,7 @@ documentation range `192.0.2.0/24` only.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement phase done. The implementation from the earlier implement
-  session already satisfies the approved tests; no code change was needed this session.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** ran the full `pnpm check` (types, lint, all tests, golden, fixtures, secrets,
   public:check); it passes with exit code 0. Commit "T014: hand-off implement".
 - **Next step:** the runner's review phase (`/review-task T014`, `/security-pass T014`).

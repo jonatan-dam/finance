@@ -9,14 +9,14 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T014 planner(-web) config: implemented, full `pnpm check` passes; next is review. Open: T015 store ports.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, runner/CI and facts PRs. ADR 0009 proposed.
+T014 planner(-web) config: **merged**. Open: T015 store ports.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, T014, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
 1. New task: loans amortisation tests and implementation. Planner and planner-web tasks name core's
-   `rateToPercentString` [U]. Planner tests need T014; planner-web also T015 (in-memory fakes first).
+   `rateToPercentString` [U]. Planner-web also needs T015 (in-memory fakes first).
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
@@ -27,7 +27,8 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T014: review, and the SPEC-QUESTION in the task file (round-trip helper, D14).
+- SPEC.md status line for config still says draft (planner options, T014).
+- Config SPEC PL preamble: older tests "pass unchanged", but one helper line changed (T014, D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
