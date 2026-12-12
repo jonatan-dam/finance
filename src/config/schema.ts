@@ -4,7 +4,7 @@
 // an object has an issue (plan D1).
 
 import * as z from "zod";
-import { isMoney, type Money, parsePercent, type Rate, ZERO } from "../core/index.js";
+import { compareRates, isMoney, type Money, parsePercent, type Rate, ZERO } from "../core/index.js";
 import type { SecretRef } from "./types.js";
 
 /** Id pattern for banks, accounts, loans and profile keys (SPEC). */
@@ -315,6 +315,96 @@ const enableBanking = z.strictObject({
 
 const adapters = z.strictObject({ enable_banking: enableBanking.exactOptional() });
 
+// ---- Planner options (T014) ----
+
+/** SPEC default for `planner.past_spending_months`. */
+export const DEFAULT_PAST_SPENDING_MONTHS = 6;
+
+/** Upper bound of a savings share: 100 % (SPEC range bound on a share, not a fact; T014 D3). */
+const HUNDRED_PERCENT: Rate = (() => {
+  const parsed = parsePercent("100");
+  if (!parsed.ok) throw new Error("internal: the 100 % bound does not parse");
+  return parsed.value;
+})();
+
+const SHARE_MESSAGE = "percent must be a decimal string from 0 to 100";
+const percentShare = rate.refine((r) => compareRates(r, HUNDRED_PERCENT) <= 0, {
+  error: SHARE_MESSAGE,
+});
+
+const savings = z.discriminatedUnion(
+  "kind",
+  [
+    z.strictObject({ kind: z.literal("amount"), monthly_ore: money }),
+    z.strictObject({ kind: z.literal("percent"), percent: percentShare }),
+  ],
+  { error: "savings.kind must be amount or percent" },
+);
+
+const planner = z.strictObject({
+  savings,
+  past_spending_months: int(1, undefined, "past_spending_months must be an integer ≥ 1").default(
+    DEFAULT_PAST_SPENDING_MONTHS,
+  ),
+});
+
+/** Planner page bounds and defaults (SPEC, `src/planner-web/SPEC.md` § Config options). */
+const MIN_PLANNER_PORT = 1024;
+const MAX_TCP_PORT = 65535;
+export const DEFAULT_PLANNER_PORT = 8790;
+const MIN_SESSION_IDLE_MINUTES = 1;
+const MAX_SESSION_IDLE_MINUTES = 1440;
+export const DEFAULT_SESSION_IDLE_MINUTES = 30;
+
+/** Host-name grammar limits (RFC 1035 lengths) and IPv4 part bound (SPEC). */
+const MAX_HOST_LENGTH = 253;
+const MAX_IPV4_PART = 255;
+const IPV4_PARTS = 4;
+/** One DNS label: 1 to 63 lower-case letters, digits or inner hyphens. */
+const LABEL_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+const ALL_DIGITS_PATTERN = /^[0-9]+$/;
+const IPV4_PART_PATTERN = /^(0|[1-9][0-9]{0,2})$/;
+const PORT_PATTERN = /^[1-9][0-9]{0,4}$/;
+
+/** A lower-case DNS name or IPv4 address, with an optional port 1–65535 (SPEC, T014 D4). */
+export function isAllowedHostEntry(s: string): boolean {
+  const parts = s.split(":");
+  if (parts.length > 2) return false;
+  const [host = "", port] = parts;
+  if (port !== undefined && (!PORT_PATTERN.test(port) || Number(port) > MAX_TCP_PORT)) return false;
+  if (host.length === 0 || host.length > MAX_HOST_LENGTH) return false;
+  const labels = host.split(".");
+  if (!labels.every((l) => LABEL_PATTERN.test(l))) return false;
+  if (labels.every((l) => ALL_DIGITS_PATTERN.test(l))) {
+    return (
+      labels.length === IPV4_PARTS &&
+      labels.every((l) => IPV4_PART_PATTERN.test(l) && Number(l) <= MAX_IPV4_PART)
+    );
+  }
+  return true;
+}
+
+const plannerWeb = z.strictObject({
+  port: int(MIN_PLANNER_PORT, MAX_TCP_PORT, "port must be an integer from 1024 to 65535").default(
+    DEFAULT_PLANNER_PORT,
+  ),
+  allowed_hosts: z
+    .array(
+      z.string({ error: "allowed_hosts entries must be strings" }).refine(isAllowedHostEntry, {
+        error: "allowed_hosts entries must be a lower-case host or host:port",
+      }),
+      { error: "allowed_hosts must be a list" },
+    )
+    .default(() => []),
+  session_idle_minutes: int(
+    MIN_SESSION_IDLE_MINUTES,
+    MAX_SESSION_IDLE_MINUTES,
+    "session_idle_minutes must be an integer from 1 to 1440",
+  ).default(DEFAULT_SESSION_IDLE_MINUTES),
+  cookie_secure: z.boolean({ error: "must be true or false" }).default(false),
+  baseline_path_ref: secretRef,
+});
+
 export const configSchema = z.strictObject({
   _comment: z.string({ error: "_comment must be a string" }).exactOptional(),
   _synthetic: z.literal(true, { error: "_synthetic must be true" }).exactOptional(),
@@ -334,4 +424,6 @@ export const configSchema = z.strictObject({
   alerts,
   actual,
   store,
+  planner: planner.exactOptional(),
+  planner_web: plannerWeb.exactOptional(),
 });
