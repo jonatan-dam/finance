@@ -51,14 +51,13 @@ criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; ready for the plan gate. No open questions.
-- **Done:** wrote `docs/tasks/T016-plan.md` (5 steps, exact target wording for each status line).
-  Pre-check: T006, T007, T012, T013, T014, T015 all merged (PRs #30, #31, #36, #37, #38, #39) [V];
-  T006, T007, T012 are `type: spec-only` [V]. Commit: "T016: hand-off plan".
-- **Next step:** owner reviews the plan at the plan gate; then the mechanic follows steps 1 to 5.
-- **Failing checks:** none (no code changed).
-- **Files changed:** docs/tasks/T016-plan.md, docs/tasks/T016-sync-spec-adr-status.md,
-  docs/STATUS.md.
+- **Phase and state:** implement done; `pnpm check` passed (exit shown by its final PASS lines).
+- **Done:** all status lines synced, ADRs 0007, 0008, 0010, 0011 accepted, two STATUS items cleared.
+  Merges re-confirmed in `git log` [V]. Commit: "T016: sync SPEC and ADR status lines".
+- **Next step:** review and merge gate (owner/runner).
+- **Failing checks:** none.
+- **Files changed:** docs/STATUS.md, docs/adr/0007, 0008, 0010, 0011, the SPEC.md of core, config,
+  loans, planner, planner-web and store, and this task file.
 
 ## Decisions and assumptions (with labels)
 
@@ -69,3 +68,4 @@ criterion changes.
   `type: spec-only` and merged (git log, 2026-12-12) [V].
 - Spec-gate dates are not recorded [?]; the new status lines cite the PR number, not a date.
   Approval is inferred from the merge [L].
+- Status lines in loans and store were re-wrapped to two lines; still within lines 1 to 6 [V].
