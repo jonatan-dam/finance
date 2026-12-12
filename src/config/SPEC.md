@@ -2,7 +2,7 @@
 
 Status: approved and merged (T002: instance config; T010: `ingest` and profile matching fields;
 T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
-Planner options (T014: `planner`, `planner_web`): draft, awaiting spec gate.
+Planner options (T014: `planner`, `planner_web`): approved at the T014 spec gate and merged (PR #38).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

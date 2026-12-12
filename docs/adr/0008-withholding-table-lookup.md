@@ -1,6 +1,6 @@
 # ADR 0008: Withholding by lookup in the published tables
 
-- Status: proposed
+- Status: accepted (2026-12-12, owner)
 - Date: 2026-12-09
 
 ## Context

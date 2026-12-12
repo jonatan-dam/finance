@@ -1,6 +1,6 @@
 # ADR 0011: Store encryption: per-document AES-GCM on node:sqlite
 
-- Status: proposed
+- Status: accepted (2026-12-12, owner)
 - Date: 2026-12-12
 
 ## Context

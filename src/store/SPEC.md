@@ -1,6 +1,7 @@
 # Store: specification
 
-Status: Withholding tables approved and merged (T009). Schema, Encryption and Scenarios: draft, awaiting spec gate (T015).
+Status: Withholding tables approved and merged (T009).
+Schema, Encryption and Scenarios approved at the T015 spec gate and merged (PR #39).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
