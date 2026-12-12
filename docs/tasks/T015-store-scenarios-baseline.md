@@ -132,8 +132,7 @@ Facts (data, T015)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement phase done; all 7 plan steps implemented, `pnpm check` passes.
-  Ready for review (`/review-task`, `/security-pass`, risk `security`).
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement phase):** commits "T015: encryption primitives, schema migration 1 and argument
   checks" and "T015: openStore, scenario repository and baseline source". `pnpm test -- src/store`:
   15 files, 469 tests pass (T009 included); no approved test, fixture or helper edited.
