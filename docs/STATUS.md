@@ -7,18 +7,17 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T015 store ports (scenarios, baseline reader, minimal Schema and Encryption): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T015, runner/CI and facts PRs. ADR 0009 proposed.
+T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T016, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T016 (chore, SPEC and ADR status lines): implemented; waiting on review and merge.
-2. T017: loans amortisation tests and implementation. Planner and planner-web tasks name core's
+1. T017: loans amortisation tests and implementation. Planner and planner-web tasks name core's
    `rateToPercentString` [U]. Planner-web can use T015's store ports (in-memory fakes first).
-3. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
+2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
-Then: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
+3. T005: Enable Banking adapter tests and implementation, after its API facts are checked.
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.

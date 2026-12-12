@@ -51,7 +51,7 @@ criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; `pnpm check` passed (exit shown by its final PASS lines).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all status lines synced, ADRs 0007, 0008, 0010, 0011 accepted, two STATUS items cleared.
   Merges re-confirmed in `git log` [V]. Commit: "T016: sync SPEC and ADR status lines".
 - **Next step:** review and merge gate (owner/runner).
