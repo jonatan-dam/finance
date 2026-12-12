@@ -98,33 +98,19 @@ documentation range `192.0.2.0/24` only.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** the tests phase (tests gate reopened for the T002 round-trip dispute) is done
-  and waits for tests-gate approval. Implementation already exists (section 1a), so no stubs and no
-  change to `index.ts` or `types.ts`.
-- **Done:** the earlier implement session made the commits "T014: planner and planner_web schema
-  with host grammar", "T014: planner required with planner_web; repeated allowed_hosts at their
-  index", "T014: loader returns planner sections only when present" and "T014: synthetic planner
-  options in the example config". This session fixed the disputed test (D14), commit "T014: hand-off
-  tests":
-  - `src/config/config.properties.test.ts`: the T002 round-trip property's `reserialise` helper
-    also writes back `planner.savings.percent` as its original string, so the SPEC round-trip
-    invariant covers the new Rate field. It now passes.
-  - The T014 test files `config.planner.test.ts` (PL1–PL13), `config.planner.properties.test.ts`
-    (T014 property invariants) and `config.planner-types.test.ts` (PL14) are unchanged. They pass
-    against the existing implementation, as section 1a allows.
-- **Next step:** tests-gate approval. Then the implementer runs `pnpm check` (no code change
-  expected) and ends the session.
-- **Failing checks:** none known. `pnpm test -- src/config`: 2390 of 2390 pass; `pnpm typecheck`
-  and `pnpm fixtures:check` pass. The full `pnpm check` was not run this session.
-- **Files changed:** `src/config/config.properties.test.ts`,
-  `docs/tasks/T014-config-planner-options.md`, `docs/STATUS.md`.
-- The earlier TEST-DISPUTE (the T002 round-trip `reserialise` did not know
-  `planner.savings.percent`) is resolved by D14.
+- **Phase and state:** implement phase done. The implementation from the earlier implement
+  session already satisfies the approved tests; no code change was needed this session.
+- **Done:** ran the full `pnpm check` (types, lint, all tests, golden, fixtures, secrets,
+  public:check); it passes with exit code 0. Commit "T014: hand-off implement".
+- **Next step:** the runner's review phase (`/review-task T014`, `/security-pass T014`).
+- **Failing checks:** none.
+- **Files changed:** `docs/tasks/T014-config-planner-options.md`, `docs/STATUS.md`.
 
-SPEC-QUESTION: the PL preamble says the existing T002, T010 and T011 tests "pass unchanged" once the
-fixture carries `planner`, but the round-trip invariant needs the T002 helper to know every Rate
-path, and `planner.savings.percent` is a new one. Should the preamble allow updating the Rate path
-list in that helper (as done here), or should the shared fixture use `savings.kind: "amount"`?
+SPEC-QUESTION (still open, for the owner): the PL preamble says the existing T002, T010 and T011
+tests "pass unchanged" once the fixture carries `planner`, but the round-trip invariant needs the
+T002 helper to know every Rate path, and `planner.savings.percent` is a new one. Should the
+preamble allow updating the Rate path list in that helper (as done in D14), or should the shared
+fixture use `savings.kind: "amount"`?
 
 ## Decisions and assumptions (with labels)
 
