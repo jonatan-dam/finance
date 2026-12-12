@@ -42,14 +42,40 @@ A17–A18 amended in T017, draft, awaiting the spec gate.
 - [ ] A18 Thrown errors: an `annualRate` not built by core makes both functions throw `TypeError`, not return `invalid-terms` (X18); an annuity whose payment would exceed `Number.MAX_SAFE_INTEGER` throws `RangeError` (X17); the error union has exactly the two kinds `invalid-terms` and `payment-too-low`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec: done, awaiting spec gate.
-- **Done:** SPEC § Amortisation checked against merged core; T017 amendment added (Rules: early row
-  bound, thrown errors; criteria A17–A18; examples X16–X18; out of scope: runtime freezing). Criteria
-  A1–A18 copied here. Commit "T017: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T017 spec` (or `pnpm task reject T017 spec "<reason>"`).
-  Then the tests phase writes tests for A1–A18, the invariants and X1–X18.
-- **Failing checks:** none (`public:check` PASS).
-- **Files changed:** src/loans/SPEC.md, docs/tasks/T017-loan-amortisation.md, docs/STATUS.md.
+- **Phase and state:** tests: done, awaiting tests gate. (spec: done, earlier session.)
+- **Done:** interface stubs in `src/loans/types.ts` and `src/loans/index.ts` (each function throws
+  "not implemented"; `DEFAULT_LOAN_CONVENTIONS` is an object whose two getters throw "not implemented").
+  Test oracle `tests/helpers/loans.ts` (exact bigint interest, the Rules' fixed-payment row loop,
+  invariant checks, A15 arbitraries); checked by hand against X3, X4, X6, X7, X8 in a scratch run,
+  then deleted. 181 tests in 7 files under `src/loans/`:
+  - `amortisation.interest.test.ts`: A1 (X5 tie and non-terminating, all five modes; exact-oracle
+    property), plus the RangeError of "Thrown errors" for `monthlyInterest`. Fails: not implemented.
+  - `amortisation.serial.test.ts`: A2 (X1 full schedule, X2, allocate order, principal < termMonths),
+    A9 (X1 fee), A14 (planner E14, E18). Fails: not implemented.
+  - `amortisation.annuity.test.ts`: A3 (X3, X4 per mode, X4b), A4 (X3, X4, X4 ceil: P − 1 too low,
+    P equals `scheduleFromPayment`), A5 (X4 ceil 50 752). Fails: not implemented.
+  - `amortisation.fixed-payment.test.ts`: A6 (X6, X8), A7 (X7, maxRows 10⁹ under a 2 s timeout),
+    A8 (X7 maxRows 2, X8 maxRows 3/4, and a hand-derived 5-row case past `ceil(b ÷ P)`), A9 (fee on
+    fixed payment), A17 (X16 under a 2 s timeout, X8 boundary). Fails: not implemented.
+  - `amortisation.validation.test.ts`: A10 (X9), A11 (every row of both Rules tables with X10–X15,
+    every pair of rows expects the earlier field, zero principal with invalid termMonths), A12 (X13,
+    custom maxRows), A13 (default value; with and without conventions are equal), A18 (X18 TypeError
+    for both functions, X17 RangeError, two error kinds). Fails: not implemented, or "expected
+    TypeError/RangeError" because the stub throws a plain Error.
+  - `amortisation.properties.test.ts`: A15, every Amortisation invariant over the A15 ranges (serial,
+    annuity with A4 minimality, fixed payment against the row loop, fee only in `fee`, purity on frozen
+    inputs, zero principal). Fails: not implemented (fast-check "Got error: not implemented").
+  - `amortisation.exports.test.ts`: A16 (exact runtime exports, the five types, imports only own files
+    and `../core/index.js`, no Date/Math.random/process, no parseFloat/toFixed/Math.round or decimal
+    literal, no parsePercent/parseRate). **Passes against the stubs** (9 tests): static checks that
+    guard the implementation.
+- **Next step:** owner reviews the tests at the tests gate (`pnpm task approve T017 tests`), then the
+  plan and implement phases.
+- **Failing checks:** the 172 new loans tests fail as intended; typecheck, lint, biome, fixtures:check
+  and public:check pass.
+- **Files changed:** src/loans/index.ts, src/loans/types.ts, src/loans/amortisation.*.test.ts (7),
+  tests/helpers/loans.ts, docs/tasks/T017-loan-amortisation.md, docs/STATUS.md.
+- SPEC-QUESTION: none. Readings of the SPEC that the tests fix are listed under Decisions (tests phase).
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk and spec anchor inferred from T012 and `src/loans/SPEC.md` § Amortisation [L].
@@ -69,3 +95,16 @@ A17–A18 amended in T017, draft, awaiting the spec gate.
 - The early row bound is sound because interest is never negative (rate ≥ 0 is validated first), so
   each row's principal is at most the payment [L: derived from the Rules; checked by hand on X8, X16].
 - No new public facts; no planner SPEC change (names, signatures and error kinds unchanged).
+- Tests phase, readings of the SPEC that the tests fix:
+  - A foreign `annualRate` with principal or balance 0 still throws `TypeError`: validation (row 2)
+    runs before the zero-balance rule [L: Rules › Validation].
+  - `-0`, `1.5` and `NaN` as principal, balance, payment or fee are `invalid-terms`: core `isMoney`
+    rejects them [L: Rules table row 1 "a Money (core isMoney)"].
+  - `monthlyInterest(MAX_SAFE_INTEGER, 1 300 %)` throws `RangeError` [L: "core throws RangeError
+    outside the safe range"].
+  - A16 "no floating point on money, no rate literal" is checked statically: no `parseFloat`,
+    `toFixed`, `toPrecision`, `Math.round`, no decimal number literal, and no `parsePercent` or
+    `parseRate` in loans source [decision].
+  - "Returns without iterating" (A7, A17) is a 2 s timeout with `maxRows` 10⁹ [decision].
+  - The `DEFAULT_LOAN_CONVENTIONS` stub throws from its getters so the A13 tests fail before the
+    implementation; the implementer replaces it with a plain object [decision].
