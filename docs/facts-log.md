@@ -300,3 +300,31 @@ only, so longer provisions appear as quoted fragments.
   addresses a cash-only pay period where the table amount is above the pay.
   Label stays L: still no primary source states the rule for that case; the cap at the cash paid
   remains an inference.
+
+## 2026-12-12 — reverify enable_banking.pending_date_range
+Checked 2026-12-12 by a reverify-facts session with web access. The fetch tool returns short quotes
+only.
+- enable_banking.pending_date_range: "unknown"/? -> "unknown"/?, status unknown. checked_on
+  2026-12-12, next_check stays 2027-03-10 (no trigger). Sources reached but silent: no primary
+  source read today says whether PDNG items are returned outside date_from/date_to, which date
+  field the range applies to, or how a pending item's dates are filled.
+  Read: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated), full page in two
+  parts. date_from: "Date to fetch transactions from (including the date, UTC timezone is assumed)";
+  date_to: "Date to fetch transactions to (including the date, UTC timezone is assumed)";
+  transaction_status: "Filter transactions by provided status". TransactionsFetchStrategy default:
+  "Fetches transactions as requested by the user by passing the `date_from` and `date_to` parameters
+  to an ASPSP."; longest: "date_to is ignored in this strategy." booking_date: "Booking date of the
+  transaction on the account, i.e. the date at which the transaction has been recorded on books"
+  (optional). TransactionStatus PDNG: "Instant Balance Transaction (ISO20022 Expected)".
+  Read: https://enablebanking.com/docs/markets/no/ (Enable Banking, undated). Silent on pending
+  items, date ranges and history depth.
+  Read: https://enablebanking.com/docs/tppapi/latest (Enable Banking, "Open Banking aggregation API
+  v1", undated; older API, not the one the adapter uses), full page. dateFrom: "Initial date of the
+  data range being requested"; dateTo: "Final date of the data range being requested". Silent on
+  pending items.
+  Not read in full: https://enablebanking.com/docs/core/0.16/ (Enable Banking core changelog, latest
+  listed release 0.16.10, 2026-11-22). Only the first 100000 of about 456000 characters were read;
+  that part holds no changelog entry text. Search summaries of per-bank lines there (for example
+  some connectors defaulting a missing transaction status to "booked", one connector not supporting
+  pending status) suggest pending handling varies by bank. Not used for any label; a per-bank
+  changelog line would not settle a general rule in any case.
