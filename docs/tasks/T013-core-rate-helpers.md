@@ -48,27 +48,18 @@ From `src/core/SPEC.md` § Acceptance criteria › Rate helpers (T013); draft un
 
 ## Progress / hand-off (written by /end-session)
 
-TEST-DISPUTE: src/core/rate-helpers.arithmetic.test.ts > R2 … > compareRates is antisymmetric, equals the sign of the difference, and rateEquals ⇔ compareRates = 0 (property): line 191 checks `expect(compareRates(rb, ra)).toBe(-ab)`. When the rates are equal, `ab` is `0`, so `-ab` is `-0`, and `toBe` compares with `Object.is`, where `0` and `-0` differ. No implementation that follows the SPEC (`-1 | 0 | 1`) can pass: the reflexive case `compareRates(x, x)` would have to equal its own negation under `Object.is`. Counterexample from fast-check (seed 4242): `parseRate("0")` vs `parseRate("0.0")`. Suggested fix: compare `compareRates(rb, ra) === -ab` or normalise with `-ab || 0`. Every other core test (2223) passes with the implementation in commit "T013: Rate helpers in rate.ts, re-exported from index.ts".
-
-Test fix for the dispute (reopened tests gate): the assertion now normalises with `-ab || 0`, so
-`-0` reads as `0`; `pnpm test -- src/core` passes 2224 of 2224. Waiting for the owner to approve the tests gate.
-
-- **Phase and state:** implement, **blocked by the TEST-DISPUTE above**; the runner sends the task
-  back to the tests gate. No other open questions.
-- **Done (implement phase):** plan steps 1–6: all ten functions and their private helpers in
-  `src/core/rate.ts` (plan D1–D6, no deviation); the stubs in `src/core/index.ts` replaced by
-  re-exports from `./rate.js`. Commit: "T013: Rate helpers in rate.ts, re-exported from index.ts".
-- **Earlier phases:** spec, tests and plan approved. Frozen tests: `src/core/rate-helpers.*.test.ts`;
-  helpers in `tests/helpers/rate.ts`.
-- **Next step:** the tests gate fixes the disputed assertion (line 191 of
-  `src/core/rate-helpers.arithmetic.test.ts`); then an implement session runs `pnpm test -- src/core`
-  and `pnpm check` (plan step 7) and hands off. No code change is expected.
-- **Failing checks:** `pnpm test -- src/core`: 1 of 2224 fails, the disputed property test
-  (expects `-0` from `compareRates` for equal rates). `pnpm typecheck` and `pnpm lint` pass;
-  `pnpm check` not run because of the known failure.
+- **Phase and state:** implement done. The earlier TEST-DISPUTE (a property test expected `-0` from
+  `compareRates` for equal rates) is resolved: the reopened tests gate changed the assertion to
+  `-ab || 0` (commit "T013: fix the compareRates antisymmetry check for equal rates").
+- **Done:** plan steps 1–6 in an earlier session (commit "T013: Rate helpers in rate.ts,
+  re-exported from index.ts"); this session ran plan step 7: `pnpm check` passes (exit 0;
+  2224 of 2224 unit tests, golden, fixtures, secrets, public check). No code change was needed.
+- **Frozen tests:** `src/core/rate-helpers.*.test.ts`; helpers in `tests/helpers/rate.ts`.
+- **Next step:** review (`/review-task T013`, `/security-pass T013`), then the merge gate.
+- **Failing checks:** none.
 - **Files changed:** `src/core/rate.ts`, `src/core/index.ts`, `docs/tasks/T013-core-rate-helpers.md`,
   `docs/STATUS.md`.
-- Open: the TEST-DISPUTE above. Note: the status line at the top of `src/core/SPEC.md` still calls
+- Open: none. Note: the status line at the top of `src/core/SPEC.md` still calls
   the Rate helpers section a draft; a spec or mechanic session can update it.
 
 ## Decisions and assumptions (with labels)
