@@ -76,3 +76,55 @@ export function checkOptions(options: FetchTablesOptions): void {
   if (!(typeof max === "number" && Number.isSafeInteger(max) && max >= 0))
     throw new RangeError("maxRedirects must be a non-negative safe integer");
 }
+
+// ---- Scenarios and baseline (T015; SPEC.md § Scenarios › Rules › Arguments) ----
+// Every message names the argument only, never its value.
+
+/** Allowed scenario id (SPEC): lower-case letters, digits and `-`, 1–64 characters. */
+const SCENARIO_ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** Throws `RangeError` unless `path` is an absolute path with no `..` segment. */
+export function checkAbsolutePath(path: unknown, name: string): void {
+  if (typeof path !== "string" || !isAbsolute(path) || path.split(/[/\\]/).includes(".."))
+    throw new RangeError(`${name} must be an absolute path without '..' segments`);
+}
+
+/** Throws `RangeError` unless `key` is a `Uint8Array` of `bytes` bytes. */
+export function checkKey(key: unknown, bytes: number): void {
+  if (!(key instanceof Uint8Array) || key.length !== bytes)
+    throw new RangeError(`key must be a Uint8Array of ${String(bytes)} bytes`);
+}
+
+export function checkNonNegativeSafeInteger(n: unknown, name: string): void {
+  if (!(typeof n === "number" && Number.isSafeInteger(n) && n >= 0))
+    throw new RangeError(`${name} must be a non-negative safe integer`);
+}
+
+export function checkPositiveSafeInteger(n: unknown, name: string): void {
+  if (!isPositiveSafeInteger(n)) throw new RangeError(`${name} must be a positive safe integer`);
+}
+
+export function checkScenarioId(id: unknown): void {
+  if (typeof id !== "string" || !SCENARIO_ID.test(id))
+    throw new RangeError("id must match ^[a-z0-9][a-z0-9-]{0,63}$");
+}
+
+export function checkRevision(revision: unknown): void {
+  if (!isPositiveSafeInteger(revision))
+    throw new RangeError("revision must be a safe integer of at least 1");
+}
+
+/**
+ * `JSON.stringify(document)`, or a new `TypeError` with a fixed message if that throws or gives
+ * `undefined`. The native error is never rethrown: its message can name property keys.
+ */
+export function serialiseDocument(document: unknown): string {
+  let text: string | undefined;
+  try {
+    text = JSON.stringify(document);
+  } catch {
+    text = undefined;
+  }
+  if (text === undefined) throw new TypeError("document must be serialisable as JSON");
+  return text;
+}
