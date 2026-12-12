@@ -50,6 +50,9 @@ From `src/core/SPEC.md` § Acceptance criteria › Rate helpers (T013); draft un
 
 TEST-DISPUTE: src/core/rate-helpers.arithmetic.test.ts > R2 … > compareRates is antisymmetric, equals the sign of the difference, and rateEquals ⇔ compareRates = 0 (property): line 191 checks `expect(compareRates(rb, ra)).toBe(-ab)`. When the rates are equal, `ab` is `0`, so `-ab` is `-0`, and `toBe` compares with `Object.is`, where `0` and `-0` differ. No implementation that follows the SPEC (`-1 | 0 | 1`) can pass: the reflexive case `compareRates(x, x)` would have to equal its own negation under `Object.is`. Counterexample from fast-check (seed 4242): `parseRate("0")` vs `parseRate("0.0")`. Suggested fix: compare `compareRates(rb, ra) === -ab` or normalise with `-ab || 0`. Every other core test (2223) passes with the implementation in commit "T013: Rate helpers in rate.ts, re-exported from index.ts".
 
+Test fix for the dispute (reopened tests gate): the assertion now normalises with `-ab || 0`, so
+`-0` reads as `0`; `pnpm test -- src/core` passes 2224 of 2224. Waiting for the owner to approve the tests gate.
+
 - **Phase and state:** implement, **blocked by the TEST-DISPUTE above**; the runner sends the task
   back to the tests gate. No other open questions.
 - **Done (implement phase):** plan steps 1–6: all ten functions and their private helpers in

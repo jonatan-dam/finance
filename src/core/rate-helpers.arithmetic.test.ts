@@ -188,7 +188,8 @@ describe("R2 compareRates, rateEquals and rateSign agree with the exact value, i
       fc.property(recipePairArb, ([a, b]) => {
         const [ra, rb] = [buildRate(a), buildRate(b)];
         const ab = compareRates(ra, rb);
-        expect(compareRates(rb, ra)).toBe(-ab as -1 | 0 | 1);
+        // `|| 0` turns -0 into 0: toBe uses Object.is, which tells 0 and -0 apart.
+        expect(compareRates(rb, ra)).toBe((-ab || 0) as -1 | 0 | 1);
         expect(ab).toBe(rateSign(subtractRates(ra, rb)));
         expect(rateEquals(ra, rb)).toBe(ab === 0);
         expect(rateEquals(ra, rb)).toBe(rateEquals(rb, ra));
