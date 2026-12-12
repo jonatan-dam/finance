@@ -275,3 +275,28 @@ Second pass today by a reverify-facts session with web access; it reads pages th
   Not read, so not used: search summaries of per-bank changelog lines (e.g. one bank's "invalid
   booking date values for pending transactions" removed) suggest that pending-item dates and fetching
   vary by bank. That fits the delegation to the ASPSP but does not make a rule.
+
+## 2026-12-12 — reverify tax.withholding.amount_above_pay_rule
+Checked 2026-12-12 by a reverify-facts session with web access. The fetch tool returns short quotes
+only, so longer provisions appear as quoted fragments.
+- tax.withholding.amount_above_pay_rule: unchanged (trekk is held back from the payment and limited
+  to the cash paid, inferred)/L -> unchanged/L, status current. checked_on 2026-12-12, next_check
+  2027-06-30 (no trigger).
+  Source: https://lovdata.no/lov/2005-06-17-67/§5-10 (Finansdepartementet via Lovdata; law last
+  amended LOV-2026-06-19-45, in force 2026-07-01; § 5-10 last amended by lov 22 June 2018 nr. 65).
+  Quote § 5-10 (1): "Forskuddstrekket eller skattetrekket etter § 5-4 første ledd (kildeskatteordning)
+  gjennomføres ved at arbeidsgiveren". § 5-10 (3): "så langt de kontante ytelser rekker." and "Er det
+  ikke dekning for det samlede beregnede trekk i de kontante ytelsene".
+  Also https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/%C2%A75-10-10 (Lovdata; regulation
+  last amended FOR-2026-06-26-1385; FOR-2026-11-23-2460 pending, in force 2027-01-01). Quote
+  § 5-10-10 (2): "men restlønnen ikke gir dekning for trekkbeløpet." "Trekkbeløp som i slike tilfeller
+  ikke kan avkortes med det samme," ... "avkorte i annen lønn mv. etter at det er foretatt pliktig
+  forskuddstrekk i denne." Not all of chapter 5 of the regulation was read (the fetch covered part of
+  the page); no cap on withholding relative to cash pay was found in the part read.
+  Supporting (secondary to the law): Skattebetalingshåndboken 2023, 5-10.3,
+  https://www.skatteetaten.no/en/rettskilder/type/handboker/skattebetalingshandboken/gjeldende/kapittel-5.-forskuddstrekk-og-skattetrekk/ID-5-12.001/ID-5-12.004/
+  (Skatteetaten, undated): "Forskuddstrekk og skattetrekk er gjennomført når trekkbeløpet er beregnet
+  og holdt tilbake i oppgjøret med skattyteren." 5-10.2 (ID-5-12.003) and 5-10.3 were read; neither
+  addresses a cash-only pay period where the table amount is above the pay.
+  Label stays L: still no primary source states the rule for that case; the cap at the cash paid
+  remains an inference.
