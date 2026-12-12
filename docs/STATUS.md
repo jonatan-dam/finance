@@ -9,15 +9,16 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T012 loans amortisation spec: **merged** (spec approved). T007 planner page spec: merged.
-Open: T013 Rate helpers, T014 planner(-web) config, T015 store ports.
+T013 core Rate helpers: spec written, **awaiting spec gate** (names: `addRates`, `maxRate`,
+`rateSign`, `rateToPercentString`, `multiplyDivide`, and more; see `src/core/SPEC.md`).
+T012 loans amortisation spec: merged. Open: T014 planner(-web) config, T015 store ports.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T013 (now also `multiplyDivide` and a rate sign check), then a new task: loans amortisation tests
-   and implementation. Planner tests need T013, T014; planner-web also T015 (in-memory fakes first).
+1. T013 spec gate, then its tests and implementation; then a new task: loans amortisation tests
+   and implementation. Planner and planner-web tasks name core's `rateToPercentString` [U]. Planner tests need T013, T014; planner-web also T015 (in-memory fakes first).
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.

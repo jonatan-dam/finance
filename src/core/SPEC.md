@@ -1,6 +1,7 @@
 # Core: specification
 
-Status: Money section approved at the T001 spec gate (2026-12-07). Dates and Result: not yet specified.
+Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers (T013): draft,
+awaiting spec gate. Dates and Result: not yet specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -203,6 +204,73 @@ Allocation of a negative amount: `allocate(m, n)` for `m < 0` is `allocate(abs(m
 negated, so the extra øre go to the first parts in both cases. `allocateByWeights` with the same rule;
 a zero weight always gets `ZERO`.
 
+#### Rate helpers (T013)
+
+Exact operations on `Rate` for the planner (stressed rate = the larger of rate + addition and a
+minimum; scenario rates stored as percent strings) and for loans (a month's interest, balance ×
+annual rate ÷ 12, rounded once; a rate must be ≥ 0). Added to the Money exports of `src/core/index.ts`.
+
+```ts
+// ---- Rate arithmetic (exact; Rates have no range limit) ----
+
+/** Exact a + b. */
+export function addRates(a: Rate, b: Rate): Rate;
+
+/** Exact a − b. */
+export function subtractRates(a: Rate, b: Rate): Rate;
+
+// ---- Rate comparison (by exact value, never by representation: "0.5" equals "0.50") ----
+
+/** -1, 0 or 1 as a is less than, equal to or greater than b. */
+export function compareRates(a: Rate, b: Rate): -1 | 0 | 1;
+
+/** True if a and b have the same exact value. */
+export function rateEquals(a: Rate, b: Rate): boolean;
+
+/** The largest argument (the first of those with the largest value); throws RangeError for no arguments. */
+export function maxRate(first: Rate, ...rest: readonly Rate[]): Rate;
+
+/** The smallest argument (the first of those with the smallest value); throws RangeError for no arguments. */
+export function minRate(first: Rate, ...rest: readonly Rate[]): Rate;
+
+/** -1, 0 or 1 by the sign of r; loans checks a rate is ≥ 0 with rateSign(r) >= 0. */
+export function rateSign(r: Rate): -1 | 0 | 1;
+
+// ---- Rate strings (canonical: the shortest exact decimal) ----
+
+/** The rate as a canonical decimal factor, e.g. "0.0525"; parseRate reads it back when it has ≤ 18 decimals. */
+export function rateToDecimalString(r: Rate): string;
+
+/** The rate × 100 as a canonical decimal percent, e.g. "5.25"; parsePercent always reads it back. */
+export function rateToPercentString(r: Rate): string;
+
+// ---- Money × rate ÷ integer ----
+
+/** Exact m × rate ÷ divisor (divisor a safe integer ≥ 1), rounded once to whole øre with the given mode. */
+export function multiplyDivide(m: Money, rate: Rate, divisor: number, mode: RoundingMode): Money;
+```
+
+Rules:
+- **Decimal size.** `parseRate` gives at most 18 fractional digits and `parsePercent` at most 20;
+  `addRates` and `subtractRates` give at most the larger count of their inputs. So every `Rate` has an
+  exact decimal expansion with at most 20 fractional digits, and its percent form has at most 18.
+- **Canonical string** (both functions): an optional `-`, the integer digits without leading zeros
+  (at least one digit), then, only if the fraction is non-zero, `.` and the fractional digits without
+  trailing zeros. Zero is `"0"`, never `"-0"`. No `+`, exponent, separators or whitespace. The output
+  always matches the `parseRate` grammar `-?[0-9]+(\.[0-9]+)?`.
+- **Round trip.** `parsePercent(rateToPercentString(r))` is ok and equals `r` for every `Rate`.
+  `parseRate(rateToDecimalString(r))` is ok and equals `r` when the string has at most 18 fractional
+  digits; with 19 or 20 it returns `too-many-decimals` (the `parseRate` grammar is unchanged).
+- **Ties in `maxRate`/`minRate`** return the earliest argument with the extreme value, as the same
+  object (`===`).
+- **`multiplyDivide`** computes the exact rational `m × rate ÷ divisor` in `bigint` and rounds it
+  once (the rounding definitions above). Intermediate products may exceed the safe range; only the
+  rounded result must be a safe integer, otherwise `RangeError`. A `divisor` that is not a safe
+  integer ≥ 1 (0, negative, fractional, `NaN`, `±Infinity`, above `Number.MAX_SAFE_INTEGER`) throws
+  `RangeError`. `multiplyDivide(m, r, 1, mode)` is `multiply(m, r, mode)`.
+- **Errors.** A `Rate` argument that core did not create throws `TypeError`, as the existing Rate
+  functions do. No new result type: none of these functions has a data-dependent failure.
+
 ### Dates
 
 TBD (spec phase of a later task)
@@ -240,6 +308,22 @@ replace it later as long as the shape `{ ok, value } | { ok, error }` is kept.
 - [ ] Everything above is exported from `src/core/index.ts` and nothing else from `src/core` is imported by other modules.
 - [ ] ADR 0002 is updated to accepted with the `bigint`/`number` comparison.
 
+### Rate helpers (T013)
+
+- [ ] R1 `addRates` and `subtractRates` return the exact sum and difference (every example in "Rate helpers (T013)" under Synthetic examples passes, including `0.1 + 0.2` giving `"0.3"`), for rates from `parseRate`, `parsePercent` and earlier `addRates`/`subtractRates` results.
+- [ ] R2 `compareRates`, `rateEquals` and `rateSign` agree with the exact value, independent of representation: `parseRate("0.5")`, `parseRate("0.50")` and `parsePercent("50")` are all equal; `parseRate("-0")` has sign 0.
+- [ ] R3 `maxRate`/`minRate` return the argument with the largest/smallest value; with ties, the earliest such argument (checked with `===`); calling either with no arguments throws `RangeError`.
+- [ ] R4 `rateToDecimalString` and `rateToPercentString` return the canonical form (optional `-`, no leading zeros, no trailing zeros, no trailing `.`, `"0"` for zero, never `"-0"`, no exponent); every string example passes.
+- [ ] R5 `parsePercent(rateToPercentString(r))` is ok and `rateEquals` r for every Rate (property test over rates from `parseRate`, `parsePercent`, `addRates`, `subtractRates`).
+- [ ] R6 `parseRate(rateToDecimalString(r))` is ok and `rateEquals` r whenever the string has at most 18 fractional digits, and returns `too-many-decimals` otherwise (example: `parsePercent("0.000000000000000001")`).
+- [ ] R7 For a canonical string s (already in the canonical form), `rateToDecimalString(unwrap(parseRate(s))) === s` and `rateToPercentString(unwrap(parsePercent(s))) === s`.
+- [ ] R8 `multiplyDivide(m, r, d, mode)` equals the exact `m × r ÷ d` rounded once with each of the five modes (examples, including a tie at ÷ 12 and the case where rounding twice would give a different result), and equals a `bigint` reference computed in the test from the rate's decimal string (property test).
+- [ ] R9 `multiplyDivide` with `d = 1` equals `multiply` for every mode; a rounded result outside the safe range throws `RangeError`, while an intermediate product above the safe range with a safe result does not (example with `Number.MAX_SAFE_INTEGER`).
+- [ ] R10 `multiplyDivide` throws `RangeError` for a divisor of 0, -12, 1.5, `NaN`, `Infinity` and `2 ** 53`.
+- [ ] R11 Omitting the mode of `multiplyDivide` is a type error (`// @ts-expect-error`).
+- [ ] R12 Each new function throws `TypeError` for a Rate argument that core did not create (e.g. `{} as Rate`).
+- [ ] R13 The ten functions are exported from `src/core/index.ts`; no floating-point arithmetic on rates or amounts (rate code uses `bigint`; checked by review and by property tests with 18- and 20-decimal rates and amounts near the safe limit).
+
 ## Invariants
 
 - Money is an integer number of øre, represented as a branded safe-integer `number` (ADR 0002).
@@ -262,6 +346,23 @@ Property-test invariants for Money (T001):
 - `fromDebitCredit(toDebitCredit(m)).value = m`; `min(debit, credit) = 0`.
 - `runningBalance(o, ds).at(-1) = add(o, sum(ds))` for non-empty ds.
 - `compare` is a total order consistent with `<` on the underlying integers.
+
+Property-test invariants for Rate helpers (T013), over rates from `parseRate`, `parsePercent`,
+`addRates` and `subtractRates` (up to 20 fractional digits, large integer parts included):
+- `addRates` is commutative and associative; `addRates(r, parseRate("0"))` equals r;
+  `addRates(subtractRates(a, b), b)` equals a; `rateSign(subtractRates(r, r)) = 0`.
+- `compareRates` is a total order; `compareRates(a, b) = -compareRates(b, a)`;
+  `compareRates(a, b) = rateSign(subtractRates(a, b))`; `rateEquals(a, b) ⇔ compareRates(a, b) = 0`.
+- `rateEquals(a, b) ⇔ rateToDecimalString(a) === rateToDecimalString(b) ⇔ rateToPercentString(a) === rateToPercentString(b)`.
+- `maxRate(...rs)` is one of its arguments (`===`) and `compareRates(maxRate(...rs), r) ≥ 0` for every
+  r in rs; likewise `minRate` with `≤ 0`; `maxRate(r) === r`.
+- Both strings match `-?[0-9]+(\.[0-9]+)?`, are never `"-0"`, never end in `0` after a `.`, and the
+  percent string has at most 18 fractional digits.
+- `parsePercent(rateToPercentString(r))` equals r; `parseRate(rateToDecimalString(r))` equals r
+  whenever the string has at most 18 fractional digits.
+- `multiplyDivide(m, r, 1, mode) = multiply(m, r, mode)`; `multiplyDivide(m, parseRate("0"), d, mode) = 0`;
+  `multiplyDivide(negate(m), r, d, "half-away-from-zero") = negate(multiplyDivide(m, r, d, "half-away-from-zero"))`;
+  the result is within the general rounding bounds (`floor ≤ exact ≤ ceil`, half modes within ½ øre).
 
 ## Synthetic examples
 
@@ -351,11 +452,55 @@ Accounting:
 Range errors: `add(ore(Number.MAX_SAFE_INTEGER), ore(1))`, `ore(1.5)`, `allocate(ore(1), 0)`,
 `roundTo(ore(1), 0, "floor")` all throw `RangeError`.
 
+Rate helpers (T013). `P(s)` is `parsePercent(s)` and `R(s)` is `parseRate(s)` (their `ok` value). A
+Rate result is shown as its `rateToDecimalString` / `rateToPercentString`.
+
+| Call | Result |
+|---|---|
+| `addRates(P("5"), P("2"))` | `"0.07"` / `"7"` |
+| `addRates(R("0.1"), R("0.2"))` | `"0.3"` / `"30"` |
+| `addRates(P("-1.5"), P("1.5"))` | `"0"` / `"0"`, `rateSign` 0 |
+| `subtractRates(P("5"), P("7"))` | `"-0.02"` / `"-2"` |
+| `compareRates(R("0.5"), R("0.50"))`, `rateEquals(R("0.5"), P("50"))` | 0, true |
+| `compareRates(P("8"), R("0.09"))` | -1 |
+| `maxRate(addRates(P("5"), P("2")), P("8"))` | `"8"` (percent) |
+| `maxRate(addRates(P("7"), P("2")), P("8"))` | `"9"` (percent) |
+| `maxRate(R("0.5"), R("0.50"))` | the first argument (`===`) |
+| `minRate(P("3"), P("-1"), P("2"))` | `"-1"` (percent) |
+| `rateSign(R("-0.000000000000000001"))`, `rateSign(R("-0"))`, `rateSign(P("0.01"))` | -1, 0, 1 |
+| `R("007.500")` | `"7.5"` / `"750"` |
+| `R("-0.000")` | `"0"` / `"0"` |
+| `R("1")` | `"1"` / `"100"` |
+| `R("-12.340")` | `"-12.34"` / `"-1234"` |
+| `P("5.25")` | `"0.0525"` / `"5.25"` |
+| `P("0.000000000000000001")` | `"0.00000000000000000001"` (20 decimals; `parseRate` of it: `too-many-decimals`) / `"0.000000000000000001"` |
+
+`multiplyDivide` (Money as øre integers; `m` stands for each mode):
+
+| Call | Exact | half-away-from-zero | half-even | floor | ceil | toward-zero |
+|---|---|---|---|---|---|---|
+| `multiplyDivide(ore(1000000), P("5"), 12, m)` | 4166.67 (4166⅔) | 4167 | 4167 | 4166 | 4167 | 4166 |
+| `multiplyDivide(ore(6), R("1"), 12, m)` | 0.5 | 1 | 0 | 0 | 1 | 0 |
+| `multiplyDivide(ore(3), R("0.5"), 3, m)` | 0.5 | 1 | 0 | 0 | 1 | 0 |
+| `multiplyDivide(ore(-3), R("0.5"), 3, m)` | -0.5 | -1 | 0 | -1 | 0 | 0 |
+| `multiplyDivide(ore(1200000), P("6"), 12, m)` | 6000 | 6000 | 6000 | 6000 | 6000 | 6000 |
+
+Rounding twice gives a different result: `multiply(ore(3), R("0.5"), "half-even")` is 2 (1.5 to even),
+and 2 ÷ 3 rounds to 1, but `multiplyDivide(ore(3), R("0.5"), 3, "half-even")` is 0.
+
+Range: `multiplyDivide(ore(Number.MAX_SAFE_INTEGER), R("2"), 2, "floor")` is `Number.MAX_SAFE_INTEGER`
+(no error); `multiplyDivide(ore(Number.MAX_SAFE_INTEGER), R("2"), 1, "floor")` throws `RangeError`;
+divisors 0, -12, 1.5, `NaN`, `Infinity` and `2 ** 53` throw `RangeError`; `maxRate()` and
+`minRate()` throw `RangeError`.
+
 ## Config options
 
 Money (T001) has no config options. It reads no facts; callers pass rates parsed from data/ or the
 instance config. (Reconcile's existing `balance_mismatch_tolerance_ore` is passed to
 `withinTolerance` by the caller.)
+
+Rate helpers (T013) have no config options and read no facts. Callers pass rates and the divisor
+(loans passes 12 months from its own conventions).
 
 ## Out of scope
 
@@ -370,6 +515,13 @@ Money (T001):
   `multiply` and `roundTo`.
 - Dates and the general Result type.
 
+Rate helpers (T013):
+- Multiplying or dividing two Rates, a Rate by an integer, or rounding a Rate to fewer decimals.
+- Changing the `parseRate`/`parsePercent` grammar (still at most 18 decimals).
+- Locale display of rates (e.g. `5,25 %`): planner-web's `formatPercent`, built on `rateToPercentString`.
+- Converting a Rate to a JavaScript `number`: never offered.
+- Day-count interest and the choice of divisor and rounding mode: loans conventions (T012).
+
 ## Open questions
 
 - Does `@actual-app/api` take amounts as integer `number` in the minor unit? [?] (fact
@@ -378,3 +530,7 @@ Money (T001):
 - Which rounding mode each tax and loan rule uses [?]: decided per rule in T003 and the loans tasks,
   from primary sources.
 - Date library or hand-written date helpers [?].
+- T013: rates with 19 or 20 decimals (only from `parsePercent` of 17–18-decimal percents) seem not to
+  occur in facts or config, so the gap in the factor round trip (R6) does not matter in practice [L].
+- T013: the planner SPEC (`serialiseScenario`) and planner-web SPEC (`formatPercent`) refer to "T013's
+  percent string" without a name; it is `rateToPercentString`. Their own tasks update the reference [U].
