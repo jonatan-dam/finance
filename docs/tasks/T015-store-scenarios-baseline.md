@@ -132,9 +132,26 @@ Facts (data, T015)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests written (tests phase), awaiting the tests gate (`pnpm task approve T015 tests`).
-- **Done:** commit "T015: hand-off tests". Stubs: `src/store/types.ts` (the nine § Scenarios types), `src/store/index.ts` (`openStore`,
-  `createBaselineSource` throwing "not implemented"; type re-exports). No implementation.
+- **Phase and state:** plan written (plan phase); `docs/tasks/T015-plan.md` is ready for the plan
+  gate (`pnpm task approve T015 plan`). Tests gate passed.
+- **Done (plan phase):** commit "T015: hand-off plan". The plan has 7 steps: `seal.ts` (HKDF,
+  AES-256-GCM), `schema.ts` (migration 1), argument checks in `args.ts`, `open.ts` (`openStore`),
+  `scenarios.ts` (repository), `baseline.ts`, then exports and `pnpm check`. Every S1–S39 criterion is
+  mapped to a step and a test file. No code changed.
+- **Next step:** owner reviews and approves the plan; then the implement phase follows the plan's
+  steps in order.
+- **Failing checks:** unchanged from the tests phase: `pnpm test -- src/store` has 144 T015 tests
+  failing on "not implemented" (intended until implementation).
+- **Files changed (plan phase):** `docs/tasks/T015-plan.md`, `docs/tasks/T015-store-scenarios-baseline.md`,
+  `docs/STATUS.md`.
+- Open questions for the plan gate (also in the plan's Risks): (a) a FIFO at the baseline path
+  blocks `O_RDONLY` before `fstat` can refuse it. The plan implements the SPEC flags as written and
+  records adding `O_NONBLOCK` as a later SPEC change. (b) Very large valid `busyTimeoutMs` values
+  may be clamped by SQLite's C `int`. The plan records this as a note and makes no code change.
+
+Tests-phase record (kept for the implementer):
+- **Stubs:** `src/store/types.ts` (the nine § Scenarios types), `src/store/index.ts` (`openStore`,
+  `createBaselineSource` throwing "not implemented"; type re-exports).
 - **Helper:** `tests/helpers/scenarios.ts` (temp dirs whose names hold a path marker, synthetic keys
   K, K2 and a distinctive key, documents A and B, raw `node:sqlite` access, snapshots, console guard
   for S38, exact-error and marker checks for S8 and S37; fast-check seed 15015).
@@ -154,17 +171,16 @@ Facts (data, T015)
     key/id/revision). Fails: "not implemented".
   - `src/store/baseline.test.ts`: Synthetic examples › Baseline rows 1–7, S31–S36, S37 for baseline
     errors, baseline invariant (property). Fails: "not implemented".
-- **Failing checks:** `pnpm test -- src/store`: 144 new T015 tests fail on "not implemented" (intended
-  until implementation). `pnpm typecheck`, eslint, biome and `pnpm fixtures:check` pass; T009 tests pass.
-- **Files changed:** `src/store/index.ts`, `src/store/types.ts`, `src/store/scenarios.*.test.ts`
-  (6 files), `src/store/baseline.test.ts`, `tests/helpers/scenarios.ts`,
-  `docs/tasks/T015-store-scenarios-baseline.md`, `docs/STATUS.md`.
-- **Next step:** owner reviews and approves the tests (`pnpm task approve T015 tests`); then the plan phase.
-- SPEC-QUESTION: the SPEC states the size check comes before the database; the tests therefore expect
-  `storage` (not `already-exists`, `not-found` or `revision-conflict`) for an oversized document on an
-  existing id, a missing id or a stale revision. Confirm this order is intended.
+- The tests-phase SPEC-QUESTION (size checked before the database) was settled when the tests gate
+  approved the tests. The plan follows that order.
 
 ## Decisions and assumptions (with labels)
+
+- Plan phase [U: decision]: subkeys are derived and copied at open, so the store keeps no reference
+  to the caller's key (S18). Create and update return `JSON.parse` of the stored text (S7, S27).
+  `TextDecoder` uses `ignoreBOM: true` after one BOM is dropped by hand.
+- Plan phase [L]: on Node 26.13.1, `node:sqlite` loaded in this session without a flag or a printed
+  warning. This was a local observation, not a primary source, so fact `node.sqlite.stability` stays [?].
 
 - Scope widened (spec phase, owner chose) [U: decision]: T015 also writes store's minimal Schema and
   Encryption sections instead of waiting for a separate task. ADR 0011 (proposed) records the

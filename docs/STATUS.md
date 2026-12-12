@@ -9,7 +9,7 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T015 store ports (plus minimal Schema, Encryption): **tests written** (144 failing on stubs), awaiting tests gate.
+T015 store ports (plus minimal Schema, Encryption): tests approved; **plan written** (`docs/tasks/T015-plan.md`), awaiting plan gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013, T014, runner/CI and facts PRs. ADR 0009 proposed. Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
@@ -26,7 +26,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T015: approve or reject the tests (one SPEC-QUESTION on size-check order); `pnpm task facts node.sqlite.stability` [?].
+- T015: approve or reject the plan (two open notes in its Risks); `pnpm task facts node.sqlite.stability` [?].
 - Config SPEC (T014): status line still says draft; one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
