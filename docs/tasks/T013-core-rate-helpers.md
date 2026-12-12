@@ -48,9 +48,7 @@ From `src/core/SPEC.md` § Acceptance criteria › Rate helpers (T013); draft un
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** implement done. The earlier TEST-DISPUTE (a property test expected `-0` from
-  `compareRates` for equal rates) is resolved: the reopened tests gate changed the assertion to
-  `-ab || 0` (commit "T013: fix the compareRates antisymmetry check for equal rates").
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1–6 in an earlier session (commit "T013: Rate helpers in rate.ts,
   re-exported from index.ts"); this session ran plan step 7: `pnpm check` passes (exit 0;
   2224 of 2224 unit tests, golden, fixtures, secrets, public check). No code change was needed.
