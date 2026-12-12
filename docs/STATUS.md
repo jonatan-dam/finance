@@ -1,6 +1,7 @@
 # Project status
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
+
 ## Phase
 
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`).
@@ -8,30 +9,31 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T012 loans amortisation spec: **awaiting spec gate**. Open: T013 Rate helpers, T014 config, T015 store.
-Merged: T001–T007 (T004–T007 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
+T012 loans amortisation spec: **merged** (spec approved). T007 planner page spec: merged.
+Open: T013 Rate helpers, T014 planner(-web) config, T015 store ports.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T013 (now also `multiplyDivide` for loans), then loans amortisation tests and implementation.
-   Planner tests need T012, T013, T014; planner-web also T015 (in-memory fakes first).
+1. T013 (now also `multiplyDivide` and a rate sign check), then a new task: loans amortisation tests
+   and implementation. Planner tests need T013, T014; planner-web also T015 (in-memory fakes first).
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
 
-Open item: `src/facts/SPEC.md` and `src/facts/due.ts` still name the removed script (facts:due) [L].
+Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
+holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
+Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (facts:due) [L].
 
 ## Waiting on the owner
 
-- T012: spec gate; then `pnpm task new` for the follow-ups listed in its task file (loans tests,
-  rate periods, extra payments, row dates and day count, `loans[]` config mapping and options).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
 - T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
-- SPEC.md status line for planner and planner-web still says draft; ADRs 0007, 0010 still proposed.
+- SPEC.md status line for loans, planner, planner-web still says draft; ADRs 0007, 0010 still proposed.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
@@ -55,6 +57,4 @@ Open item: `src/facts/SPEC.md` and `src/facts/due.ts` still name the removed scr
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-## Last updated
-
-2026-12-12
+Last updated: 2026-12-12

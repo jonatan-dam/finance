@@ -40,7 +40,7 @@ Draft, awaiting the spec gate (`src/loans/SPEC.md` § Acceptance criteria › Am
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec phase done; awaiting the owner's spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loans/SPEC.md` § Amortisation (API, rules, validation table, criteria A1–A16,
   invariants, examples X1–X15, config options, out of scope, open questions); planner SPEC amended
   (loans block, E14/E18 note, resolved open question); T013 goal extended with `multiplyDivide` and a
