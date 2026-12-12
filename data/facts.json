@@ -1131,7 +1131,7 @@
       "status": "unknown",
       "label": "?",
       "source": null,
-      "checked_on": "2026-12-10",
+      "checked_on": "2026-12-12",
       "next_check": "2027-03-10",
       "trigger": null,
       "notes": "Whether the transactions endpoint returns pending items regardless of date_from/date_to, and how a pending item's dates are filled (T004)."
