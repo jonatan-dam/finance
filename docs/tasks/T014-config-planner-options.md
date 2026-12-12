@@ -98,55 +98,26 @@ documentation range `192.0.2.0/24` only.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** tests written (tests phase); they await the tests gate. Implementation has not
-  started (`git diff main...HEAD -- src` lists only `.md`, `index.ts`, `types.ts` and tests).
-- **Tests gate rerun (2026-12-12):** the first tests gate is logged as rejected, and its only reason
-  is the text `pnpm test approve`. That looks like a mistyped approve command, not feedback on the
-  tests [L]. This session re-checked the tests against PL1–PL14 and changed nothing:
-  `pnpm typecheck` and `pnpm fixtures:check` pass, and the T014 tests fail for the reasons listed
-  below. If the rejection was meant, the owner should give a content reason with
-  `pnpm task reject T014 tests "<reason>"`. Otherwise approve with `pnpm task approve T014 tests`.
-  Three more tests sessions (2026-12-12) found no new gate entry, re-ran the checks with the same
-  results (typecheck and fixtures:check pass; failures are "expected the config to be accepted")
-  and changed no tests. The runner keeps restarting the tests phase without a gate decision; only
-  the owner's `approve` or a `reject` with a reason can move it on.
-- **Done (spec phase):** `src/config/SPEC.md` § Planner options (T014), criteria PL1–PL14 copied above.
-- **Done (tests phase):** the T014 tests, interface types and fixture update below. Commit
-  "T014: hand-off tests".
-- **Test files:**
-  - `src/config/config.planner.test.ts`: PL1–PL13, plus the T014 rows of SPEC § Synthetic examples
-    and the Planner example (percent and amount forms). It fails because the current schema rejects
-    `planner` and `planner_web` as unknown keys, so valid configs are refused ("expected the config to
-    be accepted"), and `config/example.json` has no `planner` yet (PL1). Each rejection test first
-    checks that the unedited fixture loads, so none passes by refusing the new sections wholesale.
-    The PL2 "neither section" test checks this too, because the current loader already accepts it.
-  - `src/config/config.planner.properties.test.ts`: the six T014 property invariants (planner
-    present when `planner_web` is; the savings field matches its kind, percent is 0–100 and months
-    ≥ 1; `planner_web` fields in range and the host grammar; removing `planner_web`/`planner`;
-    removing a defaulted field gives its default; upper-casing a host letter fails at that entry),
-    plus "valid configs are accepted and returned as given plus defaults". Fixed seed via
-    `tests/helpers/money.ts`. It fails because no generated config with the new sections is accepted.
-    Three self-tests of the test's host-grammar oracle and generators pass. They are pure test code.
-  - `src/config/config.planner-types.test.ts`: PL14 type-level checks with the compiler API. They
-    pass against the stub types, as type-level tests on stubs do (same as T010's M12 and T011's E12).
-- **Fixture:** `fixtures/config/valid.json` now has the SPEC's planner example: `planner` (percent
-  `"10"`, `past_spending_months: 6`) and a `planner_web` with all five fields (synthetic). Until the
-  implementation lands, the fixture-based config tests (T002, T009, T003, T010, T011 files in
-  `src/config`) and `src/tax/withholding.card.test.ts` fail too, because the current schema refuses
-  the new keys. They should pass unchanged after implementation, as the SPEC says.
-- **Stubs:** `src/config/types.ts` adds `PlannerConfig`, `SavingsTargetConfig` and `PlannerWebConfig`,
-  plus `InstanceConfig.planner?` and `planner_web?`. They are optional, so the existing loader still
-  type-checks. `index.ts` exports them. No function stubs (T014 adds no functions).
-- **For the implementer:** update `config/example.json` with `planner` and `planner_web` (PL1). This
-  role may not write it.
-- Tests-phase decisions: D8–D11 below.
-- **Next step:** the owner reviews and runs `pnpm task approve T014 tests`; then the plan phase.
-- **Failing checks:** the new tests and the fixture-based tests listed above (expected before
-  implementation). `pnpm typecheck`, eslint and biome on the changed files, and `pnpm fixtures:check`
-  pass.
-- **Files changed:** `fixtures/config/valid.json`, `src/config/types.ts`, `src/config/index.ts`,
-  `src/config/config.planner.test.ts`, `src/config/config.planner.properties.test.ts`,
-  `src/config/config.planner-types.test.ts`, this file, `docs/STATUS.md`.
+- **Phase and state:** plan written (plan phase); it awaits the plan gate. Implementation has not
+  started.
+- **Done:**
+  - Spec phase: `src/config/SPEC.md` § Planner options (T014), PL1–PL14 (commit "T014: hand-off spec").
+  - Tests phase: `src/config/config.planner.test.ts` (PL1–PL13), `config.planner.properties.test.ts`
+    (T014 invariants), `config.planner-types.test.ts` (PL14). Also the interface types in `types.ts`,
+    the exports in `index.ts`, and `planner`/`planner_web` added to `fixtures/config/valid.json`
+    (commit "T014: hand-off tests").
+  - Plan phase: `docs/tasks/T014-plan.md`, 6 steps: schema `planner` (discriminated `savings` union,
+    0–100 percent check), schema `planner_web` and the host grammar, rules (`planner` required with
+    `planner_web`, repeated hosts at their index), loader (keys only when present),
+    `config/example.json`, full run. `types.ts` and `index.ts` need no change. No open questions
+    (commit "T014: hand-off plan").
+- **Next step:** the owner reviews the plan and runs `pnpm task approve T014 plan`. Then the
+  implementer follows `docs/tasks/T014-plan.md`.
+- **Failing checks:** the T014 tests, plus the fixture-based config tests (T002, T009, T003, T010,
+  T011 files in `src/config`) and `src/tax/withholding.card.test.ts`. The current schema refuses the
+  new fixture keys. This is expected before implementation. `pnpm typecheck` and
+  `pnpm fixtures:check` pass.
+- **Files changed (this session):** `docs/tasks/T014-plan.md`, this file, `docs/STATUS.md`.
 - No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
 
 ## Decisions and assumptions (with labels)
@@ -178,3 +149,6 @@ documentation range `192.0.2.0/24` only.
   It expects at least nine issues, as T011's E10 test does [U: decision, tests phase].
 - D11 Tests: the property file checks `allowed_hosts` entries against a test-side oracle of the host
   grammar. Self-tests check that oracle against the PL9 lists [U: decision, tests phase].
+- D12 Plan: a `planner_web` key that is present but not an object (for example `null`), with no
+  `planner`, also gets the issue at `planner`, because the SPEC defines "page config" by presence
+  [U: decision, plan phase 2026-12-12].
