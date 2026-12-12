@@ -233,6 +233,28 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
   }
 
+  // Planner options (T014). A page config needs planner; "page config" is by presence (plan D12).
+  if (has(input, "planner_web") && !has(input, "planner")) {
+    add("invalid-schema", "planner", "required when planner_web is present");
+  }
+  const plannerWeb = input.planner_web;
+  if (isObj(plannerWeb) && Array.isArray(plannerWeb.allowed_hosts)) {
+    // Repeats are reported at their own index; non-strings are left to the schema.
+    const hosts: unknown[] = plannerWeb.allowed_hosts;
+    const seen = new Set<string>();
+    hosts.forEach((h, i) => {
+      if (typeof h !== "string") return;
+      if (seen.has(h)) {
+        add(
+          "invalid-schema",
+          childPath("planner_web.allowed_hosts", i),
+          "allowed_hosts entries must be unique",
+        );
+      }
+      seen.add(h);
+    });
+  }
+
   return issues;
 }
 
