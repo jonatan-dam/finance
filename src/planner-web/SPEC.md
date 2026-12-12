@@ -1,6 +1,6 @@
 # Planner web: specification
 
-Status: Local server draft, awaiting spec gate (T007).
+Status: Local server approved at the T007 spec gate (PR #31); not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

@@ -1,7 +1,7 @@
 # Core: specification
 
-Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers (T013): draft,
-awaiting spec gate. Dates and Result: not yet specified.
+Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers approved at the
+T013 spec gate and merged (PR #37). Dates and Result: not yet specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

@@ -51,11 +51,21 @@ criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** all status lines synced, ADRs 0007, 0008, 0010, 0011 accepted, two STATUS items cleared.
+  Merges re-confirmed in `git log` [V]. Commit: "T016: sync SPEC and ADR status lines".
+- **Next step:** review and merge gate (owner/runner).
+- **Failing checks:** none.
+- **Files changed:** docs/STATUS.md, docs/adr/0007, 0008, 0010, 0011, the SPEC.md of core, config,
+  loans, planner, planner-web and store, and this task file.
 
 ## Decisions and assumptions (with labels)
 
 - The owner chose to accept ADRs 0007, 0008, 0010 and 0011 on 2026-12-12 [V]; 0009 stays proposed.
 - `module: core` is nominal; `paths:` lists every file the mechanic may touch [V] (owner choice).
 - T006, T007 and T012 were spec-only tasks, so their sections are approved but not implemented [L]
-  (from `docs/STATUS.md`); confirm against the task files.
+  (from `docs/STATUS.md`); confirm against the task files. Confirmed: all three have
+  `type: spec-only` and merged (git log, 2026-12-12) [V].
+- Spec-gate dates are not recorded [?]; the new status lines cite the PR number, not a date.
+  Approval is inferred from the merge [L].
+- Status lines in loans and store were re-wrapped to two lines; still within lines 1 to 6 [V].

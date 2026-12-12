@@ -1,6 +1,6 @@
 # Planner: specification
 
-Status: Scenarios draft, awaiting spec gate (T006).
+Status: Scenarios approved at the T006 spec gate (PR #30); not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

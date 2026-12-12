@@ -1,6 +1,6 @@
 # ADR 0007: Hypothetical budget planner in the app; optimiser as a separate app
 
-- Status: proposed
+- Status: accepted (2026-12-12, owner)
 - Date: 2026-12-07
 
 ## Context

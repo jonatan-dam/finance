@@ -1,6 +1,7 @@
 # Loans: specification
 
-Status: draft, awaiting spec gate (Amortisation, T012). Payment detection and Year-end check: not specified.
+Status: Amortisation approved at the T012 spec gate (PR #36); not yet implemented. Payment detection
+and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

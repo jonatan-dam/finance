@@ -1,6 +1,6 @@
 # ADR 0010: Planner page access: loopback, no script, single-use access token
 
-- Status: proposed
+- Status: accepted (2026-12-12, owner)
 - Date: 2026-12-11
 
 ## Context
