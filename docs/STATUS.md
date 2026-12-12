@@ -13,11 +13,12 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. New task: loans amortisation tests and implementation. Planner and planner-web tasks name core's
+1. T016 (chore): sync SPEC status lines and accept ADRs 0007, 0008, 0010, 0011.
+2. New task: loans amortisation tests and implementation. Planner and planner-web tasks name core's
    `rateToPercentString` [U]. Planner-web can use T015's store ports (in-memory fakes first).
-2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
+3. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
-3. New task: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
+Then: T005 Enable Banking adapter tests and implementation, after its API facts are checked.
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
