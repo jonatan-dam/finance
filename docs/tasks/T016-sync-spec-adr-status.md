@@ -51,11 +51,21 @@ criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; ready for the plan gate. No open questions.
+- **Done:** wrote `docs/tasks/T016-plan.md` (5 steps, exact target wording for each status line).
+  Pre-check: T006, T007, T012, T013, T014, T015 all merged (PRs #30, #31, #36, #37, #38, #39) [V];
+  T006, T007, T012 are `type: spec-only` [V]. Commit: "T016: hand-off plan".
+- **Next step:** owner reviews the plan at the plan gate; then the mechanic follows steps 1 to 5.
+- **Failing checks:** none (no code changed).
+- **Files changed:** docs/tasks/T016-plan.md, docs/tasks/T016-sync-spec-adr-status.md,
+  docs/STATUS.md.
 
 ## Decisions and assumptions (with labels)
 
 - The owner chose to accept ADRs 0007, 0008, 0010 and 0011 on 2026-12-12 [V]; 0009 stays proposed.
 - `module: core` is nominal; `paths:` lists every file the mechanic may touch [V] (owner choice).
 - T006, T007 and T012 were spec-only tasks, so their sections are approved but not implemented [L]
-  (from `docs/STATUS.md`); confirm against the task files.
+  (from `docs/STATUS.md`); confirm against the task files. Confirmed: all three have
+  `type: spec-only` and merged (git log, 2026-12-12) [V].
+- Spec-gate dates are not recorded [?]; the new status lines cite the PR number, not a date.
+  Approval is inferred from the merge [L].
