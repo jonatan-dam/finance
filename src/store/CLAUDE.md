@@ -7,6 +7,9 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
   Exception: the public withholding-table zip is stored as fetched and verified by pinned SHA-256
   on every load (T009; SPEC § Withholding tables).
+- Scenario documents are sealed one by one (AES-256-GCM, `node:crypto`) on `node:sqlite`; the key
+  is passed in and never written anywhere (T015; SPEC § Encryption, ADR 0011).
+- The baseline file is read only: never created, written or followed through a symlink (T015).
 - Withholding tables are never committed; they live only in the instance's private directory.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
@@ -17,7 +20,7 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`.
-- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
+- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `actual-sync`, `alerts`, `planner`, `planner-web` (port types are structural copies); never another module's internal files.
 - The only module that writes to disk (`config` and `facts` only read their own files).
 - Network: only `fetchWithholdingTables`, and only through the injected `options.fetch`; never the
   global `fetch`, `http`, `https` or `net`.

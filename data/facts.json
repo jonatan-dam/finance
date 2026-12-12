@@ -1429,6 +1429,20 @@
       "next_check": "2027-06-12",
       "trigger": null,
       "notes": "Largest residential mortgage as a share of the property's value for a primary home, and whether other debt secured on the property counts (T006 planner). Read 2026-12-12 [V]: 90 % applies to instalment loans secured on a home, of a prudent value no higher than a cautious market value; credit lines without instalments are capped at 60 %; all loans secured on the home count, including fellesgjeld in borettslag and boligsameier. § 7 makes no distinction for a primary home; other sections (e.g. the flexibility quota) were not read for this."
+    },
+    {
+      "id": "node.sqlite.stability",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-12",
+      "trigger": null,
+      "notes": "Stability index of the built-in node:sqlite module in the Node.js version pinned in package.json engines (T015, store scenarios). Also to check: whether loading it emits an ExperimentalWarning, whether it needs a flag, and whether PRAGMA busy_timeout and BEGIN IMMEDIATE work through DatabaseSync. Primary source: the Node.js API documentation for that version."
     }
   ]
 }

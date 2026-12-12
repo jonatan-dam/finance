@@ -1,4 +1,6 @@
-// Types of src/store § Withholding tables (T009). Exported through src/store/index.ts.
+// Types of src/store § Withholding tables (T009) and § Scenarios (T015). Exported through
+// src/store/index.ts.
+import type { MoneyResult } from "../core/index.js";
 
 /** Pinned description of one income year's table file; the caller fills every field from facts `tax.text_tables.<year>.*`. */
 export type PinnedTablesSource = {
@@ -86,3 +88,79 @@ export type TablesError =
 export type TablesResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: TablesError };
+
+// ---- Scenarios (T015): src/store/SPEC.md § Scenarios ----
+// Port types, structurally identical to src/planner-web/SPEC.md § Local server (store may not import
+// planner-web), and store's own types.
+
+/** A saved scenario: an opaque JSON document with its revision (1 on create, +1 per update). */
+export type ScenarioRecord = {
+  readonly id: string;
+  readonly revision: number;
+  readonly document: unknown;
+};
+
+export type RepositoryError =
+  | { readonly kind: "not-found" }
+  | { readonly kind: "already-exists" }
+  | { readonly kind: "revision-conflict" }
+  | { readonly kind: "storage" };
+
+/** Scenario persistence. Each call is atomic; documents are encrypted at rest. */
+export type ScenarioRepository = {
+  /** Every saved scenario, sorted by id. */
+  list(): Promise<MoneyResult<readonly ScenarioRecord[], RepositoryError>>;
+  get(id: string): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Saves with revision 1; `already-exists` if the id is taken. */
+  create(id: string, document: unknown): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Saves with `revision + 1` only if the stored revision equals `revision`, else `revision-conflict`. */
+  update(
+    id: string,
+    revision: number,
+    document: unknown,
+  ): Promise<MoneyResult<ScenarioRecord, RepositoryError>>;
+  /** Deletes only if the stored revision equals `revision`, else `revision-conflict`. */
+  remove(id: string, revision: number): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+export type BaselineReadError =
+  | { readonly kind: "missing" }
+  | { readonly kind: "unreadable" }
+  | { readonly kind: "invalid-json" };
+
+/** Reads the baseline document (parsed JSON) again on every call; there is no way to write it. */
+export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadError>>;
+
+/** Arguments of `openStore`; the caller (composition root) resolves the path and key references. */
+export type OpenStoreOptions = {
+  /** Absolute path of the database file, no `..` segment (resolved from `store.path_ref`). */
+  readonly path: string;
+  /** The data key: exactly 32 bytes (resolved from `store.key_ref`). */
+  readonly key: Uint8Array;
+  /** SQLite busy timeout in milliseconds; a non-negative safe integer. */
+  readonly busyTimeoutMs: number;
+  /** Largest scenario document, in UTF-8 bytes of its JSON text; a positive safe integer. */
+  readonly maxScenarioBytes: number;
+};
+
+/** Why a store could not be opened. Carries no path, key or library message. */
+export type StoreOpenError =
+  | { readonly kind: "open-failed" }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number }
+  | { readonly kind: "wrong-key" }
+  | { readonly kind: "corrupt"; readonly reason: "unknown-tables" | "missing-key-check" };
+
+/** An open store. Later tasks add more repositories next to `scenarios`. */
+export type Store = {
+  readonly scenarios: ScenarioRepository;
+  /** Closes the database; idempotent. Every repository call after it gives `storage`. */
+  close(): void;
+};
+
+/** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */
+export type BaselineSourceOptions = {
+  /** Absolute path of the baseline JSON file, no `..` segment. */
+  readonly path: string;
+  /** Largest accepted file in bytes; a positive safe integer. */
+  readonly maxBytes: number;
+};
