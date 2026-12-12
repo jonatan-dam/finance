@@ -343,3 +343,111 @@ Checked 2026-12-12 by a reverify-facts session with web access.
   (Berlin Group) docs, which describe bookingStatus pending/booked for a different API (the PSD2 API
   for licensed third parties, not the personal client). To settle this, read the Transactions API
   page in a logged-in browser, or inspect a synthetic/sandbox response.
+
+## 2026-12-12 — reverify due
+A reverify-facts session with web access checked these on 2026-12-12. The fetch tool only returns
+short quotes, so longer provisions appear as consecutive quoted fragments. regjeringen.no and
+finanstilsynet.no could not be fetched in this session (permission not granted), so Lovdata was
+the only source for the lending rules.
+- enable_banking.api.base_url: "unknown"/? -> "https://api.enablebanking.com (https://api.tilisy.com
+  is deprecated)"/V, status current. next_check 2027-06-12 for all V entries below.
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated). Quote: production
+  "https://api.enablebanking.com"; "https://api.tilisy.com" marked "(deprecated)".
+- enable_banking.api.jwt_claims: "unknown"/? -> RS256, typ JWT, kid = application id, iss
+  enablebanking.com, aud api.enablebanking.com, iat/exp, max TTL 86400 s/V, status current.
+  Source: same page (undated). Quotes: "alg": "RS256"; "kid": "<application_id>"; "iss":
+  "enablebanking.com"; "aud": "api.enablebanking.com"; "Maximum allowed time-to-live for token is
+  86400 seconds (24 hours)." The page does not say what unit the timestamps use.
+- enable_banking.api.auth_flow: "unknown"/? -> POST /auth, POST/GET/DELETE /sessions with fields/V,
+  status current. Source: same page (undated). Quotes: StartAuthorizationRequest access "Scope of
+  access to be request from ASPSP and to be confirmed by PSU" (required), state "Arbitrary string.
+  Same string will be returned in query parameter when redirecting to the URL passed via
+  redirect_url parameter" (required), psu_type required: false; url "URL to redirect PSU to";
+  session_id "ID of the PSU session"; uid "Unique account identificator used for fetching account
+  balances and transactions." (required: false); currency "Specifies the currency of the account";
+  valid_until "This parameter specifies the date and time until which the authorised session remains
+  valid."; DELETE "Delete session by session ID. PSU's bank consent will be closed automatically if
+  possible". SessionStatus values: AUTHORIZED, CANCELLED, CLOSED, EXPIRED, INVALID,
+  PENDING_AUTHORIZATION, RETURNED_FROM_BANK, REVOKED.
+- enable_banking.api.transactions_endpoint: "unknown"/? -> path, inclusive UTC dates,
+  continuation_key paging, seven status values, optional transaction_date/V, status current.
+  Source: same page (undated). Quotes: date_from "Date to fetch transactions from (including the
+  date, UTC timezone is assumed)"; date_to "Date to fetch transactions to (including the date, UTC
+  timezone is assumed)"; continuation_key "Value to retrieve next page of transactions. Null if
+  there are no more pages. Only valid in current session."; TransactionStatus "BOOK", "CNCL",
+  "HOLD", "OTHR", "PDNG", "RJCT", "SCHD"; transaction_date (optional) "Date used for specific
+  purposes:". The page does not say which date field date_from/date_to filter on (left as unknown in
+  the value).
+- enable_banking.api.amount_format: "unknown"/? -> decimal-string amount with currency, required
+  CRDT/DBIT on transactions, sign not stated/V, status current. Source: same page (undated). Quotes:
+  amount "Represented as a decimal number, using . (dot) as a decimal separator." "Allowed precision
+  (number of digits after the decimal separator) varies depending on the currency."
+  credit_debit_indicator (required: true) "Accounting flow of the transaction"; "CRDT": "Credit type
+  transaction"; "DBIT": "Debit type transaction". The string type comes only from the examples
+  ("1.23"). BalanceResource has no indicator field. The page does not say whether the amount can be
+  signed.
+- enable_banking.api.balances: "unknown"/? -> path, fields and twelve balance_type codes/V, status
+  current. Source: same page (undated). Quotes: `GET /accounts/{account_id}/balances`; balance_type
+  "Available balance type values"; reference_date "Reference date for the balance"; CLBD
+  "(ISO20022 ClosingBooked) Accounting Balance"; ITAV "(ISO20022 InterimAvailable) Available balance
+  calculated in the course of the day"; XPCD "(ISO20022 Expected) Instant Balance".
+- enable_banking.api.error_responses: "unknown"/? -> ErrorResponse shape, ASPSP_RATE_LIMIT_EXCEEDED,
+  EXPIRED/CLOSED/REVOKED_SESSION, Retry-After undocumented/V, status current. Sources: same page
+  (undated) and https://enablebanking.com/docs/faq/ (Enable Banking, undated). Quotes: code "Error
+  code, identical to the http response code"; error "Text error code"; "ASPSP_RATE_LIMIT_EXCEEDED":
+  "ASPSP Rate limit exceeded"; "EXPIRED_SESSION": "Session is expired"; "CLOSED_SESSION": "Session
+  is closed"; "REVOKED_SESSION": "Session is revoked". FAQ: "The 429 error most likely comes with the
+  `ASPSP_RATE_LIMIT_EXCEEDED` error in the response body"; "So we recommend to continue data
+  fetching after 6 hours." No Retry-After header is mentioned.
+- enable_banking.access_limit_unit: "unknown"/? -> "unknown"/?, status unknown. checked_on
+  2026-12-12, next_check 2027-03-12. The sources were reached but say nothing on this. FAQ (undated):
+  "many ASPSPs have the limit of 4 times a day for data fetches when PSU (i.e. the end-user) is not
+  online"; "Whether a data fetch is made in background or online is determined based on absence or
+  presence of so-called PSU headers." Neither the FAQ nor the API reference says whether a "data
+  fetch" is a request, a page, an endpoint per account or an account.
+- lending.regulation.in_force: "unknown"/? -> utlånsforskriften FOR-2020-12-09-2648, in force
+  2021-01-01, last amended FOR-2024-12-04-2925 (2024-12-31), no end date/V, status current.
+  Source: https://lovdata.no/dokument/SF/forskrift/2020-12-09-2648 (Finansdepartementet via
+  Lovdata; consolidated as of 2024-12-31). Quotes: "Forskrift om finansforetakenes utlånspraksis
+  (utlånsforskriften)"; Hjemmel "LOV-2015-04-10-17-§1-7"; Sist endret "FOR-2024-12-04-2925 fra
+  31.12.2024"; § 19 "Forskriften trer i kraft 1. januar 2021." Amending regulation
+  https://lovdata.no/dokument/LTI/forskrift/2024-12-04-2925 (Kunngjort 04.12.2024): "Endringene trer
+  i kraft 31. desember 2024." Neither page has a "gjelder til" date.
+- lending.stress_test.rate_addition: "unknown"/? -> "3"/V, status current.
+  lending.stress_test.minimum_rate: "unknown"/? -> "7"/V, status current.
+  Source: https://lovdata.no/forskrift/2020-12-09-2648/§5 (Lovdata; § 5 amended by FOR-2022-12-09-2120
+  and FOR-2024-12-04-2925). Quote § 5 (1): "Finansforetaket skal ikke yte lån dersom kunden ikke vil
+  ha tilstrekkelige midler til å dekke normale utgifter til" "livsopphold ved en renteøkning på 3
+  prosentpoeng på kundens samlede gjeld, men slik at finansforetaket uansett skal" "legge til grunn
+  en rente på minst 7 prosent." The 2024 amendment replaced only "§ 5 annet og nytt tredje ledd".
+- lending.stress_test.scope: "unknown"/? -> total debt; living costs; income and all relevant
+  expenses; credit lines at full use; fixed-rate rule; student loans and co-borrowers unknown/V,
+  status current. Source: same § 5 page. Quotes § 5 (2): "Vurderingen av kundens betjeningsevne skal
+  være basert på kundens inntekt og alle relevante utgifter, herunder renter," "avdrag på lån og
+  normale utgifter til livsopphold." "For rammekreditter skal full utnyttelse av samlede rammer
+  ligge til grunn for vurderingen." § 5 (3): "Ved fastrentelån skal renteøkningen etter første ledd
+  beregnes på grunnlag av det beløp som etter nedbetalingsplanen" "er utestående ved utløpet av
+  fastrenteperioden." "Vurderingen av betjeningsevnen kan gjøres på grunnlag av kundens forventede
+  inntekter og utgifter ved utløpet av" "fastrenteperioden."
+- lending.debt_to_income.max_factor: "unknown"/? -> "5"/V, status current.
+  lending.debt_to_income.debt_scope: "unknown"/? -> total debt; personinntekt or alminnelig inntekt
+  before deductions; documented tax-free income; student loans and co-borrowers unknown/V, status
+  current. Source: https://lovdata.no/forskrift/2020-12-09-2648/§6 (Lovdata; "Endret ved forskrift 9
+  des 2022 nr. 2120 (i kraft 1 jan 2023)."). Quotes: "Finansforetaket skal ikke yte lån dersom
+  kundens samlede gjeld overstiger fem ganger årsinntekt." "Med årsinntekt menes her personinntekten
+  slik den er definert i skatteloven," "eventuelt alminnelig inntekt før minstefradrag og
+  personfradrag." "Skattefri inntekt kan likevel medregnes dersom inntekten er dokumenterbar og stabil
+  over tid."
+- lending.loan_to_value.max_share: "unknown"/? -> "90"/V, status current, applies_from 2024-12-31.
+  Source: https://lovdata.no/forskrift/2020-12-09-2648/§7 (Lovdata; § 7 (1) replaced by
+  FOR-2024-12-04-2925, in force 2024-12-31). Quotes: "Nedbetalingslån med pant i bolig skal på
+  innvilgelsestidspunktet ikke overstige 90 prosent" "av et forsvarlig verdigrunnlag for boligen, som
+  ikke kan være høyere enn markedsverdi" "fastsatt ut fra en forsiktig vurdering." "Lån uten
+  avdragsplikt (rammekreditter) skal på innvilgelsestidspunktet ikke overstige 60 prosent" "Alle lån
+  med pant i boligen skal tas med i beregningen av belåningsgrad, herunder fellesgjeld i borettslag og
+  boligsameier."
+- Lending next_check 2027-06-12 (no trigger). Past changes were adopted in December, so check again
+  before 2027-12. Not read and so not used: Finanstilsynet's guidance "Praksis for lån til
+  forbrukere" (2024). It may say how student loans and co-borrowers' debt count; read it in a session
+  where finanstilsynet.no can be fetched. Search snippets from regjeringen.no and finanstilsynet.no
+  matched the values above, but no label rests on them.
