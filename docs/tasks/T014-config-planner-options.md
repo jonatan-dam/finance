@@ -108,7 +108,9 @@ documentation range `192.0.2.0/24` only.
   `pnpm task reject T014 tests "<reason>"`. Otherwise approve with `pnpm task approve T014 tests`.
   A third tests session started right after that one, with no new gate entry. It re-ran
   `pnpm typecheck`, `pnpm fixtures:check` and the tests, found the same results, and changed no
-  tests.
+  tests. A fourth tests session (2026-12-12) found no new gate entry, got the same results
+  (typecheck and fixtures:check pass; failures are "expected the config to be accepted") and
+  changed no tests.
 - **Done (spec phase):** `src/config/SPEC.md` § Planner options (T014), criteria PL1–PL14 copied above.
 - **Done (tests phase):** the T014 tests, interface types and fixture update below. Commit
   "T014: hand-off tests".
