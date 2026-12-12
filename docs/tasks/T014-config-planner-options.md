@@ -98,27 +98,21 @@ documentation range `192.0.2.0/24` only.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** plan written (plan phase); it awaits the plan gate. Implementation has not
-  started.
-- **Done:**
-  - Spec phase: `src/config/SPEC.md` § Planner options (T014), PL1–PL14 (commit "T014: hand-off spec").
-  - Tests phase: `src/config/config.planner.test.ts` (PL1–PL13), `config.planner.properties.test.ts`
-    (T014 invariants), `config.planner-types.test.ts` (PL14). Also the interface types in `types.ts`,
-    the exports in `index.ts`, and `planner`/`planner_web` added to `fixtures/config/valid.json`
-    (commit "T014: hand-off tests").
-  - Plan phase: `docs/tasks/T014-plan.md`, 6 steps: schema `planner` (discriminated `savings` union,
-    0–100 percent check), schema `planner_web` and the host grammar, rules (`planner` required with
-    `planner_web`, repeated hosts at their index), loader (keys only when present),
-    `config/example.json`, full run. `types.ts` and `index.ts` need no change. No open questions
-    (commit "T014: hand-off plan").
-- **Next step:** the owner reviews the plan and runs `pnpm task approve T014 plan`. Then the
-  implementer follows `docs/tasks/T014-plan.md`.
-- **Failing checks:** the T014 tests, plus the fixture-based config tests (T002, T009, T003, T010,
-  T011 files in `src/config`) and `src/tax/withholding.card.test.ts`. The current schema refuses the
-  new fixture keys. This is expected before implementation. `pnpm typecheck` and
-  `pnpm fixtures:check` pass.
-- **Files changed (this session):** `docs/tasks/T014-plan.md`, this file, `docs/STATUS.md`.
-- No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
+- **Phase and state:** implement phase, blocked by a test dispute (below). Plan steps 1–5 are done;
+  step 6 (`pnpm check`) fails on one existing T002 property test only.
+- **Done:** commits "T014: planner and planner_web schema with host grammar", "T014: planner
+  required with planner_web; repeated allowed_hosts at their index", "T014: loader returns planner
+  sections only when present", "T014: synthetic planner options in the example config". All T014
+  tests (PL1–PL14 and properties) pass, as do the other config tests and the tax tests.
+- **Next step:** the runner sends the task back to the tests gate for the dispute. Once the test is
+  fixed, the implementer runs `pnpm check` (no code change expected) and ends the session.
+- **Failing checks:** `pnpm test`: 1 of 2390 fails, `src/config/config.properties.test.ts` round-trip
+  property (see dispute). `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/schema.ts`, `src/config/rules.ts`, `src/config/load.ts`,
+  `config/example.json`, `docs/tasks/T014-config-planner-options.md`, `docs/STATUS.md`.
+- Open:
+
+TEST-DISPUTE: src/config/config.properties.test.ts > property: valid configs are accepted and round-trip through JSON > re-serialising the returned value (money as integers, rates as the original strings) and parsing again gives an equal config: the shared fixture now holds a Rate field at `planner.savings.percent`, but the test's `reserialise` helper only writes back a fixed list of Rate paths (`tax.holiday_pay_rate`, `tax.withholding_percent`, `loans[0].rate.value`). The opaque Rate object is therefore serialised as a non-string and rejected on the second parse. The SPEC makes `percent` a `Rate` (§Public API, PL1, PL14), so no conforming implementation passes. Suggested fix at the tests gate: add `planner.savings.percent` to `rateFields`.
 
 ## Decisions and assumptions (with labels)
 
@@ -152,3 +146,6 @@ documentation range `192.0.2.0/24` only.
 - D12 Plan: a `planner_web` key that is present but not an object (for example `null`), with no
   `planner`, also gets the issue at `planner`, because the SPEC defines "page config" by presence
   [U: decision, plan phase 2026-12-12].
+- D13 Implement: the `savings` union keeps one fixed message ("savings.kind must be amount or
+  percent") for a bad kind and a non-object alike, as the plan's risk note allows; tests check
+  path and absence of values only [U: decision, implement phase 2026-12-12].
