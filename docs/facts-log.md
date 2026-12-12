@@ -451,3 +451,23 @@ the only source for the lending rules.
   forbrukere" (2024). It may say how student loans and co-borrowers' debt count; read it in a session
   where finanstilsynet.no can be fetched. Search snippets from regjeringen.no and finanstilsynet.no
   matched the values above, but no label rests on them.
+
+## 2026-12-12 — reverify node.sqlite.stability
+- node.sqlite.stability: "unknown"/? -> "1.2 - Release candidate"/V, status current. next_check
+  2027-03-12 (no trigger; a v26 minor release can change the stability index).
+  Source: https://nodejs.org/docs/v26.13.1/api/sqlite.html (Node.js project; page undated, v26.13.1
+  released 2026-11-10 per https://nodejs.org/dist/index.json). Quote: "Stability: 1.2 - Release
+  candidate." History: "v25.7.0 | SQLite is now a release candidate." "v23.4.0, v22.13.0 | SQLite is
+  no longer behind `--experimental-sqlite` but still experimental." The same text appears in
+  https://nodejs.org/docs/latest-v26.x/api/sqlite.html (v26.15.0, released 2026-12-07).
+  Stability index (https://nodejs.org/docs/v26.13.1/api/documentation.html, undated): "1.2 - Release
+  candidate. Experimental features at this stage are hopefully ready to become stable." "Experimental
+  features may also emit a warning." Whether loading node:sqlite emits an ExperimentalWarning in 26.x
+  is not stated; it stays [?].
+  Busy timeout: constructor option "`timeout` ... The busy timeout in milliseconds. ... Default: `0`."
+  ("v24.0.0, v22.16.0 | Add `timeout` option."). The docs do not mention PRAGMA busy_timeout or BEGIN
+  IMMEDIATE; `exec()` "allows one or more SQL statements to be executed without returning any
+  results." Both stay [?].
+  Also found: DEP0210 (https://nodejs.org/docs/v26.13.1/api/deprecations.html), "v26.11.0 |
+  Documentation-only deprecation." "`node:sqlite`'s `DatabaseSync` class was renamed to `Database`.
+  `DatabaseSync` is kept as a deprecated alias. Use `Database` instead."
