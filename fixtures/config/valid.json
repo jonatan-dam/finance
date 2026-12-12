@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010, T011). Every value is invented.",
+  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010, T011, T014). Every value is invented.",
   "version": 1,
   "banks": [
     {
@@ -131,5 +131,16 @@
       "max_pages": 50,
       "request_timeout_ms": 10000
     }
+  },
+  "planner": {
+    "savings": { "kind": "percent", "percent": "10" },
+    "past_spending_months": 6
+  },
+  "planner_web": {
+    "port": 8790,
+    "allowed_hosts": ["planner.example"],
+    "session_idle_minutes": 30,
+    "cookie_secure": false,
+    "baseline_path_ref": "secret:planner-baseline-path"
   }
 }

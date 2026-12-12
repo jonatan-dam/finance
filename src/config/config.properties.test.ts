@@ -171,7 +171,12 @@ function reserialise(value: InstanceConfig, input: JsonObject): Json {
   const json = JSON.parse(
     JSON.stringify(value, (_k, v: unknown) => (typeof v === "bigint" ? String(v) : v)),
   ) as JsonObject;
-  const rateFields = ["tax.holiday_pay_rate", "tax.withholding_percent", "loans[0].rate.value"];
+  const rateFields = [
+    "tax.holiday_pay_rate",
+    "tax.withholding_percent",
+    "loans[0].rate.value",
+    "planner.savings.percent", // T014: a Rate when savings.kind is "percent"
+  ];
   for (const path of rateFields) {
     let original: Json;
     try {

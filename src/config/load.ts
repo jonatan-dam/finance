@@ -84,6 +84,9 @@ export function parseConfig(input: unknown, file: string): ConfigResult<Instance
     alerts: d.alerts,
     actual: d.actual,
     store: d.store,
+    // Keys only when present, so an absent section has no key (T014 PL2).
+    ...(d.planner === undefined ? {} : { planner: d.planner }),
+    ...(d.planner_web === undefined ? {} : { planner_web: d.planner_web }),
   };
   return { ok: true, value: deepFreeze(config) };
 }
