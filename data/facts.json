@@ -1041,7 +1041,7 @@
         "publisher": "Finansdepartementet (Lovdata)",
         "published": "2026-06-19"
       },
-      "checked_on": "2026-12-10",
+      "checked_on": "2026-12-12",
       "next_check": "2027-06-30",
       "trigger": null,
       "notes": "Placeholder (T003). Question: may table withholding for a pay period exceed the pay of that period? If a table line's amount is above the pay (possible when an income between lines is looked up at the next line up, or below a table's first line in addition tables), what does the payer withhold? Any rule that withholding must leave part of the pay."
