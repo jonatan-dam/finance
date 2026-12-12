@@ -132,17 +132,37 @@ Facts (data, T015)
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, awaiting the spec gate (`pnpm task approve T015 spec`).
-- **Done:** `src/store/SPEC.md` § Schema, § Encryption and § Scenarios (anchor `#scenarios`), with
-  acceptance criteria S1–S39, invariants, synthetic examples, arguments table, out of scope and open
-  questions; `src/store/CLAUDE.md` invariants and imports; ADR 0011 (proposed); placeholder fact
-  `node.sqlite.stability`. Commit "T015: hand-off spec".
-- **Next step:** owner runs `pnpm task facts node.sqlite.stability` and approves or rejects the spec;
-  then the plan phase.
-- **Failing checks:** none (`pnpm check` passes).
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/adr/0011-store-field-encryption.md`,
-  `data/facts.json`, `docs/tasks/T015-store-scenarios-baseline.md`, `docs/STATUS.md`.
-- SCOPE: T015 now also specifies store's minimal Schema and Encryption (owner chose).
+- **Phase and state:** tests written (tests phase), awaiting the tests gate (`pnpm task approve T015 tests`).
+- **Done:** commit "T015: hand-off tests". Stubs: `src/store/types.ts` (the nine § Scenarios types), `src/store/index.ts` (`openStore`,
+  `createBaselineSource` throwing "not implemented"; type re-exports). No implementation.
+- **Helper:** `tests/helpers/scenarios.ts` (temp dirs whose names hold a path marker, synthetic keys
+  K, K2 and a distinctive key, documents A and B, raw `node:sqlite` access, snapshots, console guard
+  for S38, exact-error and marker checks for S8 and S37; fast-check seed 15015).
+- **Test files** (144 fail, all on "not implemented"; 10 pass by design, see below):
+  - `src/store/scenarios.exports.test.ts`: S1, S2 (local "Pw" copies of the five port types,
+    mutual assignability), S3 (no planner import, no SQLite dependency), S39. Type-level, static and
+    data checks pass with the stubs; only "does not throw not implemented" fails.
+  - `src/store/scenarios.arguments.test.ts`: S4, S5, S6, S7 (plus symbol, and the argument →
+    serialisation → size order), S8. Fails: stubs throw "not implemented" instead of RangeError/TypeError.
+  - `src/store/scenarios.open.test.ts`: S9–S14, S18. Fails: "not implemented".
+  - `src/store/scenarios.encryption.test.ts`: S15, S16 (also opens blobs and the key check with the
+    SPEC's HKDF/AES-GCM/AAD derivation), S17 (plus a blob from another key). Fails: "not implemented".
+  - `src/store/scenarios.repository.test.ts`: Synthetic examples › Scenarios rows 1–14, S19–S30, S37.
+    Fails: "not implemented".
+  - `src/store/scenarios.properties.test.ts`: § Invariants scenario items (model test with and
+    without reopen, failed calls change no row, revisions, blob hides text and opens only for its
+    key/id/revision). Fails: "not implemented".
+  - `src/store/baseline.test.ts`: Synthetic examples › Baseline rows 1–7, S31–S36, S37 for baseline
+    errors, baseline invariant (property). Fails: "not implemented".
+- **Failing checks:** `pnpm test -- src/store`: 144 new T015 tests fail on "not implemented" (intended
+  until implementation). `pnpm typecheck`, eslint, biome and `pnpm fixtures:check` pass; T009 tests pass.
+- **Files changed:** `src/store/index.ts`, `src/store/types.ts`, `src/store/scenarios.*.test.ts`
+  (6 files), `src/store/baseline.test.ts`, `tests/helpers/scenarios.ts`,
+  `docs/tasks/T015-store-scenarios-baseline.md`, `docs/STATUS.md`.
+- **Next step:** owner reviews and approves the tests (`pnpm task approve T015 tests`); then the plan phase.
+- SPEC-QUESTION: the SPEC states the size check comes before the database; the tests therefore expect
+  `storage` (not `already-exists`, `not-found` or `revision-conflict`) for an oversized document on an
+  existing id, a missing id or a stale revision. Confirm this order is intended.
 
 ## Decisions and assumptions (with labels)
 
@@ -168,3 +188,9 @@ Facts (data, T015)
   task may update that sentence to point at `src/store/SPEC.md` § Scenarios [L].
 - Error messages and logs hold ids and counts only, never document contents.
 - Tests use temporary directories or databases with synthetic data only.
+- Tests phase [U: decision]: the "blob never contains the JSON text" property is checked only for
+  JSON texts of at least 8 bytes; a 1–2 byte text ("1", "null") occurs in random bytes by chance.
+- Tests phase [U: decision]: S36 and S37 are checked inside each baseline and error test (snapshot
+  around every call; `toStrictEqual` on the whole result plus marker search), not in one table.
+- Tests phase [U: decision]: the cyclic-document test of S8 routes the cycle through a marker key, so
+  rethrowing the native `JSON.stringify` TypeError (whose message names property keys) fails it.
