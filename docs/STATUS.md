@@ -9,9 +9,7 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T013 core Rate helpers: spec written, **awaiting spec gate** (names: `addRates`, `maxRate`,
-`rateSign`, `rateToPercentString`, `multiplyDivide`, and more; see `src/core/SPEC.md`).
-T012 loans amortisation spec: merged. Open: T014 planner(-web) config, T015 store ports.
+T013 core Rate helpers: spec written, **awaiting spec gate**. Open: T014 planner(-web) config, T015 store ports.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
