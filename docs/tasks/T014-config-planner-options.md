@@ -98,17 +98,45 @@ documentation range `192.0.2.0/24` only.
 
 ## Progress / hand-off (written by /end-session)
 
-- **Phase and state:** spec done, awaiting the owner's spec gate.
-- **Done:** `src/config/SPEC.md` gains the Planner options (T014) section: Public API types
-  (`PlannerConfig`, `SavingsTargetConfig`, `PlannerWebConfig`, `InstanceConfig.planner?`,
-  `planner_web?`), validation rules, acceptance criteria PL1–PL14, property invariants, synthetic
-  examples, config option rows, out of scope and open questions. Criteria copied above. Commit
-  "T014: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T014 spec` (or reject); then the tests phase writes
-  PL1–PL14 and updates `fixtures/config/valid.json`.
-- **Failing checks:** none run (spec only).
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T014-config-planner-options.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests written (tests phase); they await the tests gate. Implementation has not
+  started (`git diff main...HEAD -- src` lists only `.md`, `index.ts`, `types.ts` and tests).
+- **Done (spec phase):** `src/config/SPEC.md` § Planner options (T014), criteria PL1–PL14 copied above.
+- **Done (tests phase):** the T014 tests, interface types and fixture update below. Commit
+  "T014: hand-off tests".
+- **Test files:**
+  - `src/config/config.planner.test.ts`: PL1–PL13, plus the T014 rows of SPEC § Synthetic examples
+    and the Planner example (percent and amount forms). It fails because the current schema rejects
+    `planner` and `planner_web` as unknown keys, so valid configs are refused ("expected the config to
+    be accepted"), and `config/example.json` has no `planner` yet (PL1). Each rejection test first
+    checks that the unedited fixture loads, so none passes by refusing the new sections wholesale.
+    The PL2 "neither section" test checks this too, because the current loader already accepts it.
+  - `src/config/config.planner.properties.test.ts`: the six T014 property invariants (planner
+    present when `planner_web` is; the savings field matches its kind, percent is 0–100 and months
+    ≥ 1; `planner_web` fields in range and the host grammar; removing `planner_web`/`planner`;
+    removing a defaulted field gives its default; upper-casing a host letter fails at that entry),
+    plus "valid configs are accepted and returned as given plus defaults". Fixed seed via
+    `tests/helpers/money.ts`. It fails because no generated config with the new sections is accepted.
+    Three self-tests of the test's host-grammar oracle and generators pass. They are pure test code.
+  - `src/config/config.planner-types.test.ts`: PL14 type-level checks with the compiler API. They
+    pass against the stub types, as type-level tests on stubs do (same as T010's M12 and T011's E12).
+- **Fixture:** `fixtures/config/valid.json` now has the SPEC's planner example: `planner` (percent
+  `"10"`, `past_spending_months: 6`) and a `planner_web` with all five fields (synthetic). Until the
+  implementation lands, the fixture-based config tests (T002, T009, T003, T010, T011 files in
+  `src/config`) and `src/tax/withholding.card.test.ts` fail too, because the current schema refuses
+  the new keys. They should pass unchanged after implementation, as the SPEC says.
+- **Stubs:** `src/config/types.ts` adds `PlannerConfig`, `SavingsTargetConfig` and `PlannerWebConfig`,
+  plus `InstanceConfig.planner?` and `planner_web?`. They are optional, so the existing loader still
+  type-checks. `index.ts` exports them. No function stubs (T014 adds no functions).
+- **For the implementer:** update `config/example.json` with `planner` and `planner_web` (PL1). This
+  role may not write it.
+- Tests-phase decisions: D8–D11 below.
+- **Next step:** the owner reviews and runs `pnpm task approve T014 tests`; then the plan phase.
+- **Failing checks:** the new tests and the fixture-based tests listed above (expected before
+  implementation). `pnpm typecheck`, eslint and biome on the changed files, and `pnpm fixtures:check`
+  pass.
+- **Files changed:** `fixtures/config/valid.json`, `src/config/types.ts`, `src/config/index.ts`,
+  `src/config/config.planner.test.ts`, `src/config/config.planner.properties.test.ts`,
+  `src/config/config.planner-types.test.ts`, this file, `docs/STATUS.md`.
 - No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
 
 ## Decisions and assumptions (with labels)
@@ -129,3 +157,14 @@ documentation range `192.0.2.0/24` only.
 - D6 Money in øre, rates as decimal strings in percent, as for the rest of the config [V: config
   SPEC § Validation rules].
 - D7 No new public facts are needed; `data/facts.json` is unchanged [U].
+- D8 Tests: "a missing kind" (PL3) is tested with a savings holding only `percent` and with one
+  holding only `monthly_ore`. "Not an object" is tested with a string, a number, `null` and a list,
+  each at exactly `planner.savings` [U: decision, tests phase 2026-12-12].
+- D9 Tests: PL9 also checks boundaries that § Validation rules states but PL9 does not list. These are
+  accepted: a 63-character label, a 253-character name, ports `1` and `65535`, and `192.0.2.0` and
+  `192.0.2.255` [U: decision, tests phase].
+- D10 Tests: PL12 sets nine distinctive invalid values at once: the four the SPEC names, plus
+  `monthly_ore` under `percent`, `port`, `session_idle_minutes`, `cookie_secure` and an unknown key.
+  It expects at least nine issues, as T011's E10 test does [U: decision, tests phase].
+- D11 Tests: the property file checks `allowed_hosts` entries against a test-side oracle of the host
+  grammar. Self-tests check that oracle against the PL9 lists [U: decision, tests phase].

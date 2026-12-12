@@ -52,6 +52,36 @@ export type InstanceConfig = {
   readonly alerts: AlertsConfig;
   readonly actual: ActualConfig;
   readonly store: StoreConfig;
+  /** Planner settings (T014, `src/planner/SPEC.md` § Config options); absent when the input has none. */
+  readonly planner?: PlannerConfig;
+  /** Local planner page settings (T014, `src/planner-web/SPEC.md` § Config options); absent when the input has none. */
+  readonly planner_web?: PlannerWebConfig;
+};
+
+/** Planner settings; required when `planner_web` is present (T014). */
+export type PlannerConfig = {
+  readonly savings: SavingsTargetConfig;
+  /** How many recent months of past spending count; integer ≥ 1; 6 when absent. */
+  readonly past_spending_months: number;
+};
+
+/** Monthly savings target: a fixed amount, or a share of net income (0–100 %) (T014). */
+export type SavingsTargetConfig =
+  | { readonly kind: "amount"; readonly monthly_ore: Money }
+  | { readonly kind: "percent"; readonly percent: Rate };
+
+/** Local planner page settings; every field but `baseline_path_ref` has a default filled in by config (T014). */
+export type PlannerWebConfig = {
+  /** Loopback TCP port; integer 1024–65535; 8790 when absent. */
+  readonly port: number;
+  /** Extra accepted Host values, lower-case `host` or `host:port`, unique; `[]` when absent. */
+  readonly allowed_hosts: readonly string[];
+  /** Idle minutes before a session ends; integer 1–1440; 30 when absent. */
+  readonly session_idle_minutes: number;
+  /** Add `Secure` to the session cookie; false when absent. */
+  readonly cookie_secure: boolean;
+  /** Reference to the baseline file's path; required. */
+  readonly baseline_path_ref: SecretRef;
 };
 
 /** One access route to one institution (ADR 0003). */
