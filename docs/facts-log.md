@@ -328,3 +328,18 @@ only.
   some connectors defaulting a missing transaction status to "booked", one connector not supporting
   pending status) suggest pending handling varies by bank. Not used for any label; a per-bank
   changelog line would not settle a general rule in any case.
+
+## 2026-12-12 — reverify sb1.personal_client.pending_transactions
+Checked 2026-12-12 by a reverify-facts session with web access.
+- sb1.personal_client.pending_transactions: unreachable (the primary source is not publicly
+  readable). https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422 is a
+  script-rendered app; the fetch again returned only the title "SpareBank 1 Developer Portal".
+  https://developer.sparebank1.no/personlig-klient answers 302 to login.sparebank1.no (OAuth
+  authorize); the login was not followed. A fetch of https://sparebank1.github.io/sb1fs/ (SpareBank 1
+  "Fintech for Dummies" page) was not permitted in this session, so it was not read. Status unknown,
+  label ?, value "unknown"; no file change (checked_on stays empty, next_check stays 2027-01-10).
+  Not used for any label: third-party client code on GitHub (search summaries mention a
+  reserved/booked distinction and an id that is not stable between sessions), and the SpareBank PSD2
+  (Berlin Group) docs, which describe bookingStatus pending/booked for a different API (the PSD2 API
+  for licensed third parties, not the personal client). To settle this, read the Transactions API
+  page in a logged-in browser, or inspect a synthetic/sandbox response.
