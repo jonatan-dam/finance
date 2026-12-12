@@ -9,13 +9,13 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 
-T013 core Rate helpers: tests written, **awaiting tests gate**. Open: T014 planner(-web) config, T015 store ports.
+T013 core Rate helpers: plan written (`docs/tasks/T013-plan.md`), **awaiting plan gate**. Open: T014 planner(-web) config, T015 store ports.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases; this file follows it.
 
 ## Next 3 tasks
 
-1. T013 tests gate, then its implementation; then a new task: loans amortisation tests
+1. T013 plan gate, then its implementation; then a new task: loans amortisation tests
    and implementation. Planner and planner-web tasks name core's `rateToPercentString` [U]. Planner tests need T013, T014; planner-web also T015 (in-memory fakes first).
 2. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
