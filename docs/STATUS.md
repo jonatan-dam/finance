@@ -17,7 +17,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 1. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
 2. T005: Enable Banking adapter tests and implementation, after its API facts are checked.
-3. T018: SPEC status-line sync chore for loans (after T017). Then planner and planner-web tasks: they name
+3. Planner and planner-web tasks: they name
    core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -28,14 +28,11 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- SPEC.md status line for loans still says draft (T017 amendment), and "not yet implemented".
-- T015: `pnpm task facts node.sqlite.stability` [?].
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
-- T003: `pnpm task facts tax.withholding.amount_above_pay_rule`.
+- T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005: facts `enable_banking.api.*`, `enable_banking.access_limit_unit` [?]; before its tests task.
-- T006: `pnpm task facts` for each `lending.*` fact [?]; lending checks stay `unknown` until then.
+- T005: fact `enable_banking.access_limit_unit` [?]; before its tests task.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch

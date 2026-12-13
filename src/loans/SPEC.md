@@ -1,8 +1,8 @@
 # Loans: specification
 
-Status: Amortisation approved at the T012 spec gate (PR #36); T017 amendment (early row bound,
-thrown errors: A17, A18, X16–X18) draft, awaiting spec gate; not yet implemented. Payment detection
-and Year-end check: not specified.
+Status: Amortisation approved at the T012 spec gate (PR #36) and implemented in T017 (PR #45);
+T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged. Payment
+detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
