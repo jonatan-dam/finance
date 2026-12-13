@@ -43,6 +43,7 @@ A17–A18 amended in T017, draft, awaiting the spec gate.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** implement: done. All 181 loans tests pass; `pnpm check` green. Awaiting review.
+  Re-run session 2026-12-13: no code changes needed; `pnpm check` re-run, exit 0.
 - **Done:** `src/loans/amortisation.ts` (new): `DEFAULT_LOAN_CONVENTIONS`, `monthlyInterest`,
   validation in Rules-table order, fixed-payment rows with both early exits, serial via core
   `allocate`, annuity by integer binary search with `RangeError` past the safe range (X17).
