@@ -80,36 +80,18 @@ from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: 
       there are issues, and its output does not contain `forged`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting at the tests gate.
-- **Earlier (spec phase):** SPEC section `src/config/SPEC.md#server-url-and-keys` written
-  (U1–U9, A1–A2, K1–K4, T020 property invariants); decisions D1–D6 below.
-- **Done (tests phase):** two new test files. No stubs: the public API does not change, and the
-  loader (`parseConfig`, `formatConfigIssues`, internal `safeKey`) already exists, so the cases it
-  already handles pass now. No existing test or fixture was edited (AC9, AC17 and E5 are unchanged).
-  No new fixture: every case is `fixtures/config/valid.json` with one change made in the test.
-  - `src/config/config.server-url-keys.test.ts`: examples for U1–U9, A1–A2 and K1–K4, plus the T020
-    synthetic-example rows. **23 fail**, each with "expected the config to be rejected, but it was
-    accepted". These are the D1 gaps: U2 (`/?`, `/#`, `https://@…`, `/a@b`), all ten U3 cases,
-    U4 (`HTTPS://`, `Https://`, `https:`, `https:/`, `https:///`, one or two backslashes) and U5
-    (`http://LOCALHOST:5006`, `http://Localhost`). **Pass already:** U1, the other U2/U4/U5 cases,
-    U6, U7, U8, U9, A1, A2 and K1–K4 (`safeKey` and the `actual` field rules exist since T002).
-  - `src/config/config.server-url-keys.properties.test.ts`: the five T020 property invariants.
-    **3 fail** because the loader accepts values the SPEC rejects. The counterexamples are
-    `"https:///actual"` (wrong prefix), `"\n"` inserted at position 0, and `"Https://…"`. The
-    unknown-key property and the formatConfigIssues line-count property pass already.
-  - The fast-check seed and run count are fixed through `tests/helpers/money.ts`.
-- **Next step:** owner: `pnpm task approve T020 tests` or `reject`. The implement phase then adds
-  the raw-string checks (D1) to `isAllowedServerUrl` in `src/config/schema.ts` until the 26
-  failing tests pass.
-- **Failing checks:** `pnpm test -- src/config/config.server-url-keys` has 26 failing tests, as
-  intended at this gate: the loader accepts values the SPEC rejects. `pnpm typecheck`, `pnpm lint`
-  and `pnpm fixtures:check` PASS.
-- Note: K2 skips the "the key's text appears nowhere" check for the empty key (an empty string is
-  part of every string) and for the literal placeholder key (as the SPEC says). The property test
-  takes its "fixed messages" from the issues produced for one fixed unprintable key, because the
-  SPEC says messages do not depend on the key.
-- **Files changed (tests phase):** `src/config/config.server-url-keys.test.ts`,
-  `src/config/config.server-url-keys.properties.test.ts`,
+- **Phase and state:** plan phase done; waiting at the plan gate (`pnpm task approve T020 plan`
+  or `reject`). No open questions for the gate.
+- **Done:** `docs/tasks/T020-plan.md` (5 steps), commit "T020: hand-off plan". The only code change
+  planned is in `src/config/schema.ts`: the D1 raw-string checks in `isAllowedServerUrl` (whitespace
+  or control character by code point, no `?`, `#`, `@` or `\`, exact lower-case prefix), kept in one
+  `refine` so U7 still gives one issue, and a wider fixed `server_url` message. `redirect_url`,
+  `issues.ts` and the public API stay unchanged. Earlier phases: SPEC section (spec gate passed);
+  two test files, 26 failing as intended (tests gate passed).
+- **Next step:** after the plan gate, the implementer follows `docs/tasks/T020-plan.md` steps 1–5.
+- **Failing checks:** `pnpm test -- src/config/config.server-url-keys`: 26 failing tests, as
+  intended before the implement phase (the loader accepts values the SPEC rejects).
+- **Files changed (plan phase):** `docs/tasks/T020-plan.md`,
   `docs/tasks/T020-config-server-url-key-tests.md`, `docs/STATUS.md`.
 - `SCOPE:` follow-up tasks: (1) `safeKey` tests in `src/facts`; (2) the same raw-string checks for
   `adapters.enable_banking.redirect_url` (amends the T011 rule).
