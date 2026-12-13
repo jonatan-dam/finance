@@ -314,7 +314,7 @@ const alerts = z.strictObject({
 const actual = z.strictObject({
   server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
     error:
-      "server_url must be an absolute https URL (http only for localhost), with no user info, query or fragment",
+      "server_url must be an absolute https URL (http only for localhost), written with no user info, query, fragment, backslash, whitespace or control character",
   }),
   budget_ref: secretRef,
   api_key_ref: secretRef,
