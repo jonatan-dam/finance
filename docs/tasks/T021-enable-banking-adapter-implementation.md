@@ -102,6 +102,10 @@ pair generated at test time. No test touches the network.
   tests/helpers/enable-banking.ts, fixtures/adapters/enable-banking/shared-setup.json,
   docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
 - No open TEST-DISPUTE or SCOPE lines; three SPEC-QUESTION lines above.
+- **Re-run check (2026-12-13, third tests session):** the runner started the tests phase again
+  after the hand-off. No test or stub was changed. Checked again: every A1–A28 and X1–X30 is named
+  in a test; `pnpm typecheck` PASS; 243 fail (all "not implemented", including the 8 property tests,
+  plus the 2 empty field lists), the other tests in the module pass; `pnpm fixtures:check` PASS.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new
