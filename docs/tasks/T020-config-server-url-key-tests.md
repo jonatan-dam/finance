@@ -21,77 +21,72 @@ Copied from `src/config/SPEC.md#server-url-and-keys` (draft, awaiting spec gate)
 from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: false` with an
 `invalid-schema` issue at `actual.server_url`. No public API change; `safeKey` stays internal.
 
-- [ ] U1 `actual.server_url` accepts each of these, and the returned value equals the input string
+- [x] U1 `actual.server_url` accepts each of these, and the returned value equals the input string
       exactly: `"https://actual.example"`, `"https://actual.example/"`,
       `"https://actual.example:5006"`, `"https://actual.example:5006/budget"`,
       `"https://actual.example/budget/"`, `"https://actual.example/a%20b"`,
       `"https://Actual.Example"`, `"https://localhost:5006"`, `"http://localhost"`,
       `"http://localhost/"`, `"http://localhost:5006"` and `"http://localhost:5006/budget"`.
-- [ ] U2 A query, fragment or user info, even an empty one, is rejected:
+- [x] U2 A query, fragment or user info, even an empty one, is rejected:
       `"https://actual.example/?"`, `"https://actual.example?x=1"`, `"https://actual.example/#"`,
       `"https://actual.example/#top"`, `"https://u@actual.example"`, `"https://u:pw@actual.example"`,
       `"https://:pw@actual.example"`, `"https://@actual.example"`, `"https://actual.example/a@b"` and
       `"http://localhost:5006/?x=1"`.
-- [ ] U3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space,
+- [x] U3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space,
       a space inside the path, a tab inside the path, a trailing `\n`, a trailing `\r\n`, U+0000
       inside the path, U+007F inside the path, U+00A0 (no-break space) at the end, and U+2028 at the
       end, each added to `"https://actual.example/budget"`.
-- [ ] U4 A wrong prefix is rejected: `"HTTPS://actual.example"`, `"Https://actual.example"`,
+- [x] U4 A wrong prefix is rejected: `"HTTPS://actual.example"`, `"Https://actual.example"`,
       `"https:actual.example"`, `"https:/actual.example"`, `"https:///actual.example"`,
       `"https://actual.example\\budget"` (one backslash), `"https:\\\\actual.example"` (two
       backslashes), `"//actual.example"`, `"actual.example"`, `"/relative/path"`, `""`,
       `"ftp://actual.example"` and `"wss://actual.example"`.
-- [ ] U5 Plain `http` to any host but `localhost`, written exactly so, is rejected:
+- [x] U5 Plain `http` to any host but `localhost`, written exactly so, is rejected:
       `"http://actual.example"`, `"http://actual.example:5006"`, `"http://127.0.0.1:5006"`,
       `"http://[::1]:5006"`, `"http://localhost.:5006"`, `"http://localhost.example"`,
       `"http://localhostx:5006"`, `"http://LOCALHOST:5006"` and `"http://Localhost"`.
-- [ ] U6 A missing `actual.server_url`, and the values `42`, `null`, `true`,
+- [x] U6 A missing `actual.server_url`, and the values `42`, `null`, `true`,
       `["https://actual.example"]` and `{}`, are each rejected.
-- [ ] U7 A value that breaks several rules at once, `" HTTP://u@actual.example/?#"`, gives exactly one
+- [x] U7 A value that breaks several rules at once, `" HTTP://u@actual.example/?#"`, gives exactly one
       issue in total for the otherwise valid config, at `actual.server_url`.
-- [ ] U8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
+- [x] U8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
       `server_url`. Checked with distinctive synthetic values:
       `"https://zz-distinct-user-zz@actual.example"`, `"https://actual.example/?zz-distinct-query-zz"`
       and `"http://zz-distinct-host-zz.example"`.
-- [ ] U9 `adapters.enable_banking.redirect_url` keeps its T011 rule: `"https://app.example/cb?x=1"`
+- [x] U9 `adapters.enable_banking.redirect_url` keeps its T011 rule: `"https://app.example/cb?x=1"`
       is still accepted. The T011 E5 tests pass unchanged.
-- [ ] A1 A missing `actual.api_key_ref` returns `invalid-schema` at `actual.api_key_ref`, and a
+- [x] A1 A missing `actual.api_key_ref` returns `invalid-schema` at `actual.api_key_ref`, and a
       missing `actual.budget_ref` at `actual.budget_ref`. `"abc123token"`, `"secret:"`,
       `"secret:Upper"`, `"secret:under_score"`, `""`, `42` and `null` are each rejected at
       `actual.api_key_ref`. `"secret:actual-api-key"` is accepted and returned unchanged.
-- [ ] A2 `actual.api_key_ref` and `actual.budget_ref` both set to `"secret:actual-shared"` load with
+- [x] A2 `actual.api_key_ref` and `actual.budget_ref` both set to `"secret:actual-shared"` load with
       `ok: true`, because there is no rule between them. With `api_key_ref: "zz-distinct-apikey-zz"`,
       no issue `message` or `formatConfigIssues` line contains `zz-distinct-apikey-zz`.
-- [ ] K1 An unknown key inside `actual` whose name is plain is shown as it is: the key
+- [x] K1 An unknown key inside `actual` whose name is plain is shown as it is: the key
       `"zz_extra-key.1"` gives an `invalid-schema` issue at `actual.zz_extra-key.1`. A key of exactly
       64 `a` characters gives an issue at `actual.` followed by those 64 characters.
-- [ ] K2 Each of these unknown keys inside `actual` gives an `invalid-schema` issue at
+- [x] K2 Each of these unknown keys inside `actual` gives an `invalid-schema` issue at
       `actual.<unprintable key>`, and no issue `path` or `message` contains the key's text (except
       the literal key `"<unprintable key>"`, whose text is the placeholder): 65 `a` characters,
       `"bad key"`, `"x\nf.json: forged: line"`, `""`, `"nøkkel"`, `"a:b"`, `"a/b"`, `"a\"b"` and
       `"<unprintable key>"`. Two such keys in one object give at least one issue at that path.
-- [ ] K3 The placeholder is used at every level. The unknown key `"bad key"` at the top level gives an
+- [x] K3 The placeholder is used at every level. The unknown key `"bad key"` at the top level gives an
       issue at `<unprintable key>`, inside `banks[0]` at `banks[0].<unprintable key>`, and inside
       `adapters.enable_banking` at `adapters.enable_banking.<unprintable key>`. A `profiles` entry
       under the key `"Bad Key"` (a copy of a valid profile) gives at least one issue at
       `profiles.<unprintable key>`, and no issue `path` contains `Bad Key`.
-- [ ] K4 A key cannot forge a line. For a config whose only problem is the unknown key
+- [x] K4 A key cannot forge a line. For a config whose only problem is the unknown key
       `"x\nf.json: forged: line"` inside `actual`, `formatConfigIssues` returns as many lines as
       there are issues, and its output does not contain `forged`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; waiting at the plan gate (`pnpm task approve T020 plan`
-  or `reject`). No open questions for the gate.
-- **Done:** `docs/tasks/T020-plan.md` (5 steps), commit "T020: hand-off plan". The only code change
-  planned is in `src/config/schema.ts`: the D1 raw-string checks in `isAllowedServerUrl` (whitespace
-  or control character by code point, no `?`, `#`, `@` or `\`, exact lower-case prefix), kept in one
-  `refine` so U7 still gives one issue, and a wider fixed `server_url` message. `redirect_url`,
-  `issues.ts` and the public API stay unchanged. Earlier phases: SPEC section (spec gate passed);
-  two test files, 26 failing as intended (tests gate passed).
-- **Next step:** after the plan gate, the implementer follows `docs/tasks/T020-plan.md` steps 1–5.
-- **Failing checks:** `pnpm test -- src/config/config.server-url-keys`: 26 failing tests, as
-  intended before the implement phase (the loader accepts values the SPEC rejects).
-- **Files changed (plan phase):** `docs/tasks/T020-plan.md`,
+- **Phase and state:** implement phase done; ready for review (`/review-task`, `/security-pass`).
+- **Done:** plan steps 1–5. Commits "T020: raw-string checks for actual.server_url" and
+  "T020: name the whole server_url rule in its fixed message". All U1–U9, A1–A2, K1–K4 ticked;
+  `pnpm check` passes (all tests, golden, fixtures, secrets, public:check).
+- **Next step:** runner review gate for T020.
+- **Failing checks:** none.
+- **Files changed (implement phase):** `src/config/schema.ts`,
   `docs/tasks/T020-config-server-url-key-tests.md`, `docs/STATUS.md`.
 - `SCOPE:` follow-up tasks: (1) `safeKey` tests in `src/facts`; (2) the same raw-string checks for
   `adapters.enable_banking.redirect_url` (amends the T011 rule).
@@ -137,3 +132,8 @@ from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: 
 - Two unknown keys in one object that both become `<unprintable key>` can collapse into one issue,
   because `dedupeIssues` drops repeated (kind, path, message) triples. The SPEC accepts this
   ("at least one issue") [V: code read].
+- Implement: the raw checks live in a new `isAllowedServerUrlText` called only from
+  `isAllowedServerUrl`; the shared `parseUrl` and `isHttpsOrLocalNoUserInfo` are unchanged, so
+  `redirect_url` keeps its T011 rule (D2) [V: code, tests pass]. Whitespace and control characters
+  are checked per code point (`\s`, U+0000–U+001F, U+007F–U+009F), with no control-character
+  regex [V: code]. No deviation from the plan [V].
