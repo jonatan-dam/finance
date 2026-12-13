@@ -1,6 +1,7 @@
 # Adapter: Enable Banking: specification
 
 Status: approved (T005 spec gate: adapter interface, signing, consent, errors, profiles); not yet implemented.
+T021 amendment (aligned with the checked `enable_banking.api.*` facts; criteria A4–A7, A24 and examples X26–X30): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -130,7 +131,8 @@ export type HttpClient = (
 ) => Promise<{ readonly ok: true; readonly response: HttpResponse } | { readonly ok: false; readonly failure: "network" | "timeout" }>;
 
 /**
- * Holds the app's RSA private key; on the production machine only. `keyId` is the JWT `kid`.
+ * Holds the app's RSA private key; on the production machine only. `keyId` is the JWT `kid`, which
+ * the API defines as the aggregator's application id.
  * `sign` returns the RS256 (RSASSA-PKCS1-v1_5, SHA-256) signature of `signingInput`.
  */
 export type Signer = {
@@ -206,9 +208,12 @@ export type ConsentSession = {
   readonly sessionId: string;
   readonly validUntil: Date;
   readonly accounts: readonly { readonly uid: string; readonly currency: string }[];
+  /** How many accounts in the answer had no `uid` and were left out of `accounts` (T021). */
+  readonly accountsWithoutUid: number;
 };
 
-export type SessionStatus = { readonly active: boolean; readonly validUntil: Date };
+/** `status` is the session status as delivered; `active` is true only when it is "AUTHORIZED" (T021). */
+export type SessionStatus = { readonly status: string; readonly active: boolean; readonly validUntil: Date };
 
 /** Which aggregator account (`uid`, from a ConsentSession) is which configured account. */
 export type AccountLink = { readonly accountId: string; readonly uid: string };
@@ -280,23 +285,35 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
   `{"alg":"RS256","typ":"JWT","kid":signer.keyId}`, and the claims are
   `{"iss":jwtIssuer,"aud":jwtAudience,"iat":t,"exp":t+jwtLifetimeSeconds}`, where `t` is
   `floor(now()/1000)` when the token is made. Header and claims are serialised in exactly that key order.
+  `iat` and `exp` are whole seconds, the JWT NumericDate (RFC 7519); the API does not state the unit [L].
 - Signing input: `base64url(header) + "." + base64url(claims)` as UTF-8 bytes, base64url without padding.
 - One token is made per adapter method call and reused for that call's requests, retries included.
   A token is never stored outside the call, never logged, and never put in an error.
 - The adapter never sees the private key. Tests use a key pair generated at test time.
-- Claim names and values are an API property [U] (fact `enable_banking.api.jwt_claims`); the adapter
-  takes their values from options and does not hard-code them.
+- Claim names and values are an API property [V] (fact `enable_banking.api.jwt_claims`, checked
+  2026-12-12); the adapter takes their values from options and does not hard-code them. The same fact
+  gives the maximum `exp − iat`; keeping `jwtLifetimeSeconds` within it is the composition root's job.
 
 #### Consent
 
-- `startAuthorization` sends `POST {baseUrl}/auth` with the bank, country, `validUntil`, redirect URL
-  and state, and returns the `url` field of the answer. It asks only for account-information access
-  (accounts, balances, transactions), never payment initiation. The field names are [U] (fact
-  `enable_banking.api.auth_flow`).
+- `startAuthorization` sends `POST {baseUrl}/auth` with a JSON body of exactly these keys:
+  `access` (`{"valid_until": <validUntil as ISO 8601 UTC>}`), `aspsp` (`{"name", "country"}`),
+  `state`, `redirect_url` and `psu_type: "personal"`. It returns the `url` field of the answer. It asks
+  only for account-information access, never payment initiation. The field names are [V] (fact
+  `enable_banking.api.auth_flow`, checked 2026-12-12). `psu_type` is always `"personal"` (T021
+  decision): the app serves private individuals.
 - `completeAuthorization` first compares `state` with `expectedState` in constant time. If they
   differ it returns `state-mismatch` and sends no request. Otherwise it sends `POST {baseUrl}/sessions`
-  with the code and returns the session id, the access end date and the accounts (uid, currency).
-- `sessionStatus` sends `GET {baseUrl}/sessions/{id}`; `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`.
+  with `{"code": <code>}` and returns `session_id`, `access.valid_until` and the accounts (`uid`,
+  `currency`). The API marks an account's `uid` as optional [V]: an account without a `uid` (absent,
+  null or "") is left out of `accounts` and counted in `accountsWithoutUid`. A missing `session_id`,
+  `access.valid_until` or `accounts` array gives `invalid-response` "shape".
+- `sessionStatus` sends `GET {baseUrl}/sessions/{id}` and returns `status` as delivered, `active`
+  true only for `"AUTHORIZED"`, and `validUntil` from `access.valid_until` [L: the GET answer's field
+  for the end date is assumed to match POST /sessions]. A status the API does not list is returned
+  as delivered with `active: false`. A missing `status` or `access.valid_until` gives
+  `invalid-response` "shape".
+- `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`.
 - Opening the URL, receiving the redirect, making `state`, linking uids to configured accounts and
   storing the session are the composition root's job (out of scope).
 
@@ -305,11 +322,14 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
 - `fetchAccounts` returns one `AccountFetch` per link, in the order given. For each account it
   requests the transactions and then the balances.
 - Transactions: `GET {baseUrl}/accounts/{uid}/transactions?date_from={from}&date_to={to}`. While the
-  answer has a `continuation_key`, it requests again with `&continuation_key=<key>` added.
+  answer has a `continuation_key`, it requests again with `&continuation_key=<key>` added. A key that is
+  `null`, absent or `""` ends the fetch; the API sends `null` on the last page [V].
   - A key that was already seen in this account's fetch gives `pagination-loop`.
   - More than `maxPages` pages gives `pagination-limit`.
-  - The pending list is not filtered by status: booked and pending items come in one list [U] (fact
-    `enable_banking.api.transactions_endpoint`).
+  - No other query parameter is sent: no `transaction_status` and no `strategy`, so the API defaults
+    apply. Without a status filter, booked and pending items come in one list [L] (fact
+    `enable_banking.api.transactions_endpoint`, [V], checked 2026-12-12).
+  - `date_from` and `date_to` both include their day [V].
 - Balances: `GET {baseUrl}/accounts/{uid}/balances`.
 - `window.from > window.to` gives `invalid-window` for every account, and no request is sent.
 - Path segments (`uid`, session id) are percent-encoded. Query values are dates or keys, also encoded.
@@ -331,8 +351,10 @@ Each response is mapped in this order:
 5. Any other 4xx → `client-error` with the status and the error code (null when the body has none).
 6. 5xx → `server-error`.
 
-The error code is read from the JSON body's `error` field [U] (fact `enable_banking.api.error_responses`).
-The rest of the body is ignored and never copied into a result or a log line.
+The error code is read from the JSON body's `error` field [V] (fact `enable_banking.api.error_responses`,
+checked 2026-12-12). The rest of the body (`message`, `code`, `detail`) is ignored and never copied
+into a result or a log line. The API does not document a `retry-after` header [V]; the adapter still
+reads it when present, so `retryAfterSeconds` is usually null.
 
 Retries:
 - Only GET requests are retried, and only after `network` or `server-error`. Each retry waits
@@ -348,15 +370,16 @@ Retries:
 `parseTransactions` reads the `transactions` array of each page in order; `index` counts items
 across all pages from 0. For each item:
 
-- **Status**: `BOOK` → `booked`; `PDNG` → `pending`. Any other status is left out and listed in
-  `skipped` with its index and status.
+- **Status**: `BOOK` → `booked`; `PDNG` → `pending`. Any other status (the API also lists `CNCL`,
+  `HOLD`, `OTHR`, `RJCT` and `SCHD` [V]) is left out and listed in `skipped` with its index and status.
 - **Currency**: `transaction_amount.currency` other than `NOK` → `unsupported-currency` for the whole
   account.
 - **Amount**: `transaction_amount.amount` is a decimal string, read with core's `parseMoney`. If that
   fails, or the value has more than two decimals → `invalid-amount`. The sign is then:
   - with `credit_debit_indicator` `DBIT` → `−|a|`; `CRDT` → `+|a|`; the profile is not used;
   - without an indicator, `amount_sign: "debit_negative"` → `a` as delivered, and
-    `"debit_positive"` → `−a`.
+    `"debit_positive"` → `−a`. The API marks the indicator as required on transactions [V]; this
+    fallback is kept for answers that leave it out anyway (T021 decision).
 - **Dates**:
   - Booked items: `bookingDate` is the field named by the profile's `booking_date_field`; when that
     is null → `missing-date`.
@@ -372,15 +395,18 @@ page was fetched. The batch window is `raw.window`, and every transaction carrie
 
 `parseBalances` picks the entry of the `balances` array whose `balance_type` equals the profile's
 `balance_type`, the first one when there are several. None → `missing-balance-type`. The amount
-follows the same currency and sign rules as transactions.
+`balance_amount.amount` follows the same currency and decimal rules as transactions. Balances carry no
+`credit_debit_indicator` [V], so the amount keeps the sign as delivered and the profile's
+`amount_sign` is not used (T021 decision). `referenceDate` is `reference_date`, or null when absent.
 
 `ENABLE_BANKING_FIELDS`: `entry_reference`, `transaction_id`, `status`, `booking_date`, `value_date`,
 `transaction_date`, `amount`, `currency`, `credit_debit_indicator`, `creditor_name`,
 `creditor_account`, `debtor_name`, `debtor_account`, `remittance_information`,
 `merchant_category_code`, `balance_after_transaction`, `exchange_rate`, `instructed_amount`,
 `instructed_currency`. `instructed_amount` is the decimal string as delivered (foreign currency, not
-øre). The list follows the API's transaction schema [V] (fact `enable_banking.transaction_fields`);
-`transaction_date` and the nested source paths are [U] (fact `enable_banking.api.transactions_endpoint`).
+øre). The list follows the API's transaction schema [V] (fact `enable_banking.transaction_fields`).
+`transaction_date` exists as an optional field [V] (fact `enable_banking.api.transactions_endpoint`);
+the nested source paths (for example the creditor's name and account) are [U].
 
 <a id="profiles"></a>
 
@@ -422,10 +448,10 @@ pair generated at test time. No test touches the network.
 - [ ] A1 Every request has `Authorization: Bearer <jwt>`. The JWT verifies with the test public key under RS256, and its header is exactly `{"alg":"RS256","typ":"JWT","kid":<signer.keyId>}`. Its claims are exactly `iss`, `aud`, `iat`, `exp`, from options and the fake clock, with `exp − iat = jwtLifetimeSeconds`.
 - [ ] A2 Within one method call, every request (retries included) carries the same token. Two calls with the clock advanced make tokens with different `iat`.
 - [ ] A3 Every request URL starts with `options.baseUrl`. Across all operations the only method and path pairs sent are `POST /auth`, `POST /sessions`, `GET /sessions/{id}`, `DELETE /sessions/{id}`, `GET /accounts/{uid}/transactions` and `GET /accounts/{uid}/balances`.
-- [ ] A4 `startAuthorization` sends one `POST /auth` containing the bank, country, `validUntil`, redirect URL and state, and returns the answer's `url`. The body requests no payment scope.
-- [ ] A5 `completeAuthorization` with `state ≠ expectedState` returns `state-mismatch` and sends no request. With equal states it sends one `POST /sessions` and returns `sessionId`, `validUntil` and the accounts' uid and currency.
-- [ ] A6 `sessionStatus` and `revokeSession` send one `GET` and one `DELETE` to `/sessions/{id}` respectively, with the id percent-encoded.
-- [ ] A7 `fetchAccounts` follows `continuation_key` until a page has none. The second and later requests carry the previous key, and `pages` holds the bodies in request order.
+- [ ] A4 `startAuthorization` sends one `POST /auth` whose JSON body has exactly the keys `access` (only `valid_until`, the ISO 8601 UTC form of `validUntil`), `aspsp` (`name`, `country`), `state`, `redirect_url` and `psu_type` equal to `"personal"`, and returns the answer's `url`. The body requests no payment scope. (Amended T021.)
+- [ ] A5 `completeAuthorization` with `state ≠ expectedState` returns `state-mismatch` and sends no request. With equal states it sends one `POST /sessions` with body `{"code": <code>}` and returns `sessionId`, `validUntil` (from `access.valid_until`) and the accounts' uid and currency. Accounts whose `uid` is absent, null or "" are left out and counted in `accountsWithoutUid`. A missing `session_id`, `access.valid_until` or `accounts` gives `invalid-response` "shape". (Amended T021.)
+- [ ] A6 `sessionStatus` and `revokeSession` send one `GET` and one `DELETE` to `/sessions/{id}` respectively, with the id percent-encoded. `sessionStatus` returns `status` as delivered, `active: true` only for `"AUTHORIZED"` (every other value, listed or not, gives `false`), and `validUntil` from `access.valid_until`. A missing `status` or `access.valid_until` gives `invalid-response` "shape". (Amended T021.)
+- [ ] A7 `fetchAccounts` follows `continuation_key` until a page's key is `null`, absent or `""`. The second and later requests carry the previous key, and `pages` holds the bodies in request order. Transaction requests carry only `date_from`, `date_to` and, from the second page, `continuation_key` as query parameters. (Amended T021.)
 - [ ] A8 A repeated `continuation_key` gives `pagination-loop`. A page count above `maxPages` gives `pagination-limit`, with no request beyond page `maxPages`.
 - [ ] A9 `window.from > window.to` gives `invalid-window` for every account, and no request is sent.
 - [ ] A10 A GET answered with a 5xx or a transport failure is retried up to `maxRetries` times, with `sleep(retryBackoffMs)` before each retry. Success on a retry returns the data. Exhaustion returns `server-error` or `network` with `attempts = maxRetries + 1`.
@@ -442,7 +468,7 @@ pair generated at test time. No test touches the network.
 - [ ] A21 A booked item's `bookingDate` comes from the profile's `booking_date_field`, and when that is null the result is `missing-date`. Pending items have `bookingDate: null`. `transactionDate` follows the fallback order `transaction_date`, `bookingDate`, `value_date`, `booking_date`, and all null gives `missing-date`.
 - [ ] A22 Every transaction's `fields` has exactly the keys of `ENABLE_BANKING_FIELDS`. Amount fields are signed integer øre strings, dates are `YYYY-MM-DD`, and empty values are null. `description` is the remittance strings joined by one space and trimmed, or "".
 - [ ] A23 The batch has `pendingComplete: true`, `window` equal to `raw.window`, and `rawRef` on every transaction. The output is deterministic: the same input gives a deep-equal output.
-- [ ] A24 `parseBalances` returns the first balance whose `balance_type` equals the profile's, with a signed øre amount and its reference date. None returns `missing-balance-type`.
+- [ ] A24 `parseBalances` returns the first balance whose `balance_type` equals the profile's, with its reference date (null when absent) and its amount in øre with the sign as delivered, whatever the profile's `amount_sign` says. None returns `missing-balance-type`. (Amended T021.)
 - [ ] A25 `checkBank` returns `wrong-adapter`, `profile-required`, `profile-not-found`, `missing-profile-setting`, `unknown-field` and `unstable-field` for their cases, in the order given in §Profiles. A valid bank returns its profile unchanged.
 - [ ] A26 `consentValidUntil(now, d, max)` returns `now + d × 24 h` when `d ≤ max`, and `consent-too-long` when `d > max`.
 - [ ] A27 The module imports only `src/core/index.ts` and `src/config/index.ts` (boundary test). It has no disk access and does not use the global `fetch`.
@@ -471,7 +497,9 @@ Every example and fixture carries `"_synthetic": true`. Shared setup: `baseUrl` 
 Link `{accountId: "acc-001", uid: "uid-synth-1"}`. Window `2026-03-01..2026-03-31`. Profile `p1`:
 `amount_sign "debit_negative"`, `booking_date_field "booking_date"`, `balance_type "ITAV"`,
 `dedup_fields ["entry_reference","booking_date","amount"]`, `pending_has_stable_id false`, `consent_days 90`.
-Balance type codes and response shapes follow the API as known so far [U].
+Balance type codes and response shapes follow the checked API facts [V] (`enable_banking.api.*`,
+checked 2026-12-12). Error codes stay synthetic (`SYN_*`); real codes reach the adapter only through
+options built from fact `enable_banking.api.error_responses`.
 
 | # | Input | Expected |
 |---|---|---|
@@ -500,6 +528,11 @@ Balance type codes and response shapes follow the API as known so far [U].
 | X23 consent days | now `2026-03-01T10:00:00Z`, 90, max 180 / 200, max 180 | `2026-05-30T10:00:00Z` / `consent-too-long` (200, 180) |
 | X24 profiles | `profile: null` / `stable_id_field "transaction_id"` / `dedup_fields ["foo"]` / no `balance_type` | `profile-required` / `unstable-field` / `unknown-field` / `missing-profile-setting` |
 | X25 secrets | JWT, session id `"SESSION-SYNTH-SECRET"`, code `"CODE-SYNTH-SECRET"`, uid `"uid-synth-1"`, body containing `"BODY-SYNTH-SECRET"` across all error cases | none of these strings appears in any log entry or error |
+| X26 auth body (T021) | `startAuthorization` with aspsp `{name:"Example Bank",country:"NO"}`, validUntil `2026-05-30T10:00:00Z`, redirect `"https://app.example/consent/callback"`, state `"s-1"` | one POST `/auth`; body deep-equals `{"access":{"valid_until":"2026-05-30T10:00:00.000Z"},"aspsp":{"name":"Example Bank","country":"NO"},"state":"s-1","redirect_url":"https://app.example/consent/callback","psu_type":"personal"}` |
+| X27 no uid (T021) | POST `/sessions` answers `{"session_id":"SESSION-SYNTH-SECRET","access":{"valid_until":"2026-05-30T10:00:00Z"},"accounts":[{"uid":"uid-synth-1","currency":"NOK"},{"currency":"NOK"},{"uid":"","currency":"NOK"}]}` | `accounts` `[{uid:"uid-synth-1",currency:"NOK"}]`, `accountsWithoutUid` 2, validUntil 2026-05-30T10:00:00Z |
+| X28 session status (T021) | GET `/sessions/{id}` answers `status` `"AUTHORIZED"` / `"EXPIRED"` / `"SYN_NEW_STATUS"`, each with `access.valid_until` `2026-05-30T10:00:00Z` | active true / false / false; `status` as delivered |
+| X29 null key (T021) | page 1 `{"transactions":[…1 item],"continuation_key":null}` | 1 GET; `pages` has 1 body |
+| X30 balance sign (T021) | profile `amount_sign "debit_positive"`; ITAV `balance_amount` `{"currency":"NOK","amount":"-250.00"}` | amount −25000 (sign as delivered) |
 
 ## Config options
 
@@ -534,22 +567,35 @@ Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`,
 - A smoke test against the aggregator's Mock ASPSP (a later, opt-in task; never in CI).
 - Account details beyond uid and currency (names, identifiers) and card or loan endpoints.
 - Payment initiation of any kind.
+- `GET /aspsps` and reading a bank's `maximum_consent_validity` (T021 decision). The per-bank maximum
+  is read by hand and set as the profile's `consent_days`; `consentValidUntil` checks only the PSD2
+  maximum (fact `enable_banking.consent_length_per_bank` [V]).
+- The `strategy` and `transaction_status` query parameters (for example a longer first fetch).
+- A `psu_type` other than `"personal"`.
 
 ## Open questions
 
-- API details are [U], from the API reference as remembered, until checked: base URL, JWT claims and
-  maximum lifetime, auth-flow fields, transactions pagination and date semantics, amount format,
-  balance types, error codes. Facts `enable_banking.api.base_url`, `enable_banking.api.jwt_claims`,
-  `enable_banking.api.auth_flow`, `enable_banking.api.transactions_endpoint`,
-  `enable_banking.api.amount_format`, `enable_banking.api.balances`, `enable_banking.api.error_responses`
-  are [?]. Run `pnpm task facts` for them before the tests phase. The fixtures must follow the checked shapes.
+- The API facts `enable_banking.api.base_url`, `jwt_claims`, `auth_flow`, `transactions_endpoint`,
+  `amount_format`, `balances` and `error_responses` are [V] (checked 2026-12-12). The fixtures follow
+  those shapes. Details these facts leave open are listed below.
+- Whether an `amount` can carry a minus sign [?] (fact `enable_banking.api.amount_format` says it is
+  not stated). Transactions with an indicator are safe either way (`|a|`). A balance keeps the sign as
+  delivered, so an overdrawn or used-credit balance is negative only if the API signs it.
+- Which HTTP status the session errors (`EXPIRED_SESSION`, `CLOSED_SESSION`, `REVOKED_SESSION`) come
+  with [?]. Any 4xx with a code in `consentExpiredCodes` is handled, so the adapter does not depend on it.
+- Whether `GET /sessions/{id}` carries the end date at `access.valid_until`, as `POST /sessions` does [L].
+- The API recommends waiting about 6 hours after a bank's rate limit before fetching in the background
+  again [V] (fact `enable_banking.api.error_responses`). That belongs to the ingest schedule, not here.
 - What counts against the daily background limit: a request, a page, an endpoint or an account [?]
   (fact `enable_banking.access_limit_unit`). One account fetch here is at least two requests.
 - Whether `date_from`/`date_to` filter by booking or value date, and whether pending items ignore the
   range [?] (facts `enable_banking.api.transactions_endpoint`, `enable_banking.pending_date_range`).
   This decides whether `FetchBatch.window` really covers every booked item of each day.
-- Whether every bank fills `credit_debit_indicator` [?]. If not, `amount_sign` decides the sign (fact `enable_banking.api.amount_format`).
-- Consent length per bank [?] (fact `enable_banking.consent_length_per_bank`); per-bank values go in profiles.
+- Whether every bank fills `credit_debit_indicator` in practice [L: the API marks it required]. If
+  not, `amount_sign` decides the sign (fact `enable_banking.api.amount_format`).
+- Consent length per bank: set per bank and read from `GET /aspsps`; most allow 180 days, some fewer
+  [V] (fact `enable_banking.consent_length_per_bank`, checked 2026-12-13). Per-bank values go in
+  profiles. Sessions may end before `valid_until` [V]; `sessionStatus` shows that.
 - Mock ASPSP exists [V] but needs an account, and is not used in tests or CI (decided at the T005 interview).
 - Which transaction fields are stable enough for dedup per bank [?]. Fields vary by bank [V]; per-bank
   choices are profile settings in the instance config.

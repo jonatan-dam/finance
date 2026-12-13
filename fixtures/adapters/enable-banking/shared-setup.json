@@ -1,0 +1,38 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic examples in src/adapters/enable-banking/SPEC.md (Synthetic examples, T005 and T021). Invented URL, claims, error codes, ids and profile; no real key, token, account or bank data.",
+  "source": "src/adapters/enable-banking/SPEC.md, Synthetic examples, shared setup",
+  "options": {
+    "baseUrl": "https://aggregator.example",
+    "jwtIssuer": "synthetic-issuer",
+    "jwtAudience": "synthetic-audience",
+    "jwtLifetimeSeconds": 3600,
+    "rateLimitedCodes": ["SYN_LIMIT"],
+    "consentExpiredCodes": ["SYN_EXPIRED"],
+    "maxRetries": 2,
+    "retryBackoffMs": 1000,
+    "maxPages": 3,
+    "requestTimeoutMs": 10000
+  },
+  "keyId": "synthetic-key-1",
+  "link": { "accountId": "acc-001", "uid": "uid-synth-1" },
+  "window": { "from": "2026-03-01", "to": "2026-03-31" },
+  "profileId": "p1",
+  "profile": {
+    "consent_days": 90,
+    "dedup_fields": ["entry_reference", "booking_date", "amount"],
+    "pending_has_stable_id": false,
+    "amount_sign": "debit_negative",
+    "booking_date_field": "booking_date",
+    "balance_type": "ITAV"
+  },
+  "bank": {
+    "id": "bank-syn-1",
+    "adapter": "enable-banking",
+    "institution": "Example Bank",
+    "profile": "p1",
+    "credentials_ref": "secret:synthetic-app",
+    "aspsp": { "name": "Example Bank", "country": "NO" }
+  },
+  "clock": "2026-03-01T00:00:00Z"
+}
