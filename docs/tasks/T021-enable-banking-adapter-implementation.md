@@ -56,18 +56,52 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; awaiting the spec gate (`pnpm task approve T021 spec`).
-- **Done:** checked the SPEC against the [V] `enable_banking.api.*` facts and T011's config types;
-  owner interview (1 round, 6 questions, all defaults chosen). SPEC amended: `ConsentSession.accountsWithoutUid`,
-  `SessionStatus.status`, consent request and response fields, `continuation_key` null ends paging,
-  balance sign as delivered, criteria A4–A7 and A24, examples X26–X30, out of scope, open questions.
-  Acceptance criteria copied here. Commit "T021: hand-off spec".
-- **Next step:** after the spec gate, the tests phase writes tests for A1–A28 and X1–X30 with a fake
-  HTTP client, fake clock and sleep, and a key pair generated at test time.
-- **Failing checks:** none (`pnpm public:check` PASS).
-- **Files changed:** src/adapters/enable-banking/SPEC.md,
+- **Phase and state:** tests phase done; awaiting the tests gate (`pnpm task approve T021 tests`).
+  Spec phase done earlier (SPEC amendment for A4–A7, A24, X26–X30; commit "T021: hand-off spec").
+- **Done (tests phase, 2026-12-13):** interface stubs in `src/adapters/enable-banking/index.ts`
+  (every function throws "not implemented"; `ENABLE_BANKING_FIELDS` and `UNSTABLE_FIELDS` empty) and
+  `types.ts` (the SPEC's types). No implementation was on the branch (step 1a does not apply).
+  Shared test helpers in `tests/helpers/enable-banking.ts`: fake `HttpClient` that records requests,
+  fake clock and sleep, log collector, RSA key pair made at test time, synthetic item and page builders.
+  Fixture `fixtures/adapters/enable-banking/shared-setup.json` (the SPEC's shared setup, `"_synthetic": true`).
+  An earlier tests session wrote the helpers, stubs and the first four test files but ended without a
+  hand-off; this session checked their coverage and failure reasons, added the other five files,
+  and ran the checks.
+- **Test files** (pnpm typecheck PASS; 254 tests, 243 fail, 11 pass):
+  - `eb.signing.test.ts`: A1, A2, X1. Fails: "not implemented".
+  - `eb.consent.test.ts`: A4, A5, A6, X19, X20, X26, X27, X28. Fails: "not implemented".
+  - `eb.fetch.test.ts`: A3, A7, A8, A9, A13, A15, X10, X11, X12, X17, X29. Fails: "not implemented".
+  - `eb.errors.test.ts`: A10, A11, A12, A14, A16, X13, X14, X15, X16, X18. Fails: "not implemented".
+  - `eb.secrets.test.ts`: A17, X25 (31 scenarios across every I/O error kind; no secret, JWT or
+    signature in any log entry or error). Fails: "not implemented".
+  - `eb.parse.test.ts`: A18–A24, X2–X9, X21, X22, X30. Fails: "not implemented".
+  - `eb.parse.properties.test.ts`: the parsing invariants (booked ⇔ bookingDate ≠ null, integer
+    amount, exact `fields` keys, sign rule, pure and clock-independent, balance sign as delivered),
+    fast-check with the fixed seed from the helpers. Fails: "not implemented".
+  - `eb.setup.test.ts`: A25 (checkBank order of § Profiles), A26 (consentValidUntil), X23, X24, and
+    the two field lists. Fails: "not implemented", and the two lists fail on a wrong value (empty).
+  - `eb.boundaries.test.ts`: A27 (static: imports only core and config, no fs, no global fetch; run
+    time: no node:fs call and no global fetch while every operation runs) and A28 (every module
+    fixture has `"_synthetic": true`). The run-time tests fail: "not implemented". The 11 static
+    and fixture checks pass already: they guard the stubs as well as the later implementation.
+- SPEC-QUESTION: § Parsing says "the `remittance_information` strings joined with one space,
+  trimmed", but X2 (`["COFFEE"," SHOP 1 "]` → "COFFEE SHOP 1") needs each string trimmed before the
+  join. Is each string trimmed first, or is inner whitespace collapsed? The tests assert X2 as given,
+  plus only cases where both readings agree.
+- SPEC-QUESTION: which `index` does `invalid-amount` carry for a bad balance amount? The tests check
+  only the kind for balances.
+- SPEC-QUESTION: which values do `fields.status` (the code as delivered or the mapped status) and
+  `fields.remittance_information` (an array in the source) hold? The tests do not assert them.
+- **Next step:** tests gate. Then the plan phase (the plan decides whether the shared types move to
+  `src/core`).
+- **Failing checks:** the new tests fail as intended. `pnpm public:check` FAILs only on
+  `.vitest/json/output.json`, a JSON test report this session created by mistake. The guard does
+  not let this role delete it. It is untracked and not committed; the owner can delete `.vitest/`.
+  `pnpm fixtures:check`, `pnpm secrets:scan`, lint and format PASS for the changed files.
+- **Files changed:** src/adapters/enable-banking/{index.ts, types.ts, eb.*.test.ts},
+  tests/helpers/enable-banking.ts, fixtures/adapters/enable-banking/shared-setup.json,
   docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
-- No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
+- No open TEST-DISPUTE or SCOPE lines; three SPEC-QUESTION lines above.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new
