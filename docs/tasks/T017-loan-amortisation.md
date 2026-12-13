@@ -42,8 +42,7 @@ A17–A18 amended in T017, draft, awaiting the spec gate.
 - [x] A18 Thrown errors: an `annualRate` not built by core makes both functions throw `TypeError`, not return `invalid-terms` (X18); an annuity whose payment would exceed `Number.MAX_SAFE_INTEGER` throws `RangeError` (X17); the error union has exactly the two kinds `invalid-terms` and `payment-too-low`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done. All 181 loans tests pass; `pnpm check` green. Awaiting review.
-  Re-run session 2026-12-13: no code changes needed; `pnpm check` re-run, exit 0.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loans/amortisation.ts` (new): `DEFAULT_LOAN_CONVENTIONS`, `monthlyInterest`,
   validation in Rules-table order, fixed-payment rows with both early exits, serial via core
   `allocate`, annuity by integer binary search with `RangeError` past the safe range (X17).
