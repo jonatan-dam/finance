@@ -41,16 +41,15 @@ No behaviour, interface, test or acceptance-criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; ready for the plan gate.
-- **Done:** wrote `docs/tasks/T018-plan.md` (6 steps), committed as "T018: hand-off plan".
-- **Next step:** the plan gate; after approval the mechanic follows the plan from step 1.
-- **Failing checks:** none run (the planner changed no code).
-- **Files changed:** `docs/tasks/T018-plan.md`, `docs/tasks/T018-sync-loans-spec-status.md`.
+- **Phase and state:** implement done.
+- **Done:** "T018: sync loans SPEC status line and STATUS fact items"; `pnpm check` passed.
+- **Next step:** none for the mechanic; the runner's next gate.
+- **Failing checks:** none.
+- **Files changed:** `src/loans/SPEC.md`, `docs/STATUS.md`, `docs/tasks/T018-sync-loans-spec-status.md`.
 - Open questions for the owner:
-  - "Next 3 tasks" item 2 says T005 waits until "its API facts are checked", but all
-    `enable_banking.api.*` facts are now [V]. The plan leaves item 2 alone because the task scopes only
-    item 3. Should item 2 change too?
-  - `docs/tasks/T017-loan-amortisation.md` line 23 (see Decisions) is still unresolved.
+  - "Next 3 tasks" item 2 in STATUS still says T005 waits for its API facts, although all
+    `enable_banking.api.*` facts are [V]. Left unchanged (outside this task's scope).
+  - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft.
 
 ## Decisions and assumptions (with labels)
 
@@ -73,3 +72,5 @@ No behaviour, interface, test or acceptance-criterion changes.
 - Planner (2026-12-13): both merges are in `git log` (`08be145` #36, `4abc6a8` #45) [V]. Fact
   labels were re-read and match the list above [V]. The T006 item holds no open point apart from
   its `lending.*` facts, so the plan removes it [L]. The T003 item gets its current label [L] added.
+- Mechanic (2026-12-13): both merges re-confirmed in `git log`; fact labels re-read, same as the
+  planner list [V]. The plan was followed without deviation [V].

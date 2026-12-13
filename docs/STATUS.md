@@ -7,7 +7,7 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T018 loans SPEC status-line and STATUS fact-item sync (chore): plan ready for the plan gate.
+T018 loans SPEC status-line and STATUS fact-item sync (chore): implemented, `pnpm check` passes.
 T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T017, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
