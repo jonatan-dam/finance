@@ -80,7 +80,7 @@ from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: 
       there are issues, and its output does not contain `forged`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for review (`/review-task`, `/security-pass`).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1–5. Commits "T020: raw-string checks for actual.server_url" and
   "T020: name the whole server_url rule in its fixed message". All U1–U9, A1–A2, K1–K4 ticked;
   `pnpm check` passes (all tests, golden, fixtures, secrets, public:check).
@@ -90,6 +90,8 @@ from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: 
   `docs/tasks/T020-config-server-url-key-tests.md`, `docs/STATUS.md`.
 - `SCOPE:` follow-up tasks: (1) `safeKey` tests in `src/facts`; (2) the same raw-string checks for
   `adapters.enable_banking.redirect_url` (amends the T011 rule).
+- `SCOPE:` `src/config/SPEC.md` is needed because its T020 status line (lines 6-7) still says
+  draft; not changed in the status phase.
 
 ## Decisions and assumptions (with labels)
 - Spec-first: SPEC rule "absolute https, http only for localhost" does not mention the stricter

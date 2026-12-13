@@ -6,9 +6,9 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T020 config server URL and key-name rules: **implemented, `pnpm check` passes; awaiting review**.
+T020 config server URL and key-name rules (tests and implementation): **merged**.
 T019 ingest dedup, T018 loans SPEC sync, T017 loans amortisation, T016 status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T019, runner/CI and facts PRs. ADR 0009 proposed.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T020, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
@@ -27,7 +27,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T020: review gate.
+- T020: SPEC.md status line for config still says draft (lines 6-7).
 - T019: ADR 0009 still `proposed`; SPEC.md status line for ingest still says draft (status-sync chore).
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
