@@ -55,7 +55,16 @@ that a reader (human or agent) can trust them, then remove the matching items fr
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; waiting on the plan gate.
+- **Done:** wrote `docs/tasks/T022-plan.md` (6 steps); merges #45, #51, #53, #57 seen in `git log`
+  on 2026-12-13 [V]. Commit: "T022: hand-off plan".
+- **Next step:** owner reviews the plan at the plan gate; then the mechanic runs steps 1–6.
+- **Failing checks:** none (no code changed; `pnpm check` not run in the plan phase).
+- **Files changed:** `docs/tasks/T022-plan.md`, `docs/tasks/T022-sync-status-after-t021.md`,
+  `docs/STATUS.md`.
+- Open questions for the plan gate: (1) ADR 0009 acceptance is read from the task request [U] and
+  applied as the task asks; (2) other historical "draft" mentions (T017 line 100, T020 line 94,
+  T021 line 66) stay unchanged, as the criteria name only one line per file [L].
 
 ## Decisions and assumptions (with labels)
 

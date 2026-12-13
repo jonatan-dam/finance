@@ -6,9 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T021 Enable Banking adapter: **merged**. T020 config server URL and key-name rules: merged.
-T019 ingest dedup, T018 loans SPEC sync, T017 loans amortisation, T016 status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T021, runner/CI and facts PRs. ADR 0009 proposed.
+T022 status-sync chore (SPEC, ADR 0009 and task status lines): **plan ready for the plan gate**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T021, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
