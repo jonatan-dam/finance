@@ -547,3 +547,54 @@ only, so longer provisions appear as consecutive quoted fragments.
   period. A search restricted to skatteetaten.no, lovdata.no and regjeringen.no found nothing new
   on a cash-only pay period where the table amount is above the pay.
   Label stays L: the cap at the cash paid is still an inference, not a stated rule.
+
+## 2026-12-13 — reverify enable_banking.pending_date_range sb1.personal_client.pending_transactions enable_banking.access_limit_unit enable_banking.consent_length_per_bank tax.withholding.amount_above_pay_rule
+Checked 2026-12-13 by a reverify-facts session with web access. The fetch tool returns short quotes
+only, so longer sentences appear as quoted fragments.
+- enable_banking.consent_length_per_bank: "unknown"/? -> set per ASPSP via maximum_consent_validity
+  (seconds), valid_until capped at now + that value, 180 days for most ASPSPs/V, status current.
+  checked_on 2026-12-13, next_check 2027-06-13 (no trigger).
+  Source: https://enablebanking.com/docs/faq/ (Enable Banking, undated). Quotes: "The maximum value
+  you can set for `valid_until` is dictated by the ASPSP"; "For the majority of ASPSPs, this value
+  corresponds to 180 days."; "The PSU consent only needs to be renewed once the `valid_until`
+  date-time is reached."; "In certain cases, sessions (consents) may expire prematurely before the
+  `valid_until` timestamp is reached."
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated). Quotes: ASPSPData
+  maximum_consent_validity (integer): "Maximum consent validity which bank supports in seconds";
+  Access.valid_until: "provided in seconds for each ASPSP in response to the GET /aspsps request" and
+  "cannot exceed the date and time, calculated as "now" + `maximum_consent_validity`". The example
+  value 15552000 is 180 days. The value for any given bank is not in the docs; it is read from
+  GET /aspsps at link time. Search summaries of Enable Banking's core changelog mention banks with
+  shorter limits; that changelog was not read and is not used.
+- enable_banking.access_limit_unit: "unknown"/? -> "unknown"/?, status unknown. checked_on
+  2026-12-13, next_check 2027-03-13 (no trigger). Sources reached, still silent.
+  FAQ (undated): "many ASPSPs have the limit of 4 times a day for data fetches when PSU" [is not
+  online]; "Whether a data fetch is made in background or online is determined based on absence or
+  presence of so-called PSU headers." API reference (undated), full page in two parts:
+  ASPSP_RATE_LIMIT_EXCEEDED "ASPSP Rate limit exceeded"; TransactionsFetchStrategy longest "This
+  strategy may use extra ASPSP calls." This hints that ASPSP calls are what counts, but no sentence
+  defines a data fetch as a request, a page, an endpoint per account or an account, so the label
+  stays ?.
+- enable_banking.pending_date_range: "unknown"/? -> "unknown"/?, status unknown. No file change
+  (checked_on already 2026-12-13, next_check 2027-03-10). Same two pages, read in full today.
+  date_from: "Date to fetch transactions from (including the date, UTC timezone is assumed)";
+  default strategy: "Fetches transactions as requested by the user by passing the `date_from` and
+  `date_to` parameters to an ASPSP."; PDNG: "Instant Balance Transaction (ISO20022 Expected)". No
+  sentence says which date field the range filters on or whether PDNG items outside the range are
+  returned.
+- sb1.personal_client.pending_transactions: unreachable (https://developer.sparebank1.no/ returns
+  only the title "SpareBank 1 Developer Portal", script-rendered). No file change: value "unknown",
+  status unknown, label ?, checked_on stays empty, next_check stays 2027-01-10. The official
+  SpareBank1 GitHub tutorials (sb1-personal-client-python-tutorial, sb1-open-api-tutorial) were read
+  and say nothing about pending or reserved items. Third-party client code found by search is not a
+  primary source and is not used.
+- tax.withholding.amount_above_pay_rule: unchanged/L -> unchanged/L, status current. No file change
+  (checked_on already 2026-12-13, next_check 2027-06-30).
+  Source: https://lovdata.no/lov/2005-06-17-67/§5-10 (Finansdepartementet via Lovdata; law "Sist
+  endret" LOV-2026-06-19-45 fra 01.07.2026; § 5-10 last amended by lov 22 June 2018 nr. 65). Quote
+  § 5-10 (3): "Når skattyteren mottar naturalytelser, skal arbeidsgiveren gjennomføre forskuddstrekk
+  eller skattetrekk" "så langt de kontante ytelser rekker." No sentence caps table withholding at the
+  cash pay of a period. Skattebetalingsforskriften "Sist endret" is still FOR-2026-06-26-1385; § 5-10-10
+  was not re-read in this pass (it lies beyond the part fetched). Skattebetalingshåndboken
+  (https://oppslag.rettskilder.skatteetaten.no/..., Skatteetaten) could not be fetched (the tool was
+  not permitted for that host); read it in a later session for a stated rule that could allow V.

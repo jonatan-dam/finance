@@ -345,22 +345,22 @@
     },
     {
       "id": "enable_banking.consent_length_per_bank",
-      "value": "unknown",
+      "value": "Set per ASPSP: GET /aspsps returns maximum_consent_validity, an integer in seconds; access.valid_until in POST /auth cannot exceed now + maximum_consent_validity. For the majority of ASPSPs this is 180 days; individual banks may allow less. Sessions may expire before valid_until. The value for a given bank is not stated in the docs and must be read from GET /aspsps.",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Enable Banking FAQ",
-        "url": "https://enablebanking.com/docs/faq",
+        "title": "Enable Banking: Frequently Asked Questions; API reference (ASPSPData.maximum_consent_validity, Access.valid_until)",
+        "url": "https://enablebanking.com/docs/faq/",
         "publisher": "Enable Banking",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-13",
+      "next_check": "2027-06-13",
       "trigger": null,
-      "notes": "Inspect after linking."
+      "notes": "Inspect after linking. Per-bank values go in profiles, read from GET /aspsps."
     },
     {
       "id": "enable_banking.mock_aspsp",
@@ -1292,8 +1292,8 @@
       "status": "unknown",
       "label": "?",
       "source": null,
-      "checked_on": "2026-12-12",
-      "next_check": "2027-03-12",
+      "checked_on": "2026-12-13",
+      "next_check": "2027-03-13",
       "trigger": null,
       "notes": "What counts against the background fetches per day: each request, each page, each endpoint per account, or each account (T005, ingest schedule)."
     },
