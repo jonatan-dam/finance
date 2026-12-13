@@ -13,7 +13,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T019 follow-ups: status-sync chore (ADR 0009 to `accepted`, T019 task status lines); SPEC decisions on
+1. T022 status-sync chore (SPEC lines for ingest, config, enable-banking; ADR 0009 `accepted`; task
+   lines of T017, T019–T021). T019 follow-ups: SPEC decisions on
    a reused pending key and the amountDiff range, then tests. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. T021 follow-ups: move the shared adapter types to core (SPEC change); SPEC wording pass for its
    SPEC-QUESTIONs (blank strings, field contents, balance error index, shape checks, other HTTP statuses [U]).
