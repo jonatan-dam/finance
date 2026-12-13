@@ -20,7 +20,7 @@ with reasons; never change it silently.
 ## Acceptance criteria (copied from the approved SPEC section)
 
 From `src/ingest/SPEC.md` §Acceptance criteria. D1–D19 were approved under T004 (unchanged here);
-D20–D23 are the T019 amendment (draft, awaiting spec gate).
+D20–D23 are the T019 amendment (approved at the T019 spec gate).
 
 - [x] D1 `ingestRules` takes `matchWindowDays` and `amountToleranceOre` from `profile.pending_match` when set, else from `ingest`; `staleAfterDays` always from `ingest`; `stableIdField` from `profile.stable_id_field`.
 - [x] D2 Importing the same batch twice (plan, apply, plan again) gives an empty second plan: no inserts, updates or events. This also holds when the second batch has different `rawRef` values but the same data.

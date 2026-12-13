@@ -1,7 +1,7 @@
 # Ingest: specification
 
 Status: Dedup and Pending to booked approved (T004 spec gate); T019 amendment (D20–D23, E16–E20,
-marked "T019") draft, awaiting spec gate; not yet implemented. Schedule is still TBD.
+marked "T019") approved and implemented in T019 (PR #51). Schedule is still TBD.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
