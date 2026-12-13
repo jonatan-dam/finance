@@ -82,6 +82,13 @@ export function planImport(
     work.set(r.id, r);
     if (storedIds.has(r.id)) changed.add(r.id);
   };
+  // A new record never replaces a stored one (review round 1): a colliding id stays out of the
+  // working state and is kept as an insert, so applyPlan rejects the plan with plan-mismatch.
+  const collisions: IngestRecord[] = [];
+  const insert = (r: IngestRecord): void => {
+    if (work.has(r.id)) collisions.push(r);
+    else work.set(r.id, r);
+  };
   const records = (): IngestRecord[] => [...work.values()];
   const isOpen = (r: IngestRecord): boolean => r.status === "pending" || r.status === "vanished";
 
@@ -141,7 +148,7 @@ export function planImport(
         continue;
       }
     }
-    put({
+    insert({
       id: k.key,
       accountId: k.item.accountId,
       status: "booked",
@@ -213,7 +220,7 @@ export function planImport(
         continue;
       }
     }
-    put({
+    insert({
       id: k.key,
       accountId: k.item.accountId,
       status: "pending",
@@ -247,9 +254,7 @@ export function planImport(
   }
 
   const byId = (a: IngestRecord, b: IngestRecord): number => byCodeUnits(a.id, b.id);
-  const inserts = records()
-    .filter((r) => !storedIds.has(r.id))
-    .sort(byId);
+  const inserts = [...records().filter((r) => !storedIds.has(r.id)), ...collisions].sort(byId);
   const updates = records()
     .filter((r) => changed.has(r.id))
     .sort(byId);
