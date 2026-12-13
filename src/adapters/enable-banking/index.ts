@@ -3,7 +3,7 @@
 // the two lists are empty until the implementation fills them in as the SPEC gives them.
 /* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs; remove with the implementation */
 
-import type { BankConfig, BankProfile } from "../../config/index.js";
+import type { BankProfile } from "../../config/index.js";
 import type {
   AccountBalance,
   EbDeps,
@@ -41,28 +41,8 @@ export type {
 
 // ---- Setup checks (pure) ----
 
-/** Source field names this route delivers in `FetchedTransaction.fields`, in this order. */
-export const ENABLE_BANKING_FIELDS: readonly string[] = [];
-
-/** Fields documented as unstable on this route (fact `enable_banking.pending_id_stable_on_booking`). */
-export const UNSTABLE_FIELDS: readonly string[] = [];
-
-/** Effective profile of one bank on this route, or the first setup error. */
-export function checkBank(
-  _bank: BankConfig,
-  _profiles: Readonly<Record<string, BankProfile>>,
-): EbResult<BankProfile> {
-  throw new Error("not implemented");
-}
-
-/** `now` plus the profile's consent days; refuses more days than the PSD2 maximum. */
-export function consentValidUntil(
-  _now: Date,
-  _consentDays: number,
-  _maxDays: number,
-): EbResult<Date> {
-  throw new Error("not implemented");
-}
+export { ENABLE_BANKING_FIELDS, UNSTABLE_FIELDS } from "./fields.js";
+export { checkBank, consentValidUntil } from "./setup.js";
 
 // ---- Consent and fetch (I/O) ----
 
