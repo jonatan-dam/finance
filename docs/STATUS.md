@@ -7,7 +7,7 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T017 loans amortisation: **tests phase done** (181 tests, 9 static A16 checks pass on stubs), awaiting tests gate.
+T017 loans amortisation: **plan phase done** (`docs/tasks/T017-plan.md`, 7 steps), awaiting plan gate. Tests approved (181).
 T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T016, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
@@ -28,7 +28,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T017: `pnpm task approve T017 tests` (or reject with a reason).
+- T017: `pnpm task approve T017 plan` (or reject with a reason). After merge: SPEC status-line sync chore.
 - T015: `pnpm task facts node.sqlite.stability` [?].
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
