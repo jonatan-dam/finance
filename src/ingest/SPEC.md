@@ -1,6 +1,7 @@
 # Ingest: specification
 
-Status: Dedup and Pending to booked approved (T004 spec gate); not yet implemented. Schedule is still TBD.
+Status: Dedup and Pending to booked approved (T004 spec gate); T019 amendment (D20–D23, E16–E20,
+marked "T019") draft, awaiting spec gate; not yet implemented. Schedule is still TBD.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -136,7 +137,9 @@ export type IngestError =
   | { readonly kind: "missing-booking-date"; readonly index: number }    // booked item with bookingDate null
   | { readonly kind: "missing-field"; readonly index: number; readonly field: string } // rule field not a key of `fields`
   | { readonly kind: "invalid-window" }                                   // window.from > window.to
-  | { readonly kind: "plan-mismatch"; readonly id: string };             // applyPlan: update of unknown id or insert of existing id
+  | { readonly kind: "plan-mismatch"; readonly id: string }              // applyPlan: update of unknown id or insert of existing id
+  // T019: a date that is not a valid YYYY-MM-DD calendar date; index is null for "window" and "asOf".
+  | { readonly kind: "invalid-date"; readonly source: "transaction" | "record" | "window" | "asOf"; readonly index: number | null };
 
 export type IngestResult<T> =
   | { readonly ok: true; readonly value: T }
@@ -168,6 +171,20 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
   days gives the same ordinals, because a window covers whole days.
 - **Fingerprint**: canonical JSON of `[amount, bookingDate, transactionDate, description, fields
   sorted by name]`.
+- **String order (T019)**: wherever this section sorts or compares strings (keys, fingerprints, ids,
+  field names, dates), it uses UTF-16 code-unit order (the `<` operator), never locale order. "Fields
+  sorted by name" in the fingerprint is the array of `[name, value]` pairs in that order.
+
+#### Dates (T019)
+
+- A valid date is a string `YYYY-MM-DD` (four, two and two digits) that names a real calendar day in
+  the proleptic Gregorian calendar, 29 February included only in leap years. Dates have no time zone.
+- Day differences ("days after", "age") count calendar days, across month ends, year ends and 29 February.
+- Ingest does this with a small internal helper in `src/ingest`, which is not exported from
+  `index.ts` and adds no dependency. It is replaced when `src/core` specifies dates.
+- Validated dates: every transaction's `transactionDate` and non-null `bookingDate`, every stored
+  record's `transactionDate` and non-null `bookingDate`, `window.from`, `window.to` and `asOf`.
+  Date strings inside `fields` are not validated by ingest.
 
 <a id="pending-to-booked"></a>
 
@@ -176,7 +193,13 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
 `planImport` runs these steps in order. "Open" means a stored record with status `pending` or
 `vanished`. Each record is matched at most once per batch.
 
-1. **Validate.** Any `IngestError` above fails the whole batch; no partial plan.
+1. **Validate.** Any `IngestError` above fails the whole batch; no partial plan. Validation covers
+   every transaction, including those step 1a leaves out. When several errors apply, which one is
+   returned is not specified.
+   1a. **Outside the window (T019).** A booked item whose `bookingDate` is before `window.from` or
+   after `window.to` is left out of steps 2–5. It gets no insert, update or event, and does not count
+   when ordinals are numbered. A later batch whose window covers that day delivers it in full.
+   Pending items are never left out.
 2. **Booked items**, in order of (bookingDate, booked key):
    1. The booked key is already stored: this is a duplicate, and nothing is inserted. If the fingerprint
       differs from the record's `lastSeen`, emit `booked-changed`. The stored amount, dates and text stay
@@ -241,6 +264,13 @@ TBD (spec phase)
 - [ ] D18 `planImport` and `applyPlan` perform no I/O. The module's boundary test sees no imports outside the allowed list in `CLAUDE.md`.
 - [ ] D19 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
+### Amendment (T019)
+
+- [ ] D20 A booked item with `bookingDate` before `window.from` or after `window.to` gives no insert, update or event, and does not change the ordinals or keys of the other items in the batch (the plan equals the plan of the batch without it). A booked item on exactly `window.from` or `window.to` is planned as usual.
+- [ ] D21 `planImport` returns `invalid-date` with the right `source` and `index` (null for `window` and `asOf`) when any validated date (§Dates) is not a valid calendar date, such as `"2026-02-30"`, `"2026-3-01"`, `"2027-02-29"` or `""`. `"2028-02-29"` is valid. An error yields no plan.
+- [ ] D22 Match windows and stale age count calendar days across a month end, a year end and 29 February in a leap year (examples E18, E19, E20).
+- [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
+
 ## Invariants
 
 - Every raw response is stored (encrypted, via store) before it is parsed.
@@ -250,6 +280,8 @@ TBD (spec phase)
 - A `booked` record never changes afterwards except for `lastSeen` (set by `booked-changed`).
 - The plan is a function of (stored set, batch as a multiset, rules, asOf): order of inputs does not matter.
 - Every event refers to an id present in the records after `applyPlan`.
+- Adding booked items dated outside the batch window never changes the plan (T019).
+- A plan is only produced when every validated date is a valid calendar date (T019).
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
@@ -279,6 +311,11 @@ Amounts are in øre, and `entry_reference` is null throughout.
 | E13 stale | pending 03-09 −8000 "HOLD 1" | same pending again | age 11 > 10: `pending-stale` once; next batch → empty |
 | E14 pending changed | pending 03-15 −30000 "HOTEL 1" | pending 03-15 −32000 "HOTEL 1" | update amount, `pending-changed` (before −30000, after −32000); no insert |
 | E15 error | none | booked item with `bookingDate: null` | `missing-booking-date`, index 0 |
+| E16 outside window (T019) | none | booked 02-28 −4000 "SHOP 5", booked 03-21 −4000 "SHOP 6" | empty plan |
+| E17 invalid date (T019) | none | (a) booked item with `bookingDate` "2026-02-30"; (b) valid batch, `asOf` "2026-3-20" | (a) `invalid-date`, source `transaction`, index 0; (b) `invalid-date`, source `asOf`, index null |
+| E18 month end (T019) | window 02-20..03-20; pending 02-26 −6000 "SHOP 7" | booked 03-03 −6000 "SHOP 7" (5 days, February 2026 has 28) | → `booked`, amountDiff 0; with booked 03-04 instead: insert booked, pending → `vanished` |
+| E19 leap day (T019) | window 2028-02-20..2028-03-10, `asOf` 2028-03-10; pending 2028-02-26 −6000 "SHOP 8" | booked 2028-03-03 −6000 "SHOP 8" (6 days, 29 February counts) | insert booked; pending → `vanished`; with booked 2028-03-02 instead: → `booked` |
+| E20 year end (T019) | window 2026-12-20..2027-01-05, `asOf` 2027-01-05; pending 2026-12-25 −8000 "HOLD 2" | same pending again | age 11 > 10: `pending-stale` once; with `asOf` 2027-01-04 (age 10): empty plan |
 
 ## Config options
 
@@ -312,6 +349,10 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
 - Re-keying stored records when `dedup_fields` change on a live instance (needs a migration task).
 - Detecting a booked item whose dedup-field values changed. It gets a new key and is inserted as new;
   this is a known limitation.
+- Validating date strings inside `fields` (the adapter's job) and shared date helpers for other
+  modules (a future `src/core` dates task) (T019).
+- Updating a stable-id pending record when only its description, dates or fields change: it keeps
+  the stored values until booking, which copies the booked data (step 3.1, kept as approved, T019).
 
 ## Open questions
 
@@ -331,5 +372,9 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
 - Whether some banks list a pending item and its booked version in the same response [?]. If so, the first import can insert both, and the pending one later vanishes.
 - When two look-alike booked items differ only in description and one description is enriched later, their ordinals can swap, which emits `booked-changed` for both [L]. This is accepted.
 - `FetchedTransaction` moves to `src/core` when T005 defines the adapter output [L].
+- Whether banks return booked items outside the requested date range [?]. Step 1a ignores them
+  either way, so the answer doesn't change behaviour (T019).
+- When `src/core` specifies dates, ingest's internal date helper is replaced by the core one; the
+  behaviour in §Dates must stay the same [L] (T019).
 - How long raw responses are kept [?].
 - Where the composition root (scheduler wiring modules together) lives [?].

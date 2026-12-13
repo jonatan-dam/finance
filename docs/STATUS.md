@@ -7,9 +7,8 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T018 loans SPEC status-line and STATUS fact-item sync (chore): **merged**.
-T017 loans amortisation (tests and implementation): merged.
-T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
+T019 ingest dedup and pending-to-booked: **spec phase done** (SPEC amendment D20–D23, E16–E20),
+awaiting the spec gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -30,6 +29,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
+- T019: spec gate for the ingest SPEC's T019 amendment (`pnpm task approve T019 spec`).
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].

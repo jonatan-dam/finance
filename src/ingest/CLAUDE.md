@@ -10,6 +10,8 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - Dedup keys are deterministic and double as record ids (ADR 0009): no random ids, no clock (pass `asOf`).
   Changing how keys are built needs a migration.
 - `planImport` / `applyPlan` are pure; bank behaviour comes only from `IngestRules`, never from a bank name.
+- Date arithmetic uses the module's internal helper (SPEC §Dates); it is not exported and adds no dependency.
+- Strings are compared in code-unit order (`<`), never with `localeCompare`.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
