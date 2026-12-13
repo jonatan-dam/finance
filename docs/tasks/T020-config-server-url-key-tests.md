@@ -17,7 +17,7 @@ so this is a spec-first task: write the SPEC section and stop at the spec gate. 
 synthetic URLs, hosts and keys, each fixture marked `"_synthetic": true`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-Copied from `src/config/SPEC.md#server-url-and-keys` (draft, awaiting spec gate). Every case starts
+Copied from `src/config/SPEC.md#server-url-and-keys` (approved at the T020 spec gate). Every case starts
 from `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: false` with an
 `invalid-schema` issue at `actual.server_url`. No public API change; `safeKey` stays internal.
 

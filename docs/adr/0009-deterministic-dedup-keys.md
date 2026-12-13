@@ -1,6 +1,6 @@
 # ADR 0009: Deterministic dedup keys as ingest record ids, pure import plan
 
-- Status: proposed
+- Status: accepted (2026-12-13, owner)
 - Date: 2026-12-10
 
 ## Context

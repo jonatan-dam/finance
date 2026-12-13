@@ -1,7 +1,7 @@
 # Adapter: Enable Banking: specification
 
-Status: approved (T005 spec gate: adapter interface, signing, consent, errors, profiles); not yet implemented.
-T021 amendment (aligned with the checked `enable_banking.api.*` facts; criteria A4–A7, A24 and examples X26–X30): draft, awaiting spec gate.
+Status: approved (T005 spec gate: adapter interface, signing, consent, errors, profiles); implemented in T021 (PR #57).
+T021 amendment (aligned with the checked `enable_banking.api.*` facts; criteria A4–A7, A24 and examples X26–X30): approved and merged (PR #57).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

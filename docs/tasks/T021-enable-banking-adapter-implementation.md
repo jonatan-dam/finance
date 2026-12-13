@@ -20,7 +20,7 @@ No test touches the network.
 ## Acceptance criteria (copied from the approved SPEC section)
 
 From `src/adapters/enable-banking/SPEC.md` §Acceptance criteria → "Adapter interface (T005)". A1–A28
-were approved at the T005 gate; A4–A7 and A24 are amended in T021 (draft, awaiting spec gate). The
+were approved at the T005 gate; A4–A7 and A24 are amended in T021 (approved at the T021 spec gate). The
 synthetic examples X1–X30 (X26–X30 new in T021) are part of A28.
 
 Tests use an injected fake `HttpClient` that records requests, a fake clock and sleep, and an RSA key

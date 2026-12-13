@@ -20,7 +20,7 @@ only `src/core/index.ts` (including T013's rate helpers).
 ## Acceptance criteria (copied from the approved SPEC section)
 
 From `src/loans/SPEC.md` § Acceptance criteria › Amortisation (T012). A1–A16 approved in T012;
-A17–A18 amended in T017, draft, awaiting the spec gate.
+A17–A18 amended in T017, approved at the T017 spec gate.
 
 - [x] A1 `monthlyInterest` equals the exact `balance × annualRate ÷ 12` rounded once with the given mode, for all five modes (example X5, including a tie and a non-terminating value).
 - [x] A2 `amortisationSchedule` serial: principal parts equal core `allocate(principal, termMonths)` in order; interest per row follows A1 on the opening balance; examples X1 and X2.
