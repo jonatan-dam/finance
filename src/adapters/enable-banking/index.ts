@@ -1,8 +1,5 @@
 // Public API of src/adapters/enable-banking (SPEC.md § Public API › Adapter interface, T005 and T021).
-// Interface stub for the adapter factory remains until the I/O part lands.
-/* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs; remove with the implementation */
-
-import type { EbDeps, EbOptions, EnableBankingAdapter } from "./types.js";
+// Only re-exports: the implementation lives in the internal files of this module.
 
 export type {
   AccountBalance,
@@ -35,12 +32,7 @@ export { checkBank, consentValidUntil } from "./setup.js";
 
 // ---- Consent and fetch (I/O) ----
 
-export function createEnableBankingAdapter(
-  _deps: EbDeps,
-  _options: EbOptions,
-): EnableBankingAdapter {
-  throw new Error("not implemented");
-}
+export { createEnableBankingAdapter } from "./adapter.js";
 
 // ---- Parsing (pure) ----
 
