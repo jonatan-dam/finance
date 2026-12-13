@@ -1,0 +1,18 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic examples in src/ingest/SPEC.md (Synthetic examples, T004 and T019). Invented account id and values; amounts in øre.",
+  "source": "src/ingest/SPEC.md, Synthetic examples, shared setup",
+  "accountId": "acc-001",
+  "rules": {
+    "dedupFields": ["entry_reference", "booking_date", "amount"],
+    "pendingHasStableId": false,
+    "stableIdField": null,
+    "matchWindowDays": 5,
+    "amountToleranceOre": 5000,
+    "staleAfterDays": 10
+  },
+  "pendingComplete": true,
+  "window": { "from": "2026-03-01", "to": "2026-03-20" },
+  "asOf": "2026-03-20",
+  "rawRef": "raw-syn-001"
+}
