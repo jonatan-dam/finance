@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T022 status-sync chore (SPEC, ADR 0009 and task status lines): **implemented**, ready for review.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T021, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T022 status-sync chore (SPEC, ADR 0009 and task status lines): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T022, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks

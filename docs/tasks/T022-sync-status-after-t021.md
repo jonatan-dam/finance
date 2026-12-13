@@ -55,7 +55,7 @@ that a reader (human or agent) can trust them, then remove the matching items fr
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1–6. Merges #45, #51, #53, #57 confirmed in `git log` [V]. Commit:
   "T022: sync status lines after T017 and T019-T021".
 - **Next step:** the runner moves the task to review.
