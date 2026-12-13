@@ -17,7 +17,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T019: ingest dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`, T004 spec);
    accept or revise ADR 0009 there. Follow-up: T020 config server URL/key tests (spec first).
-2. T005: Enable Banking adapter tests and implementation, after the fact check listed below.
+2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
+   T005 spec), after the fact check listed below.
 3. Planner and planner-web tasks: they name
    core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
@@ -34,7 +35,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005: fact `enable_banking.access_limit_unit` [?]; before its tests task.
+- T005/T021: fact `enable_banking.access_limit_unit` [?]; before the T021 tests phase.
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
