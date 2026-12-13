@@ -477,6 +477,35 @@ describe("nothing private reaches GitHub", () => {
     assert.equal(state(dir).T002.phase, "merged");
   });
 
+  test("the merge retries the checks while they are still pending", async () => {
+    const { dir } = makeRunnerRepo([NORMAL]);
+    const head = branchWith(dir, "task/T002-config-helper", {
+      "src/config/helper.ts": "export const y = 1;\n",
+    });
+    writeState(dir, { T002: fresh("[merge]", { ...mergeReady(head), status_commit: head }) });
+    const gh = [
+      { match: "^pr view", stdout: "7\n" },
+      { match: "^pr edit" },
+      { match: "^pr checks .*--watch$", exit: 1 },
+      { match: "^pr checks", stdout: "check\tpending\t0\n", exit: 8 },
+      { match: "^pr checks .*--watch$" },
+      { match: "^pr merge" },
+    ];
+    const r = await runTask(dir, ["next"], { script: { gh }, answers: ["y", "y"] });
+    assert.equal(r.code, 0, r.err);
+    const ran = r.calls.filter((c) => c.bin === "gh").map((c) => c.argv.slice(0, 2).join(" "));
+    assert.deepEqual(ran, [
+      "pr view",
+      "pr edit",
+      "pr checks",
+      "pr checks",
+      "pr checks",
+      "pr merge",
+    ]);
+    assert.ok(r.sleeps.includes(10_000));
+    assert.equal(state(dir).T002.phase, "merged");
+  });
+
   test("new: a synthetic term in the title stops before claude", async () => {
     const { dir } = makeRunnerRepo([CHORE]);
     const r = await runTask(dir, ["new", `Track ${TERMS[0]} imports`]);

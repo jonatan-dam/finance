@@ -394,8 +394,14 @@ async function watchChecks(ctx, branch, tries = 12, waitMs = 10_000) {
     if (gh(ctx, ["pr", "checks", branch, "--watch"], { stdio: ctx.io.stdio }).status === 0)
       return true;
     const probe = gh(ctx, ["pr", "checks", branch]);
-    if (i >= tries || !/no checks reported/i.test(`${probe.stdout}${probe.stderr}`)) return false;
-    ctx.io.out(`no checks reported yet on ${branch}; retrying in ${waitMs / 1000}s`);
+    // gh exits 8 while checks are pending, and says "no checks reported" before CI registers:
+    // both mean "not done yet", not "failed".
+    const pending = probe.status === 8;
+    const none = /no checks reported/i.test(`${probe.stdout}${probe.stderr}`);
+    if (i >= tries || !(pending || none)) return false;
+    ctx.io.out(
+      `checks ${pending ? "still pending" : "not reported yet"} on ${branch}; retrying in ${waitMs / 1000}s`,
+    );
     await ctx.io.sleep(waitMs);
   }
 }
