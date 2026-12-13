@@ -22,60 +22,47 @@ with reasons; never change it silently.
 From `src/ingest/SPEC.md` §Acceptance criteria. D1–D19 were approved under T004 (unchanged here);
 D20–D23 are the T019 amendment (draft, awaiting spec gate).
 
-- [ ] D1 `ingestRules` takes `matchWindowDays` and `amountToleranceOre` from `profile.pending_match` when set, else from `ingest`; `staleAfterDays` always from `ingest`; `stableIdField` from `profile.stable_id_field`.
-- [ ] D2 Importing the same batch twice (plan, apply, plan again) gives an empty second plan: no inserts, updates or events. This also holds when the second batch has different `rawRef` values but the same data.
-- [ ] D3 Two booked items in one batch with identical key fields (same account, booking date, dedup-field values) are both inserted, with ordinals 0 and 1.
-- [ ] D4 Two batches with overlapping whole-day windows that deliver the same booked items insert each item once.
-- [ ] D5 The plan does not depend on the order of `batch.transactions` (any permutation gives a deep-equal plan).
-- [ ] D6 A booked item whose key is stored but whose fingerprint differs from `lastSeen` emits one `booked-changed` with both snapshots. The stored amount, dates and description stay unchanged, and repeating the batch emits nothing.
-- [ ] D7 With a stable id, a booked item transitions the open record with the same `stableId` regardless of amount difference or dates; the record keeps its id and `booked.amountDiff` is booked minus pending.
-- [ ] D8 Without a stable id, a booked item transitions an open record only when it has the same sign, the amount difference is ≤ `amountToleranceOre`, and the booking date is within `[transactionDate, transactionDate + matchWindowDays]`. A difference of exactly the tolerance, or a booking exactly `matchWindowDays` after, still matches. One øre or one day more does not.
-- [ ] D9 With several candidates, the record with the smallest amount difference is chosen, then the earliest `transactionDate`, then the smallest id.
-- [ ] D10 With `pendingHasStableId` true, no tolerance-based matching happens: a booked item without a matching `stableId` is inserted as new.
-- [ ] D11 Each record is transitioned to `booked` at most once; a pending item whose `pendingKey` belongs to a booked record is ignored.
-- [ ] D12 On a batch with `pendingComplete: true`, a stored `pending` record that was not matched and has `transactionDate ≥ window.from` becomes `vanished` with one `pending-vanished` event. With `pendingComplete: false`, or `transactionDate < window.from`, it stays `pending`.
-- [ ] D13 A `vanished` record that is delivered again as pending returns to `pending` with `pending-revived`. A `vanished` record matched by a booked item becomes `booked` with `from: "vanished"`.
-- [ ] D14 Without a stable id, a stored `pending` record that is absent from the batch is updated with `pending-changed` (before and after amounts) when a new pending item has the same `transactionDate` and same sign and is within tolerance. No new record is inserted.
-- [ ] D15 A `pending` record older than `staleAfterDays` on `asOf` emits `pending-stale` once and keeps status `pending`; exactly `staleAfterDays` old does not emit.
-- [ ] D16 A booked record missing from a later batch whose window covers it is unchanged and emits nothing.
-- [ ] D17 Each `IngestError` kind is returned for its case (transaction or stored record of another account, booked item without booking date, rule field absent from `fields`, `window.from > window.to`, and in `applyPlan` an update of an unknown id or an insert of an existing id); an error yields no plan.
-- [ ] D18 `planImport` and `applyPlan` perform no I/O. The module's boundary test sees no imports outside the allowed list in `CLAUDE.md`.
-- [ ] D19 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
-- [ ] D20 A booked item with `bookingDate` before `window.from` or after `window.to` gives no insert, update or event, and does not change the ordinals or keys of the other items in the batch (the plan equals the plan of the batch without it). A booked item on exactly `window.from` or `window.to` is planned as usual.
-- [ ] D21 `planImport` returns `invalid-date` with the right `source` and `index` (null for `window` and `asOf`) when any validated date (§Dates) is not a valid calendar date, such as `"2026-02-30"`, `"2026-3-01"`, `"2027-02-29"` or `""`. `"2028-02-29"` is valid. An error yields no plan.
-- [ ] D22 Match windows and stale age count calendar days across a month end, a year end and 29 February in a leap year (examples E18, E19, E20).
-- [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
+- [x] D1 `ingestRules` takes `matchWindowDays` and `amountToleranceOre` from `profile.pending_match` when set, else from `ingest`; `staleAfterDays` always from `ingest`; `stableIdField` from `profile.stable_id_field`.
+- [x] D2 Importing the same batch twice (plan, apply, plan again) gives an empty second plan: no inserts, updates or events. This also holds when the second batch has different `rawRef` values but the same data.
+- [x] D3 Two booked items in one batch with identical key fields (same account, booking date, dedup-field values) are both inserted, with ordinals 0 and 1.
+- [x] D4 Two batches with overlapping whole-day windows that deliver the same booked items insert each item once.
+- [x] D5 The plan does not depend on the order of `batch.transactions` (any permutation gives a deep-equal plan).
+- [x] D6 A booked item whose key is stored but whose fingerprint differs from `lastSeen` emits one `booked-changed` with both snapshots. The stored amount, dates and description stay unchanged, and repeating the batch emits nothing.
+- [x] D7 With a stable id, a booked item transitions the open record with the same `stableId` regardless of amount difference or dates; the record keeps its id and `booked.amountDiff` is booked minus pending.
+- [x] D8 Without a stable id, a booked item transitions an open record only when it has the same sign, the amount difference is ≤ `amountToleranceOre`, and the booking date is within `[transactionDate, transactionDate + matchWindowDays]`. A difference of exactly the tolerance, or a booking exactly `matchWindowDays` after, still matches. One øre or one day more does not.
+- [x] D9 With several candidates, the record with the smallest amount difference is chosen, then the earliest `transactionDate`, then the smallest id.
+- [x] D10 With `pendingHasStableId` true, no tolerance-based matching happens: a booked item without a matching `stableId` is inserted as new.
+- [x] D11 Each record is transitioned to `booked` at most once; a pending item whose `pendingKey` belongs to a booked record is ignored.
+- [x] D12 On a batch with `pendingComplete: true`, a stored `pending` record that was not matched and has `transactionDate ≥ window.from` becomes `vanished` with one `pending-vanished` event. With `pendingComplete: false`, or `transactionDate < window.from`, it stays `pending`.
+- [x] D13 A `vanished` record that is delivered again as pending returns to `pending` with `pending-revived`. A `vanished` record matched by a booked item becomes `booked` with `from: "vanished"`.
+- [x] D14 Without a stable id, a stored `pending` record that is absent from the batch is updated with `pending-changed` (before and after amounts) when a new pending item has the same `transactionDate` and same sign and is within tolerance. No new record is inserted.
+- [x] D15 A `pending` record older than `staleAfterDays` on `asOf` emits `pending-stale` once and keeps status `pending`; exactly `staleAfterDays` old does not emit.
+- [x] D16 A booked record missing from a later batch whose window covers it is unchanged and emits nothing.
+- [x] D17 Each `IngestError` kind is returned for its case (transaction or stored record of another account, booked item without booking date, rule field absent from `fields`, `window.from > window.to`, and in `applyPlan` an update of an unknown id or an insert of an existing id); an error yields no plan.
+- [x] D18 `planImport` and `applyPlan` perform no I/O. The module's boundary test sees no imports outside the allowed list in `CLAUDE.md`.
+- [x] D19 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
+- [x] D20 A booked item with `bookingDate` before `window.from` or after `window.to` gives no insert, update or event, and does not change the ordinals or keys of the other items in the batch (the plan equals the plan of the batch without it). A booked item on exactly `window.from` or `window.to` is planned as usual.
+- [x] D21 `planImport` returns `invalid-date` with the right `source` and `index` (null for `window` and `asOf`) when any validated date (§Dates) is not a valid calendar date, such as `"2026-02-30"`, `"2026-3-01"`, `"2027-02-29"` or `""`. `"2028-02-29"` is valid. An error yields no plan.
+- [x] D22 Match windows and stale age count calendar days across a month end, a year end and 29 February in a leap year (examples E18, E19, E20).
+- [x] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests (reopened gate): done. The E18/E19 TEST-DISPUTE is resolved: the
-  dispute was right. The task goes back to implement for plan step 7.
-- **Done:** in `src/ingest/dedup.pending.test.ts` (D22), the "not matched" half of E18 and E19 now
-  asserts the full plan, because with `pendingComplete: false` the unmatched record stays `pending`
-  and SPEC step 5 / D15 flag it stale. The plan inserts the booked item, sets `staleFlagged` and emits
-  one `pending-stale`, with ageDays 22 for E18 (across the end of February 2026) and 13 for E19
-  (counting 29 February 2028). The setup is unchanged. The SPEC rows themselves
-  (`pendingComplete: true`, pending → `vanished`) were already covered exactly by
-  `src/ingest/dedup.examples.test.ts`, and that file is unchanged. Implementation existed (1a), so no
-  stubs and no `index.ts`/`types.ts` change; with this fix the tests pass. Earlier implement
-  commits: "T019: add internal date helper and ingestRules", "T019: implement keys, validation,
-  planImport and applyPlan". This session: "T019: hand-off tests".
-- **Next step:** implement plan step 7: run `pnpm check`, set the ADR 0009 status line (if the guard
-  allows `docs/adr/`), tick D1–D23, and hand off. No code change is expected.
-- **Failing checks:** none known. `pnpm exec vitest run src/ingest`: 298/298 pass; `pnpm typecheck`,
-  eslint on the changed test and `pnpm fixtures:check` pass. `pnpm check` not run this session.
-- **Files changed:** `src/ingest/dedup.pending.test.ts`,
-  `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
-- SPEC-QUESTION (answered in the plan as implementation decisions; a SPEC note can follow):
-  ordinal tie-break for equal fingerprints is rawRef [L]; step 3.2 uses an up-front "seen in batch"
-  set, so item X with P's original key matches P through 3.1 [L]; duplicate "s" keys in one batch:
-  the first in (key, fingerprint, rawRef) order wins, the rest are ignored [L]; a stable-id amount change
-  updates amount, description, fields, rawRef, lastSeen [L]; stale applies to records inserted in
-  the same batch [V, required by the idempotence property over generated dates].
+- **Phase and state:** implement: done. Plan step 7 complete; ready for the implement gate / review.
+- **Done:** `pnpm check` run in full and green (types, lint, all tests, golden, fixtures, secrets,
+  public:check). No code change was needed. D1–D23 ticked. Commit: "T019: hand-off implement".
+  Earlier implement commits: "T019: add internal date helper and ingestRules", "T019: implement
+  keys, validation, planImport and applyPlan".
+- **Next step:** implement gate (review and security pass). Then a status-sync chore sets the
+  ADR 0009 status line to accepted (dated); `docs/adr/` is outside the implementer's write scope.
+- **Failing checks:** none.
+- **Files changed:** `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
 - SPEC-QUESTION (open, plan Risks): a pending key freed by a step 3.2 update in one batch and
   delivered again in a later batch would be inserted with an id that already exists (`plan-mismatch`).
   Not tested; needs a SPEC follow-up, for example letting 3.1 also match a record by `id`.
 
 ## Decisions and assumptions (with labels)
+- Implement step 7 (2026-12-13): the ADR 0009 status line was not set here, since the role may not
+  write `docs/adr/`; it goes to a follow-up status-sync chore, as the plan allows [V, plan § ADR 0009].
 - Tests gate reopened (2026-12-13): the E18/E19 halves in the D22 block keep `pendingComplete: false`
   and expect the `pending-stale` event that SPEC step 5 requires. This keeps the block on calendar-day
   counting for both the match window and the stale age; the SPEC rows are tested as written in the

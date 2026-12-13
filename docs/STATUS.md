@@ -7,14 +7,14 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T019 ingest dedup and pending-to-booked: reopened tests gate fixed the E18/E19 expectations (they
-now expect `pending-stale`, as SPEC step 5 requires); 298/298 ingest tests pass. Next: implement plan step 7.
+T019 ingest dedup and pending-to-booked: implement done, `pnpm check` green, D1–D23 ticked.
+Next: implement gate (review, security pass); ADR 0009 status line needs a status-sync chore.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed (status line set at implement).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T019: tests gate approves the E18/E19 fix, then plan step 7 (`pnpm check`). Follow-ups: T020 config server URL/key tests (spec
+1. T019: implement gate, then ADR 0009 status line (chore). Follow-ups: T020 config server URL/key tests (spec
    first); SPEC note on pending-key reuse across batches (T019 plan Risks).
 2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
    T005 spec), after the fact check listed below.
@@ -29,7 +29,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T019: approve the E18/E19 test fix in `dedup.pending.test.ts` at the tests gate.
+- T019: implement gate; ADR 0009 `proposed` → `accepted` via a status-sync chore.
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
