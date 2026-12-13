@@ -3,23 +3,22 @@
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Phase
-Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`).
-`main` takes changes by PR only.
+Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T019 ingest dedup and pending-to-booked: review round 1 blocking finding fixed, `pnpm check` green.
-Next: implement gate round 2; then a status-sync chore (ADR 0009, SPEC and task status lines).
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed (status line waits for the chore).
+T019 ingest dedup and pending-to-booked (tests and implementation): **merged**.
+T018 loans SPEC status-line and STATUS fact-item sync (chore): merged.
+T017 loans amortisation (tests and implementation): merged. T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T019, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T019: implement gate, then ADR 0009 status line (chore). Follow-ups: T020 config server URL/key tests (spec
-   first); SPEC notes on pending-key reuse and amountDiff range (T019).
+1. T019 follow-ups: status-sync chore (ADR 0009 to `accepted`, T019 task status lines); SPEC decisions on
+   a reused pending key and the amountDiff range, then tests. T020: config server URL/key tests (spec first).
 2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
    T005 spec), after the fact check listed below.
-3. Planner and planner-web tasks: they name
-   core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
+3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
@@ -29,7 +28,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T019: implement gate; ADR 0009 `proposed` → `accepted` via a status-sync chore.
+- T019: ADR 0009 still `proposed`; SPEC.md status line for ingest still says draft (status-sync chore).
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].

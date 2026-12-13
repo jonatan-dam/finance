@@ -47,7 +47,7 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - [x] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done (review round 1 rework). Ready for implement gate round 2.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** Fixed the blocking review finding: in steps 2.4 and 3.3, new records no longer overwrite a
   stored id, and a colliding insert stays in `inserts`, so `applyPlan` returns `plan-mismatch`. Commit:
   "T019: new records never replace a stored id; a colliding insert fails in applyPlan".
