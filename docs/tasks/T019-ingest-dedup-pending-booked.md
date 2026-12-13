@@ -47,18 +47,58 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done, awaiting the owner's spec gate (`pnpm task approve T019 spec`).
-- **Done:** checked that the T004 SPEC section and T010 config fields are in place; interviewed the
-  owner on four edge cases; wrote the SPEC's T019 amendment (step 1a outside-window rule, §Dates,
-  `invalid-date` error kind, code-unit string order, D20–D23, E16–E20, two invariants, out of scope,
-  open questions); copied D1–D23 here; added two rules to `src/ingest/CLAUDE.md`.
-  Commit "T019: hand-off spec".
-- **Next step:** after spec approval, the tests phase writes tests for D1–D23 and E1–E20 in
-  `src/ingest/` (synthetic fixtures only). Check first whether `src/core` now exports
-  `FetchedTransaction` (T021).
-- **Failing checks:** none run (spec-only changes).
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`,
-  `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
+- **Phase and state:** tests: done, awaiting the tests gate (`pnpm task approve T019 tests`).
+  (spec: done, earlier session.)
+- **Done:** interface stubs in `src/ingest/types.ts` (all SPEC types; `FetchedTransaction` defined in
+  ingest because `src/core` does not export it yet) and `src/ingest/index.ts` (three functions that
+  throw "not implemented"; file-level eslint-disable for unused stub parameters, to drop when
+  implemented). Synthetic fixture `fixtures/ingest/shared-setup.json` (SPEC shared setup). Test
+  oracle `tests/helpers/ingest.ts`: builders, reference keys and fingerprint from SPEC § Keys, the
+  expected record after a transition, a UTC calendar oracle for test-side day arithmetic.
+  268 tests in 7 files; 251 fail with "not implemented", 17 static checks pass (exports, imports,
+  no I/O or clock in source, fixture flag), as in T017. No other failure reason.
+  - `src/ingest/dedup.examples.test.ts`: D19, E1–E20 with full expected plans (also D2, D3, D4, D6,
+    D7, D12–D15, D17, D20–D22 through the examples); fixture `_synthetic` check (passes). Fails: not implemented.
+  - `src/ingest/dedup.booked.test.ts`: D3 (fingerprint-ordered ordinals, 3 look-alikes, per day),
+    D4, D6 (amount and dates change under an entry_reference-only key), D7, D8 (tolerance ±, window
+    0/5/6 days and one day before, sign incl. zero), D9 (three tie-break levels), D10, D11, D16, D20
+    (window edges, outside items before and after, no transition, no booked-changed, pending never
+    left out). Fails: not implemented.
+  - `src/ingest/dedup.pending.test.ts`: D12 (complete/partial, window.from boundary), D13, D14
+    (tolerance boundary, other date or sign, seen record, stable-id amount change and description-only
+    change), D15 (10 vs 11 days, flagged once, vanished not stale, age property), D22 (E18–E20 and
+    two calendar properties over 2026–2029). Fails: not implemented.
+  - `src/ingest/dedup.validation.test.ts`: D17 (every error kind, single fault each, `toStrictEqual`
+    so no plan; validation covers outside-window items; applyPlan happy path), D21 (17 invalid
+    strings × 8 date positions, 2028-02-29 and 2000-02-29 valid, calendar property 1900–2199).
+    Fails: not implemented.
+  - `src/ingest/dedup.rules.test.ts`: D1 (no override, full, partial each way, stable id, property).
+    Fails: not implemented.
+  - `src/ingest/dedup.properties.test.ts`: invariants: idempotence (D2, also with new rawRefs and over
+    two batches, shared and stable-id rules), order independence (D5, batch and stored), outside items
+    never change the plan (D20), no record removed, event ids exist, booked records change only
+    lastSeen, booked exactly once, vanished flagged, plan sorting, integer money. Fails: not implemented.
+  - `src/ingest/dedup.boundaries.test.ts`: D23 exports exactly three functions and ten types; D18
+    imports only the CLAUDE.md list, no node: built-ins, process, fetch, timers, `Date.now`,
+    `new Date()`, randomness, localeCompare; run-time node:fs spy. Static parts pass; the run-time
+    part fails: not implemented.
+- SPEC-QUESTION: two items in one batch with equal fingerprints but different `rawRef` get ordinals
+  by fingerprint only; which rawRef goes with which ordinal is unspecified, so D5 can't hold for them.
+  The property generators give every item of a batch the same rawRef.
+- SPEC-QUESTION: steps 3.1 and 3.2: if pending item Y (smaller key) takes stored record P through
+  3.2 and a later item X in the same batch carries P's original pendingKey, should X match P (3.1)
+  or be inserted with id = P's id (an id collision in applyPlan)? Generators give pending items of a
+  batch distinct transaction dates to avoid this.
+- SPEC-QUESTION: two pending items in one batch with the same stable id get the same "s" key (no
+  ordinal). Not tested; the stable-id generator gives each pending item its own entry_reference.
+- SPEC-QUESTION: on a stable-id amount change (step 3.1), which fields besides amount are updated
+  (description, fields, rawRef, lastSeen)? The test checks only id, status, amount and the event.
+- SPEC-QUESTION: does step 5 (stale) apply to records inserted in the same batch? Tests avoid the case.
+- **Next step:** owner reviews the tests at the tests gate; then the plan phase (accept or revise ADR 0009).
+- **Failing checks:** the new behavioural tests (expected: not implemented). typecheck, lint and
+  fixtures:check pass.
+- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, `src/ingest/dedup.*.test.ts` (7),
+  `tests/helpers/ingest.ts`, `fixtures/ingest/shared-setup.json`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module ingest, risk normal, no new dependencies.
@@ -90,3 +130,7 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - `FetchedTransaction` is defined in ingest as the SPEC says, unless `src/core` already exports it
   (T005/T021) when the tests phase starts; then ingest re-exports the core type [L].
 - No new public facts needed; no placeholders added to `data/facts.json`.
+- Tests phase (2026-12-13): `FetchedTransaction` is defined in `src/ingest/types.ts`, since
+  `src/core` does not export it yet [V] (checked in the repo). The test oracle builds stored records
+  directly from SPEC § Keys rather than through the implementation [L]. Booked items default
+  `transactionDate` to the booking date in the builders [L].
