@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T022 status-sync chore (SPEC, ADR 0009 and task status lines): **merged**.
+T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **spec phase done**, awaiting the spec gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T022, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -14,8 +14,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T023: move the shared adapter types to core (SPEC change) and settle the T021 SPEC-QUESTIONs
-   (blank strings, field contents, balance error index, shape checks, other HTTP statuses [U]).
+2. T023: spec gate, then tests (core C1–C7 type/source checks; enable-banking A29–A41, which
+   describe merged behaviour and should pass at once), plan and implement (move types, re-export).
 3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -25,6 +25,8 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (facts:due) [L].
 
 ## Waiting on the owner
+
+- T023: spec gate (`pnpm task approve T023 spec`).
 
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
