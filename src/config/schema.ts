@@ -106,7 +106,42 @@ function isHttpsOrLocalNoUserInfo(url: URL): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
 }
 
+/** JavaScript `\s`, or a C0 or C1 control character (SPEC, T020 D1). */
+function hasWhitespaceOrControl(s: string): boolean {
+  for (const ch of s) {
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f) || /\s/u.test(ch)) return true;
+  }
+  return false;
+}
+
+/** Characters that never belong in server_url as written (SPEC, T020 D1). */
+const SERVER_URL_FORBIDDEN_CHARS = ["?", "#", "@", "\\"] as const;
+const HTTPS_PREFIX = "https://";
+const LOCAL_HTTP_PREFIX = `http://${LOCAL_HOST}`;
+
+/** Exact lower-case prefix: `https://` not followed by `/`, or `http://localhost` then end, `:` or `/`. */
+function hasAllowedServerUrlPrefix(s: string): boolean {
+  if (s.startsWith(HTTPS_PREFIX)) {
+    const next = s.charAt(HTTPS_PREFIX.length);
+    return next !== "" && next !== "/";
+  }
+  if (s.startsWith(LOCAL_HTTP_PREFIX)) {
+    const next = s.charAt(LOCAL_HTTP_PREFIX.length);
+    return next === "" || next === ":" || next === "/";
+  }
+  return false;
+}
+
+/** Raw-string checks before parsing (T020 D1); server_url only, not redirect_url (D2). */
+function isAllowedServerUrlText(s: string): boolean {
+  if (hasWhitespaceOrControl(s)) return false;
+  if (SERVER_URL_FORBIDDEN_CHARS.some((c) => s.includes(c))) return false;
+  return hasAllowedServerUrlPrefix(s);
+}
+
 function isAllowedServerUrl(s: string): boolean {
+  if (!isAllowedServerUrlText(s)) return false;
   const url = parseUrl(s);
   if (url === undefined) return false;
   // No query or fragment either.
