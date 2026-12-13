@@ -34,8 +34,8 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T021: first delete the stray `.vitest/` (fails public:check and the runner's clean-tree check, so
-  tests sessions keep restarting); then tests gate, 3 SPEC-QUESTIONs. `access_limit_unit` still [?].
+- T021: the stray `.vitest/` is gone; run the tests gate, 3 SPEC-QUESTIONs. Optionally add
+  `.vitest/` to `.gitignore`. `access_limit_unit` still [?].
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch

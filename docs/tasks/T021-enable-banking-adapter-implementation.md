@@ -56,12 +56,16 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, but blocked in the runner. Every tests session ends in a
+- **Phase and state:** tests phase done; `.vitest/` was removed, so the runner block below should be
+  cleared. Earlier: every tests session ended in a
   hand-off restart because the runner's tests postcondition "the working tree is not clean
   afterwards" (`scripts/task.mjs`) fails on the untracked `.vitest/json/output.json`. An earlier tests
   session made that JSON test report by mistake (`vitest.config.ts` does not write it). This role
   may not delete it. The owner must run `rm -r .vitest` and could add `.vitest/` to `.gitignore`.
   Spec phase done earlier (SPEC amendment for A4–A7, A24, X26–X30; commit "T021: hand-off spec").
+- **Done (sixth tests session, 2026-12-13):** `.vitest/` is gone now; this session did not make it
+  again. Checked again: `pnpm typecheck` PASS, 243 adapter tests fail ("not implemented", or the two
+  empty field lists), `pnpm fixtures:check` PASS. No test or stub changed. The tests gate can run.
 - **Done (fifth tests session, 2026-12-13):** found the cause of the restarts (above). No test or stub
   changed. Commit "T021: hand-off tests".
 - **Done (tests phase, earlier sessions):** interface stubs in `src/adapters/enable-banking/index.ts`
@@ -98,13 +102,13 @@ pair generated at test time. No test touches the network.
   only the kind for balances.
 - SPEC-QUESTION: which values do `fields.status` (the code as delivered or the mapped status) and
   `fields.remittance_information` (an array in the source) hold? The tests do not assert them.
-- **Next step:** the owner deletes `.vitest/`, then runs the tests gate (`pnpm task approve T021
+- **Next step:** `.vitest/` is already deleted; the owner runs the tests gate (`pnpm task approve T021
   tests`). Do not start another tests session; it changes nothing. Then the plan phase (the plan
   decides whether the shared types move to `src/core`).
 - **Failing checks:** the new tests fail as intended. The third and fourth sessions checked again:
   `pnpm typecheck` PASS, 243 fail on "not implemented" or the empty field lists, and there are no
-  type, syntax or import errors. `pnpm fixtures:check` PASS. `pnpm public:check` FAILs only on
-  `.vitest/json/output.json`. The runner's clean-tree postcondition fails on the same file.
+  type, syntax or import errors. `pnpm fixtures:check` PASS. `pnpm public:check` failed only on
+  `.vitest/json/output.json`, which is now gone (sixth session).
 - **Files changed:** src/adapters/enable-banking/{index.ts, types.ts, eb.*.test.ts},
   tests/helpers/enable-banking.ts, fixtures/adapters/enable-banking/shared-setup.json,
   docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
