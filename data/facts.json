@@ -1041,7 +1041,7 @@
         "publisher": "Finansdepartementet (Lovdata)",
         "published": "2026-06-19"
       },
-      "checked_on": "2026-12-12",
+      "checked_on": "2026-12-13",
       "next_check": "2027-06-30",
       "trigger": null,
       "notes": "Placeholder (T003). Question: may table withholding for a pay period exceed the pay of that period? If a table line's amount is above the pay (possible when an income between lines is looked up at the next line up, or below a table's first line in addition tables), what does the payer withhold? Any rule that withholding must leave part of the pay."
@@ -1444,8 +1444,8 @@
         "publisher": "OpenJS Foundation (Node.js project)",
         "published": "2026-11-10"
       },
-      "checked_on": "2026-12-12",
-      "next_check": "2027-03-12",
+      "checked_on": "2026-12-13",
+      "next_check": "2027-03-13",
       "trigger": null,
       "notes": "Stability index of the built-in node:sqlite module in the Node.js version pinned in package.json engines (>=26.13.1 <27) (T015, store scenarios). Read 2026-12-12 [V]: v26.13.1 and v26.15.0 (latest v26, 2026-12-07) docs both say 'Stability: 1.2 - Release candidate' (history: v25.7.0 'SQLite is now a release candidate.'; v23.4.0/v22.13.0 'no longer behind --experimental-sqlite but still experimental'), so no flag is needed. Release candidate is a stage of Stability 1 - Experimental; the docs say only that experimental features 'may also emit a warning'; whether loading node:sqlite emits an ExperimentalWarning in 26.x is not stated [?]. The constructor has a 'timeout' option (busy timeout in ms, default 0; added v24.0.0/v22.16.0); PRAGMA busy_timeout and BEGIN IMMEDIATE through exec() are not mentioned in the docs [?]. DEP0210 (v26.11.0, documentation-only): 'DatabaseSync' class renamed to 'Database'; 'DatabaseSync' is kept as a deprecated alias. published = release date of v26.13.1 in nodejs.org/dist/index.json (the docs page itself is undated). Primary source: the Node.js API documentation for that version."
     }
