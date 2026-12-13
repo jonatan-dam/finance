@@ -56,9 +56,15 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; awaiting the tests gate (`pnpm task approve T021 tests`).
+- **Phase and state:** tests phase done, but blocked in the runner. Every tests session ends in a
+  hand-off restart because the runner's tests postcondition "the working tree is not clean
+  afterwards" (`scripts/task.mjs`) fails on the untracked `.vitest/json/output.json`. An earlier tests
+  session made that JSON test report by mistake (`vitest.config.ts` does not write it). This role
+  may not delete it. The owner must run `rm -r .vitest` and could add `.vitest/` to `.gitignore`.
   Spec phase done earlier (SPEC amendment for A4–A7, A24, X26–X30; commit "T021: hand-off spec").
-- **Done (tests phase, 2026-12-13):** interface stubs in `src/adapters/enable-banking/index.ts`
+- **Done (fifth tests session, 2026-12-13):** found the cause of the restarts (above). No test or stub
+  changed. Commit "T021: hand-off tests".
+- **Done (tests phase, earlier sessions):** interface stubs in `src/adapters/enable-banking/index.ts`
   (every function throws "not implemented"; `ENABLE_BANKING_FIELDS` and `UNSTABLE_FIELDS` empty) and
   `types.ts` (the SPEC's types). No implementation was on the branch (step 1a does not apply).
   Shared test helpers in `tests/helpers/enable-banking.ts`: fake `HttpClient` that records requests,
@@ -92,25 +98,17 @@ pair generated at test time. No test touches the network.
   only the kind for balances.
 - SPEC-QUESTION: which values do `fields.status` (the code as delivered or the mapped status) and
   `fields.remittance_information` (an array in the source) hold? The tests do not assert them.
-- **Next step:** tests gate. Then the plan phase (the plan decides whether the shared types move to
-  `src/core`).
-- **Failing checks:** the new tests fail as intended. `pnpm public:check` FAILs only on
-  `.vitest/json/output.json`, a JSON test report this session created by mistake. The guard does
-  not let this role delete it. It is untracked and not committed; the owner can delete `.vitest/`.
-  `pnpm fixtures:check`, `pnpm secrets:scan`, lint and format PASS for the changed files.
+- **Next step:** the owner deletes `.vitest/`, then runs the tests gate (`pnpm task approve T021
+  tests`). Do not start another tests session; it changes nothing. Then the plan phase (the plan
+  decides whether the shared types move to `src/core`).
+- **Failing checks:** the new tests fail as intended. The third and fourth sessions checked again:
+  `pnpm typecheck` PASS, 243 fail on "not implemented" or the empty field lists, and there are no
+  type, syntax or import errors. `pnpm fixtures:check` PASS. `pnpm public:check` FAILs only on
+  `.vitest/json/output.json`. The runner's clean-tree postcondition fails on the same file.
 - **Files changed:** src/adapters/enable-banking/{index.ts, types.ts, eb.*.test.ts},
   tests/helpers/enable-banking.ts, fixtures/adapters/enable-banking/shared-setup.json,
   docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
 - No open TEST-DISPUTE or SCOPE lines; three SPEC-QUESTION lines above.
-- **Re-run check (2026-12-13, third tests session):** the runner started the tests phase again
-  after the hand-off. No test or stub was changed. Checked again: every A1–A28 and X1–X30 is named
-  in a test; `pnpm typecheck` PASS; 243 fail (all "not implemented", including the 8 property tests,
-  plus the 2 empty field lists), the other tests in the module pass; `pnpm fixtures:check` PASS.
-- **Re-run check (2026-12-13, fourth tests session):** the runner started the tests phase again
-  (tests restarts: 2). Still no test or stub changed. Same result: `pnpm typecheck` PASS; 9 files,
-  243 fail ("not implemented", the property tests failing on it, and the 2 empty field lists); no
-  type, syntax or import error; `pnpm fixtures:check` PASS. The phase is complete; the next step is
-  the owner's tests gate (`pnpm task approve T021 tests`), not another tests session.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new

@@ -35,7 +35,8 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T021: tests gate; 3 SPEC-QUESTION lines in the task file; delete the stray untracked `.vitest/`
-  (fails public:check). Fact `enable_banking.access_limit_unit` is still [?] (ingest schedule only).
+  first: it fails public:check, and it makes the runner restart the tests phase again and again
+  (its working-tree-clean postcondition). Fact `enable_banking.access_limit_unit` is still [?] (ingest schedule only).
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
