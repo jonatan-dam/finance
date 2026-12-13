@@ -14,8 +14,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T021 follow-ups: move the shared adapter types to core (SPEC change); SPEC wording pass for its
-   SPEC-QUESTIONs (blank strings, field contents, balance error index, shape checks, other HTTP statuses [U]).
+2. T023: move the shared adapter types to core (SPEC change) and settle the T021 SPEC-QUESTIONs
+   (blank strings, field contents, balance error index, shape checks, other HTTP statuses [U]).
 3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
