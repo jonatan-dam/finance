@@ -16,7 +16,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 ## Next 3 tasks
 
 1. T019: ingest dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`, T004 spec);
-   accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
+   accept or revise ADR 0009 there. Follow-up: T020 config server URL/key tests (spec first).
 2. T005: Enable Banking adapter tests and implementation, after the fact check listed below.
 3. Planner and planner-web tasks: they name
    core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
