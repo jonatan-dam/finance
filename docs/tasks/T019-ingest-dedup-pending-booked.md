@@ -49,24 +49,21 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 ## Progress / hand-off (written by /end-session)
 - TEST-DISPUTE: src/ingest/dedup.pending.test.ts > D22 match windows and stale age count calendar days (month end, year end, 29 February) > "E18: 2026-02-26 + 5 days is 2026-03-03 (booked), + 6 is 2026-03-04 (not)": the second half expects no events. But the stored pending record (02-26, `staleFlagged: false`) stays `pending` (`pendingComplete: false`), and with `asOf` 2026-03-20 it is 22 days old, more than `staleAfterDays` 10. SPEC step 5 and D15 require one `pending-stale` (ageDays 22). The SPEC's E18 row also uses the shared `pendingComplete: true`, which would make the record `vanished` instead. Possible fixes: expect the stale event, use `pendingComplete: true` and expect `pending-vanished`, or compare only the inserts and booked events.
 - TEST-DISPUTE: src/ingest/dedup.pending.test.ts > D22 match windows and stale age count calendar days (month end, year end, 29 February) > "E19: 2028-02-26 + 5 days is 2028-03-02 (booked), 2028-03-03 is 6 days (not)": same cause. The pending record (2028-02-26) stays `pending` and with `asOf` 2028-03-10 it is 13 days old, more than 10, so SPEC step 5 requires `pending-stale` (ageDays 13). The test expects no events, and the SPEC's E19 row expects `pending → vanished` (shared `pendingComplete: true`).
-- **Implement session (2026-12-13):** plan steps 1–6 done and committed ("T019: add internal date helper
-  and ingestRules", "T019: implement keys, validation, planImport and applyPlan"). Of 298 ingest tests,
-  296 pass and only the two disputed tests above fail. Typecheck and eslint on `src/ingest` pass.
-  Step 7 (`pnpm check`, ADR 0009 status line, ticking D1–D23) waits for the dispute to be resolved.
-- **Phase and state:** plan: done, awaiting the plan gate (`pnpm task approve T019 plan`).
-  spec and tests: done, gates passed (earlier sessions).
-- **Done:** `docs/tasks/T019-plan.md` (7 steps; new files `dates.ts`, `rules.ts`, `keys.ts`,
-  `validate.ts`, `plan.ts`, `apply.ts` in `src/ingest`, `index.ts` delegates; no dependency).
-  ADR 0009 is **accepted as written**, with reasons in the plan. The plan's decisions were checked
-  against the approved tests (property generators, helper oracle, boundary bans, core money exports).
-  Commit: "T019: hand-off plan".
-  Earlier tests phase: 268 tests in `src/ingest/dedup.{examples,booked,pending,validation,rules,properties,boundaries}.test.ts`,
-  oracle `tests/helpers/ingest.ts`, fixture `fixtures/ingest/shared-setup.json`, stubs in
-  `src/ingest/index.ts` and `types.ts` (commit "T019: hand-off tests").
-- **Next step:** owner reviews the plan at the plan gate; then the implement phase follows plan steps 1–7.
-- **Failing checks:** the behavioural ingest tests fail with "not implemented" (expected until
-  implemented); typecheck, lint and fixtures:check passed at the tests hand-off. This session changed docs only.
-- **Files changed:** `docs/tasks/T019-plan.md`, `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
+- **Phase and state:** implement: blocked by the two TEST-DISPUTE lines above (the runner sends
+  the task back to the tests gate).
+- **Done:** plan steps 1–6. New files `dates.ts`, `rules.ts`, `keys.ts`, `validate.ts`, `plan.ts`
+  and `apply.ts` in `src/ingest`; `index.ts` now only re-exports. No dependency added. Commits:
+  "T019: add internal date helper and ingestRules", "T019: implement keys, validation, planImport
+  and applyPlan", "T019: record test dispute for E18 and E19 stale expectations".
+- **Next step:** after the tests gate settles E18/E19, rerun `pnpm exec vitest run src/ingest`.
+  If the fix only changes the expectations, no code change is expected. Then do plan step 7: `pnpm check`,
+  the ADR 0009 status line (if the guard allows `docs/adr/`), tick D1–D23, and hand off.
+- **Failing checks:** `pnpm exec vitest run src/ingest`: 296 of 298 pass; the 2 disputed D22 tests
+  fail on an extra `pending-stale` event. `pnpm check` was not run (it would fail on these 2).
+  Typecheck and eslint on `src/ingest` pass.
+- **Files changed:** `src/ingest/dates.ts`, `src/ingest/rules.ts`, `src/ingest/keys.ts`,
+  `src/ingest/validate.ts`, `src/ingest/plan.ts`, `src/ingest/apply.ts`, `src/ingest/index.ts`,
+  `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
 - SPEC-QUESTION (answered in the plan as implementation decisions; a SPEC note can follow):
   ordinal tie-break for equal fingerprints is rawRef [L]; step 3.2 uses an up-front "seen in batch"
   set, so item X with P's original key matches P through 3.1 [L]; duplicate "s" keys in one batch:
@@ -78,6 +75,9 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
   Not tested; needs a SPEC follow-up, for example letting 3.1 also match a record by `id`.
 
 ## Decisions and assumptions (with labels)
+- Implement (2026-12-13): step 3.2 tolerance matching runs only when `pendingHasStableId` is false,
+  as the SPEC's open-question note on null stable ids reads [L]. A step 3.1 stable-id amount change
+  keeps the stored `transactionDate` and `bookingDate`, as the plan specifies [L].
 - Owner brief (2026-12-13): feature, module ingest, risk normal, no new dependencies.
 - Criteria D1–D19 come from the SPEC section approved under T004 (2026-12-10) [V].
 - Fact `enable_banking.pending_id_stable_on_booking` is [V]; the dedup rules may rely on it as the
