@@ -48,19 +48,44 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
 - [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; SPEC sections are draft, awaiting the spec gate.
-- **Done (spec session, 2026-12-13):** new `src/core/SPEC.md` §Adapter output types (C1–C7, examples,
-  invariants, out of scope, open questions); `src/adapters/enable-banking/SPEC.md` T023 amendment
-  (types re-exported from core, T021 SPEC-QUESTIONs written in, A29–A41, X31–X40); matching re-export
-  wording in the ingest and config SPECs; core CLAUDE.md purpose and invariant. Commit "T023: hand-off spec".
-- **Next step:** the owner approves with `pnpm task approve T023 spec` (or rejects with a reason); then
-  the tests phase writes C1–C7 (type-level and static source tests) and A29–A41 (behaviour tests that
-  should pass on the T021 code at once).
-- **Failing checks:** none (`public:check` PASS; no code changed).
-- **Files changed:** docs/tasks/T023-move-adapter-types-core.md, src/core/SPEC.md, src/core/CLAUDE.md,
-  src/adapters/enable-banking/SPEC.md, src/ingest/SPEC.md, src/config/SPEC.md, docs/STATUS.md
-- SPEC-QUESTION (for the tests phase): whether vitest `expectTypeOf` is covered by `pnpm typecheck`
-  over test files [U]; if not, use an equivalent compile-time equality helper.
+- **Phase and state:** tests phase done; awaiting the tests gate (`pnpm task approve T023 tests`).
+- **Done (tests session, 2026-12-13; commit "T023: hand-off tests"):**
+  - Stubs: `src/core/types.ts` declares `IsoDate`, `FetchedTransaction`, `FetchBatch`, `AccountBalance`
+    exactly as in SPEC §Adapter output types; `src/core/index.ts` re-exports them with `export type`.
+    Nothing else changed: config, ingest and enable-banking still declare their own copies.
+  - `src/core/adapter-types.test.ts`: C1 (type-only import), C2 (Equal against literal SPEC shapes, with
+    a self-test that the helper tells readonly/null/optional/brand apart; the SPEC example values and its
+    four `@ts-expect-error` cases), C3 (re-exports from config, ingest and enable-banking equal core's;
+    values assignable both ways), C4 (one declaration per name in non-test `src/**`, under `src/core/`),
+    C5 (config, ingest, enable-banking import or re-export the names only from core's index or their own
+    files), C6 (runtime export list of core unchanged; core imports only its own files; the four names
+    exported only by `export type`). C1–C3 and C6 pass (type checks run in `pnpm typecheck`). **Fails:**
+    C4 ×4 (duplicates in config, ingest, enable-banking and facts) and C5 ×2 (ingest and enable-banking
+    import `IsoDate` from config); right reason, wrong value.
+  - `src/adapters/enable-banking/eb.amendment.types.test.ts`: A29 (type equality with core passes;
+    **fails** ×3: `types.ts` still declares `FetchedTransaction`, `FetchBatch`, `AccountBalance`).
+  - `src/adapters/enable-banking/eb.amendment.parse.test.ts`: A30 (X31 + property), A31 (X32 and the
+    Fields table), A32 (X33), A33 (X34), A34 (X35 + two date properties), A35, A36 (X36). All pass at
+    once on the T021 code, as the SPEC expects (1a: behaviour came first). No SPEC/code mismatch found.
+  - `src/adapters/enable-banking/eb.amendment.io.test.ts`: A37 (X37), A38 (X39 revoke), A39 (X39 empty
+    fetch), A40 (X40), A41 (X38, plus 304/600 and a POST). All pass at once on the T021 code.
+  - C7 is the existing suite: all approved tests pass with the stubs (full run: only the 9 new static
+    failures above).
+  - No new fixtures (inline synthetic values, as in the T021 tests).
+- **Next step:** owner tests gate; then the plan phase (config, ingest and enable-banking re-export the
+  types from core and drop their copies; facts per the SPEC-QUESTION below).
+- **Failing checks:** `pnpm test`: the 9 new static tests fail as intended (C4 ×4, C5 ×2, A29 ×3); all
+  else passes. `pnpm typecheck`, eslint, biome and `pnpm fixtures:check` PASS.
+- **Files changed:** src/core/types.ts, src/core/index.ts, src/core/adapter-types.test.ts,
+  src/adapters/enable-banking/eb.amendment.types.test.ts,
+  src/adapters/enable-banking/eb.amendment.parse.test.ts,
+  src/adapters/enable-banking/eb.amendment.io.test.ts, docs/tasks/T023-move-adapter-types-core.md,
+  docs/STATUS.md
+- SPEC-QUESTION: `src/facts/types.ts` also declares `IsoDate = string` and `src/facts/index.ts`
+    exports it, but the SPEC's re-export list names only config, ingest and enable-banking. C4 as
+    written ("non-test source under `src/`") requires facts to re-export core's `IsoDate` too (facts may
+    import `src/core/index.ts`). The C4 test follows the criterion literally and fails on facts until
+    then. Should the SPEC add facts to the re-export list, or should C4 exempt facts?
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module core, risk security, no new dependencies.
@@ -103,3 +128,10 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
   - Tests phase: these criteria describe merged code, so new tests are expected to pass at once. A
     failing one is a SPEC/code mismatch to report, not a reason to change code silently [L].
   - No new facts and no config options.
+- Tests phase (2026-12-13):
+  - Type-level criteria use a local `Equal<A, B>` identity helper and `@ts-expect-error`; `pnpm
+    typecheck` compiles test files (tsconfig `include` has `src/**/*.ts`) [V, tsconfig 2026-12-13]. This
+    settles the spec phase's `expectTypeOf` question.
+  - C4 is tested literally over all non-test `src/**`, so `src/facts`' own `IsoDate` counts [V, source
+    2026-12-13]; raised as a SPEC-QUESTION.
+  - A30–A41 were run against the T021 code: all pass, so the SPEC matches the merged behaviour [V, test run].
