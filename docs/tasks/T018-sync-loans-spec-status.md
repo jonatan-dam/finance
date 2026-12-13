@@ -41,7 +41,16 @@ No behaviour, interface, test or acceptance-criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; ready for the plan gate.
+- **Done:** wrote `docs/tasks/T018-plan.md` (6 steps), committed as "T018: hand-off plan".
+- **Next step:** the plan gate; after approval the mechanic follows the plan from step 1.
+- **Failing checks:** none run (the planner changed no code).
+- **Files changed:** `docs/tasks/T018-plan.md`, `docs/tasks/T018-sync-loans-spec-status.md`.
+- Open questions for the owner:
+  - "Next 3 tasks" item 2 says T005 waits until "its API facts are checked", but all
+    `enable_banking.api.*` facts are now [V]. The plan leaves item 2 alone because the task scopes only
+    item 3. Should item 2 change too?
+  - `docs/tasks/T017-loan-amortisation.md` line 23 (see Decisions) is still unresolved.
 
 ## Decisions and assumptions (with labels)
 
@@ -61,3 +70,6 @@ Not started.
 - `docs/tasks/T017-loan-amortisation.md` line 23 still says the amendment is "draft, awaiting the
   spec gate"; it is outside `paths:` and stays as a historical record [U]. Ask the owner if it
   should be updated too.
+- Planner (2026-12-13): both merges are in `git log` (`08be145` #36, `4abc6a8` #45) [V]. Fact
+  labels were re-read and match the list above [V]. The T006 item holds no open point apart from
+  its `lending.*` facts, so the plan removes it [L]. The T003 item gets its current label [L] added.
