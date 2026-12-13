@@ -3,6 +3,8 @@
 Status: approved and merged (T002: instance config; T010: `ingest` and profile matching fields;
 T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
 Planner options (T014: `planner`, `planner_web`): approved at the T014 spec gate and merged (PR #38).
+Server URL and keys (T020: `actual.server_url` raw-string rule, `actual.api_key_ref`, key names in
+issue paths): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -279,6 +281,28 @@ export type StoreConfig = {
   accepts.
 - `alerts.to` is a syntactically valid e-mail address when `channel` is `"email"`.
 - `actual.server_url` is an absolute `https:` URL; `http:` only for the host name `localhost`.
+  In full (T020; the loader has applied the user-info, query and fragment part since T002's
+  security round), the value is a JSON string that meets all of these:
+  - It has no whitespace and no control character: no character that JavaScript's `\s` matches, and
+    none in U+0000–U+001F or U+007F–U+009F.
+  - It has no `?`, `#`, `@` or `\` anywhere, so there is no query, fragment or user info, not even
+    an empty one, and no backslash for the parser to turn into `/`.
+  - It starts with exactly `https://` (lower case) followed by a character other than `/`, or with
+    exactly `http://localhost` (lower case) followed by the end of the string, `:` or `/`.
+  - `new URL(value)` (WHATWG parser) succeeds. The parsed URL has protocol `https:`, or `http:` with
+    host name `localhost`, and an empty user name, password, `search` and `hash`.
+  - A port, a path and a trailing `/` are allowed. The case of an `https` host name is not checked.
+  - The value is returned exactly as written, with no normalising.
+  - A value that breaks several of these rules gives exactly one `invalid-schema` issue, at
+    `actual.server_url`. A missing value or a non-string gives one too.
+- `actual.api_key_ref` and `actual.budget_ref` are required `SecretRef`s like every other `*_ref`
+  field. There is no rule between them; both may name the same secret (T020).
+- Key names in issue paths (T020): an object key is written into `path` as it is only when it is
+  1–64 characters from `[A-Za-z0-9_.-]`. Any other key is written as the fixed text
+  `<unprintable key>`. This holds for unknown keys at every level and for keys of `profiles`. The
+  key's own text then appears in no `path`, `message` or `formatConfigIssues` line. Two unknown keys
+  in one object that both become `<unprintable key>` may be reported as one issue, because repeated
+  (kind, path, message) issues are merged.
 - `store.tables_dir` is optional; when present it is a non-empty string that starts with `/` and has
   no `..` path segment (T009).
 - `ingest` is a required top-level object with three required fields (T010):
@@ -554,6 +578,74 @@ documentation range `192.0.2.0/24` only.
       `src/config/index.ts`. `InstanceConfig.planner` and `InstanceConfig.planner_web` have the types
       in §Public API (type-level test).
 
+<a id="server-url-and-keys"></a>
+
+### Server URL and keys (T020)
+
+Public API: no change. `ActualConfig` keeps its type. `safeKey` stays internal to `src/config` and is
+tested only through `parseConfig` and `formatConfigIssues`. The tests phase adds to the existing
+tests and fixtures and does not edit the approved T002 AC9 and AC17 tests. Every case starts from
+`fixtures/config/valid.json` with one field changed. "Rejected" means `ok: false` with an
+`invalid-schema` issue at `actual.server_url`. All hosts are `*.example` or `localhost`.
+
+- [ ] U1 `actual.server_url` accepts each of these, and the returned value equals the input string
+      exactly: `"https://actual.example"`, `"https://actual.example/"`,
+      `"https://actual.example:5006"`, `"https://actual.example:5006/budget"`,
+      `"https://actual.example/budget/"`, `"https://actual.example/a%20b"`,
+      `"https://Actual.Example"`, `"https://localhost:5006"`, `"http://localhost"`,
+      `"http://localhost/"`, `"http://localhost:5006"` and `"http://localhost:5006/budget"`.
+- [ ] U2 A query, fragment or user info, even an empty one, is rejected:
+      `"https://actual.example/?"`, `"https://actual.example?x=1"`, `"https://actual.example/#"`,
+      `"https://actual.example/#top"`, `"https://u@actual.example"`, `"https://u:pw@actual.example"`,
+      `"https://:pw@actual.example"`, `"https://@actual.example"`, `"https://actual.example/a@b"` and
+      `"http://localhost:5006/?x=1"`.
+- [ ] U3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space,
+      a space inside the path, a tab inside the path, a trailing `\n`, a trailing `\r\n`, U+0000
+      inside the path, U+007F inside the path, U+00A0 (no-break space) at the end, and U+2028 at the
+      end, each added to `"https://actual.example/budget"`.
+- [ ] U4 A wrong prefix is rejected: `"HTTPS://actual.example"`, `"Https://actual.example"`,
+      `"https:actual.example"`, `"https:/actual.example"`, `"https:///actual.example"`,
+      `"https://actual.example\\budget"` (one backslash), `"https:\\\\actual.example"` (two
+      backslashes), `"//actual.example"`, `"actual.example"`, `"/relative/path"`, `""`,
+      `"ftp://actual.example"` and `"wss://actual.example"`.
+- [ ] U5 Plain `http` to any host but `localhost`, written exactly so, is rejected:
+      `"http://actual.example"`, `"http://actual.example:5006"`, `"http://127.0.0.1:5006"`,
+      `"http://[::1]:5006"`, `"http://localhost.:5006"`, `"http://localhost.example"`,
+      `"http://localhostx:5006"`, `"http://LOCALHOST:5006"` and `"http://Localhost"`.
+- [ ] U6 A missing `actual.server_url`, and the values `42`, `null`, `true`,
+      `["https://actual.example"]` and `{}`, are each rejected.
+- [ ] U7 A value that breaks several rules at once, `" HTTP://u@actual.example/?#"`, gives exactly one
+      issue in total for the otherwise valid config, at `actual.server_url`.
+- [ ] U8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
+      `server_url`. Checked with distinctive synthetic values:
+      `"https://zz-distinct-user-zz@actual.example"`, `"https://actual.example/?zz-distinct-query-zz"`
+      and `"http://zz-distinct-host-zz.example"`.
+- [ ] U9 `adapters.enable_banking.redirect_url` keeps its T011 rule: `"https://app.example/cb?x=1"`
+      is still accepted. The T011 E5 tests pass unchanged.
+- [ ] A1 A missing `actual.api_key_ref` returns `invalid-schema` at `actual.api_key_ref`, and a
+      missing `actual.budget_ref` at `actual.budget_ref`. `"abc123token"`, `"secret:"`,
+      `"secret:Upper"`, `"secret:under_score"`, `""`, `42` and `null` are each rejected at
+      `actual.api_key_ref`. `"secret:actual-api-key"` is accepted and returned unchanged.
+- [ ] A2 `actual.api_key_ref` and `actual.budget_ref` both set to `"secret:actual-shared"` load with
+      `ok: true`, because there is no rule between them. With `api_key_ref: "zz-distinct-apikey-zz"`,
+      no issue `message` or `formatConfigIssues` line contains `zz-distinct-apikey-zz`.
+- [ ] K1 An unknown key inside `actual` whose name is plain is shown as it is: the key
+      `"zz_extra-key.1"` gives an `invalid-schema` issue at `actual.zz_extra-key.1`. A key of exactly
+      64 `a` characters gives an issue at `actual.` followed by those 64 characters.
+- [ ] K2 Each of these unknown keys inside `actual` gives an `invalid-schema` issue at
+      `actual.<unprintable key>`, and no issue `path` or `message` contains the key's text (except
+      the literal key `"<unprintable key>"`, whose text is the placeholder): 65 `a` characters,
+      `"bad key"`, `"x\nf.json: forged: line"`, `""`, `"nøkkel"`, `"a:b"`, `"a/b"`, `"a\"b"` and
+      `"<unprintable key>"`. Two such keys in one object give at least one issue at that path.
+- [ ] K3 The placeholder is used at every level. The unknown key `"bad key"` at the top level gives an
+      issue at `<unprintable key>`, inside `banks[0]` at `banks[0].<unprintable key>`, and inside
+      `adapters.enable_banking` at `adapters.enable_banking.<unprintable key>`. A `profiles` entry
+      under the key `"Bad Key"` (a copy of a valid profile) gives at least one issue at
+      `profiles.<unprintable key>`, and no issue `path` contains `Bad Key`.
+- [ ] K4 A key cannot forge a line. For a config whose only problem is the unknown key
+      `"x\nf.json: forged: line"` inside `actual`, `formatConfigIssues` returns as many lines as
+      there are issues, and its output does not contain `forged`.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -608,6 +700,23 @@ Property-test invariants (T014; the T002 generators cover `planner` and `planner
 - Upper-casing any letter of an `allowed_hosts` entry makes a valid config invalid, with an issue at
   that entry.
 
+Property-test invariants (T020; generated `server_url` strings and unknown key names):
+- For any string `s` set as `actual.server_url` in a valid config: when the result is `ok`, `s` has no
+  whitespace or control character and no `?`, `#`, `@` or `\`, starts with `https://` + a non-`/`
+  character or with `http://localhost` + end, `:` or `/`, `new URL(s)` succeeds, and the returned
+  `server_url` is `s` exactly. When the result is not `ok` and the rest of the config is valid,
+  there is exactly one issue, at `actual.server_url`.
+- Inserting any one of `?`, `#`, `@`, `\`, a space, a tab, `\n`, U+0000 or U+00A0 at any position
+  of a valid `server_url` makes the config invalid, with an issue at `actual.server_url`.
+- Upper-casing any letter of the scheme of a valid `server_url`, or of `localhost` in a valid
+  `http://localhost` value, makes the config invalid, with an issue at `actual.server_url`.
+- For any key `k` added to `actual` that is not `server_url`, `budget_ref`, `api_key_ref` or
+  `__proto__`, there is an issue at `actual.<k>` when `k` matches `^[A-Za-z0-9_.-]{1,64}$`, and
+  otherwise at `actual.<unprintable key>`. In the second case no issue `path` or `message` contains
+  `k` (for `k` of at least 4 characters that is not a substring of a fixed message or of the
+  placeholder).
+- `formatConfigIssues(error)` always has exactly `error.issues.length` lines, whatever the key names.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -658,6 +767,18 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `planner_web.allowed_hosts: ["planner.example", "Planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[1]` |
 | `planner_web.allowed_hosts: ["planner.example", "planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[1]` |
 | `planner_web.allowed_hosts: ["https://planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[0]` |
+| `actual.server_url: "https://actual.example:5006/budget/"` (T020) | `ok: true`, returned unchanged |
+| `actual.server_url: "http://localhost:5006"` | `ok: true` |
+| `actual.server_url: "https://actual.example/#"` | `invalid-schema` at `actual.server_url` (empty fragment) |
+| `actual.server_url: "https://@actual.example"` | `invalid-schema` at `actual.server_url` (empty user info) |
+| `actual.server_url: " https://actual.example"` | `invalid-schema` at `actual.server_url` (leading space) |
+| `actual.server_url: "https:actual.example"` | `invalid-schema` at `actual.server_url` (no `//`) |
+| `actual.server_url: "http://LOCALHOST:5006"` | `invalid-schema` at `actual.server_url` |
+| `actual.server_url: "http://127.0.0.1:5006"` | `invalid-schema` at `actual.server_url` |
+| `actual.api_key_ref` and `actual.budget_ref` both `"secret:actual-shared"` | `ok: true` |
+| extra key `actual["zz_extra-key.1"]` | `invalid-schema` at `actual.zz_extra-key.1` |
+| extra key `actual["bad key"]` | `invalid-schema` at `actual.<unprintable key>` |
+| extra key `actual["x\nf.json: forged: line"]` | `invalid-schema` at `actual.<unprintable key>`; one output line per issue |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -710,7 +831,9 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `alerts.consent_warn_days` | int[] | required | Days before consent expiry to warn | `[14, 3]` |
 | `alerts.balance_mismatch_tolerance_ore` | Money | required | Allowed difference before a balance alert | `0` |
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
-| `actual.server_url` | URL | required | Actual Budget server | `https://actual.example` |
+| `actual.server_url` | `https://` URL, or `http://localhost` URL; no query, fragment, user info, backslash, whitespace or control character (T020) | required | Actual Budget server; a port and a path are allowed; returned as written | `https://actual.example` |
+| `actual.budget_ref` | `secret:<name>` | required | Reference to which budget on the Actual Budget server the app uses | `"secret:actual-budget"` |
+| `actual.api_key_ref` | `secret:<name>` | required | Reference to the credential the app uses with the Actual Budget server; may name the same secret as `budget_ref` (T020) | `"secret:actual-api-key"` |
 | `store.tables_dir` | absolute path | absent | Private directory for the downloaded withholding tables, outside the repository; absent when the instance has none (T009, `src/store/SPEC.md`) | `"/var/lib/example-app/tables"` |
 | `ingest.pending_match_window_days` | integer ≥ 0 | required | A booking may be at most this many days after the pending item's date to match it (T010, `src/ingest/SPEC.md`) | `5` |
 | `ingest.pending_amount_tolerance_ore` | Money ≥ 0 | required | Largest booked − pending difference still treated as the same purchase (T010) | `5000` |
@@ -774,6 +897,20 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Upper bounds on `past_spending_months` and `savings.monthly_ore`.
   - Making the page's protocol limits (body size, timeouts) config options; they stay constants in
     `src/planner-web/limits.ts`.
+- T020 leaves these out:
+  - Contacting an Actual Budget server, checking that `server_url` is reachable, or checking that the
+    key behind `api_key_ref` is valid there.
+  - Resolving `api_key_ref` or `budget_ref`.
+  - Normalising `server_url` (lower-casing the host, removing a trailing `/`); it is returned as
+    written.
+  - Plain `http` to `127.0.0.1`, `[::1]` or any loopback name other than `localhost` (decided
+    against at the T020 interview).
+  - A rule between `api_key_ref` and `budget_ref`, such as "must differ" (decided against at the
+    T020 interview).
+  - Applying the T020 raw-string checks to `adapters.enable_banking.redirect_url`; its T011 rule is
+    unchanged.
+  - Tests for the same key-name rule in `src/facts` (`safeKey` there); a separate follow-up task.
+  - Exporting `safeKey` from `src/config/index.ts`.
 
 ## Open questions
 
@@ -808,3 +945,16 @@ values in `config/example.json`. Owner values live in the private instance confi
 - The 0–100 bound on `planner.savings.percent` is a range check on a share, not a financial value, so
   it is not a fact [U: decision]. The same holds for the port and idle-minute ranges, which come from
   `src/planner-web/SPEC.md` (T014).
+- Whether `adapters.enable_banking.redirect_url` should get the same raw-string checks as
+  `server_url` (no whitespace or control character, exact lower-case prefix, no `\`). Today a
+  leading space or a tab there is removed by the parser and the value is accepted [?]. A follow-up
+  task would amend the T011 rule (T020).
+- Whether `src/facts` needs the K1–K4 key-name tests too; its `safeKey` has the same rule and no
+  tests [?]. A follow-up task (T020).
+- The WHATWG parser accepts port `0` (`"https://actual.example:0"`). Whether config should require a
+  port of 1–65535 in `server_url` [?] (T020).
+- A non-ASCII host name (for example an internationalised domain) is accepted and returned as
+  written, while the parser would turn it into punycode. Whether to reject non-ASCII in `server_url` [?]
+  (T020).
+- Whether the Actual Budget server's credential is an API key or a server password; the field keeps
+  the name `api_key_ref` either way [U] (T020).
