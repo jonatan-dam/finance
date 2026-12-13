@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T021 Enable Banking adapter: tests written (A1–A28, X1–X30; 243 fail on stubs), **awaiting the tests gate**.
+T021 Enable Banking adapter: tests written (A1–A28, X1–X30; 249 of 260 fail on stubs; A16 parser tests added), **awaiting the tests gate**.
 T020 config server URL and key-name rules (tests and implementation): merged.
 T019 ingest dedup, T018 loans SPEC sync, T017 loans amortisation, T016 status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T020, runner/CI and facts PRs. ADR 0009 proposed.
@@ -34,7 +34,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T021: the stray `.vitest/` is gone; run the tests gate, 3 SPEC-QUESTIONs. Optionally add
+- T021: the stray `.vitest/` is gone; run the tests gate, 4 SPEC-QUESTIONs. Optionally add
   `.vitest/` to `.gitignore`. `access_limit_unit` still [?].
 - Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 

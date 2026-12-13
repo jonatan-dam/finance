@@ -590,3 +590,75 @@ describe("A24 parseBalances: the first balance of the profile's type, amount in 
     expect(parseBalances(raw, RAW_REF, PROFILE)).toEqual(parseBalances(raw, RAW_REF, PROFILE));
   });
 });
+
+// A16 applied to the pure parsers: they read the stored raw bodies, so a body that is not JSON, or
+// one without the array the parser reads (§ Parsing: the `transactions` array of each page, the
+// `balances` array), is an invalid response, not an empty result.
+describe("A16 parsing a stored body: not JSON gives invalid-response json; no array to read gives shape", () => {
+  it("parseTransactions: a page that is not JSON gives invalid-response json", () => {
+    for (const body of ["not json", "{broken", ""]) {
+      expect(err(parseTransactions(rawTx([body]), RAW_REF, PROFILE)), body).toEqual({
+        kind: "invalid-response",
+        detail: "json",
+      });
+    }
+  });
+
+  it("parseTransactions: a bad later page fails the whole account, after a valid first page", () => {
+    const pages = [page([item({})], "k1"), "{broken"];
+    expect(err(parseTransactions(rawTx(pages), RAW_REF, PROFILE))).toEqual({
+      kind: "invalid-response",
+      detail: "json",
+    });
+  });
+
+  it("parseTransactions: a JSON page without a transactions array gives invalid-response shape", () => {
+    for (const body of [
+      "{}",
+      '{"continuation_key":null}',
+      "[]",
+      "null",
+      '"BOOK"',
+      "42",
+      '{"transactions":"none"}',
+      '{"transactions":{}}',
+    ]) {
+      expect(err(parseTransactions(rawTx([body]), RAW_REF, PROFILE)), body).toEqual({
+        kind: "invalid-response",
+        detail: "shape",
+      });
+    }
+  });
+
+  it("parseTransactions: an empty transactions array is valid and gives no transactions", () => {
+    const { batch, skipped } = ok(parseTransactions(rawTx([page([], null)]), RAW_REF, PROFILE));
+    expect(batch.transactions).toEqual([]);
+    expect(skipped).toEqual([]);
+  });
+
+  it("parseBalances: a body that is not JSON gives invalid-response json", () => {
+    for (const body of ["not json", "{broken", ""]) {
+      expect(err(parseBalances(rawBal(body), RAW_REF, PROFILE)), body).toEqual({
+        kind: "invalid-response",
+        detail: "json",
+      });
+    }
+  });
+
+  it("parseBalances: a JSON body without a balances array gives invalid-response shape", () => {
+    for (const body of [
+      "{}",
+      "[]",
+      "null",
+      '"ITAV"',
+      "42",
+      '{"balances":{}}',
+      '{"balances":"ITAV"}',
+    ]) {
+      expect(err(parseBalances(rawBal(body), RAW_REF, PROFILE)), body).toEqual({
+        kind: "invalid-response",
+        detail: "shape",
+      });
+    }
+  });
+});

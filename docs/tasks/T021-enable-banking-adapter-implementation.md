@@ -56,13 +56,20 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; `.vitest/` was removed, so the runner block below should be
-  cleared. Earlier: every tests session ended in a
-  hand-off restart because the runner's tests postcondition "the working tree is not clean
+- **Phase and state:** tests phase done; awaiting the tests gate. `.vitest/` is removed. Earlier,
+  tests sessions ended in a hand-off restart because the runner's tests postcondition "the working tree is not clean
   afterwards" (`scripts/task.mjs`) fails on the untracked `.vitest/json/output.json`. An earlier tests
   session made that JSON test report by mistake (`vitest.config.ts` does not write it). This role
   may not delete it. The owner must run `rm -r .vitest` and could add `.vitest/` to `.gitignore`.
   Spec phase done earlier (SPEC amendment for A4–A7, A24, X26–X30; commit "T021: hand-off spec").
+- **Done (seventh tests session, 2026-12-13):** another restart cause: the runner's tests postcondition
+  compares against HEAD at the start of the phase run (`scripts/task.mjs`, `base`), so a session that
+  changes no test file fails with "no test file was added or changed". The sixth session changed none.
+  This session found a real gap and filled it: A16 for the pure parsers (a stored page or balances body
+  that is not JSON gives `invalid-response` "json"; one without the `transactions` or `balances`
+  array gives "shape"; an empty transactions array is valid). Six tests added to `eb.parse.test.ts`.
+  Checked: `pnpm typecheck` PASS, module 260 tests, 249 fail ("not implemented" or the empty field
+  lists), 11 pass (static and fixture checks), `pnpm fixtures:check` PASS.
 - **Done (sixth tests session, 2026-12-13):** `.vitest/` is gone now; this session did not make it
   again. Checked again: `pnpm typecheck` PASS, 243 adapter tests fail ("not implemented", or the two
   empty field lists), `pnpm fixtures:check` PASS. No test or stub changed. The tests gate can run.
@@ -77,14 +84,15 @@ pair generated at test time. No test touches the network.
   An earlier tests session wrote the helpers, stubs and the first four test files but ended without a
   hand-off; this session checked their coverage and failure reasons, added the other five files,
   and ran the checks.
-- **Test files** (pnpm typecheck PASS; 254 tests, 243 fail, 11 pass):
+- **Test files** (pnpm typecheck PASS; 260 tests, 249 fail, 11 pass):
   - `eb.signing.test.ts`: A1, A2, X1. Fails: "not implemented".
   - `eb.consent.test.ts`: A4, A5, A6, X19, X20, X26, X27, X28. Fails: "not implemented".
   - `eb.fetch.test.ts`: A3, A7, A8, A9, A13, A15, X10, X11, X12, X17, X29. Fails: "not implemented".
   - `eb.errors.test.ts`: A10, A11, A12, A14, A16, X13, X14, X15, X16, X18. Fails: "not implemented".
   - `eb.secrets.test.ts`: A17, X25 (31 scenarios across every I/O error kind; no secret, JWT or
     signature in any log entry or error). Fails: "not implemented".
-  - `eb.parse.test.ts`: A18–A24, X2–X9, X21, X22, X30. Fails: "not implemented".
+  - `eb.parse.test.ts`: A18–A24, X2–X9, X21, X22, X30, and A16 for the parsers (json and shape on
+    stored bodies). Fails: "not implemented".
   - `eb.parse.properties.test.ts`: the parsing invariants (booked ⇔ bookingDate ≠ null, integer
     amount, exact `fields` keys, sign rule, pure and clock-independent, balance sign as delivered),
     fast-check with the fixed seed from the helpers. Fails: "not implemented".
@@ -102,8 +110,11 @@ pair generated at test time. No test touches the network.
   only the kind for balances.
 - SPEC-QUESTION: which values do `fields.status` (the code as delivered or the mapped status) and
   `fields.remittance_information` (an array in the source) hold? The tests do not assert them.
-- **Next step:** `.vitest/` is already deleted; the owner runs the tests gate (`pnpm task approve T021
-  tests`). Do not start another tests session; it changes nothing. Then the plan phase (the plan
+- SPEC-QUESTION: does `fetchAccounts` check the shape of a transactions page or balances body (for
+  example a JSON array instead of an object), or only `parseTransactions`/`parseBalances`? The tests
+  assert "shape" only in the parsers, and a `transactions` value that is not an array counts as missing.
+- **Next step:** the owner runs the tests gate (`pnpm task approve T021 tests`). A new tests session
+  only passes the runner if it changes a test file, so do not start one without a reason. Then the plan phase (the plan
   decides whether the shared types move to `src/core`).
 - **Failing checks:** the new tests fail as intended. The third and fourth sessions checked again:
   `pnpm typecheck` PASS, 243 fail on "not implemented" or the empty field lists, and there are no
@@ -112,7 +123,7 @@ pair generated at test time. No test touches the network.
 - **Files changed:** src/adapters/enable-banking/{index.ts, types.ts, eb.*.test.ts},
   tests/helpers/enable-banking.ts, fixtures/adapters/enable-banking/shared-setup.json,
   docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
-- No open TEST-DISPUTE or SCOPE lines; three SPEC-QUESTION lines above.
+- No open TEST-DISPUTE or SCOPE lines; four SPEC-QUESTION lines above.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new
