@@ -47,6 +47,12 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
+- TEST-DISPUTE: src/ingest/dedup.pending.test.ts > D22 match windows and stale age count calendar days (month end, year end, 29 February) > "E18: 2026-02-26 + 5 days is 2026-03-03 (booked), + 6 is 2026-03-04 (not)": the second half expects no events. But the stored pending record (02-26, `staleFlagged: false`) stays `pending` (`pendingComplete: false`), and with `asOf` 2026-03-20 it is 22 days old, more than `staleAfterDays` 10. SPEC step 5 and D15 require one `pending-stale` (ageDays 22). The SPEC's E18 row also uses the shared `pendingComplete: true`, which would make the record `vanished` instead. Possible fixes: expect the stale event, use `pendingComplete: true` and expect `pending-vanished`, or compare only the inserts and booked events.
+- TEST-DISPUTE: src/ingest/dedup.pending.test.ts > D22 match windows and stale age count calendar days (month end, year end, 29 February) > "E19: 2028-02-26 + 5 days is 2028-03-02 (booked), 2028-03-03 is 6 days (not)": same cause. The pending record (2028-02-26) stays `pending` and with `asOf` 2028-03-10 it is 13 days old, more than 10, so SPEC step 5 requires `pending-stale` (ageDays 13). The test expects no events, and the SPEC's E19 row expects `pending → vanished` (shared `pendingComplete: true`).
+- **Implement session (2026-12-13):** plan steps 1–6 done and committed ("T019: add internal date helper
+  and ingestRules", "T019: implement keys, validation, planImport and applyPlan"). Of 298 ingest tests,
+  296 pass and only the two disputed tests above fail. Typecheck and eslint on `src/ingest` pass.
+  Step 7 (`pnpm check`, ADR 0009 status line, ticking D1–D23) waits for the dispute to be resolved.
 - **Phase and state:** plan: done, awaiting the plan gate (`pnpm task approve T019 plan`).
   spec and tests: done, gates passed (earlier sessions).
 - **Done:** `docs/tasks/T019-plan.md` (7 steps; new files `dates.ts`, `rules.ts`, `keys.ts`,
