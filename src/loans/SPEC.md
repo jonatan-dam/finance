@@ -1,6 +1,7 @@
 # Loans: specification
 
-Status: Amortisation approved at the T012 spec gate (PR #36); not yet implemented. Payment detection
+Status: Amortisation approved at the T012 spec gate (PR #36); T017 amendment (early row bound,
+thrown errors: A17, A18, X16–X18) draft, awaiting spec gate; not yet implemented. Payment detection
 and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -100,6 +101,11 @@ pays `b + I ≤ P`. If the balance would not reach 0 within `maxRows` rows, the 
 `payment-too-low`. In particular `P ≤` row 1's interest always gives `payment-too-low` (the balance
 never falls); an implementation detects that without iterating.
 
+**Early row bound** (T017): every row's principal part is at most `P` (interest is never negative), so
+a schedule has at least `ceil(b ÷ P)` rows. If `ceil(b ÷ P) > maxRows`, the result is
+`payment-too-low` without iterating. This gives the same result as the row loop; it only bounds the
+work when `maxRows` is large. When `ceil(b ÷ P) ≤ maxRows` the rows are built as above.
+
 **Annuity** (`amortisationSchedule`, `amortisation: "annuity"`): the payment `P` is the smallest whole-øre
 amount for which the fixed-payment rule above, with the same interest rule, brings the balance to 0
 within `termMonths` rows. The schedule is then exactly `scheduleFromPayment(principal, annualRate, P,
@@ -124,6 +130,16 @@ search over integers finds `P`; no exponent and no floating point is needed.)
 Validation runs before the zero-balance rule, so invalid terms with a zero principal still fail.
 `payment-too-low` is checked after validation. `monthlyInterest` validates nothing (it is a pure
 formula; core throws `RangeError` outside the safe range).
+
+**Thrown errors** (T017): data-dependent failures are results; programmer errors and out-of-range
+amounts throw, as in core.
+- An `annualRate` that was not built by core (`parseRate`, `parsePercent` or the rate helpers) makes
+  core throw `TypeError`; loans lets it propagate and does not turn it into `invalid-terms`. A valid
+  Rate below 0 is `invalid-terms` `annualRate` (row 2 of the table).
+- An amount that would leave the safe-integer range (for example an annuity payment of principal plus
+  interest above `Number.MAX_SAFE_INTEGER`) throws `RangeError`, from core or from loans; never a
+  wrong or unsafe number in a row. `LoanTermsError` gets no new kind.
+- Returned arrays and rows are `readonly` in the types only; they are not frozen at runtime.
 
 ### Payment detection
 
@@ -153,6 +169,11 @@ TBD (spec phase)
 - [ ] A14 The planner's expectations hold: serial 12 000 000 øre at 8 % over 120 months has row 1 interest 80 000 and payment 180 000; serial 12 000 000 øre at 6 % over 120 months has row 1 interest 60 000 and first-12-row interest 687 000 (planner E14, E18).
 - [ ] A15 Property tests (fast-check, an existing dev dependency) check every invariant below over generated terms: principal 0–10¹⁰ øre, rate 0–30 % in steps of 0.01 %, `termMonths` 1–600, every rounding mode, fee 0–10⁵ øre.
 - [ ] A16 `src/loans/index.ts` exports the Amortisation names above (and, until the other sections are specified, nothing else); the module imports only `src/core/index.ts` for this section; no `Date`, no `Math.random`, no floating point on money, no rate literal.
+
+Amended in T017 (draft, awaiting spec gate):
+
+- [ ] A17 Early row bound: `scheduleFromPayment` with `ceil(balance ÷ payment) > maxRows` gives `payment-too-low` and returns without iterating (X16: a test with `maxRows` 10⁹ finishes); with `ceil(balance ÷ payment) = maxRows` it does not short-circuit (X8 with `maxRows` 4 succeeds, with `maxRows` 3 gives `payment-too-low`).
+- [ ] A18 Thrown errors: an `annualRate` not built by core makes both functions throw `TypeError`, not return `invalid-terms` (X18); an annuity whose payment would exceed `Number.MAX_SAFE_INTEGER` throws `RangeError` (X17); the error union has exactly the two kinds `invalid-terms` and `payment-too-low`.
 
 ## Invariants
 
@@ -203,6 +224,9 @@ Default conventions unless stated.
 | X13 | `termMonths` 1 201, default conventions | `invalid-terms` `termMonths`; 1 200 is accepted |
 | X14 | conventions `{ interestRounding: "half-away-from-zero", maxRows: 0 }` | `invalid-terms` `conventions.maxRows` |
 | X15 | `scheduleFromPayment(100 000, 12 %, 0, 0)` | `invalid-terms` `payment` |
+| X16 | `scheduleFromPayment(10 000 000 000, rate 0, 1, 0)`, `maxRows` 1 000 000 000 | `payment-too-low` (at least 10¹⁰ rows needed); returns at once |
+| X17 | annuity, principal `Number.MAX_SAFE_INTEGER` øre, 12 %, 1 month, fee 0 | throws `RangeError` (the one payment, principal + interest, is above the safe range) |
+| X18 | `annualRate` a plain object `{}` cast to `Rate`, otherwise valid terms; same for `scheduleFromPayment` | throws `TypeError` |
 
 ## Config options
 
@@ -232,6 +256,8 @@ Amortisation (T012). The first four items are wanted later; each needs its own f
   rounded) when it differs from the smallest clearing payment by an øre.
 - Variable fees, fees that change over time, and fees added to the balance.
 - Interest-only periods, bullet loans and negative rates.
+- Freezing returned schedules at runtime, and a memory or time cap for very long valid schedules (a
+  caller that sets a large `maxRows` gets that many rows) (T017).
 - Payment detection and the year-end check (their own SPEC sections and tasks).
 
 ## Open questions
