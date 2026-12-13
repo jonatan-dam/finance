@@ -510,3 +510,40 @@ only, so longer sentences appear as quoted fragments.
   status and an id that is not stable between sessions) is not a primary source and is not used.
   To settle this, read the Transactions API page in a logged-in browser, or inspect a synthetic or
   sandbox response.
+
+## 2026-12-13 — reverify node.sqlite.stability tax.withholding.amount_above_pay_rule
+Checked 2026-12-13 by a reverify-facts session with web access. The fetch tool returns short quotes
+only, so longer provisions appear as consecutive quoted fragments.
+- node.sqlite.stability: "1.2 - Release candidate"/V -> "1.2 - Release candidate"/V (confirmed),
+  status current. checked_on 2026-12-13, next_check 2027-03-13 (no trigger; a v26 minor release can
+  change the stability index).
+  Source: https://nodejs.org/docs/v26.13.1/api/sqlite.html (OpenJS Foundation / Node.js project;
+  page undated, v26.13.1 released 2026-11-10 per https://nodejs.org/dist/index.json). Quote:
+  "Stability: 1.2 - Release candidate." History: "v25.7.0 | SQLite is now a release candidate."
+  "v23.4.0, v22.13.0 | SQLite is no longer behind `--experimental-sqlite` but still experimental."
+  Same Stability line and history in https://nodejs.org/docs/latest-v26.x/api/sqlite.html (header
+  "Node.js v26.15.0 Documentation"; v26.15.0 released 2026-12-07, still the latest v26 per
+  dist/index.json). The first 100000 characters of each page were read; no ExperimentalWarning is
+  mentioned there, so whether one is emitted stays [?].
+- tax.withholding.amount_above_pay_rule: unchanged (trekk is held back from the payment and limited
+  to the cash paid, inferred)/L -> unchanged/L, status current. checked_on 2026-12-13, next_check
+  2027-06-30 (no trigger).
+  Source: https://lovdata.no/lov/2005-06-17-67/§5-10 (Finansdepartementet via Lovdata; law "Sist
+  endret" LOV-2026-06-19-45 fra 01.07.2026; § 5-10 last amended by lov 22 June 2018 nr. 65).
+  Quote § 5-10 (1): "beregner trekkbeløpet og holder dette tilbake i oppgjøret med skattyteren."
+  § 5-10 (3): "Når skattyteren mottar naturalytelser, skal arbeidsgiveren gjennomføre forskuddstrekk
+  eller skattetrekk" "så langt de kontante ytelser rekker." "Er det ikke dekning for det samlede
+  beregnede trekk i de kontante ytelsene, plikter arbeidsgiveren straks å melde fra" "om forholdet
+  til skattekontoret."
+  Also https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/%C2%A75-10-10 (Lovdata; "Sist endret"
+  FOR-2026-06-26-1385). Quote § 5-10-10 (2): "På samme måte skal forskuddstrekk foretas i den samlede
+  forskudds- og restlønn" "når lønnsoppgjøret blir foretatt til forutsatt tid, men restlønnen ikke
+  gir dekning for trekkbeløpet." "Trekkbeløp som i slike tilfeller ikke kan avkortes med det samme,
+  kan arbeidsgiveren så snart det er adgang til det," "avkorte i annen lønn mv. etter at det er
+  foretatt pliktig forskuddstrekk i denne." §§ 5-10-1 to 5-10-4 were in the part read (characters
+  100000-200000); § 5-10-1 (1) limits table withholding to pay for the income year ("skal
+  forskuddstrekket beregnes etter tabell, men bare i lønn eller annen godtgjørelse") and bars a second
+  table deduction for the same period, but no sentence caps table withholding at the cash pay of the
+  period. A search restricted to skatteetaten.no, lovdata.no and regjeringen.no found nothing new
+  on a cash-only pay period where the table amount is above the pay.
+  Label stays L: the cap at the cash paid is still an inference, not a stated rule.
