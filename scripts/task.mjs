@@ -448,7 +448,8 @@ async function mergeFlow(ctx, m) {
   const mg = gh(ctx, ["pr", "merge", num || m.branch, "--squash", "--delete-branch"]);
   if (mg.status !== 0) fail(`gh pr merge failed: ${mg.stderr.trim()}`);
   gitOut(ctx, ["checkout", "-q", "main"]);
-  gitOut(ctx, ["pull", "-q", "--ff-only"]);
+  gitOut(ctx, ["fetch", "-q", "origin", "main"]);
+  gitOut(ctx, ["reset", "-q", "--keep", "origin/main"]);
   m.merged?.();
   ctx.io.out(`${m.label}: merged`);
 }
