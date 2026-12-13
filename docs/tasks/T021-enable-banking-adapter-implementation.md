@@ -106,6 +106,11 @@ pair generated at test time. No test touches the network.
   after the hand-off. No test or stub was changed. Checked again: every A1–A28 and X1–X30 is named
   in a test; `pnpm typecheck` PASS; 243 fail (all "not implemented", including the 8 property tests,
   plus the 2 empty field lists), the other tests in the module pass; `pnpm fixtures:check` PASS.
+- **Re-run check (2026-12-13, fourth tests session):** the runner started the tests phase again
+  (tests restarts: 2). Still no test or stub changed. Same result: `pnpm typecheck` PASS; 9 files,
+  243 fail ("not implemented", the property tests failing on it, and the 2 empty field lists); no
+  type, syntax or import error; `pnpm fixtures:check` PASS. The phase is complete; the next step is
+  the owner's tests gate (`pnpm task approve T021 tests`), not another tests session.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new
