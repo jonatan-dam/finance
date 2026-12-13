@@ -54,7 +54,7 @@ A17–A18 amended in T017, draft, awaiting the spec gate.
 - **Failing checks:** none.
 - **Files changed:** src/loans/amortisation.ts, src/loans/index.ts, docs/tasks/T017-loan-amortisation.md,
   docs/STATUS.md.
-- TEST-DISPUTE: none. SPEC-QUESTION: none.
+- Open test disputes: none. Open spec questions: none.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk and spec anchor inferred from T012 and `src/loans/SPEC.md` § Amortisation [L].
