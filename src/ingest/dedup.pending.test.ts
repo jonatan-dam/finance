@@ -214,7 +214,9 @@ describe("D15 a pending record older than staleAfterDays on asOf emits pending-s
 });
 
 describe("D22 match windows and stale age count calendar days (month end, year end, 29 February)", () => {
-  it("E18: 2026-02-26 + 5 days is 2026-03-03 (booked), + 6 is 2026-03-04 (not)", () => {
+  // With pendingComplete false the unmatched record stays pending, so step 5 flags it stale: its age
+  // on asOf also counts calendar days across the month end (E18) and 29 February (E19).
+  it("E18: 2026-02-26 + 5 days is 2026-03-03 (booked), + 6 is 2026-03-04 (not; record 22 days old is stale)", () => {
     const window = { from: "2026-02-20", to: mar(20) };
     const record = pendingRecord(pending("2026-02-26", -6000, "SHOP 7"));
     const run = (day: string) =>
@@ -222,10 +224,15 @@ describe("D22 match windows and stale age count calendar days (month end, year e
     expect(run("2026-03-03").events).toEqual([
       { kind: "booked", id: record.id, from: "pending", amountDiff: 0 },
     ]);
-    expect(run("2026-03-04").events).toEqual([]);
+    expect(run("2026-03-04")).toEqual({
+      accountId: ACC,
+      inserts: [bookedRecord(booked("2026-03-04", -6000, "SHOP 7"))],
+      updates: [{ ...record, staleFlagged: true }],
+      events: [{ kind: "pending-stale", id: record.id, ageDays: 22 }],
+    });
   });
 
-  it("E19: 2028-02-26 + 5 days is 2028-03-02 (booked), 2028-03-03 is 6 days (not)", () => {
+  it("E19: 2028-02-26 + 5 days is 2028-03-02 (booked), 2028-03-03 is 6 days (not; record 13 days old is stale)", () => {
     const window = { from: "2028-02-20", to: "2028-03-10" };
     const record = pendingRecord(pending("2028-02-26", -6000, "SHOP 8"));
     const run = (day: string) =>
@@ -238,7 +245,12 @@ describe("D22 match windows and stale age count calendar days (month end, year e
     expect(run("2028-03-02").events).toEqual([
       { kind: "booked", id: record.id, from: "pending", amountDiff: 0 },
     ]);
-    expect(run("2028-03-03").events).toEqual([]);
+    expect(run("2028-03-03")).toEqual({
+      accountId: ACC,
+      inserts: [bookedRecord(booked("2028-03-03", -6000, "SHOP 8"))],
+      updates: [{ ...record, staleFlagged: true }],
+      events: [{ kind: "pending-stale", id: record.id, ageDays: 13 }],
+    });
   });
 
   it("E20: 2026-12-25 is 11 days before 2027-01-05 (stale) and 10 before 2027-01-04 (not)", () => {
