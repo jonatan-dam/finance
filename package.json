@@ -33,7 +33,7 @@
     "claude:mechanic": "node scripts/task.mjs role mechanic"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
     "fast-check": "4.11.0",
