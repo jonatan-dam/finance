@@ -7,15 +7,15 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T019 ingest dedup and pending-to-booked: **tests phase done** (268 tests, stubs fail "not
-implemented"; five SPEC-QUESTION lines in the task file), awaiting the tests gate.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed.
+T019 ingest dedup and pending-to-booked: **plan phase done** (`docs/tasks/T019-plan.md`, 7 steps;
+ADR 0009 accepted as written in the plan), awaiting the plan gate.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed (status line set at implement).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T019: ingest dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`, T004 spec);
-   accept or revise ADR 0009 there. Follow-up: T020 config server URL/key tests (spec first).
+1. T019: implement per the plan (`src/ingest`). Follow-ups: T020 config server URL/key tests (spec
+   first); SPEC note on pending-key reuse across batches (T019 plan Risks).
 2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
    T005 spec), after the fact check listed below.
 3. Planner and planner-web tasks: they name
@@ -29,7 +29,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T019: tests gate (`pnpm task approve T019 tests`); see the SPEC-QUESTION lines in the task file.
+- T019: plan gate (`pnpm task approve T019 plan`); the plan's decisions answer the SPEC-QUESTION lines.
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].

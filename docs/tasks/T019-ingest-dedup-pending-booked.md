@@ -47,58 +47,29 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests: done, awaiting the tests gate (`pnpm task approve T019 tests`).
-  (spec: done, earlier session.)
-- **Done:** interface stubs in `src/ingest/types.ts` (all SPEC types; `FetchedTransaction` defined in
-  ingest because `src/core` does not export it yet) and `src/ingest/index.ts` (three functions that
-  throw "not implemented"; file-level eslint-disable for unused stub parameters, to drop when
-  implemented). Synthetic fixture `fixtures/ingest/shared-setup.json` (SPEC shared setup). Test
-  oracle `tests/helpers/ingest.ts`: builders, reference keys and fingerprint from SPEC § Keys, the
-  expected record after a transition, a UTC calendar oracle for test-side day arithmetic.
-  268 tests in 7 files; 251 fail with "not implemented", 17 static checks pass (exports, imports,
-  no I/O or clock in source, fixture flag), as in T017. No other failure reason.
-  - `src/ingest/dedup.examples.test.ts`: D19, E1–E20 with full expected plans (also D2, D3, D4, D6,
-    D7, D12–D15, D17, D20–D22 through the examples); fixture `_synthetic` check (passes). Fails: not implemented.
-  - `src/ingest/dedup.booked.test.ts`: D3 (fingerprint-ordered ordinals, 3 look-alikes, per day),
-    D4, D6 (amount and dates change under an entry_reference-only key), D7, D8 (tolerance ±, window
-    0/5/6 days and one day before, sign incl. zero), D9 (three tie-break levels), D10, D11, D16, D20
-    (window edges, outside items before and after, no transition, no booked-changed, pending never
-    left out). Fails: not implemented.
-  - `src/ingest/dedup.pending.test.ts`: D12 (complete/partial, window.from boundary), D13, D14
-    (tolerance boundary, other date or sign, seen record, stable-id amount change and description-only
-    change), D15 (10 vs 11 days, flagged once, vanished not stale, age property), D22 (E18–E20 and
-    two calendar properties over 2026–2029). Fails: not implemented.
-  - `src/ingest/dedup.validation.test.ts`: D17 (every error kind, single fault each, `toStrictEqual`
-    so no plan; validation covers outside-window items; applyPlan happy path), D21 (17 invalid
-    strings × 8 date positions, 2028-02-29 and 2000-02-29 valid, calendar property 1900–2199).
-    Fails: not implemented.
-  - `src/ingest/dedup.rules.test.ts`: D1 (no override, full, partial each way, stable id, property).
-    Fails: not implemented.
-  - `src/ingest/dedup.properties.test.ts`: invariants: idempotence (D2, also with new rawRefs and over
-    two batches, shared and stable-id rules), order independence (D5, batch and stored), outside items
-    never change the plan (D20), no record removed, event ids exist, booked records change only
-    lastSeen, booked exactly once, vanished flagged, plan sorting, integer money. Fails: not implemented.
-  - `src/ingest/dedup.boundaries.test.ts`: D23 exports exactly three functions and ten types; D18
-    imports only the CLAUDE.md list, no node: built-ins, process, fetch, timers, `Date.now`,
-    `new Date()`, randomness, localeCompare; run-time node:fs spy. Static parts pass; the run-time
-    part fails: not implemented.
-- SPEC-QUESTION: two items in one batch with equal fingerprints but different `rawRef` get ordinals
-  by fingerprint only; which rawRef goes with which ordinal is unspecified, so D5 can't hold for them.
-  The property generators give every item of a batch the same rawRef.
-- SPEC-QUESTION: steps 3.1 and 3.2: if pending item Y (smaller key) takes stored record P through
-  3.2 and a later item X in the same batch carries P's original pendingKey, should X match P (3.1)
-  or be inserted with id = P's id (an id collision in applyPlan)? Generators give pending items of a
-  batch distinct transaction dates to avoid this.
-- SPEC-QUESTION: two pending items in one batch with the same stable id get the same "s" key (no
-  ordinal). Not tested; the stable-id generator gives each pending item its own entry_reference.
-- SPEC-QUESTION: on a stable-id amount change (step 3.1), which fields besides amount are updated
-  (description, fields, rawRef, lastSeen)? The test checks only id, status, amount and the event.
-- SPEC-QUESTION: does step 5 (stale) apply to records inserted in the same batch? Tests avoid the case.
-- **Next step:** owner reviews the tests at the tests gate; then the plan phase (accept or revise ADR 0009).
-- **Failing checks:** the new behavioural tests (expected: not implemented). typecheck, lint and
-  fixtures:check pass.
-- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, `src/ingest/dedup.*.test.ts` (7),
-  `tests/helpers/ingest.ts`, `fixtures/ingest/shared-setup.json`, this file, `docs/STATUS.md`.
+- **Phase and state:** plan: done, awaiting the plan gate (`pnpm task approve T019 plan`).
+  spec and tests: done, gates passed (earlier sessions).
+- **Done:** `docs/tasks/T019-plan.md` (7 steps; new files `dates.ts`, `rules.ts`, `keys.ts`,
+  `validate.ts`, `plan.ts`, `apply.ts` in `src/ingest`, `index.ts` delegates; no dependency).
+  ADR 0009 is **accepted as written**, with reasons in the plan. The plan's decisions were checked
+  against the approved tests (property generators, helper oracle, boundary bans, core money exports).
+  Commit: "T019: hand-off plan".
+  Earlier tests phase: 268 tests in `src/ingest/dedup.{examples,booked,pending,validation,rules,properties,boundaries}.test.ts`,
+  oracle `tests/helpers/ingest.ts`, fixture `fixtures/ingest/shared-setup.json`, stubs in
+  `src/ingest/index.ts` and `types.ts` (commit "T019: hand-off tests").
+- **Next step:** owner reviews the plan at the plan gate; then the implement phase follows plan steps 1–7.
+- **Failing checks:** the behavioural ingest tests fail with "not implemented" (expected until
+  implemented); typecheck, lint and fixtures:check passed at the tests hand-off. This session changed docs only.
+- **Files changed:** `docs/tasks/T019-plan.md`, `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
+- SPEC-QUESTION (answered in the plan as implementation decisions; a SPEC note can follow):
+  ordinal tie-break for equal fingerprints is rawRef [L]; step 3.2 uses an up-front "seen in batch"
+  set, so item X with P's original key matches P through 3.1 [L]; duplicate "s" keys in one batch:
+  the first in (key, fingerprint, rawRef) order wins, the rest are ignored [L]; a stable-id amount change
+  updates amount, description, fields, rawRef, lastSeen [L]; stale applies to records inserted in
+  the same batch [V, required by the idempotence property over generated dates].
+- SPEC-QUESTION (open, plan Risks): a pending key freed by a step 3.2 update in one batch and
+  delivered again in a later batch would be inserted with an id that already exists (`plan-mismatch`).
+  Not tested; needs a SPEC follow-up, for example letting 3.1 also match a record by `id`.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module ingest, risk normal, no new dependencies.
