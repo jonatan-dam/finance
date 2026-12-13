@@ -7,16 +7,17 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T018 loans SPEC status-line and STATUS fact-item sync (chore): implemented, `pnpm check` passes.
+T018 loans SPEC status-line and STATUS fact-item sync (chore): **merged**.
+T017 loans amortisation (tests and implementation): merged.
 T016 SPEC and ADR status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T017, runner/CI and facts PRs. ADR 0009 proposed.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. New task: T004 dedup and pending-to-booked tests and implementation (`src/ingest/SPEC.md`);
    accept or revise ADR 0009 there. Follow-up: config server URL/key tests.
-2. T005: Enable Banking adapter tests and implementation, after its API facts are checked.
+2. T005: Enable Banking adapter tests and implementation, after the fact check listed below.
 3. Planner and planner-web tasks: they name
    core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
@@ -28,6 +29,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
+- `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

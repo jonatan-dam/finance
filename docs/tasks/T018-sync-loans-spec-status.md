@@ -41,7 +41,7 @@ No behaviour, interface, test or acceptance-criterion changes.
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T018: sync loans SPEC status line and STATUS fact items"; `pnpm check` passed.
 - **Next step:** none for the mechanic; the runner's next gate.
 - **Failing checks:** none.
