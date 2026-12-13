@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T020 config server URL and key-name rules: **spec written, awaiting spec gate**.
+T020 config server URL and key-name rules: **tests written (26 fail as intended), awaiting tests gate**.
 T019 ingest dedup, T018 loans SPEC sync, T017 loans amortisation, T016 status lines (ADRs 0007, 0008, 0010, 0011 accepted): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T019, runner/CI and facts PRs. ADR 0009 proposed.
 Runner state (`pnpm task status`) is the source of truth for phases.
@@ -14,7 +14,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 ## Next 3 tasks
 
 1. T019 follow-ups: status-sync chore (ADR 0009 to `accepted`, T019 task status lines); SPEC decisions on
-   a reused pending key and the amountDiff range, then tests. T020 tests and implementation after the spec
+   a reused pending key and the amountDiff range, then tests. T020 implementation after the tests
    gate; follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
    T005 spec), after the fact check listed below.
@@ -28,7 +28,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T020: spec gate (`pnpm task approve T020 spec` or `reject`).
+- T020: tests gate (`pnpm task approve T020 tests` or `reject`).
 - T019: ADR 0009 still `proposed`; SPEC.md status line for ingest still says draft (status-sync chore).
 - `docs/tasks/T017-loan-amortisation.md` line 23 still calls the amendment a draft; update it?
 - T014: one test helper line changed despite PL preamble (D14).
