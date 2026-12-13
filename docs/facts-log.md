@@ -471,3 +471,42 @@ the only source for the lending rules.
   Also found: DEP0210 (https://nodejs.org/docs/v26.13.1/api/deprecations.html), "v26.11.0 |
   Documentation-only deprecation." "`node:sqlite`'s `DatabaseSync` class was renamed to `Database`.
   `DatabaseSync` is kept as a deprecated alias. Use `Database` instead."
+
+## 2026-12-13 — reverify enable_banking.pending_date_range sb1.personal_client.pending_transactions
+Checked 2026-12-13 by a reverify-facts session with web access. The fetch tool returns short quotes
+only, so longer sentences appear as quoted fragments.
+- enable_banking.pending_date_range: "unknown"/? -> "unknown"/?, status unknown. checked_on
+  2026-12-13, next_check stays 2027-03-10 (no trigger). The Enable Banking sources were reached but
+  are still silent.
+  Read: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated), full page in two
+  parts. date_from: "Date to fetch transactions from (including the date, UTC timezone is assumed)";
+  TransactionsFetchStrategy default: "Fetches transactions as requested by the user by passing the
+  `date_from` and `date_to` parameters to an ASPSP." and "If not date_to or date_from is passed, then
+  meaningful defaults are used."; TransactionStatus PDNG: "Instant Balance Transaction (ISO20022
+  Expected)". No sentence says which date field the range filters on, or whether PDNG items are
+  returned outside the range.
+  Read: https://enablebanking.com/docs/faq/ (Enable Banking, undated). Quote: "If the requested
+  `date_from` – `date_to` range is unavailable, the API returns a `WRONG_TRANSACTIONS_PERIOD` error."
+  Silent on pending items and date ranges.
+  New primary lead, ASPSP-specific, not used for the label: the SpareBank 1 Open Banking (PSD2,
+  Berlin Group) documentation https://psd2.soa.sparebank1.no/developer/docs/documentation (SpareBank 1,
+  version table latest row 2.17.0, 22-Oct-2026), section "Known Issues". Quote: "GET
+  /v1/accounts/{id}/transactions with bookingStatus=both or pending will always return all pending
+  transactions." "dateFrom, dateTo and limit cannot be used to filter pending transactions."
+  "Sandbox and card-account services is not affected by this issue." Account Transactions section:
+  "Transactions on an account are grouped into pending and booked transactions." ... "certain
+  properties of pending transactions may change between read requests." (the same paragraph,
+  paraphrased by the fetch tool, says the transactionId of booked transactions can be expected to be
+  stable). This describes one bank's PSD2 API as a known issue. It does not say whether Enable
+  Banking passes such items through or filters them, so the general fact stays unknown. Release notes
+  https://psd2.soa.sparebank1.no/developer/docs/release-notes were read; no entry mentions dateFrom,
+  dateTo or pending transactions.
+- sb1.personal_client.pending_transactions: unreachable (the primary source is not publicly
+  readable). https://developer.sparebank1.no/#/documentation/gettingstarted again returned only the
+  title "SpareBank 1 Developer Portal" (script-rendered app). No file change: status unknown,
+  label ?, value "unknown", checked_on stays empty, next_check stays 2027-01-10. The SpareBank 1 PSD2
+  documentation above covers the PSD2 API for licensed third parties, not the personal client, and
+  is not used here. Third-party client code on GitHub (search summaries mention a reserved/booked
+  status and an id that is not stable between sessions) is not a primary source and is not used.
+  To settle this, read the Transactions API page in a logged-in browser, or inspect a synthetic or
+  sandbox response.
