@@ -56,8 +56,7 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All 7 plan steps are complete and `pnpm check` passes.
-  The task is ready for review (`/review-task`, `/security-pass`) and the next runner gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement session, 2026-12-13):** commits "T021: field lists and setup checks",
   "T021: pure transaction and balance parsers", "T021: request token and HTTP transport with retries
   and error mapping", "T021: consent operations, account fetch and public re-exports". The stubs and
