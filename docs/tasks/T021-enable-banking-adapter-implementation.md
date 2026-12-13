@@ -56,51 +56,27 @@ pair generated at test time. No test touches the network.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. The plan `docs/tasks/T021-plan.md` (7 steps) is ready for the
-  plan gate. Spec and tests gates passed (runner state).
-- **Done (plan session, 2026-12-13):** read the SPEC, the module CLAUDE.md, the nine approved test files
-  and the helpers, then wrote the plan. Module layout: `fields.ts`, `setup.ts`, `json.ts`, `parse.ts`,
-  `jwt.ts`, `transport.ts`, `adapter.ts`, and `index.ts` with re-exports only. Every criterion A1–A28
-  maps to a step and a test file. Commit "T021: hand-off plan".
-- **Next step:** the owner runs the plan gate (`pnpm task approve T021 plan`). The implement phase then
-  follows the plan from step 1. If context runs short, hand off after step 2 (the parsers).
-- **Failing checks:** the 249 approved tests fail on the stubs, as intended. Nothing else.
-- **Files changed (plan session):** docs/tasks/T021-plan.md,
-  docs/tasks/T021-enable-banking-adapter-implementation.md, docs/STATUS.md
-- SPEC-QUESTION (the plan answers the four below as [L] implementation decisions; the SPEC wording is
-  still open): the description trims each string, drops blank ones and joins with one space;
-  `fields.status` is the code as delivered and `fields.remittance_information` is the description or
-  null; a balance `invalid-amount` carries the index in the `balances` array; `fetchAccounts` checks
-  only what it reads (the page is an object, and the key's type).
-- SPEC-QUESTION: the SPEC does not map HTTP statuses outside 2xx/4xx/5xx. The plan maps them to
-  `client-error`, not retried [U].
-- SCOPE: moving the shared types to `src/core` needs core, config and ingest SPEC changes. It is
-  proposed as a follow-up task; for T021 the types stay in the adapter [L].
-- Earlier phases: the spec phase (SPEC amendment for A4–A7, A24, X26–X30; "T021: hand-off spec") and the
-  tests phase (seven sessions; the restarts came from the stray `.vitest/` report and the runner's
-  "no test file changed" postcondition, both resolved).
-- **Tests phase output:** interface stubs in `src/adapters/enable-banking/index.ts` and `types.ts`;
-  helpers in `tests/helpers/enable-banking.ts` (recording fake `HttpClient`, fake clock and sleep, log
-  collector, RSA key pair made at test time, item and page builders); fixture
-  `fixtures/adapters/enable-banking/shared-setup.json`.
-- **Test files** (pnpm typecheck PASS; 260 tests, 249 fail, 11 pass):
-  - `eb.signing.test.ts`: A1, A2, X1. Fails: "not implemented".
-  - `eb.consent.test.ts`: A4, A5, A6, X19, X20, X26, X27, X28. Fails: "not implemented".
-  - `eb.fetch.test.ts`: A3, A7, A8, A9, A13, A15, X10, X11, X12, X17, X29. Fails: "not implemented".
-  - `eb.errors.test.ts`: A10, A11, A12, A14, A16, X13, X14, X15, X16, X18. Fails: "not implemented".
-  - `eb.secrets.test.ts`: A17, X25 (31 scenarios across every I/O error kind; no secret, JWT or
-    signature in any log entry or error). Fails: "not implemented".
-  - `eb.parse.test.ts`: A18–A24, X2–X9, X21, X22, X30, and A16 for the parsers (json and shape on
-    stored bodies). Fails: "not implemented".
-  - `eb.parse.properties.test.ts`: the parsing invariants (booked ⇔ bookingDate ≠ null, integer
-    amount, exact `fields` keys, sign rule, pure and clock-independent, balance sign as delivered),
-    fast-check with the fixed seed from the helpers. Fails: "not implemented".
-  - `eb.setup.test.ts`: A25 (checkBank order of § Profiles), A26 (consentValidUntil), X23, X24, and
-    the two field lists. Fails: "not implemented", and the two lists fail on a wrong value (empty).
-  - `eb.boundaries.test.ts`: A27 (static: imports only core and config, no fs, no global fetch; run
-    time: no node:fs call and no global fetch while every operation runs) and A28 (every module
-    fixture has `"_synthetic": true`). The run-time tests fail: "not implemented". The 11 static
-    and fixture checks pass already: they guard the stubs as well as the later implementation.
+- **Phase and state:** implement phase done. All 7 plan steps are complete and `pnpm check` passes.
+  The task is ready for review (`/review-task`, `/security-pass`) and the next runner gate.
+- **Done (implement session, 2026-12-13):** commits "T021: field lists and setup checks",
+  "T021: pure transaction and balance parsers", "T021: request token and HTTP transport with retries
+  and error mapping", "T021: consent operations, account fetch and public re-exports". The stubs and
+  the eslint-disable line are gone; `index.ts` holds only re-exports. Approved tests, helpers and
+  fixtures were not touched.
+- **Next step:** the runner moves the task to review. Follow-ups: move the shared types to core
+  (needs SPEC changes); sync the SPEC status line (the T021 amendment still says draft); a SPEC
+  wording pass for the SPEC-QUESTIONs below.
+- **Failing checks:** none. Module tests: 9 files, 288 passed (parametrised cases counted).
+- **Files changed:** src/adapters/enable-banking/fields.ts, setup.ts, json.ts, parse.ts, jwt.ts,
+  transport.ts, adapter.ts, index.ts; docs/tasks/T021-enable-banking-adapter-implementation.md;
+  docs/STATUS.md
+- SPEC-QUESTION (still open in the SPEC wording, implemented as the plan's [L] decisions): how the
+  description handles blank strings; what `fields.status` and `fields.remittance_information` hold;
+  which index a balance `invalid-amount` carries; which shape checks `fetchAccounts` makes.
+- SPEC-QUESTION: HTTP statuses outside 2xx/4xx/5xx are mapped to `client-error` and not retried [U].
+- SCOPE: moving the shared types to `src/core` is a follow-up task [L].
+- Earlier phases: spec ("T021: hand-off spec"), tests (seven sessions, 260 tests on stubs), plan
+  ("T021: hand-off plan", 7 steps).
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module adapters/enable-banking, risk security, no new
@@ -153,3 +129,18 @@ pair generated at test time. No test touches the network.
   - HTTP statuses outside 2xx/4xx/5xx map to `client-error`, not retried [U].
   - The constant-time state compare uses `node:crypto`, which the boundary test allows [V,
     `tests/helpers/boundaries.ts`]. Zero amounts use core `negate`/`abs` to avoid `-0` [V, `src/core/money.ts`].
+- Implement phase (2026-12-13): the plan was followed with its file layout. These details were not
+  in the plan. They were decided here, and no approved test covers them either way:
+  - Date fields count only as valid `YYYY-MM-DD` calendar dates (after trimming). Any other form
+    counts as absent, so a date that is needed gives `missing-date` [L].
+  - A `credit_debit_indicator` that is neither `DBIT`, `CRDT` nor blank gives `invalid-amount` with
+    the item index; it does not fall back to `amount_sign` [L].
+  - An item whose `status` is not a string, or a transaction or balance amount whose `currency` is
+    not a string, gives `invalid-response` "shape" [L].
+  - `revokeSession` does not read the 2xx body, so an empty 204 answer is a success (A16's JSON test
+    leaves DELETE out) [L].
+  - In the `POST /sessions` answer, an account with a uid but no string `currency` gives "shape".
+    A non-object entry counts as an account without a uid [L].
+  - `fetchAccounts` with no links makes no token and sends no request [L].
+  - `parse.ts` stops at the first item error with a file-private exception class that it catches
+    itself; no exception leaves the parsers [L].
