@@ -7,15 +7,15 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 `main` takes changes by PR only.
 
 ## Current task
-T019 ingest dedup and pending-to-booked: implement done, `pnpm check` green, D1–D23 ticked.
-Next: implement gate (review, security pass); ADR 0009 status line needs a status-sync chore.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed (status line set at implement).
+T019 ingest dedup and pending-to-booked: review round 1 blocking finding fixed, `pnpm check` green.
+Next: implement gate round 2; then a status-sync chore (ADR 0009, SPEC and task status lines).
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T011, T013–T018, runner/CI and facts PRs. ADR 0009 proposed (status line waits for the chore).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. T019: implement gate, then ADR 0009 status line (chore). Follow-ups: T020 config server URL/key tests (spec
-   first); SPEC note on pending-key reuse across batches (T019 plan Risks).
+   first); SPEC notes on pending-key reuse and amountDiff range (T019).
 2. T021: Enable Banking adapter tests and implementation (`src/adapters/enable-banking/SPEC.md`,
    T005 spec), after the fact check listed below.
 3. Planner and planner-web tasks: they name

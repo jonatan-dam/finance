@@ -47,20 +47,35 @@ D20–D23 are the T019 amendment (draft, awaiting spec gate).
 - [x] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done. Plan step 7 complete; ready for the implement gate / review.
-- **Done:** `pnpm check` run in full and green (types, lint, all tests, golden, fixtures, secrets,
-  public:check). No code change was needed. D1–D23 ticked. Commit: "T019: hand-off implement".
-  Earlier implement commits: "T019: add internal date helper and ingestRules", "T019: implement
-  keys, validation, planImport and applyPlan".
-- **Next step:** implement gate (review and security pass). Then a status-sync chore sets the
-  ADR 0009 status line to accepted (dated); `docs/adr/` is outside the implementer's write scope.
+- **Phase and state:** implement: done (review round 1 rework). Ready for implement gate round 2.
+- **Done:** Fixed the blocking review finding: in steps 2.4 and 3.3, new records no longer overwrite a
+  stored id, and a colliding insert stays in `inserts`, so `applyPlan` returns `plan-mismatch`. Commit:
+  "T019: new records never replace a stored id; a colliding insert fails in applyPlan".
+  Full `pnpm check` is green.
+- **Next step:** implement gate round 2 (review and security pass). Then a status-sync chore: ADR 0009
+  status line to accepted, plus the SPEC and task status lines for the D20–D23 amendment (review nits).
 - **Failing checks:** none.
-- **Files changed:** `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
-- SPEC-QUESTION (open, plan Risks): a pending key freed by a step 3.2 update in one batch and
-  delivered again in a later batch would be inserted with an id that already exists (`plan-mismatch`).
-  Not tested; needs a SPEC follow-up, for example letting 3.1 also match a record by `id`.
+- **Files changed:** `src/ingest/plan.ts`, `docs/tasks/T019-ingest-dedup-pending-booked.md`, `docs/STATUS.md`.
+- SPEC-QUESTION (open): a pending key freed by a step 3.2 re-key and delivered again in a later batch
+  now fails loudly with `plan-mismatch`. The SPEC should say what the right result is (for example,
+  step 3.1 also matching by `id`), then a regression test follows at the tests gate.
+- SPEC-QUESTION (open): on the step 2.2 stable-id path, an amount difference outside the
+  safe-integer range throws a RangeError. Either add an error kind or state in the SPEC that adapter
+  amounts are bounded.
 
 ## Decisions and assumptions (with labels)
+- Review round 1 [blocking] (2026-12-13): steps 2.4 and 3.3 now go through a non-overwriting
+  `insert`. A new record whose id already exists stays out of the working state and is kept in
+  `inserts`, so `applyPlan` rejects the plan with `plan-mismatch`, as the plan's Risks section
+  expected. No stored record is overwritten any more. The matching rule itself waits for the SPEC
+  follow-up [L]. I couldn't run a scratch reproduction because the guard blocks writes outside the
+  role scope; the change was checked by reading the code and by a green `pnpm check`.
+- Review round 1 [should] amountDiff overflow: not changed. Returning an error needs a new
+  `IngestError` kind (an API change), and saying that adapter amounts are bounded needs a SPEC
+  edit; both belong to the spec gate. SPEC-QUESTION: on the step 2.2 stable-id path, a difference
+  outside the safe-integer range makes `subtract` throw a RangeError [V, src/core/money.ts].
+- Review round 1 [should] regression test for a re-keyed pending key: for the tests gate, after
+  the SPEC follow-up says what the expected result is.
 - Implement step 7 (2026-12-13): the ADR 0009 status line was not set here, since the role may not
   write `docs/adr/`; it goes to a follow-up status-sync chore, as the plan allows [V, plan § ADR 0009].
 - Tests gate reopened (2026-12-13): the E18/E19 halves in the D22 block keep `pendingComplete: false`
