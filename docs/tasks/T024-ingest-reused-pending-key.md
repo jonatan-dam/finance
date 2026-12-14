@@ -25,18 +25,47 @@ keep passing.
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; draft awaiting the spec gate.
-- **Done:** SPEC amendment T024 in `src/ingest/SPEC.md`: §Keys Record id (reuse suffix), §Amounts
-  (`MAX_INGEST_AMOUNT`, new `IngestError` kind `amount-out-of-range`), steps 2.4 and 3.3, criteria
-  D24–D28, invariants, examples E21–E23, out of scope, open questions. Dated amendment in ADR 0009;
-  module CLAUDE.md invariants. Commit: "T024: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T024 spec` (or reject with a reason); then the tests
-  phase writes tests for D24–D28 and E21–E23 (D1–D23 tests must stay green).
-- **Failing checks:** none run (spec-only change).
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`,
-  `docs/adr/0009-deterministic-dedup-keys.md`, `docs/tasks/T024-ingest-reused-pending-key.md`,
+- **Phase and state:** tests phase done; tests await the tests gate. (Spec phase: SPEC amendment
+  T024, ADR 0009 amendment, module CLAUDE.md; commit "T024: hand-off spec".)
+- **Context:** the T019 implementation exists, so the new tests fail on wrong values, not on
+  "not implemented". No function stubs were needed: `src/ingest/index.ts` is unchanged.
+- **Type stub:** `src/ingest/types.ts` gains the `IngestError` kind `amount-out-of-range`
+  (`source: "transaction" | "record"`, `index: number`) as in the SPEC, and the T024 note on
+  `IngestRecord.id`.
+- **Approved test changed (needed by the approved SPEC):** in `src/ingest/dedup.boundaries.test.ts`,
+  the D23 check "IngestError has exactly the six SPEC kinds" now lists seven kinds, including
+  `amount-out-of-range`. Without this change the type check fails. Nothing else in D1–D23 changed.
+- **Test files:**
+  - `src/ingest/dedup.reuse.test.ts`: D24 (E21, given as stored data and as a planImport/applyPlan
+    history; order of the batch; again → empty), D25 (E22, also as a history), D26 (smallest free
+    `n`: `r,2` when K1 and `r,1` are taken, `r,1` when only `r,2` is taken, the plain id when K1 is
+    free), D27 (property: histories of 1–4 generated batches, each plan accepted by `applyPlan`,
+    ids and non-null `pendingKey`s distinct, each inserted id follows § Keys Record id; shared and
+    stable-id rules; idempotence; `n` independent of batch order). E21 and E22 are always included
+    as fast-check `examples`. Fails now: the insert gets the plain id K1, so `applyPlan` returns
+    `plan-mismatch`.
+  - `src/ingest/dedup.amounts.test.ts`: D28 (E23a; ±(M+1) and ±MAX_SAFE_INTEGER transactions, booked,
+    pending, and booked outside the window on either side; stored records at a given index;
+    properties for any out-of-range amount at any index; stable pair at MAX_SAFE_INTEGER returns an
+    error instead of throwing). Fails now: `planImport` returns `ok`, or throws `RangeError` for
+    the MAX_SAFE_INTEGER pair.
+- **Tests that pass now, by design (regression guards in the criteria):** D26's "plain id when K1
+  is free"; D27's stable-id property (no step 3.2 re-key there, so no reuse); D28's "exactly ±M accepted",
+  E23(b) (2 × M is still safe today), the in-range stable-pair property, and "same exports, no
+  new event kind".
+- **Not tested:** a collision at step 2.4 (booked insert). It needs a stored record whose id is a
+  booked key but whose `bookedKey` differs, which no applied plan produces, and it is unclear
+  whether step 2.1 "the booked key is already stored" looks at ids too.
+  SPEC-QUESTION: in step 2.1, does "the booked key is already stored" mean a record's `bookedKey` only,
+  or also a record's `id`? This only matters for hand-built stored sets.
+- **Done:** the tests above; commit "T024: hand-off tests".
+- **Failing checks:** `pnpm test`: 23 failed (all new T024 tests, by design until implementation),
+  3545 passed. `pnpm typecheck`, eslint and biome on the changed files, `pnpm fixtures:check`: PASS.
+- **Next step:** owner reviews at the tests gate; then the implement phase (reuse suffix in steps 2.4
+  and 3.3, amount check in step 1). D1–D23 must stay green.
+- **Files changed (tests phase):** `src/ingest/types.ts`, `src/ingest/dedup.boundaries.test.ts`,
+  `src/ingest/dedup.reuse.test.ts`, `src/ingest/dedup.amounts.test.ts`, this task file,
   `docs/STATUS.md`.
-- The two T019 SPEC-QUESTIONs are answered by this amendment (pending the spec gate).
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-14): feature, module ingest, risk money, no new dependencies [V].

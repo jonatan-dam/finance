@@ -88,7 +88,7 @@ describe("D23 src/ingest/index.ts exports exactly the names in § Public API", (
     expect(Object.keys(kinds)).toHaveLength(6);
   });
 
-  it("IngestError has exactly the six SPEC kinds (checked by the type checker)", () => {
+  it("IngestError has exactly the seven SPEC kinds (checked by the type checker; T024 adds amount-out-of-range)", () => {
     const kinds: Record<IngestError["kind"], true> = {
       "account-mismatch": true,
       "missing-booking-date": true,
@@ -96,8 +96,9 @@ describe("D23 src/ingest/index.ts exports exactly the names in § Public API", (
       "invalid-window": true,
       "plan-mismatch": true,
       "invalid-date": true,
+      "amount-out-of-range": true,
     };
-    expect(Object.keys(kinds)).toHaveLength(6);
+    expect(Object.keys(kinds)).toHaveLength(7);
   });
 });
 

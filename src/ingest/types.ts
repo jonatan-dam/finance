@@ -1,4 +1,4 @@
-// Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 amendment).
+// Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments).
 import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Rules ----
@@ -20,7 +20,7 @@ export type IngestStatus = "pending" | "booked" | "vanished";
 
 /** One transaction as ingest tracks it; `store` persists these unchanged. */
 export type IngestRecord = {
-  /** The first key the item got (pending key or booked key); never changes. */
+  /** The first key the item got (pending key or booked key), with a reuse suffix if that id was taken (SPEC § Keys, T024); never changes. */
   readonly id: string;
   readonly accountId: string;
   readonly status: IngestStatus;
@@ -101,6 +101,12 @@ export type IngestError =
       readonly kind: "invalid-date";
       readonly source: "transaction" | "record" | "window" | "asOf";
       readonly index: number | null;
+    }
+  /** T024: a transaction's or stored record's amount outside ±MAX_INGEST_AMOUNT (SPEC § Amounts). */
+  | {
+      readonly kind: "amount-out-of-range";
+      readonly source: "transaction" | "record";
+      readonly index: number;
     };
 
 export type IngestResult<T> =
