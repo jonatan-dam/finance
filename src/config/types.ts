@@ -1,6 +1,6 @@
 // Public types of src/config (SPEC.md § Instance config, T002).
 
-import type { Money, Rate } from "../core/index.js";
+import type { IsoDate, Money, Rate } from "../core/index.js";
 
 // ---- Results and errors ----
 
@@ -33,9 +33,6 @@ export type ConfigLoadError = { readonly issues: readonly ConfigIssue[] };
 
 /** `secret:<name>`, name matching ^[a-z0-9][a-z0-9-]*$. A reference only; resolving it is a later task. */
 export type SecretRef = string & { readonly __brand: "SecretRef" };
-
-/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
-export type IsoDate = string;
 
 export type InstanceConfig = {
   readonly version: 1;

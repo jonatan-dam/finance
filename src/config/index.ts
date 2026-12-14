@@ -1,6 +1,7 @@
 // Public API of src/config (SPEC.md § Instance config, T002).
 // Only re-exports: the implementation lives in the internal files of this module.
 
+export type { IsoDate } from "../core/index.js";
 export type {
   AccountConfig,
   ActualConfig,
@@ -16,7 +17,6 @@ export type {
   HostingConfig,
   IngestConfig,
   InstanceConfig,
-  IsoDate,
   LoanConfig,
   LoanDetection,
   LoanRate,
