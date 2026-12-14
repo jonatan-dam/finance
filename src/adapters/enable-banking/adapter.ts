@@ -3,7 +3,7 @@
 // beyond the fields an operation reads; parsing transactions and balances is in parse.ts.
 
 import { createHash, timingSafeEqual } from "node:crypto";
-import type { IsoDate } from "../../config/index.js";
+import type { IsoDate } from "../../core/index.js";
 import { get, isObject, str } from "./json.js";
 import { makeToken } from "./jwt.js";
 import { asJson, type CallContext, send } from "./transport.js";

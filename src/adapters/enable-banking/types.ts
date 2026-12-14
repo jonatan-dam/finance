@@ -1,46 +1,6 @@
 // Types of the Enable Banking adapter (SPEC.md § Public API › Adapter interface, T005 and T021).
 
-import type { Money } from "../../core/index.js";
-import type { IsoDate } from "../../config/index.js";
-
-// ---- Shared output types (T004 contract; the implementation may move them to src/core) ----
-
-/** One transaction as an adapter delivers it, already normalised (unchanged from src/ingest/SPEC.md). */
-export type FetchedTransaction = {
-  readonly accountId: string;
-  readonly status: "pending" | "booked";
-  /** Signed øre; negative is money out. */
-  readonly amount: Money;
-  /** Null only when `status` is "pending". */
-  readonly bookingDate: IsoDate | null;
-  /** Never null; see "Dates" in the SPEC. */
-  readonly transactionDate: IsoDate;
-  /** Trimmed free text; "" when absent. */
-  readonly description: string;
-  /** Every name in ENABLE_BANKING_FIELDS is a key; null when the bank left it empty. */
-  readonly fields: Readonly<Record<string, string | null>>;
-  readonly rawRef: string;
-};
-
-/** One fetch of one account (unchanged from src/ingest/SPEC.md). */
-export type FetchBatch = {
-  readonly accountId: string;
-  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
-  readonly pendingComplete: boolean;
-  readonly transactions: readonly FetchedTransaction[];
-};
-
-/** One account balance, as the profile's `balance_type` selects it. */
-export type AccountBalance = {
-  readonly accountId: string;
-  /** Signed øre; negative means the account owes money. */
-  readonly amount: Money;
-  /** The balance type code as delivered, equal to the profile's `balance_type`. */
-  readonly balanceType: string;
-  /** Null when the bank gives no reference date. */
-  readonly referenceDate: IsoDate | null;
-  readonly rawRef: string;
-};
+import type { IsoDate } from "../../core/index.js";
 
 // ---- Results and errors ----
 

@@ -1,8 +1,8 @@
 // Public API of src/adapters/enable-banking (SPEC.md § Public API › Adapter interface, T005 and T021).
 // Only re-exports: the implementation lives in the internal files of this module.
 
+export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
 export type {
-  AccountBalance,
   AccountFetch,
   AccountLink,
   Aspsp,
@@ -14,8 +14,6 @@ export type {
   EbOptions,
   EbResult,
   EnableBankingAdapter,
-  FetchBatch,
-  FetchedTransaction,
   HttpClient,
   HttpRequest,
   HttpResponse,

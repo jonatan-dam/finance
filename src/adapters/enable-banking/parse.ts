@@ -1,20 +1,18 @@
 // Pure parsing of stored raw responses (SPEC.md § Parsing). No clock, no I/O; the same input always
 // gives a deep-equal output. Errors carry only kinds, indexes and currency codes, never body text.
 
-import type { BankProfile, IsoDate } from "../../config/index.js";
+import type { BankProfile } from "../../config/index.js";
 import { abs, negate, parseMoney } from "../../core/index.js";
-import type { Money } from "../../core/index.js";
-import { ENABLE_BANKING_FIELDS } from "./fields.js";
-import { get, parseJson, str, trimmedOrNull } from "./json.js";
 import type {
   AccountBalance,
-  EbError,
-  EbResult,
   FetchBatch,
   FetchedTransaction,
-  RawBalances,
-  RawTransactions,
-} from "./types.js";
+  IsoDate,
+  Money,
+} from "../../core/index.js";
+import { ENABLE_BANKING_FIELDS } from "./fields.js";
+import { get, parseJson, str, trimmedOrNull } from "./json.js";
+import type { EbError, EbResult, RawBalances, RawTransactions } from "./types.js";
 
 /** The only currency this route accepts (SPEC.md § Out of scope: other currencies). */
 const SUPPORTED_CURRENCY = "NOK";
