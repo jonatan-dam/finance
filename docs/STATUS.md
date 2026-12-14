@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **implement phase done** (`pnpm check` passes), awaiting review and the security pass.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T022, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T023, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T023: review and security pass (type-only move done; facts also re-exports core's `IsoDate`).
-   Follow-up: SPEC sync for facts' `IsoDate` (facts and core SPECs) [L].
+2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
+   SPEC's re-export list omits facts) [L].
 3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -26,8 +26,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T023: review and merge; SPEC-QUESTION on facts' `IsoDate` (task file).
-
+- SPEC.md status line for core and for enable-banking still says draft (T023).
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

@@ -48,8 +48,9 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
 - [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; `pnpm check` passes (exit 0). Awaiting review and the
-  security pass.
+- **Phase and state:** merge gate: status written as merged
+- SCOPE: src/core/SPEC.md and src/adapters/enable-banking/SPEC.md are needed because their status
+  lines still say draft; this role may not write them.
 - **Done (implement session, 2026-12-14):** plan steps 1–5. Commits: "T023: config re-exports IsoDate
   from core", "T023: ingest takes FetchedTransaction, FetchBatch and IsoDate from core", "T023:
   enable-banking takes the shared adapter types from core", "T023: facts re-exports IsoDate from core".
