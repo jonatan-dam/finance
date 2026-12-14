@@ -1,6 +1,6 @@
 // Internal calendar-date helper of src/ingest (SPEC.md § Dates, T019). Not exported from index.ts;
 // replaced when src/core specifies dates. Integer arithmetic only: no Date object, no time zone.
-import type { IsoDate } from "../config/index.js";
+import type { IsoDate } from "../core/index.js";
 
 const DATE_SHAPE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
