@@ -1,8 +1,9 @@
-// planImport (SPEC.md § Pending to booked, steps 1–5; ADR 0009). Pure: no I/O, no clock.
+// planImport (SPEC.md § Pending to booked, steps 1–5; § Keys › Record id and § Amounts, T024;
+// ADR 0009). Pure: no I/O, no clock.
 import type { FetchBatch, IsoDate, Money } from "../core/index.js";
 import { abs, compare, sign, subtract, withinTolerance } from "../core/index.js";
 import { daysBetween } from "./dates.js";
-import { byCodeUnits, keyBooked, keyPending, stableIdOf, type Keyed } from "./keys.js";
+import { byCodeUnits, keyBooked, keyPending, recordId, stableIdOf, type Keyed } from "./keys.js";
 import { validate } from "./validate.js";
 import type {
   ImportPlan,
@@ -80,12 +81,12 @@ export function planImport(
     work.set(r.id, r);
     if (storedIds.has(r.id)) changed.add(r.id);
   };
-  // A new record never replaces a stored one (review round 1): a colliding id stays out of the
-  // working state and is kept as an insert, so applyPlan rejects the plan with plan-mismatch.
-  const collisions: IngestRecord[] = [];
-  const insert = (r: IngestRecord): void => {
-    if (work.has(r.id)) collisions.push(r);
-    else work.set(r.id, r);
+  // A new record gets its key as id, or the reuse suffix when that id is taken by a stored record
+  // or an earlier insert (T024). `work` holds exactly those, so an insert never collides.
+  const insert = (r: Omit<IngestRecord, "id">, key: string): string => {
+    const id = recordId(key, (taken) => work.has(taken));
+    work.set(id, { id, ...r });
+    return id;
   };
   const records = (): IngestRecord[] => [...work.values()];
   const isOpen = (r: IngestRecord): boolean => r.status === "pending" || r.status === "vanished";
@@ -146,16 +147,18 @@ export function planImport(
         continue;
       }
     }
-    insert({
-      id: k.key,
-      accountId: k.item.accountId,
-      status: "booked",
-      pendingKey: null,
-      bookedKey: k.key,
-      stableId: sid,
-      ...delivered(k),
-      staleFlagged: false,
-    });
+    insert(
+      {
+        accountId: k.item.accountId,
+        status: "booked",
+        pendingKey: null,
+        bookedKey: k.key,
+        stableId: sid,
+        ...delivered(k),
+        staleFlagged: false,
+      },
+      k.key,
+    );
   }
 
   // Step 3: pending items in pending-key order. "Seen in this batch" is computed up front (D5).
@@ -218,17 +221,21 @@ export function planImport(
         continue;
       }
     }
-    insert({
-      id: k.key,
-      accountId: k.item.accountId,
-      status: "pending",
-      pendingKey: k.key,
-      bookedKey: null,
-      stableId: stableIdOf(k.item, rules),
-      ...delivered(k),
-      staleFlagged: false,
-    });
-    matched.add(k.key);
+    const id = insert(
+      {
+        accountId: k.item.accountId,
+        status: "pending",
+        pendingKey: k.key,
+        bookedKey: null,
+        stableId: stableIdOf(k.item, rules),
+        ...delivered(k),
+        staleFlagged: false,
+      },
+      k.key,
+    );
+    // The new id, not the plain key: step 4 must not mark this insert, or the stored holder of
+    // the plain key, by the wrong id (T024).
+    matched.add(id);
   }
 
   // Step 4: vanished, only on a complete pending list.
@@ -252,7 +259,9 @@ export function planImport(
   }
 
   const byId = (a: IngestRecord, b: IngestRecord): number => byCodeUnits(a.id, b.id);
-  const inserts = [...records().filter((r) => !storedIds.has(r.id)), ...collisions].sort(byId);
+  const inserts = records()
+    .filter((r) => !storedIds.has(r.id))
+    .sort(byId);
   const updates = records()
     .filter((r) => changed.has(r.id))
     .sort(byId);
