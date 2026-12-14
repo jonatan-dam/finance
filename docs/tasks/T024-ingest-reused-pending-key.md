@@ -38,28 +38,20 @@ keep passing.
   fix at the tests gate: compare the `applyPlan` result in id order (`[freshFirst(K1_R1), storedE21]`
   and `[freshFirst(K1_R1), bookedE22]`) or compare it as a set. The implementation agrees with the SPEC
   order; the inserts and plans these tests check already match.
-- **Implement phase (this session):** plan steps 1–4 are done and committed. Step 5's `index.ts` comment
-  is done too. `src/ingest/validate.ts` has the internal `MAX_INGEST_AMOUNT` and the amount checks;
-  `src/ingest/keys.ts` has `recordId`/`reuseId`; in `src/ingest/plan.ts`, inserts use `recordId`,
-  `collisions` is removed and `matched` uses the new id. `pnpm test -- src/ingest`: 3 failed (the
-  disputed tests above) and 3565 passed. All of D28, D26 and D27 pass, and so do the other D24/D25 cases.
-  Next: after the tests gate resolves the dispute, run `pnpm test -- src/ingest`, then plan step 6
-  (`pnpm check`, hand-off).
-- **Phase and state:** plan phase done. The plan in `docs/tasks/T024-plan.md` awaits the plan gate.
-  Earlier phases: spec (SPEC T024 amendment, ADR 0009 amendment, module CLAUDE.md) and tests (D24–D28
-  in `src/ingest/dedup.reuse.test.ts` and `src/ingest/dedup.amounts.test.ts`, the
-  `amount-out-of-range` kind in `src/ingest/types.ts`, and the seven-kind list in the D23 check of
-  `src/ingest/dedup.boundaries.test.ts`) are done.
-- **Done:** the 6-step plan, which touches `validate.ts` (internal `MAX_INGEST_AMOUNT`, amount
-  checks), `keys.ts` (`reuseId` and `recordId` helpers), `plan.ts` (suffixed ids at steps 2.4 and 3.3,
-  `collisions` removed, `matched` keyed by the new id) and a comment in `index.ts`. Commit
-  "T024: hand-off plan".
-- **Next step:** the owner reviews the plan at the plan gate; then the implement phase follows
-  `docs/tasks/T024-plan.md` steps 1–6.
-- **Failing checks:** `pnpm test -- src/ingest`: 23 failed, all of them the new T024 tests (by design
-  until implementation), and 3545 passed.
-- **Files changed (plan phase):** `docs/tasks/T024-plan.md`, `docs/tasks/T024-ingest-reused-pending-key.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** implement phase blocked by the TEST-DISPUTE above; it goes back to the tests gate.
+  Plan steps 1–4 and step 5's comment are done; step 6 (`pnpm check`) waits on the dispute.
+- **Done (implement):** commits "T024: validate amounts against MAX_INGEST_AMOUNT" (internal constant
+  and amount checks in `validate.ts`), "T024: give new records a reuse-suffixed id when their key is
+  taken" (`recordId`/`reuseId` in `keys.ts`; in `plan.ts`, inserts use `recordId`, `collisions` is
+  removed and `matched` uses the new id), and "T024: name the T024 amendment in index.ts; record test
+  dispute". Earlier phases: spec, tests and plan (commits "T024: hand-off spec/tests/plan").
+- **Next step:** once the tests gate fixes the three disputed expectations, run
+  `pnpm test -- src/ingest` (expect all green without code changes), then `pnpm check` (plan step 6)
+  and `/end-session T024`.
+- **Failing checks:** `pnpm test -- src/ingest`: 3 failed (only the disputed D24/D25 `applyPlan`
+  order checks), 3565 passed. D26–D28, D23 and every other D24/D25 case pass. `pnpm check` was not run.
+- **Files changed (implement):** `src/ingest/validate.ts`, `src/ingest/keys.ts`, `src/ingest/plan.ts`,
+  `src/ingest/index.ts`, `docs/tasks/T024-ingest-reused-pending-key.md`, `docs/STATUS.md`.
 - SPEC-QUESTION (still open, from the tests phase): in step 2.1, does "the booked key is already
   stored" mean a record's `bookedKey` only, or also a record's `id`? The plan keeps `bookedKey` only.
   This matters only for hand-built stored sets, and with the suffix the result is accepted either way.
