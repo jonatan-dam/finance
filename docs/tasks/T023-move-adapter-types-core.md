@@ -48,8 +48,20 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
 - [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; awaiting the tests gate (`pnpm task approve T023 tests`).
-- **Done (tests session, 2026-12-13; commit "T023: hand-off tests"):**
+- **Phase and state:** plan phase done; awaiting the plan gate (`pnpm task approve T023 plan`).
+- **Done (plan session, 2026-12-14; commit "T023: hand-off plan"):** `docs/tasks/T023-plan.md`, 5
+  steps, type-only: config, ingest, enable-banking and facts drop their copies, import the four types
+  from `src/core/index.ts`, and their `index.ts` re-exports them straight from core. No change to
+  tests, SPECs, core or runtime code.
+- **Next step:** owner plan gate; then the implement phase follows the plan steps 1–5.
+- **Failing checks:** `pnpm test`: the 9 intended static failures from the tests phase (C4 ×4, C5 ×2,
+  A29 ×3); nothing new. No code changed this session.
+- **Files changed (plan session):** docs/tasks/T023-plan.md, docs/tasks/T023-move-adapter-types-core.md,
+  docs/STATUS.md
+- SPEC-QUESTION (plan gate): the plan follows the approved C4 test and moves facts to core's `IsoDate`
+  too [V, test source]. That leaves SPEC drift (`src/facts/SPEC.md` still declares `IsoDate`; the core
+  SPEC's re-export list omits facts), which needs a follow-up SPEC sync chore [L].
+- **Earlier (tests session, 2026-12-13; commit "T023: hand-off tests"):**
   - Stubs: `src/core/types.ts` declares `IsoDate`, `FetchedTransaction`, `FetchBatch`, `AccountBalance`
     exactly as in SPEC §Adapter output types; `src/core/index.ts` re-exports them with `export type`.
     Nothing else changed: config, ingest and enable-banking still declare their own copies.
@@ -72,20 +84,8 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
   - C7 is the existing suite: all approved tests pass with the stubs (full run: only the 9 new static
     failures above).
   - No new fixtures (inline synthetic values, as in the T021 tests).
-- **Next step:** owner tests gate; then the plan phase (config, ingest and enable-banking re-export the
-  types from core and drop their copies; facts per the SPEC-QUESTION below).
-- **Failing checks:** `pnpm test`: the 9 new static tests fail as intended (C4 ×4, C5 ×2, A29 ×3); all
-  else passes. `pnpm typecheck`, eslint, biome and `pnpm fixtures:check` PASS.
-- **Files changed:** src/core/types.ts, src/core/index.ts, src/core/adapter-types.test.ts,
-  src/adapters/enable-banking/eb.amendment.types.test.ts,
-  src/adapters/enable-banking/eb.amendment.parse.test.ts,
-  src/adapters/enable-banking/eb.amendment.io.test.ts, docs/tasks/T023-move-adapter-types-core.md,
-  docs/STATUS.md
-- SPEC-QUESTION: `src/facts/types.ts` also declares `IsoDate = string` and `src/facts/index.ts`
-    exports it, but the SPEC's re-export list names only config, ingest and enable-banking. C4 as
-    written ("non-test source under `src/`") requires facts to re-export core's `IsoDate` too (facts may
-    import `src/core/index.ts`). The C4 test follows the criterion literally and fails on facts until
-    then. Should the SPEC add facts to the re-export list, or should C4 exempt facts?
+  - Tests-session files: src/core/types.ts, src/core/index.ts, src/core/adapter-types.test.ts and the
+    three `src/adapters/enable-banking/eb.amendment.*.test.ts` files.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-13): feature, module core, risk security, no new dependencies.
@@ -135,3 +135,9 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
   - C4 is tested literally over all non-test `src/**`, so `src/facts`' own `IsoDate` counts [V, source
     2026-12-13]; raised as a SPEC-QUESTION.
   - A30–A41 were run against the T021 code: all pass, so the SPEC matches the merged behaviour [V, test run].
+- Plan phase (2026-12-14):
+  - The tests gate approved the literal C4 test, so facts also re-exports core's `IsoDate` instead of
+    declaring its own; facts may import core [V, `src/facts/CLAUDE.md`]. SPEC sync is a follow-up [L].
+  - Each module's `index.ts` re-exports the names directly from core, and internal files import them
+    from core, not via `./types.js` (matches the core SPEC wording) [L].
+  - The change is type-only and erased at compile time; no runtime export changes [L].

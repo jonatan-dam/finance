@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **tests phase done**, awaiting the tests gate.
+T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **plan phase done**, awaiting the plan gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T022, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -14,8 +14,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T023: tests gate, then plan and implement (move types, re-export). A29–A41 already pass on the
-   merged code; open SPEC-QUESTION: facts' own `IsoDate` vs C4.
+2. T023: plan gate, then implement (5 type-only steps; facts also re-exports core's `IsoDate`, per
+   the approved C4 test). Follow-up: SPEC sync for facts' `IsoDate` (facts and core SPECs) [L].
 3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -26,7 +26,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
-- T023: tests gate (`pnpm task approve T023 tests`); SPEC-QUESTION on facts' `IsoDate` (task file).
+- T023: plan gate (`pnpm task approve T023 plan`); SPEC-QUESTION on facts' `IsoDate` (task file).
 
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
@@ -54,4 +54,4 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14
