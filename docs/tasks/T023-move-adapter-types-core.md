@@ -48,8 +48,23 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
 - [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; awaiting the plan gate (`pnpm task approve T023 plan`).
-- **Done (plan session, 2026-12-14; commit "T023: hand-off plan"):** `docs/tasks/T023-plan.md`, 5
+- **Phase and state:** implement phase done; `pnpm check` passes (exit 0). Awaiting review and the
+  security pass.
+- **Done (implement session, 2026-12-14):** plan steps 1–5. Commits: "T023: config re-exports IsoDate
+  from core", "T023: ingest takes FetchedTransaction, FetchBatch and IsoDate from core", "T023:
+  enable-banking takes the shared adapter types from core", "T023: facts re-exports IsoDate from core".
+  The four types are now declared only in `src/core/types.ts` (grep confirmed); no test, SPEC,
+  fixture or core file changed in this phase. Deviation D1 is in Decisions.
+- **Next step:** review (`/review-task T023`) and security pass; then the follow-up SPEC sync for
+  facts' `IsoDate`.
+- **Failing checks:** none (`pnpm check`: 90 files, 3532 tests pass; golden, fixtures, secrets,
+  public:check pass).
+- **Files changed (implement session):** src/config/{index,types}.ts,
+  src/ingest/{dates,index,keys,plan,types,validate}.ts,
+  src/adapters/enable-banking/{adapter,index,parse,types}.ts,
+  src/facts/{due,index,lookup,types,units}.ts, docs/tasks/T023-move-adapter-types-core.md,
+  docs/STATUS.md
+- **Earlier (plan session, 2026-12-14; commit "T023: hand-off plan"):** `docs/tasks/T023-plan.md`, 5
   steps, type-only: config, ingest, enable-banking and facts drop their copies, import the four types
   from `src/core/index.ts`, and their `index.ts` re-exports them straight from core. No change to
   tests, SPECs, core or runtime code.
@@ -141,3 +156,11 @@ Enable Banking (T021 SPEC-QUESTIONs settled as implemented):
   - Each module's `index.ts` re-exports the names directly from core, and internal files import them
     from core, not via `./types.js` (matches the core SPEC wording) [L].
   - The change is type-only and erased at compile time; no runtime export changes [L].
+- Implement phase (2026-12-14):
+  - Deviation D1: the plan said `src/ingest/types.ts` and `src/adapters/enable-banking/types.ts` still
+    use the moved names after the move; they do not, so they import only what they use (`IsoDate`,
+    `Money` for ingest; `IsoDate` for enable-banking). Unused imports would fail lint [V, source].
+  - `facts/units.ts` and `facts/due.ts` take `IsoDate` in a separate `import type` from core next to
+    their existing core import; biome sorted the imports [V, `pnpm check`].
+  - Biome reports "Permission denied" on `.mcp.json`, a sandbox placeholder outside the repo's
+    tracked files; `pnpm check` still exits 0 [V, run 2026-12-14].
