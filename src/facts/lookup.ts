@@ -1,7 +1,7 @@
 // Lookup by fact id, dated series and typed accessors (SPEC.md § Lookup). Lookup of an unknown id
 // throws; typed reads return errors and never a default value.
 
-import type { Money, Rate } from "../core/index.js";
+import type { IsoDate, Money, Rate } from "../core/index.js";
 import { UNKNOWN } from "./schema.js";
 import { type Parsed, UNIT_PARSERS } from "./units.js";
 import type {
@@ -11,7 +11,6 @@ import type {
   FactsResult,
   FactUnit,
   FactValueError,
-  IsoDate,
 } from "./types.js";
 
 /** Lookup of a fact id or series prefix that does not exist: a programming error. */
