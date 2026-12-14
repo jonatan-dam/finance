@@ -25,6 +25,26 @@ keep passing.
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
 ## Progress / hand-off (written by /end-session)
+- TEST-DISPUTE: src/ingest/dedup.reuse.test.ts > "D24 E21 reused pending key: a re-keyed pending record
+  still holds id K1 > the inserted record has amount −10000 and the stored record is unchanged by
+  applyPlan", "D25 E22 freed key of a booked record > applyPlan succeeds and keeps the booked record
+  as it was" and "D25 E22 freed key of a booked record > reached through planImport: insert K1, re-key
+  to K2, book it, then deliver K1 again": each expects the `applyPlan` result to be
+  `[record with id K1, record with id [...K1, "r", 1]]`. The approved SPEC says the `applyPlan` result
+  is "sorted by id" (§Public API) in UTF-16 code-unit order (§Keys, String order), and the approved
+  invariant test in `src/ingest/dedup.properties.test.ts` ("output is sorted by id") checks that order.
+  A suffixed id is the key's JSON with `,"r",1]` in place of the final `]`, and `,` (0x2C) sorts before
+  `]` (0x5D), so `[...K1, "r", 1]` always comes before K1. No implementation can pass both. Suggested
+  fix at the tests gate: compare the `applyPlan` result in id order (`[freshFirst(K1_R1), storedE21]`
+  and `[freshFirst(K1_R1), bookedE22]`) or compare it as a set. The implementation agrees with the SPEC
+  order; the inserts and plans these tests check already match.
+- **Implement phase (this session):** plan steps 1–4 are done and committed. Step 5's `index.ts` comment
+  is done too. `src/ingest/validate.ts` has the internal `MAX_INGEST_AMOUNT` and the amount checks;
+  `src/ingest/keys.ts` has `recordId`/`reuseId`; in `src/ingest/plan.ts`, inserts use `recordId`,
+  `collisions` is removed and `matched` uses the new id. `pnpm test -- src/ingest`: 3 failed (the
+  disputed tests above) and 3565 passed. All of D28, D26 and D27 pass, and so do the other D24/D25 cases.
+  Next: after the tests gate resolves the dispute, run `pnpm test -- src/ingest`, then plan step 6
+  (`pnpm check`, hand-off).
 - **Phase and state:** plan phase done. The plan in `docs/tasks/T024-plan.md` awaits the plan gate.
   Earlier phases: spec (SPEC T024 amendment, ADR 0009 amendment, module CLAUDE.md) and tests (D24–D28
   in `src/ingest/dedup.reuse.test.ts` and `src/ingest/dedup.amounts.test.ts`, the
