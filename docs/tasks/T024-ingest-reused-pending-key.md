@@ -25,47 +25,26 @@ keep passing.
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; tests await the tests gate. (Spec phase: SPEC amendment
-  T024, ADR 0009 amendment, module CLAUDE.md; commit "T024: hand-off spec".)
-- **Context:** the T019 implementation exists, so the new tests fail on wrong values, not on
-  "not implemented". No function stubs were needed: `src/ingest/index.ts` is unchanged.
-- **Type stub:** `src/ingest/types.ts` gains the `IngestError` kind `amount-out-of-range`
-  (`source: "transaction" | "record"`, `index: number`) as in the SPEC, and the T024 note on
-  `IngestRecord.id`.
-- **Approved test changed (needed by the approved SPEC):** in `src/ingest/dedup.boundaries.test.ts`,
-  the D23 check "IngestError has exactly the six SPEC kinds" now lists seven kinds, including
-  `amount-out-of-range`. Without this change the type check fails. Nothing else in D1–D23 changed.
-- **Test files:**
-  - `src/ingest/dedup.reuse.test.ts`: D24 (E21, given as stored data and as a planImport/applyPlan
-    history; order of the batch; again → empty), D25 (E22, also as a history), D26 (smallest free
-    `n`: `r,2` when K1 and `r,1` are taken, `r,1` when only `r,2` is taken, the plain id when K1 is
-    free), D27 (property: histories of 1–4 generated batches, each plan accepted by `applyPlan`,
-    ids and non-null `pendingKey`s distinct, each inserted id follows § Keys Record id; shared and
-    stable-id rules; idempotence; `n` independent of batch order). E21 and E22 are always included
-    as fast-check `examples`. Fails now: the insert gets the plain id K1, so `applyPlan` returns
-    `plan-mismatch`.
-  - `src/ingest/dedup.amounts.test.ts`: D28 (E23a; ±(M+1) and ±MAX_SAFE_INTEGER transactions, booked,
-    pending, and booked outside the window on either side; stored records at a given index;
-    properties for any out-of-range amount at any index; stable pair at MAX_SAFE_INTEGER returns an
-    error instead of throwing). Fails now: `planImport` returns `ok`, or throws `RangeError` for
-    the MAX_SAFE_INTEGER pair.
-- **Tests that pass now, by design (regression guards in the criteria):** D26's "plain id when K1
-  is free"; D27's stable-id property (no step 3.2 re-key there, so no reuse); D28's "exactly ±M accepted",
-  E23(b) (2 × M is still safe today), the in-range stable-pair property, and "same exports, no
-  new event kind".
-- **Not tested:** a collision at step 2.4 (booked insert). It needs a stored record whose id is a
-  booked key but whose `bookedKey` differs, which no applied plan produces, and it is unclear
-  whether step 2.1 "the booked key is already stored" looks at ids too.
-  SPEC-QUESTION: in step 2.1, does "the booked key is already stored" mean a record's `bookedKey` only,
-  or also a record's `id`? This only matters for hand-built stored sets.
-- **Done:** the tests above; commit "T024: hand-off tests".
-- **Failing checks:** `pnpm test`: 23 failed (all new T024 tests, by design until implementation),
-  3545 passed. `pnpm typecheck`, eslint and biome on the changed files, `pnpm fixtures:check`: PASS.
-- **Next step:** owner reviews at the tests gate; then the implement phase (reuse suffix in steps 2.4
-  and 3.3, amount check in step 1). D1–D23 must stay green.
-- **Files changed (tests phase):** `src/ingest/types.ts`, `src/ingest/dedup.boundaries.test.ts`,
-  `src/ingest/dedup.reuse.test.ts`, `src/ingest/dedup.amounts.test.ts`, this task file,
+- **Phase and state:** plan phase done. The plan in `docs/tasks/T024-plan.md` awaits the plan gate.
+  Earlier phases: spec (SPEC T024 amendment, ADR 0009 amendment, module CLAUDE.md) and tests (D24–D28
+  in `src/ingest/dedup.reuse.test.ts` and `src/ingest/dedup.amounts.test.ts`, the
+  `amount-out-of-range` kind in `src/ingest/types.ts`, and the seven-kind list in the D23 check of
+  `src/ingest/dedup.boundaries.test.ts`) are done.
+- **Done:** the 6-step plan, which touches `validate.ts` (internal `MAX_INGEST_AMOUNT`, amount
+  checks), `keys.ts` (`reuseId` and `recordId` helpers), `plan.ts` (suffixed ids at steps 2.4 and 3.3,
+  `collisions` removed, `matched` keyed by the new id) and a comment in `index.ts`. Commit
+  "T024: hand-off plan".
+- **Next step:** the owner reviews the plan at the plan gate; then the implement phase follows
+  `docs/tasks/T024-plan.md` steps 1–6.
+- **Failing checks:** `pnpm test -- src/ingest`: 23 failed, all of them the new T024 tests (by design
+  until implementation), and 3545 passed.
+- **Files changed (plan phase):** `docs/tasks/T024-plan.md`, `docs/tasks/T024-ingest-reused-pending-key.md`,
   `docs/STATUS.md`.
+- SPEC-QUESTION (still open, from the tests phase): in step 2.1, does "the booked key is already
+  stored" mean a record's `bookedKey` only, or also a record's `id`? The plan keeps `bookedKey` only.
+  This matters only for hand-built stored sets, and with the suffix the result is accepted either way.
+- Follow-up: the `src/ingest/SPEC.md` status line still calls the T024 amendment "draft, awaiting spec
+  gate". This needs a SPEC sync chore.
 
 ## Decisions and assumptions (with labels)
 - Owner brief (2026-12-14): feature, module ingest, risk money, no new dependencies [V].
@@ -98,3 +77,10 @@ keep passing.
 - ADR 0009 got a dated amendment (reuse suffix, amount bound), awaiting this spec gate; no new ADR.
 - D27's property test needs generated stored sets reached through `applyPlan`, so that they hold the
   same invariants as real stored state [L].
+- Plan decisions (2026-12-14):
+  - The new id is chosen against the working map (stored records plus earlier inserts), so no insert
+    can collide. The `collisions` path in `plan.ts` goes away [L].
+  - Step 3.3 must add the new id, not the plain key, to `matched`. Otherwise step 4 would mark the
+    suffixed insert `vanished` [V] (from reading `plan.ts`).
+  - The amount check compares plainly against ±`MAX_INGEST_AMOUNT`, with no core call that could
+    throw. It runs after the existing checks for each item, transactions before records [L].
