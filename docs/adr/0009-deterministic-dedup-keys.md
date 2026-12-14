@@ -1,6 +1,6 @@
 # ADR 0009: Deterministic dedup keys as ingest record ids, pure import plan
 
-- Status: accepted (2026-12-13, owner)
+- Status: accepted (2026-12-13, owner); T024 amendment below is a draft, awaiting the T024 spec gate
 - Date: 2026-12-10
 
 ## Context
@@ -25,6 +25,15 @@ behaviour is config (ADR 0003).
   tie-break. With a stable id, only the id is used.
 - Nothing is deleted: a missing pending item becomes `vanished`, and booked items are never
   inferred removed.
+
+## Amendment (T024, 2026-12-14)
+
+- Matching without a stable id can move a pending record to a new pending key while it keeps its
+  first key as id. If a later batch delivers that first key again, the new record cannot take it as
+  id. It gets the key with a deterministic reuse suffix instead: `[...key, "r", n]`, smallest free
+  `n ≥ 1` (`src/ingest/SPEC.md` §Keys, Record id). Ids are still built only from delivered data and
+  stored state, with no random part and no clock. Existing ids do not change, so no migration.
+- Amounts are bounded so that every amount difference is a safe integer (§Amounts, `MAX_INGEST_AMOUNT`).
 
 ## Consequences
 

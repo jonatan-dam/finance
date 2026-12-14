@@ -8,7 +8,9 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - Re-running an import never creates duplicates (idempotent).
 - A pending transaction becomes booked exactly once; a vanished pending item is flagged, not deleted silently.
 - Dedup keys are deterministic and double as record ids (ADR 0009): no random ids, no clock (pass `asOf`).
-  Changing how keys are built needs a migration.
+  Changing how keys are built needs a migration. A new record whose key is already an id gets the
+  reuse suffix of SPEC §Keys (T024); a plan from `planImport` never fails `applyPlan`.
+- Amounts are checked against the internal `MAX_INGEST_AMOUNT` (SPEC §Amounts); `planImport` never throws.
 - `planImport` / `applyPlan` are pure; bank behaviour comes only from `IngestRules`, never from a bank name.
 - Date arithmetic uses the module's internal helper (SPEC §Dates); it is not exported and adds no dependency.
 - Strings are compared in code-unit order (`<`), never with `localeCompare`.

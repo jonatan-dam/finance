@@ -1,7 +1,8 @@
 # Ingest: specification
 
 Status: Dedup and Pending to booked approved (T004 spec gate); T019 amendment (D20–D23, E16–E20,
-marked "T019") approved and implemented in T019 (PR #51). Schedule is still TBD.
+marked "T019") approved and implemented in T019 (PR #51). T024 amendment (D24–D28, E21–E23, marked
+"T024"): draft, awaiting spec gate. Schedule is still TBD.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -56,7 +57,7 @@ export type IngestStatus = "pending" | "booked" | "vanished";
 
 /** One transaction as ingest tracks it; `store` persists these unchanged. */
 export type IngestRecord = {
-  /** The first key the item got (pending key or booked key); never changes. */
+  /** The first key the item got (pending key or booked key), with a reuse suffix if that id was taken (§Keys, T024); never changes. */
   readonly id: string;
   readonly accountId: string;
   readonly status: IngestStatus;
@@ -113,7 +114,9 @@ export type IngestError =
   | { readonly kind: "invalid-window" }                                   // window.from > window.to
   | { readonly kind: "plan-mismatch"; readonly id: string }              // applyPlan: update of unknown id or insert of existing id
   // T019: a date that is not a valid YYYY-MM-DD calendar date; index is null for "window" and "asOf".
-  | { readonly kind: "invalid-date"; readonly source: "transaction" | "record" | "window" | "asOf"; readonly index: number | null };
+  | { readonly kind: "invalid-date"; readonly source: "transaction" | "record" | "window" | "asOf"; readonly index: number | null }
+  // T024: a transaction's or stored record's amount outside ±MAX_INGEST_AMOUNT (§Amounts).
+  | { readonly kind: "amount-out-of-range"; readonly source: "transaction" | "record"; readonly index: number };
 
 export type IngestResult<T> =
   | { readonly ok: true; readonly value: T }
@@ -148,6 +151,25 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
 - **String order (T019)**: wherever this section sorts or compares strings (keys, fingerprints, ids,
   field names, dates), it uses UTF-16 code-unit order (the `<` operator), never locale order. "Fields
   sorted by name" in the fingerprint is the array of `[name, value]` pairs in that order.
+- **Record id (T024)**: a new record (steps 2.4 and 3.3) gets its key as `id`. If that string is
+  already the `id` of a stored record or of an earlier insert in the same plan, the `id` is instead the
+  canonical JSON of `[...key, "r", n]`, with `n` the smallest integer ≥ 1 that gives an id not yet
+  taken. The record's `pendingKey` or `bookedKey` is still the plain key. This happens when step 3.2
+  has moved a record to a new pending key and a later batch delivers its first key again. Inserts are
+  handled in step order (step 2 in its order, then step 3 in pending-key order), so `n` does not
+  depend on the order of `batch.transactions`. Existing ids never change, so no migration is needed.
+
+#### Amounts (T024)
+
+- `MAX_INGEST_AMOUNT` is `Math.floor(Number.MAX_SAFE_INTEGER / 2)` øre (4503599627370495). It comes
+  from the range of `Money`, not from a rate or limit fact. It is an internal constant: it is not
+  exported from `index.ts`.
+- Validated amounts: every transaction's `amount` (including items that step 1a leaves out) and every
+  stored record's `amount`. An amount `a` with `|a| > MAX_INGEST_AMOUNT` gives `amount-out-of-range`
+  with `source` and the item's `index` in `batch.transactions` or `stored`.
+- So every difference of two validated amounts, `booked.amount − record.amount` included, is a safe
+  integer, and `planImport` never throws a RangeError on valid input. Amount strings inside `fields`
+  are not validated.
 
 #### Dates (T019)
 
@@ -185,7 +207,7 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
       amountToleranceOre`, and `record.transactionDate ≤ booked.bookingDate ≤ record.transactionDate +
       matchWindowDays`. Pick the smallest amount difference, then the earliest `transactionDate`, then the
       smallest id. Transition it.
-   4. Else insert a new `booked` record with `id` = booked key.
+   4. Else insert a new `booked` record with `bookedKey` = booked key and `id` per §Keys Record id.
 
    A transition sets `status: "booked"` and `bookedKey`, and copies amount, dates, description, fields
    and rawRef from the booked item. It keeps `id` and `pendingKey`, and emits `booked` with
@@ -203,7 +225,9 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
       with the same `transactionDate`, the same sign and an amount difference within tolerance. Use the
       tie-break from 2.3. If one is found, update its amount, description, fields, `pendingKey` and
       rawRef, and emit `pending-changed`.
-   3. Else insert a new `pending` record with `id` = pending key.
+   3. Else insert a new `pending` record with `pendingKey` = pending key and `id` per §Keys Record id
+      (T024: when a re-keyed record still holds that id, the new record gets a reuse suffix). No extra
+      event is emitted for a suffixed insert.
 4. **Vanished.** Only if `pendingComplete` is true. Each `pending` record of the account with
    `transactionDate ≥ window.from` that was not matched in steps 2 and 3 becomes `vanished`, and
    `pending-vanished` is emitted. Booked records are never marked missing.
@@ -245,6 +269,14 @@ TBD (spec phase)
 - [ ] D22 Match windows and stale age count calendar days across a month end, a year end and 29 February in a leap year (examples E18, E19, E20).
 - [ ] D23 The date helper is internal: `src/ingest/index.ts` exports exactly the names in §Public API, and the module adds no dependency.
 
+### Amendment (T024)
+
+- [ ] D24 Reused pending key (E21): a stored `pending` record whose `id` is pending key K1 but whose `pendingKey` is K2 (after a step 3.2 re-key), with a batch that delivers pending items with keys K2 and K1, gives exactly one insert: `id` = canonical JSON of `[...K1, "r", 1]`, `pendingKey` = K1, `status: "pending"`. The stored record is unchanged, no event is emitted, `applyPlan` succeeds, and planning the same batch against the result gives an empty plan.
+- [ ] D25 Freed key of a booked record (E22): a stored `booked` record with `id` K1 and `pendingKey` K2 stays unchanged when a pending item with key K1 arrives; the item is inserted with `id` `[...K1, "r", 1]` and `pendingKey` K1, and `applyPlan` succeeds.
+- [ ] D26 The suffix takes the smallest free `n`: when ids K1 and `[...K1, "r", 1]` are both taken by stored records whose `pendingKey` is something else, a new item with key K1 gets `id` `[...K1, "r", 2]`. A key whose plain id is free gets no suffix (all earlier examples keep their ids).
+- [ ] D27 For any stored set with distinct ids and any batch, a successful `planImport` gives a plan that `applyPlan` accepts (never `plan-mismatch`); in the result, ids are distinct and no two records share a non-null `pendingKey`. (Property test; the stored sets are built by applying earlier generated plans.)
+- [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
+
 ## Invariants
 
 - Every raw response is stored (encrypted, via store) before it is parsed.
@@ -256,6 +288,11 @@ TBD (spec phase)
 - Every event refers to an id present in the records after `applyPlan`.
 - Adding booked items dated outside the batch window never changes the plan (T019).
 - A plan is only produced when every validated date is a valid calendar date (T019).
+- A plan that `planImport` returns for a stored set with distinct ids is always accepted by `applyPlan`
+  for that set; record ids stay distinct and non-null `pendingKey`s stay distinct within an account (T024).
+- A plan is only produced when every validated amount is within `±MAX_INGEST_AMOUNT`, and then every
+  `amountDiff` is a safe integer; `planImport` returns an `IngestError` rather than throwing for
+  out-of-range amounts (T024).
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
@@ -290,6 +327,9 @@ Amounts are in øre, and `entry_reference` is null throughout.
 | E18 month end (T019) | window 02-20..03-20; pending 02-26 −6000 "SHOP 7" | booked 03-03 −6000 "SHOP 7" (5 days, February 2026 has 28) | → `booked`, amountDiff 0; with booked 03-04 instead: insert booked, pending → `vanished` |
 | E19 leap day (T019) | window 2028-02-20..2028-03-10, `asOf` 2028-03-10; pending 2028-02-26 −6000 "SHOP 8" | booked 2028-03-03 −6000 "SHOP 8" (6 days, 29 February counts) | insert booked; pending → `vanished`; with booked 2028-03-02 instead: → `booked` |
 | E20 year end (T019) | window 2026-12-20..2027-01-05, `asOf` 2027-01-05; pending 2026-12-25 −8000 "HOLD 2" | same pending again | age 11 > 10: `pending-stale` once; with `asOf` 2027-01-04 (age 10): empty plan |
+| E21 reused key (T024) | pending record, `id` K1 = `["p","acc-001","2026-03-10",-10000,"SHOP 9",0]`, `pendingKey` K2 = `["p","acc-001","2026-03-10",-10300,"SHOP 9",0]`, amount −10300 (re-keyed earlier) | pending 03-10 −10300 "SHOP 9" and pending 03-10 −10000 "SHOP 9" | 1 insert: `id` `["p","acc-001","2026-03-10",-10000,"SHOP 9",0,"r",1]`, `pendingKey` K1, amount −10000; no updates, no events; same batch again → empty plan |
+| E22 freed key, booked (T024) | as E21, but the record is `booked` (booked 03-12 −10300 "SHOP 9", `bookedKey` set) | pending 03-10 −10000 "SHOP 9" | 1 insert as in E21; booked record unchanged; no events |
+| E23 amount range (T024), M = `MAX_INGEST_AMOUNT` | (a) none; (b) rules as E12, pending `entry_reference` "SYN-2" 03-10 amount −M | (a) pending 03-10 amount M + 1 "BIG 1"; (b) booked `entry_reference` "SYN-2" 03-12 amount M | (a) `amount-out-of-range`, source `transaction`, index 0; (b) → `booked`, amountDiff 2 × M |
 
 ## Config options
 
@@ -327,6 +367,9 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
   modules (a future `src/core` dates task) (T019).
 - Updating a stable-id pending record when only its description, dates or fields change: it keeps
   the stored values until booking, which copies the booked data (step 3.1, kept as approved, T019).
+- Linking a suffixed record to the record that held its key, a review event for reused keys, and
+  changing the step 3.2 re-key rule itself (T024).
+- Bounding amount strings inside `fields`, and any business limit on transaction size (T024).
 
 ## Open questions
 
@@ -351,5 +394,10 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
   either way, so the answer doesn't change behaviour (T019).
 - When `src/core` specifies dates, ingest's internal date helper is replaced by the core one; the
   behaviour in §Dates must stay the same [L] (T019).
+- A pending item that arrives with a freed key (E21, E22) is treated as a new purchase. It could
+  instead be an older version that the bank delivers again; in that case it vanishes on the next
+  complete fetch that leaves it out [?] (T024).
+- `MAX_INGEST_AMOUNT` relies on `Number.MAX_SAFE_INTEGER` being 2^53 − 1, as `src/core` money already
+  does [L] (T024).
 - How long raw responses are kept [?].
 - Where the composition root (scheduler wiring modules together) lives [?].

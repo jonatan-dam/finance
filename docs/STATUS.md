@@ -6,13 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **merged**.
+T024 (ingest reused pending key, amount range): spec phase done, awaiting spec gate (reuse-suffix
+ids, `amount-out-of-range`, D24–D28; ADR 0009 amendment draft).
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T023, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T024 (T019 follow-up): SPEC decisions on a reused pending key and the amountDiff range, then tests.
+1. T024: spec gate, then tests and implementation for D24–D28.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
    SPEC's re-export list omits facts) [L].
