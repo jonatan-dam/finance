@@ -12,7 +12,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
+1. T024 (T019 follow-up): SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
    SPEC's re-export list omits facts) [L].
