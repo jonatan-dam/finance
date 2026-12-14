@@ -1,13 +1,15 @@
 # Core: specification
 
 Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers approved at the
-T013 spec gate and merged (PR #37). Dates and Result: not yet specified.
+T013 spec gate and merged (PR #37). Adapter output types (T023): draft, awaiting spec gate.
+Dates and Result: not yet specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose
 
-Shared value types: Money (integer øre), calendar dates without time zones, and Result types for expected failures.
+Shared value types: Money (integer øre), calendar dates without time zones, the normalised output
+types every bank adapter delivers, and Result types for expected failures.
 
 ## Public API (TypeScript signatures)
 
@@ -271,9 +273,93 @@ Rules:
 - **Errors.** A `Rate` argument that core did not create throws `TypeError`, as the existing Rate
   functions do. No new result type: none of these functions has a data-dependent failure.
 
+<a id="adapter-types"></a>
+
+### Adapter output types (T023)
+
+The normalised types every bank adapter delivers and ingest consumes (ADR 0003: "both return the same
+normalised types from `src/core`"). Until T023 they were written out twice, in
+`src/adapters/enable-banking/types.ts` and `src/ingest/types.ts`, and `IsoDate` lived in `src/config`.
+Core may import no other module, so `IsoDate` moves to core with them. This section adds types only:
+no function, no constant, no runtime export. The shapes are exactly the ones already approved in the
+ingest SPEC (§Dedup, T004) and the enable-banking SPEC (§Adapter interface, T005); only their home
+changes, and behaviour does not change.
+
+```ts
+// ---- Dates ----
+
+/**
+ * Calendar date `YYYY-MM-DD`, without a time zone. A plain string alias, not branded: whoever builds
+ * one checks it (config validation, ingest's date helper, the adapters' parsers). The core §Dates task
+ * may brand it later.
+ */
+export type IsoDate = string;
+
+// ---- Adapter output ----
+
+/** One transaction as an adapter delivers it, already normalised. */
+export type FetchedTransaction = {
+  /** `accounts[].id` from the instance config. */
+  readonly accountId: string;
+  readonly status: "pending" | "booked";
+  /** Signed øre; negative is money out (the adapter has applied the profile's sign rules). */
+  readonly amount: Money;
+  /** Booking date; null only when `status` is "pending". */
+  readonly bookingDate: IsoDate | null;
+  /** Purchase or transaction date; the booking date when the bank gives none. Never null. */
+  readonly transactionDate: IsoDate;
+  /** Free text as the bank gives it, trimmed; "" when absent. */
+  readonly description: string;
+  /**
+   * Source fields by name as canonical strings (amounts as integer øre, dates YYYY-MM-DD), null when
+   * the bank left them empty. Every field the route knows (its adapter's field list) is a key.
+   */
+  readonly fields: Readonly<Record<string, string | null>>;
+  /** Reference to the stored raw response this item was parsed from. */
+  readonly rawRef: string;
+};
+
+/** One fetch of one account. */
+export type FetchBatch = {
+  readonly accountId: string;
+  /** Whole days, inclusive: every booked item of each covered day is in `transactions`. */
+  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  /** True when the fetch succeeded and its pending list is the bank's full current pending list. */
+  readonly pendingComplete: boolean;
+  readonly transactions: readonly FetchedTransaction[];
+};
+
+/** One account balance, of the balance type the bank's profile selects. */
+export type AccountBalance = {
+  readonly accountId: string;
+  /** Signed øre; negative means the account owes money (for example a used credit card). */
+  readonly amount: Money;
+  /** The balance type code as delivered, equal to the profile's `balance_type`. */
+  readonly balanceType: string;
+  /** Null when the bank gives no reference date. */
+  readonly referenceDate: IsoDate | null;
+  /** Reference to the stored raw response this balance was parsed from. */
+  readonly rawRef: string;
+};
+```
+
+Rules:
+- **One definition.** These four types are declared only in `src/core` and exported from
+  `src/core/index.ts` as type-only exports. Other modules re-export them; they never redeclare them.
+- **Re-exports** (so existing imports keep working; approved tests import them this way):
+  - `src/config/index.ts` re-exports `IsoDate` from core; `src/config` keeps no declaration of its own.
+  - `src/ingest/index.ts` re-exports `FetchedTransaction` and `FetchBatch` from core.
+  - `src/adapters/enable-banking/index.ts` re-exports `FetchedTransaction`, `FetchBatch` and
+    `AccountBalance` from core.
+  - A later adapter (for example SB1) imports them from core and may re-export them the same way.
+- **No runtime change.** The runtime export list of `src/core/index.ts` is unchanged, core still
+  imports nothing from another module, and no behaviour of config, ingest or the enable-banking adapter
+  changes. Date validation stays where it is today.
+
 ### Dates
 
-TBD (spec phase of a later task)
+TBD (spec phase of a later task). `IsoDate` itself is declared in §Adapter output types (T023); this
+section adds the date functions and may brand the type.
 
 ### Result
 
@@ -324,6 +410,20 @@ replace it later as long as the shape `{ ok, value } | { ok, error }` is kept.
 - [ ] R12 Each new function throws `TypeError` for a Rate argument that core did not create (e.g. `{} as Rate`).
 - [ ] R13 The ten functions are exported from `src/core/index.ts`; no floating-point arithmetic on rates or amounts (rate code uses `bigint`; checked by review and by property tests with 18- and 20-decimal rates and amounts near the safe limit).
 
+### Adapter output types (T023)
+
+Type-level criteria are checked by `pnpm typecheck` over test files (`expectTypeOf(...).toEqualTypeOf<...>()`
+or an equivalent compile-time equality); the source criteria by a static test over `src/**/*.ts`
+without test files, using `tests/helpers/boundaries.ts`.
+
+- [ ] C1 `src/core/index.ts` exports the types `IsoDate`, `FetchedTransaction`, `FetchBatch` and `AccountBalance` (a type-only import of all four from `src/core/index.ts` compiles).
+- [ ] C2 Each of the four core types is equal, at type level, to the shape in §Adapter output types: `IsoDate` equals `string`, and the three object types equal literal copies of their SPEC shapes written in the test (same keys, `readonly` modifiers, nullability and member types, with `Money` from core).
+- [ ] C3 The re-exports are the same types: `IsoDate` from `src/config/index.ts`, `FetchedTransaction` and `FetchBatch` from `src/ingest/index.ts`, and `FetchedTransaction`, `FetchBatch` and `AccountBalance` from `src/adapters/enable-banking/index.ts` are each type-equal to the core type of the same name.
+- [ ] C4 One definition: in non-test source under `src/`, a declaration `type IsoDate =`, `type FetchedTransaction =`, `type FetchBatch =` or `type AccountBalance =` (with or without `export`, comments stripped) appears only in files under `src/core/`, and each name is declared exactly once.
+- [ ] C5 `src/config`, `src/ingest` and `src/adapters/enable-banking` get these four types only through `src/core/index.ts` (directly or by re-export); none of them imports a type of that name from another non-core module (static import check).
+- [ ] C6 The runtime exports of `src/core/index.ts` are unchanged: `Object.keys` of the module equals the list before T023 (the existing exports test passes unchanged), and core still imports no other module.
+- [ ] C7 No behaviour change: every approved test file in `src/core`, `src/config`, `src/ingest` and `src/adapters/enable-banking` passes without being edited.
+
 ## Invariants
 
 - Money is an integer number of øre, represented as a branded safe-integer `number` (ADR 0002).
@@ -363,6 +463,14 @@ Property-test invariants for Rate helpers (T013), over rates from `parseRate`, `
 - `multiplyDivide(m, r, 1, mode) = multiply(m, r, mode)`; `multiplyDivide(m, parseRate("0"), d, mode) = 0`;
   `multiplyDivide(negate(m), r, d, "half-away-from-zero") = negate(multiplyDivide(m, r, d, "half-away-from-zero"))`;
   the result is within the general rounding bounds (`floor ≤ exact ≤ ceil`, half modes within ½ øre).
+
+Invariants for Adapter output types (T023), checked by the type-level and source tests of C1–C5 (no
+property tests: the section has no functions):
+- Each of `IsoDate`, `FetchedTransaction`, `FetchBatch` and `AccountBalance` has exactly one
+  declaration in the repository's source, in `src/core`.
+- A value typed with the core type is assignable to the re-exported type and back, in every module
+  that re-exports it (they are the same type).
+- Core's types section adds no runtime code: `src/core/index.ts` gains only `export type` lines.
 
 ## Synthetic examples
 
@@ -493,6 +601,40 @@ Range: `multiplyDivide(ore(Number.MAX_SAFE_INTEGER), R("2"), 2, "floor")` is `Nu
 divisors 0, -12, 1.5, `NaN`, `Infinity` and `2 ** 53` throw `RangeError`; `maxRate()` and
 `minRate()` throw `RangeError`.
 
+Adapter output types (T023). These values compile as the core types and, unchanged, as the
+re-exported types from config, ingest and the enable-banking adapter:
+
+```ts
+const _synthetic = true;
+const tx: FetchedTransaction = {
+  accountId: "acc-001",
+  status: "booked",
+  amount: ore(-12550),
+  bookingDate: "2026-03-02",
+  transactionDate: "2026-03-02",
+  description: "COFFEE SHOP 1",
+  fields: { entry_reference: "ref-synth-1", amount: "-12550", merchant_category_code: null },
+  rawRef: "raw-synth-1",
+};
+const pending: FetchedTransaction = { ...tx, status: "pending", bookingDate: null, rawRef: "raw-synth-2" };
+const batch: FetchBatch = {
+  accountId: "acc-001",
+  window: { from: "2026-03-01", to: "2026-03-31" },
+  pendingComplete: true,
+  transactions: [tx, pending],
+};
+const balance: AccountBalance = {
+  accountId: "acc-001",
+  amount: ore(120000),
+  balanceType: "ITAV",
+  referenceDate: null,
+  rawRef: "raw-synth-3",
+};
+```
+
+Compile errors (`// @ts-expect-error`): `amount: -12550` (a plain number is not `Money`), a missing
+`rawRef`, `status: "vanished"`, and `transactionDate: null`.
+
 ## Config options
 
 Money (T001) has no config options. It reads no facts; callers pass rates parsed from data/ or the
@@ -501,6 +643,10 @@ instance config. (Reconcile's existing `balance_mismatch_tolerance_ore` is passe
 
 Rate helpers (T013) have no config options and read no facts. Callers pass rates and the divisor
 (loans passes 12 months from its own conventions).
+
+Adapter output types (T023) have no config options and read no facts. Which source fields a route
+puts in `fields` is the adapter's own list; which balance type is reported is the bank profile's
+`balance_type` (instance config, see the enable-banking SPEC).
 
 ## Out of scope
 
@@ -522,6 +668,15 @@ Rate helpers (T013):
 - Converting a Rate to a JavaScript `number`: never offered.
 - Day-count interest and the choice of divisor and rounding mode: loans conventions (T012).
 
+Adapter output types (T023):
+- Any change to the shapes: new fields, renamed fields, a named window type, or a branded `IsoDate`.
+- Date functions (validation, day differences) and replacing ingest's internal date helper: the core
+  §Dates task.
+- The general Result type, and moving `EbResult`/`IngestResult` onto it: the core §Result task.
+- Adapter-specific types (`EbError`, `RawTransactions`, `RawBalances`, field lists): they stay in
+  their adapter.
+- The SB1 adapter's types and SPEC.
+
 ## Open questions
 
 - Does `@actual-app/api` take amounts as integer `number` in the minor unit? [?] (fact
@@ -534,3 +689,7 @@ Rate helpers (T013):
   occur in facts or config, so the gap in the factor round trip (R6) does not matter in practice [L].
 - T013: the planner SPEC (`serialiseScenario`) and planner-web SPEC (`formatPercent`) refer to "T013's
   percent string" without a name; it is `rateToPercentString`. Their own tasks update the reference [U].
+- T023: whether `IsoDate` should become a branded type once core has date functions [L: likely
+  useful, decided in the §Dates task]. Until then a plain `string` is accepted wherever a date is typed.
+- T023: whether `expectTypeOf` from vitest is checked by `pnpm typecheck` over test files in this
+  repository [U]; if not, the tests phase uses an equivalent compile-time equality helper.

@@ -23,42 +23,16 @@ no I/O; `store` persists the plan, and the composition root wires fetch → raw 
 `planImport` → store. Bank differences come only from the effective rules (ADR 0003, ADR 0009).
 
 ```ts
-import type { Money } from "../core/index.js";
-import type { BankProfile, IngestConfig, IsoDate } from "../config/index.js";
+import type { FetchBatch, FetchedTransaction, IsoDate, Money } from "../core/index.js";
+import type { BankProfile, IngestConfig } from "../config/index.js";
 
-// ---- Input from adapters (contract; T005 moves this type to src/core, ingest re-exports it) ----
+// ---- Input from adapters ----
 
-/** One transaction as an adapter delivers it, already normalised. */
-export type FetchedTransaction = {
-  /** `accounts[].id` from the instance config. */
-  readonly accountId: string;
-  readonly status: "pending" | "booked";
-  /** Signed øre; negative is money out (the adapter has applied the profile's `amount_sign`). */
-  readonly amount: Money;
-  /** Booking date; null only when `status` is "pending". */
-  readonly bookingDate: IsoDate | null;
-  /** Purchase or transaction date; the booking date when the bank gives none. Never null. */
-  readonly transactionDate: IsoDate;
-  /** Free text as the bank gives it, trimmed; "" when absent. */
-  readonly description: string;
-  /**
-   * Source fields by name as canonical strings (amounts as integer øre, dates YYYY-MM-DD), null when
-   * the bank left them empty. Every field the route knows is present as a key.
-   */
-  readonly fields: Readonly<Record<string, string | null>>;
-  /** Reference to the stored raw response this item was parsed from. */
-  readonly rawRef: string;
-};
-
-/** One fetch of one account. */
-export type FetchBatch = {
-  readonly accountId: string;
-  /** Whole days, inclusive: every booked item of each covered day is in `transactions`. */
-  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
-  /** True when the fetch succeeded and its pending list is the bank's full current pending list. */
-  readonly pendingComplete: boolean;
-  readonly transactions: readonly FetchedTransaction[];
-};
+/**
+ * Defined in src/core/SPEC.md §Adapter output types (T023; the shapes approved here in T004, unchanged).
+ * Ingest re-exports them so its callers and tests keep importing them from `src/ingest/index.ts`.
+ */
+export type { FetchBatch, FetchedTransaction } from "../core/index.js";
 
 // ---- Rules ----
 
@@ -371,7 +345,8 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
 - Whether the SB1 personal client returns pending (reserved) items, and with which ids [?]: fact `sb1.personal_client.pending_transactions`.
 - Whether some banks list a pending item and its booked version in the same response [?]. If so, the first import can insert both, and the pending one later vanishes.
 - When two look-alike booked items differ only in description and one description is enriched later, their ordinals can swap, which emits `booked-changed` for both [L]. This is accepted.
-- `FetchedTransaction` moves to `src/core` when T005 defines the adapter output [L].
+- Settled in T023: `FetchedTransaction` and `FetchBatch` are defined in `src/core` (§Adapter output
+  types) and re-exported here; their shapes did not change.
 - Whether banks return booked items outside the requested date range [?]. Step 1a ignores them
   either way, so the answer doesn't change behaviour (T019).
 - When `src/core` specifies dates, ingest's internal date helper is replaced by the core one; the

@@ -1,40 +1,5 @@
 // Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 amendment).
-import type { IsoDate } from "../config/index.js";
-import type { Money } from "../core/index.js";
-
-// ---- Input from adapters (contract; T005 moves this type to src/core, ingest re-exports it) ----
-
-/** One transaction as an adapter delivers it, already normalised. */
-export type FetchedTransaction = {
-  /** `accounts[].id` from the instance config. */
-  readonly accountId: string;
-  readonly status: "pending" | "booked";
-  /** Signed øre; negative is money out (the adapter has applied the profile's `amount_sign`). */
-  readonly amount: Money;
-  /** Booking date; null only when `status` is "pending". */
-  readonly bookingDate: IsoDate | null;
-  /** Purchase or transaction date; the booking date when the bank gives none. Never null. */
-  readonly transactionDate: IsoDate;
-  /** Free text as the bank gives it, trimmed; "" when absent. */
-  readonly description: string;
-  /**
-   * Source fields by name as canonical strings (amounts as integer øre, dates YYYY-MM-DD), null when
-   * the bank left them empty. Every field the route knows is present as a key.
-   */
-  readonly fields: Readonly<Record<string, string | null>>;
-  /** Reference to the stored raw response this item was parsed from. */
-  readonly rawRef: string;
-};
-
-/** One fetch of one account. */
-export type FetchBatch = {
-  readonly accountId: string;
-  /** Whole days, inclusive: every booked item of each covered day is in `transactions`. */
-  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
-  /** True when the fetch succeeded and its pending list is the bank's full current pending list. */
-  readonly pendingComplete: boolean;
-  readonly transactions: readonly FetchedTransaction[];
-};
+import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Rules ----
 

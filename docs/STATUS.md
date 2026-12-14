@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T022 status-sync chore (SPEC, ADR 0009 and task status lines): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T022, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T023 (shared adapter types to core; T021 SPEC-QUESTIONs settled): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T023, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. T019 follow-ups: SPEC decisions on a reused pending key and the amountDiff range, then tests.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T021 follow-ups: move the shared adapter types to core (SPEC change); SPEC wording pass for its
-   SPEC-QUESTIONs (blank strings, field contents, balance error index, shape checks, other HTTP statuses [U]).
+2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
+   SPEC's re-export list omits facts) [L].
 3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -26,6 +26,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 
 ## Waiting on the owner
 
+- SPEC.md status line for core and for enable-banking still says draft (T023).
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
@@ -52,4 +53,4 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-13
+Last updated: 2026-12-14

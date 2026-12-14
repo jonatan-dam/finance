@@ -13,6 +13,10 @@ export type {
   RoundingMode,
 } from "./types.js";
 
+// ---- Adapter output types (T023, SPEC.md § Public API › Adapter output types) ----
+
+export type { AccountBalance, FetchBatch, FetchedTransaction, IsoDate } from "./types.js";
+
 // ---- Construction and conversion ----
 
 export { isMoney, kroner, ore, parseMoney, toDecimalString, toOre, ZERO } from "./money.js";

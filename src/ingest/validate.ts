@@ -1,9 +1,9 @@
 // Validation for planImport (SPEC.md § Pending to booked step 1, § Dates; D17, D21).
 // Order (the SPEC leaves it open, T019 plan): asOf and window dates, window order, then each
 // transaction by index, then each stored record by index.
-import type { IsoDate } from "../config/index.js";
+import type { FetchBatch, IsoDate } from "../core/index.js";
 import { isValidDate } from "./dates.js";
-import type { FetchBatch, IngestError, IngestRecord, IngestRules } from "./types.js";
+import type { IngestError, IngestRecord, IngestRules } from "./types.js";
 
 function hasField(fields: Readonly<Record<string, string | null>>, name: string): boolean {
   return Object.prototype.hasOwnProperty.call(fields, name);

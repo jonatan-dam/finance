@@ -7,7 +7,8 @@ import { loadData } from "./load.js";
 import { compareStrings } from "./schema.js";
 import { taxYearFile } from "./tax-year.js";
 import { isIsoDate } from "./units.js";
-import type { DueItem, FactsData, IsoDate, RunFactsDueOptions } from "./types.js";
+import type { IsoDate } from "../core/index.js";
+import type { DueItem, FactsData, RunFactsDueOptions } from "./types.js";
 
 /** Environment variable that overrides "today" (SPEC config options). */
 const TODAY_ENV = "FACTS_TODAY";

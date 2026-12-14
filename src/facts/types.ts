@@ -1,9 +1,6 @@
 // Public types of src/facts (SPEC.md § Fact schema, Lookup, Tax-year files, facts:due; T002).
 
-import type { Money, Rate } from "../core/index.js";
-
-/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
-export type IsoDate = string;
+import type { IsoDate, Money, Rate } from "../core/index.js";
 
 export type Label = "V" | "L" | "U" | "?";
 export type FactStatus = "current" | "unknown";

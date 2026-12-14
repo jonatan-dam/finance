@@ -1,6 +1,7 @@
 // Public API of src/facts (SPEC.md § Fact schema, Lookup, Tax-year files, facts:due; T002).
 // Only re-exports: the implementation lives in the internal files of this module.
 
+export type { IsoDate } from "../core/index.js";
 export type {
   DueItem,
   Fact,
@@ -14,7 +15,6 @@ export type {
   FactsResult,
   FactUnit,
   FactValueError,
-  IsoDate,
   Label,
   PendingChange,
   RunFactsDueOptions,

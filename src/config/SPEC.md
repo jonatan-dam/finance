@@ -60,8 +60,11 @@ export function formatConfigIssues(error: ConfigLoadError): string;
 /** `secret:<name>`, name matching ^[a-z0-9][a-z0-9-]*$. A reference only; resolving it is a later task. */
 export type SecretRef = string & { readonly __brand: "SecretRef" };
 
-/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
-export type IsoDate = string;
+/**
+ * Calendar date YYYY-MM-DD (a valid date). Defined in src/core (§Adapter output types, T023) as a
+ * plain string alias; config re-exports it unchanged and validates dates as before.
+ */
+export type { IsoDate } from "../core/index.js";
 
 export type InstanceConfig = {
   readonly version: 1;

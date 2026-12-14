@@ -3,7 +3,8 @@
 
 import * as z from "zod";
 import { type Money, parseMoney, parsePercent, parseRate, type Rate } from "../core/index.js";
-import type { FactUnit, IsoDate } from "./types.js";
+import type { IsoDate } from "../core/index.js";
+import type { FactUnit } from "./types.js";
 
 export type Parsed<T> = { readonly ok: true; readonly value: T } | { readonly ok: false };
 

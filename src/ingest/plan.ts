@@ -1,12 +1,10 @@
 // planImport (SPEC.md § Pending to booked, steps 1–5; ADR 0009). Pure: no I/O, no clock.
-import type { IsoDate } from "../config/index.js";
-import type { Money } from "../core/index.js";
+import type { FetchBatch, IsoDate, Money } from "../core/index.js";
 import { abs, compare, sign, subtract, withinTolerance } from "../core/index.js";
 import { daysBetween } from "./dates.js";
 import { byCodeUnits, keyBooked, keyPending, stableIdOf, type Keyed } from "./keys.js";
 import { validate } from "./validate.js";
 import type {
-  FetchBatch,
   ImportPlan,
   IngestEvent,
   IngestRecord,

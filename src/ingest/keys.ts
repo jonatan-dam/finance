@@ -1,5 +1,6 @@
 // Keys, fingerprint and string order (SPEC.md § Dedup › Keys; ADR 0009).
-import type { FetchedTransaction, IngestRules } from "./types.js";
+import type { FetchedTransaction } from "../core/index.js";
+import type { IngestRules } from "./types.js";
 
 /** Code-unit order (the `<` operator), never locale order. */
 export function byCodeUnits(a: string, b: string): number {

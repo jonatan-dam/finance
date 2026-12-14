@@ -2,6 +2,7 @@
 
 Status: approved (T005 spec gate: adapter interface, signing, consent, errors, profiles); implemented in T021 (PR #57).
 T021 amendment (aligned with the checked `enable_banking.api.*` facts; criteria A4–A7, A24 and examples X26–X30): approved and merged (PR #57).
+T023 amendment (shared types moved to core; T021 SPEC-QUESTIONs settled as implemented; criteria A29–A41 and examples X31–X40): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -32,47 +33,16 @@ that are public facts (base URL, JWT claims, error codes, PSD2 maximum) come in 
 composition root reads them from `data/facts.json`. The adapter imports only `core` and `config`.
 
 ```ts
-import type { Money } from "../../core/index.js";
-import type { BankConfig, BankProfile, IsoDate } from "../../config/index.js";
+import type { AccountBalance, FetchBatch, FetchedTransaction, IsoDate } from "../../core/index.js";
+import type { BankConfig, BankProfile } from "../../config/index.js";
 
-// ---- Shared output types (T004 contract; the implementation moves them to src/core) ----
+// ---- Shared output types (defined in src/core/SPEC.md §Adapter output types, T023) ----
 
-/** One transaction as an adapter delivers it, already normalised (unchanged from src/ingest/SPEC.md). */
-export type FetchedTransaction = {
-  readonly accountId: string;
-  readonly status: "pending" | "booked";
-  /** Signed øre; negative is money out. */
-  readonly amount: Money;
-  /** Null only when `status` is "pending". */
-  readonly bookingDate: IsoDate | null;
-  /** Never null; see "Dates" below. */
-  readonly transactionDate: IsoDate;
-  /** Trimmed free text; "" when absent. */
-  readonly description: string;
-  /** Every name in ENABLE_BANKING_FIELDS is a key; null when the bank left it empty. */
-  readonly fields: Readonly<Record<string, string | null>>;
-  readonly rawRef: string;
-};
-
-/** One fetch of one account (unchanged from src/ingest/SPEC.md). */
-export type FetchBatch = {
-  readonly accountId: string;
-  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
-  readonly pendingComplete: boolean;
-  readonly transactions: readonly FetchedTransaction[];
-};
-
-/** One account balance, as the profile's `balance_type` selects it. New in T005; moves to src/core. */
-export type AccountBalance = {
-  readonly accountId: string;
-  /** Signed øre; negative means the account owes money (for example a used credit card). */
-  readonly amount: Money;
-  /** The balance type code as delivered, equal to the profile's `balance_type`. */
-  readonly balanceType: string;
-  /** Null when the bank gives no reference date. */
-  readonly referenceDate: IsoDate | null;
-  readonly rawRef: string;
-};
+/**
+ * Re-exported unchanged from core. Here, `FetchedTransaction.fields` has exactly the keys of
+ * ENABLE_BANKING_FIELDS, and `transactionDate` follows "Dates" under §Parsing.
+ */
+export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
 
 // ---- Results and errors ----
 
@@ -308,12 +278,20 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
   `currency`). The API marks an account's `uid` as optional [V]: an account without a `uid` (absent,
   null or "") is left out of `accounts` and counted in `accountsWithoutUid`. A missing `session_id`,
   `access.valid_until` or `accounts` array gives `invalid-response` "shape".
+  Answer checks (T023, as implemented in T021):
+  - `session_id` must be a non-empty string, and `access.valid_until` a string that `Date.parse`
+    accepts; anything else gives "shape".
+  - An `accounts` entry that is not an object counts as an account without a uid.
+  - An account with a uid but without a string `currency` gives "shape" for the whole answer.
+- `startAuthorization` gives "shape" when the answer's `url` is not a string (T023).
 - `sessionStatus` sends `GET {baseUrl}/sessions/{id}` and returns `status` as delivered, `active`
   true only for `"AUTHORIZED"`, and `validUntil` from `access.valid_until` [L: the GET answer's field
   for the end date is assumed to match POST /sessions]. A status the API does not list is returned
   as delivered with `active: false`. A missing `status` or `access.valid_until` gives
-  `invalid-response` "shape".
-- `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`.
+  `invalid-response` "shape". As in `completeAuthorization`, `status` must be a string and
+  `access.valid_until` a string `Date.parse` accepts; anything else gives "shape" (T023).
+- `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`. It does not read the 2xx body: any 2xx
+  answer, an empty 204 or a non-JSON body included, returns `null` (T023).
 - Opening the URL, receiving the redirect, making `state`, linking uids to configured accounts and
   storing the session are the composition root's job (out of scope).
 
@@ -332,6 +310,12 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
   - `date_from` and `date_to` both include their day [V].
 - Balances: `GET {baseUrl}/accounts/{uid}/balances`.
 - `window.from > window.to` gives `invalid-window` for every account, and no request is sent.
+- An empty `links` list returns `[]`, makes no token and sends no request (T023).
+- Shape checks during the fetch (T023): the fetch reads only `continuation_key`. A transactions page
+  that is not JSON gives "json". A page that is JSON but not an object, or whose `continuation_key`
+  is neither a string, `null` nor absent, gives "shape". The page's `transactions` array is checked
+  only by `parseTransactions`. The balances body gets only the JSON check here; its content is checked
+  by `parseBalances`.
 - Path segments (`uid`, session id) are percent-encoded. Query values are dates or keys, also encoded.
 - Consent failure: when one request answers with `consent-expired`, every later account in the same
   call gets `consent-expired` for both parts without a request. Earlier results are kept.
@@ -350,6 +334,11 @@ Each response is mapped in this order:
 4. Any 4xx whose error code is in `consentExpiredCodes` → `consent-expired`.
 5. Any other 4xx → `client-error` with the status and the error code (null when the body has none).
 6. 5xx → `server-error`.
+7. Any other status (1xx, 3xx, 600 and above; the client never follows redirects) → `client-error`
+   with the status and the body's error code, never retried. Steps 3 and 4 do not apply: an error code
+   in `rateLimitedCodes` or `consentExpiredCodes` still gives `client-error` (T023).
+
+Step 2 does not apply to `revokeSession`, which reads no body (see §Consent).
 
 The error code is read from the JSON body's `error` field [V] (fact `enable_banking.api.error_responses`,
 checked 2026-12-12). The rest of the body (`message`, `code`, `detail`) is ignored and never copied
@@ -361,7 +350,7 @@ Retries:
   `sleep(retryBackoffMs)`, and there are at most `maxRetries` retries per request, so at most
   `maxRetries + 1` attempts. The final error reports `attempts`.
 - POST and DELETE are never retried: the code exchange is single-use.
-- `rate-limited`, `consent-expired`, `client-error` and `invalid-response` are never retried.
+- `rate-limited`, `consent-expired`, `client-error` (including step 7) and `invalid-response` are never retried.
 - The adapter keeps no state between calls and does not count fetches. The daily background-fetch
   limit (fact `enable_banking.background_fetches_per_day`) is enforced by the ingest schedule.
 
@@ -370,25 +359,57 @@ Retries:
 `parseTransactions` reads the `transactions` array of each page in order; `index` counts items
 across all pages from 0. For each item:
 
+- **Page shape** (T023): a page that is not JSON gives `invalid-response` "json"; a page without a
+  `transactions` array gives "shape".
 - **Status**: `BOOK` → `booked`; `PDNG` → `pending`. Any other status (the API also lists `CNCL`,
   `HOLD`, `OTHR`, `RJCT` and `SCHD` [V]) is left out and listed in `skipped` with its index and status.
+  An item whose `status` is not a string gives `invalid-response` "shape" (T023).
 - **Currency**: `transaction_amount.currency` other than `NOK` → `unsupported-currency` for the whole
-  account.
+  account. A `currency` that is not a string gives `invalid-response` "shape" (T023).
 - **Amount**: `transaction_amount.amount` is a decimal string, read with core's `parseMoney`. If that
   fails, or the value has more than two decimals → `invalid-amount`. The sign is then:
   - with `credit_debit_indicator` `DBIT` → `−|a|`; `CRDT` → `+|a|`; the profile is not used;
   - without an indicator, `amount_sign: "debit_negative"` → `a` as delivered, and
     `"debit_positive"` → `−a`. The API marks the indicator as required on transactions [V]; this
     fallback is kept for answers that leave it out anyway (T021 decision).
+  - The indicator is trimmed first. A blank, null or absent indicator, or one that is not a string,
+    counts as no indicator. Any other value (neither `DBIT` nor `CRDT`) → `invalid-amount` with the
+    item's index; it does not fall back to `amount_sign` (T023).
+  - A zero amount is `0`, never `-0`, whatever the sign rule.
+- **Valid dates** (T023): a date value counts only when it is a string that, after trimming, is a
+  `YYYY-MM-DD` real calendar date (29 February only in leap years). Any other value (another format,
+  `"2026-02-30"`, a timestamp, a number) counts as absent. This applies to every date below, to the
+  date keys of `fields` and to a balance's `reference_date`.
 - **Dates**:
   - Booked items: `bookingDate` is the field named by the profile's `booking_date_field`; when that
     is null → `missing-date`.
   - Pending items: `bookingDate` is null.
   - `transactionDate` is `transaction_date`, else `bookingDate`, else `value_date`, else
     `booking_date`; when all are null → `missing-date`.
-- **Description**: the `remittance_information` strings joined with one space, trimmed; "" when absent.
+- **Description** (wording settled in T023): each string in the `remittance_information` array is
+  trimmed; blank strings and entries that are not strings are dropped; the rest are joined with one
+  space. "" when the array is absent, not an array, or has no non-blank string. Spaces inside one
+  string are kept as delivered.
 - **Fields**: every name in `ENABLE_BANKING_FIELDS` is a key. Amounts are signed integer øre as a
   decimal string, dates are `YYYY-MM-DD`, other values are trimmed strings, and empty values are null.
+  Except for `balance_after_transaction` (see the table), a value that is not a string (number,
+  object, array) counts as empty. Per field (T023; the nested
+  source paths are [U], see the field list below):
+
+  | Key | Value |
+  |---|---|
+  | `status` | the status code as delivered, trimmed (`"BOOK"` or `"PDNG"`), not the mapped status |
+  | `amount` | the signed amount in øre after the sign rule, e.g. `"-12550"` |
+  | `currency` | `transaction_amount.currency` (always `"NOK"` here) |
+  | `credit_debit_indicator` | the trimmed indicator, or null when there is none |
+  | `remittance_information` | the description, or null when the description is "" |
+  | `booking_date`, `value_date`, `transaction_date` | the valid date, or null |
+  | `creditor_name`, `debtor_name` | `creditor.name`, `debtor.name` |
+  | `creditor_account`, `debtor_account` | the account object's `iban`, else its `other.identification` |
+  | `balance_after_transaction` | `balance_after_transaction.amount` in øre, sign as delivered; null when absent; `invalid-amount` with the item's index when present but not a valid amount |
+  | `exchange_rate` | `exchange_rate.exchange_rate` as delivered (a decimal string, not a `Rate`) |
+  | `instructed_amount`, `instructed_currency` | `exchange_rate.instructed_amount.amount` / `.currency` as delivered |
+  | `entry_reference`, `transaction_id`, `merchant_category_code` | the top-level value |
 
 `parseTransactions` returns `pendingComplete: true`: a `RawTransactions` value exists only when every
 page was fetched. The batch window is `raw.window`, and every transaction carries `rawRef`.
@@ -398,6 +419,17 @@ page was fetched. The batch window is `raw.window`, and every transaction carrie
 `balance_amount.amount` follows the same currency and decimal rules as transactions. Balances carry no
 `credit_debit_indicator` [V], so the amount keeps the sign as delivered and the profile's
 `amount_sign` is not used (T021 decision). `referenceDate` is `reference_date`, or null when absent.
+
+Balance details (T023, as implemented in T021):
+- A body that is not JSON gives "json"; a body without a `balances` array gives "shape".
+- The `index` of a balance `invalid-amount` is the position of the chosen entry in the `balances`
+  array, counted from 0.
+- A balance `currency` that is not a string gives "shape"; another currency gives
+  `unsupported-currency`, as for transactions.
+- A `reference_date` that is not a valid date gives `referenceDate: null`.
+- A profile without `balance_type` (which `checkBank` already refuses) gives `missing-balance-type`
+  with `balanceType` "".
+- Only the chosen entry is read: a malformed entry before or after it does not matter.
 
 `ENABLE_BANKING_FIELDS`: `entry_reference`, `transaction_id`, `status`, `booking_date`, `value_date`,
 `transaction_date`, `amount`, `currency`, `credit_debit_indicator`, `creditor_name`,
@@ -474,6 +506,26 @@ pair generated at test time. No test touches the network.
 - [ ] A27 The module imports only `src/core/index.ts` and `src/config/index.ts` (boundary test). It has no disk access and does not use the global `fetch`.
 - [ ] A28 Every synthetic example below passes as a test, and every fixture carries `"_synthetic": true`.
 
+### T023 amendment (shared types in core; T021 SPEC-QUESTIONs settled)
+
+These criteria pin behaviour that T021 implemented but the SPEC did not state. The code is expected to
+pass them unchanged; a failing test means a SPEC/code mismatch to raise, not a code change to make
+silently. Same test setup as above.
+
+- [ ] A29 `FetchedTransaction`, `FetchBatch` and `AccountBalance` exported from this module's `index.ts` are type-equal to the core types of the same name, and no source file of this module declares a type with one of these names or `IsoDate` (core criteria C3–C5).
+- [ ] A30 `description` trims each `remittance_information` string, drops blank strings and non-strings, and joins the rest with one space, keeping inner spaces as delivered; it is "" when nothing is left or the value is not an array (X31).
+- [ ] A31 `fields` holds the values in the §Parsing › Fields table: `status` is the delivered code (`"BOOK"`/`"PDNG"`), `remittance_information` is the description or null when it is "", `credit_debit_indicator` is the trimmed indicator or null, the account keys take `iban` before `other.identification`, `balance_after_transaction` is signed øre as delivered or null when absent, the exchange keys are as delivered, and a non-string value of any other key is null (X32).
+- [ ] A32 A `balance_after_transaction.amount` that is present but not a valid amount returns `invalid-amount` with the item's index (X33).
+- [ ] A33 A blank, absent, null or non-string `credit_debit_indicator` uses the `amount_sign` fallback; a trimmed indicator other than `DBIT` or `CRDT` returns `invalid-amount` with the item's index (X34).
+- [ ] A34 A date value counts only when it is a trimmed `YYYY-MM-DD` real calendar date. An invalid one is treated as absent: a booked item's `bookingDate` gives `missing-date`, the `transactionDate` fallback moves to the next source, and `fields` dates and `referenceDate` are null (X35).
+- [ ] A35 Parser shape checks: a page or balances body that is not JSON gives "json"; a page without a `transactions` array, a balances body without a `balances` array, an item whose `status` is not a string, and a transaction or chosen balance whose `currency` is not a string each give `invalid-response` "shape".
+- [ ] A36 A balance `invalid-amount` carries the chosen entry's position in `balances` (from 0); entries other than the chosen one are not read; a profile without `balance_type` gives `missing-balance-type` with `balanceType` "" (X36).
+- [ ] A37 Consent answer checks: `completeAuthorization` gives "shape" when `session_id` is not a non-empty string, when `access.valid_until` is not a string `Date.parse` accepts, or when an account with a uid has no string `currency`; a non-object `accounts` entry is counted in `accountsWithoutUid`. `sessionStatus` gives "shape" for a non-string `status` or an unparseable `access.valid_until`; `startAuthorization` gives "shape" for a non-string `url` (X37).
+- [ ] A38 `revokeSession` returns ok `null` for any 2xx answer, including 204 with an empty body and a 200 with a non-JSON body.
+- [ ] A39 `fetchAccounts([], window)` returns `[]`, calls `signer.sign` zero times and sends no request.
+- [ ] A40 During `fetchAccounts`, a transactions page that is JSON but not an object, or whose `continuation_key` is neither a string, `null` nor absent, gives "shape". A page whose `transactions` array is missing still succeeds at fetch level, with its body kept in `pages`. A balances body that is JSON of any shape succeeds; a non-JSON one gives "json" (X40).
+- [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
+
 ## Invariants
 
 - Bank-agnostic: no bank name or bank-specific branch in code; differences come from profiles (ADR 0003).
@@ -533,6 +585,16 @@ options built from fact `enable_banking.api.error_responses`.
 | X28 session status (T021) | GET `/sessions/{id}` answers `status` `"AUTHORIZED"` / `"EXPIRED"` / `"SYN_NEW_STATUS"`, each with `access.valid_until` `2026-05-30T10:00:00Z` | active true / false / false; `status` as delivered |
 | X29 null key (T021) | page 1 `{"transactions":[…1 item],"continuation_key":null}` | 1 GET; `pages` has 1 body |
 | X30 balance sign (T021) | profile `amount_sign "debit_positive"`; ITAV `balance_amount` `{"currency":"NOK","amount":"-250.00"}` | amount −25000 (sign as delivered) |
+| X31 description (T023) | X2 with `"remittance_information":["  ","RENT",42,""," MARCH  2026 "]` / `["", " "]` / `"RENT"` (not an array) | `"RENT MARCH  2026"` (inner double space kept) / `""` and `fields.remittance_information` null / `""` |
+| X32 fields (T023) | X2 plus `"entry_reference":" ref-synth-1 "`, `"creditor":{"name":" Synthetic Shop "}`, `"creditor_account":{"other":{"identification":"SYNTH-ACC-1"}}`, `"debtor_account":{"iban":"SYNTH-IBAN-1","other":{"identification":"SYNTH-ACC-2"}}`, `"balance_after_transaction":{"amount":"1000.00"}`, `"exchange_rate":{"exchange_rate":"11.5","instructed_amount":{"amount":"10.00","currency":"EUR"}}`, `"merchant_category_code":5814` | `fields`: `status` "BOOK", `entry_reference` "ref-synth-1", `creditor_name` "Synthetic Shop", `creditor_account` "SYNTH-ACC-1", `debtor_account` "SYNTH-IBAN-1", `balance_after_transaction` "100000", `exchange_rate` "11.5", `instructed_amount` "10.00", `instructed_currency` "EUR", `merchant_category_code` null, `credit_debit_indicator` "DBIT", `remittance_information` "COFFEE SHOP 1", `debtor_name` null, `transaction_id` null |
+| X33 balance after (T023) | item 3 has `"balance_after_transaction":{"amount":"1.005"}` / `{"amount":12}` / `{}` | `invalid-amount` index 3 / `invalid-amount` index 3 / `fields.balance_after_transaction` null |
+| X34 indicator (T023) | amount `"-45.00"`, profile `debit_negative`; indicator `" "` / `null` / `" CRDT "` / `"DEBIT"` at index 1 | −4500 / −4500 / +4500 / `invalid-amount` index 1 |
+| X35 dates (T023) | BOOK, `booking_date` `"2026-02-30"`, index 0 / PDNG, `transaction_date` `"2026-03-05T10:00:00Z"`, `value_date` `"2026-03-04"` / BOOK, `booking_date` `" 2028-02-29 "` / BOOK, `booking_date` `"2027-02-29"` | `missing-date` index 0 / transactionDate 2026-03-04, `fields.transaction_date` null / bookingDate 2028-02-29 / `missing-date` |
+| X36 balance index (T023) | profile `balance_type "ITAV"`; `{"balances":[{"balance_type":"CLBD"},7,{"balance_type":"ITAV","balance_amount":{"currency":"NOK","amount":"12.345"}}]}` / same with ITAV amount `"12.30"` and `"reference_date":"01.03.2026"` | `invalid-amount` index 2 / amount 1230, referenceDate null |
+| X37 consent answers (T023) | POST `/sessions` answers with `"session_id":""` / `access.valid_until` `"not-a-date"` / `"accounts":[{"uid":"uid-synth-1","currency":"NOK"},"x",null]` / `"accounts":[{"uid":"uid-synth-2"}]`; GET `/sessions/{id}` with `"status":7` | "shape" / "shape" / ok, 1 account, `accountsWithoutUid` 2 / "shape" / "shape" |
+| X38 other status (T023) | links acc-001, acc-002; acc-001 transactions GET answers 302 `{"error":"SYN_EXPIRED"}` / 101 with body `""` | `client-error` 302 "SYN_EXPIRED" / `client-error` 101 null; 1 request for that part, no sleep; acc-001 balances and acc-002 are still requested |
+| X39 no work (T023) | `revokeSession` answered 204 with body `""` / 200 with body `"done"`; `fetchAccounts([], window)` | ok `null` / ok `null`; `[]`, 0 requests, 0 signatures |
+| X40 fetch shape (T023) | transactions page `[1,2]` / `{"transactions":[],"continuation_key":5}` / `{"continuation_key":null}`; balances body `{"other":1}` | "shape" / "shape" / ok, `pages` has 1 body (parsing it later gives "shape"); balances ok (parsing it later gives "shape") |
 
 ## Config options
 
@@ -600,5 +662,11 @@ Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`,
 - Which transaction fields are stable enough for dedup per bank [?]. Fields vary by bank [V]; per-bank
   choices are profile settings in the instance config.
 - Whether a status other than BOOK or PDNG (for example a cancelled item) should affect a stored pending record [?]. Today such items are skipped and reported.
-- Moving `FetchedTransaction`, `FetchBatch`, `AccountBalance` and `IsoDate` to `src/core` touches the
-  core, config and ingest SPECs [L]. That is part of the implementation task; ingest re-exports the types.
+- Settled in T023: `FetchedTransaction`, `FetchBatch`, `AccountBalance` and `IsoDate` are defined in
+  `src/core/SPEC.md` §Adapter output types; this module, ingest and config re-export them.
+- Settled in T023 (owner decision): statuses outside 2xx, 4xx and 5xx stay `client-error` (§Errors step
+  7). Whether the API ever sends a 1xx or 3xx to these endpoints is still [U]; it does not change the
+  mapping.
+- The nested source paths in the §Parsing › Fields table (`creditor.name`, the account objects'
+  `iban`/`other.identification`, `balance_after_transaction.amount`, `exchange_rate.*`) are [U]: they
+  follow the API's transaction schema as read in T021 and are not yet confirmed by a checked fact.
