@@ -46,18 +46,16 @@ P11 (a percent savings target is never below 0) is reworded, and examples E27–
 them.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T027-plan.md` is ready for the plan gate.
-- **Done:** a plan of 3 steps. Commits: "T027: hand-off tests" (tests phase), "T027: hand-off plan".
-  Only P27, P28 and E28 need code: one shared range rule, used by plan validation and by the scenario
-  document. P29–P33, E27, E29 and E30 pass on the current code.
-- **Next step:** the owner approves or rejects the plan. Then the implement phase, from step 1: the
-  shared rule in `src/planner/rules.ts` and the check in `src/planner/plan.ts`.
-- **Failing checks:** `pnpm test -- src/planner` (it ran the whole suite): 14 failed, 3929 passed. The 14
-  are the tests of P27 (8), P28 (4) and E28 (2), which fail until the range check exists. Type check and
-  lint pass. `pnpm format:check` reports only an unreadable sandbox placeholder (`.mcp.json`). The full
-  `pnpm check` was not run.
-- **Files changed:** `docs/tasks/T027-plan.md`, `docs/tasks/T027-planner-open-spec-questions.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 3 plan steps finished, without deviations.
+- **Done:** the shared rule `isCardPercent`, used by plan validation (P27) and by the scenario document
+  (P28). P29–P33, E27, E29 and E30 needed no code. Commits: "T027: check the card percent range in plan
+  validation", "T027: check the card percent range in the scenario document".
+- **Next step:** review of the branch (`/review-task T027`). The status lines of `src/planner/SPEC.md` may
+  be out of date after the gates; the implementer may not edit them, so a later status sync does.
+- **Failing checks:** none. `pnpm check` passes, with all 374 planner tests; no test file, fixture or
+  golden file changed.
+- **Files changed:** `src/planner/rules.ts`, `src/planner/plan.ts`, `src/planner/document.ts`,
+  `docs/tasks/T027-planner-open-spec-questions.md`, `docs/STATUS.md`.
 - SPEC-QUESTION (does not block): are the 100 characters of a name or label counted as UTF-16 code units
   or as code points? The tests use only characters where both counts agree.
 - SPEC-QUESTION (does not block): whether student loans count, how joint debt is split, and whether debt
