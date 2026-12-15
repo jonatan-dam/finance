@@ -641,3 +641,31 @@ value or label.
     bracket 5 17.9. Master (f61c496, 2026-12-07) holds the same values. They predate the vote, so
     they do not show adoption.
   - Not re-checked: commuting (three values), ips_max, union_fees_max (still unknown/?).
+
+## 2026-12-15 — reverify lending.total_debt.student_loans_and_joint_debt
+Checked 2026-12-15 by a reverify-facts session with web access. finanstilsynet.no and regjeringen.no
+could not be fetched (permission not granted); search summaries of their pages were not used for the
+value or label.
+- lending.total_debt.student_loans_and_joint_debt: "unknown"/? -> "unknown"/?, status unknown.
+  checked_on stays empty because the current guidance was not read. next_check 2026-12-22 (no trigger).
+  - Unreachable, to read next: Finanstilsynet's guidance "Praksis for lån til forbrukere"
+    (https://www.finanstilsynet.no/contentassets/92f054dcf46040a1990e6c20c7133a55/praksis-for-lan-til-forbrukere2.pdf)
+    and its guide to the 2026 mortgage survey
+    (https://www.finanstilsynet.no/contentassets/8fa0752cf0dd43c38497c59d24177f6a/veiledning_boliglansundersokelsen_2026.pdf).
+  - Current regulation, read and still silent on all three questions:
+    https://lovdata.no/dokument/SF/forskrift/2020-12-09-2648 (Finansdepartementet via Lovdata, last
+    amended by FOR-2024-12-04-2925, in force 2024-12-31). Quote § 6: "Finansforetaket skal ikke yte lån
+    dersom kundens samlede gjeld overstiger fem ganger årsinntekt." Quote § 5, stress test only: "For
+    rammekreditter skal full utnyttelse av samlede rammer ligge til grunn for vurderingen."
+  - Background only, two circulars on the earlier regulations (read in full). Whether the current
+    guidance says the same was not checked, so they support no label here. Neither names student loans.
+    - Credit lines: https://lovdata.no/static/RFT/rft-2019-0005.pdf (Finanstilsynet via Lovdata,
+      rundskriv 5/2019, 2019-04-25; on the consumer loan regulation that applied to 2020-12-31). Quote:
+      "Også ved beregningen av kundens gjeldsgrad skal finansforetaket legge til grunn samlet
+      utnyttelse av rammekreditter, herunder kredittkortavtaler."
+    - Co-borrowers: https://lovdata.no/static/RFT/rft-2019-0013.pdf (Finanstilsynet via Lovdata,
+      rundskriv 13/2019, 2019-12-20; on the mortgage regulation in force from 2020-01-01). Quotes:
+      "dersom det er flere låntakere (medlåntakere) i et låneforhold, er forskriften ikke til hinder
+      for å se låntakernes økonomi samlet i vurderingen av betjeningsevne og gjeldsgrad"; "Bankene må
+      imidlertid uansett gjøre en selvstendig forsvarlighetsvurdering av låntakerne hver for seg." It
+      does not say how debt shared with someone outside the application is counted.
