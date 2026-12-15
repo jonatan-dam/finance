@@ -2,7 +2,7 @@
 // Each rule is one pass over the whole plan, so the first problem follows the order of the rules.
 
 import { isNegative, isPositive, isZero, type Money, rateSign } from "../core/index.js";
-import { isId, isLabel, isPositiveInteger } from "./rules.js";
+import { isCardPercent, isId, isLabel, isPositiveInteger } from "./rules.js";
 import type { Plan, PlannerError, PlannerOptions } from "./types.js";
 
 const COLLECTIONS = ["incomes", "debts", "fixedCosts", "categories", "borrowers"] as const;
@@ -69,6 +69,17 @@ const nonNegative: Check = (plan) => {
   return null;
 };
 
+/** Its own pass: a negative amount anywhere in the plan comes before a card percent out of range. */
+const cardPercents: Check = (plan) => {
+  const i = plan.incomes.findIndex(
+    ({ amount }) =>
+      amount.kind === "gross" &&
+      amount.card.method === "percent" &&
+      !isCardPercent(amount.card.percent),
+  );
+  return i < 0 ? null : invalid(`${at("incomes", i)}.amount.card.percent`, "card-percent-range");
+};
+
 const terms: Check = (plan) => {
   for (const [i, { term, amortisation }] of plan.debts.entries()) {
     const path = at("debts", i);
@@ -109,6 +120,7 @@ const PLAN_CHECKS: readonly Check[] = [
   idsAndLabels,
   uniqueIds,
   nonNegative,
+  cardPercents,
   terms,
   creditLimits,
   historyLengths,
