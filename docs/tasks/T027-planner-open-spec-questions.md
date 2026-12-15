@@ -46,15 +46,30 @@ P11 (a percent savings target is never below 0) is reworded, and examples E27–
 them.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the owner at the spec gate.
-- **Done:** `src/planner/SPEC.md` amended: criteria P27–P33, examples E27–E30, the plan, budget, deduction
-  and document rules, two invariants, open questions and the status line. Status line of
-  `src/planner-web/SPEC.md` updated. Commit: "T027: hand-off spec".
-- **Next step:** the owner approves or rejects the spec. Then the tests phase: tests for P27–P33 and
-  E27–E30. Only the tests for P27, P28 and E28 should fail on the current code.
-- **Failing checks:** none known; `pnpm check` was not run by hand (only documents changed).
-- **Files changed:** `src/planner/SPEC.md`, `src/planner-web/SPEC.md`,
-  `docs/tasks/T027-planner-open-spec-questions.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
+- **Done:** tests for P27–P33, E27–E30 and the new withholding invariant. Commit: "T027: hand-off tests".
+  The planner code is already on `main`, so only the new card percent range can fail; the tests for
+  P29–P33, E27, E29 and E30 pass on the current code, as the SPEC says they should.
+  - `src/planner/planner.changes.test.ts`: P27 (8 tests fail: the code accepts every percent) and P29
+    (pass; three P5 tests now compare the full path).
+  - `src/planner/planner.document.test.ts`: P28 (4 tests fail: the document accepts every percent) and
+    P30 (pass).
+  - `src/planner/planner.examples.test.ts`: E28 (2 tests fail, same reason); E27, E29 and E30 (pass).
+  - `src/planner/planner.budget.test.ts`: P31 and P33 (pass). The invariant property now also generates
+    negative net incomes and percent savings targets.
+  - `src/planner/planner.evaluation.test.ts`: P32 and the invariant 0 ≤ withholding ≤ gross (pass).
+  - `tests/helpers/planner.ts`: generated card percents cover 0 to 100 (before: 0 to 50).
+  - `src/planner/types.ts`: two doc comments copied from the SPEC; no type changed.
+- **Next step:** the owner approves or rejects the tests. Then the plan phase: the range check in plan
+  validation (rule 3, after `non-negative`) and in the scenario document's card reader.
+- **Failing checks:** `pnpm test -- src/planner`: 14 failed, 360 passed; the 14 are the P27, P28 and E28
+  tests above. Type check, lint and `pnpm fixtures:check` pass. `pnpm format:check` reported only an
+  unreadable sandbox placeholder (`.mcp.json`), nothing in the changed files. The full `pnpm check` was
+  not run.
+- **Files changed:** the seven files above, `docs/tasks/T027-planner-open-spec-questions.md`,
+  `docs/STATUS.md`.
+- SPEC-QUESTION (does not block): are the 100 characters of a name or label counted as UTF-16 code units
+  or as code points? The tests use only characters where both counts agree.
 - SPEC-QUESTION (does not block): whether student loans count, how joint debt is split, and whether debt
   to income counts a credit line at its limit: fact `lending.total_debt.student_loans_and_joint_debt`
   [?]. The SPEC keeps its [U] assumptions.

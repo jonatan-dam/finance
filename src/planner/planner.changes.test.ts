@@ -1,6 +1,6 @@
 // T026 planner Scenarios: plan and options validation, changes, evaluation order and thrown errors
 // (src/planner/SPEC.md § Rules › Plan validation, Options validation, Changes, Evaluation order,
-// Thrown errors; acceptance criteria P5, P6, P7).
+// Thrown errors; acceptance criteria P5, P6, P7, and from T027 P27 and P29).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -20,12 +20,20 @@ import {
   pct,
   plannerData,
   setRate,
+  syntheticRules,
   tryEvaluate,
   unwrap,
 } from "../../tests/helpers/planner.js";
 import type { Rate } from "../core/index.js";
 import { UnknownFactError } from "../facts/index.js";
-import { applyChanges, type Change, type Debt, type Plan, type PlannerError } from "./index.js";
+import {
+  applyChanges,
+  type Change,
+  type Debt,
+  type Income,
+  type Plan,
+  type PlannerError,
+} from "./index.js";
 
 const NEGATIVE = -1 as ReturnType<typeof m>;
 
@@ -41,6 +49,10 @@ function withItem<K extends keyof Plan>(
 }
 
 const withDebt = (over: Partial<Debt>): Plan => withItem("debts", over);
+
+/** Baseline B with a second debt, at index 1, with fields replaced. */
+const withSecondDebt = (over: Partial<Debt>): Plan =>
+  baselineB({ debts: [debt(), debt({ id: "debt-002", ...over })] });
 
 /** The error for a broken baseline, which evaluateScenario and applyChanges must both give. */
 function planError(plan: Plan): PlannerError {
@@ -147,12 +159,13 @@ describe("P5 plan validation rules 4 to 6: terms, credit limits and history leng
       });
   });
 
-  // The SPEC names the rule but not the exact field for the next three rules that join two fields
-  // (see SPEC-QUESTION in the task file), so only the item is checked in `path`.
-  it("a payment term on a serial loan gives rule payment-term-annuity", () => {
-    const error = planError(withDebt({ term: { kind: "payment", payment: nok(1_000) } }));
-    expect(error).toMatchObject({ kind: "invalid-plan", rule: "payment-term-annuity" });
-    expect(error).toHaveProperty("path", expect.stringMatching(/^debts\[0\]/));
+  it("P29 a payment term on a serial debt gives rule payment-term-annuity at its amortisation", () => {
+    const plan = withSecondDebt({ term: { kind: "payment", payment: nok(1_000) } });
+    expect(planError(plan)).toEqual({
+      kind: "invalid-plan",
+      path: "debts[1].amortisation",
+      rule: "payment-term-annuity",
+    });
   });
 
   it("a payment of 0 gives rule positive-payment", () => {
@@ -164,26 +177,108 @@ describe("P5 plan validation rules 4 to 6: terms, credit limits and history leng
     });
   });
 
-  it("a credit limit with a payment term gives rule credit-limit-months-term", () => {
-    const error = planError(
-      withDebt({
-        amortisation: "annuity",
-        term: { kind: "payment", payment: nok(2_000) },
-        creditLimit: nok(150_000),
-      }),
-    );
-    expect(error).toMatchObject({ kind: "invalid-plan", rule: "credit-limit-months-term" });
-    expect(error).toHaveProperty("path", expect.stringMatching(/^debts\[0\]/));
+  it("P29 a credit limit with a payment term gives rule credit-limit-months-term at its creditLimit", () => {
+    const plan = withSecondDebt({
+      amortisation: "annuity",
+      term: { kind: "payment", payment: nok(2_000) },
+      creditLimit: nok(150_000),
+    });
+    expect(planError(plan)).toEqual({
+      kind: "invalid-plan",
+      path: "debts[1].creditLimit",
+      rule: "credit-limit-months-term",
+    });
   });
 
   it("a credit limit with a months term is valid", () => {
     expect(applyChanges(withDebt({ creditLimit: nok(150_000) }), []).ok).toBe(true);
   });
 
-  it("categories with different numbers of past months give rule same-history-length", () => {
-    const error = planError(withItem("categories", { pastMonthly: [nok(1)] }, 1));
-    expect(error).toMatchObject({ kind: "invalid-plan", rule: "same-history-length" });
-    expect(error).toHaveProperty("path", expect.stringMatching(/^categories/));
+  it("P29 the first category whose history length differs from the first one's gives rule same-history-length", () => {
+    const withHistories = (lengths: readonly number[]): Plan =>
+      baselineB({
+        categories: lengths.map((length, i) => ({
+          id: `cat-${String(i)}`,
+          label: `category ${String(i)}`,
+          pastMonthly: Array.from({ length }, () => nok(1)),
+        })),
+      });
+    for (const [lengths, index] of [
+      [[4, 4, 3, 2], 2],
+      [[4, 1, 4], 1],
+      [[0, 0, 0, 1], 3],
+    ] as const)
+      expect(planError(withHistories(lengths)), lengths.join(", ")).toEqual({
+        kind: "invalid-plan",
+        path: `categories[${String(index)}].pastMonthly`,
+        rule: "same-history-length",
+      });
+  });
+});
+
+describe("P27 plan validation rule 3: a card percent is from 0 to 100", () => {
+  const REJECTED = ["-0.01", "100.01", "100.000000000000000001"];
+  const ACCEPTED = ["0", "-0", "100", "100.00"];
+
+  const cardIncome = (id: string, percent: string, label = `income ${id}`): Income => ({
+    id,
+    label,
+    amount: {
+      kind: "gross",
+      monthly: nok(50_000),
+      card: { method: "percent", percent: pct(percent) },
+    },
+  });
+  const addIncome = (percent: string): Change => ({
+    kind: "add-income",
+    id: "inc-new",
+    label: "new job",
+    grossMonthly: nok(50_000),
+    card: { method: "percent", percent: pct(percent) },
+  });
+  const rangeError = (index: number): PlannerError => ({
+    kind: "invalid-plan",
+    path: `incomes[${String(index)}].amount.card.percent`,
+    rule: "card-percent-range",
+  });
+
+  it.each(REJECTED)("%s in a baseline income is rejected", (percent) => {
+    const plan = baselineB({
+      incomes: [netIncome("inc-001", nok(1)), cardIncome("inc-002", percent)],
+    });
+    expect(planError(plan)).toEqual(rangeError(1));
+  });
+
+  it.each(REJECTED)("%s in an income added by add-income is rejected", (percent) => {
+    expect(errorOf(applyChanges(baselineB(), [addIncome(percent)]))).toEqual(rangeError(1));
+    expect(errorOf(tryEvaluate([addIncome(percent)]))).toEqual(rangeError(1));
+  });
+
+  it.each(ACCEPTED)("%s is accepted, in the baseline and in add-income", (percent) => {
+    const plan = baselineB({ incomes: [cardIncome("inc-001", percent)] });
+    expect(unwrap(applyChanges(plan, [addIncome(percent)])).incomes).toEqual([
+      cardIncome("inc-001", percent),
+      cardIncome("inc-new", percent, "new job"),
+    ]);
+    const rules = syntheticRules(false);
+    expect(tryEvaluate([addIncome(percent)], { plan, rules }).ok).toBe(true);
+  });
+
+  it("the path names the first income with a percent outside the range", () => {
+    const incomes = ["100", "100.01", "-0.01"].map((p, i) => cardIncome(`inc-${String(i)}`, p));
+    expect(planError(baselineB({ incomes }))).toEqual(rangeError(1));
+  });
+
+  it("it comes after non-negative and before term-months", () => {
+    const badCard = baselineB({ incomes: [cardIncome("inc-001", "100.01")] });
+    const badTerm = withItem("debts", { term: { kind: "months", months: 0 } }, 0, badCard);
+    const negative = withItem("borrowers", { otherDebt: NEGATIVE }, 1, badTerm);
+    expect(planError(negative)).toEqual({
+      kind: "invalid-plan",
+      path: "borrowers[1].otherDebt",
+      rule: "non-negative",
+    });
+    expect(planError(badTerm)).toEqual(rangeError(0));
   });
 });
 

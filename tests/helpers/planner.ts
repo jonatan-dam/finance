@@ -434,14 +434,22 @@ export const rateArb: fc.Arbitrary<Rate> = fc
   .oneof(fc.constantFrom(0, 500, 600, 601), fc.integer({ min: 0, max: 1500 }))
   .map(bpRate);
 
+/** A card percent over the whole allowed range (T027), often exactly 0 or 100. */
+const cardPercentArb: fc.Arbitrary<Rate> = fc
+  .oneof(
+    { weight: 1, arbitrary: fc.constantFrom(0, 10_000) },
+    { weight: 5, arbitrary: fc.integer({ min: 0, max: 10_000 }) },
+  )
+  .map(bpRate);
+
 const incomeArb = (id: string): fc.Arbitrary<Income> =>
   fc.oneof(
     amountArb(6_000_000).map((monthly) => netIncome(id, monthly)),
-    fc.record({ monthly: amountArb(8_000_000), bp: fc.integer({ min: 0, max: 5000 }) }).map(
-      ({ monthly, bp }): Income => ({
+    fc.record({ monthly: amountArb(8_000_000), percent: cardPercentArb }).map(
+      ({ monthly, percent }): Income => ({
         id,
         label: `income ${id}`,
-        amount: { kind: "gross", monthly, card: { method: "percent", percent: bpRate(bp) } },
+        amount: { kind: "gross", monthly, card: { method: "percent", percent } },
       }),
     ),
   );

@@ -1,9 +1,9 @@
 // T026 planner Scenarios: the suggested budget (src/planner/SPEC.md § Rules › Budget; acceptance
-// criteria P11, P12, P13, P14). Amounts are øre unless nok() is used.
+// criteria P11, P12, P13, P14, and from T027 P31 and P33). Amounts are øre.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { errorOf, m, optionsB, pct, unwrap } from "../../tests/helpers/planner.js";
+import { bpRate, errorOf, m, optionsB, pct, unwrap } from "../../tests/helpers/planner.js";
 import { allocate, allocateByWeights, multiply } from "../core/index.js";
 import {
   type Budget,
@@ -84,6 +84,27 @@ describe("P11 savings", () => {
     expect(at(10_000).savings.amount).toBe(0);
     expect(at(10_001).savings.amount).toBe(0);
     expect(at(10_001)).toMatchObject({ available: -1, shortfall: 1 });
+  });
+});
+
+describe("P31 a negative net income with a percent savings target and no edits", () => {
+  const cases: [string, Input][] = [
+    ["1 øre below zero", { net: -1, categories: [category("a", 600), category("b", 200)] }],
+    [
+      "with fixed and debt costs",
+      { net: -25_001, fixed: 1_000, debts: 200, categories: [category("a", 600)] },
+    ],
+    ["categories without past spending", { net: -25_001, categories: [category("a", 0)] }],
+    ["no categories", { net: -25_001 }],
+  ];
+  it.each(cases)("%s: every line is 0 and shortfall is −available", (_, input) => {
+    const b = suggest(input, optionsB());
+    const available = input.net - (input.fixed ?? 0) - (input.debts ?? 0);
+    expect(b.available).toBe(available);
+    expect(b.savings).toMatchObject({ amount: 0, edited: false });
+    expect(amounts(b)).toEqual((input.categories ?? []).map(() => 0));
+    expect(b.unallocated).toBe(0);
+    expect(b.shortfall).toBe(-available);
   });
 });
 
@@ -264,7 +285,11 @@ describe("Budget invariants over generated totals, categories and edits", () => 
   const oreArb = fc.oneof(fc.constant(0), fc.nat(5_000_000));
   const inputArb = fc.nat(4).chain((months) =>
     fc.record({
-      net: oreArb,
+      // A negative net income is possible in a direct suggestBudget call.
+      net: fc.oneof(
+        { weight: 3, arbitrary: oreArb },
+        { weight: 1, arbitrary: fc.integer({ min: -5_000_000, max: -1 }) },
+      ),
       fixed: oreArb,
       debts: oreArb,
       target: oreArb,
@@ -272,12 +297,15 @@ describe("Budget invariants over generated totals, categories and edits", () => 
       past: fc.array(fc.array(oreArb, { minLength: months, maxLength: months }), { maxLength: 4 }),
       locks: fc.array(fc.option(oreArb, { freq: 2 }), { minLength: 4, maxLength: 4 }),
       savings: fc.option(oreArb),
+      // A percent savings target in hundredths of a percent; null means the amount `target`.
+      percentBp: fc.option(fc.nat(10_000), { freq: 1 }),
     }),
   );
 
-  it("property: identity, signs, unallocated and shortfall rules, and unchanged edits", () => {
+  it("P33 property: identity, signs, unallocated and shortfall rules, and unchanged edits", () => {
     fc.assert(
-      fc.property(inputArb, ({ net, fixed, debts, target, pastMonths, past, locks, savings }) => {
+      fc.property(inputArb, (input) => {
+        const { net, fixed, debts, target, pastMonths, past, locks, savings, percentBp } = input;
         const categories = past.map((months, i) => category(`cat-${String(i)}`, ...months));
         const locked = new Map(
           categories.flatMap((c, i) => {
@@ -285,7 +313,11 @@ describe("Budget invariants over generated totals, categories and edits", () => 
             return v === null ? [] : [[c.id, m(v)] as const];
           }),
         );
-        const b = suggest({ net, fixed, debts, categories }, saving(target, pastMonths), {
+        const options: PlannerOptions =
+          percentBp === null
+            ? saving(target, pastMonths)
+            : optionsB({ savings: { kind: "percent", percent: bpRate(percentBp) }, pastMonths });
+        const b = suggest({ net, fixed, debts, categories }, options, {
           ...(savings === null ? {} : { savings: m(savings) }),
           categories: Object.fromEntries(locked),
         });
@@ -296,8 +328,7 @@ describe("Budget invariants over generated totals, categories and edits", () => 
           expect(x).toBeGreaterThanOrEqual(0);
         const unlocked = b.categories.filter((c) => !c.edited);
         if (b.unallocated > 0) expect(unlocked).toEqual([]);
-        // The SPEC invariant says "savings are 0 or edited", but rules 3 and 7 and example E4 keep
-        // unedited savings when an edited category causes the shortfall (SPEC-QUESTION in the task file).
+        // Unedited savings stay above 0 when an edited category causes the shortfall (example E4).
         if (b.shortfall > 0) {
           expect(unlocked.every((c) => c.amount === 0)).toBe(true);
           expect(b.savings.amount === 0 || b.savings.edited || locked.size > 0).toBe(true);

@@ -1,4 +1,4 @@
-// T026 planner Scenarios: the synthetic examples E1–E26 of src/planner/SPEC.md § Synthetic examples
+// T026 planner Scenarios: the synthetic examples E1–E30 (E27–E30 from T027) of src/planner/SPEC.md § Synthetic examples
 // (acceptance criterion P22). Amounts are whole NOK as in the SPEC's table; nok() turns them into øre.
 // Baseline B, change A, change O and the options are in tests/helpers/planner.ts; the facts and the
 // tax year are synthetic (fixtures/planner/data.json, fixtures/facts/data/tax/2030.json).
@@ -15,6 +15,7 @@ import {
   debt,
   debtCost,
   decided,
+  DEDUCTION_SCOPE,
   errorOf,
   evaluate,
   inNok,
@@ -27,13 +28,23 @@ import {
   outcome,
   pct,
   plannerData,
+  scenarioOf,
   setRate,
   syntheticRules,
   tryEvaluate,
   UNKNOWN_FACT,
   unwrap,
+  YEAR,
 } from "../../tests/helpers/planner.js";
-import { type Budget, type Change, type Evaluation, suggestBudget } from "./index.js";
+import {
+  applyChanges,
+  type Budget,
+  type Change,
+  type Evaluation,
+  parseScenario,
+  serialiseScenario,
+  suggestBudget,
+} from "./index.js";
 
 /** A budget in whole NOK: [savings, categories in plan order, shortfall]. */
 const summary = (b: Budget) => ({
@@ -166,21 +177,39 @@ describe("P22 synthetic examples: budget", () => {
   it("E10 no categories, rest 1 000", () => {
     expect(summary(suggest(nok(1_000), []))).toMatchObject({ categories: [], unallocated: 1_000 });
   });
+
+  it("E29 suggestBudget: net income −25 000 with a savings target of 10 %", () => {
+    const input = {
+      netIncome: nok(-25_000),
+      fixedCostsTotal: m(0),
+      debtCostsTotal: m(0),
+      categories: baselineB().categories,
+    };
+    expect(summary(unwrap(suggestBudget(input, optionsB(), {})))).toEqual({
+      available: -25_000,
+      savings: 0,
+      categories: [0, 0, 0],
+      unallocated: 0,
+      shortfall: 25_000,
+    });
+  });
 });
 
 describe("P22 synthetic examples: incomes and errors", () => {
+  /** E11's changes, with any card percent: income inc-001 is replaced by a gross income of 50 000. */
+  const newJob = (percent: string): Change[] => [
+    { kind: "remove-income", incomeId: "inc-001" },
+    {
+      kind: "add-income",
+      id: "inc-new",
+      label: "new job",
+      grossMonthly: nok(50_000),
+      card: { method: "percent", percent: pct(percent) },
+    },
+  ];
+
   it("E11 a new job: gross 50 000 with a 30 % card", () => {
-    const changes: Change[] = [
-      { kind: "remove-income", incomeId: "inc-001" },
-      {
-        kind: "add-income",
-        id: "inc-new",
-        label: "new job",
-        grossMonthly: nok(50_000),
-        card: { method: "percent", percent: pct("30") },
-      },
-    ];
-    const { scenario } = evaluate(changes, { rules: syntheticRules(false) });
+    const { scenario } = evaluate(newJob("30"), { rules: syntheticRules(false) });
     expect(scenario.incomes).toEqual([
       {
         id: "inc-new",
@@ -191,6 +220,34 @@ describe("P22 synthetic examples: incomes and errors", () => {
       },
     ]);
     expect(scenario.netIncome).toBe(nok(35_000));
+  });
+
+  it("E27 E11 with a 100 % card, and with a 0 % card", () => {
+    const run = (percent: string) =>
+      evaluate(newJob(percent), { rules: syntheticRules(false) }).scenario;
+    const all = run("100");
+    expect(all.incomes[0]).toMatchObject({ withholding: nok(50_000), net: 0 });
+    expect(summary(all.budget)).toEqual({
+      available: -13_000,
+      savings: 0,
+      categories: [0, 0, 0],
+      unallocated: 0,
+      shortfall: 13_000,
+    });
+    expect(run("0").incomes[0]).toMatchObject({ withholding: 0, net: nok(50_000) });
+  });
+
+  it("E28 E11 with a card percent of 100.01: parseScenario rejects it", () => {
+    const issues = errorOf(parseScenario(serialiseScenario(scenarioOf(newJob("100.01")))));
+    expect(issues.map((i) => i.path)).toEqual(["changes[1].card.percent"]);
+  });
+
+  it("E28 E11 with a card percent of 100.01: applyChanges rejects it", () => {
+    expect(errorOf(applyChanges(baselineB(), newJob("100.01")))).toEqual({
+      kind: "invalid-plan",
+      path: "incomes[0].amount.card.percent",
+      rule: "card-percent-range",
+    });
   });
 
   it("E12 a table card without withholding rules", () => {
@@ -257,6 +314,27 @@ describe("P22 synthetic examples: lending checks and deduction", () => {
       firstYearInterest: nok(6_870),
     });
     expect(interestDeduction).toMatchObject({ status: "estimate", yearly: nok(1_374) });
+  });
+
+  it("E30 E18 with the deduction scope unknown, and with no data for the income year", () => {
+    const changes = [setRate("debt-001", "6")];
+    const rateRef = (year: number) => `data/tax/${String(year)}.json#ordinary_income.rate`;
+    const data = plannerData({ unknown: [DEDUCTION_SCOPE] });
+    expect(evaluate(changes, { data }).interestDeduction).toStrictEqual({
+      status: "unknown",
+      sources: [
+        { ref: rateRef(YEAR), label: "V" },
+        { ref: DEDUCTION_SCOPE, label: "?" },
+      ],
+    });
+    const options = optionsB({ incomeYear: YEAR + 5 });
+    expect(evaluate(changes, { options }).interestDeduction).toStrictEqual({
+      status: "unknown",
+      sources: [
+        { ref: rateRef(YEAR + 5), label: "?" },
+        { ref: DEDUCTION_SCOPE, label: "V" },
+      ],
+    });
   });
 
   it("E19 debt-001 at 7 %: stressed at 9 % (principal 1 000 + interest 900)", () => {
