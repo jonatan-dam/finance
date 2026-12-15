@@ -1,0 +1,36 @@
+{
+  "_synthetic": true,
+  "version": 1,
+  "id": "scn-001",
+  "name": "Example scenario",
+  "changes": [
+    {
+      "kind": "add-loan",
+      "id": "loan-new",
+      "label": "home",
+      "principal_ore": 60000000,
+      "rate": "0",
+      "amortisation": "serial",
+      "term_months": 300,
+      "fee_per_payment_ore": 0,
+      "property_value_ore": 75000000,
+      "other_secured_debt_ore": 0
+    },
+    { "kind": "set-rate", "debt_id": "debt-001", "rate": "6" },
+    { "kind": "remove-debt", "debt_id": "debt-002" },
+    {
+      "kind": "add-income",
+      "id": "inc-new",
+      "label": "new job",
+      "gross_monthly_ore": 5000000,
+      "card": { "method": "percent", "percent": "30" }
+    },
+    { "kind": "remove-income", "income_id": "inc-001" },
+    { "kind": "add-fixed-cost", "id": "fc-new", "label": "new cost", "monthly_ore": 100000 },
+    { "kind": "set-fixed-cost", "fixed_cost_id": "fc-housing", "monthly_ore": 1200000 },
+    { "kind": "remove-fixed-cost", "fixed_cost_id": "fc-insurance" },
+    { "kind": "set-borrower", "id": "b2", "gross_yearly_ore": 40000000, "other_debt_ore": 0 },
+    { "kind": "remove-borrower", "borrower_id": "b3" }
+  ],
+  "edits": { "savings_ore": 600000, "categories": { "cat-food": 1000000 } }
+}

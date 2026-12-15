@@ -114,16 +114,43 @@ General
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the owner at the spec gate.
-- **Done:** owner interview (2 rounds, 6 answers). Amended `src/planner/SPEC.md` § Scenarios to match
-  the verified `lending.*` facts (`creditLimit`, `otherSecuredDebt`, check `reason`, rules, P3, P5, P10,
-  P15–P18 changed, P23–P26 and E22–E26 new, E16 and baseline B adjusted) and
-  `src/planner-web/SPEC.md` to match. One placeholder fact added. Commit "T026: hand-off spec".
-- **Next step:** the owner runs `pnpm task approve T026 spec` (or rejects with a reason). At approval,
-  set the status lines of both SPECs to approved. Then the plan phase.
-- **Failing checks:** none (`pnpm check:fast`, `pnpm test`, `pnpm public:check` pass).
-- **Files changed:** `src/planner/SPEC.md`, `src/planner-web/SPEC.md`, `data/facts.json`,
+- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
+- **Done:** interface stubs, synthetic fixtures, a shared helper and 8 test files (336 tests: 316 fail,
+  20 pass). Commit "T026: hand-off tests". "Stub" below means every listed test fails because the
+  function throws "not implemented".
+  - `src/planner/planner.exports.test.ts`: P1. Passes already: static checks that guard the code.
+  - `src/planner/planner.document.test.ts`: P2, P3, P4, round-trip invariant. Stub, except one count of
+    fixture fields that passes.
+  - `src/planner/planner.changes.test.ts`: P5, P6, P7, options validation, evaluation order, thrown
+    errors. Stub (the thrown-error tests fail on the error class).
+  - `src/planner/planner.incomes-debts.test.ts`: P9, P10. Stub.
+  - `src/planner/planner.budget.test.ts`: P11–P14, budget invariants. Stub.
+  - `src/planner/planner.lending.test.ts`: P15–P19, P23–P26. Stub, except the 7 unit checks of P19 on
+    `data/facts.json`, which pass.
+  - `src/planner/planner.evaluation.test.ts`: P8, P20, P21, the other invariants. Stub.
+  - `src/planner/planner.examples.test.ts`: P22 (E1–E26). Stub, except 3 fixture checks that pass.
+  - The example figures, oracles and generators were checked against `core`, `loans` and `tax` with a
+    temporary test, since deleted. The tests have not run against a planner implementation.
+- **Next step:** the owner answers or accepts the SPEC-QUESTION lines and runs
+  `pnpm task approve T026 tests` (or rejects with a reason). Then the plan phase. The status lines of
+  `src/planner/SPEC.md` and `src/planner-web/SPEC.md` still say "draft, awaiting spec gate"; a role that
+  may edit SPECs sets them to approved.
+- **Failing checks:** `pnpm test` (and so `pnpm check:fast`, `pnpm check`): the 316 new tests, as
+  intended. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check`, `pnpm public:check` pass.
+- **Files changed:** `src/planner/index.ts`, `src/planner/types.ts`, `src/planner/planner.*.test.ts`,
+  `tests/helpers/planner.ts`, `fixtures/planner/data.json`, `fixtures/planner/scenario-example.json`,
   `docs/tasks/T026-planner-scenarios.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: the invariant "`shortfall > 0` only when … savings are 0 or edited" contradicts budget
+  rules 3 and 7 and example E4 (unedited savings 4 000 with a shortfall of 4 000, caused by an edited
+  category). The tests follow the rules and E4. Proposed wording: "savings are 0 or edited, or a category
+  is edited".
+- SPEC-QUESTION: the exact `path` of `payment-term-annuity`, `credit-limit-months-term` and
+  `same-history-length` is not stated. The tests check the rule and only the start of the path
+  (`debts[0]`, `categories`).
+- SPEC-QUESTION: does the scenario `name` follow the label rule (1 to 100 characters)? Not stated in the
+  planner SPEC, so only a non-text name is tested.
+- SPEC-QUESTION: is the deduction `unknown` when the fact `tax.interest_deduction.scope` is `?`, and which
+  label does the source of a missing tax year carry? Not tested.
 - SPEC-QUESTION: whether student loans count, how joint debt is split, and whether debt to income
   counts a credit line at its limit: fact `lending.total_debt.student_loans_and_joint_debt` [?]. It
   does not block the tests; the SPEC states an assumption for each [U].
@@ -159,5 +186,14 @@ General
   `src/planner` and `src/planner-web` have no code].
 - `src/planner-web/SPEC.md` was amended to match (form field, check reason, baseline document). It is
   part of this spec gate; its code is not part of this task.
+- Tests phase: scenario-document issue paths follow the config and facts convention: a missing or unknown
+  key is reported at the key's own path, a non-object input at "" [L: `src/facts/issues.ts`]. One wrong
+  value gives exactly one issue [L: P3, "three problems returns three issues"].
+- Tests phase: expected debt costs come from the public API of `loans`, withholding from `tax`, splits
+  from `core`, as the SPEC defines them [V: SPEC § Rules]. P1 allows no `zod` import in `src/planner`,
+  so `parseScenario` is written without it [V: P1].
+- Tests phase: the literal check in `planner.exports.test.ts` allows the numbers 0, 1, 2, 6, 12, 63, 64
+  and 100 (months, id and label lengths, øre per krone); any other number equal to a value in `data/`
+  fails [U: decision].
 - The T013 and T017 functions are now described as existing [V: `src/core/index.ts`,
   `src/loans/index.ts`].
