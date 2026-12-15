@@ -1,8 +1,10 @@
 # Planner: specification
 
 Status: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lending checks matched to
-the verified facts: other debt, credit limits, other secured debt): approved (T026). Not yet
-implemented.
+the verified facts: other debt, credit limits, other secured debt) approved at the T026 spec gate;
+both implemented and merged (T026, PR #65). T027 amendment (card percent range, exact error paths,
+name rule, savings at a negative net income, shortfall invariant, deduction sources; P27–P33 and
+E27–E30): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -31,7 +33,7 @@ import type { Amortisation, LoanTermsError } from "../loans/index.js";
 
 // ---- Inputs ----
 
-/** How a gross income is withheld; only what a one-month period lookup needs. */
+/** How a gross income is withheld; only what a one-month period lookup needs. `percent` is from 0 to 100. */
 export type IncomeCard =
   | { readonly method: "table"; readonly tableNumber: string }
   | { readonly method: "percent"; readonly percent: Rate };
@@ -110,7 +112,7 @@ export type BudgetEdits = {
   readonly categories?: Readonly<Record<string, Money>>;
 };
 
-/** A saved scenario (the JSON format is version 1, below). */
+/** A saved scenario (the JSON format is version 1, below). `name` follows the label rule. */
 export type Scenario = {
   readonly id: string;
   readonly name: string;
@@ -311,8 +313,9 @@ export function evaluateScenario(
   (default half-away-from-zero); the annuity payment is the smallest whole-øre payment that clears the
   balance within the term; a schedule longer than 1 200 rows gives `payment-too-low`. The planner does
   no amortisation arithmetic of its own (ADR 0007: no copies).
-- **`src/core`**: `addRates` and `maxRate` for the stressed rate, and `rateToPercentString` for
-  `serialiseScenario` (exist, T013) [V: `src/core/index.ts`].
+- **`src/core`**: `addRates` and `maxRate` for the stressed rate, `rateToPercentString` for
+  `serialiseScenario`, and `rateSign` and `compareRates` for the card percent range (exist, T013)
+  [V: `src/core/index.ts`].
 - **`src/tax`**: `periodWithholding` (exists, T003).
 - **`src/facts`**: `getFact`, `asRate`, `asDecimal`, `taxYear`, `known` (exist, T002).
 
@@ -325,12 +328,19 @@ result of `applyChanges`; rule 7 applies only to the baseline passed to `evaluat
 1. Ids are non-empty and match `^[a-z0-9][a-z0-9-]*$` (at most 64 characters); labels are non-empty,
    at most 100 characters: `invalid-plan` with the path (e.g. `debts[1].id`) and rule `id` or `label`.
 2. Within each collection ids are unique: `duplicate-id` with the collection and id.
-3. Every Money field is ≥ 0: `invalid-plan`, rule `non-negative`.
-4. `term.months` is an integer ≥ 1 (rule `term-months`); `term.kind: "payment"` requires
-   `amortisation: "annuity"` (rule `payment-term-annuity`) and `payment` > 0 (rule `positive-payment`).
-5. A debt with a `creditLimit` has a months term (rule `credit-limit-months-term`): a fixed payment
-   chosen for today's balance says nothing about repaying the full limit [U: decision].
-6. All categories have the same number of past months (rule `same-history-length`).
+3. Every Money field is ≥ 0: `invalid-plan`, rule `non-negative`. Then every percentage card's
+   `percent` is from 0 to 100, both ends included: rule `card-percent-range`, path
+   `incomes[i].amount.card.percent` of the first such income. The exact value is compared, without
+   rounding. The bounds define a share of the gross income; they are not rates, so they need no fact.
+4. `term.months` is an integer ≥ 1 (rule `term-months`, path `debts[i].term.months`);
+   `term.kind: "payment"` requires `amortisation: "annuity"` (rule `payment-term-annuity`, path
+   `debts[i].amortisation`) and `payment` > 0 (rule `positive-payment`, path `debts[i].term.payment`).
+5. A debt with a `creditLimit` has a months term (rule `credit-limit-months-term`, path
+   `debts[i].creditLimit`): a fixed payment chosen for today's balance says nothing about repaying the
+   full limit [U: decision].
+6. All categories have the same number of past months (rule `same-history-length`, path
+   `categories[i].pastMonthly` of the first category whose number differs from that of
+   `categories[0]`).
 7. For every baseline debt `propertyValue` is null (rule `baseline-property-value`) and
    `otherSecuredDebt` is 0 (rule `baseline-other-secured-debt`).
 
@@ -373,8 +383,9 @@ debt's id, also when that id was first freed by `remove-debt`.
 
 **Budget** (`suggestBudget`; `evaluateScenario` uses no edits for the baseline):
 1. `available = netIncome − fixedCostsTotal − debtCostsTotal`.
-2. Savings target: `amount` gives `monthly`; `percent` gives `multiply(netIncome, percent, "floor")`.
-   An edited savings value replaces the target and is kept as is.
+2. Savings target: `amount` gives `monthly`; `percent` gives `multiply(netIncome, percent, "floor")`,
+   or 0 when that is negative (a negative `netIncome`, possible only in a direct `suggestBudget`
+   call). An edited savings value replaces the target and is kept as is.
 3. Unedited savings = `min(target, max(available, 0))`: savings are cut first when money is short.
 4. `pastAverage` of a category: with `k = min(pastMonths, history length)`, the sum of the last `k`
    months divided by `k`, rounded up (the first part of core `allocate(sum, k)`); 0 when `k = 0`.
@@ -446,9 +457,12 @@ amended before the code changes. T026 checked the rules against the facts read o
 **Interest deduction**: with `Y = options.incomeYear`, the rate is `ordinary_income.rate` (or
 `ordinary_income.rate_finnmark_nord_troms` when `finnmarkZone`) of `data/tax/Y.json`. `yearly` =
 (scenario `firstYearInterestTotal` − baseline `firstYearInterestTotal`) × rate, rounded toward zero to
-whole krone. Basis: fact `tax.interest_deduction.scope` [V] (ordinary income only). A missing year or
-an unknown value gives `unknown`. `sources`: `data/tax/Y.json#<path>` with the value's label, and
-`tax.interest_deduction.scope`.
+whole krone. Basis: fact `tax.interest_deduction.scope` [V] (ordinary income only). The status is
+`unknown` when the data has no tax year Y, when the rate is unknown, or when the label of
+`tax.interest_deduction.scope` is `?`; this also holds when the interest does not change. `sources`
+has two entries for either status, in this order: `data/tax/Y.json#ordinary_income.<key>` with the
+rate's stored label, or `?` when the tax year is missing; then `tax.interest_deduction.scope` with its
+stored label.
 
 **Evaluation order** (`evaluateScenario`), first error returned: options; baseline plan; changes;
 baseline evaluation (incomes, debts, budget, lending); scenario evaluation (edits applied); then the
@@ -493,9 +507,16 @@ every level. An optional top-level `"_synthetic": true` is allowed for fixtures 
 - `card` is `{ "method": "table", "table_number": "<string>" }` or `{ "method": "percent", "percent":
   "<rate>" }`. `property_value_ore` is required and may be null; `other_secured_debt_ore` is required
   (0 when there is none). `edits` is required; both its keys are optional.
-- The version stays 1 although T026 adds `other_secured_debt_ore`: no code has written a scenario
-  document yet.
+- The version stays 1 although T026 adds `other_secured_debt_ore` and T027 limits the card percent: no
+  part of the app writes scenario documents yet [V: `src/planner-web` has no code].
 - Ids and labels follow the plan rules. Amounts are safe integers ≥ 0; `term_months` an integer ≥ 1.
+- `name` follows the label rule: 1 to 100 characters, counted as given, not trimmed. Only
+  `parseScenario` checks it; `evaluateScenario` does not read the name.
+- A card `percent` is from 0 to 100, both ends included, with the same exact comparison as plan
+  validation. A value outside gives one issue at the card's `percent` path, e.g.
+  `changes[3].card.percent`. The `rate` of a loan has no such range here.
+- `serialiseScenario` does not validate: a `Scenario` built in code with a name or card percent outside
+  these rules gives a document that `parseScenario` rejects.
 - `serialiseScenario` writes the same shape without `_synthetic`, with rates as the shortest decimal
   string that parses back to the same `Rate` (core `rateToPercentString`, T013).
 
@@ -548,8 +569,8 @@ Incomes and debts
 
 Budget
 - [ ] P11 Savings: an `amount` target is used as is; a `percent` target is `multiply(netIncome,
-      percent, "floor")`; when `available` is below the target, unedited savings equal
-      `max(available, 0)`.
+      percent, "floor")`, or 0 when that is negative; when `available` is below the target, unedited
+      savings equal `max(available, 0)`.
 - [ ] P12 `pastAverage` uses only the last `pastMonths` months (fewer if the history is shorter), is
       the sum divided by the count rounded up, and is 0 with no history.
 - [ ] P13 The rest is split over unlocked categories by `allocateByWeights` with `pastAverage`
@@ -596,6 +617,33 @@ General
 - [ ] P21 The same inputs give deep-equal results; no input is mutated.
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
+### Open questions settled (T027)
+
+Only P27 and P28 change behaviour. The others state what the code already does.
+
+- [ ] P27 Plan validation: a percentage card with percent "-0.01", "100.01" or "100.000000000000000001"
+      gives `invalid-plan` with path `incomes[i].amount.card.percent` and rule `card-percent-range`,
+      from `evaluateScenario` for a baseline income and from `applyChanges` for an income added by
+      `add-income`. "0", "-0", "100" and "100.00" are accepted. In a plan that also breaks other rules,
+      it comes after `non-negative` and before `term-months`.
+- [ ] P28 Scenario document: each rejected percent of P27 gives exactly one issue, at
+      `changes[i].card.percent`, with a message that contains no value from the input; each accepted
+      one parses. A loan `rate` of "100.01" is still accepted.
+- [ ] P29 Exact paths, compared in full: a payment term on a serial debt gives `payment-term-annuity`
+      at `debts[i].amortisation`; a credit limit with a payment term gives `credit-limit-months-term`
+      at `debts[i].creditLimit`; history lengths 4, 4, 3, 2 give `same-history-length` at
+      `categories[2].pastMonthly`. The debt tests use a debt at an index above 0.
+- [ ] P30 A scenario `name` of 1 and of 100 characters parses unchanged; an empty name and one of 101
+      characters each give exactly one issue, at `name`.
+- [ ] P31 `suggestBudget` with a negative `netIncome` and a percent savings target, no edits: savings
+      are 0, every category is 0, `unallocated` is 0 and `shortfall` = −`available`.
+- [ ] P32 With `tax.interest_deduction.scope` labelled `?`, or with no data for the income year, the
+      deduction is `unknown` without `yearly`, also when the interest does not change. `sources` is
+      exactly the rate's ref, then the scope fact; each has its stored label, and the rate's ref has
+      label `?` when the tax year is missing.
+- [ ] P33 The shortfall invariant below holds as a property test over generated totals, categories and
+      edits, negative net incomes included.
+
 ## Invariants
 
 Property tests over generated synthetic plans, scenarios, options and edits:
@@ -603,13 +651,16 @@ Property tests over generated synthetic plans, scenarios, options and edits:
 - Budget identity: `fixedCostsTotal + debtCostsTotal + savings + Σ categories + unallocated −
   shortfall = netIncome`, exactly, in øre.
 - Every budget line, `unallocated` and `shortfall` is ≥ 0; `unallocated > 0` only when no category is
-  unlocked; `shortfall > 0` only when every unlocked category is 0 and savings are 0 or edited.
+  unlocked; `shortfall > 0` only when every unlocked category is 0 and (savings are 0 or edited, or a
+  category is edited).
+- Every gross income line has 0 ≤ `withholding` ≤ `gross`, so in an `Evaluation` every `net` and
+  `netIncome` is ≥ 0.
 - Every edited value appears unchanged in the result; adding or removing changes never alters it.
 - With a fixed savings amount and no edits, raising `netIncome` never lowers the total of the
   categories or the savings.
 - No changes and no edits: scenario equals baseline and the difference is zero.
 - `Difference` fields equal scenario minus baseline for every field.
-- `parseScenario(serialiseScenario(s))` deep-equals `s`.
+- `parseScenario(serialiseScenario(s))` deep-equals `s` for every `s` that follows the document's rules.
 - A lending check is `unknown` exactly when one of its needed facts is unknown, or, for the stress
   test only, when Σ `otherDebt` > 0 and the surplus is ≥ 0. It is never `pass` or `fail` on an unknown
   fact, and the stress test is never `pass` while Σ `otherDebt` > 0.
@@ -648,6 +699,9 @@ property value 750 000, other secured debt 0. Change O = set-borrower `b2` gross
 | E11 | remove-income `inc-001`, add-income `inc-new` gross 50 000, percent card "30" | withholding 15 000, net 35 000 |
 | E12 | add-income with a table card and `withholdingRules` null | error `no-withholding-rules`, `inc-new` |
 | E13 | set-rate `debt-999` | error `unknown-reference`, change 0 |
+| E27 | E11 with percent card "100" | withholding 50 000, net 0; available −13 000; savings 0; all categories 0; shortfall 13 000. With "0": withholding 0, net 50 000 |
+| E28 | E11 with percent card "100.01" | `parseScenario`: one issue at `changes[1].card.percent`. `applyChanges`: `invalid-plan`, path `incomes[0].amount.card.percent`, rule `card-percent-range` |
+| E29 | `suggestBudget`: net −25 000, no costs, savings percent "10", categories as B | available −25 000; savings 0; all categories 0; shortfall 25 000 |
 
 Lending and deduction, with synthetic facts (invented values, not the real rules): `rate_addition`
 "2", `minimum_rate` "8", `max_factor` "4", `max_share` "80", text facts "synthetic", all label `V`;
@@ -670,12 +724,13 @@ rounding, so they hold for every interest rounding mode; loans criterion A14 che
 | E24 | baseline B plus debt `debt-card` (serial, balance 0, rate "0", 100 months, fee 0, credit limit 30 000), no changes | `debt-card` monthly cost 0, stressed cost 500 (300 + 200); surplus 40 000 − 12 000 − 2 300 − 10 000 = 15 700: pass; debt to income `actual` 150 000; budget as E1 |
 | E25 | A with other secured debt 100 000 | loan to value: actual 700 000, limit 600 000: fail. With property value 875 000: limit 700 000: pass; other secured debt 1 øre more: fail. Debt costs, stress test and debt to income as for A |
 | E26 | remove-debt `debt-001`, then add-loan `debt-001` with A's terms | `debt-001` has origin `scenario` and one loan-to-value check (actual 600 000, limit 600 000: pass) |
+| E30 | E18 with `tax.interest_deduction.scope` `?` | deduction `unknown`; sources: the ordinary rate with label `V`, then the scope fact with label `?`. With no data for the income year and the scope fact `V`: `unknown`, labels `?` and `V` |
 
 ## Config options
 
 Planner options reach `evaluateScenario` as `PlannerOptions`. The instance-config schema has the
-`planner` section (T014); the caller maps it. T026 adds no option: credit limits, other debt and other
-secured debt are part of the plan. Owner values live in the private instance
+`planner` section (T014); the caller maps it. T026 and T027 add no option: credit limits, other debt,
+other secured debt and tax cards are part of the plan. Owner values live in the private instance
 config; the values below are synthetic.
 
 | Name | Type | Default | Description | Example |
@@ -701,6 +756,8 @@ config; the values below are synthetic.
 - Fixed-rate periods, and expected income and expenses at their end.
 - Deriving `grossYearlyIncome` from the planned incomes; linking several loans to one home.
 - Withholding beyond a one-month period lookup; tax-card changes and the full yearly tax projection.
+- An upper bound for `tax.withholding_percent` in the instance config, or a range check in `src/tax`:
+  the planner checks its own plan and scenario documents only.
 - Rounding suggestions to whole krone or larger steps.
 - The optimiser (a separate app, ADR 0007).
 - Any AI (ADR 0005). Any write to Actual Budget or real transactions.
@@ -712,9 +769,12 @@ config; the values below are synthetic.
 - Do student loans count as total debt, and how is joint debt split between co-borrowers [?]: the
   regulation does not say; placeholder fact `lending.total_debt.student_loans_and_joint_debt`. This
   SPEC counts everything in full for the household [U]. No check needs the fact, so it does not make
-  any check `unknown`; a verified answer that contradicts this rule means amending the SPEC.
+  any check `unknown`; a verified answer that contradicts this rule means amending the SPEC. Looked up
+  on 2026-12-15: still unknown, because the supervisor's current guidance could not be read
+  (`docs/facts-log.md`).
 - Does debt to income count a credit line at its limit or its balance [?]: the regulation states the
-  limit only for the stress test. This SPEC uses the limit, the stricter reading [U].
+  limit only for the stress test. This SPEC uses the limit, the stricter reading [U]. The same fact
+  covers this question.
 - What counts as normal living costs in the stress test: the regulation names them without an amount
   [V: `lending.stress_test.scope`]. Using past spending is the owner's choice [U]; a lender may use a
   standard budget [L].
