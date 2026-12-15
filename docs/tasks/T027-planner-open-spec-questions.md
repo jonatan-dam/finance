@@ -46,7 +46,7 @@ P11 (a percent savings target is never below 0) is reworded, and examples E27–
 them.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 plan steps finished, without deviations.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** the shared rule `isCardPercent`, used by plan validation (P27) and by the scenario document
   (P28). P29–P33, E27, E29 and E30 needed no code. Commits: "T027: check the card percent range in plan
   validation", "T027: check the card percent range in the scenario document".
