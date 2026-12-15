@@ -14,7 +14,9 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
-3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
+3. T026 (feature, not started): planner scenarios, tests and implementation; its spec gate first checks
+   the SPEC against the verified `lending.*` facts. Planner-web follows; it can use T015's store ports
+   (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
