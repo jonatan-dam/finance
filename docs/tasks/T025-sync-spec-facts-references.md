@@ -56,14 +56,12 @@ one code comment only: no behaviour, interface, test or acceptance-criterion cha
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; ready for the plan gate.
-- **Done:** plan written (`T025: hand-off plan`). Merges of #13, #59 and #60 confirmed in `git log`.
-- **Next step:** after the plan gate, the mechanic follows `docs/tasks/T025-plan.md` from step 1.
-- **Failing checks:** none known; `pnpm check` was not run in the plan phase (documents only).
-- **Files changed:** `docs/tasks/T025-plan.md`, `docs/tasks/T025-sync-spec-facts-references.md`,
-  `docs/STATUS.md`.
-- **Open questions:** none that block the work. The plan's Risks name one possible follow-up: the
-  facts SPEC question on how the entry runs under Node looks settled, but is outside this task.
+- **Phase and state:** implement done; ready for review.
+- **Done:** all plan steps in one commit, `T025: sync SPEC status lines, facts IsoDate and script references, ingest step 2.1`. `pnpm check` passed.
+- **Next step:** review and merge by the owner.
+- **Failing checks:** none.
+- **Files changed:** `src/core/SPEC.md`, `src/ingest/SPEC.md`, `src/facts/SPEC.md`, `src/facts/due.ts` (header comment), `src/adapters/enable-banking/SPEC.md`, `docs/adr/0009-deterministic-dedup-keys.md`, `docs/STATUS.md`.
+- **Open:** none. The facts SPEC open question on running the entry under Node looks settled; follow-up only.
 
 ## Decisions and assumptions (with labels)
 
