@@ -1,0 +1,23 @@
+{
+  "_synthetic": true,
+  "_comment": "Synthetic facts and wage table for the src/planner tests (T026), from src/planner/SPEC.md § Synthetic examples. Every value is invented; these are not the real lending rules. tests/helpers/planner.ts builds full fact records from them.",
+  "facts": [
+    { "id": "lending.regulation.in_force", "unit": "text", "value": "synthetic" },
+    { "id": "lending.stress_test.rate_addition", "unit": "percent", "value": "2" },
+    { "id": "lending.stress_test.minimum_rate", "unit": "percent", "value": "8" },
+    { "id": "lending.stress_test.scope", "unit": "text", "value": "synthetic" },
+    { "id": "lending.debt_to_income.max_factor", "unit": "factor", "value": "4" },
+    { "id": "lending.debt_to_income.debt_scope", "unit": "text", "value": "synthetic" },
+    { "id": "lending.loan_to_value.max_share", "unit": "percent", "value": "80" },
+    { "id": "tax.interest_deduction.scope", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.text_table_format", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.periods", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.table_number_scheme.2030", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.income_bands.2030", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.rounding", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.holiday_pay_month_rule", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.half_tax_month_rule", "unit": "text", "value": "synthetic" },
+    { "id": "tax.withholding.percent_card_month_rules", "unit": "text", "value": "synthetic" }
+  ],
+  "withholding_table_lines": ["900110040000010000", "900110050000013000", "900110060000017000"]
+}
