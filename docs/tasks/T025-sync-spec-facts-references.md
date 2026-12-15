@@ -56,7 +56,14 @@ one code comment only: no behaviour, interface, test or acceptance-criterion cha
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; ready for the plan gate.
+- **Done:** plan written (`T025: hand-off plan`). Merges of #13, #59 and #60 confirmed in `git log`.
+- **Next step:** after the plan gate, the mechanic follows `docs/tasks/T025-plan.md` from step 1.
+- **Failing checks:** none known; `pnpm check` was not run in the plan phase (documents only).
+- **Files changed:** `docs/tasks/T025-plan.md`, `docs/tasks/T025-sync-spec-facts-references.md`,
+  `docs/STATUS.md`.
+- **Open questions:** none that block the work. The plan's Risks name one possible follow-up: the
+  facts SPEC question on how the entry runs under Node looks settled, but is outside this task.
 
 ## Decisions and assumptions (with labels)
 
@@ -69,4 +76,6 @@ Not started.
 - Each amendment passed its spec gate before its tests were written, inferred from the merge [L].
 - PR numbers are from `git log` on 2026-12-15: #13, #59, #60 [V].
 - `module: core` is nominal, as in T022; `paths:` lists every file the mechanic may touch [L].
+- Step 2.1 is in the ingest SPEC under § Pending to booked, not § Dedup; it is the only step 2.1, so
+  the edit goes there [V, `src/ingest/SPEC.md` 2026-12-15].
 - Mentions of the old script in `docs/tasks/T002-plan.md` are history and stay unchanged [L].
