@@ -2,7 +2,7 @@
 
 Status: Dedup and Pending to booked approved (T004 spec gate); T019 amendment (D20–D23, E16–E20,
 marked "T019") approved and implemented in T019 (PR #51). T024 amendment (D24–D28, E21–E23, marked
-"T024"): draft, awaiting spec gate. Schedule is still TBD.
+"T024") approved at the T024 spec gate and merged (PR #60). Schedule is still TBD.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -197,7 +197,8 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
    when ordinals are numbered. A later batch whose window covers that day delivers it in full.
    Pending items are never left out.
 2. **Booked items**, in order of (bookingDate, booked key):
-   1. The booked key is already stored: this is a duplicate, and nothing is inserted. If the fingerprint
+   1. The booked key is already stored, that is, a stored record's `bookedKey` equals it (a record's
+      `id` is not compared): this is a duplicate, and nothing is inserted. If the fingerprint
       differs from the record's `lastSeen`, emit `booked-changed`. The stored amount, dates and text stay
       as they are; only `lastSeen` is updated.
    2. Else, if the item has a stable id and an open record in the account has the same `stableId`:

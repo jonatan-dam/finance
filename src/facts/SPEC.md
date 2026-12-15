@@ -15,10 +15,9 @@ All exports go through `src/facts/index.ts`.
 ### Fact schema
 
 ```ts
-import type { Money, Rate } from "../core/index.js";
+import type { IsoDate, Money, Rate } from "../core/index.js";
 
-/** Calendar date YYYY-MM-DD (a valid date). Replaced by core's date type when that lands. */
-export type IsoDate = string;
+export type { IsoDate } from "../core/index.js";
 
 export type Label = "V" | "L" | "U" | "?";
 export type FactStatus = "current" | "unknown";
@@ -237,14 +236,15 @@ export function runFactsDue(opts: {
 }): 0 | 1 | 2;
 ```
 
-Output stays compatible with the current `scripts/facts-due.mjs`, which the runner and CI parse:
+The output format is fixed, because the runner and CI parse the output of `pnpm facts:due`
+(`src/facts/due-main.ts`):
 `facts:due: none due on <today>` when nothing is due; otherwise `facts due on <today>:` followed by one
 line per item: `- <id> (next_check <date>; <trigger or "no trigger">)` or
 `- data/tax/<year>.json (next_check <date>)`.
 
-A small entry file in `src/facts` calls `runFactsDue` with `data/`, `process.env`, the clock and the
-console, and exits with its code. Pointing `package.json`, `scripts/task.mjs` and CI at it is an owner
-chore after T002 (agents may not edit `scripts/` or `.github/`).
+The entry file is `src/facts/due-main.ts`. It calls `runFactsDue` with `data/`, `process.env`, the
+clock and the console, and exits with its code. `package.json`, the runner and CI have used it since
+PR #13, which removed the old script.
 
 ## Acceptance criteria
 
@@ -350,11 +350,11 @@ facts due on 2030-03-01:
 - Fetching or re-verifying facts from the web (`/reverify-facts`, `pnpm task facts`).
 - Applying `pending_changes` to a tax year, or merging proposal and adopted values.
 - Choosing a tax year by date; callers pass the year.
-- Editing `package.json`, `scripts/` or CI to call the new entry (owner chore).
+- Editing `scripts/` or CI (owner-only); they have called `src/facts/due-main.ts` since PR #13.
 - Schemas for future `data/` files other than `facts.json` and `tax/<year>.json`.
 
 ## Open questions
 
 - How the `facts:due` entry runs under Node without a build step and without a new dependency (imports use `.js` specifiers); to settle in the plan phase [?].
-- Whether "today" for `facts:due` should be the Europe/Oslo date rather than UTC; UTC is kept for compatibility with the current script [L].
+- Whether "today" for `facts:due` should be the Europe/Oslo date rather than UTC; UTC is kept, as in the output the runner and CI already use [L].
 - Whether tax-year files should move to the fact schema (one leaf per fact id) later; kept as typed files for T003 [?].

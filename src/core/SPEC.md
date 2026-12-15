@@ -1,7 +1,7 @@
 # Core: specification
 
 Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers approved at the
-T013 spec gate and merged (PR #37). Adapter output types (T023): draft, awaiting spec gate.
+T013 spec gate and merged (PR #37). Adapter output types approved at the T023 spec gate and merged (PR #59).
 Dates and Result: not yet specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -348,6 +348,7 @@ Rules:
   `src/core/index.ts` as type-only exports. Other modules re-export them; they never redeclare them.
 - **Re-exports** (so existing imports keep working; approved tests import them this way):
   - `src/config/index.ts` re-exports `IsoDate` from core; `src/config` keeps no declaration of its own.
+  - `src/facts/index.ts` re-exports `IsoDate` from core; `src/facts` keeps no declaration of its own.
   - `src/ingest/index.ts` re-exports `FetchedTransaction` and `FetchBatch` from core.
   - `src/adapters/enable-banking/index.ts` re-exports `FetchedTransaction`, `FetchBatch` and
     `AccountBalance` from core.

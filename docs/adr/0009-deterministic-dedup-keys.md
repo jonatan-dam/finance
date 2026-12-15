@@ -1,6 +1,6 @@
 # ADR 0009: Deterministic dedup keys as ingest record ids, pure import plan
 
-- Status: accepted (2026-12-13, owner); T024 amendment below is a draft, awaiting the T024 spec gate
+- Status: accepted (2026-12-13, owner); T024 amendment below approved at the T024 spec gate and merged (PR #60)
 - Date: 2026-12-10
 
 ## Context
