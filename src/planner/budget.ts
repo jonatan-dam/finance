@@ -74,8 +74,9 @@ export function suggestBudget(
     options.savings.kind === "amount"
       ? options.savings.monthly
       : multiply(netIncome, options.savings.percent, "floor");
-  // Unedited savings are cut first when money is short.
-  const savings = edits.savings ?? min(target, max(available, ZERO));
+  // Unedited savings are cut first when money is short. A percent of a negative net income gives a
+  // negative target, so the target is held at 0 as well: no budget line is below 0.
+  const savings = edits.savings ?? min(max(target, ZERO), max(available, ZERO));
 
   const editedAmounts = edits.categories ?? {};
   const lines = categories.map((category) => ({
