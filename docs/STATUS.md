@@ -13,11 +13,9 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 ## Next 3 tasks
 
 1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T024 follow-up: SPEC-QUESTION in ingest step 2.1: does "booked key already stored" cover a
-   record's `id` as well as its `bookedKey`? The code keeps `bookedKey` only [L].
-3. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
-   SPEC's re-export list omits facts) [L].
-4. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
+2. T025 (chore, not started): sync SPEC status lines, facts' `IsoDate`, the removed script's name and
+   the wording of ingest step 2.1 after T023 and T024.
+3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
