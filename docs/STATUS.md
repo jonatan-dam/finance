@@ -14,8 +14,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
-3. T026 follow-ups (`pnpm task new`): SPEC and tests for the open SPEC-QUESTION lines in the task file
-   (card percent range, shortfall invariant wording, issue paths, scenario name rule, deduction scope).
+3. T027 (feature, planner): settle the open T026 SPEC questions (card percent range, shortfall
+   invariant wording, issue paths, scenario name rule, deduction scope).
    Planner-web follows; it can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
@@ -25,7 +25,7 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 
 ## Waiting on the owner
 
-- T026: decide the SPEC-QUESTION lines in the task file; `pnpm task facts lending.total_debt.student_loans_and_joint_debt` [?].
+- T027: before its spec gate, `pnpm task facts lending.total_debt.student_loans_and_joint_debt` [?].
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
