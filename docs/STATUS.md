@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T026 (feature, planner scenarios): **implement phase done, ready for review** (`docs/tasks/T026-plan.md`;
+T026 (feature, planner scenarios): **review round 1 fixed, ready for round 2** (`docs/tasks/T026-plan.md`;
 all 336 planner tests and `pnpm check` pass).
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T025, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
@@ -25,7 +25,7 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 
 ## Waiting on the owner
 
-- T026: SPEC-QUESTION lines in the task file; `pnpm task facts lending.total_debt.student_loans_and_joint_debt` [?].
+- T026: SPEC-QUESTION lines in the task file (new: card percent range); `pnpm task facts lending.total_debt.student_loans_and_joint_debt` [?].
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

@@ -114,18 +114,22 @@ General
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for review.
-- **Done:** all 7 plan steps. The 336 planner tests pass, unchanged, and cover P1–P26, the invariants and
-  E1–E26. Commits: "T026: plan validation and applyChanges", "T026: scenario document", "T026: suggested
-  budget", "T026: evaluateScenario with debts, lending checks and deduction", "T026: hand-off implement".
-- **Next step:** the review and security phases. Afterwards a role that may edit SPECs updates the status
-  lines of `src/planner/SPEC.md` ("draft, awaiting spec gate", "not yet implemented") and
-  `src/planner-web/SPEC.md`, and settles the SPEC-QUESTION lines below.
+- **Phase and state:** implement phase done, review round 1 answered; ready for review round 2.
+- **Done:** the blocking finding in `docs/reviews/T026.md` is fixed: unedited savings are no longer
+  negative when net income is negative and the target is a percent. Commit: "T026: hold unedited savings
+  at zero when net income is negative". All 7 plan steps were done before; approved tests are unchanged.
+  No approved test covers this case; it was checked with a one-off run of `suggestBudget` (net income
+  −25 000, 10 % target: savings 0, shortfall 25 000).
+- **Next step:** review round 2, then the security phase. Not fixed here, because this role may not edit
+  tests or SPECs: the three [should] findings and the [nit]. They need a tests gate (a card percent above
+  100, and `suggestBudget` with a negative net income) and a SPEC change (the card percent range, the
+  shortfall invariant, the status lines of `src/planner/SPEC.md` and `src/planner-web/SPEC.md`, and the
+  SPEC-QUESTION lines below).
 - **Failing checks:** none; `pnpm check` passes (run 2026-12-15, before this hand-off text).
-- **Files changed:** `src/planner/index.ts`, `src/planner/rules.ts`, `src/planner/plan.ts`,
-  `src/planner/changes.ts`, `src/planner/document.ts`, `src/planner/budget.ts`, `src/planner/debts.ts`,
-  `src/planner/lending.ts`, `src/planner/evaluate.ts`, `docs/tasks/T026-planner-scenarios.md`,
-  `docs/STATUS.md`.
+- **Files changed:** `src/planner/budget.ts`, `docs/tasks/T026-planner-scenarios.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: should a card percent outside 0 to 100 be rejected, in the scenario document and in plan
+  validation? The SPEC only requires that `parsePercent` accepts it, and the code follows that. A negative
+  percent gives a net income above gross, which can make a stress test pass.
 - The SPEC-QUESTION lines below do not block the review. The code follows the plan for the paths (D3),
   the name (D7) and the deduction (D11); the SPEC text stays open.
 - SPEC-QUESTION: the invariant "`shortfall > 0` only when … savings are 0 or edited" contradicts budget
@@ -199,3 +203,5 @@ General
     does not order thrown errors].
   - A table card's `table_number` may be any text in a scenario document; a number not in the tables
     gives `withholding` at evaluation [L: the SPEC says only "string"].
+  - Review round 1: a negative percent savings target is held at 0, so budget rule 3 also meets the
+    invariant that every budget line is at least 0 [V: SPEC § Invariants, P11].
