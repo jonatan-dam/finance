@@ -611,21 +611,21 @@
     },
     {
       "id": "tax.card.2027.delivery",
-      "value": "Expected mid-December 2026",
+      "value": "Available from 2026-12-15",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
       "status": "current",
-      "label": "L",
+      "label": "V",
       "source": {
-        "title": "Skatteetaten: satser",
-        "url": "https://www.skatteetaten.no/satser/",
+        "title": "Skatteetaten: Nå kommer skattekortet for 2027: Dette bestemmer hvor mye skatt du trekkes neste år",
+        "url": "https://www.skatteetaten.no/press/nyhetsrommet/na-kommer-skattekortet-for-2027-dette-bestemmer-hvor-mye-skatt-du-trekkes-neste-ar/",
         "publisher": "Skatteetaten",
-        "published": null
+        "published": "2026-12-15"
       },
-      "checked_on": "2026-12-05",
-      "next_check": "2026-12-15",
-      "trigger": "Skatteetaten press release",
+      "checked_on": "2026-12-15",
+      "next_check": null,
+      "trigger": null,
       "notes": "The 2025 card came on 2024-12-16."
     },
     {
@@ -719,9 +719,9 @@
         "published": null
       },
       "checked_on": "2026-12-05",
-      "next_check": "2026-12-15",
+      "next_check": "2026-12-17",
       "trigger": "After the vote: read Stortingets skattevedtak 2027 on Lovdata",
-      "notes": "Reported date of the vote."
+      "notes": "Reported date of the vote. Not confirmed on 2026-12-15: stortinget.no could not be fetched, and Lovdata's register of Storting decisions listed none for 2026 yet. checked_on is therefore unchanged."
     },
     {
       "id": "tax.text_tables.2026.url",

@@ -1,10 +1,10 @@
 {
-  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not yet voted. 'unknown' means the research did not record the value. Not financial advice.",
+  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not confirmed as adopted on 2026-12-15 (Stortingets skattevedtak 2027 not found on Lovdata). Leaves labelled L come from Skatteetaten's 2027 withholding code of 2026-11-10, before the budget agreement. checked_on stays 2026-12-05 because commuting, ips_max and union_fees_max were not re-checked. 'unknown' means no value was found. Not financial advice.",
   "year": 2027,
   "status": "proposal",
   "label": "V",
   "checked_on": "2026-12-05",
-  "next_check": "2026-12-15",
+  "next_check": "2026-12-17",
   "trigger": "After the Storting vote (reported for 2026-12-14 [U]): replace with Stortingets skattevedtak 2027 from Lovdata",
   "sources": [
     {
@@ -18,6 +18,12 @@
       "url": "https://www.stortinget.no/",
       "publisher": "Stortinget",
       "published": "2026-11-25"
+    },
+    {
+      "title": "Skatteetaten/trekktabell (GitHub): Konstanter.java for 2027, commit 42814eb (before the budget agreement)",
+      "url": "https://github.com/Skatteetaten/trekktabell/blob/42814eb/src/main/java/no/skatteetaten/fastsetting/formueinntekt/forskudd/trekkrutine2027/Konstanter.java",
+      "publisher": "Skatteetaten",
+      "published": "2026-11-10"
     }
   ],
   "ordinary_income": {
@@ -39,10 +45,9 @@
   },
   "standard_deduction_wages": {
     "rate": {
-      "value": "unknown",
+      "value": "46",
       "unit": "percent",
-      "label": "?",
-      "note": "Not recorded in the research"
+      "label": "L"
     },
     "max": {
       "value": 99550,
@@ -57,14 +62,14 @@
       "label": "V"
     },
     "floor": {
-      "value": "unknown",
+      "value": 99650,
       "unit": "NOK",
-      "label": "?"
+      "label": "L"
     },
     "cap_share_above_floor": {
-      "value": "unknown",
+      "value": "25",
       "unit": "percent",
-      "label": "?"
+      "label": "L"
     }
   },
   "bracket_tax": [
@@ -75,9 +80,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "unknown",
+        "value": "1.7",
         "unit": "percent",
-        "label": "?"
+        "label": "L"
       }
     },
     {
@@ -87,9 +92,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "unknown",
+        "value": "4.0",
         "unit": "percent",
-        "label": "?"
+        "label": "L"
       }
     },
     {
@@ -99,9 +104,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "unknown",
+        "value": "13.7",
         "unit": "percent",
-        "label": "?"
+        "label": "L"
       }
     },
     {
@@ -111,9 +116,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "unknown",
+        "value": "16.8",
         "unit": "percent",
-        "label": "?"
+        "label": "L"
       }
     },
     {
@@ -123,9 +128,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "unknown",
+        "value": "17.8",
         "unit": "percent",
-        "label": "?"
+        "label": "L"
       }
     }
   ],

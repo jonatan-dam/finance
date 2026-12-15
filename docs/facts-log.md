@@ -598,3 +598,46 @@ only, so longer sentences appear as quoted fragments.
   was not re-read in this pass (it lies beyond the part fetched). Skattebetalingshåndboken
   (https://oppslag.rettskilder.skatteetaten.no/..., Skatteetaten) could not be fetched (the tool was
   not permitted for that host); read it in a later session for a stated rule that could allow V.
+
+## 2026-12-15 — reverify due
+Checked 2026-12-15 by a reverify-facts session with web access. stortinget.no and regjeringen.no
+could not be fetched (permission not granted); search summaries of their pages were not used for any
+value or label.
+- tax.card.2027.delivery: "Expected mid-December 2026"/L -> "Available from 2026-12-15"/V, status
+  current. next_check null (the event has happened).
+  Source: https://www.skatteetaten.no/press/nyhetsrommet/na-kommer-skattekortet-for-2027-dette-bestemmer-hvor-mye-skatt-du-trekkes-neste-ar/
+  (Skatteetaten, "Publisert: 15.12.2026"). Quote: "I dag får 4,4 millioner nordmenn beskjed om at
+  skattekortet for 2027 er tilgjengelig."
+- tax.2027.vote_date: "2026-12-14"/U -> unchanged/U, status current; not confirmed, so checked_on
+  stays 2026-12-05. next_check 2026-12-17. The Storting's own pages were unreachable (see above).
+  https://lovdata.no/register/stortingsvedtak?year=2026 (Lovdata, undated) was read. Quote: "0 treff",
+  "Ingen dokumenter å vise". The first two pages of https://lovdata.no/register/lovtidend (newest
+  entry 15.12.2026 kl. 16.10) showed no skattevedtak either. This does not show that the vote did
+  not take place, only that the decision was not found there.
+- data/tax/2027.json: status proposal -> proposal (adoption not confirmed). next_check 2026-12-17.
+  checked_on stays 2026-12-05 because not every value was re-checked. pending_changes not applied.
+  Skatteetaten's rate pages for trinnskatt, trygdeavgift and personfradrag (skatteetaten.no/satser/,
+  undated) offer years up to 2026 only, and "Forskuddsutskrivingen 2027" at the URL pattern of the
+  2026 edition returned HTTP 404.
+  Source for the lines below: Konstanter.java for 2027 in https://github.com/Skatteetaten/trekktabell
+  (Skatteetaten), commit 42814eb, 2026-11-10 per the commit history:
+  https://github.com/Skatteetaten/trekktabell/blob/42814eb/src/main/java/no/skatteetaten/fastsetting/formueinntekt/forskudd/trekkrutine2027/Konstanter.java
+  - standard_deduction_wages.rate: unknown/? -> "46"/L. Quote: "MINSTE_FRAD_PROSENT = prosent(46.0)".
+  - national_insurance_wages.floor: unknown/? -> 99650/L. Quote: "AVG_FRI_TRYGDEAVGIFT = 99_650L".
+  - national_insurance_wages.cap_share_above_floor: unknown/? -> "25"/L. Quote:
+    "TRYGDE_PROSENT = prosent(25.0)".
+  - bracket_tax[0..4].rate: unknown/? -> "1.7", "4.0", "13.7", "16.8", "17.8"/L. Quotes:
+    "PROSENT_TRINN1 = prosent(1.7)", "PROSENT_TRINN2 = prosent(4.0)", "PROSENT_TRINN3 =
+    prosent(13.7)", "PROSENT_TRINN4 = prosent(16.8)", "PROSENT_TRINN5 = prosent(17.8)".
+  - Label L, not V: the code does not say that it holds the government proposal. That is inferred
+    from the date and from its match with the proposal values already in the file.
+  - Same values in that commit, labels unchanged: personal_allowance ("PERSONFRADRAG = 120_180L"),
+    standard_deduction_wages.max ("MAX_MINSTE_FRADRAG = 99_550L"), national_insurance_wages.rate
+    ("HOY_TRYGDEAVG_PROSENT = prosent(7.4)"), the five bracket thresholds (235_150, 331_050, 754_050,
+    1_019_300, 1_525_900), ordinary_income rates (22.0 and 18.5) and finnmark_deduction (45 000,
+    derived: "PERSONFRADRAG_FINNMARK = 165_180" minus 120_180).
+  - pending_changes: unchanged/L. Commit b704613 ("SPAP-55902 oppdatere satser etter budsjettavtale",
+    2026-12-02) makes the same four changes: personfradrag 121_155, trygdeavgift 7.5, bracket 4 16.9,
+    bracket 5 17.9. Master (f61c496, 2026-12-07) holds the same values. They predate the vote, so
+    they do not show adoption.
+  - Not re-checked: commuting (three values), ips_max, union_fees_max (still unknown/?).
