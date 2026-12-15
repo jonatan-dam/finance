@@ -56,7 +56,7 @@ one code comment only: no behaviour, interface, test or acceptance-criterion cha
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; ready for review.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** all plan steps in one commit, `T025: sync SPEC status lines, facts IsoDate and script references, ingest step 2.1`. `pnpm check` passed.
 - **Next step:** review and merge by the owner.
 - **Failing checks:** none.
