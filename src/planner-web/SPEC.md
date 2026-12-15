@@ -1,6 +1,8 @@
 # Planner web: specification
 
-Status: Local server approved at the T007 spec gate (PR #31); not yet implemented.
+Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
+secured debt, check reason, to match `src/planner/SPEC.md`): draft, awaiting spec gate. Not yet
+implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -295,7 +297,8 @@ Handler rules:
   gives **422**. An unknown `kind` gives **404** on the form and **422** on the post.
 - **Change fields**: money in kroner (`parseMoneyInput`), rates in percent (`parsePercentInput`),
   `term_months` a decimal integer, `amortisation` `annuity` or `serial`, `card_method` `table` or
-  `percent`. `property_value` may be empty, which means null. `set-borrower` takes an existing
+  `percent`. `property_value` may be empty, which means null. `other_secured_debt` may be empty, which
+  means 0. `set-borrower` takes an existing
   borrower id or `new`.
 - **Ids for added items** are `new-loan-<k>`, `new-income-<k>`, `new-cost-<k>` and `new-borrower-<k>`.
   `k` is the smallest integer ≥ 1 for which the id is used neither in that collection of the baseline
@@ -334,8 +337,8 @@ Handler rules:
     `formatMoney(value)`, or `-` for a null value.
   - Marks an edited budget line with the text "edited" (`data-edited="true"`).
   - Shows each lending check with its rule, subject, status (`pass`, `fail`, `unknown`,
-    `not-applicable`), `limit` and `actual` (as `formatMoney`, or `-` when null), and its sources as
-    `<ref> [<label>]`.
+    `not-applicable`), `reason` when it is not null (`unknown-fact` or `other-debt`), `limit` and
+    `actual` (as `formatMoney`, or `-` when null), and its sources as `<ref> [<label>]`.
   - Shows the interest deduction as `data-value="interestDeduction.yearly"`, or the text "unknown",
     with its sources.
   - Lists the changes in order with a short description, using `formatMoney` and `formatPercent` and
@@ -380,7 +383,9 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
     { "id": "debt-001", "label": "loan", "balance_ore": 12000000, "rate": "0", "amortisation": "serial",
       "term": { "kind": "months", "months": 120 }, "fee_per_payment_ore": 0 },
     { "id": "debt-002", "label": "other loan", "balance_ore": 3000000, "rate": "0", "amortisation": "annuity",
-      "term": { "kind": "payment", "payment_ore": 100000 }, "fee_per_payment_ore": 0 }
+      "term": { "kind": "payment", "payment_ore": 100000 }, "fee_per_payment_ore": 0 },
+    { "id": "debt-003", "label": "credit line", "balance_ore": 0, "rate": "0", "amortisation": "serial",
+      "term": { "kind": "months", "months": 100 }, "fee_per_payment_ore": 0, "credit_limit_ore": 3000000 }
   ],
   "fixed_costs": [
     { "id": "fc-housing", "label": "housing", "monthly_ore": 1000000 },
@@ -399,9 +404,13 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
   `incomes[i]`, rule `net-or-gross`). `card` has the planner scenario document's shape.
 - `term` is `{ "kind": "months", "months": <int ≥ 1> }` or
   `{ "kind": "payment", "payment_ore": <øre> }`. `amortisation` is `annuity` or `serial`.
-- All five lists are required and may be empty. Every baseline debt has `propertyValue` null.
-- Ids, labels and amounts follow the planner's plan rules. The rules that need the whole plan
-  (duplicate ids, same history length, a payment term only for annuity) are left to the planner,
+- `credit_limit_ore` is optional on a debt, and only for credit lines; absent means `creditLimit` null.
+  A null value is rejected.
+- All five lists are required and may be empty. Every baseline debt has `propertyValue` null and
+  `otherSecuredDebt` 0; the document has no key for either.
+- Ids, labels and amounts follow the planner's plan rules. The rules that need more than one field
+  (duplicate ids, same history length, a payment term only for annuity, a credit limit only with a
+  months term) are left to the planner,
   which reports them as `invalid-plan` or `duplicate-id` on the show page.
 - `parseBaseline` reports every issue, each with a path (e.g. `debts[1].term.months`) and a message
   that names the rule and never contains a value from the input.
@@ -482,8 +491,8 @@ Pages
       entities.
 - [ ] W18 The compare page shows every money value of `ScenarioEvaluation` in its `data-value`
       element with the text `formatMoney(value)` (or `-` for null). It marks edited lines, shows every
-      lending check's status, limit, actual and sources with labels, shows the deduction or "unknown"
-      with sources, and shows the disclaimer.
+      lending check's status, reason when not null, limit, actual and sources with labels, shows the
+      deduction or "unknown" with sources, and shows the disclaimer.
 - [ ] W19 With the baseline `missing`, `unreadable`, `invalid-json`, or failing `parseBaseline`, the
       list page answers 200 with the stated message. The show page answers 200 with the message and
       no `data-value` element, and logs `baseline-error`. A planner error is shown with its kind.
@@ -565,7 +574,7 @@ Requests:
 | X5 | POST `/scenarios` with `name=Example` and no `csrf` | 403, event `csrf-refused`, no write |
 | X6 | X5 with the session's `csrf` | 303 `/scenarios/scn-<16 hex>`; stored revision 1, no changes, empty edits |
 | X7 | GET `/` at 30 min after the last request, then a second GET 30 min + 1 ms after that one | 200, then 401 with event `session-expired` |
-| X8 | POST change-add `kind=add-loan`, `label=home`, `principal=600 000`, `rate=0`, `amortisation=serial`, `term_months=300`, `fee=0`, `property_value=750 000` | stored change equals the planner's change A with id `new-loan-1` |
+| X8 | POST change-add `kind=add-loan`, `label=home`, `principal=600 000`, `rate=0`, `amortisation=serial`, `term_months=300`, `fee=0`, `property_value=750 000`, `other_secured_debt` empty | stored change equals the planner's change A with id `new-loan-1` |
 | X9 | GET show after X8 | `scenario.budget.categories.cat-food.amount` is `12 600,00 kr`; `difference.debtCostsTotal` is `2 000,00 kr`; disclaimer present (planner E2) |
 | X10 | POST edits `category.cat-food=10000`, others empty | food `10 000,00 kr` with `data-edited="true"`, transport `5 500,00 kr` (planner E3) |
 | X11 | Two POST rename with `revision=2` | first 303, second 409; the name is from the first |

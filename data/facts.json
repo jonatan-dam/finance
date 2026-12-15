@@ -1431,6 +1431,20 @@
       "notes": "Largest residential mortgage as a share of the property's value for a primary home, and whether other debt secured on the property counts (T006 planner). Read 2026-12-12 [V]: 90 % applies to instalment loans secured on a home, of a prudent value no higher than a cautious market value; credit lines without instalments are capped at 60 %; all loans secured on the home count, including fellesgjeld in borettslag and boligsameier. § 7 makes no distinction for a primary home; other sections (e.g. the flexibility quota) were not read for this."
     },
     {
+      "id": "lending.total_debt.student_loans_and_joint_debt",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-15",
+      "trigger": null,
+      "notes": "Whether student loans count in the customer's total debt (samlede gjeld) for the stress test and the debt-to-income cap, whether a credit line counts at its limit in the debt-to-income cap, and how joint debt is counted between co-borrowers. The regulation text does not say; Finanstilsynet's guidance on consumer lending practice may (T026 planner)."
+    },
+    {
       "id": "node.sqlite.stability",
       "value": "1.2 - Release candidate",
       "unit": "text",

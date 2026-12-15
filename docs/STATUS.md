@@ -6,17 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T025 (chore, sync SPEC status lines and facts references): **merged**.
+T026 (feature, planner scenarios): **spec phase done, at the spec gate**. Planner and planner-web SPECs
+amended to match the verified `lending.*` facts.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T025, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
-3. T026 (feature, not started): planner scenarios, tests and implementation; its spec gate first checks
-   the SPEC against the verified `lending.*` facts. Planner-web follows; it can use T015's store ports
-   (in-memory fakes first).
+1. T026 after the spec gate: plan, tests, implementation. Planner-web follows; it can use T015's store
+   ports (in-memory fakes first).
+2. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
+3. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
@@ -25,6 +25,7 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 
 ## Waiting on the owner
 
+- T026: approve or reject the spec; `pnpm task facts lending.total_debt.student_loans_and_joint_debt` [?].
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

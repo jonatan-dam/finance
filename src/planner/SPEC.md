@@ -1,6 +1,8 @@
 # Planner: specification
 
-Status: Scenarios approved at the T006 spec gate (PR #30); not yet implemented.
+Status: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lending checks matched to
+the verified facts: other debt, credit limits, other secured debt): draft, awaiting spec gate. Not yet
+implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -57,8 +59,12 @@ export type Debt = {
   readonly amortisation: Amortisation;
   readonly term: DebtTerm;
   readonly feePerPayment: Money;
+  /** The total limit of a credit line; null for any other debt. Used only by the lending checks. */
+  readonly creditLimit: Money | null;
   /** Only for a loan added by a scenario; null otherwise. Used by the loan-to-value check. */
   readonly propertyValue: Money | null;
+  /** Other debt secured on the same home as an added loan, shared housing debt included; 0 otherwise. */
+  readonly otherSecuredDebt: Money;
 };
 
 /** A fixed monthly cost (housing, insurance, subscriptions); never suggested, never edited. */
@@ -67,7 +73,11 @@ export type FixedCost = { readonly id: string; readonly label: string; readonly 
 /** A flexible spending category with past monthly totals, oldest first (amounts ≥ 0, money spent). */
 export type Category = { readonly id: string; readonly label: string; readonly pastMonthly: readonly Money[] };
 
-/** One borrower in the household, for the lending checks. `otherDebt` is debt not listed in `debts`. */
+/**
+ * One borrower in the household, for the lending checks. `grossYearlyIncome` is the yearly income that
+ * counts under fact `lending.debt_to_income.debt_scope`. `otherDebt` is debt not listed in `debts`
+ * (credit lines at their full limit); the stress test cannot pass while any is above 0.
+ */
 export type Borrower = { readonly id: string; readonly grossYearlyIncome: Money; readonly otherDebt: Money };
 
 /** The baseline, or the state after a scenario's changes. Built by the caller; read-only. */
@@ -83,7 +93,7 @@ export type Plan = {
 export type Change =
   | { readonly kind: "add-loan"; readonly id: string; readonly label: string; readonly principal: Money;
       readonly annualRate: Rate; readonly amortisation: Amortisation; readonly termMonths: number;
-      readonly feePerPayment: Money; readonly propertyValue: Money | null }
+      readonly feePerPayment: Money; readonly propertyValue: Money | null; readonly otherSecuredDebt: Money }
   | { readonly kind: "set-rate"; readonly debtId: string; readonly annualRate: Rate }
   | { readonly kind: "remove-debt"; readonly debtId: string }
   | { readonly kind: "add-income"; readonly id: string; readonly label: string; readonly grossMonthly: Money; readonly card: IncomeCard }
@@ -108,7 +118,7 @@ export type Scenario = {
   readonly edits: BudgetEdits;
 };
 
-/** Planner settings; the caller maps them from the instance config (follow-up task T014). */
+/** Planner settings; the caller maps them from the instance config (`planner` section, T014). */
 export type PlannerOptions = {
   /** Income year whose ordinary-income rate is used for the interest-deduction estimate. */
   readonly incomeYear: number;
@@ -151,7 +161,7 @@ export type DebtCost = {
   readonly firstYearInterest: Money;
   readonly firstYearPrincipal: Money;
   readonly firstYearFees: Money;
-  /** Next payment's cost at the stressed rate; null when the stress test is `unknown`. */
+  /** Next payment's cost at the stressed rate on the lending amount; null when a stress-test fact is unknown. */
   readonly stressedMonthlyCost: Money | null;
 };
 
@@ -185,6 +195,8 @@ export type LendingCheck = {
   /** The added loan's id for `loan-to-value`; null otherwise. */
   readonly subject: string | null;
   readonly status: CheckStatus;
+  /** Why the status is `unknown`; null for every other status. `other-debt` only for the stress test. */
+  readonly reason: "unknown-fact" | "other-debt" | null;
   /** The largest allowed value (stress test: 0, the lowest allowed surplus); null when unknown or not applicable. */
   readonly limit: Money | null;
   /** The value checked against `limit`; null when unknown or not applicable. */
@@ -277,9 +289,9 @@ export function evaluateScenario(
 
 #### Needed from other modules
 
-- **`src/loans`** (amortisation; specified in `src/loans/SPEC.md` § Amortisation by T012, which keeps
-  these names and meanings and adds an optional last `conventions` argument to both functions; the
-  planner omits it, so `DEFAULT_LOAN_CONVENTIONS` apply):
+- **`src/loans`** (amortisation; exists, T017; specified in `src/loans/SPEC.md` § Amortisation, which
+  keeps these names and meanings and adds an optional last `conventions` argument to both functions;
+  the planner omits it, so `DEFAULT_LOAN_CONVENTIONS` apply):
 
   ```ts
   export type Amortisation = "annuity" | "serial";
@@ -299,8 +311,8 @@ export function evaluateScenario(
   (default half-away-from-zero); the annuity payment is the smallest whole-øre payment that clears the
   balance within the term; a schedule longer than 1 200 rows gives `payment-too-low`. The planner does
   no amortisation arithmetic of its own (ADR 0007: no copies).
-- **`src/core`**: adding two `Rate`s and taking the larger of two `Rate`s, for the stressed rate.
-  Core has neither today [V: `src/core/SPEC.md`]; follow-up task T013 adds them.
+- **`src/core`**: `addRates` and `maxRate` for the stressed rate, and `rateToPercentString` for
+  `serialiseScenario` (exist, T013) [V: `src/core/index.ts`].
 - **`src/tax`**: `periodWithholding` (exists, T003).
 - **`src/facts`**: `getFact`, `asRate`, `asDecimal`, `taxYear`, `known` (exist, T002).
 
@@ -308,22 +320,28 @@ export function evaluateScenario(
 
 Amounts are øre. "Rounded up" or "down" means to whole øre unless whole krone is stated.
 
-**Plan validation** (both the baseline and the result of `applyChanges`), first problem returned, in
-this order:
+**Plan validation**, first problem returned, in this order. Rules 1–6 apply to the baseline and to the
+result of `applyChanges`; rule 7 applies only to the baseline passed to `evaluateScenario`:
 1. Ids are non-empty and match `^[a-z0-9][a-z0-9-]*$` (at most 64 characters); labels are non-empty,
    at most 100 characters: `invalid-plan` with the path (e.g. `debts[1].id`) and rule `id` or `label`.
 2. Within each collection ids are unique: `duplicate-id` with the collection and id.
 3. Every Money field is ≥ 0: `invalid-plan`, rule `non-negative`.
 4. `term.months` is an integer ≥ 1 (rule `term-months`); `term.kind: "payment"` requires
    `amortisation: "annuity"` (rule `payment-term-annuity`) and `payment` > 0 (rule `positive-payment`).
-5. All categories have the same number of past months (rule `same-history-length`).
-6. `propertyValue` is null for every baseline debt (rule `baseline-property-value`).
+5. A debt with a `creditLimit` has a months term (rule `credit-limit-months-term`): a fixed payment
+   chosen for today's balance says nothing about repaying the full limit [U: decision].
+6. All categories have the same number of past months (rule `same-history-length`).
+7. For every baseline debt `propertyValue` is null (rule `baseline-property-value`) and
+   `otherSecuredDebt` is 0 (rule `baseline-other-secured-debt`).
 
 **Options validation**: `pastMonths` not an integer ≥ 1 gives `invalid-options` field `pastMonths`; a
 negative `savings.monthly`, or a percent that makes the target negative, gives field `savings`.
 
 **Changes** (`applyChanges`), in list order; `change` in errors is the 0-based index:
-- `add-loan` appends a debt with `balance = principal`, `term = { kind: "months", months: termMonths }`.
+- `add-loan` appends a debt with `balance = principal`, `term = { kind: "months", months: termMonths }`,
+  `creditLimit` null, and `propertyValue` and `otherSecuredDebt` from the change. It is always an
+  instalment loan. `otherSecuredDebt` is used only by the loan-to-value check: it adds no debt cost
+  and no debt to the other checks, because that debt may already be listed elsewhere in the plan.
   `add-income` appends a gross income. `add-fixed-cost` appends a fixed cost. An id already used in
   that collection gives `duplicate-id`.
 - `set-rate` replaces the debt's `annualRate`; the term is kept (a months term: same remaining months,
@@ -348,7 +366,10 @@ months, amortisation, feePerPayment })` for a months term, or `scheduleFromPayme
 annualRate, payment, feePerPayment)` for a payment term. A loans error gives `loan` with the debt id.
 The monthly fields come from row 1 (the next payment); `monthlyCost = payment + fee` of row 1. The
 first-year fields are sums over the first `min(12, rows)` rows. A zero balance gives no rows and every
-field 0. `debtCostsTotal` and `firstYearInterestTotal` are sums over all debts.
+field except `stressedMonthlyCost` 0 (a credit line with a zero balance still has a stressed cost).
+`creditLimit` never changes a cost or the budget. `debtCostsTotal` and `firstYearInterestTotal` are
+sums over all debts. `origin` is `scenario` exactly when an `add-loan` change of the scenario has the
+debt's id, also when that id was first freed by `remove-debt`.
 
 **Budget** (`suggestBudget`; `evaluateScenario` uses no edits for the baseline):
 1. `available = netIncome − fixedCostsTotal − debtCostsTotal`.
@@ -367,9 +388,11 @@ field 0. `debtCostsTotal` and `firstYearInterestTotal` are sums over all debts.
    id (`"savings"` for savings).
 
 **Lending checks** (one list per evaluation: `stress-test`, then `debt-to-income`, then one
-`loan-to-value` per debt added by the scenario, in plan order). Each rule needs the facts below. If
-any of them is unknown (label `?`), the check's status is `unknown`, `limit` and `actual` are null,
-and the other checks still run. `sources` lists every needed fact with its stored label, sorted.
+`loan-to-value` per debt with origin `scenario`, in plan order). Each rule needs the facts below. If
+any of them is unknown (label `?` or value "unknown"), the check's status is `unknown` with reason
+`unknown-fact`, `limit` and `actual` are null, and the other checks still run. This comes before every
+other outcome, `not-applicable` included. `sources` lists every needed fact with its stored label,
+sorted.
 
 | Rule | Facts needed |
 |---|---|
@@ -383,20 +406,42 @@ text.
 
 The text facts (`in_force`, `scope`, `debt_scope`) are not parsed; the code applies the rules below
 and relies on those facts to confirm them. If a verified fact contradicts a rule here, this SPEC is
-amended before the code changes.
+amended before the code changes. T026 checked the rules against the facts read on 2026-12-12.
 
+- **Lending amount** of a debt: its `balance`, or the larger of `balance` and `creditLimit` for a
+  credit line. The stress test counts credit lines at full use of their limits [V: fact
+  `lending.stress_test.scope`]. Debt to income does the same; the regulation does not say [U: the
+  stricter reading].
+- **Household**: all borrowers are checked together, with every listed debt counted in full, student
+  loans and joint debt included. "Total debt" is the regulation's wording [V:
+  `lending.stress_test.scope`, `lending.debt_to_income.debt_scope`]; counting student loans and not
+  splitting joint debt is an assumption [U], see Open questions.
 - **Stress test** [U: interpretation]: for every debt, stressed rate = the larger of (rate +
   `rate_addition`) and `minimum_rate`. Stressed cost = row 1 payment + fee of
-  `amortisationSchedule` with the stressed rate over the remaining months (for a payment term: the
-  number of rows of its schedule at the current rate). `actual` = surplus = `netIncome −
-  fixedCostsTotal − Σ stressedMonthlyCost − Σ pastAverage` over all categories; `limit = 0`;
-  `pass` iff surplus ≥ 0.
-- **Debt to income**: `actual` = Σ debt balances + Σ `borrowers.otherDebt`; `limit =
+  `amortisationSchedule` with the lending amount as principal and the stressed rate over the remaining
+  months (for a payment term: the number of rows of its schedule at the current rate); 0 when the
+  lending amount is 0. Surplus = `netIncome − fixedCostsTotal − Σ stressedMonthlyCost − Σ pastAverage`
+  over all categories. With `otherDebt` = Σ `borrowers.otherDebt`:
+  - surplus < 0: `fail` (other debt could only lower the surplus), `limit = 0`, `actual` = surplus;
+  - surplus ≥ 0 and `otherDebt` = 0: `pass`, `limit = 0`, `actual` = surplus;
+  - surplus ≥ 0 and `otherDebt` > 0: `unknown` with reason `other-debt`, `limit` and `actual` null. The
+    regulation stresses total debt [V], but an amount without a rate and a term has no stressed cost.
+    `stressedMonthlyCost` is still given per listed debt. Listing the debt in `debts` gives an answer.
+
+  **Fixed-rate loans** are stressed like any other, on today's balance. The regulation uses the balance
+  at the end of the fixed period [V: `lending.stress_test.scope`]. With the same income and expenses
+  this SPEC's rule is the stricter one, so it can fail a loan that a lender would accept [U: own
+  reasoning].
+- **Debt to income**: `actual` = Σ lending amounts + Σ `borrowers.otherDebt`; `limit =
   multiply(Σ grossYearlyIncome, max_factor, "floor")`; `pass` iff actual ≤ limit. No borrowers gives
-  `not-applicable`.
-- **Loan to value**, per added loan: `actual = principal`; `limit = multiply(propertyValue,
-  max_share, "floor")`; `pass` iff actual ≤ limit. `propertyValue` null gives `not-applicable`. Only
-  the added loan counts, not other debt secured on the same property [U].
+  `not-applicable`. The planner does not derive or check `grossYearlyIncome`: the user of the app enters
+  the income that counts under `lending.debt_to_income.debt_scope`.
+- **Loan to value**, per added loan: `actual = principal + otherSecuredDebt`; `limit =
+  multiply(propertyValue, max_share, "floor")`; `pass` iff actual ≤ limit. `propertyValue` null gives
+  `not-applicable`, whatever `otherSecuredDebt` is. All loans secured on the home count, shared
+  housing debt included [V: notes of `lending.loan_to_value.max_share`]. When a scenario adds two loans
+  on the same home, each one's `otherSecuredDebt` includes the other loan; the planner does not link
+  them. `propertyValue` is the cautious market value the user of the app enters.
 
 **Interest deduction**: with `Y = options.incomeYear`, the rate is `ordinary_income.rate` (or
 `ordinary_income.rate_finnmark_nord_troms` when `finnmarkZone`) of `data/tax/Y.json`. `yearly` =
@@ -408,6 +453,11 @@ an unknown value gives `unknown`. `sources`: `data/tax/Y.json#<path>` with the v
 **Evaluation order** (`evaluateScenario`), first error returned: options; baseline plan; changes;
 baseline evaluation (incomes, debts, budget, lending); scenario evaluation (edits applied); then the
 difference and the deduction. `Difference.categories` follows `Plan.categories` order.
+
+**Thrown errors**: as in core and loans, data-dependent failures are results, while programmer errors
+and out-of-range amounts throw and are not caught: `UnknownFactError` for a needed fact id that is
+missing from the data, `TypeError` for a `Rate` not built by core, `RangeError` for an amount outside
+the safe-integer range [U: decision].
 
 #### Scenario document (JSON, version 1)
 
@@ -423,7 +473,8 @@ every level. An optional top-level `"_synthetic": true` is allowed for fixtures 
   "name": "Example scenario",
   "changes": [
     { "kind": "add-loan", "id": "loan-new", "label": "home", "principal_ore": 60000000, "rate": "0",
-      "amortisation": "serial", "term_months": 300, "fee_per_payment_ore": 0, "property_value_ore": 75000000 },
+      "amortisation": "serial", "term_months": 300, "fee_per_payment_ore": 0, "property_value_ore": 75000000,
+      "other_secured_debt_ore": 0 },
     { "kind": "set-rate", "debt_id": "debt-001", "rate": "6" },
     { "kind": "remove-debt", "debt_id": "debt-002" },
     { "kind": "add-income", "id": "inc-new", "label": "new job", "gross_monthly_ore": 5000000,
@@ -440,14 +491,17 @@ every level. An optional top-level `"_synthetic": true` is allowed for fixtures 
 ```
 
 - `card` is `{ "method": "table", "table_number": "<string>" }` or `{ "method": "percent", "percent":
-  "<rate>" }`. `property_value_ore` may be null. `edits` is required; both its keys are optional.
+  "<rate>" }`. `property_value_ore` is required and may be null; `other_secured_debt_ore` is required
+  (0 when there is none). `edits` is required; both its keys are optional.
+- The version stays 1 although T026 adds `other_secured_debt_ore`: no code has written a scenario
+  document yet.
 - Ids and labels follow the plan rules. Amounts are safe integers ≥ 0; `term_months` an integer ≥ 1.
 - `serialiseScenario` writes the same shape without `_synthetic`, with rates as the shortest decimal
-  string that parses back to the same `Rate` [U: needs a core Rate-to-string; part of T013].
+  string that parses back to the same `Rate` (core `rateToPercentString`, T013).
 
 ## Acceptance criteria
 
-### Scenarios (T006)
+### Scenarios (T006, amended in T026)
 
 Exports and boundaries
 - [ ] P1 `src/planner/index.ts` exports exactly the names in § Scenarios. The boundary test sees
@@ -461,13 +515,17 @@ Scenario document
 - [ ] P3 Each of these gives an issue at its path: missing required key, unknown key (top level, in a
       change, in `card`, in `edits`), `version` other than 1, unknown `kind`, a negative, fractional or
       unsafe `_ore` value, `term_months` 0, a bad id, an empty or too-long label, a rate string
-      `parsePercent` rejects, `_synthetic: false`. A document with three problems returns three issues.
+      `parsePercent` rejects, `_synthetic: false`. A missing or null `other_secured_debt_ore` in
+      `add-loan` gives an issue; a null `property_value_ore` is accepted. A document with three
+      problems returns three issues.
 - [ ] P4 No issue message contains any string or number from the input (checked by injecting a
       distinctive value into every field).
 
 Plan and changes
 - [ ] P5 Each plan-validation rule, broken in a synthetic baseline, gives its error with the stated
-      path and rule; a duplicate id gives `duplicate-id` with the collection.
+      path and rule, `credit-limit-months-term` and `baseline-other-secured-debt` included; a duplicate
+      id gives `duplicate-id` with the collection. The result of `applyChanges` may hold an added loan
+      with a `propertyValue` and an `otherSecuredDebt` above 0.
 - [ ] P6 Each change kind has the stated effect on the plan; `applyChanges(plan, [])` deep-equals
       `plan`; inputs are not mutated (deep-frozen in tests).
 - [ ] P7 A reference to a missing id gives `unknown-reference` with the 0-based change index;
@@ -484,9 +542,9 @@ Incomes and debts
       `unknown-table` inside.
 - [ ] P10 Each debt's monthly fields equal row 1 of its loans schedule (`monthlyCost` = payment + fee),
       its first-year fields equal the sums over the first `min(12, rows)` rows, and a zero balance
-      gives all fields 0. A payment-term debt uses `scheduleFromPayment`. After `set-rate`, a
-      months-term debt keeps its months and a payment-term debt keeps its payment. A loans error
-      gives `loan` with the debt id.
+      gives all fields 0 (`stressedMonthlyCost` apart, for a credit line). A payment-term debt uses
+      `scheduleFromPayment`. After `set-rate`, a months-term debt keeps its months and a payment-term
+      debt keeps its payment. A loans error gives `loan` with the debt id.
 
 Budget
 - [ ] P11 Savings: an `amount` target is used as is; a `percent` target is `multiply(netIncome,
@@ -504,17 +562,29 @@ Budget
 
 Lending checks
 - [ ] P15 With synthetic known lending facts: the stressed rate is the larger of rate + addition and
-      the minimum; stressed cost and surplus follow the formula; surplus exactly 0 passes and −1 øre
-      fails.
-- [ ] P16 Debt to income: total debt equal to the limit passes and 1 øre more fails; no borrowers
-      gives `not-applicable`.
-- [ ] P17 Loan to value: one check per added loan in plan order; principal equal to the limit passes
-      and 1 øre more fails; `propertyValue` null gives `not-applicable`; the baseline has none.
-- [ ] P18 Making any one needed fact unknown makes only the checks that need it `unknown`, with
-      `limit` and `actual` null and `stressedMonthlyCost` null for the stress test; `sources` lists
-      every needed fact with its stored label, sorted by `ref`, for every status.
+      the minimum; stressed cost and surplus follow the formula; without other debt, surplus exactly 0
+      passes and −1 øre fails. A payment-term debt is stressed over the number of rows of its current
+      schedule.
+- [ ] P16 Debt to income: total debt (lending amounts plus every borrower's `otherDebt`) equal to the
+      limit passes and 1 øre more fails; no borrowers gives `not-applicable`.
+- [ ] P17 Loan to value: one check per added loan in plan order; principal plus `otherSecuredDebt`
+      equal to the limit passes and 1 øre more of either fails; `propertyValue` null gives
+      `not-applicable`; the baseline has none. A loan added under the id of a removed debt is checked.
+- [ ] P18 Making any one needed fact unknown makes only the checks that need it `unknown` with reason
+      `unknown-fact`, with `limit` and `actual` null and `stressedMonthlyCost` null for the stress
+      test; this also holds where the check would be `not-applicable`. `sources` lists every needed
+      fact with its stored label, sorted by `ref`, for every status.
 - [ ] P19 `data/facts.json` contains every fact id in the lending table with the unit stated there.
       With synthetic data in which every lending fact is `?`, every lending check is `unknown`.
+- [ ] P23 Other debt in the stress test: with Σ `otherDebt` 1 øre and surplus ≥ 0 the status is
+      `unknown`, reason `other-debt`, `limit` and `actual` null, and every `stressedMonthlyCost` is
+      given; with surplus −1 øre it is `fail` with the surplus as `actual` and `reason` null. Debt to
+      income counts the other debt as usual and loan to value ignores it.
+- [ ] P24 Credit limit: the stressed cost and the debt-to-income total use the larger of `balance` and
+      `creditLimit`, also when the balance is 0; a limit at or below the balance gives the same result
+      as null; monthly costs, first-year totals, the budget and the deduction do not change with it.
+- [ ] P25 `otherSecuredDebt` changes nothing but the loan-to-value check of its own loan.
+- [ ] P26 `reason` is null for `pass`, `fail` and `not-applicable`, and is never null for `unknown`.
 
 Interest deduction
 - [ ] P20 `yearly` = (scenario − baseline first-year interest) × the year's ordinary-income rate,
@@ -540,8 +610,11 @@ Property tests over generated synthetic plans, scenarios, options and edits:
 - No changes and no edits: scenario equals baseline and the difference is zero.
 - `Difference` fields equal scenario minus baseline for every field.
 - `parseScenario(serialiseScenario(s))` deep-equals `s`.
-- A lending check is `unknown` exactly when one of its needed facts is unknown; it is never `pass`
-  or `fail` on an unknown fact.
+- A lending check is `unknown` exactly when one of its needed facts is unknown, or, for the stress
+  test only, when Σ `otherDebt` > 0 and the surplus is ≥ 0. It is never `pass` or `fail` on an unknown
+  fact, and the stress test is never `pass` while Σ `otherDebt` > 0.
+- Raising a `creditLimit`, an `otherDebt` or an `otherSecuredDebt` never turns a check that is not
+  `pass` into `pass`.
 - Pure and deterministic: no I/O, no clock, no randomness; inputs are not mutated.
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
@@ -555,9 +628,10 @@ Shared baseline B: income `inc-001` net 40 000. Fixed costs `fc-housing` 10 000,
 2 000 (total 12 000). Debt `debt-001` serial, balance 120 000, rate "0", 120 months, fee 0.
 Categories (oldest first): `cat-food` [6 000, 6 000, 6 000, 6 000], `cat-transport` [9 000, 2 000,
 2 000, 2 000], `cat-other` [2 000, 2 000, 2 000, 2 000]. Borrowers `b1` gross 600 000, other debt 0;
-`b2` gross 400 000, other debt 100 000. Options: `pastMonths` 3, savings percent "10", income year of
-the synthetic tax data. Change A = add-loan `loan-new` serial, 600 000, rate "0", 300 months, fee 0,
-property value 750 000.
+`b2` gross 400 000, other debt 0. `creditLimit` is null for every debt unless stated. Options:
+`pastMonths` 3, savings percent "10", income year of the synthetic tax data. Change A = add-loan `loan-new` serial, 600 000, rate "0", 300 months, fee 0,
+property value 750 000, other secured debt 0. Change O = set-borrower `b2` gross 400 000, other debt
+100 000.
 
 | # | Scenario | Expected |
 |---|---|---|
@@ -585,17 +659,23 @@ rounding, so they hold for every interest rounding mode; loans criterion A14 che
 |---|---|---|
 | E14 | A | stressed rate 8 % for both debts; stressed cost debt-001 1 800, loan-new 6 000; surplus 40 000 − 12 000 − 7 800 − 10 000 = 10 200: pass, `limit` 0 |
 | E15 | A + add-fixed-cost 20 000 | surplus −9 800: fail |
-| E16 | A | debt to income: actual 820 000, limit 4 000 000: pass. With principal 3 780 000: actual 4 000 000: pass; 1 øre more: fail |
+| E16 | A + O | debt to income: actual 820 000, limit 4 000 000: pass. With principal 3 780 000: actual 4 000 000: pass; 1 øre more: fail |
 | E17 | A | loan to value: actual 600 000, limit 600 000: pass; principal 1 øre more: fail; property value null: `not-applicable` |
 | E18 | set-rate `debt-001` "6" | debt-001 monthly interest 600, cost 1 600; first-year interest 6 870; deduction 6 870 × 20 % = 1 374 |
 | E19 | set-rate `debt-001` "7" | stressed rate 9 % (7 + 2 is above 8) |
 | E20 | baseline B, no borrowers | debt to income `not-applicable` |
-| E21 | A with every lending fact `?` | stress test, debt to income and loan to value all `unknown` with null `limit` and `actual` |
+| E21 | A with every lending fact `?` | stress test, debt to income and loan to value all `unknown`, reason `unknown-fact`, with null `limit` and `actual` |
+| E22 | A + O | stress test `unknown`, reason `other-debt`, `limit` and `actual` null; stressed costs 1 800 and 6 000 still given (the surplus without the other debt would be 10 200) |
+| E23 | A + O + add-fixed-cost 20 000 | stress test `fail`, `actual` −9 800, `reason` null |
+| E24 | baseline B plus debt `debt-card` (serial, balance 0, rate "0", 100 months, fee 0, credit limit 30 000), no changes | `debt-card` monthly cost 0, stressed cost 500 (300 + 200); surplus 40 000 − 12 000 − 2 300 − 10 000 = 15 700: pass; debt to income `actual` 150 000; budget as E1 |
+| E25 | A with other secured debt 100 000 | loan to value: actual 700 000, limit 600 000: fail. With property value 875 000: limit 700 000: pass; other secured debt 1 øre more: fail. Debt costs, stress test and debt to income as for A |
+| E26 | remove-debt `debt-001`, then add-loan `debt-001` with A's terms | `debt-001` has origin `scenario` and one loan-to-value check (actual 600 000, limit 600 000: pass) |
 
 ## Config options
 
-Planner options reach `evaluateScenario` as `PlannerOptions`. Follow-up task T014 adds a `planner`
-section to the instance-config schema; the caller maps it. Owner values live in the private instance
+Planner options reach `evaluateScenario` as `PlannerOptions`. The instance-config schema has the
+`planner` section (T014); the caller maps it. T026 adds no option: credit limits, other debt and other
+secured debt are part of the plan. Owner values live in the private instance
 config; the values below are synthetic.
 
 | Name | Type | Default | Description | Example |
@@ -616,6 +696,10 @@ config; the values below are synthetic.
 - How a paid-off debt is paid, and transfers between savings and debt.
 - Lending rules beyond the three checks: the banks' discretionary exception quota, residual-income
   standard budgets, and lender-specific policies.
+- Adding a credit line in a scenario, changing a credit limit, and the separate loan-to-value limit
+  for credit lines without instalments. `add-loan` is always an instalment loan.
+- Fixed-rate periods, and expected income and expenses at their end.
+- Deriving `grossYearlyIncome` from the planned incomes; linking several loans to one home.
 - Withholding beyond a one-month period lookup; tax-card changes and the full yearly tax projection.
 - Rounding suggestions to whole krone or larger steps.
 - The optimiser (a separate app, ADR 0007).
@@ -623,19 +707,22 @@ config; the values below are synthetic.
 
 ## Open questions
 
-- Lending-rule values and scope [?]: facts `lending.regulation.in_force`,
-  `lending.stress_test.rate_addition`, `lending.stress_test.minimum_rate`, `lending.stress_test.scope`,
-  `lending.debt_to_income.max_factor`, `lending.debt_to_income.debt_scope`,
-  `lending.loan_to_value.max_share`. The owner runs `pnpm task facts <fact-id>` for each.
-- Does the stress test apply to every debt, including student loans and fixed-payment debts, and is it
-  checked against a residual-income budget rather than past spending [?]: fact
-  `lending.stress_test.scope`. Using past spending as the living cost is the owner's choice [U].
-- Does the debt-to-income cap count all debt of all borrowers, including student loans [?]: fact
-  `lending.debt_to_income.debt_scope`.
-- Does the loan-to-value limit count other debt secured on the same property [?]; this SPEC counts only
-  the added loan [U].
+- Lending-rule values and scope: resolved, the seven `lending.*` facts in the table above are verified
+  [V: `data/facts.json`, checked 2026-12-12].
+- Do student loans count as total debt, and how is joint debt split between co-borrowers [?]: the
+  regulation does not say; placeholder fact `lending.total_debt.student_loans_and_joint_debt`. This
+  SPEC counts everything in full for the household [U]. No check needs the fact, so it does not make
+  any check `unknown`; a verified answer that contradicts this rule means amending the SPEC.
+- Does debt to income count a credit line at its limit or its balance [?]: the regulation states the
+  limit only for the stress test. This SPEC uses the limit, the stricter reading [U].
+- What counts as normal living costs in the stress test: the regulation names them without an amount
+  [V: `lending.stress_test.scope`]. Using past spending is the owner's choice [U]; a lender may use a
+  standard budget [L].
+- Does the loan-to-value limit count other debt secured on the same home: resolved, yes [V: notes of
+  `lending.loan_to_value.max_share`]; `otherSecuredDebt` holds it.
 - After a rate change, does a fixed-payment debt keep its payment (this SPEC) or its end date [U]?
   Lenders differ; it may become an option.
 - Monthly-rate convention and rounding of the loans schedule: decided in T012 (annual ÷ 12 on the
   opening balance, rounded once; see `src/loans/SPEC.md` § Amortisation). Resolved.
-- Core needs `Rate` addition, maximum and a canonical decimal string [V that they are missing]: T013.
+- Core `Rate` addition, maximum and canonical percent string: added by T013 [V:
+  `src/core/index.ts`]. Resolved.
