@@ -114,7 +114,7 @@ General
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, review round 1 answered; ready for review round 2.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** the blocking finding in `docs/reviews/T026.md` is fixed: unedited savings are no longer
   negative when net income is negative and the target is a percent. Commit: "T026: hold unedited savings
   at zero when net income is negative". All 7 plan steps were done before; approved tests are unchanged.

@@ -1,7 +1,7 @@
 # Planner: specification
 
 Status: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lending checks matched to
-the verified facts: other debt, credit limits, other secured debt): draft, awaiting spec gate. Not yet
+the verified facts: other debt, credit limits, other secured debt): approved (T026). Not yet
 implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
