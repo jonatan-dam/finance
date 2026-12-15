@@ -114,10 +114,12 @@ General
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
-- **Done:** interface stubs, synthetic fixtures, a shared helper and 8 test files (336 tests: 316 fail,
-  20 pass). Commit "T026: hand-off tests". "Stub" below means every listed test fails because the
-  function throws "not implemented".
+- **Phase and state:** plan phase done; `docs/tasks/T026-plan.md` is ready for the plan gate.
+- **Done:** the plan: 7 steps, design decisions D1–D11, every criterion mapped to a step and a test file.
+  Commit "T026: hand-off plan". No code, test or SPEC changed.
+- **Done earlier (tests phase):** interface stubs, synthetic fixtures, a shared helper and 8 test files
+  (336 tests: 316 fail, 20 pass). Commit "T026: hand-off tests". "Stub" below means every listed test
+  fails because the function throws "not implemented".
   - `src/planner/planner.exports.test.ts`: P1. Passes already: static checks that guard the code.
   - `src/planner/planner.document.test.ts`: P2, P3, P4, round-trip invariant. Stub, except one count of
     fixture fields that passes.
@@ -131,15 +133,15 @@ General
   - `src/planner/planner.examples.test.ts`: P22 (E1–E26). Stub, except 3 fixture checks that pass.
   - The example figures, oracles and generators were checked against `core`, `loans` and `tax` with a
     temporary test, since deleted. The tests have not run against a planner implementation.
-- **Next step:** the owner answers or accepts the SPEC-QUESTION lines and runs
-  `pnpm task approve T026 tests` (or rejects with a reason). Then the plan phase. The status lines of
-  `src/planner/SPEC.md` and `src/planner-web/SPEC.md` still say "draft, awaiting spec gate"; a role that
-  may edit SPECs sets them to approved.
-- **Failing checks:** `pnpm test` (and so `pnpm check:fast`, `pnpm check`): the 316 new tests, as
-  intended. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check`, `pnpm public:check` pass.
-- **Files changed:** `src/planner/index.ts`, `src/planner/types.ts`, `src/planner/planner.*.test.ts`,
-  `tests/helpers/planner.ts`, `fixtures/planner/data.json`, `fixtures/planner/scenario-example.json`,
-  `docs/tasks/T026-planner-scenarios.md`, `docs/STATUS.md`.
+- **Next step:** plan gate. After approval, the implement phase starts at step 1 of the plan. The status
+  lines of `src/planner/SPEC.md` and `src/planner-web/SPEC.md` still say "draft, awaiting spec gate"; a
+  role that may edit SPECs sets them to approved.
+- **Failing checks:** `pnpm test` (and so `pnpm check:fast`, `pnpm check`): the 316 stub tests, as
+  intended. `pnpm typecheck` passes. Lint and the other checks were not run in the plan phase.
+- **Files changed (plan phase):** `docs/tasks/T026-plan.md`, `docs/tasks/T026-planner-scenarios.md`,
+  `docs/STATUS.md`.
+- The SPEC-QUESTION lines below do not block the implementation. The plan settles the code's behaviour
+  for the paths (D3), the name (D7) and the deduction (D11); the SPEC text stays open.
 - SPEC-QUESTION: the invariant "`shortfall > 0` only when … savings are 0 or edited" contradicts budget
   rules 3 and 7 and example E4 (unedited savings 4 000 with a shortfall of 4 000, caused by an edited
   category). The tests follow the rules and E4. Proposed wording: "savings are 0 or edited, or a category
@@ -197,3 +199,9 @@ General
   fails [U: decision].
 - The T013 and T017 functions are now described as existing [V: `src/core/index.ts`,
   `src/loans/index.ts`].
+- Plan phase, for the owner to check at the plan gate:
+  - The scenario `name` follows the label rule, 1 to 100 characters [L: `src/planner-web/SPEC.md`].
+  - The deduction is `unknown` when `tax.interest_deduction.scope` is `?`, and a missing tax year has
+    label `?` in its sources [U: decision].
+  - A lending fact with the wrong unit throws instead of giving `unknown` [U: decision].
+  - Exact error paths for the three rules the SPEC leaves open are in D3 of the plan [U: decision].
