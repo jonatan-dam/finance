@@ -114,34 +114,20 @@ General
 - [ ] P22 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T026-plan.md` is ready for the plan gate.
-- **Done:** the plan: 7 steps, design decisions D1–D11, every criterion mapped to a step and a test file.
-  Commit "T026: hand-off plan". No code, test or SPEC changed.
-- **Done earlier (tests phase):** interface stubs, synthetic fixtures, a shared helper and 8 test files
-  (336 tests: 316 fail, 20 pass). Commit "T026: hand-off tests". "Stub" below means every listed test
-  fails because the function throws "not implemented".
-  - `src/planner/planner.exports.test.ts`: P1. Passes already: static checks that guard the code.
-  - `src/planner/planner.document.test.ts`: P2, P3, P4, round-trip invariant. Stub, except one count of
-    fixture fields that passes.
-  - `src/planner/planner.changes.test.ts`: P5, P6, P7, options validation, evaluation order, thrown
-    errors. Stub (the thrown-error tests fail on the error class).
-  - `src/planner/planner.incomes-debts.test.ts`: P9, P10. Stub.
-  - `src/planner/planner.budget.test.ts`: P11–P14, budget invariants. Stub.
-  - `src/planner/planner.lending.test.ts`: P15–P19, P23–P26. Stub, except the 7 unit checks of P19 on
-    `data/facts.json`, which pass.
-  - `src/planner/planner.evaluation.test.ts`: P8, P20, P21, the other invariants. Stub.
-  - `src/planner/planner.examples.test.ts`: P22 (E1–E26). Stub, except 3 fixture checks that pass.
-  - The example figures, oracles and generators were checked against `core`, `loans` and `tax` with a
-    temporary test, since deleted. The tests have not run against a planner implementation.
-- **Next step:** plan gate. After approval, the implement phase starts at step 1 of the plan. The status
-  lines of `src/planner/SPEC.md` and `src/planner-web/SPEC.md` still say "draft, awaiting spec gate"; a
-  role that may edit SPECs sets them to approved.
-- **Failing checks:** `pnpm test` (and so `pnpm check:fast`, `pnpm check`): the 316 stub tests, as
-  intended. `pnpm typecheck` passes. Lint and the other checks were not run in the plan phase.
-- **Files changed (plan phase):** `docs/tasks/T026-plan.md`, `docs/tasks/T026-planner-scenarios.md`,
+- **Phase and state:** implement phase done; ready for review.
+- **Done:** all 7 plan steps. The 336 planner tests pass, unchanged, and cover P1–P26, the invariants and
+  E1–E26. Commits: "T026: plan validation and applyChanges", "T026: scenario document", "T026: suggested
+  budget", "T026: evaluateScenario with debts, lending checks and deduction", "T026: hand-off implement".
+- **Next step:** the review and security phases. Afterwards a role that may edit SPECs updates the status
+  lines of `src/planner/SPEC.md` ("draft, awaiting spec gate", "not yet implemented") and
+  `src/planner-web/SPEC.md`, and settles the SPEC-QUESTION lines below.
+- **Failing checks:** none; `pnpm check` passes (run 2026-12-15, before this hand-off text).
+- **Files changed:** `src/planner/index.ts`, `src/planner/rules.ts`, `src/planner/plan.ts`,
+  `src/planner/changes.ts`, `src/planner/document.ts`, `src/planner/budget.ts`, `src/planner/debts.ts`,
+  `src/planner/lending.ts`, `src/planner/evaluate.ts`, `docs/tasks/T026-planner-scenarios.md`,
   `docs/STATUS.md`.
-- The SPEC-QUESTION lines below do not block the implementation. The plan settles the code's behaviour
-  for the paths (D3), the name (D7) and the deduction (D11); the SPEC text stays open.
+- The SPEC-QUESTION lines below do not block the review. The code follows the plan for the paths (D3),
+  the name (D7) and the deduction (D11); the SPEC text stays open.
 - SPEC-QUESTION: the invariant "`shortfall > 0` only when … savings are 0 or edited" contradicts budget
   rules 3 and 7 and example E4 (unedited savings 4 000 with a shortfall of 4 000, caused by an edited
   category). The tests follow the rules and E4. Proposed wording: "savings are 0 or edited, or a category
@@ -205,3 +191,11 @@ General
     label `?` in its sources [U: decision].
   - A lending fact with the wrong unit throws instead of giving `unknown` [U: decision].
   - Exact error paths for the three rules the SPEC leaves open are in D3 of the plan [U: decision].
+- Implement phase:
+  - D1–D11 were followed. Plan steps 4 and 5 were written and committed together, so `lending` was never
+    a temporary empty list [U: decision].
+  - The lending facts are read once, after the changes are validated and before the baseline evaluation.
+    A missing fact id therefore throws before an income or debt error is returned [U: decision; the SPEC
+    does not order thrown errors].
+  - A table card's `table_number` may be any text in a scenario document; a number not in the tables
+    gives `withholding` at evaluation [L: the SPEC says only "string"].
