@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T024 (ingest reused pending key, amount range): implement phase blocked by a TEST-DISPUTE (three
-D24/D25 checks expect an `applyPlan` order that contradicts the SPEC's sort by id); back to the tests gate.
-Code for D24–D28 is committed; 3 ingest tests fail, all of them the disputed checks.
+T024 (ingest reused pending key, amount range): test dispute resolved (three D24/D25 expectations now
+follow the SPEC's sort by id); the corrected tests await the tests gate. Code for D24–D28 is
+committed and all ingest tests pass; the full `pnpm check` has not run yet.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T023, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T024: tests gate for the dispute, then `pnpm check` and review; then a SPEC status-line sync for T024.
+1. T024: tests gate for the corrected tests, then `pnpm check` and review; then a SPEC status-line sync for T024.
    T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
 2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
    SPEC's re-export list omits facts) [L].
@@ -55,4 +55,4 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-14
+Last updated: 2026-12-15

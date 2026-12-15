@@ -25,36 +25,30 @@ keep passing.
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
 ## Progress / hand-off (written by /end-session)
-- TEST-DISPUTE: src/ingest/dedup.reuse.test.ts > "D24 E21 reused pending key: a re-keyed pending record
-  still holds id K1 > the inserted record has amount −10000 and the stored record is unchanged by
-  applyPlan", "D25 E22 freed key of a booked record > applyPlan succeeds and keeps the booked record
-  as it was" and "D25 E22 freed key of a booked record > reached through planImport: insert K1, re-key
-  to K2, book it, then deliver K1 again": each expects the `applyPlan` result to be
-  `[record with id K1, record with id [...K1, "r", 1]]`. The approved SPEC says the `applyPlan` result
-  is "sorted by id" (§Public API) in UTF-16 code-unit order (§Keys, String order), and the approved
-  invariant test in `src/ingest/dedup.properties.test.ts` ("output is sorted by id") checks that order.
-  A suffixed id is the key's JSON with `,"r",1]` in place of the final `]`, and `,` (0x2C) sorts before
-  `]` (0x5D), so `[...K1, "r", 1]` always comes before K1. No implementation can pass both. Suggested
-  fix at the tests gate: compare the `applyPlan` result in id order (`[freshFirst(K1_R1), storedE21]`
-  and `[freshFirst(K1_R1), bookedE22]`) or compare it as a set. The implementation agrees with the SPEC
-  order; the inserts and plans these tests check already match.
-- **Phase and state:** implement phase blocked by the TEST-DISPUTE above; it goes back to the tests gate.
-  Plan steps 1–4 and step 5's comment are done; step 6 (`pnpm check`) waits on the dispute.
-- **Done (implement):** commits "T024: validate amounts against MAX_INGEST_AMOUNT" (internal constant
-  and amount checks in `validate.ts`), "T024: give new records a reuse-suffixed id when their key is
-  taken" (`recordId`/`reuseId` in `keys.ts`; in `plan.ts`, inserts use `recordId`, `collisions` is
-  removed and `matched` uses the new id), and "T024: name the T024 amendment in index.ts; record test
-  dispute". Earlier phases: spec, tests and plan (commits "T024: hand-off spec/tests/plan").
-- **Next step:** once the tests gate fixes the three disputed expectations, run
-  `pnpm test -- src/ingest` (expect all green without code changes), then `pnpm check` (plan step 6)
-  and `/end-session T024`.
-- **Failing checks:** `pnpm test -- src/ingest`: 3 failed (only the disputed D24/D25 `applyPlan`
-  order checks), 3565 passed. D26–D28, D23 and every other D24/D25 case pass. `pnpm check` was not run.
-- **Files changed (implement):** `src/ingest/validate.ts`, `src/ingest/keys.ts`, `src/ingest/plan.ts`,
-  `src/ingest/index.ts`, `docs/tasks/T024-ingest-reused-pending-key.md`, `docs/STATUS.md`.
-- SPEC-QUESTION (still open, from the tests phase): in step 2.1, does "the booked key is already
-  stored" mean a record's `bookedKey` only, or also a record's `id`? The plan keeps `bookedKey` only.
-  This matters only for hand-built stored sets, and with the suffix the result is accepted either way.
+- **Phase and state:** tests phase (reopened for the test dispute) done; the corrected tests await the
+  tests gate. The implementation of D24–D28 is already committed, so the tests pass (expected for a
+  reopened tests gate).
+- **Dispute resolved: the tests were wrong, not the code.** The SPEC sorts the `applyPlan` result by
+  id (§Public API) in UTF-16 code-unit order (§Keys, String order). `,` (0x2C) sorts before `]` (0x5D),
+  so `[...K1, "r", 1]` comes before K1. Three checks in `src/ingest/dedup.reuse.test.ts` (one in D24,
+  two in D25) expected the opposite order. They now expect the suffixed record first and still compare
+  the full records. One new test pins the order of the two ids. No other test changed.
+- **Done:** the correction above; commit "T024: hand-off tests". Earlier: spec, tests, plan and
+  implement phases (see `git log`).
+- **Test files:**
+  - `src/ingest/dedup.reuse.test.ts`: D24, D25, D26, D27. Passes: implementation exists.
+  - `src/ingest/dedup.amounts.test.ts`: D28. Passes, unchanged in this session.
+  - `src/ingest/dedup.boundaries.test.ts`: D23 lists the seventh `IngestError` kind,
+    `amount-out-of-range`. Passes, unchanged in this session.
+- **Not tested:** an id collision at step 2.4 (booked insert); no applied plan produces one.
+- **Failing checks:** none. `pnpm test -- src/ingest`: 3569 passed; `pnpm typecheck`,
+  `pnpm fixtures:check` and biome on the changed file pass. The full `pnpm check` was not run.
+- **Next step:** owner reviews the three corrected expectations at the tests gate; then the implement
+  phase runs `pnpm check` (plan step 6; no code change expected) and the task goes to review.
+- **Files changed (this session):** `src/ingest/dedup.reuse.test.ts`, this task file, `docs/STATUS.md`.
+- SPEC-QUESTION: (still open) in step 2.1, does "the booked key is already stored" mean a record's
+  `bookedKey` only, or also a record's `id`? The plan keeps `bookedKey` only. This matters only for
+  hand-built stored sets, and with the suffix the result is accepted either way.
 - Follow-up: the `src/ingest/SPEC.md` status line still calls the T024 amendment "draft, awaiting spec
   gate". This needs a SPEC sync chore.
 

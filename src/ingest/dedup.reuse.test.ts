@@ -100,6 +100,11 @@ describe("Synthetic data for E21 and E22 matches the SPEC's keys", () => {
     expect(reuseId(K1, 2)).toBe(K1_R2);
     expect(storedE21).toMatchObject({ id: K1, pendingKey: K2, amount: -10300, status: "pending" });
   });
+
+  it("in code-unit order the suffixed id sorts before the plain id, so applyPlan's result lists it first", () => {
+    // § Keys "String order": "," (0x2C) comes before "]" (0x5D).
+    expect(K1_R1 < K1).toBe(true);
+  });
 });
 
 describe("D24 E21 reused pending key: a re-keyed pending record still holds id K1", () => {
@@ -116,7 +121,7 @@ describe("D24 E21 reused pending key: a re-keyed pending record still holds id K
 
   it("the inserted record has amount −10000 and the stored record is unchanged by applyPlan", () => {
     const after = expectAccepted([storedE21], plan([storedE21], b));
-    expect(after).toEqual([storedE21, freshFirst(K1_R1)]);
+    expect(after).toEqual([freshFirst(K1_R1), storedE21]);
     expect(after.find((r) => r.id === K1_R1)?.amount).toBe(-10000);
   });
 
@@ -161,7 +166,7 @@ describe("D25 E22 freed key of a booked record", () => {
 
   it("applyPlan succeeds and keeps the booked record as it was", () => {
     const after = expectAccepted([bookedE22], plan([bookedE22], b));
-    expect(after).toEqual([bookedE22, freshFirst(K1_R1)]);
+    expect(after).toEqual([freshFirst(K1_R1), bookedE22]);
   });
 
   it("reached through planImport: insert K1, re-key to K2, book it, then deliver K1 again", () => {
@@ -171,7 +176,7 @@ describe("D25 E22 freed key of a booked record", () => {
     expect(s3).toEqual([bookedE22]);
     const p4 = plan(s3, b);
     expect(p4).toEqual({ accountId: ACC, inserts: [freshFirst(K1_R1)], updates: [], events: [] });
-    expect(expectAccepted(s3, p4)).toEqual([bookedE22, freshFirst(K1_R1)]);
+    expect(expectAccepted(s3, p4)).toEqual([freshFirst(K1_R1), bookedE22]);
   });
 });
 
