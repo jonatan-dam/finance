@@ -56,7 +56,12 @@ one code comment only: no behaviour, interface, test or acceptance-criterion cha
 - [ ] Nothing under `scripts/`, `.github/` or `.claude/` changes (owner-only).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged.
+- **Done:** all plan steps in one commit, `T025: sync SPEC status lines, facts IsoDate and script references, ingest step 2.1`. `pnpm check` passed.
+- **Next step:** review and merge by the owner.
+- **Failing checks:** none.
+- **Files changed:** `src/core/SPEC.md`, `src/ingest/SPEC.md`, `src/facts/SPEC.md`, `src/facts/due.ts` (header comment), `src/adapters/enable-banking/SPEC.md`, `docs/adr/0009-deterministic-dedup-keys.md`, `docs/STATUS.md`.
+- **Open:** none. The facts SPEC open question on running the entry under Node looks settled; follow-up only.
 
 ## Decisions and assumptions (with labels)
 
@@ -69,4 +74,6 @@ Not started.
 - Each amendment passed its spec gate before its tests were written, inferred from the merge [L].
 - PR numbers are from `git log` on 2026-12-15: #13, #59, #60 [V].
 - `module: core` is nominal, as in T022; `paths:` lists every file the mechanic may touch [L].
+- Step 2.1 is in the ingest SPEC under § Pending to booked, not § Dedup; it is the only step 2.1, so
+  the edit goes there [V, `src/ingest/SPEC.md` 2026-12-15].
 - Mentions of the old script in `docs/tasks/T002-plan.md` are history and stay unchanged [L].

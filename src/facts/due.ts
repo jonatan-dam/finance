@@ -1,5 +1,5 @@
-// facts:due (SPEC.md § facts:due). Output lines stay compatible with scripts/facts-due.mjs, which the
-// runner and CI parse.
+// facts:due (SPEC.md § facts:due), run by src/facts/due-main.ts (pnpm facts:due). The runner and CI
+// parse the output lines, so their format is fixed.
 
 import { allFacts } from "./lookup.js";
 import { formatFactsIssues } from "./issues.js";
