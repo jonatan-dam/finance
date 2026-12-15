@@ -6,18 +6,18 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T024 (ingest reused pending key, amount range): implement phase done; D24–D28 are committed and the
-full `pnpm check` passes. Review is next.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T023, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T024 (ingest reused pending key, amount range): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T024, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T024: review; then a SPEC status-line sync for T024.
-   T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
-2. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
+1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
+2. T024 follow-up: SPEC-QUESTION in ingest step 2.1: does "booked key already stored" cover a
+   record's `id` as well as its `bookedKey`? The code keeps `bookedKey` only [L].
+3. T023 follow-up: SPEC sync for facts' `IsoDate` (`src/facts/SPEC.md` still declares it; the core
    SPEC's re-export list omits facts) [L].
-3. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
+4. Planner and planner-web tasks: they name core's `rateToPercentString` [U]; planner-web can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
@@ -28,6 +28,7 @@ Open item: `src/facts/SPEC.md`, `src/facts/due.ts` name the removed script (fact
 ## Waiting on the owner
 
 - SPEC.md status line for core and for enable-banking still says draft (T023).
+- SPEC.md status line for ingest still calls the T024 amendment draft (the mechanic role may not write it).
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

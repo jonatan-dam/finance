@@ -25,7 +25,7 @@ keep passing.
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all plan steps are complete.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** this session compared the committed code with the plan and ran the full `pnpm check` (plan
   step 6); no code change was needed. Code commits, from the earlier implement session: "T024: validate
   amounts against MAX_INGEST_AMOUNT", "T024: give new records a reuse-suffixed id when their key is
