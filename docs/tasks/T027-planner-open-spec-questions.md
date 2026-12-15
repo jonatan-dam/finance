@@ -46,27 +46,17 @@ P11 (a percent savings target is never below 0) is reworded, and examples E27–
 them.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
-- **Done:** tests for P27–P33, E27–E30 and the new withholding invariant. Commit: "T027: hand-off tests".
-  The planner code is already on `main`, so only the new card percent range can fail; the tests for
-  P29–P33, E27, E29 and E30 pass on the current code, as the SPEC says they should.
-  - `src/planner/planner.changes.test.ts`: P27 (8 tests fail: the code accepts every percent) and P29
-    (pass; three P5 tests now compare the full path).
-  - `src/planner/planner.document.test.ts`: P28 (4 tests fail: the document accepts every percent) and
-    P30 (pass).
-  - `src/planner/planner.examples.test.ts`: E28 (2 tests fail, same reason); E27, E29 and E30 (pass).
-  - `src/planner/planner.budget.test.ts`: P31 and P33 (pass). The invariant property now also generates
-    negative net incomes and percent savings targets.
-  - `src/planner/planner.evaluation.test.ts`: P32 and the invariant 0 ≤ withholding ≤ gross (pass).
-  - `tests/helpers/planner.ts`: generated card percents cover 0 to 100 (before: 0 to 50).
-  - `src/planner/types.ts`: two doc comments copied from the SPEC; no type changed.
-- **Next step:** the owner approves or rejects the tests. Then the plan phase: the range check in plan
-  validation (rule 3, after `non-negative`) and in the scenario document's card reader.
-- **Failing checks:** `pnpm test -- src/planner`: 14 failed, 360 passed; the 14 are the P27, P28 and E28
-  tests above. Type check, lint and `pnpm fixtures:check` pass. `pnpm format:check` reported only an
-  unreadable sandbox placeholder (`.mcp.json`), nothing in the changed files. The full `pnpm check` was
-  not run.
-- **Files changed:** the seven files above, `docs/tasks/T027-planner-open-spec-questions.md`,
+- **Phase and state:** plan phase done; `docs/tasks/T027-plan.md` is ready for the plan gate.
+- **Done:** a plan of 3 steps. Commits: "T027: hand-off tests" (tests phase), "T027: hand-off plan".
+  Only P27, P28 and E28 need code: one shared range rule, used by plan validation and by the scenario
+  document. P29–P33, E27, E29 and E30 pass on the current code.
+- **Next step:** the owner approves or rejects the plan. Then the implement phase, from step 1: the
+  shared rule in `src/planner/rules.ts` and the check in `src/planner/plan.ts`.
+- **Failing checks:** `pnpm test -- src/planner` (it ran the whole suite): 14 failed, 3929 passed. The 14
+  are the tests of P27 (8), P28 (4) and E28 (2), which fail until the range check exists. Type check and
+  lint pass. `pnpm format:check` reports only an unreadable sandbox placeholder (`.mcp.json`). The full
+  `pnpm check` was not run.
+- **Files changed:** `docs/tasks/T027-plan.md`, `docs/tasks/T027-planner-open-spec-questions.md`,
   `docs/STATUS.md`.
 - SPEC-QUESTION (does not block): are the 100 characters of a name or label counted as UTF-16 code units
   or as code points? The tests use only characters where both counts agree.
@@ -115,6 +105,8 @@ them.
   [V: `docs/facts-log.md`], so item 6 keeps the SPEC's [U] assumptions.
 - For the test writer [L]: the tests marked SPEC-QUESTION in `planner.budget.test.ts` and
   `planner.changes.test.ts` lose that comment, and the latter compare the full path.
+- Plan phase [U: decision]: one shared exact rule for both places; the 100 % bound is a named constant
+  in the planner, because the planner may not import `config`, which has the same bound for savings.
 - Not specified here: the instance config accepts a `tax.withholding_percent` above 100 [V:
   `src/config/SPEC.md`], and the page's baseline document gets the percent range only through plan
   validation. Both are candidates for a later task.
