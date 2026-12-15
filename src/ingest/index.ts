@@ -1,4 +1,4 @@
-// Public API of src/ingest (SPEC.md § Public API › Dedup, T004 and T019 amendment).
+// Public API of src/ingest (SPEC.md § Public API › Dedup, T004, T019 and T024 amendments).
 // Only re-exports: the implementation lives in the internal files of this module.
 
 export type { FetchBatch, FetchedTransaction } from "../core/index.js";

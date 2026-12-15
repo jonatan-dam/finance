@@ -28,6 +28,22 @@ export function stableIdOf(t: FetchedTransaction, rules: IngestRules): string | 
 
 type KeyPart = string | number | null;
 
+/** Canonical JSON of [...key, "r", n]: the reuse-suffixed id of SPEC § Keys › Record id (T024). */
+function reuseId(key: string, n: number): string {
+  return JSON.stringify([...(JSON.parse(key) as KeyPart[]), "r", n]);
+}
+
+/**
+ * The id of a new record with this key (SPEC § Keys › Record id, T024): the key itself when it is
+ * free, else the reuse-suffixed id with the smallest free n ≥ 1. Ends because the taken set is finite.
+ */
+export function recordId(key: string, isTaken: (id: string) => boolean): string {
+  if (!isTaken(key)) return key;
+  let n = 1;
+  while (isTaken(reuseId(key, n))) n += 1;
+  return reuseId(key, n);
+}
+
 /** ["b", accountId, bookingDate, ...dedupFields values], without the ordinal. */
 function bookedBase(t: FetchedTransaction, rules: IngestRules): KeyPart[] {
   return ["b", t.accountId, t.bookingDate, ...rules.dedupFields.map((f) => t.fields[f] ?? null)];
