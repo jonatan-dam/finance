@@ -7,6 +7,7 @@ Read SPEC.md first. Public API: `src/secret-refs/index.ts` (nothing else is impo
 - Fails closed: no default directory, no fallback source, no partial value.
 - Errors and messages carry the secret's name at most, never a value, a part or length of it, or a path.
   An invalid reference is not repeated: it could be a pasted secret.
+- A secrets directory inside this repository is refused, also through a symbolic link.
 - A file that other users can access, or the group can write, is refused. So is a symbolic link.
 - Read only: never creates, changes or deletes a file. Never logs, never uses the network, never caches.
 - No real credentials. Tests use invented secrets in temporary directories; fixtures carry "_synthetic": true.

@@ -28,7 +28,9 @@ export const SECRETS_DIR_ENV: "FINANCE_SECRETS_DIR";
 
 /** Why the secrets directory cannot be used. Carries no path. */
 export type SecretsDirError = {
-  readonly kind: "not-configured" | "dir-invalid" | "dir-not-found" | "dir-unreadable" | "dir-permissions";
+  readonly kind:
+    | "not-configured" | "dir-invalid" | "dir-not-found" | "dir-unreadable" | "dir-in-repository"
+    | "dir-permissions";
 };
 
 /** Why one secret cannot be used. `name` comes from a valid reference; it is never the value. */
@@ -51,9 +53,13 @@ export type Secrets = {
   key(ref: string, bytes: number): MoneyResult<Uint8Array, SecretError>;
 };
 
-/** Opens the directory named by FINANCE_SECRETS_DIR. No default directory, no fallback. */
+/**
+ * Opens the directory named by FINANCE_SECRETS_DIR. No default directory, no fallback. `repoDir` is the
+ * absolute path of this repository; a directory inside it is refused.
+ */
 export function openSecrets(
   env: Readonly<Record<string, string | undefined>>,
+  repoDir: string,
 ): MoneyResult<Secrets, SecretsDirError>;
 
 /** One line for an error: the rule that failed, and the secret's name when there is one. */
@@ -67,7 +73,11 @@ export function formatSecretError(error: SecretsDirError | SecretError): string;
 2. Not an absolute path, or with a `..` segment: `dir-invalid`.
 3. The path does not exist: `dir-not-found`. It is not a directory, or cannot be inspected:
    `dir-unreadable`. A symbolic link to a directory is followed.
-4. The group or other users can write to it (`mode & 0o022` is not 0): `dir-permissions`. Others may
+4. It is the repository's directory or lies anywhere below it: `dir-in-repository`. This keeps secrets
+   out of reach of `git add`, whatever the directory is called. Both paths are compared after symbolic
+   links are resolved (`realpath`) and by whole path segments. If either path cannot be resolved, the
+   result is `dir-unreadable`.
+5. The group or other users can write to it (`mode & 0o022` is not 0): `dir-permissions`. Others may
    be able to list it, since the names are not secret.
 
 **Secret file** (`text`, and first in `path` and `key`), in this order:
@@ -135,6 +145,11 @@ Tests use temporary directories and invented secrets only.
 - [ ] SR11 A changed file gives the new value on the next call (no cache). No call changes a file's
       content, mode or modification time.
 - [ ] SR12 Every synthetic example below passes as a test.
+- [ ] SR13 With a temporary directory `R` as `repoDir`, each of these gives `dir-in-repository`: `R`
+      itself, `R/keys`, `R/a/b`, and a symbolic link outside `R` that leads to `R/keys`. The same holds
+      when `repoDir` is a symbolic link to `R`. A sibling whose name starts with `R`'s name (`R-keys`)
+      and the parent of `R` pass this check. A `repoDir` that does not exist gives `dir-unreadable`.
+      No error or message contains either path.
 
 ## Invariants
 
@@ -142,6 +157,7 @@ Property tests over generated synthetic names, contents, modes and references:
 
 - No call throws for any string reference (only a wrong `bytes` argument throws).
 - For any reference, every file opened is a direct child of the secrets directory.
+- No directory at or below `repoDir` is ever opened as a secrets directory.
 - A file with any of the mode bits `0o027` never gives a value.
 - For any bytes `b` of length `n ≥ 1` with `2n ≤ MAX_SECRET_BYTES`, `key(ref, n)` of a file with the
   hex form of `b` returns `b`.
@@ -151,7 +167,8 @@ Property tests over generated synthetic names, contents, modes and references:
 
 ## Synthetic examples
 
-A temporary directory with mode `0o700`; files have mode `0o600` unless stated.
+A temporary directory with mode `0o700`; files have mode `0o600` unless stated. `R` is another temporary
+directory that stands for the repository.
 
 | # | File and content | Call | Result |
 |---|---|---|---|
@@ -163,7 +180,8 @@ A temporary directory with mode `0o700`; files have mode `0o600` unless stated.
 | S6 | `store-path` with mode `0o644` | `path("secret:store-path")` | `{ kind: "permissions", name: "store-path" }` |
 | S7 | `store-path`: `store/app.db` | `path("secret:store-path")` | `{ kind: "invalid-path", name: "store-path" }` |
 | S8 | any | `text("not-a-reference")` | `{ kind: "invalid-ref" }` |
-| S9 | `FINANCE_SECRETS_DIR` unset | `openSecrets({})` | `{ kind: "not-configured" }` |
+| S9 | `FINANCE_SECRETS_DIR` unset | `openSecrets({}, R)` | `{ kind: "not-configured" }` |
+| S10 | `FINANCE_SECRETS_DIR` is `R/keys`, an existing directory | `openSecrets(env, R)` | `{ kind: "dir-in-repository" }` |
 
 ## Config options
 
@@ -171,7 +189,7 @@ No option in the instance config. One environment variable, next to `FINANCE_CON
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
-| `FINANCE_SECRETS_DIR` | absolute path | required, no default | Private directory with one file per secret. The file name is the name in `secret:<name>` | `"/etc/example-app/credentials"` |
+| `FINANCE_SECRETS_DIR` | absolute path | required, no default | Private directory, outside this repository, with one file per secret. The file name is the name in `secret:<name>` | `"/etc/example-app/credentials"` |
 
 ## Out of scope
 
@@ -182,6 +200,7 @@ No option in the instance config. One environment variable, next to `FINANCE_CON
 - Checking every reference in the config. An entry point resolves only the references it needs.
 - Resolving the references of banks and Actual Budget; later entry points do that with this module.
 - Clearing values from memory. A caller may overwrite a key array; strings cannot be overwritten.
+- Detecting a secrets directory inside another git repository or a synchronised folder.
 - Windows (the app runs on Linux).
 
 ## Open questions

@@ -42,6 +42,7 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] SR1 Exports and boundaries. SR2 Directory checks. SR3 Text and trailing line break. SR4 File modes.
 - [ ] SR5 Missing and special files. SR6 Size and encoding. SR7 Invalid references. SR8 Paths. SR9 Keys.
 - [ ] SR10 Messages without values. SR11 No cache, no writes. SR12 Examples.
+- [ ] SR13 A secrets directory inside the repository is refused, also through a symbolic link.
 
 `src/store/SPEC.md` § Access link file:
 - [ ] AL1 Exports. AL2 Create with mode `0o600`. AL3 Replace. AL4 Never replace anything else.
@@ -88,6 +89,8 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
     only when the rules themselves cannot be built [U: decision].
   - D10 The store arguments are constants in `limits.ts`: 1 000 ms, 262 144 and 1 048 576 bytes
     [U: decision].
+  - D11 A secrets directory inside this repository is refused, whatever its name [V: decision, owner
+    chose].
 - Tests use synthetic secrets and temporary files only, never real credentials or data.
 - Out of scope: building the baseline from stored data, TLS, and any proxy, VPN or service manager
   setup [V: SPEC § Out of scope].

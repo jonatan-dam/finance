@@ -206,6 +206,8 @@ export type RunIo = {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Absolute path of the repository's `data` directory; does not depend on the working directory. */
   readonly dataDir: string;
+  /** Absolute path of the repository; a secrets directory inside it is refused. */
+  readonly repoDir: string;
   /** Whether stdout is a terminal (`process.stdout.isTTY === true`). */
   readonly stdoutIsTerminal: boolean;
   /** Writes one line to stdout. Only access links go here. */
@@ -223,10 +225,11 @@ export function runPlannerWeb(io: RunIo): Promise<0 | 1>;
 
 // demo.ts
 
-/** What the demo takes from the process. It has no `env`: the demo never sees the instance's paths. */
+/**
+ * What the demo takes from the process. It has no `env`: the demo never sees the instance's paths. The
+ * synthetic example files are read from `repoDir`.
+ */
 export type DemoIo = Omit<RunIo, "env" | "stdoutIsTerminal"> & {
-  /** Absolute path of the repository, for the synthetic example files. */
-  readonly repoDir: string;
   /** Absolute path in which the demo makes its own temporary directory (`os.tmpdir()`). */
   readonly tempRoot: string;
 };
@@ -243,7 +246,7 @@ result is 1. A failing step reports every problem it finds, and later steps do n
 3. **Link destination**: the terminal if `stdoutIsTerminal`, else the file
    `planner_web.access_link_file`. With neither, the message is `stdout is not a terminal and
    planner_web.access_link_file is not set`.
-4. **Secrets**: `openSecrets`, then `path` of `store.path_ref`, `key` of `store.key_ref` with
+4. **Secrets**: `openSecrets` with `env` and `repoDir`, then `path` of `store.path_ref`, `key` of `store.key_ref` with
    `STORE_KEY_BYTES`, and `path` of `planner_web.baseline_path_ref`. All three are tried, and each
    error is written with `formatSecretError`.
 5. **Facts**: `loadData(dataDir)`. Issues are written with `formatFactsIssues`.
@@ -796,7 +799,8 @@ Start and stop
 Errors
 - [ ] W37 Each of these gives the result 1, the stated message, and nothing on stdout: no
       `FINANCE_CONFIG`; an invalid config (every issue is listed); no `planner_web`; no terminal and no
-      `access_link_file`; no `FINANCE_SECRETS_DIR`; a broken data directory; a wrong store key (`store:
+      `access_link_file`; no `FINANCE_SECRETS_DIR`; a secrets directory inside
+      `repoDir`; a broken data directory; a wrong store key (`store:
       wrong-key`); a port in use (`EADDRINUSE`).
 - [ ] W38 With all three secrets missing or bad, stderr has one line for each, with its name. No store
       file is created when any step before 7 fails.

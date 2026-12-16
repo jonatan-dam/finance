@@ -19,6 +19,8 @@ command all secrets.
 - A new module, `src/secret-refs`, resolves references. Only entry points import it; they pass ready
   values to the other modules. (The name `secrets` is not used, because git ignores every directory
   with that name.)
+- A secrets directory inside this public repository is refused, so a secret cannot be committed by
+  mistake.
 - It fails closed. Files that other users can access or the group can write are refused, as are
   symbolic links. Errors name the secret at most, never a value or a path.
 - The app never creates or changes a secret. The store key is 64 hex digits that the user generates.
