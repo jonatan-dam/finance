@@ -10,6 +10,8 @@ spec gate and merged (PR #73).
 URL port and characters (T030: ASCII only, port 1–65535 and no `%` in the host, for both
 `actual.server_url` and `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
 Access link file (T032: `planner_web.access_link_file`): draft, awaiting spec gate.
+Loan schedule options (T033: `loans[].interest_rounding`, `loans[].max_schedule_rows`, the term set for
+serial loans): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -24,7 +26,7 @@ All exports go through `src/config/index.ts`.
 ### Instance config
 
 ```ts
-import type { Money, Rate } from "../core/index.js";
+import type { Money, Rate, RoundingMode } from "../core/index.js";
 
 // ---- Results and errors ----
 
@@ -220,10 +222,15 @@ export type LoanConfig = {
   readonly principal_ore?: Money;
   readonly term_months?: number;
   readonly start_date?: IsoDate;
+  /** Interest plus principal of each payment; the fee comes on top. Not enough alone for a serial loan (T033). */
   readonly monthly_payment_ore?: Money;
   /** ZERO when absent. */
   readonly fees_per_payment_ore: Money;
   readonly payment_day: number;
+  /** How each month's interest is rounded to whole øre; "half-away-from-zero" when absent (T033). */
+  readonly interest_rounding: RoundingMode;
+  /** Longest schedule computed for this loan; integer ≥ 1; 1200 when absent (T033). */
+  readonly max_schedule_rows: number;
   readonly detection: LoanDetection;
   readonly balance_entry: "monthly_manual";
 };
@@ -281,6 +288,18 @@ export type StoreConfig = {
 - `loans[]`: either `monthly_payment_ore`, or all of `principal_ore`, `term_months`, `start_date`
   (both allowed). `detection` has at least one of `payee_account`, `kid`, `payee_name_contains`.
   `rate.fact_prefix` matches the fact-id pattern of `src/facts` (its existence is not checked here).
+- Loan schedule options (T033), all `invalid-schema`:
+  - A loan with `amortisation: "serial"` needs all of `principal_ore`, `term_months` and `start_date`,
+    also when it has `monthly_payment_ore`, because a fixed payment describes an annuity only. However
+    many of them are missing, it is one issue, at `loans[i]`, like the rule above. A serial loan with
+    all three may also have `monthly_payment_ore`; the loans module ignores it.
+  - `loans[].interest_rounding` is optional and is one of core's five `RoundingMode` values. Default
+    `"half-away-from-zero"`.
+  - `loans[].max_schedule_rows` is optional, a safe integer ≥ 1 with no upper bound. Default 1200.
+  - There is no rule between `term_months` and `max_schedule_rows`; the schedule function reports a term
+    above the cap (`src/loans/SPEC.md` § Amortisation).
+  - Defaults are filled in by config: every returned loan has both fields.
+  - Config does not map a loan to schedule input; that is `scheduleInputFromConfig` in `src/loans`.
 - `tax.withholding` `"table"` requires `table_number` (non-empty) and forbids `withholding_percent`;
   `"percent"` requires `withholding_percent` and forbids `table_number`.
 - `tax.holiday_pay_month` is optional, an integer 1–12, default 6. `tax.half_tax_month` is required
@@ -815,6 +834,36 @@ Every case starts from `fixtures/config/valid.json`, with `planner_web.access_li
 - [ ] LF3 `config/example.json` carries `planner_web.access_link_file` with a synthetic value and loads
       with `ok: true`. The approved T014 tests pass unchanged.
 
+<a id="loan-schedule-options"></a>
+
+### Loan schedule options (T033)
+
+Every case starts from `fixtures/config/valid.json`, whose `loans[0]` is serial with the full term set
+and whose `loans[1]` is an annuity with only `monthly_payment_ore`. The fixture itself does not change.
+
+- [ ] LO1 A loan without the two options loads, and the returned loan has `interest_rounding`
+      `"half-away-from-zero"` and `max_schedule_rows` `1200`. This holds for every loan in the list.
+- [ ] LO2 `interest_rounding` accepts `"half-away-from-zero"`, `"half-even"`, `"floor"`, `"ceil"` and
+      `"toward-zero"`, each returned unchanged. It rejects `"round"`, `"Floor"`, `""`, `1` and `null` at
+      `loans[0].interest_rounding`.
+- [ ] LO3 `max_schedule_rows` accepts `1`, `600`, `1200` and `1000000`, each returned unchanged. It
+      rejects `0`, `-1`, `2.5`, `"600"`, `null` and `2**53` at `loans[0].max_schedule_rows`.
+- [ ] LO4 A serial loan with `monthly_payment_ore` and without any one of `principal_ore`, `term_months`
+      or `start_date`, or without all three, gives exactly one issue, `invalid-schema` at `loans[0]`. A
+      serial loan with all three loads with and without `monthly_payment_ore`. An annuity with only
+      `monthly_payment_ore` still loads.
+- [ ] LO5 No rule links the term and the cap: `term_months: 1300` without `max_schedule_rows`, and
+      `term_months: 120` with `max_schedule_rows: 1`, both load.
+- [ ] LO6 An unknown key next to the options, `loans[0].interest_rounding_mode`, gives `invalid-schema` at
+      that path. The new problems are reported together: `interest_rounding: "round"` and
+      `max_schedule_rows: 0` on one loan give at least those two issues.
+- [ ] LO7 No issue `message` contains a value from the new fields. Checked with
+      `interest_rounding: "zz-distinct-mode-zz"` and `max_schedule_rows: 987654.5`.
+- [ ] LO8 `LoanConfig.interest_rounding` is core's `RoundingMode` and `LoanConfig.max_schedule_rows` is
+      `number`, both required in the returned type (type-level test).
+- [ ] LO9 `config/example.json` carries both options, with synthetic values, on one loan and neither on
+      another, and loads with `ok: true`. The approved config tests pass unchanged.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -913,6 +962,16 @@ accepted values of N1 and N4–N7 for that field):
   `https://[::1]`, with or without the path `/cb` after the port: the URL with the port `:p` is valid
   exactly when `p` is 1–65535. With one or more zeros put before the digits of `p`, it is never valid.
 
+Property-test invariants (T033; the generators cover the two loan options, both kinds of loan and both
+forms):
+- In every `ok` config, each loan has an `interest_rounding` that is one of the five modes and a
+  `max_schedule_rows` that is a safe integer ≥ 1. Each serial loan has `principal_ore`, `term_months` and
+  `start_date`.
+- Removing either option from a loan of a valid config gives the same returned config, except that the
+  field equals its default.
+- Changing an annuity that has only `monthly_payment_ore` to `"serial"` makes a valid config invalid, with
+  an issue at that loan.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -988,6 +1047,11 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | extra key `actual["zz_extra-key.1"]` | `invalid-schema` at `actual.zz_extra-key.1` |
 | extra key `actual["bad key"]` | `invalid-schema` at `actual.<unprintable key>` |
 | extra key `actual["x\nf.json: forged: line"]` | `invalid-schema` at `actual.<unprintable key>`; one output line per issue |
+| `loans[0].interest_rounding: "floor"`, `loans[0].max_schedule_rows: 600` (T033) | `ok: true`, returned unchanged |
+| neither option on `loans[0]` (T033) | `ok: true`, returned `"half-away-from-zero"` and `1200` |
+| `loans[0].interest_rounding: "round"` (T033) | `invalid-schema` at `loans[0].interest_rounding` |
+| `loans[0].max_schedule_rows: 0` (T033) | `invalid-schema` at `loans[0].max_schedule_rows` |
+| `loans[1].amortisation: "serial"`, only `monthly_payment_ore` (T033) | `invalid-schema` at `loans[1]` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1011,7 +1075,8 @@ config). `"p2": {..., "pending_has_stable_id": true, "stable_id_field": "entry_r
 Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "other", "amortisation": "serial",
 "rate": {"source": "config", "value": "4.5"}, "principal_ore": 10000000, "term_months": 120,
 "start_date": "2026-01-01", "payment_day": 20, "detection": {"from_account": "acc-001",
-"payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`.
+"payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`,
+`interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033).
 
 ## Config options
 
@@ -1027,7 +1092,12 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].kind` | `student` \| `mortgage` \| `other` | required | What the loan is | `"other"` |
 | `loans[].amortisation` | `annuity` \| `serial` | required | Repayment profile used by the loans module | `"serial"` |
 | `loans[].rate` | fact prefix or percent string | required | Floating rate from a published fact series, or a fixed rate | `{"source": "config", "value": "4.5"}` |
-| `loans[].fees_per_payment_ore` | Money | `0` | Fee charged with each payment | `5000` |
+| `loans[].monthly_payment_ore` | Money > 0 | absent; enough alone for an annuity only | Fixed monthly payment, interest plus principal without the fee; an annuity uses it instead of the term (T033) | `250000` |
+| `loans[].fees_per_payment_ore` | Money | `0` | Fee charged with each payment, on top of `monthly_payment_ore` | `5000` |
+| `loans[].start_date` | `YYYY-MM-DD` | required for a serial loan and for an annuity without `monthly_payment_ore` | The first payment is the first payment day on or after this date; when the lender skips a month, use the date of the first payment (T033, `src/loans/SPEC.md` § Schedule input from config) | `"2026-01-01"` |
+| `loans[].payment_day` | integer 1–31 | required | Day of the month the payment is due; the last day of a shorter month (T033) | `20` |
+| `loans[].interest_rounding` | `"half-away-from-zero"` \| `"half-even"` \| `"floor"` \| `"ceil"` \| `"toward-zero"` | `"half-away-from-zero"` | How this loan's monthly interest is rounded to whole øre; set it to match the lender's statements (T033) | `"floor"` |
+| `loans[].max_schedule_rows` | integer ≥ 1 | `1200` | Longest schedule computed for this loan; a fixed payment that would take longer is reported as too low (T033) | `600` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
@@ -1131,13 +1201,20 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A grammar for `https` host names, such as rejecting `_`, an empty label or a trailing dot.
   - Rejecting a scheme's default port written out, or any other port from 1 to 65535.
   - `planner_web.port` and `planner_web.allowed_hosts`, which keep their own rules (T014).
+- T033 leaves these out:
+  - Mapping a loan to schedule input and counting the remaining months (`src/loans`).
+  - A rule between `term_months` and `max_schedule_rows` (decided against at the T033 interview), and an
+    upper bound on `max_schedule_rows`.
+  - Rejecting or warning about a `monthly_payment_ore` that a serial loan does not use, or term fields
+    that an annuity with a fixed payment does not use.
 
 ## Open questions
 
 - Should `loadConfig` refuse a file marked `"_synthetic": true` outside tests, so the example can never run as a real instance [?].
 - Whether more `adapter`, `kind`, `channel` or `access` values are needed; each addition is a schema change [?].
 - How bank quirk profiles are versioned (ADR 0003); deferred to the adapter tasks [?].
-- Whether `payment_day` 29–31 needs a month-end rule; left to the loans module [?].
+- `payment_day` 29–31: decided in T033, the last day of a shorter month (`src/loans/SPEC.md` § Schedule
+  input from config) [U: decision].
 - Whether a profile that no bank references should be rejected or reported [?]. Today it is valid,
   and `config/example.json` carries one to show the stable-id branch (T010).
 - Whether an adapter should reject a profile whose `stable_id_field` it knows to be unstable on its
@@ -1171,3 +1248,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   (T030).
 - Whether the Actual Budget server's credential is an API key or a server password; the field keeps
   the name `api_key_ref` either way [U] (T020).
+- Which rounding mode a given lender uses for monthly interest [?]. It is a per-loan option, found by
+  comparing a statement with the schedule, and not a public fact (T033).
+- The defaults of the two loan options repeat `DEFAULT_LOAN_CONVENTIONS` in `src/loans`, because config may
+  not import loans. Loans criterion M4 checks that they stay equal [U: decision] (T033).
