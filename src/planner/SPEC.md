@@ -1,7 +1,8 @@
 # Planner: specification
 
-Status: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lending checks matched to
-the verified facts: other debt, credit limits, other secured debt) approved at the T026 spec gate;
+Status: draft, awaiting spec gate (T029 amendment: the unit of the label and name length; P34–P36, E31
+and E32). Earlier parts: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lending
+checks matched to the verified facts: other debt, credit limits, other secured debt) approved at the T026 spec gate;
 both implemented and merged (T026, PR #65). T027 amendment (card percent range, exact error paths,
 name rule, savings at a negative net income, shortfall invariant, deduction sources; P27–P33 and
 E27–E30): approved at the T027 spec gate and merged (PR #68).
@@ -325,8 +326,11 @@ Amounts are øre. "Rounded up" or "down" means to whole øre unless whole krone 
 
 **Plan validation**, first problem returned, in this order. Rules 1–6 apply to the baseline and to the
 result of `applyChanges`; rule 7 applies only to the baseline passed to `evaluateScenario`:
-1. Ids are non-empty and match `^[a-z0-9][a-z0-9-]*$` (at most 64 characters); labels are non-empty,
-   at most 100 characters: `invalid-plan` with the path (e.g. `debts[1].id`) and rule `id` or `label`.
+1. Ids are non-empty and match `^[a-z0-9][a-z0-9-]*$` (at most 64 characters); labels are 1 to
+   100 characters long: `invalid-plan` with the path (e.g. `debts[1].id`) and rule `id` or `label`.
+   The length of a label is its number of UTF-16 code units (the string's `length`) [V: decision,
+   T029]. A letter such as `å` (U+00E5) counts as 1, and a character above U+FFFF, such as most emoji,
+   as 2. The text is counted as given: it is not trimmed, normalised or checked for valid Unicode.
 2. Within each collection ids are unique: `duplicate-id` with the collection and id.
 3. Every Money field is ≥ 0: `invalid-plan`, rule `non-negative`. Then every percentage card's
    `percent` is from 0 to 100, both ends included: rule `card-percent-range`, path
@@ -510,7 +514,7 @@ every level. An optional top-level `"_synthetic": true` is allowed for fixtures 
 - The version stays 1 although T026 adds `other_secured_debt_ore` and T027 limits the card percent: no
   part of the app writes scenario documents yet [V: `src/planner-web` has no code].
 - Ids and labels follow the plan rules. Amounts are safe integers ≥ 0; `term_months` an integer ≥ 1.
-- `name` follows the label rule: 1 to 100 characters, counted as given, not trimmed. Only
+- `name` follows the label rule: 1 to 100 UTF-16 code units, counted as given, not trimmed. Only
   `parseScenario` checks it; `evaluateScenario` does not read the name.
 - A card `percent` is from 0 to 100, both ends included, with the same exact comparison as plan
   validation. A value outside gives one issue at the card's `percent` path, e.g.
@@ -644,6 +648,22 @@ Only P27 and P28 change behaviour. The others state what the code already does.
 - [ ] P33 The shortfall invariant below holds as a property test over generated totals, categories and
       edits, negative net incomes included.
 
+### Name and label length (T029)
+
+The code already does this; the criteria add tests and no behaviour change. 😀 is U+1F600: one code
+point, two UTF-16 code units.
+
+- [ ] P34 Plan validation: a label of 50 × 😀 (100 code units) is accepted, and the same text plus `x`
+      (101 code units, 51 code points) gives `invalid-plan` with rule `label` and the label's path.
+      This holds for incomes, debts, fixed costs and categories, from `evaluateScenario` for a baseline
+      and from `applyChanges`.
+- [ ] P35 Scenario document: with the same two texts, the `label` of `add-loan`, `add-income` and
+      `add-fixed-cost`, and the `name`, each parse unchanged with the first and give exactly one issue,
+      at that field's path, with the second.
+- [ ] P36 The length invariant below holds as a property test over generated strings of 0 to 110 code
+      units that mix characters of one and of two code units, for a plan label, a document label and
+      the `name`.
+
 ## Invariants
 
 Property tests over generated synthetic plans, scenarios, options and edits:
@@ -661,6 +681,7 @@ Property tests over generated synthetic plans, scenarios, options and edits:
 - No changes and no edits: scenario equals baseline and the difference is zero.
 - `Difference` fields equal scenario minus baseline for every field.
 - `parseScenario(serialiseScenario(s))` deep-equals `s` for every `s` that follows the document's rules.
+- A label or a scenario `name` meets the label rule exactly when it has 1 to 100 UTF-16 code units.
 - A lending check is `unknown` exactly when one of its needed facts is unknown, or, for the stress
   test only, when Σ `otherDebt` > 0 and the surplus is ≥ 0. It is never `pass` or `fail` on an unknown
   fact, and the stress test is never `pass` while Σ `otherDebt` > 0.
@@ -702,6 +723,8 @@ property value 750 000, other secured debt 0. Change O = set-borrower `b2` gross
 | E27 | E11 with percent card "100" | withholding 50 000, net 0; available −13 000; savings 0; all categories 0; shortfall 13 000. With "0": withholding 0, net 50 000 |
 | E28 | E11 with percent card "100.01" | `parseScenario`: one issue at `changes[1].card.percent`. `applyChanges`: `invalid-plan`, path `incomes[0].amount.card.percent`, rule `card-percent-range` |
 | E29 | `suggestBudget`: net −25 000, no costs, savings percent "10", categories as B | available −25 000; savings 0; all categories 0; shortfall 25 000 |
+| E31 | the scenario document example with `name` 50 × 😀 | parses, `name` unchanged. With 50 × 😀 plus `x`: one issue, at `name` |
+| E32 | baseline B with 50 × 😀 as the label of `debt-001` | valid, same numbers as E1. With 50 × 😀 plus `x`: `invalid-plan`, path `debts[0].label`, rule `label` |
 
 Lending and deduction, with synthetic facts (invented values, not the real rules): `rate_addition`
 "2", `minimum_rate` "8", `max_factor` "4", `max_share` "80", text facts "synthetic", all label `V`;
@@ -729,8 +752,8 @@ rounding, so they hold for every interest rounding mode; loans criterion A14 che
 ## Config options
 
 Planner options reach `evaluateScenario` as `PlannerOptions`. The instance-config schema has the
-`planner` section (T014); the caller maps it. T026 and T027 add no option: credit limits, other debt,
-other secured debt and tax cards are part of the plan. Owner values live in the private instance
+`planner` section (T014); the caller maps it. T026, T027 and T029 add no option: credit limits, other
+debt, other secured debt and tax cards are part of the plan. Owner values live in the private instance
 config; the values below are synthetic.
 
 | Name | Type | Default | Description | Example |
@@ -758,6 +781,8 @@ config; the values below are synthetic.
 - Withholding beyond a one-month period lookup; tax-card changes and the full yearly tax projection.
 - An upper bound for `tax.withholding_percent` in the instance config, or a range check in `src/tax`:
   the planner checks its own plan and scenario documents only.
+- Counting what a reader sees as one character, Unicode normalisation, and rejecting invalid Unicode in
+  labels and names. Ids are ASCII only, so the unit does not matter for them.
 - Rounding suggestions to whole krone or larger steps.
 - The optimiser (a separate app, ADR 0007).
 - Any AI (ADR 0005). Any write to Actual Budget or real transactions.

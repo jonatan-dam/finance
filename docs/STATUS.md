@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T028 (feature, config and facts: raw-string checks for `redirect_url`, key-name criteria in facts): **merged**.
+T029 (feature, planner: unit of the name and label length): spec written, **awaiting the spec gate**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T028, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T029 (task added): the planner SPEC states that the 100-character name and label limit counts
-   UTF-16 code units; boundary tests, no behaviour change.
+1. T029, after the spec gate: plan, then boundary tests for the 100-character name and label limit,
+   counted in UTF-16 code units; no behaviour change.
 2. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
    aggregator accepts an `http://localhost` redirect or a query string [U].
 3. Planner-web, after item 1; it can use T015's store ports (in-memory fakes first).
