@@ -155,11 +155,11 @@ function isAllowedServerUrl(s: string): boolean {
 }
 
 /**
- * Consent redirect URL (T011): the server_url rule, but a query string is allowed. Any `#` in the raw
- * string is rejected, because a bare trailing `#` parses to an empty `hash` (plan step 1).
+ * Consent redirect URL (T011, T028): the server_url rule, but a query string is allowed. Rejecting any
+ * `#` in the raw string also guarantees an empty `hash`.
  */
 function isAllowedRedirectUrl(s: string): boolean {
-  if (s.includes("#")) return false;
+  if (!isAllowedUrlText(s, URL_FORBIDDEN_CHARS)) return false;
   const url = parseUrl(s);
   return url !== undefined && isHttpsOrLocalNoUserInfo(url);
 }
@@ -345,7 +345,7 @@ const store = z.strictObject({
 const enableBanking = z.strictObject({
   redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
     error:
-      "redirect_url must be an absolute https URL (http only for localhost), with no user info or fragment",
+      "redirect_url must be an absolute https URL (http only for localhost), written with no user info, fragment, @, backslash, whitespace or control character",
   }),
   max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
   retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
