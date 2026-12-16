@@ -52,17 +52,47 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the draft awaits the spec gate.
-- **Done:** SPEC sections in planner-web (§ Startup), secret-refs (new), store and config (§ Access link
-  file); ADR 0012 proposed; ADR 0010 amendment proposed.
-- **Next step:** the owner approves or rejects the spec. Then the tests phase. It must update approved
-  tests that this SPEC changes on purpose: the W1 boundary test in
-  `src/planner-web/planner-web.exports.test.ts` (it forbids `main.ts` and the new imports) and store's
-  exact export lists.
-- **Failing checks:** none. `pnpm public:check` passes; the other checks were not run (no code changed).
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/secret-refs/SPEC.md`,
-  `src/secret-refs/CLAUDE.md`, `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/config/SPEC.md`,
-  `docs/adr/0010-planner-page-access.md`, `docs/adr/0012-secrets-directory.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase **in progress**, stopped at the turn budget. The tests for config,
+  store and secret-refs are written. The planner-web tests (W1 amended, W33–W45) are **not written**, so
+  the tests gate is not ready.
+- **Done** (commit `T032: hand-off tests`; interface stubs in `src/secret-refs`, `src/store` and the
+  optional field in `src/config/types.ts`):
+  - `src/config/config.access-link-file.test.ts`: LF1–LF3. Fails: the field is an unknown key, and the
+    example config has none.
+  - `src/store/access-link-file.test.ts`: AL1–AL7, examples 1–5, the property. Fails: not implemented.
+  - `src/secret-refs/secret-refs.directory.test.ts`: SR2, SR13, S9, S10. Fails: not implemented.
+  - `src/secret-refs/secret-refs.values.test.ts`: SR3–SR9, SR11, SR12 (S1–S8). Fails: not implemented.
+  - `src/secret-refs/secret-refs.messages.test.ts`: SR10. Fails: not implemented.
+  - `src/secret-refs/secret-refs.properties.test.ts`: the invariants, and SR7 "no file is opened"
+    (`node:fs` with a record of opened paths). Fails: not implemented.
+  - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1. Only "who imports it" fails (no `run.ts`); the
+    static checks pass against the stubs and guard the implementation.
+  - The type-only test of AL1 passes against the stubs too.
+- **Next step:** a fresh tests session writes the planner-web tests, then ends the phase:
+  1. `src/planner-web/planner-web.exports.test.ts`: amend W1 for the new imports, drop "there is no
+     main.ts yet", allow `process` and `Date.now` in the two entry files only, and add the four new
+     constants to the `limits.ts` check.
+  2. A helper `tests/helpers/startup.ts` and new tests for W33–W45, Y1–Y10 and the two startup
+     invariants. This role may not create `run.ts` or `demo.ts`. So declare `RunIo` and `DemoIo` in the
+     helper, load the files with a dynamic import, and throw "not implemented" when a file is missing.
+  3. Setup idea: `fixtures/config/valid.json` (income year 2030) on a free port below 32768; a data
+     directory from `fixtures/planner/data.json`, `fixtures/facts/data/tax/2030.json` and pins for a zip
+     from `tests/helpers/tables.ts`; markers in every secret, path and label, checked after each run.
+     `openFilesUnder` in `tests/helpers/files.ts` shows whether the store is closed.
+  4. The key overwritten with zeros and the store constants can be seen by wrapping `openStore` with
+     `vi.mock`. The demo reads its sources from `repoDir`, so a temporary `repoDir` can have a free port.
+- **Failing checks:** `pnpm test` fails in the new test files only, as intended before implementation.
+  `pnpm fixtures:check` passes. `pnpm typecheck` had one error in the boundaries test; it was corrected
+  afterwards, and the commit was made only after a clean type check.
+- **Files changed:** the test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
+  `src/config/config.planner-types.test.ts`, `src/store/index.ts`, `src/store/types.ts`,
+  `src/secret-refs/index.ts`, `src/secret-refs/types.ts`, `tests/helpers/files.ts`,
+  `tests/helpers/secret-refs.ts`, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: LF3 says that the approved T014 tests pass unchanged, but two of them cannot: PL1 wants
+  exactly five keys in the example config's `planner_web`, and PL14 wants exactly five fields in
+  `PlannerWebConfig`. Both were changed only to allow `access_link_file`. The tests gate should confirm.
+- SPEC-QUESTION: W1 says that no other file imports `run.ts`, `demo.ts` or an entry file. Read as: `run.ts`
+  only from `main.ts` and `demo.ts`, `demo.ts` only from `demo-main.ts`, and the entry files from nowhere.
 
 ## Decisions and assumptions (with labels)
 - Module, type and spec anchor inferred from the title and the SPEC. Risk is security [V: decision,
