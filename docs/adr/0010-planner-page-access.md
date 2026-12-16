@@ -37,6 +37,13 @@ The page shows hypothetical financial values, so leaks matter more than convenie
   a system log, readers of that log can use a pending token [U]; a token file is a later option.
 - Remote access depends on setup outside the repository, which this project cannot test.
 
+## Amendment (T032), proposed at the T032 spec gate
+
+- The access link goes to stdout only when stdout is a terminal. Otherwise it is written to a private
+  file (mode 0600) named by `planner_web.access_link_file`, and the app refuses to start if that option
+  is missing. The link therefore does not reach a service manager's log.
+- The link is shown only once the server listens. The file is deleted on a normal stop.
+
 ## Sources
 
 - ADR 0007 (planner local page) and ADR 0003 (I/O boundary).

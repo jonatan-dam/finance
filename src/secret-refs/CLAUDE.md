@@ -1,0 +1,20 @@
+# src/secret-refs
+
+Purpose: Resolves the config's `secret:<name>` references to values, one file per secret in a private directory (ADR 0012).
+Read SPEC.md first. Public API: `src/secret-refs/index.ts` (nothing else is imported from outside).
+
+## Invariants
+- Fails closed: no default directory, no fallback source, no partial value.
+- Errors and messages carry the secret's name at most, never a value, a part or length of it, or a path.
+  An invalid reference is not repeated: it could be a pasted secret.
+- A file that other users can access, or the group can write, is refused. So is a symbolic link.
+- Read only: never creates, changes or deletes a file. Never logs, never uses the network, never caches.
+- No real credentials. Tests use invented secrets in temporary directories; fixtures carry "_synthetic": true.
+
+## Imports
+- May import: `src/core/index.ts`, `src/config/index.ts`; `node:fs`, `node:path`.
+- Must not import any other module, nor another module's internal files.
+- Imported only by entry points (composition roots), today `src/planner-web/run.ts`. Other modules get
+  ready values as arguments.
+
+Test only this module: `pnpm test -- src/secret-refs`
