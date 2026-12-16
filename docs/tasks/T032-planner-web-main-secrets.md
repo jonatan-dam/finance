@@ -52,11 +52,19 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase **in progress**, stopped at the turn budget. The tests for config,
-  store and secret-refs are written. The planner-web tests (W1 amended, W33–W45) are **not written**, so
-  the tests gate is not ready.
-- **Done** (commit `T032: hand-off tests`; interface stubs in `src/secret-refs`, `src/store` and the
-  optional field in `src/config/types.ts`):
+- **Phase and state:** plan written (`docs/tasks/T032-plan.md`, 7 steps) and ready for the plan gate to look
+  at, but the task is **blocked** by two things for the owner:
+  - P1 The tests gate was approved at the commit where the tests phase was still in progress [V: approvals
+    log]. The planner-web tests (W1 amended, W33–W45) are **not written**, and the frozen
+    `planner-web.exports.test.ts` still forbids `main.ts`, so no implementation can pass `pnpm check`.
+  - P2 W45 needs two scripts in `package.json`, which no role may write while `allow_deps` is false [V:
+    `.claude/roles.json`].
+- **Next step (owner):** do not approve the plan gate. Run `pnpm task unblock T032 tests`, and commit the two
+  script lines from the plan (P2) on the task branch. The tests session then does "Next step (tests)" below.
+  After its gate the plan phase runs again: check the plan against the new tests and change only what differs.
+- **Done in the plan phase** (commit `T032: hand-off plan`): the plan. No code or tests changed.
+- **Done in the tests phase** (commit `T032: hand-off tests`; interface stubs in `src/secret-refs`,
+  `src/store` and the optional field in `src/config/types.ts`):
   - `src/config/config.access-link-file.test.ts`: LF1–LF3. Fails: the field is an unknown key, and the
     example config has none.
   - `src/store/access-link-file.test.ts`: AL1–AL7, examples 1–5, the property. Fails: not implemented.
@@ -68,7 +76,7 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
   - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1. Only "who imports it" fails (no `run.ts`); the
     static checks pass against the stubs and guard the implementation.
   - The type-only test of AL1 passes against the stubs too.
-- **Next step:** a fresh tests session writes the planner-web tests, then ends the phase:
+- **Next step (tests):** a fresh tests session writes the planner-web tests, then ends the phase:
   1. `src/planner-web/planner-web.exports.test.ts`: amend W1 for the new imports, drop "there is no
      main.ts yet", allow `process` and `Date.now` in the two entry files only, and add the four new
      constants to the `limits.ts` check.
@@ -84,7 +92,8 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - **Failing checks:** `pnpm test` fails in the new test files only, as intended before implementation.
   `pnpm fixtures:check` passes. `pnpm typecheck` had one error in the boundaries test; it was corrected
   afterwards, and the commit was made only after a clean type check.
-- **Files changed:** the test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
+- **Files changed:** plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
+  test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
   `src/config/config.planner-types.test.ts`, `src/store/index.ts`, `src/store/types.ts`,
   `src/secret-refs/index.ts`, `src/secret-refs/types.ts`, `tests/helpers/files.ts`,
   `tests/helpers/secret-refs.ts`, `docs/STATUS.md`, this file.
@@ -121,6 +130,8 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
     [U: decision].
   - D11 A secrets directory inside this repository is refused, whatever its name [V: decision, owner
     chose].
+- Plan phase: the design decisions D1–D14 of `T032-plan.md` are numbered separately from this list. Its D14
+  settles two demo cases that the SPEC leaves open [U: decision].
 - Tests use synthetic secrets and temporary files only, never real credentials or data.
 - Out of scope: building the baseline from stored data, TLS, and any proxy, VPN or service manager
   setup [V: SPEC § Out of scope].
