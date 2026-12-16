@@ -6,15 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T031 (feature, planner-web: local server without `main.ts`): **implemented, `pnpm check`
-passes; next are the code and security reviews** (see the task file).
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T030, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T031 (feature, planner-web: local server without `main.ts`): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T031, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. After T031: planner-web `main.ts` and resolving `secret:<name>` references (new task, risk
-   security). Until then no command starts the page.
+1. Planner-web `main.ts` and resolving named secret references (new task, risk security). Until
+   then no command starts the page, and the pages have not been viewed in a browser.
 2. Loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
@@ -26,7 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T031: three SPEC questions are still open in the task file. Not blocking.
+- SPEC.md status line for planner-web still says draft (T031 amendment).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

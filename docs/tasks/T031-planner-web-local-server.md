@@ -135,7 +135,7 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, done: all 7 plan steps. No dispute is open.
+- **Phase and state:** merge gate: status written as merged
 - **Done** in the last session, after `T031: baseline parser, formatting, settings and limits`:
   - `T031: escaping template, route table and sessions`
   - `T031: pages, change forms and compare page`
