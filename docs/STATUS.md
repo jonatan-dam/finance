@@ -12,8 +12,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
-   aggregator accepts an `http://localhost` redirect or a query string [U].
+1. T030 (config: port `0` and non-ASCII host names in URLs), task file added. Still open from T020:
+   whether the aggregator accepts an `http://localhost` redirect or a query string [U].
 2. Planner-web; it can use T015's store ports (in-memory fakes first). It must trim names and labels
    typed in the change forms, as its SPEC now says (W13 is tested there).
 3. Loans follow-ups, see below.
