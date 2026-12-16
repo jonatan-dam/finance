@@ -46,11 +46,13 @@ code units.
   (`src/planner/rules.ts`) temporarily count code points, see P34, P35, P36, E31 and E32 fail, restore.
 - **Second tests session (2026-12-16):** compared the tests with P34–P36, E31 and E32 and found no gap; no
   test file changed. The type check, fixtures check and `pnpm check` pass.
+- **Third tests session (2026-12-16, a runner restart):** same comparison, same result: no gap, no test
+  file changed. The type check, all tests and the fixtures check pass; `pnpm check` was not run again.
 - **Next step:** the owner reviews the tests, then runs `pnpm task unblock T029 "[tests]"` and
   `pnpm task approve T029 tests`; the plan phase follows. The runner restarts this phase up to three
   times (`handoff_restarts_max`), and no restart can meet the postcondition: the runner can be stopped.
   If a fresh tests session starts anyway, it changes nothing and ends.
-- **Failing checks:** none; `pnpm check` passes.
+- **Failing checks:** none.
 - **Files changed:** `src/planner/planner.label-length.test.ts`, `src/planner/planner.examples.test.ts`,
   `tests/helpers/planner.ts`, `docs/tasks/T029-planner-name-label-length.md`, `docs/STATUS.md`.
 
