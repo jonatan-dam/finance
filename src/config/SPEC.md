@@ -5,6 +5,7 @@ T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
 Planner options (T014: `planner`, `planner_web`): approved at the T014 spec gate and merged (PR #38).
 Server URL and keys (T020: `actual.server_url` raw-string rule, `actual.api_key_ref`, key names in
 issue paths): approved at the T020 spec gate and merged (PR #53).
+Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -334,8 +335,20 @@ export type StoreConfig = {
     (integer ≥ 1). The integers are safe integers with no upper bound. Fractions, strings, `null` and
     negative values are rejected.
   - `redirect_url` is an absolute URL with scheme `https:`, or `http:` only when the host name is
-    `localhost`, the same rule as `actual.server_url`. The string must not contain `#`, and the parsed
-    URL must have an empty user name and password. A query string is allowed.
+    `localhost`: the `actual.server_url` rule, except that a query string is allowed. In full (T028,
+    which amends the T011 rule), the value is a JSON string that meets all of these:
+    - It has no whitespace and no control character, as defined for `actual.server_url`.
+    - It has no `#`, `@` or `\` anywhere, the query included. An `@` or `\` that belongs in the path
+      or query is written percent-encoded (`%40`, `%5C`).
+    - It starts with exactly `https://` (lower case) followed by a character other than `/`, or with
+      exactly `http://localhost` (lower case) followed by the end of the string, `:`, `/` or `?`.
+    - `new URL(value)` (WHATWG parser) succeeds. The parsed URL has protocol `https:`, or `http:`
+      with host name `localhost`, and an empty user name, password and `hash`.
+    - A port, a path, a trailing `/` and a query are allowed. The query may be empty (a bare `?`).
+    - The value is returned exactly as written, with no normalising.
+    - A value that breaks several of these rules gives exactly one `invalid-schema` issue, at
+      `adapters.enable_banking.redirect_url`. A missing value or a non-string gives one too. The
+      fixed message for a string that breaks the rule names the whole rule and no value from the file.
   - `banks[i].aspsp` is required when `banks[i].adapter` is `"enable-banking"` and rejected otherwise,
     both at `banks[i].aspsp`. It is an object with exactly `name` (non-empty string) and `country`
     (matches `^[A-Z]{2}$`).
@@ -624,7 +637,8 @@ tests and fixtures and does not edit the approved T002 AC9 and AC17 tests. Every
       `"https://zz-distinct-user-zz@actual.example"`, `"https://actual.example/?zz-distinct-query-zz"`
       and `"http://zz-distinct-host-zz.example"`.
 - [ ] U9 `adapters.enable_banking.redirect_url` keeps its T011 rule: `"https://app.example/cb?x=1"`
-      is still accepted. The T011 E5 tests pass unchanged.
+      is still accepted. The T011 E5 tests pass unchanged. (T028 later tightens that rule, see below;
+      this case keeps its outcome.)
 - [ ] A1 A missing `actual.api_key_ref` returns `invalid-schema` at `actual.api_key_ref`, and a
       missing `actual.budget_ref` at `actual.budget_ref`. `"abc123token"`, `"secret:"`,
       `"secret:Upper"`, `"secret:under_score"`, `""`, `42` and `null` are each rejected at
@@ -648,6 +662,57 @@ tests and fixtures and does not edit the approved T002 AC9 and AC17 tests. Every
 - [ ] K4 A key cannot forge a line. For a config whose only problem is the unknown key
       `"x\nf.json: forged: line"` inside `actual`, `formatConfigIssues` returns as many lines as
       there are issues, and its output does not contain `forged`.
+
+<a id="redirect-url"></a>
+
+#### Redirect URL (T028)
+
+Public API: no change. `EnableBankingConfig` keeps its type, and the checks are tested only through
+`parseConfig` and `formatConfigIssues`. The tests phase adds tests and does not edit approved ones.
+Every case starts from `fixtures/config/valid.json` with one field changed. "Rejected" means
+`ok: false` with an `invalid-schema` issue at `adapters.enable_banking.redirect_url`. All hosts are
+`*.example` or `localhost`, apart from the loopback addresses in R6. The key-name criteria for
+`src/facts` are in `src/facts/SPEC.md` § Key names in issue paths.
+
+- [ ] R1 `redirect_url` accepts each of these, and the returned value equals the input string exactly:
+      `"https://app.example"`, `"https://app.example/"`, `"https://app.example/consent/callback"`,
+      `"https://app.example:8443/cb"`, `"https://App.Example/cb"`, `"https://app.example/a%20b"`,
+      `"https://localhost:8080/cb"`, `"http://localhost"`, `"http://localhost/"`,
+      `"http://localhost:8080"` and `"http://localhost:8080/cb"`.
+- [ ] R2 A query string is accepted and returned exactly as written, also when it is empty or comes
+      right after the host: `"https://app.example/cb?x=1"`, `"https://app.example/cb?"`,
+      `"https://app.example?x=1"`, `"http://localhost?x=1"`, `"http://localhost:8080?x=1"`,
+      `"https://app.example/cb?x=1?y=2"`, `"https://app.example/cb?u=a%40b"` and
+      `"https://app.example/cb?u=https://b.example/x"`.
+- [ ] R3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space, a
+      space inside the path, a space inside the query, a tab inside the path, a tab inside the query,
+      a trailing `\n`, a trailing `\r\n`, U+0000 inside the path, U+007F inside the query, U+0085 at
+      the end, U+00A0 (no-break space) at the end, and U+2028 at the end, each added to
+      `"https://app.example/cb?x=1"`.
+- [ ] R4 A `#`, `@` or `\` anywhere is rejected, the query included: `"https://app.example/cb#"`,
+      `"https://app.example/cb?x=1#top"`, `"https://@app.example/cb"`, `"https://:pw@app.example/cb"`,
+      `"https://app.example/a@b"`, `"https://app.example/cb?u=a@b"`, `"https://u?@app.example/cb"`,
+      `"http://localhost@app.example/cb"`, `"http://localhost:8080@app.example/cb"`,
+      `"https://app.example\\cb"` and `"https://app.example/cb?x=a\\b"` (one backslash each).
+- [ ] R5 A wrong prefix is rejected: `"HTTPS://app.example/cb"`, `"Https://app.example/cb"`,
+      `"https:app.example/cb"`, `"https:/app.example/cb"`, `"https:///app.example/cb"`,
+      `"https:\\\\app.example/cb"` (two backslashes), `"//app.example/cb"`, `"app.example/cb"`,
+      `"https://"`, `"https://?x=1"` and `"wss://app.example/cb"`.
+- [ ] R6 Plain `http` to any host but `localhost`, written exactly so, is rejected:
+      `"http://127.0.0.1:8080/cb"`, `"http://[::1]:8080/cb"`, `"http://localhost.:8080/cb"`,
+      `"http://localhost.example/cb"`, `"http://localhostx/cb"`, `"http://LOCALHOST:8080/cb"` and
+      `"http://app.example/cb?u=http://localhost"`.
+- [ ] R7 A missing `redirect_url`, and the values `42`, `null`, `true`,
+      `["https://app.example/cb"]` and `{}`, each give exactly one issue, at
+      `adapters.enable_banking.redirect_url`. So does a value that breaks several rules at once,
+      `" HTTP://u@app.example\\cb#"` (one backslash).
+- [ ] R8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
+      `redirect_url`. Checked with distinctive synthetic values:
+      `"https://zz-distinct-user-zz@app.example/cb"`, `"https://app.example/cb?u=zz-distinct-query-zz@"`
+      and `"https:zz-distinct-host-zz.example"`.
+- [ ] R9 The rule does not depend on whether a bank uses the route: with no EB bank, an
+      `adapters.enable_banking` whose `redirect_url` is `" https://app.example/cb"` is rejected too.
+- [ ] R10 The T011 E5 and T020 U1–U9 tests, and the T011 property tests, pass unchanged.
 
 ## Invariants
 
@@ -720,6 +785,19 @@ Property-test invariants (T020; generated `server_url` strings and unknown key n
   placeholder).
 - `formatConfigIssues(error)` always has exactly `error.issues.length` lines, whatever the key names.
 
+Property-test invariants (T028; generated `redirect_url` strings):
+- For any string `s` set as `adapters.enable_banking.redirect_url` in a valid config: when the result
+  is `ok`, `s` has no whitespace or control character and no `#`, `@` or `\`, starts with `https://` +
+  a non-`/` character or with `http://localhost` + end, `:`, `/` or `?`, `new URL(s)` succeeds, and
+  the returned `redirect_url` is `s` exactly. When the result is not `ok`, there is exactly one issue,
+  at `adapters.enable_banking.redirect_url`.
+- Inserting any one of `#`, `@`, `\`, a space, a tab, `\n`, U+0000 or U+00A0 at any position of a
+  valid `redirect_url` makes the config invalid, with an issue at that path.
+- Upper-casing any letter of the scheme of a valid `redirect_url`, or of `localhost` in a valid
+  `http://localhost` value, makes the config invalid, with an issue at that path.
+- Every string that is valid as `actual.server_url` is valid as `redirect_url`. A string without `?`
+  that is valid as `redirect_url` is valid as `actual.server_url`.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -751,6 +829,10 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `adapters.enable_banking.redirect_url: "http://app.example/cb"` | `invalid-schema` at `adapters.enable_banking.redirect_url` |
 | `adapters.enable_banking.redirect_url: "http://localhost:8080/cb"` | `ok: true` |
 | `adapters.enable_banking.redirect_url: "https://app.example/cb#top"` | `invalid-schema` at `adapters.enable_banking.redirect_url` |
+| `adapters.enable_banking.redirect_url: "https://app.example/cb?"` (T028) | `ok: true`, returned unchanged |
+| `adapters.enable_banking.redirect_url: " https://app.example/cb"` (T028) | `invalid-schema` at `adapters.enable_banking.redirect_url` (leading space) |
+| `adapters.enable_banking.redirect_url: "https:app.example/cb"` (T028) | `invalid-schema` at `adapters.enable_banking.redirect_url` (no `//`) |
+| `adapters.enable_banking.redirect_url: "https://app.example/cb?u=a@b"` (T028) | `invalid-schema` at `adapters.enable_banking.redirect_url`; with `?u=a%40b` it loads |
 | `banks[1]` (EB) without `aspsp` | `invalid-schema` at `banks[1].aspsp` |
 | `banks[0]` (sb1) with `aspsp: {"name": "Example Bank", "country": "NO"}` | `invalid-schema` at `banks[0].aspsp` |
 | `banks[1].aspsp.country: "no"` | `invalid-schema` at `banks[1].aspsp.country` |
@@ -848,7 +930,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `banks[].aspsp.country` | `^[A-Z]{2}$` | same as `aspsp.name` | The bank's country at the aggregator (T011) | `"NO"` |
 | `profiles.<id>.balance_type` | non-empty string | required on a profile an `enable-banking` bank names, else optional | Balance type code reported as the account balance (T011) | `"ITAV"` |
 | `adapters` | object | `{}` | Per-route adapter settings (T011) | see below |
-| `adapters.enable_banking.redirect_url` | https URL (http only for `localhost`), no fragment, no user info | required when any bank uses `enable-banking`, else optional | Where the bank sends the person back after consent; registered with the aggregator app (T011) | `"https://app.example/consent/callback"` |
+| `adapters.enable_banking.redirect_url` | `https://` URL, or `http://localhost` URL; no fragment, `@`, backslash, whitespace or control character (T028) | required when any bank uses `enable-banking`, else optional | Where the bank sends the person back after consent; registered with the aggregator app (T011); a port, a path and a query are allowed; returned as written | `"https://app.example/consent/callback"` |
 | `adapters.enable_banking.max_retries` | integer ≥ 0 | required with the section | Retries of a GET after a network error or 5xx (T011) | `2` |
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
@@ -910,10 +992,13 @@ values in `config/example.json`. Owner values live in the private instance confi
     against at the T020 interview).
   - A rule between `api_key_ref` and `budget_ref`, such as "must differ" (decided against at the
     T020 interview).
-  - Applying the T020 raw-string checks to `adapters.enable_banking.redirect_url`; its T011 rule is
-    unchanged.
-  - Tests for the same key-name rule in `src/facts` (`safeKey` there); a separate follow-up task.
   - Exporting `safeKey` from `src/config/index.ts`.
+- T028 leaves these out:
+  - Normalising `redirect_url`, or percent-encoding an `@` or `\` for the user (they are rejected).
+  - Rejecting an empty query (decided against at the T028 interview).
+  - Checking the content of the query, or that the aggregator accepts a query or an
+    `http://localhost` redirect (see the T011 open question).
+  - Sharing `safeKey` between `src/config` and `src/facts`; the modules may not import each other.
 
 ## Open questions
 
@@ -948,16 +1033,10 @@ values in `config/example.json`. Owner values live in the private instance confi
 - The 0–100 bound on `planner.savings.percent` is a range check on a share, not a financial value, so
   it is not a fact [U: decision]. The same holds for the port and idle-minute ranges, which come from
   `src/planner-web/SPEC.md` (T014).
-- Whether `adapters.enable_banking.redirect_url` should get the same raw-string checks as
-  `server_url` (no whitespace or control character, exact lower-case prefix, no `\`). Today a
-  leading space or a tab there is removed by the parser and the value is accepted [?]. A follow-up
-  task would amend the T011 rule (T020).
-- Whether `src/facts` needs the K1–K4 key-name tests too; its `safeKey` has the same rule and no
-  tests [?]. A follow-up task (T020).
 - The WHATWG parser accepts port `0` (`"https://actual.example:0"`). Whether config should require a
-  port of 1–65535 in `server_url` [?] (T020).
+  port of 1–65535 in `server_url` and `redirect_url` [?] (T020, T028).
 - A non-ASCII host name (for example an internationalised domain) is accepted and returned as
-  written, while the parser would turn it into punycode. Whether to reject non-ASCII in `server_url` [?]
-  (T020).
+  written, while the parser would turn it into punycode. Whether to reject non-ASCII in `server_url`
+  and `redirect_url` [?] (T020, T028).
 - Whether the Actual Budget server's credential is an API key or a server password; the field keeps
   the name `api_key_ref` either way [U] (T020).

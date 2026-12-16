@@ -115,33 +115,38 @@ function hasWhitespaceOrControl(s: string): boolean {
   return false;
 }
 
-/** Characters that never belong in server_url as written (SPEC, T020 D1). */
-const SERVER_URL_FORBIDDEN_CHARS = ["?", "#", "@", "\\"] as const;
+/** Characters that never belong in a configured URL as written, query included (SPEC, T020, T028). */
+const URL_FORBIDDEN_CHARS = ["#", "@", "\\"] as const;
+/** server_url takes no query either, so `?` is forbidden there too. */
+const SERVER_URL_FORBIDDEN_CHARS = [...URL_FORBIDDEN_CHARS, "?"] as const;
 const HTTPS_PREFIX = "https://";
 const LOCAL_HTTP_PREFIX = `http://${LOCAL_HOST}`;
 
-/** Exact lower-case prefix: `https://` not followed by `/`, or `http://localhost` then end, `:` or `/`. */
-function hasAllowedServerUrlPrefix(s: string): boolean {
+/**
+ * Exact lower-case prefix: `https://` not followed by `/`, or `http://localhost` then end, `:`, `/` or
+ * `?`. The `?` matters only for redirect_url; server_url rejects it through its forbidden characters.
+ */
+function hasAllowedUrlPrefix(s: string): boolean {
   if (s.startsWith(HTTPS_PREFIX)) {
     const next = s.charAt(HTTPS_PREFIX.length);
     return next !== "" && next !== "/";
   }
   if (s.startsWith(LOCAL_HTTP_PREFIX)) {
     const next = s.charAt(LOCAL_HTTP_PREFIX.length);
-    return next === "" || next === ":" || next === "/";
+    return next === "" || next === ":" || next === "/" || next === "?";
   }
   return false;
 }
 
-/** Raw-string checks before parsing (T020 D1); server_url only, not redirect_url (D2). */
-function isAllowedServerUrlText(s: string): boolean {
+/** Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1). */
+function isAllowedUrlText(s: string, forbiddenChars: readonly string[]): boolean {
   if (hasWhitespaceOrControl(s)) return false;
-  if (SERVER_URL_FORBIDDEN_CHARS.some((c) => s.includes(c))) return false;
-  return hasAllowedServerUrlPrefix(s);
+  if (forbiddenChars.some((c) => s.includes(c))) return false;
+  return hasAllowedUrlPrefix(s);
 }
 
 function isAllowedServerUrl(s: string): boolean {
-  if (!isAllowedServerUrlText(s)) return false;
+  if (!isAllowedUrlText(s, SERVER_URL_FORBIDDEN_CHARS)) return false;
   const url = parseUrl(s);
   if (url === undefined) return false;
   // No query or fragment either.
@@ -150,11 +155,11 @@ function isAllowedServerUrl(s: string): boolean {
 }
 
 /**
- * Consent redirect URL (T011): the server_url rule, but a query string is allowed. Any `#` in the raw
- * string is rejected, because a bare trailing `#` parses to an empty `hash` (plan step 1).
+ * Consent redirect URL (T011, T028): the server_url rule, but a query string is allowed. Rejecting any
+ * `#` in the raw string also guarantees an empty `hash`.
  */
 function isAllowedRedirectUrl(s: string): boolean {
-  if (s.includes("#")) return false;
+  if (!isAllowedUrlText(s, URL_FORBIDDEN_CHARS)) return false;
   const url = parseUrl(s);
   return url !== undefined && isHttpsOrLocalNoUserInfo(url);
 }
@@ -340,7 +345,7 @@ const store = z.strictObject({
 const enableBanking = z.strictObject({
   redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
     error:
-      "redirect_url must be an absolute https URL (http only for localhost), with no user info or fragment",
+      "redirect_url must be an absolute https URL (http only for localhost), written with no user info, fragment, @, backslash, whitespace or control character",
   }),
   max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
   retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
