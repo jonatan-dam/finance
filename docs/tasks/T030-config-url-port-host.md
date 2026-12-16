@@ -75,13 +75,27 @@ character. No public API change.
 The property-test invariants labelled T030 in the SPEC apply as well.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
-- **Done:** SPEC rules, criteria N1–N11, property-test invariants, examples, config options and scope
-  for the shared URL port and character rules (commit "T030: hand-off spec").
-- **Next step:** the owner approves or rejects the spec (`pnpm task approve T030 spec`); then the
+- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Done:** 143 new tests in two files (commit "T030: hand-off tests"). No stubs: the public API does
+  not change. No new fixtures.
+  - `src/config/config.url-port-characters.test.ts`: N1–N11 and the T030 synthetic examples. 72 of 131
+    fail, each because today's rule accepts a value that must be rejected ("expected the config to be
+    rejected, but it was accepted"). The two N9 message tests stop at that point too.
+  - `src/config/config.url-port-characters.properties.test.ts`: the four T030 property-test invariants,
+    for both fields. 10 of 12 fail for the same reason, with counterexamples such as port `0`, a
+    non-ASCII character in the host, and a percent-encoded letter in the host.
+  - 61 of the new tests pass already and are kept as regression guards: the accepted values in N1 and
+    N4–N7 and the `:443` example; the strings in N3, N5 and N7 that the URL parser or the prefix check
+    already refuses (`:65536`, `:99999`, `:+1`, `:-1`, `:8a`, `:0x50`, full-width digits, `%2F` in the
+    host, `http://localhost%2E`); N11 and the N10 set-up check; and the property for a single inserted
+    `%`, which the parser refuses.
+- **Next step:** the owner approves or rejects the tests (`pnpm task approve T030 tests`); then the
   runner's next phase.
-- **Failing checks:** none known; only Markdown changed, and the test suite was not run in this session.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T030-config-url-port-host.md`, `docs/STATUS.md`.
+- **Failing checks:** `pnpm test -- src/config`: 82 new tests fail, as intended; the 996 approved
+  config tests pass. Type check, lint, format and `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/config.url-port-characters.test.ts`,
+  `src/config/config.url-port-characters.properties.test.ts`,
+  `docs/tasks/T030-config-url-port-host.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Proposed default for the spec interview: reject both, in both fields, with one shared rule. The host
@@ -123,3 +137,14 @@ Notes from the spec phase:
   there [V: local run 2026-12-16, Node 26].
 - Left open in the SPEC: ASCII hosts that the parser rewrites, such as a numeric IPv4 shorthand [?].
 - No new public fact is needed; the port range is a format check, not a financial value [L].
+
+Notes from the tests phase:
+- With a throwaway version of the rule swapped in, in memory only, all 1139 config tests pass, the
+  approved ones included. So the new tests can be satisfied and no approved test needs an edit [V:
+  local run 2026-12-16, Node 26].
+- One property test goes beyond the wording of its invariant: besides inserting a `%`, it replaces one
+  character of the authority with its percent-encoded form. It follows from the rule "the authority has
+  no `%`", and it is the form that the parser decodes instead of refusing [L].
+- N9 reads "the words `ASCII` and `port`" as whole words, with that letter case [L].
+- Invisible and lookalike characters are written by code point (`String.fromCodePoint`), so a reviewer
+  can see them [L].
