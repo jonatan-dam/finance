@@ -12,23 +12,21 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
-2. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
-   or code points (SPEC change). Planner-web follows; it can use T015's store ports (in-memory fakes first).
-3. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
+1. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
+   or code points (SPEC change).
+2. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
    aggregator accepts an `http://localhost` redirect or a query string [U].
+3. Planner-web, after item 1; it can use T015's store ports (in-memory fakes first).
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
-large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryption section [L].
+large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
-- SPEC.md status line for planner still says draft (T027 amendment).
-- SPEC.md status line for config (Redirect URL) and facts (Key names) still says draft (T028).
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
@@ -49,9 +47,8 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 
 | Date | Trigger | Facts |
 |---|---|---|
-| 2026-12-15 | 2027 rates after the budget vote | `tax.2027.vote_date`, `data/tax/2027.json` |
-| Weekly in December (next 2026-12-16) | Trekktabell 2027 rate updates | `tax.trekktabell.2027_available` |
-| Mid-December | 2027 tax card published | `tax.card.2027.delivery` |
+| 2026-12-17 | 2027 rates after the budget vote | `tax.2027.vote_date`, `data/tax/2027.json` |
+| Weekly in December (next 2026-12-23) | Trekktabell 2027 rate updates | `tax.trekktabell.2027_available` |
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 

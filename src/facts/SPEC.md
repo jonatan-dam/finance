@@ -1,7 +1,7 @@
 # Facts: specification
 
 Status: approved and merged (T002).
-Key names in issue paths (T028): draft, awaiting spec gate.
+Key names in issue paths (T028): approved at the T028 spec gate and merged (PR #73).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -416,7 +416,7 @@ facts due on 2030-03-01:
 
 ## Open questions
 
-- How the `facts:due` entry runs under Node without a build step and without a new dependency (imports use `.js` specifiers); to settle in the plan phase [?].
+- How the `facts:due` entry runs under Node without a build step or a new dependency: settled, `src/facts/due-main.ts` runs on Node's native type stripping (PR #13).
 - Whether "today" for `facts:due` should be the Europe/Oslo date rather than UTC; UTC is kept, as in the output the runner and CI already use [L].
 - Whether tax-year files should move to the fact schema (one leaf per fact id) later; kept as typed files for T003 [?].
 - `formatFactsIssues` prints `file` as given, so a file name with a line break under `data/tax/` could
