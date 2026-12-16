@@ -52,21 +52,29 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase stopped with a test dispute; the task is **blocked**. No code was
-  written. P1 and P2 of `docs/tasks/T032-plan.md` are still open:
-  - P1 The planner-web tests (W1 amended, W33–W45) are **not written**, and the frozen
-    `planner-web.exports.test.ts` forbids what the SPEC requires (see the dispute).
-  - P2 W45 needs two scripts in `package.json`, which no role may write while `allow_deps` is false [V:
-    `.claude/roles.json`].
-- TEST-DISPUTE: `src/planner-web/planner-web.exports.test.ts` > "there is no main.ts yet (follow-up task)":
-  § Startup of the SPEC requires `main.ts`. Two more tests in that file contradict the amended W1: "every
-  import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto" forbids the imports that
-  `run.ts` needs, and "no computed import, global fetch, process, global randomness or global clock" forbids
-  `process` in the entry files. They pass now only because those files do not exist [V: run 2026-12-16].
-- **Next step (owner):** the runner reopens the tests gate after this dispute. Do not approve it as it stands:
-  the tests must be written first. Run `pnpm task unblock T032 tests`, and commit the two script lines from
-  the plan (P2) on the task branch. The tests session does "Next step (tests)" below and removes the dispute
-  line once it is resolved. Before implementation, check the plan against the new tests.
+- **Phase and state:** tests phase (reopened): all tests are written. P1 and P2 of `docs/tasks/T032-plan.md`
+  are resolved: the planner-web tests exist, and the two scripts are in `package.json`. The dispute about
+  `planner-web.exports.test.ts` is settled by the amendment of W1 below. No implementation code exists.
+- **Next step:** the tests gate, then the plan phase checks the plan against the new tests.
+- **Not checked, for the gate and the implementer:** the bodies of the new tests have never run past the
+  missing files. Expected page values and planner errors (W43) come from the SPECs, not from a run. If one
+  contradicts the SPEC, dispute it.
+- **Done in the reopened tests phase** (planner-web; helper `tests/helpers/startup.ts`, which loads `run.ts`
+  and `demo.ts` by path and throws "not implemented" while they are missing; it also checks W39 and the
+  stdout invariant on the output of every run):
+  - `planner-web.exports.test.ts`: W1 amended. The "no main.ts yet" test is gone, the import rule has the
+    startup exceptions, and `process` and the clock are allowed in the entry files only. Two tests fail: who
+    imports the startup files, and the four new constants.
+  - `planner-web.startup.test.ts`: W33, W34, W35, W44, Y1, Y10. Fails: no `run.ts`.
+  - `planner-web.startup-errors.test.ts`: W37–W40, Y2–Y8, step order, the startup invariants. Fails: same.
+  - `planner-web.startup-link.test.ts`: W41, W42. Fails: same.
+  - `planner-web.startup-tables.test.ts`: W43, Y9. Fails: same.
+  - `planner-web.startup-store.test.ts`: constants, key overwritten, pinned source, stop order. Fails: same.
+  - `planner-web.startup-command.test.ts`: W36, and the demo as a child process. Fails: no entry files.
+  - `planner-web.demo.test.ts`: W45. Fails: no `demo.ts`; the check of the two scripts passes already.
+- SPEC-QUESTION: § Demo gives no message for a source file without the synthetic marker. The test wants the
+  result 1 and some line with the prefix `finance: `; the plan's D14 proposes a text.
+- Not tested: that a second stop signal ends the process at once (no reliable moment to send it).
 - **Done in the implement phase** (commit `T032: hand-off implement`): checked that P1 and P2 are still open,
   and recorded the dispute. The parts with tests (config, store, secret-refs) were not started either: once
   code is on the branch, a reopened tests phase may not change any `index.ts` or `types.ts` [V: plan, Risks].
@@ -84,24 +92,12 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
   - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1. Only "who imports it" fails (no `run.ts`); the
     static checks pass against the stubs and guard the implementation.
   - The type-only test of AL1 passes against the stubs too.
-- **Next step (tests):** a fresh tests session writes the planner-web tests, then ends the phase:
-  1. `src/planner-web/planner-web.exports.test.ts`: amend W1 for the new imports, drop "there is no
-     main.ts yet", allow `process` and `Date.now` in the two entry files only, and add the four new
-     constants to the `limits.ts` check.
-  2. A helper `tests/helpers/startup.ts` and new tests for W33–W45, Y1–Y10 and the two startup
-     invariants. This role may not create `run.ts` or `demo.ts`. So declare `RunIo` and `DemoIo` in the
-     helper, load the files with a dynamic import, and throw "not implemented" when a file is missing.
-  3. Setup idea: `fixtures/config/valid.json` (income year 2030) on a free port below 32768; a data
-     directory from `fixtures/planner/data.json`, `fixtures/facts/data/tax/2030.json` and pins for a zip
-     from `tests/helpers/tables.ts`; markers in every secret, path and label, checked after each run.
-     `openFilesUnder` in `tests/helpers/files.ts` shows whether the store is closed.
-  4. The key overwritten with zeros and the store constants can be seen by wrapping `openStore` with
-     `vi.mock`. The demo reads its sources from `repoDir`, so a temporary `repoDir` can have a free port.
-- **Failing checks:** in the implement phase only `planner-web.exports.test.ts` was run (it passes), and
-  `pnpm check` was not run. From the tests phase: `pnpm test` fails in the new test files only, as intended.
-  `pnpm fixtures:check` passes. `pnpm typecheck` had one error in the boundaries test; it was corrected
-  afterwards, and the commit was made only after a clean type check.
-- **Files changed:** implement phase: this file, `docs/STATUS.md`. Plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
+- **Failing checks:** `vitest run src/planner-web`: 97 failed, 647 passed; every failure is a missing file or
+  constant [V: run 2026-12-16]. The earlier T032 test files fail as "not implemented" too. Three lint errors
+  were fixed after that run; the body of the hand-off commit has the results of the last type check, lint,
+  format and fixture checks. `pnpm check` was not run.
+- **Files changed:** reopened tests phase: `tests/helpers/startup.ts`, the eight planner-web test files above,
+  `docs/STATUS.md`, this file. Implement phase: this file, `docs/STATUS.md`. Plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
   test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
   `src/config/config.planner-types.test.ts`, `src/store/index.ts`, `src/store/types.ts`,
   `src/secret-refs/index.ts`, `src/secret-refs/types.ts`, `tests/helpers/files.ts`,
