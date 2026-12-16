@@ -63,6 +63,6 @@ Add `effort:` only when set. For chores, write acceptance criteria directly in t
 
 ## 3. Finish
 
-Add the task to the "Next 3 tasks" list in `docs/STATUS.md` if it belongs there. Commit with
-`git add <task file> docs/STATUS.md` and `git commit -m "T###: add task"` (never `--no-verify`).
-Tell the user the id and that `pnpm task` will pick it up.
+Add the task to the "Next 3 tasks" list in `docs/STATUS.md` if it belongs there. Do not commit,
+switch branches or push. Then use the `ship-task` skill with the new id, and end your reply with
+the command blocks it gives.
