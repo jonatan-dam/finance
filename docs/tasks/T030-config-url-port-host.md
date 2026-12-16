@@ -75,7 +75,7 @@ character. No public API change.
 The property-test invariants labelled T030 in the SPEC apply as well.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 plan steps are finished and N1–N11 are met.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T030: share the port check between config fields", "T030: allow only printable ASCII
   in the URL fields", "T030: check the port and reject percent signs in the URL authority" and "T030:
   name the ASCII, percent and port rules in the URL messages". No test, fixture or public API changed.
