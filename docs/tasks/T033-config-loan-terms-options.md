@@ -92,7 +92,9 @@ examples, the invariants in its Invariants):
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** tests, written and committed ("T033: hand-off tests"). One leftover must be removed
-  by hand before the runner accepts the phase, see "Next step".
+  by hand before the runner accepts the phase, see "Next step". A second tests session compared every
+  test with LO1–LO9, M1–M14 and the invariants, ran the checks again with the same result, and found no
+  gap and no conflict with an approved test. It changed no test and no stub.
 - **Done:** interface stubs and tests for every criterion:
   - `src/config/config.loan-options.test.ts`: LO1–LO7, LO9. Fails because the schema does not know the two
     options, accepts a serial loan without its term set, and the example does not carry the options.
@@ -111,7 +113,7 @@ examples, the invariants in its Invariants):
   - Helpers: `tests/helpers/schedule-input.ts` (loans S, P and A, reference dates) and
     `tests/helpers/type-check.ts`.
 - **Next step:**
-  1. The owner runs `rm -r .vitest` in the repository. A JSON test report of this session was written
+  1. The owner runs `rm -r .vitest` in the repository. A JSON test report of the first tests session is
      there; it is untracked and not ignored, and the guard does not let this role delete it. Until then the
      runner reports an unclean tree and `pnpm public:check` fails on that file only.
   2. The owner reviews the tests and approves with `pnpm task approve T033 tests`, then the plan phase.
