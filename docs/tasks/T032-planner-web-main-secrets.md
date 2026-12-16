@@ -52,7 +52,7 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase is done. All 7 steps of `docs/tasks/T032-plan.md` are implemented.
+- **Phase and state:** merge gate: status written as merged.
 - **Done in the last session** (steps 4-7): "add the composition root for the planner page", "load pinned
   withholding tables at startup", "add the finance:web entry file", "add the demo with synthetic data". No
   approved test, fixture or helper was changed, and no test is disputed.

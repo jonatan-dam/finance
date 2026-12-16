@@ -6,15 +6,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T032 (feature, risk security, planner-web: startup commands and named secret references): all 7 plan
-steps are implemented and `pnpm check` passes. Next are the code review and the security review.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T031, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T032 (feature, risk security, planner-web: startup commands and named secret references): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T032, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T032: code review and security review. After the merge, view the pages in a browser for the first
-   time with `pnpm finance:demo` (synthetic data only).
+1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
 2. Loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
@@ -26,7 +24,8 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T032: confirm the small change to two approved T014 tests (see the task file).
+- SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
+- T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
