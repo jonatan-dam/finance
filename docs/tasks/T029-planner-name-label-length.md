@@ -32,7 +32,7 @@ code units.
 - [x] Examples E31 and E32 of the SPEC pass as tests (P22).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done: all 3 steps of `docs/tasks/T029-plan.md` are finished.
+- **Phase and state:** merge gate: status written as merged.
 - **Done** (commit "T029: name the length unit in the label rule comment"): only the comment on
   `isLabel` changed; no behaviour change.
 - **Proof that the tests can fail** (plan step 1) [V: local run 2026-12-16]: with `isLabel` temporarily
