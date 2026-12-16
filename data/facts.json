@@ -661,8 +661,8 @@
         "publisher": "Skatteetaten",
         "published": "2026-12-07"
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "checked_on": "2026-12-16",
+      "next_check": "2026-12-23",
       "trigger": "Weekly in December",
       "notes": "The 2026 version was merged on 2025-12-08. The 2027 version (PR #24 'Trekkrutine 2027') was merged to master on 2026-12-07; PR #25 'oppdatere satser etter budsjettavtale' (2026-12-02) updated the rates after the budget agreement. Check weekly in December for further rate updates."
     },
@@ -851,28 +851,28 @@
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "checked_on": "2026-12-16",
+      "next_check": "2027-01-15",
       "trigger": "Unknown part: look for a published statement of the field units; recheck the layout when the 2027 file is used",
       "notes": "Placeholder (T003). Question: the line layout of the text-format withholding tables: fields, their positions and widths, the codes for table type (wages or pension) and period, the unit of the income and withholding fields (whole NOK?), the character encoding and line endings, and whether there is a header or trailer line."
     },
     {
       "id": "tax.withholding.periods",
-      "value": "Wage tables exist for seven period types, coded in the text format as 1 month, 2 14 days, 3 week, 4 4 days, 5 3 days, 6 2 days, 7 1 day. Choice of table by pay period (forskrift § 5-10-2 (1)): up to 4 days the nearest day table; 5-10 days week table; 11-17 days 14-day table (half a month: month table on double the pay, amount divided by 2); 18-24 days week table on one third, amount times 3; 25 days to 1 month and 3 days month table (4 weeks paid regularly: 14-day table on half, amount times 2); longer spans divided by the nearest number of months or weeks. Number of periods of each type counted per year: unknown (not published for 2026)",
+      "value": "Wage tables exist for seven period types, coded in the text format as 1 month, 2 14 days, 3 week, 4 4 days, 5 3 days, 6 2 days, 7 1 day. Choice of table by pay period (forskrift § 5-10-2 (1)): up to 4 days the nearest day table; 5-10 days week table; 11-17 days 14-day table (half a month: month table on double the pay, amount divided by 2); 18-24 days week table on one third, amount times 3; 25 days to 1 month and 3 days month table (4 weeks paid regularly: 14-day table on half, amount times 2); longer spans divided by the nearest number of months or weeks. Number of periods of each type counted per year: for 2026 unknown (not published); for 2027 published in the Skatteetaten/trekktabell README, for the ordinary tables 8000-8400 and 9010-9400 (factor to yearly pay / withholding periods per year): month 12.144 / 10.5; 14 days 26.312 / 22.75; week 52.624 / 45.5; 4 days 65.78 / 56.875; 3 days 87.707 / 75.833; 2 days 131.56 / 113.75; 1 day 263.12 / 227.5. The special tables have other factors in the same README",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
       "status": "current",
       "label": "V",
       "source": {
-        "title": "Skatteetaten: Trekktabeller i tekstformat (2026); Lovdata: skattebetalingsforskriften § 5-10-2",
+        "title": "Skatteetaten: Trekktabeller i tekstformat (2026 and 2027); Lovdata: skattebetalingsforskriften § 5-10-2; Skatteetaten/trekktabell README (2027, commit f61c496, 2026-12-07)",
         "url": "https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/",
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
-      "trigger": "2027 text tables published",
+      "checked_on": "2026-12-16",
+      "next_check": "2027-01-15",
+      "trigger": "Forskuddsutskrivingen 2027 published (the 2027 text tables are out, seen 2026-12-16)",
       "notes": "Placeholder (T003). Question: the pay-period types the withholding tables cover (expected: month, 14 days, week, 4 days, 3 days, 2 days, 1 day [U]), the code of each in the text format, and how many periods of each type the rules count per year."
     },
     {
@@ -908,8 +908,8 @@
         "publisher": "Skatteetaten",
         "published": "2025-12-15"
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "checked_on": "2026-12-16",
+      "next_check": "2027-01-15",
       "trigger": "Unknown parts: look for a published description of annualisation and period factors for 2026",
       "notes": "Placeholder (T003). Question: Skatteetaten's published method (not the Java code, which has no licence file) for computing a wage-table amount from period income: how period income is annualised, which taxes and deductions are included (ordinary income tax, national insurance, bracket tax, standard deduction, personal allowance, the table's own deduction), and how the yearly amount is divided over the withholding months (fact tax.withholding.months) and periods."
     },
@@ -928,7 +928,7 @@
         "published": "2025-12-07"
       },
       "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "next_check": "2027-01-15",
       "trigger": "Unknown parts: look for a published rule on the lookup between lines and below the first line",
       "notes": "Placeholder (T003). Question: per period type, the width of the income bands in the tables, which point of a band the amount is computed at, how an income between two lines is looked up, and the highest income each table covers. Give numeric values as separate facts with unit NOK."
     },
@@ -946,8 +946,8 @@
         "publisher": "Finansdepartementet (Lovdata)",
         "published": "2026-06-26"
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "checked_on": "2026-12-16",
+      "next_check": "2027-01-15",
       "trigger": "Unknown parts: look for a published rule on intermediate rounding in the table calculation",
       "notes": "Placeholder (T003). Question: rounding in the withholding calculation: of intermediate steps (annualised income, each tax element) and of the final table amount (step, e.g. whole NOK, and direction); rounding of percentage withholding; rounding of half tax."
     },
@@ -965,8 +965,8 @@
         "publisher": "Skatteetaten",
         "published": "2025-12-07"
       },
-      "checked_on": "2026-12-09",
-      "next_check": "2026-12-16",
+      "checked_on": "2026-12-16",
+      "next_check": "2027-01-15",
       "trigger": "Unknown part: look for a published rule for withholding above the highest table line",
       "notes": "Placeholder (T003). Question: how table withholding is computed for income above the highest line of a table in 2026 (e.g. the top amount plus a percentage of the excess), per period type. Give percentages as separate facts with unit percent."
     },

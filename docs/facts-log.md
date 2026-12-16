@@ -669,3 +669,71 @@ value or label.
       for å se låntakernes økonomi samlet i vurderingen av betjeningsevne og gjeldsgrad"; "Bankene må
       imidlertid uansett gjøre en selvstendig forsvarlighetsvurdering av låntakerne hver for seg." It
       does not say how debt shared with someone outside the application is counted.
+
+## 2026-12-16 — reverify due
+Checked 2026-12-16 by a reverify-facts session with web access. The fetch tool returns short quotes
+only. Two sources were new since the last check: the 2027 text tables, and the 2027 period factors in
+the trekktabell README (the README was seen on 2026-12-09 but not used).
+- tax.trekktabell.2027_available: "true"/V -> "true"/V (confirmed), status current. next_check
+  2026-12-23 (trigger: weekly in December).
+  Source: https://github.com/Skatteetaten/trekktabell/commits/master (Skatteetaten). The newest commit
+  is still f61c496, 2026-12-07, "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine 2027"; no rate
+  update since. Quote (Readme.md on master): "Disse java-klassene beregner tabelltrekk for
+  inntektsåret 2027."
+- tax.withholding.text_table_format: unchanged/V, status current. next_check 2027-01-15.
+  Source: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated),
+  read for 2026 and 2027. Both years give the same five columns: table number 4 positions, period 1
+  (codes 1-7), table type 1 (0 wages), basis 6, amount 6. The page states no unit for the amounts, so
+  that part stays unknown. The details counted from the 2026 file (lines, encoding, order) were not
+  re-counted; the 2026 zip URL is unchanged.
+  New: the 2027 tables are published. Quote: "Trekktabellene for 2027 er lagt ut samlet i én tekstfil
+  som inneholder alle tabellene." URL:
+  https://www.skatteetaten.no/contentassets/5d37a483d48a48b09e037e53c8244400/alletabelleneienfiltilskatteetatenno2027.zip
+  (fetched: application/x-zip-compressed, about 5.4 MB, first entry
+  alleTabelleneIEnFilTilSkatteetatenNo.txt). The content was not inspected, so it is not known
+  whether the 2027 lines follow the 2026 layout, steps and highest lines. No fact id exists for this URL.
+- tax.withholding.periods: seven period types and choice rules, periods per year unknown/V -> same,
+  plus the 2027 factors/V, status current. next_check 2027-01-15.
+  Sources: the text-table page above (codes 1-7, both years); Forskuddsutskrivingen 2026
+  (https://www.skatteetaten.no/rettskilder/type/uttalelser/uttalelser/forskuddsutskrivingen-2026/,
+  Skatteetaten, 2025-12-15), quote: "Trekktabeller for lønnstakere finnes i måneds-, 14 dagers-,
+  ukes-, 4-, 3-, 2- og 1-dagstabell."; skattebetalingsforskriften § 5-10-2 (1)
+  (https://lovdata.no/dokument/SF/forskrift/2007-12-21-1766/KAPITTEL_2-2, Lovdata, last amended
+  FOR-2026-06-26-1385), letters a-g read and unchanged, quote: "I lønn for 5 til 10 dager skal det
+  trekkes etter uketabellen."
+  2027 factors: https://github.com/Skatteetaten/trekktabell/blob/f61c496/Readme.md (Skatteetaten,
+  2026-12-07). Table "Normaltabeller 8000-8400, 9010-9400", columns Periode, tilAarsloennFaktor,
+  trekkperiode; rows "1_MAANED | 12.144 | 10.5", "14_DAGER | 26.312 | 22.75", "1_UKE | 52.624 | 45.5",
+  "4_DAGER | 65.78 | 56.875", "3_DAGER | 87.707 | 75.833", "2_DAGER | 131.56 | 113.75", "1_DAG |
+  263.12 | 227.5". The special tables have their own rows there. The README gives no factors for 2026
+  and says the assumptions were adjusted ("Internlogikken har blitt justert til å være tilpasset
+  gjennomsnittlig lønnsmottaker."), so the 2027 factors must not be used for 2026.
+- tax.withholding.calculation_method.2026: unchanged/V, status current. next_check 2027-01-15.
+  Source: Forskuddsutskrivingen 2026 (URL above, 2025-12-15), read in full in two parts. Quotes: "Det
+  er i alle trekktabellene tatt hensyn til minstefradrag og personfradrag."; "Det er innarbeidet
+  trygdeavgift mellomsats og trekkfritak i 1,5 måneder."; "Eventuell formueskatt er omberegnet til
+  inntektstillegg." Annualisation and period factors for 2026 were not found there or in the 2026
+  README (commit 155f8df); they stay unknown.
+- tax.withholding.income_bands.2026: unchanged/V, status current. The value comes from the 2026 file,
+  which was not re-read, so checked_on stays 2026-12-09; only next_check moved, to 2027-01-15. No rule
+  for an income between two lines or below the first line was found on the text-table page, in
+  Forskuddsutskrivingen 2026, in §§ 5-10-1 and 5-10-2 or on Skatteetaten's employer page
+  https://www.skatteetaten.no/en/business-and-organisation/employer/tax-deduction-cards-and-tax-deductions/how-to-deduct-the-correct-amount-of-tax/
+  (undated). That part stays unknown.
+- tax.withholding.rounding: unchanged/V, status current. next_check 2027-01-15.
+  Source: skattebetalingsforskriften (Lovdata URL above, last amended FOR-2026-06-26-1385). Quotes:
+  § 5-5-4 "Trekkbeløpet skal rundes av nedover til nærmeste hele krone."; § 5-10-4 "Ved gjennomføring
+  av prosenttrekk skal beregningsgrunnlaget rundes av nedover til nærmeste hele krone." No published
+  rule on intermediate rounding in the table calculation or on half tax was found; still unknown.
+- tax.withholding.above_table_rule.2026: unchanged/V, status current. next_check 2027-01-15.
+  Source: https://github.com/Skatteetaten/trekktabell/blob/155f8df/Readme.md (Skatteetaten,
+  2025-12-07). Quotes: "Vi fjerner nå bruken av overskytende prosent"; "Denne bør uansett ikke
+  benyttes på beløp som tilsvarer en årsinntekt lavere enn det høyeste trinnet på trinnskatten, for
+  2026 1 467 200." The highest lines of the 2026 file were not re-read. What an employer withholds
+  above the highest line was not found in any source read today; still unknown.
+- Not available or not fully read: "Forskuddsutskrivingen 2027" at the URL pattern of the 2026 edition
+  returned HTTP 404. Skatteetaten's table lookup (https://trekktabell.formueinntekt.skatt.skatteetaten.no/)
+  returned only its title. Skattebetalingshåndboken
+  (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skattebetalingshandboken/gjeldende/SKTB_ID-5-0.001)
+  was fetched, but the tool reported the text as truncated; nothing on the unknown parts was found in
+  what was read. Characters 200000 onwards of the Lovdata chapter were not read.
