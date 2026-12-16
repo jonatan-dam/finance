@@ -143,11 +143,38 @@ function hasAllowedUrlPrefix(s: string): boolean {
   return false;
 }
 
-/** Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1). */
+/**
+ * Authority as written, after an allowed prefix (SPEC, T030): no `%`, because the parser decodes it in
+ * a host, and after the host either nothing or `:` and a port. The parsed URL cannot be used here: it
+ * drops an empty port, leading zeros and a default port. `new URL` still validates the host itself.
+ */
+function hasAllowedAuthority(s: string): boolean {
+  const afterScheme = s.slice(s.indexOf("//") + 2);
+  const end = afterScheme.search(/[/?]/);
+  const authority = end === -1 ? afterScheme : afterScheme.slice(0, end);
+  if (authority.includes("%")) return false;
+
+  let hostEnd: number;
+  if (authority.startsWith("[")) {
+    const close = authority.indexOf("]");
+    if (close === -1) return false;
+    hostEnd = close + 1;
+  } else {
+    const colon = authority.indexOf(":");
+    hostEnd = colon === -1 ? authority.length : colon;
+  }
+  const rest = authority.slice(hostEnd);
+  return rest === "" || (rest.startsWith(":") && isDecimalPort(rest.slice(1)));
+}
+
+/**
+ * Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1,
+ * T030). Shared by server_url and redirect_url.
+ */
 function isAllowedUrlText(s: string, forbiddenChars: readonly string[]): boolean {
   if (!URL_TEXT_PATTERN.test(s)) return false;
   if (forbiddenChars.some((c) => s.includes(c))) return false;
-  return hasAllowedUrlPrefix(s);
+  return hasAllowedUrlPrefix(s) && hasAllowedAuthority(s);
 }
 
 function isAllowedServerUrl(s: string): boolean {
