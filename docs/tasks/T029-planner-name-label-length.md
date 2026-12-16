@@ -44,9 +44,12 @@ code units.
 - **Not verified:** that the tests fail when the rule counts code points; the role guard blocked a run on
   a changed temporary copy. The implement phase should do it as in T028: in `isLabel`
   (`src/planner/rules.ts`) temporarily count code points, see P34, P35, P36, E31 and E32 fail, restore.
-- **Next step:** the owner reviews the tests. A fresh tests session has nothing to add and would meet the
-  same postcondition. To pass it by hand: `pnpm task unblock T029 "[tests]"`, then
-  `pnpm task approve T029 tests`; the plan phase follows.
+- **Second tests session (2026-12-16):** compared the tests with P34–P36, E31 and E32 and found no gap; no
+  test file changed. The type check, fixtures check and `pnpm check` pass.
+- **Next step:** the owner reviews the tests, then runs `pnpm task unblock T029 "[tests]"` and
+  `pnpm task approve T029 tests`; the plan phase follows. The runner restarts this phase up to three
+  times (`handoff_restarts_max`), and no restart can meet the postcondition: the runner can be stopped.
+  If a fresh tests session starts anyway, it changes nothing and ends.
 - **Failing checks:** none; `pnpm check` passes.
 - **Files changed:** `src/planner/planner.label-length.test.ts`, `src/planner/planner.examples.test.ts`,
   `tests/helpers/planner.ts`, `docs/tasks/T029-planner-name-label-length.md`, `docs/STATUS.md`.
