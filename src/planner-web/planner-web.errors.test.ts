@@ -290,8 +290,11 @@ describe("W30 amounts too large, and other exceptions", () => {
     expect(h.logs.at(-1)).toEqual({ method: "GET", route: "show", status: 200, event: null });
     for (const n of ["0", "1"])
       expect(formsTo(root, at(SCN, `/changes/${n}/delete`))).toHaveLength(1);
-    const removed = await post(h, at(SCN, "/changes/1/delete"), { revision: "1" }, s);
-    expect(removed.status).toBe(303);
+    // One such cost plus the baseline's own fixed costs is still too large, so both have to go.
+    for (const revision of ["1", "2"]) {
+      const removed = await post(h, at(SCN, "/changes/0/delete"), { revision }, s);
+      expect(removed.status).toBe(303);
+    }
     expect(cellElements(await page(h, at(SCN), s))).not.toEqual([]);
   });
 

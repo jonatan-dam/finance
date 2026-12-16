@@ -135,23 +135,31 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-TEST-DISPUTE: src/planner-web/planner-web.baseline-document.test.ts > W21 no message or path contains a value from the document > a distinctive value at `<list>[<n>].label` (8 cases: incomes[0], incomes[1], debts[0], debts[1], debts[2], fixed_costs[0], fixed_costs[1], categories[0]): the test puts the text "zqMarker 81726354" in a label and expects `parseBaseline` to refuse the document. That text is a valid label: SPEC § Baseline document says labels follow the planner's plan rules, which are 1 to 100 UTF-16 code units and nothing else, and the same file's test "labels count as given, not trimmed" expects a single space to pass. So the document is valid, there is no issue to inspect, and no correct parser can pass. Suggested fix: for label paths, use a marker that is too long (over 100 code units) or only the two values that are not text.
-
-- **Phase and state:** implement phase, step 1 of 7 done; blocked by the dispute above.
-- **Done:** plan step 1: baseline parser, formatting, form input, settings and limits. Commit:
-  `T031: baseline parser, formatting, settings and limits`.
-- **Next step:** the tests gate settles the dispute. Then a fresh implement session starts at step 2 of
+- **Phase and state:** tests phase, reopened for a dispute; the dispute is settled in the tests and waits
+  for the tests gate. The implement phase is at step 1 of 7 (baseline parser, formatting, form input,
+  settings and limits; commit `T031: baseline parser, formatting, settings and limits`).
+- **Dispute settled:** it was right. In `planner-web.baseline-document.test.ts` the distinctive text was a
+  valid label, so no correct parser could refuse it. The text is now 108 code units, which is refused as a
+  label and at every other path. All 190 tests in the file pass on the current parser.
+- **Second wrong test found and changed:** `planner-web.errors.test.ts`, W30, RangeError case. It deleted
+  one of two costs of the largest amount and then expected results, but one such cost plus the baseline's
+  fixed costs still throws `RangeError` [V: local run of the planner 2026-12-16]. It now deletes both.
+- **Checked against the SPEC in this session:** `baseline-document`, `errors`, `examples` (X1-X30),
+  `form-errors`, `writes` and the helpers `tests/helpers/planner-web.ts` and `tests/helpers/html.ts`. The
+  planner errors that W19 sets up and the ten posted changes were run against the real planner [V: local
+  run 2026-12-16].
+- **Not checked again:** `access`, `requests`, `pages`, `logging`, `properties` and `server`. No test that
+  needs the handler or the server has run against working code, so more disputes are possible there.
+- **Code came first** (reopened gate): no stub was written, and `index.ts` and `types.ts` are unchanged.
+- **Next step:** after the tests gate, a fresh implement session starts at step 2 of
   `docs/tasks/T031-plan.md`. `createPlannerWeb` and `startServer` are still stubs in `index.ts`. Write
   files with their full path: the guard refuses relative names after `cd`. Do not use the JSON reporter
   of vitest without an output file outside the repository: it makes `.vitest/`, which blocks the gate.
-- **Failing checks:** `baseline-document`: the 8 disputed cases. `exports`: one test, because
-  `server.ts` does not exist yet. The other test files that need the handler or the server fail on the
-  stubs. `formatting` and `config` pass, and so do type check, lint and format for the module.
-  `pnpm check` and `pnpm check:fast` have not been run.
-- **Not checked yet:** every test that needs the handler or the server has still never run against
-  working code, so more disputes are possible in steps 2 to 6. This session did not read those files in
-  full.
-- **Test files** in `src/planner-web/`, each failing because the functions are stubs:
+- **Failing checks:** every test that needs the handler or the server fails on the stubs, and one `exports`
+  test fails because `server.ts` does not exist yet. `formatting`, `config` and `baseline-document` pass,
+  and so do the type check, `pnpm fixtures:check` and lint for the module. `pnpm check` has not been run.
+- **Test files** in `src/planner-web/`; except for the three that pass, they fail because the functions
+  are stubs:
   - `planner-web.exports.test.ts`: W1
   - `planner-web.formatting.test.ts`: W20 and the round-trip invariant
   - `planner-web.baseline-document.test.ts`: W21
@@ -167,7 +175,9 @@ TEST-DISPUTE: src/planner-web/planner-web.baseline-document.test.ts > W21 no mes
   - `planner-web.server.test.ts`: W2, W25 and the request timeout, on real loopback sockets
   - `planner-web.properties.test.ts`: the other invariants
 - **Not covered by a test:** comparison in constant time, which is for the code and security reviews.
-- **Files changed** in this session: `src/planner-web/baseline.ts`, `src/planner-web/format.ts`,
+- **Files changed** in this session: `src/planner-web/planner-web.baseline-document.test.ts`,
+  `src/planner-web/planner-web.errors.test.ts`, this task file and `docs/STATUS.md`. In the implement
+  phase: `src/planner-web/baseline.ts`, `src/planner-web/format.ts`,
   `src/planner-web/limits.ts`, `src/planner-web/rules.ts`, `src/planner-web/settings.ts`,
   `src/planner-web/index.ts`, `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`. In the tests phase, besides the test
   files: `src/planner-web/index.ts`, `src/planner-web/types.ts`,
@@ -194,6 +204,8 @@ TEST-DISPUTE: src/planner-web/planner-web.baseline-document.test.ts > W21 no mes
   - A baseline `payment_ore` of 0 is left to the planner, and an existing borrower with id `new` is not
     offered in the `set-borrower` form [U: decision].
 - From the tests phase:
+  - The distinctive text in the W21 message test is longer than a label may be, so one value is refused
+    at every path [U: decision].
   - `budget.savings.pastAverage` is always null, so its cell is expected with the text `-`, as the SPEC
     says for every null money value [L].
   - The HTML reader in the tests needs an end tag for every element that is not void; the SPEC does not

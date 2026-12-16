@@ -260,7 +260,8 @@ describe("W21 each problem gives an issue at its path", () => {
 });
 
 describe("W21 no message or path contains a value from the document", () => {
-  const MARKER = "zqMarker 81726354";
+  /** 108 code units: too long for a label, which may otherwise be any text. */
+  const MARKER = "zqMarker 81726354 ".repeat(6);
   const NUMBER = -81_726_354.5;
 
   it.each(leafPaths(example()))("a distinctive value at %s", (path) => {
