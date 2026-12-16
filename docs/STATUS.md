@@ -6,13 +6,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T030 (feature, config: URL port 1–65535, ASCII only, no `%` in the host): **tests written, awaiting tests gate**.
+T030 (feature, config: URL port 1–65535, ASCII only, no `%` in the host): **plan written, awaiting plan gate**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T029, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T030: plan and implementation after the tests gate. Still open from T020: whether the aggregator
+1. T030: implementation after the plan gate. Still open from T020: whether the aggregator
    accepts an `http://localhost` redirect or a query string [U].
 2. Planner-web; it can use T015's store ports (in-memory fakes first). It must trim names and labels
    typed in the change forms, as its SPEC now says (W13 is tested there).
@@ -25,7 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T030 tests gate: `pnpm task approve T030 tests` or `pnpm task reject T030 tests "<reason>"`.
+- T030 plan gate: `pnpm task approve T030 plan` or `pnpm task reject T030 plan "<reason>"`.
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
