@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T029 (feature, planner: unit of the name and label length): tests written; they pass,
-because no behaviour changes, so the runner's "must fail" check stops the phase (see the task's Progress).
+T029 (feature, planner: unit of the name and label length): tests approved; plan written
+(`docs/tasks/T029-plan.md`), at the plan gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T028, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T029, after the tests gate: plan, then implement: show that the tests can fail, and restore; no
-   behaviour change.
+1. T029, after the plan gate: implement: show that the tests can fail, restore, and name the unit in
+   one comment; no behaviour change.
 2. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
    aggregator accepts an `http://localhost` redirect or a query string [U].
 3. Planner-web, after item 1; it can use T015's store ports (in-memory fakes first).
@@ -26,7 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T029: review the tests, then `pnpm task unblock T029 "[tests]"` and `pnpm task approve T029 tests`.
+- T029: review the plan, then `pnpm task approve T029 plan`.
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
