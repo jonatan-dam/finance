@@ -12,8 +12,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. Planner-web; it can use T015's store ports (in-memory fakes first). It must trim names and labels
-   typed in the change forms, as its SPEC now says (W13 is tested there).
+1. T031 (planner-web: implement the local server), task file added. Its spec phase must settle who
+   resolves `secret:<name>` references for `main.ts`.
 2. Loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
