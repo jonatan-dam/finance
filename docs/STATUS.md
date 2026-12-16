@@ -13,12 +13,13 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. Loans follow-ups, see below.
+2. T033 (feature, risk money): map configured loans to loan terms and add the schedule options; task
+   added. Other loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
-holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
+holidays; row dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
