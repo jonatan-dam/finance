@@ -135,11 +135,19 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Phase and state:** the tests are written, but the runner cannot open the tests gate yet. The
+  untracked file `.vitest/json/output.json` makes the working tree unclean, and the runner then
+  restarts the phase (3 restarts at most). It is a test report that the first tests session left
+  behind. The guard does not let the test-writer role delete it.
 - **Done:** interface stubs, two fixtures, three test helpers and 14 test files for W1–W32, the
-  invariants and X1–X30. Commit: `T031: hand-off tests`.
-- **Next step:** review the tests and approve the tests gate; then the plan phase.
-- **Failing checks:** the new tests, as intended: 635 fail, 11 pass. The listed errors are "not
+  invariants and X1–X30. A second session found the cause of the restart, ran the checks again and
+  added one test (a post with `expect: 100-continue`). Commits: `T031: hand-off tests` (two).
+- **Next step:** the owner deletes the folder `.vitest/` (generated, nothing in it is needed), if
+  possible while the runner is still in this phase: a new run of the phase counts only test files
+  changed after it starts, and would fail with "no test file was added or changed". Then review the
+  tests and approve the tests gate; then the plan phase. A fresh tests session has no tests to write:
+  it only checks whether `.vitest/` is gone.
+- **Failing checks:** the new tests, as intended: 636 fail, 11 pass. The listed errors are "not
   implemented", property runs stopped by it, and two W1 tests that need `server.ts` and `limits.ts`.
   The 11 that pass are static checks of W1 and checks of the test setup; they pass on stubs too.
   `pnpm typecheck`, `pnpm lint` on the changed folders and `pnpm fixtures:check` pass. `pnpm check` as a
@@ -164,7 +172,7 @@ Added by T031
   - `planner-web.server.test.ts`: W2, W25, on real loopback sockets
   - `planner-web.properties.test.ts`: the other invariants
 - **Not covered by a test:** comparison in constant time; a request over `REQUEST_TIMEOUT_MS` (the test
-  would wait more than 10 s); `expect: 100-continue`. For the code and security reviews.
+  would wait more than 10 s). For the code and security reviews.
 - **Other files changed:** `src/planner-web/index.ts`, `src/planner-web/types.ts`,
   `fixtures/planner-web/baseline-b.json`, `fixtures/planner-web/baseline-example.json`,
   `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`,

@@ -233,6 +233,25 @@ describe("W25 requests that node:http would answer itself", () => {
     expect(h.logs).toEqual([{ method: "GET", route: "list", status: 401, event: null }]);
   });
 
+  it("a post with expect: 100-continue reaches the handler once, with its body", async () => {
+    const { web, requests } = recorder();
+    const { port } = await serve(web);
+    const lines = [
+      "POST / HTTP/1.1",
+      HOST_LINE,
+      "Expect: 100-continue",
+      "Content-Length: 3",
+      CLOSE,
+    ];
+    const raw = await exchange(port, `${head(...lines)}abc`);
+    // The SPEC does not say whether an interim "100 Continue" comes first, so one is allowed here.
+    const response = parseResponse(raw.replace(/^HTTP\/1\.1 100 [^\r]*\r\n\r\n/, ""));
+    expect(response.status).toBe(200);
+    expect(requests.map((r) => [r.method, Buffer.from(r.body).toString()])).toEqual([
+      ["POST", "abc"],
+    ]);
+  });
+
   it("a body over the limit on an unknown path gets 404, not 413", async () => {
     const h = setUp();
     const { port } = await serve(h.web);
