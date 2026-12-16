@@ -351,7 +351,7 @@ const alerts = z.strictObject({
 const actual = z.strictObject({
   server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
     error:
-      "server_url must be an absolute https URL (http only for localhost), written with no user info, query, fragment, backslash, whitespace or control character",
+      "server_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, query, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
   }),
   budget_ref: secretRef,
   api_key_ref: secretRef,
@@ -377,7 +377,7 @@ const store = z.strictObject({
 const enableBanking = z.strictObject({
   redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
     error:
-      "redirect_url must be an absolute https URL (http only for localhost), written with no user info, fragment, @, backslash, whitespace or control character",
+      "redirect_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
   }),
   max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
   retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
