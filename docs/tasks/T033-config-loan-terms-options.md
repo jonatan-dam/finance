@@ -92,8 +92,8 @@ examples, the invariants in its Invariants):
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** tests, written and committed ("T033: hand-off tests"). One leftover must be removed
-  by hand before the runner accepts the phase, see "Next step". Two later tests sessions compared the
-  tests with LO1–LO9, M1–M14 and the invariants, ran the checks again with the same result, and found no
+  by hand before the runner accepts the phase, see "Next step". Three later tests sessions compared the
+  tests with LO1–LO9, M1–M14 and the invariants, ran the tests again with the same result, and found no
   gap. They changed no test and no stub. Another tests session is not needed; only the leftover blocks.
 - **Done:** interface stubs and tests for every criterion:
   - `src/config/config.loan-options.test.ts`: LO1–LO7, LO9. Fails because the schema does not know the two
