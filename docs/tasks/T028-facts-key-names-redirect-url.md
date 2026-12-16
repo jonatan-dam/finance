@@ -21,89 +21,84 @@ From `src/config/SPEC.md#redirect-url` (inside `#server-url-and-keys`). Every ca
 `fixtures/config/valid.json` with one field changed. "Rejected" means `ok: false` with an
 `invalid-schema` issue at `adapters.enable_banking.redirect_url`. No public API change.
 
-- [ ] R1 `redirect_url` accepts each of these, and the returned value equals the input string exactly:
+- [x] R1 `redirect_url` accepts each of these, and the returned value equals the input string exactly:
       `"https://app.example"`, `"https://app.example/"`, `"https://app.example/consent/callback"`,
       `"https://app.example:8443/cb"`, `"https://App.Example/cb"`, `"https://app.example/a%20b"`,
       `"https://localhost:8080/cb"`, `"http://localhost"`, `"http://localhost/"`,
       `"http://localhost:8080"` and `"http://localhost:8080/cb"`.
-- [ ] R2 A query string is accepted and returned exactly as written, also when it is empty or comes
+- [x] R2 A query string is accepted and returned exactly as written, also when it is empty or comes
       right after the host: `"https://app.example/cb?x=1"`, `"https://app.example/cb?"`,
       `"https://app.example?x=1"`, `"http://localhost?x=1"`, `"http://localhost:8080?x=1"`,
       `"https://app.example/cb?x=1?y=2"`, `"https://app.example/cb?u=a%40b"` and
       `"https://app.example/cb?u=https://b.example/x"`.
-- [ ] R3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space, a
+- [x] R3 Whitespace or a control character anywhere is rejected: a leading space, a trailing space, a
       space inside the path, a space inside the query, a tab inside the path, a tab inside the query,
       a trailing `\n`, a trailing `\r\n`, U+0000 inside the path, U+007F inside the query, U+0085 at
       the end, U+00A0 (no-break space) at the end, and U+2028 at the end, each added to
       `"https://app.example/cb?x=1"`.
-- [ ] R4 A `#`, `@` or `\` anywhere is rejected, the query included: `"https://app.example/cb#"`,
+- [x] R4 A `#`, `@` or `\` anywhere is rejected, the query included: `"https://app.example/cb#"`,
       `"https://app.example/cb?x=1#top"`, `"https://@app.example/cb"`, `"https://:pw@app.example/cb"`,
       `"https://app.example/a@b"`, `"https://app.example/cb?u=a@b"`, `"https://u?@app.example/cb"`,
       `"http://localhost@app.example/cb"`, `"http://localhost:8080@app.example/cb"`,
       `"https://app.example\\cb"` and `"https://app.example/cb?x=a\\b"` (one backslash each).
-- [ ] R5 A wrong prefix is rejected: `"HTTPS://app.example/cb"`, `"Https://app.example/cb"`,
+- [x] R5 A wrong prefix is rejected: `"HTTPS://app.example/cb"`, `"Https://app.example/cb"`,
       `"https:app.example/cb"`, `"https:/app.example/cb"`, `"https:///app.example/cb"`,
       `"https:\\\\app.example/cb"` (two backslashes), `"//app.example/cb"`, `"app.example/cb"`,
       `"https://"`, `"https://?x=1"` and `"wss://app.example/cb"`.
-- [ ] R6 Plain `http` to any host but `localhost`, written exactly so, is rejected:
+- [x] R6 Plain `http` to any host but `localhost`, written exactly so, is rejected:
       `"http://127.0.0.1:8080/cb"`, `"http://[::1]:8080/cb"`, `"http://localhost.:8080/cb"`,
       `"http://localhost.example/cb"`, `"http://localhostx/cb"`, `"http://LOCALHOST:8080/cb"` and
       `"http://app.example/cb?u=http://localhost"`.
-- [ ] R7 A missing `redirect_url`, and the values `42`, `null`, `true`,
+- [x] R7 A missing `redirect_url`, and the values `42`, `null`, `true`,
       `["https://app.example/cb"]` and `{}`, each give exactly one issue, at
       `adapters.enable_banking.redirect_url`. So does a value that breaks several rules at once,
       `" HTTP://u@app.example\\cb#"` (one backslash).
-- [ ] R8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
+- [x] R8 No issue `message`, and no line of `formatConfigIssues`, contains a value from a rejected
       `redirect_url`. Checked with distinctive synthetic values:
       `"https://zz-distinct-user-zz@app.example/cb"`, `"https://app.example/cb?u=zz-distinct-query-zz@"`
       and `"https:zz-distinct-host-zz.example"`.
-- [ ] R9 The rule does not depend on whether a bank uses the route: with no EB bank, an
+- [x] R9 The rule does not depend on whether a bank uses the route: with no EB bank, an
       `adapters.enable_banking` whose `redirect_url` is `" https://app.example/cb"` is rejected too.
-- [ ] R10 The T011 E5 and T020 U1–U9 tests, and the T011 property tests, pass unchanged.
+- [x] R10 The T011 E5 and T020 U1–U9 tests, and the T011 property tests, pass unchanged.
 
 From `src/facts/SPEC.md#key-names`. Every case starts from a valid synthetic document
 (`fixtures/facts/data`) with only the named keys added, each with the value `1` unless stated. Tests go
 through `parseFacts`, `parseTaxYear` and `formatFactsIssues`; no behaviour change is expected.
 
-- [ ] K1 An unknown key whose name is plain is shown as it is. Inside `facts[0]`, the key
+- [x] K1 An unknown key whose name is plain is shown as it is. Inside `facts[0]`, the key
       `"zz_extra-key.1"` gives an `invalid-schema` issue at `facts[0].zz_extra-key.1`, and a key of
       exactly 64 `a` characters gives one at `facts[0].` followed by those 64 characters. In a
       tax-year document, `"zz_extra-key.1"` inside `commuting` gives one at `commuting.zz_extra-key.1`.
-- [ ] K2 Each of these unknown keys inside `facts[0]` gives exactly one issue, `invalid-schema` at
+- [x] K2 Each of these unknown keys inside `facts[0]` gives exactly one issue, `invalid-schema` at
       `facts[0].<unprintable key>`, and no issue `path` or `message` contains the key's text (not
       checked for `""` or for the literal key `"<unprintable key>"`, whose text is the placeholder):
       65 `a` characters, `"bad key"`, `"x\nf.json: forged: line"`, `""`, `"nøkkel"`, `"a:b"`, `"a/b"`,
       `"a\"b"` and `"<unprintable key>"`. The two keys `"bad key"` and `"a:b"` together give two
       issues at that path.
-- [ ] K3 The placeholder is used at every level. For `parseFacts`, the unknown key `"bad key"` at the
+- [x] K3 The placeholder is used at every level. For `parseFacts`, the unknown key `"bad key"` at the
       top level gives an issue at `<unprintable key>`, and inside `facts[0].source` at
       `facts[0].source.<unprintable key>`. For `parseTaxYear`, it gives an issue at
       `<unprintable key>` (top level), `commuting.<unprintable key>`,
       `personal_allowance.<unprintable key>` (inside a leaf) and `bracket_tax[0].<unprintable key>`.
-- [ ] K4 The rule also holds for the tax-year check that `value: "unknown"` goes with `label: "?"`,
+- [x] K4 The rule also holds for the tax-year check that `value: "unknown"` goes with `label: "?"`,
       which runs on unknown keys too. The unknown top-level key `"bad key"` holding
       `{"value": "unknown", "label": "V"}` gives two issues, at `<unprintable key>` and at
       `<unprintable key>.label`, and no issue `path` or `message` contains `bad key`.
-- [ ] K5 A key cannot forge a line. For a facts document, and for a tax-year document, whose only
+- [x] K5 A key cannot forge a line. For a facts document, and for a tax-year document, whose only
       problem is the unknown top-level key `"x\nf.json: forged: line"`, `formatFactsIssues` returns
       exactly one line, which does not contain `forged`.
 
 The property-test invariants labelled T028 in both SPECs apply as well.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate. The spec and tests gates
-  are approved. No open questions.
-- **Done:** `docs/tasks/T028-plan.md`, 5 steps. Commit "T028: hand-off plan". The only code file that
-  changes is `src/config/schema.ts`; the facts part needs no code.
-- **Approved tests (frozen):** `src/config/config.redirect-url.test.ts` (R1–R9),
-  `src/config/config.redirect-url.properties.test.ts`, `src/facts/facts.key-names.test.ts` (K1–K5) and
-  `src/facts/facts.key-names.properties.test.ts`. R10 is covered by the existing T011 and T020 files.
-- **Not checked:** the new tests have not been run against a conforming `redirect_url` rule, nor the
-  facts tests against a broken `safeKey`. Plan steps 2 and 4 do that.
-- **Next step:** the owner approves or rejects the plan. Then the implementer starts at plan step 1.
-- **Failing checks:** `pnpm test`: 33 failed, 4012 passed. The 33 are the `redirect_url` tests that
-  wait for the implementation. `pnpm check` was not run.
-- **Files changed:** `docs/tasks/T028-plan.md`, `docs/tasks/T028-facts-key-names-redirect-url.md`,
+- **Phase and state:** implement phase done; all 5 plan steps finished, no deviations, no disputes.
+- **Done:** commits "T028: share raw-string URL helpers" (plan step 1) and "T028: raw-string checks for
+  redirect_url" (steps 2 and 3, including the wider fixed message). Step 4: with `safeKey` temporarily
+  returning the key unchanged, 22 of the 26 facts key-name tests failed, with failures in each of
+  K2–K5; the file was then restored and has no diff.
+- **Next step:** the runner's phases after implement (code review and security pass).
+- **Failing checks:** none. `pnpm check` passes; `pnpm test`: 4045 passed.
+- **Files changed:** `src/config/schema.ts`, `docs/tasks/T028-facts-key-names-redirect-url.md`,
   `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
