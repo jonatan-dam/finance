@@ -12,7 +12,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T020 follow-ups: `safeKey` tests in facts, raw-string checks for `redirect_url`.
+1. T028 (feature, config and facts), the T020 follow-ups: `safeKey` tests in facts, raw-string checks
+   for `redirect_url`.
 2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
 3. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
    or code points (SPEC change). Planner-web follows; it can use T015's store ports (in-memory fakes first).
