@@ -1,8 +1,8 @@
 # Planner web: specification
 
 Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
-secured debt, check reason, to match `src/planner/SPEC.md`): draft, awaiting spec gate. Not yet
-implemented.
+secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
+(PR #65). Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

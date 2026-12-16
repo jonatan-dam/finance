@@ -1,6 +1,6 @@
 // T026 planner Scenarios: no-change scenarios, the interest deduction, determinism, and the
 // invariants over generated plans and scenarios (src/planner/SPEC.md § Rules › Interest deduction,
-// § Invariants; acceptance criteria P8, P20, P21).
+// § Invariants; acceptance criteria P8, P20, P21, and from T027 P32).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -41,6 +41,7 @@ import {
   type Plan,
   type ScenarioEvaluation,
   serialiseScenario,
+  type Source,
   suggestBudget,
 } from "./index.js";
 
@@ -200,6 +201,58 @@ describe("P20 interest deduction", () => {
   });
 });
 
+describe("P32 the deduction is unknown without its scope fact or its tax year", () => {
+  const MISSING = YEAR + 5;
+  const ref = (year: number, key = "rate") =>
+    `data/tax/${String(year)}.json#ordinary_income.${key}`;
+  const plan = baselineB({ debts: [debt({ annualRate: pct("3") })] });
+  const unknownScope = plannerData({ unknown: [DEDUCTION_SCOPE] });
+
+  /** The whole estimate equals `unknown` with these sources, when the interest changes and when not. */
+  function expectUnknown(over: Parameters<typeof evaluate>[1], sources: readonly Source[]): void {
+    const changed = evaluate([setRate("debt-001", "6")], { plan, ...over });
+    expect(changed.difference.firstYearInterestTotal).toBeGreaterThan(0);
+    expect(changed.interestDeduction).toStrictEqual({ status: "unknown", sources });
+    const unchanged = evaluate([], { plan, ...over });
+    expect(unchanged.difference.firstYearInterestTotal).toBe(0);
+    expect(unchanged.interestDeduction).toStrictEqual({ status: "unknown", sources });
+  }
+
+  it("the scope fact labelled ?: the rate's ref with its stored label, then the scope fact", () => {
+    expectUnknown({ data: unknownScope }, [
+      { ref: ref(YEAR), label: "V" },
+      { ref: DEDUCTION_SCOPE, label: "?" },
+    ]);
+    const data = plannerData({
+      unknown: [DEDUCTION_SCOPE],
+      ordinaryIncome: { rate_finnmark_nord_troms: { value: "10", label: "L" } },
+    });
+    expectUnknown({ data, options: optionsB({ finnmarkZone: true }) }, [
+      { ref: ref(YEAR, "rate_finnmark_nord_troms"), label: "L" },
+      { ref: DEDUCTION_SCOPE, label: "?" },
+    ]);
+  });
+
+  it("no data for the income year: the rate's ref of that year with label ?, then the scope fact", () => {
+    expectUnknown({ options: optionsB({ incomeYear: MISSING }) }, [
+      { ref: ref(MISSING), label: "?" },
+      { ref: DEDUCTION_SCOPE, label: "V" },
+    ]);
+    const data = plannerData({ labels: { [DEDUCTION_SCOPE]: "U" } });
+    expectUnknown({ data, options: optionsB({ incomeYear: MISSING, finnmarkZone: true }) }, [
+      { ref: ref(MISSING, "rate_finnmark_nord_troms"), label: "?" },
+      { ref: DEDUCTION_SCOPE, label: "U" },
+    ]);
+  });
+
+  it("neither the tax year nor the scope fact: both labels are ?", () => {
+    expectUnknown({ data: unknownScope, options: optionsB({ incomeYear: MISSING }) }, [
+      { ref: ref(MISSING), label: "?" },
+      { ref: DEDUCTION_SCOPE, label: "?" },
+    ]);
+  });
+});
+
 describe("P21 deterministic, and no input is mutated", () => {
   it("property: evaluateScenario and applyChanges on frozen inputs, twice, give deep-equal results", () => {
     fc.assert(
@@ -251,6 +304,23 @@ describe("Invariants over generated plans, changes, edits and options", () => {
           ).toBe(ev.netIncome);
           expect(budget.available).toBe(ev.netIncome - ev.fixedCostsTotal - ev.debtCostsTotal);
           expect(ev.netIncome).toBe(total(ev.incomes.map((x) => x.net)));
+        }
+      }),
+    );
+  });
+
+  it("property: every gross income has 0 ≤ withholding ≤ gross, so net and netIncome are never negative", () => {
+    fc.assert(
+      fc.property(caseArb, (c) => {
+        const result = run(c);
+        for (const ev of [result.baseline, result.scenario]) {
+          for (const { gross, withholding, net } of ev.incomes) {
+            expect(net).toBeGreaterThanOrEqual(0);
+            if (gross === null) continue;
+            expect(withholding).toBeGreaterThanOrEqual(0);
+            expect(withholding).toBeLessThanOrEqual(gross);
+          }
+          expect(ev.netIncome).toBeGreaterThanOrEqual(0);
         }
       }),
     );

@@ -10,7 +10,7 @@ import {
   rateToPercentString,
 } from "../core/index.js";
 import type { Amortisation } from "../loans/index.js";
-import { fail, isId, isLabel, isPositiveInteger, ok } from "./rules.js";
+import { fail, isCardPercent, isId, isLabel, isPositiveInteger, ok } from "./rules.js";
 import type { BudgetEdits, Change, IncomeCard, Scenario, ScenarioIssue } from "./types.js";
 
 const VERSION = 1;
@@ -61,10 +61,18 @@ const amountOrNull: Reader<Money | null> = reader(
   (v) => (v === null ? null : toAmount(v)),
 );
 
-const rate: Reader<Rate> = reader("must be a percent as a decimal string", (v) => {
-  const parsed = typeof v === "string" ? parsePercent(v) : undefined;
+const toRate = (value: unknown): Rate | undefined => {
+  const parsed = typeof value === "string" ? parsePercent(value) : undefined;
   return parsed?.ok === true ? parsed.value : undefined;
-});
+};
+const rate: Reader<Rate> = reader("must be a percent as a decimal string", toRate);
+const cardPercent: Reader<Rate> = reader(
+  "must be a percent from 0 to 100, as a decimal string",
+  (v) => {
+    const percent = toRate(v);
+    return percent !== undefined && isCardPercent(percent) ? percent : undefined;
+  },
+);
 const months: Reader<number> = reader("must be a whole number of months, at least one", (v) =>
   isPositiveInteger(v) ? v : undefined,
 );
@@ -152,7 +160,7 @@ const card: Reader<IncomeCard> = taggedBy<IncomeCard>(
     ],
     [
       "percent",
-      mapped(objectOf({ method: tag, percent: rate }), (v) => ({
+      mapped(objectOf({ method: tag, percent: cardPercent }), (v) => ({
         method: "percent",
         percent: v.percent,
       })),

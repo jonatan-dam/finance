@@ -1,5 +1,5 @@
 // T026 planner Scenarios: the version-1 scenario document (src/planner/SPEC.md § Scenario document;
-// acceptance criteria P2, P3, P4 and the round-trip invariant).
+// acceptance criteria P2, P3, P4, from T027 P28 and P30, and the round-trip invariant).
 // Issue paths follow the convention of src/config and src/facts: `changes[0].principal_ore`; a
 // missing key and an unknown key are reported at the key's own path.
 import fc from "fast-check";
@@ -27,7 +27,13 @@ import {
   scenarioOf,
   unwrap,
 } from "../../tests/helpers/planner.js";
-import { parseScenario, type Scenario, type ScenarioIssue, serialiseScenario } from "./index.js";
+import {
+  type Change,
+  parseScenario,
+  type Scenario,
+  type ScenarioIssue,
+  serialiseScenario,
+} from "./index.js";
 
 /** A fresh copy of the SPEC's example document. */
 const example = (): JsonObject => readJson("fixtures/planner/scenario-example.json") as JsonObject;
@@ -288,6 +294,64 @@ describe("P3 an invalid value gives one issue at its path", () => {
         if (!result.ok) expect(result.error.length).toBeGreaterThan(0);
       }),
     );
+  });
+});
+
+describe("P28 a card percent is from 0 to 100", () => {
+  const PERCENT = "changes[3].card.percent";
+  const REJECTED = ["-0.01", "100.01", "100.000000000000000001"];
+  const ACCEPTED = ["0", "-0", "100", "100.00"];
+  const addIncome = (percent: string, id = "inc-new"): Change => ({
+    kind: "add-income",
+    id,
+    label: "new job",
+    grossMonthly: nok(50_000),
+    card: { method: "percent", percent: pct(percent) },
+  });
+
+  it.each(REJECTED)("%s gives one issue at the card's percent, without the value", (percent) => {
+    const doc = setAt(example(), PERCENT, percent);
+    expectOnlyIssue(doc, PERCENT);
+    expect(issuesOf(doc)[0]?.message).not.toContain(percent.replace("-", ""));
+  });
+
+  it.each(ACCEPTED)("%s parses", (percent) => {
+    const scenario = unwrap(parseScenario(setAt(example(), PERCENT, percent)));
+    expect(scenario.changes[3]).toEqual(addIncome(percent));
+  });
+
+  it("a loan rate has no such range: 100.01 is accepted in add-loan and set-rate", () => {
+    for (const i of [0, 1]) {
+      const doc = setAt(example(), `changes[${String(i)}].rate`, "100.01");
+      expect(unwrap(parseScenario(doc)).changes[i]).toMatchObject({ annualRate: pct("100.01") });
+    }
+  });
+
+  it("serialiseScenario does not validate: parseScenario rejects the document it writes", () => {
+    const doc = serialiseScenario(scenarioOf([addIncome("100.01")]));
+    expect(doc).toMatchObject({ changes: [{ card: { method: "percent", percent: "100.01" } }] });
+    expectOnlyIssue(doc, "changes[0].card.percent");
+  });
+
+  it("the ends of the range survive the round trip", () => {
+    const scenario = scenarioOf([addIncome("0", "inc-a"), addIncome("100", "inc-b")]);
+    expect(parseScenario(serialiseScenario(scenario))).toEqual({ ok: true, value: scenario });
+  });
+});
+
+describe("P30 the scenario name follows the label rule", () => {
+  it("a name of 1 and of 100 characters parses unchanged, and is not trimmed", () => {
+    for (const name of ["x", "x".repeat(100), " ", ` ${"x".repeat(98)} `])
+      expect(unwrap(parseScenario(setAt(example(), "name", name))).name).toBe(name);
+  });
+
+  it("an empty name and one of 101 characters each give one issue, at name", () => {
+    for (const name of ["", "x".repeat(101), `${"x".repeat(100)} `])
+      expectOnlyIssue(setAt(example(), "name", name), "name");
+  });
+
+  it("serialiseScenario does not validate: parseScenario rejects the document it writes", () => {
+    expectOnlyIssue(serialiseScenario({ ...EXAMPLE_SCENARIO, name: "" }), "name");
   });
 });
 

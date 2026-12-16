@@ -6,7 +6,7 @@ import type { WithholdingError, WithholdingRules } from "../tax/index.js";
 
 // ---- Inputs ----
 
-/** How a gross income is withheld; only what a one-month period lookup needs. */
+/** How a gross income is withheld; only what a one-month period lookup needs. `percent` is from 0 to 100. */
 export type IncomeCard =
   | { readonly method: "table"; readonly tableNumber: string }
   | { readonly method: "percent"; readonly percent: Rate };
@@ -118,7 +118,7 @@ export type BudgetEdits = {
   readonly categories?: Readonly<Record<string, Money>>;
 };
 
-/** A saved scenario (the JSON format is version 1, below). */
+/** A saved scenario (the JSON format is version 1, below). `name` follows the label rule. */
 export type Scenario = {
   readonly id: string;
   readonly name: string;
