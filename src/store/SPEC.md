@@ -2,6 +2,7 @@
 
 Status: Withholding tables approved and merged (T009).
 Schema, Encryption and Scenarios approved at the T015 spec gate and merged (PR #39).
+Access link file (T032): draft, awaiting spec gate. Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -45,8 +46,8 @@ Minimal, introduced by T015 (ADR 0011): field encryption, one sealed value per s
 `node:crypto` only. Whole-database encryption (SQLCipher style) would need a new dependency and is not
 used.
 
-- **Key**: the caller passes the data key as exactly 32 bytes. Resolving `store.key_ref` into those
-  bytes is a later task. Store never writes the key or anything derived from it to disk, a log or an
+- **Key**: the caller passes the data key as exactly 32 bytes, resolved from `store.key_ref` with
+  `src/secret-refs` (T032). Store never writes the key or anything derived from it to disk, a log or an
   error.
 - **Subkeys**: HKDF-SHA256 (`hkdfSync`) of the data key, empty salt, 32 bytes each, with info
   `"finance-store/key-check/v1"` and `"finance-store/scenario/v1"`. The subkeys are derived once when
@@ -384,6 +385,50 @@ and never calls the network.
 reason, sizes, hex digests, an HTTP status and the file path. They carry no response body, header
 value (other than the size compared), or library error message.
 
+<a id="access-link-file"></a>
+
+### Access link file
+
+The planner page's access link, written to a private file when stdout is not a terminal (T032,
+ADR 0010 amendment). Store does the writing because it is the only module of the app that writes to
+disk. The calls are synchronous, since planner-web's `announce` is.
+
+```ts
+/** Why the file could not be written or removed. Carries no path, link or library message. */
+export type AccessLinkFileError = { readonly kind: "not-replaceable" | "io-failed" };
+
+/** The file that holds the current access link. */
+export type AccessLinkFile = {
+  /** Replaces the file's content with `link` and a line break, atomically and with mode 0600. */
+  write(link: string): MoneyResult<null, AccessLinkFileError>;
+  /** Deletes the file if it still holds the last link this object wrote; otherwise does nothing. */
+  remove(): MoneyResult<null, AccessLinkFileError>;
+};
+
+/** Returns the access-link file at `path` (absolute, no `..` segment); touches no disk until called. */
+export function createAccessLinkFile(options: { readonly path: string }): AccessLinkFile;
+```
+
+#### Rules
+
+1. **Arguments**: a `path` that is not absolute or has a `..` segment makes `createAccessLinkFile` throw
+   `RangeError`. `write` throws `RangeError` unless `link` matches
+   `^http://127\.0\.0\.1:[0-9]{1,5}/login\?token=[A-Za-z0-9_-]{43}$`. A message names the argument
+   only. Nothing is written in either case.
+2. **What may be replaced**: `write` first looks at the path without following a symbolic link there.
+   Nothing there is fine. A regular file is replaced only if its whole content is one access link of
+   the form in rule 1 and a `\n`. Anything else gives `not-replaceable` and stays untouched: another
+   content, an empty file, a symbolic link, a directory, a named pipe (which never blocks the call) or
+   a file that cannot be read. A wrong path in the config therefore does not destroy another file.
+3. **Write**: a missing parent directory is created (recursive, mode `0o700`); the mode of an existing
+   one is left as it is. The text goes to a new temporary file in the same directory (unique name, flag
+   `wx`, mode `0o600`), which is flushed and renamed to the path. Any file-system error gives
+   `io-failed`. The temporary file is then removed and the old file stays.
+4. **Remove**: deletes the file only if it is a regular file whose content is the last link this object
+   wrote. No file, another content, or no earlier `write` gives `ok: true` and changes nothing, so one
+   process does not delete another's link. A file-system error gives `io-failed`.
+5. The functions do not log. The link is a secret until it is used, so it appears in no error.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -587,6 +632,24 @@ Facts (data, T015)
 - [ ] S39 `data/facts.json` has the placeholder fact `node.sqlite.stability` and `pnpm check`
       passes. The tests phase checks only that the id exists.
 
+### Access link file (T032)
+
+- [ ] AL1 `createAccessLinkFile` and the types `AccessLinkFile` and `AccessLinkFileError` are exported
+      from `src/store/index.ts`. Creating the object touches no disk.
+- [ ] AL2 `write` creates the file with mode `0o600` and exactly the link and `\n` as content. A missing
+      parent directory is created with mode `0o700`. No other file is left in the directory.
+- [ ] AL3 A second `write`, and a `write` over a link left by an earlier process, replace the content.
+      The result has mode `0o600` also when the old file had mode `0o644`.
+- [ ] AL4 With another text, an empty file, a link followed by more text, a symbolic link (also one to a
+      valid link file), a directory or a named pipe at the path, `write` gives `not-replaceable` and what
+      was there is unchanged.
+- [ ] AL5 In a directory without write permission, `write` gives `io-failed` and the old file is
+      unchanged (skipped as root).
+- [ ] AL6 `remove` after `write` deletes the file. Before any `write`, with the file already gone, or with
+      another valid link in it, `remove` gives `ok: true` and changes nothing.
+- [ ] AL7 A relative path, a path with `..`, and a link with another host, scheme, path or token length
+      each throw `RangeError`. No thrown message and no error contains the path or the link.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
@@ -630,6 +693,10 @@ Scenarios and baseline (property tests, T015):
   different key or for a different id or revision fails.
 - For any JSON value written to the baseline file within `maxBytes`, with or without a BOM, the
   source returns a deep-equal value; the source never writes.
+
+Access link file (property test, T032):
+- For any file content that is not exactly one access link and a `\n`, `write` and `remove` leave the
+  file unchanged.
 
 ## Synthetic examples
 
@@ -698,6 +765,19 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 7 | a directory | `unreadable` |
 | — | `createBaselineSource({ path: "baseline.json", maxBytes: 1_024 })` | throws `RangeError` |
 
+### Access link file (T032)
+
+`L1` is `http://127.0.0.1:8790/login?token=` followed by 43 times `A`, and `L2` the same with `B`. Each
+row starts with a new object and the stated content at the path.
+
+| # | At the path | Calls | Result, and then at the path |
+|---|---|---|---|
+| 1 | nothing | `write(L1)` | ok; `L1` and `\n`, mode `0o600` |
+| 2 | `L1` and `\n` | `write(L2)` | ok; `L2` and `\n` |
+| 3 | `{"_synthetic": true}` | `write(L1)` | `not-replaceable`; unchanged |
+| 4 | nothing | `write(L1)`, `remove()` | ok, ok; nothing |
+| 5 | `L2` and `\n` | `remove()` | ok; unchanged |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -723,16 +803,18 @@ by pull request after a fact check). The caller passes them as `PinnedTablesSour
 where their values come from.
 
 T015 adds no config option. Every value is an argument that the composition root (planner-web's
-`main.ts`) passes in:
+`run.ts`, T032) passes in. The references are resolved with `src/secret-refs`, and the constants are in
+planner-web's `limits.ts`:
 
 | Argument | Type | Comes from | Synthetic example |
 |---|---|---|---|
-| `OpenStoreOptions.path` | absolute path | `store.path_ref`, resolved by a later task | `"/var/lib/example-app/store/app.db"` |
-| `OpenStoreOptions.key` | 32 bytes | `store.key_ref`, resolved by a later task | `new Uint8Array(32).fill(7)` (tests only) |
-| `OpenStoreOptions.busyTimeoutMs` | integer ≥ 0 | a constant of the composition root [U: decision] | `1_000` |
-| `OpenStoreOptions.maxScenarioBytes` | integer ≥ 1 | a constant of the composition root [U: decision] | `65_536` |
-| `BaselineSourceOptions.path` | absolute path | `planner_web.baseline_path_ref`, resolved by a later task | `"/var/lib/example-app/planner/baseline.json"` |
-| `BaselineSourceOptions.maxBytes` | integer ≥ 1 | a constant of the composition root [U: decision] | `1_048_576` |
+| `OpenStoreOptions.path` | absolute path | `store.path_ref`, resolved | `"/var/lib/example-app/store/app.db"` |
+| `OpenStoreOptions.key` | 32 bytes | `store.key_ref`, resolved | `new Uint8Array(32).fill(7)` (tests only) |
+| `OpenStoreOptions.busyTimeoutMs` | integer ≥ 0 | constant `STORE_BUSY_TIMEOUT_MS` | `1_000` |
+| `OpenStoreOptions.maxScenarioBytes` | integer ≥ 1 | constant `MAX_SCENARIO_BYTES` | `65_536` |
+| `BaselineSourceOptions.path` | absolute path | `planner_web.baseline_path_ref`, resolved | `"/var/lib/example-app/planner/baseline.json"` |
+| `BaselineSourceOptions.maxBytes` | integer ≥ 1 | constant `MAX_BASELINE_BYTES` | `1_048_576` |
+| `createAccessLinkFile` `path` (T032) | absolute path | `planner_web.access_link_file` (`src/config/SPEC.md`) | `"/run/example-app/access-link"` |
 
 ## Out of scope
 
@@ -748,11 +830,11 @@ T015 adds no config option. Every value is an argument that the composition root
 - The encrypted SQLite store itself (Schema, Encryption: later tasks). T015 adds the minimal Schema
   and Encryption for scenarios only.
 - 2027 tables: their pins are new facts (a facts update, no code change).
-- Resolving `secret:<name>` references.
+- Resolving `secret:<name>` references (`src/secret-refs`, T032).
 
 T015 (Scenarios, Schema, Encryption):
-- Resolving `store.path_ref`, `store.key_ref` and `planner_web.baseline_path_ref`; generating or
-  storing the data key; wiring in planner-web's `main.ts`.
+- Resolving `store.path_ref`, `store.key_ref` and `planner_web.baseline_path_ref` (`src/secret-refs`,
+  T032); generating or storing the data key; wiring in planner-web's `run.ts` (T032).
 - Key rotation and re-encryption; more than one key; a passphrase or KDF beyond HKDF subkeys.
 - Tables for transactions, balances, tokens or loan entries; any migration other than 1.
 - Backups, export and import of scenarios; history or undo of old revisions.
@@ -774,8 +856,10 @@ T015 (Scenarios, Schema, Encryption):
   only ids, revisions and sealed blobs, so a wider mode leaks no document.
 - `node:sqlite` error codes for a non-database file and for `SQLITE_BUSY` [U]; the rules map every
   SQLite error to `open-failed` or `storage`, so the implementation need not tell them apart.
-- Where the composition root takes `busyTimeoutMs`, `maxScenarioBytes` and the baseline `maxBytes`
-  from: constants in `src/planner-web/limits.ts` or config options [U: decision, constants].
+- `busyTimeoutMs`, `maxScenarioBytes` and the baseline `maxBytes` are constants in
+  `src/planner-web/limits.ts`: settled in T032 [U: decision].
+- A file that appears at the access-link path between the check and the rename is replaced [L]. Only
+  someone who can already write to that directory can cause this (T032).
 - Random 96-bit nonces are safe for far more documents than a single user writes [L]; no counter is
   kept.
 - Backup format and key handling [?].
@@ -787,7 +871,7 @@ T015 (Scenarios, Schema, Encryption):
   on them. The golden-test pin in `tests/golden/sources.json` is for tests only, and its values are
   not copied here by hand.
 - The value of fact `tax.text_tables.2026.url` is the URL followed by a description. The composition
-  root must extract the URL, or a fact check moves the description to `notes` [U].
+  root takes the text before the first white space (T032, `src/planner-web/SPEC.md` § Startup).
 - A `bytes` unit for facts, so the sizes are typed when read, is a possible `src/facts` schema change
   [U]. Until then the sizes use unit `text`, and the caller parses them as decimal integers.
 - Whether Skatteetaten redirects the download URL [?]. Same-host redirects are allowed, so a move to

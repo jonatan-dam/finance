@@ -139,7 +139,9 @@ describe("PL1: config/example.json and fixtures/config/valid.json load with the 
       expect(Object.keys(planner ?? {}).sort()).toEqual(["past_spending_months", "savings"]);
       const web = f.planner_web as JsonObject | undefined;
       expect(web, `${name} has no planner_web`).toBeDefined();
-      expect(Object.keys(web ?? {}).sort()).toEqual([...WEB_FIELDS].sort());
+      // T032 adds the optional access_link_file to config/example.json (LF3, config.access-link-file.test.ts).
+      const t014Keys = Object.keys(web ?? {}).filter((key) => key !== "access_link_file");
+      expect(t014Keys.sort()).toEqual([...WEB_FIELDS].sort());
 
       const config = valueOf(load());
       const given = (planner ?? {}).savings as JsonObject;

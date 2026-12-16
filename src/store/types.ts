@@ -164,3 +164,16 @@ export type BaselineSourceOptions = {
   /** Largest accepted file in bytes; a positive safe integer. */
   readonly maxBytes: number;
 };
+
+// ---- Access link file (T032): src/store/SPEC.md § Access link file ----
+
+/** Why the file could not be written or removed. Carries no path, link or library message. */
+export type AccessLinkFileError = { readonly kind: "not-replaceable" | "io-failed" };
+
+/** The file that holds the current access link. */
+export type AccessLinkFile = {
+  /** Replaces the file's content with `link` and a line break, atomically and with mode 0600. */
+  write(link: string): MoneyResult<null, AccessLinkFileError>;
+  /** Deletes the file if it still holds the last link this object wrote; otherwise does nothing. */
+  remove(): MoneyResult<null, AccessLinkFileError>;
+};

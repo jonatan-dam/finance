@@ -10,6 +10,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
 - Scenario documents are sealed one by one (AES-256-GCM, `node:crypto`) on `node:sqlite`; the key
   is passed in and never written anywhere (T015; SPEC § Encryption, ADR 0011).
 - The baseline file is read only: never created, written or followed through a symlink (T015).
+- The access-link file replaces or deletes only a file that holds an access link; neither the link nor
+  the path appears in an error (T032; SPEC § Access link file).
 - Withholding tables are never committed; they live only in the instance's private directory.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.

@@ -1,7 +1,7 @@
 // T031 planner-web Local server: exports and source boundaries (src/planner-web/SPEC.md § Public API ›
-// Local server; acceptance criterion W1). Most of these are static checks: they pass against the
-// interface stubs too and guard the implementation. The checks on server.ts and limits.ts fail until
-// those files exist.
+// Local server; acceptance criterion W1, as amended by T032 for the startup files). Most of these are
+// static checks that guard the implementation. The check on who imports the startup files, and the one on
+// the constants in limits.ts, fail until T032 is implemented.
 import { readdirSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "typescript";
@@ -91,27 +91,52 @@ describe("W1 src/planner-web/index.ts exports exactly the names in § Local serv
 describe("W1 src/planner-web imports only core, config and planner, plus node:http and node:crypto", () => {
   const sources = moduleSources("planner-web");
 
-  it("every import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto", () => {
+  /** What these files may import besides the rule for every file (W1 as amended by T032). */
+  const ENTRY_BUILTINS = ["node:module", "node:url", "node:path", "node:os"];
+  const MORE_IMPORTS: Readonly<Record<string, readonly string[]>> = {
+    "src/planner-web/run.ts": ["facts", "tax", "store", "secret-refs"].map(
+      (module) => `src/${module}/index.js`,
+    ),
+    "src/planner-web/demo.ts": ["node:fs", "node:path"],
+    "src/planner-web/main.ts": ENTRY_BUILTINS,
+    "src/planner-web/demo-main.ts": ENTRY_BUILTINS,
+  };
+  const resolved = (file: string, spec: string): string =>
+    spec.startsWith(".") ? posix.join(posix.dirname(file), spec) : spec;
+
+  it("every import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto, with the exceptions for the startup files", () => {
     expect(sources.map((s) => s.file)).toContain("src/planner-web/index.ts");
     for (const { file, text } of sources)
-      for (const spec of importSpecifiers(text))
+      for (const spec of importSpecifiers(text)) {
+        const target = resolved(file, spec);
         expect(
-          spec.startsWith(".")
-            ? /^src\/(?:planner-web\/.+|(?:core|config|planner)\/index)\.js$/.test(
-                posix.join(posix.dirname(file), spec),
-              )
-            : spec === "node:http" || spec === "node:crypto",
+          /^src\/(?:planner-web\/.+|(?:core|config|planner)\/index)\.js$/.test(target) ||
+            ["node:http", "node:crypto", ...(MORE_IMPORTS[file] ?? [])].includes(target),
           `${file} imports "${spec}"`,
         ).toBe(true);
+      }
+  });
+
+  it("run.ts is imported only by main.ts and demo.ts, demo.ts only by demo-main.ts, and the entry files by no file", () => {
+    const importersOf = (name: string): string[] =>
+      moduleSources(".")
+        .map(({ file, text }) => ({ file: posix.normalize(file), text }))
+        .filter(({ file, text }) =>
+          importSpecifiers(text).some(
+            (spec) => resolved(file, spec).replace(/\.[jt]s$/, "") === `src/planner-web/${name}`,
+          ),
+        )
+        .map(({ file }) => file)
+        .sort();
+    expect(importersOf("run")).toEqual(["src/planner-web/demo.ts", "src/planner-web/main.ts"]);
+    expect(importersOf("demo")).toEqual(["src/planner-web/demo-main.ts"]);
+    expect(importersOf("main")).toEqual([]);
+    expect(importersOf("demo-main")).toEqual([]);
   });
 
   it("node:http is imported in server.ts and nowhere else", () => {
     const importers = sources.filter((s) => importSpecifiers(s.text).includes("node:http"));
     expect(importers.map((s) => s.file)).toEqual(["src/planner-web/server.ts"]);
-  });
-
-  it("there is no main.ts yet (follow-up task)", () => {
-    expect(sources.map((s) => s.file)).not.toContain("src/planner-web/main.ts");
   });
 
   it("from core it imports only types and the eight functions and constants that do no money arithmetic", () => {
@@ -147,12 +172,16 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
     }
   });
 
-  it("no computed import, global fetch, process, global randomness or global clock", () => {
+  it("no computed import, global fetch, console or Math.random; process and the clock only in the two entry files", () => {
+    const entries = ["src/planner-web/main.ts", "src/planner-web/demo-main.ts"];
     for (const { file, text } of sources) {
       const code = stripComments(text);
       expect(hasComputedImport(text), file).toBe(false);
-      expect(code, file).not.toMatch(/\bfetch\s*\(|\bglobalThis\b|\bprocess\.|\bconsole\./);
-      expect(code, file).not.toMatch(/\bMath\.random\b|\bDate\.now\b|\bnew Date\b/);
+      expect(code, file).not.toMatch(/\bfetch\s*\(|\bglobalThis\b|\bconsole\./);
+      expect(code, file).not.toMatch(/\bMath\.random\b/);
+      // The entry files set process.exitCode, so that everything is closed before the process ends.
+      if (entries.includes(file)) expect(code, file).not.toMatch(/\bprocess\.exit\b/);
+      else expect(code, file).not.toMatch(/\bprocess\.|\bDate\.now\b|\bnew Date\b/);
     }
   });
 });
@@ -221,6 +250,10 @@ describe("W1 src/planner-web has no rate, limit or tax literal and no floating-p
       REQUEST_TIMEOUT_MS: "10000",
       COOKIE_NAME: "planner_session",
       SCENARIO_ID_ATTEMPTS: "3",
+      STORE_KEY_BYTES: "32",
+      STORE_BUSY_TIMEOUT_MS: "1000",
+      MAX_SCENARIO_BYTES: "262144",
+      MAX_BASELINE_BYTES: "1048576",
     });
   });
 });

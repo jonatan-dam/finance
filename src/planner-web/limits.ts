@@ -12,3 +12,11 @@ export const REQUEST_TIMEOUT_MS = 10_000;
 export const COOKIE_NAME = "planner_session";
 /** New scenario ids tried when `create` answers `already-exists`. */
 export const SCENARIO_ID_ATTEMPTS = 3;
+/** Length of the store's data key. */
+export const STORE_KEY_BYTES = 32;
+/** `openStore` `busyTimeoutMs`. */
+export const STORE_BUSY_TIMEOUT_MS = 1_000;
+/** `openStore` `maxScenarioBytes`. */
+export const MAX_SCENARIO_BYTES = 262_144;
+/** `createBaselineSource` `maxBytes`. */
+export const MAX_BASELINE_BYTES = 1_048_576;

@@ -5,7 +5,8 @@ secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T02
 (PR #65). T029 amendment (names and labels are trimmed, then counted in the planner's unit): approved
 at the T029 spec gate and merged (PR #77). T031 amendment (startup left to a follow-up task,
 `referrer-policy`, repairs when the baseline or a change is broken, form fields, and the details the
-implementation needs; W25–W32, X19–X30): draft, awaiting spec gate. Not yet implemented.
+implementation needs; W25–W32, X19–X30): merged (PR #82). T032 amendment (startup, the two commands, the
+access link's destination; W1, W33–W45, Y1–Y10): draft, awaiting spec gate. Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -109,7 +110,7 @@ export type PlannerWebDeps = {
   readonly now: () => number;
   /** Cryptographically strong random bytes (`node:crypto` `randomBytes` in production). */
   readonly randomBytes: (n: number) => Uint8Array;
-  /** Shows the access link to the operator (stdout in production). Never routed through `log`. */
+  /** Shows the access link to the operator (§ Startup, Access link). Never routed through `log`. */
   readonly announce: (accessUrl: string) => void;
   readonly log: (entry: LogEntry) => void;
 };
@@ -180,23 +181,151 @@ export function settingsFromConfig(config: InstanceConfig): {
 } | null;
 ```
 
-#### Startup (`main.ts`, follow-up task)
+<a id="startup"></a>
 
-T031 delivers everything exported above, but no command that starts the page [V: decision, T031].
-`main.ts`, the composition root, belongs to a follow-up task, because it needs a rule for resolving
-`secret:<name>` references that no SPEC has yet. The design stays as approved in T007: `main.ts` is
-not exported. It loads the config, facts and withholding rules, builds the ports with store's
-`openStore` and `createBaselineSource`, calls `start()` and then `startServer`. If the withholding
-rules cannot be loaded, `withholdingRules` is null and the planner reports `no-withholding-rules` on
-the page for each gross income.
+#### Startup (T032)
+
+Two commands start the page [V: decision, owner chose the names]:
+
+| Command | Runs | Purpose |
+|---|---|---|
+| `pnpm finance:web` | `node src/planner-web/main.ts` | The page with the instance config |
+| `pnpm finance:demo` | `node src/planner-web/demo-main.ts` | The same page with synthetic data in a temporary directory |
+
+Nothing here is exported from `index.ts`. `main.ts` and `demo-main.ts` are thin entry files: they
+install the `.js` to `.ts` resolve hook (as `src/facts/due-main.ts` does), build the arguments below
+from `process`, and set `process.exitCode`. The work is in `run.ts`, the composition root, and
+`demo.ts`:
+
+```ts
+// run.ts
+
+/** Everything the composition root takes from the process; injected so tests need no real one. */
+export type RunIo = {
+  /** Only FINANCE_CONFIG and FINANCE_SECRETS_DIR are read. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Absolute path of the repository's `data` directory; does not depend on the working directory. */
+  readonly dataDir: string;
+  /** Absolute path of the repository; a secrets directory inside it is refused. */
+  readonly repoDir: string;
+  /** Whether stdout is a terminal (`process.stdout.isTTY === true`). */
+  readonly stdoutIsTerminal: boolean;
+  /** Writes one line to stdout. Only access links go here. */
+  readonly out: (line: string) => void;
+  /** Writes one line to stderr: errors, warnings, the ready line and the request log. */
+  readonly err: (line: string) => void;
+  /** Resolves at the first stop signal. */
+  readonly stopped: Promise<void>;
+  readonly now: () => number;
+  readonly randomBytes: (n: number) => Uint8Array;
+};
+
+/** Starts the page and serves until `stopped`; resolves with the exit code. Never rejects. */
+export function runPlannerWeb(io: RunIo): Promise<0 | 1>;
+
+// demo.ts
+
+/**
+ * What the demo takes from the process. It has no `env`: the demo never sees the instance's paths. The
+ * synthetic example files are read from `repoDir`.
+ */
+export type DemoIo = Omit<RunIo, "env" | "stdoutIsTerminal"> & {
+  /** Absolute path in which the demo makes its own temporary directory (`os.tmpdir()`). */
+  readonly tempRoot: string;
+};
+
+/** Runs the page with synthetic data in a new temporary directory, which it then deletes. */
+export function runDemo(io: DemoIo): Promise<0 | 1>;
+```
+
+**Steps** of `runPlannerWeb`, in order. The first step that fails writes its messages to stderr, and the
+result is 1. A failing step reports every problem it finds, and later steps do not run:
+
+1. **Config**: `configPathFromEnv`, then `loadConfig`. Issues are written with `formatConfigIssues`.
+2. **Page settings**: `settingsFromConfig`. Null gives `planner_web is not configured`.
+3. **Link destination**: the terminal if `stdoutIsTerminal`, else the file
+   `planner_web.access_link_file`. With neither, the message is `stdout is not a terminal and
+   planner_web.access_link_file is not set`.
+4. **Secrets**: `openSecrets` with `env` and `repoDir`, then `path` of `store.path_ref`, `key` of `store.key_ref` with
+   `STORE_KEY_BYTES`, and `path` of `planner_web.baseline_path_ref`. All three are tried, and each
+   error is written with `formatSecretError`.
+5. **Facts**: `loadData(dataDir)`. Issues are written with `formatFactsIssues`.
+6. **Withholding rules** (below): gives warnings only and never stops the start.
+7. **Store**: `openStore` with the constants below. An error gives `store: <kind>`. The key array is
+   overwritten with zeros as soon as `openStore` has settled, whatever the result.
+8. **Page**: `createBaselineSource`, `createPlannerWeb` and `start()`. The link that `start()` announces
+   is held back.
+9. **Server**: `startServer`. An error gives `cannot listen on the configured port (<code>)`.
+10. **Link**: the link held back is delivered. If that fails, the message is `access link file:
+    <kind>`, and the server is closed. The line `Planner page is ready` then goes to stderr.
+
+A baseline file that is missing or invalid does not stop the start: the page shows the error
+(§ Pages, Baseline errors). If a step after 7 fails, the store is closed before the result is returned.
+
+**Withholding rules** (step 6), for the year `tax.income_year`:
+- Without `store.tables_dir` there are no tables, and no warning is given.
+- With it, a `PinnedTablesSource` is built from the facts `tax.text_tables.<year>.*`. The URL is the
+  fact's text before the first white space. The two sizes are decimal digits. If one of the six facts
+  is missing, unknown or not of that form, the reason is `no-pinned-values`. Then
+  `loadWithholdingTables` and `parseWithholdingTables` run; on an error, the reason is its `kind`. In
+  each of these cases there are no tables, and the warning is `warning: withholding tables not loaded
+  (<reason>)`. The app never downloads the tables here.
+- `withholdingRules(data, year, tables)` runs with the tables or null. Without tables, net and
+  percentage-card incomes still work, and the page shows `no-tables` for an income with a table card.
+  If it gives an error, `withholdingRules` is null in the planner's context, the warning is `warning:
+  withholding rules not available (<kind>)`, and the planner reports `no-withholding-rules` for each
+  gross income.
+
+**Access link**: every link that `announce` gets goes to the one destination from step 3.
+- Terminal: the link alone on one line of stdout. `planner_web.access_link_file` is then not used.
+- File: store's `createAccessLinkFile` (`src/store/SPEC.md` § Access link file). Nothing goes to stdout.
+- The first link is delivered only once the server listens. A second start on a port in use therefore
+  shows no link, and does not replace the link of the process that is running.
+- If a later link (after a login) cannot be written, the warning is `warning: access link file:
+  <kind>`. The server goes on, and existing sessions still work; a new login needs a restart.
+
+**Log**: each `LogEntry` is one line of JSON on stderr with exactly the keys `method`, `route`,
+`status` and `event`, in that order.
+
+**Stop**: at the first stop signal the server is closed (with its open connections), then the link file
+is removed, then the store is closed, and the result is 0. A signal during the start takes effect once
+the start is complete. If the link file cannot be removed, the warning is `warning: access link file:
+<kind>`, and the result is still 0. `main.ts` and `demo-main.ts` treat `SIGINT`, `SIGTERM` and `SIGHUP`
+as stop signals. They remove their handlers at the first one, so a second signal ends the process at once.
+
+**Messages**: every error and warning is one line that starts with `finance: `; issues that span
+several lines give one such line each. No message contains a value from the config, a secret, a link, a
+baseline or a scenario, or a library message or stack. The only paths shown are the config file's own
+path and those of the repository's data files. An unexpected exception gives `unexpected error` with no
+detail, everything opened so far is closed, and the result is 1.
+
+**Demo** (`runDemo`), in this order:
+1. Makes a new directory with `mkdtemp` in `tempRoot`, with the prefix `finance-demo-`. All files below go
+   there, with mode `0o600`, and directories have mode `0o700`.
+2. Writes the config: `config/example.json` without `store.tables_dir`. Writes the baseline: a copy of
+   `fixtures/planner-web/baseline-example.json`. Writes a secrets directory with the three secrets that
+   step 4 needs: the store path and the baseline path (both inside the directory) and a new random key.
+   If either source file does not carry `"_synthetic": true`, the demo stops with the result 1.
+3. Writes `Demo with synthetic data` to stderr and calls `runPlannerWeb` with an `env` that holds only the
+   two variables, and with `stdoutIsTerminal` true. The link always goes to stdout, since it gives
+   access to synthetic data only.
+4. Deletes the directory it made, whatever the result, and returns the result of `runPlannerWeb`. A
+   process that is killed leaves the directory behind.
+
+The demo uses port 8790 from the example config. It and `pnpm finance:web` cannot run on the same port
+at the same time. `demo.ts` is the one file in this module that writes to disk itself, and only inside
+the directory it made.
 
 #### Used from other modules
 
-All of these are merged [V: the modules' `index.ts`]:
+All of these are merged [V: the modules' `index.ts`], apart from those marked T032:
 
 - **`src/store`** (T015): `openStore` gives the `ScenarioRepository` (encrypted at rest) and
-  `createBaselineSource` the `BaselineSource`. Only `main.ts` will import store. The port types are
-  structural, declared with the same shape in both modules.
+  `createBaselineSource` the `BaselineSource`. Only `run.ts` imports store. The port types are
+  structural, declared with the same shape in both modules. `createAccessLinkFile` is new in T032.
+- **`src/secret-refs`** (T032, new): `openSecrets` and `formatSecretError`. Only `run.ts` imports it.
+- **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
+  and `withholdingRules`. Only `run.ts` imports them.
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
 - **`src/config`** (T014): the `planner` and `planner_web` sections.
 - **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
@@ -215,6 +344,10 @@ These are protocol limits, not financial values, so they are named constants in
 | `REQUEST_TIMEOUT_MS` | 10 000 | `node:http` `requestTimeout` and `headersTimeout` |
 | `COOKIE_NAME` | `"planner_session"` | Session cookie |
 | `SCENARIO_ID_ATTEMPTS` | 3 | New ids tried when `create` says `already-exists` |
+| `STORE_KEY_BYTES` | 32 | Length of the store's data key (T032) |
+| `STORE_BUSY_TIMEOUT_MS` | 1 000 | `openStore` `busyTimeoutMs` (T032) |
+| `MAX_SCENARIO_BYTES` | 262 144 | `openStore` `maxScenarioBytes` (T032) |
+| `MAX_BASELINE_BYTES` | 1 048 576 | `createBaselineSource` `maxBytes` (T032) |
 
 #### Request pipeline
 
@@ -530,14 +663,17 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
 ### Local server (T007)
 
 Exports and boundaries
-- [ ] W1 `src/planner-web/index.ts` exports exactly the names in § Local server. The boundary test
-      sees imports only from the index files of `core`, `config` and `planner`, plus `node:http` and
-      `node:crypto`. `node:http` appears only in `server.ts`. (`store`, `facts` and `tax` are for
-      `main.ts`, which T031 does not add; test files may import them.) From `core` only types, `ore`,
-      `ZERO`, `isNegative`, `parseMoney`, `toDecimalString`, `parsePercent`, `rateSign` and
-      `rateToPercentString` are imported, so there is no money arithmetic. No `node:fs`, `node:net`,
-      `node:https` or `node:child_process`, no global `fetch`, no `Math.random`, and no rate, limit or
-      tax literal.
+- [ ] W1 (amended by T032) `src/planner-web/index.ts` exports exactly the names in § Local server, so
+      nothing from § Startup. The boundary test sees imports only from the index files of `core`,
+      `config` and `planner`, plus `node:http` and `node:crypto`, with these exceptions: `run.ts` may
+      also import the index files of `facts`, `tax`, `store` and `secret-refs`; `demo.ts` may also
+      import `node:fs` and `node:path`; `main.ts` and `demo-main.ts` may also import `node:module`,
+      `node:url`, `node:path` and `node:os`. No other file imports `run.ts`, `demo.ts` or an entry
+      file. Test files may import what they need. `node:http` appears only in `server.ts`. From `core`
+      only types, `ore`, `ZERO`, `isNegative`, `parseMoney`, `toDecimalString`, `parsePercent`,
+      `rateSign` and `rateToPercentString` are imported, so there is no money arithmetic. No
+      `node:net`, `node:https` or `node:child_process`, no global `fetch`, no `Math.random`, and no
+      rate, limit or tax literal.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -643,6 +779,63 @@ Added by T031
 - [ ] W32 Login with a live session's cookie ends that session. Two sessions made by two logins
       without a cookie both work, and logging out of one leaves the other valid.
 
+### Startup (T032)
+
+Tests call `runPlannerWeb` and `runDemo` with temporary directories, invented secrets, captured output
+and a `stopped` promise that the test resolves. The "valid setup" is a synthetic config on a free port
+without `store.tables_dir`, a secrets directory with the three secrets, and the example baseline.
+
+Start and stop
+- [ ] W33 With the valid setup and a terminal, stdout gets exactly one line, the access link, and stderr
+      gets `Planner page is ready`. Opening the link gives 303 and a cookie, and `/` then gives 200 with
+      "Baseline loaded". stdout then has a second link.
+- [ ] W34 A scenario created in one run is listed in the next run with the same setup.
+- [ ] W35 After `stopped` resolves, the result is 0, a new connection is refused, and the store file can
+      be opened again. With `stopped` already resolved at the start, the result is 0 too.
+- [ ] W36 The command itself, run as a child process with a valid setup and a link file, starts from
+      another working directory, stops on `SIGTERM` and on `SIGINT` with exit code 0, and exits with
+      code 1 when `FINANCE_CONFIG` is not set.
+
+Errors
+- [ ] W37 Each of these gives the result 1, the stated message, and nothing on stdout: no
+      `FINANCE_CONFIG`; an invalid config (every issue is listed); no `planner_web`; no terminal and no
+      `access_link_file`; no `FINANCE_SECRETS_DIR`; a secrets directory inside
+      `repoDir`; a broken data directory; a wrong store key (`store:
+      wrong-key`); a port in use (`EADDRINUSE`).
+- [ ] W38 With all three secrets missing or bad, stderr has one line for each, with its name. No store
+      file is created when any step before 7 fails.
+- [ ] W39 Distinctive values put in the config, the secrets (as pasted values, paths and a bad key), the
+      baseline and a scenario never appear on stderr, in any case of W37 and W38 and in a normal run.
+      No access token appears there either. Every error and warning line starts with `finance: `.
+- [ ] W40 An exception thrown by an injected function during the start gives `finance: unexpected error`
+      with no other detail, and the result 1. The store is closed after it.
+
+Access link
+- [ ] W41 Without a terminal and with `access_link_file` set, stdout stays empty. The file holds the
+      link with mode `0o600`, it holds the next link after a login, and it is gone after the stop.
+- [ ] W42 A second run with the same link file while the first is running, on the same port, gives 1
+      and leaves the first run's link in the file. A file with other content at the path gives 1 with
+      `access link file: not-replaceable`, is unchanged, and the port is free again. If the file is
+      replaced by other content during a run, the next login still gives 303, and stderr has the warning.
+
+Withholding and log
+- [ ] W43 Without `store.tables_dir` there is no warning, and the percentage-card income of the example
+      baseline is calculated. With an empty tables directory the start succeeds with the warning
+      `(missing)`, and an income with a table card gives the planner error with `no-tables` on the page.
+      With an income year without pinned facts the warning names `no-pinned-values`. With an income year
+      that has no tax file the rules are null, with the warning `(missing-year)`. With valid synthetic
+      tables, an income with a table card is calculated.
+- [ ] W44 Each request gives one stderr line that `JSON.parse` reads into exactly the four keys of
+      `LogEntry`.
+
+Demo
+- [ ] W45 `runDemo` writes `Demo with synthetic data` to stderr and one link to stdout, and the link
+      works. While it runs, `tempRoot` has one new directory, with the stated modes, and its config and
+      baseline carry `"_synthetic": true`. After the stop the result is 0 and `tempRoot` is empty. With
+      the port in use the result is 1, and `tempRoot` is empty too. Two runs use different keys. The
+      demo reads neither `FINANCE_CONFIG` nor `FINANCE_SECRETS_DIR`. `package.json` has the two commands
+      as stated, and no new dependency.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -663,6 +856,9 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   `.` gives `toDecimalString(m)`.
 - Session expiry is monotonic: once a session is refused as idle, it is never accepted again.
 - No real data. Synthetic fixtures only, each with `"_synthetic": true`. Money is integer øre.
+- Startup (T032): for any subset of the three secrets that is missing or malformed, the result is 1,
+  stderr names exactly that subset, and neither output contains a secret's value.
+- stdout only ever gets access links, and only when it is a terminal or the demo runs.
 
 ## Synthetic examples
 
@@ -727,19 +923,38 @@ Requests:
 X29 needs `lending.loan_to_value.max_share` and the other loan-to-value facts to be known, so it uses
 the planner's synthetic test facts.
 
+Startup (T032). Each row changes the valid setup of § Acceptance criteria, Startup; the secrets are named
+`store-path`, `store-key` and `planner-baseline-path`:
+
+| # | Change | Result and stderr |
+|---|---|---|
+| Y1 | none, terminal; then stop | 0; `Planner page is ready`; one link on stdout |
+| Y2 | `FINANCE_CONFIG` unset | 1; `finance: FINANCE_CONFIG is not set` |
+| Y3 | config without `planner_web` | 1; `finance: planner_web is not configured` |
+| Y4 | no terminal, no `access_link_file` | 1; `finance: stdout is not a terminal and planner_web.access_link_file is not set` |
+| Y5 | `FINANCE_SECRETS_DIR` unset | 1; `finance: secrets directory: FINANCE_SECRETS_DIR is not set` |
+| Y6 | no file `store-key`, and `store-path` with mode `0o644` | 1; two lines, one that starts with `finance: secret "store-path": ` and one with `finance: secret "store-key": ` |
+| Y7 | a store made with another key | 1; `finance: store: wrong-key` |
+| Y8 | the port in use | 1; `finance: cannot listen on the configured port (EADDRINUSE)`; no link |
+| Y9 | `tables_dir` is an empty directory; then stop | 0; `finance: warning: withholding tables not loaded (missing)` |
+| Y10 | no baseline file; then stop | 0; the list page says "Baseline file not found" |
+
 ## Config options
 
-In the instance-config schema since T014; T031 adds none. Real values live in the private instance
-config. The values below are synthetic.
+In the instance-config schema since T014, apart from `access_link_file` (T032). Real values live in the
+private instance config. The values below are synthetic.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
-| `planner_web` | object | optional | Absent means the page is not configured, and `main.ts` exits with an error | see below |
+| `planner_web` | object | optional | Absent means the page is not configured, and `pnpm finance:web` exits with an error | see below |
 | `planner_web.port` | integer 1024–65535 | `8790` | Loopback port | `8790` |
 | `planner_web.allowed_hosts` | list of lower-case `host` or `host:port` strings, no scheme or path | `[]` | Extra Host values, for access through a proxy set up outside the app | `["planner.example"]` |
 | `planner_web.session_idle_minutes` | integer 1–1440 | `30` | Idle time before a session ends | `30` |
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the cookie (HTTPS through a proxy) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required | Reference to the baseline file's path | `"secret:planner-baseline-path"` |
+| `planner_web.access_link_file` (T032) | absolute path | absent | Private file for the access link; needed when stdout is not a terminal, for example under a service manager | `"/run/example-app/access-link"` |
+| `store.path_ref`, `store.key_ref`, `store.tables_dir` (existing) | | | Store path, store key (64 hex digits) and tables directory, used at startup | see config SPEC |
+| `FINANCE_CONFIG`, `FINANCE_SECRETS_DIR` (env) | path | required | The config file and the secrets directory | see config and secret-refs SPECs |
 | `planner.*` (T006, T014) | | | Savings target and past months; mapped to `PlannerOptions` | see planner SPEC |
 | `tax.income_year`, `tax.finnmark_zone` (existing) | | | Mapped to `PlannerOptions` | see config SPEC |
 
@@ -755,8 +970,10 @@ the port is part of the private instance setup (ADR 0010).
 - TLS in the app, the VPN, and any proxy or port forward (private instance setup).
 - More than one user, accounts or roles. Rate limiting (the token is 256 random bits and single-use).
 - Listening on IPv6 loopback or any non-loopback address.
-- `main.ts`, resolving `secret:<name>` references, and the size and timeout arguments of store's
-  functions (follow-up task).
+- A service file, running in the background, restarting, and reloading the config while running (T032).
+- Creating the store key or any other secret, and a first-run assistant (T032).
+- Downloading the withholding tables at startup or with a command (T032).
+- Example scenarios in the demo; the list starts empty (T032).
 - The store side of the ports (T015) and the config schema change (T014).
 - Any write to Actual Budget or to real transactions. Any AI (ADR 0005). The optimiser (ADR 0007).
 - Locale choice: the UI is English with Norwegian number formatting only.
@@ -766,10 +983,15 @@ the port is part of the private instance setup (ADR 0010).
 - The baseline file is plain JSON like the instance config, while store data is encrypted at rest.
   Is that acceptable, or should the baseline also be encrypted (it then cannot be edited by hand)
   [U: decision, plain]?
-- The access link goes to stdout. If the host's service manager keeps stdout in a system log, anyone
-  who can read that log can use the pending token until it is consumed [U]. A later option could
-  write it to a file with mode 0600 instead. To settle in the follow-up task that adds `main.ts`.
-- How `secret:<name>` references are resolved, and by which module [?]: the same follow-up task.
+- The access link's destination is settled in T032: a terminal, or else a private file. A terminal whose
+  output is recorded still keeps the link until it is used [U].
+- How `secret:<name>` references are resolved is settled in T032 (ADR 0012, `src/secret-refs`).
+- Whether `pnpm` passes `SIGTERM` on to the command and waits for it [U]. A service manager can run
+  `node src/planner-web/main.ts` directly instead. W36 tests the node command, so this does not block.
+- How long reading and parsing the full tables file takes at startup [U]. It is done only when
+  `store.tables_dir` is set.
+- Whether `pnpm finance:web` should refuse a config marked `"_synthetic": true` [?]. Today it accepts it;
+  the same question is open in the config SPEC.
 - Whether browsers send `origin: null` on a form post from a `no-referrer` page [L]. The chosen
   `same-origin` policy works either way, so this does not block T031.
 - Which requests `node:http` answers by itself (missing `host`, unknown `expect`) in the pinned Node

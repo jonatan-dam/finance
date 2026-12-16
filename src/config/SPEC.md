@@ -9,6 +9,7 @@ Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`):
 spec gate and merged (PR #73).
 URL port and characters (T030: ASCII only, port 1–65535 and no `%` in the host, for both
 `actual.server_url` and `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
+Access link file (T032: `planner_web.access_link_file`): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -61,7 +62,7 @@ export function formatConfigIssues(error: ConfigLoadError): string;
 
 // ---- Shapes after validation ----
 
-/** `secret:<name>`, name matching ^[a-z0-9][a-z0-9-]*$. A reference only; resolving it is a later task. */
+/** `secret:<name>`, name matching ^[a-z0-9][a-z0-9-]*$. A reference only; `src/secret-refs` resolves it (T032). */
 export type SecretRef = string & { readonly __brand: "SecretRef" };
 
 /**
@@ -104,7 +105,7 @@ export type SavingsTargetConfig =
   | { readonly kind: "amount"; readonly monthly_ore: Money }
   | { readonly kind: "percent"; readonly percent: Rate };
 
-/** Local planner page settings; every field but `baseline_path_ref` has a default filled in by config (T014). */
+/** Local planner page settings; config fills in a default for every field but `baseline_path_ref` and `access_link_file` (T014). */
 export type PlannerWebConfig = {
   /** Loopback TCP port; integer 1024–65535; 8790 when absent. */
   readonly port: number;
@@ -116,6 +117,8 @@ export type PlannerWebConfig = {
   readonly cookie_secure: boolean;
   /** Reference to the baseline file's path; required. */
   readonly baseline_path_ref: SecretRef;
+  /** Absolute path of the private file for the access link when stdout is not a terminal; absent when the input has none (T032). */
+  readonly access_link_file?: string;
 };
 
 /** One access route to one institution (ADR 0003). */
@@ -409,7 +412,11 @@ export type StoreConfig = {
     - Entries are unique; a repeat is reported at the index of the repeat. Config compares the strings
       only (`a.example` and `a.example:8790` are different entries).
   - Defaults are filled in by config: the returned `planner` always has `past_spending_months`, and
-    the returned `planner_web` always has all five fields.
+    the returned `planner_web` always has all five T014 fields.
+  - `planner_web.access_link_file` (T032) is optional and has no default. When present it follows the
+    rule of `store.tables_dir`: a non-empty string that starts with `/` and has no `..` segment. When
+    it is absent, the returned `planner_web` has no such key. Whether it is needed depends on how the
+    page is started, so planner-web checks that, not config.
   - Config does not map these sections to `PlannerOptions` or `PlannerWebSettings`; that is
     `settingsFromConfig` in `src/planner-web`.
 
@@ -794,6 +801,20 @@ the input string. All hosts are `*.example` or `localhost`, apart from the loopb
       approved T002, T011 (E5), T020 (U1–U9) and T028 (R1–R10) tests and their property tests pass
       unchanged.
 
+<a id="access-link-file"></a>
+
+### Access link file (T032)
+
+Every case starts from `fixtures/config/valid.json`, with `planner_web.access_link_file` set.
+
+- [ ] LF1 `"/run/example-app/access-link"` loads and is returned unchanged. Without the field the config
+      loads, and the returned `planner_web` has no `access_link_file` key.
+- [ ] LF2 `"access-link"`, `"./access-link"`, `"/run/../access-link"`, `""`, `42` and `null` each give
+      `invalid-schema` at `planner_web.access_link_file`. With the value `"zz-distinct-link-zz"`, no
+      issue `message` contains it.
+- [ ] LF3 `config/example.json` carries `planner_web.access_link_file` with a synthetic value and loads
+      with `ok: true`. The approved T014 tests pass unchanged.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -837,7 +858,7 @@ Property-test invariants (T014; the T002 generators cover `planner` and `planner
 - In every `ok` config with `planner`, `savings` has `monthly_ore` exactly when its `kind` is
   `"amount"` and `percent` exactly when it is `"percent"`; a `percent` lies between 0 and 100
   inclusive; `past_spending_months` is a safe integer ≥ 1.
-- In every `ok` config with `planner_web`, all five fields are present, `port` is in 1024–65535,
+- In every `ok` config with `planner_web`, all five T014 fields are present, `port` is in 1024–65535,
   `session_idle_minutes` in 1–1440, and `allowed_hosts` has no repeats and every entry matches the
   host grammar in §Validation rules.
 - Removing `planner_web` from a valid config keeps it valid. Removing `planner` from a valid config
@@ -941,6 +962,8 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `planner.savings.percent: "100.01"` | `invalid-schema` at `planner.savings.percent` |
 | `planner.past_spending_months` removed | `ok: true`, returned value `6` |
 | `planner_web: {"baseline_path_ref": "secret:planner-baseline-path"}` | `ok: true`, defaults 8790, `[]`, 30, `false` |
+| `planner_web.access_link_file: "/run/example-app/access-link"` (T032) | `ok: true`, returned unchanged |
+| `planner_web.access_link_file: "access-link"` (T032) | `invalid-schema` at `planner_web.access_link_file` |
 | `planner_web.port: 80` | `invalid-schema` at `planner_web.port` |
 | `planner_web.session_idle_minutes: 1441` | `invalid-schema` at `planner_web.session_idle_minutes` |
 | `planner_web.allowed_hosts: ["planner.example", "Planner.example"]` | `invalid-schema` at `planner_web.allowed_hosts[1]` |
@@ -1047,10 +1070,11 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `planner_web.session_idle_minutes` | integer 1–1440 | `30` | Idle time before a session ends (T014) | `30` |
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the session cookie, for HTTPS through a proxy (T014) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
+| `planner_web.access_link_file` | absolute path | absent | Private file for the access link, used when stdout is not a terminal (T032, `src/planner-web/SPEC.md` § Startup) | `"/run/example-app/access-link"` |
 
 ## Out of scope
 
-- Resolving `secret:<name>` references to values (a later task; `store`/adapters).
+- Resolving `secret:<name>` references to values (`src/secret-refs`, T032).
 - Checking config values against facts (e.g. `consent_days` against the PSD2 maximum, `sync.times`
   against an aggregator's fetch limit, whether `rate.fact_prefix` names an existing series, whether a
   tax file exists for `income_year`). `config` may not import `facts`; the composition root does this.

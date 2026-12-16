@@ -153,6 +153,7 @@
     "allowed_hosts": ["planner.example"],
     "session_idle_minutes": 30,
     "cookie_secure": false,
-    "baseline_path_ref": "secret:planner-baseline-path"
+    "baseline_path_ref": "secret:planner-baseline-path",
+    "access_link_file": "/run/example-app/access-link"
   }
 }
