@@ -12,7 +12,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. Planner-web `main.ts` and resolving named secret references (new task, risk security). Until
+1. T032: planner-web `main.ts` and resolving named secret references (feature, risk security). Until
    then no command starts the page, and the pages have not been viewed in a browser.
 2. Loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
