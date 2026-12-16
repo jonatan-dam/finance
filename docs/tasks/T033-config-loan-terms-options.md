@@ -91,40 +91,18 @@ examples, the invariants in its Invariants):
       rate 0–30 % in steps of 0.01 %, both kinds of loan, with and without `monthly_payment_ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, written and committed ("T033: hand-off tests"). One leftover must be removed
-  by hand before the runner accepts the phase, see "Next step". Three later tests sessions compared the
-  tests with LO1–LO9, M1–M14 and the invariants, ran the tests again with the same result, and found no
-  gap. They changed no test and no stub. Another tests session is not needed; only the leftover blocks.
-- **Done:** interface stubs and tests for every criterion:
-  - `src/config/config.loan-options.test.ts`: LO1–LO7, LO9. Fails because the schema does not know the two
-    options, accepts a serial loan without its term set, and the example does not carry the options.
-  - `src/config/config.loan-options-types.test.ts`: LO8, compiled at test time. Fails because the stub
-    fields are optional.
-  - `src/config/config.loan-options.properties.test.ts`: the three T033 property invariants. Same causes.
-  - `src/loans/schedule-input.mapping.test.ts`: M1–M4, M12, Y1–Y5. Fails with "not implemented".
-  - `src/loans/schedule-input.months.test.ts`: M5–M9, table R. Fails with "not implemented".
-  - `src/loans/schedule-input.validation.test.ts`: M10, M11. Fails with "not implemented" (M11: an `Error`
-    and not a `TypeError`).
-  - `src/loans/schedule-input.properties.test.ts`: M14, every loans invariant of T033. Fails with "not
-    implemented".
-  - `src/loans/schedule-input.exports.test.ts`: M13, types and signature. Static; passes against the stubs.
-  - `src/loans/amortisation.exports.test.ts`: the two A16 tests amended as M13 says (runtime exports,
-    allowed imports). Static; they pass against the stubs. No other approved test changed.
-  - Helpers: `tests/helpers/schedule-input.ts` (loans S, P and A, reference dates) and
-    `tests/helpers/type-check.ts`.
-- **Next step:**
-  1. The owner runs `rm -r .vitest` in the repository. A JSON test report of the first tests session is
-     there; it is untracked and not ignored, and the guard does not let this role delete it. Until then the
-     runner reports an unclean tree and `pnpm public:check` fails on that file only.
-  2. The owner reviews the tests and approves with `pnpm task approve T033 tests`, then the plan phase.
-  3. The plan covers: both fields of `LoanConfig` become required (remove the stub note), the schema, the
-     serial rule (one issue), `config/example.json` (both options on one loan, none on the other), and the
-     stub in `src/loans/index.ts` replaced by a re-export.
-- **Failing checks:** `pnpm test`: 164 tests in 7 files fail, all new and all as intended; the other 5161
-  pass. `pnpm public:check`: 24 findings, all in `.vitest/`. Type check, lint, format and
-  `pnpm fixtures:check` pass.
-- **Files changed:** the files above, `src/config/types.ts`, `src/loans/index.ts`, `src/loans/types.ts`,
-  `docs/tasks/T033-config-loan-terms-options.md`, `docs/STATUS.md`.
+- **Phase and state:** plan, done. `docs/tasks/T033-plan.md` is ready for the plan gate. The spec and tests
+  gates are approved, and the leftover test report is gone.
+- **Done:** the plan: 5 steps, design decisions D1–D11, every criterion mapped to a step and a test file.
+  Commit "T033: hand-off plan". No code, test or SPEC changed.
+- **Next step:** the owner reviews the plan and approves with `pnpm task approve T033 plan`. The implementer
+  then starts at step 1 (config options: schema and types together).
+- **Open questions:** none that block. The SPEC status lines for T033 still say draft; the implementer may
+  not edit SPEC.md, so they are left for the owner or a later chore.
+- **Failing checks:** `pnpm test`: 164 tests in 7 files fail, all new and all as intended until the
+  implement phase; the other 5161 pass.
+- **Files changed:** `docs/tasks/T033-plan.md`, `docs/tasks/T033-config-loan-terms-options.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The mapping lives in `src/loans`; `src/config` stays schema and loading only [U: decision, task
@@ -163,6 +141,10 @@ examples, the invariants in its Invariants):
     loads the module at run time, so the test rejects it.
   - Cases added from the SPEC rules beyond the criteria's lists: balance `NaN` and `2**53`; `asOf`
     2100-02-29, 2026-04-31, 2026-01-00, a trailing line break, `null` and a number.
+- Decided in the plan phase [U: decision]:
+  - The months are counted by month index, without a loop and without `Date`.
+  - A `start_date` that does not parse throws `TypeError`, like a missing one; config already rejects it.
+  - The serial rule shares one check with the rule above it, so a loan never gets two such issues.
 - Open [?], not blocking: whether a balance dated on a payment day already reflects that payment, and
   whether a lender keeps the term after an extra payment on a serial loan.
 - Out of scope: rate changes within a schedule, extra payments and payment holidays, row dates and
