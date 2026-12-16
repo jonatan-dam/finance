@@ -115,33 +115,38 @@ function hasWhitespaceOrControl(s: string): boolean {
   return false;
 }
 
-/** Characters that never belong in server_url as written (SPEC, T020 D1). */
-const SERVER_URL_FORBIDDEN_CHARS = ["?", "#", "@", "\\"] as const;
+/** Characters that never belong in a configured URL as written, query included (SPEC, T020, T028). */
+const URL_FORBIDDEN_CHARS = ["#", "@", "\\"] as const;
+/** server_url takes no query either, so `?` is forbidden there too. */
+const SERVER_URL_FORBIDDEN_CHARS = [...URL_FORBIDDEN_CHARS, "?"] as const;
 const HTTPS_PREFIX = "https://";
 const LOCAL_HTTP_PREFIX = `http://${LOCAL_HOST}`;
 
-/** Exact lower-case prefix: `https://` not followed by `/`, or `http://localhost` then end, `:` or `/`. */
-function hasAllowedServerUrlPrefix(s: string): boolean {
+/**
+ * Exact lower-case prefix: `https://` not followed by `/`, or `http://localhost` then end, `:`, `/` or
+ * `?`. The `?` matters only for redirect_url; server_url rejects it through its forbidden characters.
+ */
+function hasAllowedUrlPrefix(s: string): boolean {
   if (s.startsWith(HTTPS_PREFIX)) {
     const next = s.charAt(HTTPS_PREFIX.length);
     return next !== "" && next !== "/";
   }
   if (s.startsWith(LOCAL_HTTP_PREFIX)) {
     const next = s.charAt(LOCAL_HTTP_PREFIX.length);
-    return next === "" || next === ":" || next === "/";
+    return next === "" || next === ":" || next === "/" || next === "?";
   }
   return false;
 }
 
-/** Raw-string checks before parsing (T020 D1); server_url only, not redirect_url (D2). */
-function isAllowedServerUrlText(s: string): boolean {
+/** Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1). */
+function isAllowedUrlText(s: string, forbiddenChars: readonly string[]): boolean {
   if (hasWhitespaceOrControl(s)) return false;
-  if (SERVER_URL_FORBIDDEN_CHARS.some((c) => s.includes(c))) return false;
-  return hasAllowedServerUrlPrefix(s);
+  if (forbiddenChars.some((c) => s.includes(c))) return false;
+  return hasAllowedUrlPrefix(s);
 }
 
 function isAllowedServerUrl(s: string): boolean {
-  if (!isAllowedServerUrlText(s)) return false;
+  if (!isAllowedUrlText(s, SERVER_URL_FORBIDDEN_CHARS)) return false;
   const url = parseUrl(s);
   if (url === undefined) return false;
   // No query or fragment either.
