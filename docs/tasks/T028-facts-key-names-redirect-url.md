@@ -91,15 +91,31 @@ through `parseFacts`, `parseTaxYear` and `formatFactsIssues`; no behaviour chang
 The property-test invariants labelled T028 in both SPECs apply as well.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting at the spec gate for the owner.
-- **Done:** SPEC sections for the `redirect_url` raw-string rule (R1–R10) and for key names in facts
-  issue paths (K1–K5), each with validation rules, invariants and examples. Commit "T028: hand-off
-  spec".
-- **Next step:** the owner approves or rejects the spec. Then the next phase starts from
-  `src/config/SPEC.md#redirect-url` and `src/facts/SPEC.md#key-names`; see D5 on the prefix check.
-- **Failing checks:** none known. `pnpm public:check` passes; `pnpm check` was not run (only Markdown
-  files changed).
-- **Files changed:** `src/config/SPEC.md`, `src/facts/SPEC.md`, `docs/STATUS.md`,
+- **Phase and state:** tests phase done; waiting at the tests gate for the owner.
+- **Done:** four test files, 102 tests: 33 fail and 69 pass. Commit "T028: hand-off tests". No stubs:
+  the public API does not change.
+  - `src/config/config.redirect-url.test.ts`: R1–R9. 29 of 72 fail, each because the current code
+    accepts a URL the SPEC rejects (R3: all 13, R4: 6, R5: 6, R6: 1, R8: 2, R9: 1).
+  - `src/config/config.redirect-url.properties.test.ts`: the four T028 config invariants. All 4 fail,
+    for the same reason.
+  - `src/facts/facts.key-names.test.ts`: K1–K5. All 22 pass; the SPEC expects that, because it
+    describes current behaviour.
+  - `src/facts/facts.key-names.properties.test.ts`: the three T028 facts invariants. All 4 pass, for
+    the same reason.
+  - The 43 passing config tests are the accepted values (R1, R2) and values the current rule already
+    rejects (all of R7, the rest of R4–R6 and R8). They guard against a rule that is too strict or
+    that drops a check.
+  - R10 has no new test: the existing T011 and T020 test files cover it and were not edited.
+- **Not checked:** the new tests were not run against a conforming `redirect_url` rule, nor the facts
+  tests against a broken `safeKey`. The guard allows this role no writes for a throwaway copy.
+- **Next step:** the owner approves or rejects the tests. Then the implementation changes
+  `isAllowedRedirectUrl` and its fixed message in `src/config/schema.ts`; see D4–D6.
+- **Failing checks:** `pnpm test`: the 33 tests above, as intended. `pnpm typecheck`, eslint on
+  `src/config` and `src/facts`, `pnpm format:check` and `pnpm fixtures:check` pass. `pnpm check` was
+  not run as a whole.
+- **Files changed:** `src/config/config.redirect-url.test.ts`,
+  `src/config/config.redirect-url.properties.test.ts`, `src/facts/facts.key-names.test.ts`,
+  `src/facts/facts.key-names.properties.test.ts`, `docs/STATUS.md`,
   `docs/tasks/T028-facts-key-names-redirect-url.md`.
 
 ## Decisions and assumptions (with labels)
@@ -137,3 +153,6 @@ The property-test invariants labelled T028 in both SPECs apply as well.
 - A throwaway version of the `redirect_url` rule gives the stated outcome for every R1–R6 string
   [V: local run 2026-12-16]. It is not in the repository.
 - No new public fact is needed [L].
+- D7 The key-name property test also skips the "key text appears nowhere" check for a key that is a
+  substring of the fixed part of the path (such as `[0].`). The SPEC names only fixed messages and the
+  placeholder, but such a key would appear in the path whatever the code does [L].
