@@ -7,15 +7,23 @@ import {
   type InstanceConfig,
   loadConfig,
 } from "../config/index.js";
-import { type FactsData, formatFactsIssues, loadData } from "../facts/index.js";
+import type { MoneyResult } from "../core/index.js";
+import { allFacts, type FactsData, formatFactsIssues, loadData } from "../facts/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import {
   type AccessLinkFile,
   createAccessLinkFile,
   createBaselineSource,
+  loadWithholdingTables,
   openStore,
+  type PinnedTablesSource,
 } from "../store/index.js";
-import { type WithholdingRules, withholdingRules } from "../tax/index.js";
+import {
+  parseWithholdingTables,
+  type WithholdingRules,
+  withholdingRules,
+  type WithholdingTables,
+} from "../tax/index.js";
 import { createPlannerWeb } from "./handler.js";
 import {
   MAX_BASELINE_BYTES,
@@ -23,7 +31,7 @@ import {
   STORE_BUSY_TIMEOUT_MS,
   STORE_KEY_BYTES,
 } from "./limits.js";
-import { ok } from "./rules.js";
+import { fail, ok } from "./rules.js";
 import { startServer } from "./server.js";
 import { settingsFromConfig } from "./settings.js";
 
@@ -116,9 +124,69 @@ function createLinkSender(destination: AccessLinkFile, err: Err): LinkSender {
   };
 }
 
+const DECIMAL_DIGITS = /^[0-9]+$/;
+
+/** The source pinned in `tax.text_tables.<year>.*`; null when a fact is missing, unknown or malformed. */
+function pinnedSource(data: FactsData, year: number): PinnedTablesSource | null {
+  const known = new Map(
+    allFacts(data.facts)
+      .filter(({ status }) => status !== "unknown")
+      .map(({ id, value }) => [id, value]),
+  );
+  const pinned = (name: string): string | undefined =>
+    known.get(`tax.text_tables.${String(year)}.${name}`);
+  const size = (name: string): number | undefined => {
+    const digits = pinned(name);
+    return digits !== undefined && DECIMAL_DIGITS.test(digits) ? Number(digits) : undefined;
+  };
+  // The fact's text goes on after the address.
+  const url = pinned("url")?.split(/\s/, 1)[0];
+  const zipSha256 = pinned("zip_sha256");
+  const zipBytes = size("zip_bytes");
+  const entryName = pinned("entry_name");
+  const entrySha256 = pinned("entry_sha256");
+  const entryBytes = size("entry_bytes");
+  if (
+    url === undefined ||
+    zipSha256 === undefined ||
+    zipBytes === undefined ||
+    entryName === undefined ||
+    entrySha256 === undefined ||
+    entryBytes === undefined
+  )
+    return null;
+  return { year, url, zipSha256, zipBytes, entryName, entrySha256, entryBytes };
+}
+
+/** The tables in `dir`, or the reason why there are none. Never downloads them. */
+async function loadTables(
+  data: FactsData,
+  year: number,
+  dir: string,
+): Promise<MoneyResult<WithholdingTables, string>> {
+  const source = pinnedSource(data, year);
+  if (source === null) return fail("no-pinned-values");
+  // Only the kind goes on: the errors of store also carry a path.
+  const text = await loadWithholdingTables(dir, source);
+  if (!text.ok) return fail(text.error.kind);
+  const tables = parseWithholdingTables(text.value, year);
+  return tables.ok ? tables : fail(tables.error.kind);
+}
+
 /** Step 6. Gives warnings only; without rules the planner reports an error for each gross income. */
-function buildRules(err: Err, data: FactsData, { tax }: InstanceConfig): WithholdingRules | null {
-  const rules = withholdingRules(data, tax.income_year, null);
+async function buildRules(
+  err: Err,
+  data: FactsData,
+  { tax, store }: InstanceConfig,
+): Promise<WithholdingRules | null> {
+  const year = tax.income_year;
+  let tables: WithholdingTables | null = null;
+  if (store.tables_dir !== undefined) {
+    const loaded = await loadTables(data, year, store.tables_dir);
+    if (loaded.ok) tables = loaded.value;
+    else report(err, `warning: withholding tables not loaded (${loaded.error})`);
+  }
+  const rules = withholdingRules(data, year, tables);
   if (rules.ok) return rules.value;
   report(err, `warning: withholding rules not available (${rules.error.kind})`);
   return null;
@@ -162,7 +230,7 @@ async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
   if (!data.ok) return refuse(err, formatFactsIssues(data.error));
 
   // 6. Withholding rules
-  const rules = buildRules(err, data.value, config);
+  const rules = await buildRules(err, data.value, config);
 
   // 7. Store
   let opened: Awaited<ReturnType<typeof openStore>>;
