@@ -5,7 +5,8 @@ T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
 Planner options (T014: `planner`, `planner_web`): approved at the T014 spec gate and merged (PR #38).
 Server URL and keys (T020: `actual.server_url` raw-string rule, `actual.api_key_ref`, key names in
 issue paths): approved at the T020 spec gate and merged (PR #53).
-Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
+Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`): approved at the T028
+spec gate and merged (PR #73).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -1017,8 +1018,8 @@ values in `config/example.json`. Owner values live in the private instance confi
   fact `enable_banking.api.auth_flow` shows otherwise (T011).
 - Which balance type codes the aggregator delivers [U]; config checks only for a non-empty string
   (fact `enable_banking.api.balances`, T011).
-- The T005 adapter SPEC is still awaiting its spec gate. If field names in its §Config options change
-  at that gate, this section follows them [L] (T011).
+- The adapter SPEC is approved (T005 spec gate) and implemented (T021, PR #57). If field names in its
+  §Config options change later, this section follows them [L] (T011).
 - Whether `aspsp.name` should be unique across banks [?]. Today two banks may name the same bank, for
   example two consents at one bank (T011).
 - `settingsFromConfig(config)` in `src/planner-web` returns `PlannerOptions` without an optional

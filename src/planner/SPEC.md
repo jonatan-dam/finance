@@ -4,7 +4,7 @@ Status: Scenarios approved at the T006 spec gate (PR #30); T026 amendment (lendi
 the verified facts: other debt, credit limits, other secured debt) approved at the T026 spec gate;
 both implemented and merged (T026, PR #65). T027 amendment (card percent range, exact error paths,
 name rule, savings at a negative net income, shortfall invariant, deduction sources; P27–P33 and
-E27–E30): draft, awaiting spec gate.
+E27–E30): approved at the T027 spec gate and merged (PR #68).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 

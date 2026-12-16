@@ -627,7 +627,7 @@ the port is part of the private instance setup (ADR 0010).
   who can read that log can use the pending token until it is consumed [U]. A later option could
   write it to a file with mode 0600 instead.
 - The name of core's canonical percent string for a `Rate` is decided in T013 [U].
-- Scenario encryption depends on store's Encryption section, still TBD [?]; T015 follows it.
+- Scenario encryption: settled in store's Encryption section, approved and merged in T015 (PR #39).
 - Whether the protocol limits (body size, timeouts) should become config options rather than
   constants [U: decision, constants].
 - Whether a browser reaching the page through a proxy sends `origin` and `sec-fetch-site` as this
