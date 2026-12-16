@@ -12,8 +12,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
-   or code points (SPEC change).
+1. T029 (task added): the planner SPEC states that the 100-character name and label limit counts
+   UTF-16 code units; boundary tests, no behaviour change.
 2. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
    aggregator accepts an `http://localhost` redirect or a query string [U].
 3. Planner-web, after item 1; it can use T015's store ports (in-memory fakes first).
