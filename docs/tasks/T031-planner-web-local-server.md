@@ -135,16 +135,54 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
-- **Done:** amended § Local server of the planner-web SPEC (criteria W25–W32, examples X19–X30, W1,
-  W22 and W23 adjusted) and the module rules. Commit: `T031: hand-off spec`.
-- **Next step:** `pnpm task approve T031 spec`, then the tests phase: write the tests for W1–W32, the
-  invariants and X1–X30 with in-memory fakes of the ports.
-- **Failing checks:** none known; `pnpm check` was not run (only Markdown changed).
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`,
+- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Done:** interface stubs, two fixtures, three test helpers and 14 test files for W1–W32, the
+  invariants and X1–X30. Commit: `T031: hand-off tests`.
+- **Next step:** review the tests and approve the tests gate; then the plan phase.
+- **Failing checks:** the new tests, as intended: 635 fail, 11 pass. The listed errors are "not
+  implemented", property runs stopped by it, and two W1 tests that need `server.ts` and `limits.ts`.
+  The 11 that pass are static checks of W1 and checks of the test setup; they pass on stubs too.
+  `pnpm typecheck`, `pnpm lint` on the changed folders and `pnpm fixtures:check` pass. `pnpm check` as a
+  whole was not run. `pnpm format:check` ends with a permission error on `.mcp.json`, a file name that
+  the sandbox blocks; it reports nothing for the new files.
+- **Not checked yet:** the tests have never run against working code. A mistake in a helper (the HTML
+  reader, the expected page values, the request tour) would first show in the implement phase, as a
+  `TEST-DISPUTE:`.
+- **Test files** in `src/planner-web/`, each failing because the functions are stubs:
+  - `planner-web.exports.test.ts`: W1
+  - `planner-web.formatting.test.ts`: W20 and the round-trip invariant
+  - `planner-web.baseline-document.test.ts`: W21
+  - `planner-web.config.test.ts`: W23
+  - `planner-web.access.test.ts`: W3, W5, W6, W7, W32
+  - `planner-web.requests.test.ts`: W4, W8, W9, W10, W26
+  - `planner-web.writes.test.ts`: W11, W12, W14, W15, W28, W29
+  - `planner-web.form-errors.test.ts`: W13, W28
+  - `planner-web.pages.test.ts`: W16, W17, W18 and the list and compare pages
+  - `planner-web.errors.test.ts`: W19, W27, W30, W31
+  - `planner-web.logging.test.ts`: W22
+  - `planner-web.examples.test.ts`: W24 (X1–X30)
+  - `planner-web.server.test.ts`: W2, W25, on real loopback sockets
+  - `planner-web.properties.test.ts`: the other invariants
+- **Not covered by a test:** comparison in constant time; a request over `REQUEST_TIMEOUT_MS` (the test
+  would wait more than 10 s); `expect: 100-continue`. For the code and security reviews.
+- **Other files changed:** `src/planner-web/index.ts`, `src/planner-web/types.ts`,
+  `fixtures/planner-web/baseline-b.json`, `fixtures/planner-web/baseline-example.json`,
+  `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`,
   `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: are the constants of `limits.ts` exported from `index.ts`? Tested as not exported.
+- SPEC-QUESTION: which path does a net income with a `card` get in `parseBaseline`? Tested only as an
+  issue at or below that income.
+- SPEC-QUESTION: what does "naming the field" mean for a form error? Tested as a word of the form
+  field's name in a line of text that the page without the error does not have.
 
 ## Decisions and assumptions (with labels)
+- From the tests phase:
+  - `budget.savings.pastAverage` is always null, so its cell is expected with the text `-`, as the SPEC
+    says for every null money value [L].
+  - The HTML reader in the tests needs an end tag for every element that is not void; the SPEC does not
+    say so [U: decision].
+  - Node's `http` server can do what W25 asks: a request without `host`, with two `host` headers or with
+    an unknown `expect` can reach the handler [V: local run 2026-12-16, Node 26].
 - Module, type and spec anchor inferred from the title and the SPEC; `risk: security` as in T007:
   network listener, access token, sessions and CSRF. The module does no money arithmetic [L].
 - No new dependency: `node:http` and `node:crypto` for the server, fast-check (an existing dev

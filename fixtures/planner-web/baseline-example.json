@@ -1,0 +1,55 @@
+{
+  "_synthetic": true,
+  "version": 1,
+  "incomes": [
+    { "id": "inc-001", "label": "salary", "net_monthly_ore": 4000000 },
+    {
+      "id": "inc-002",
+      "label": "side job",
+      "gross_monthly_ore": 500000,
+      "card": { "method": "percent", "percent": "30" }
+    }
+  ],
+  "debts": [
+    {
+      "id": "debt-001",
+      "label": "loan",
+      "balance_ore": 12000000,
+      "rate": "0",
+      "amortisation": "serial",
+      "term": { "kind": "months", "months": 120 },
+      "fee_per_payment_ore": 0
+    },
+    {
+      "id": "debt-002",
+      "label": "other loan",
+      "balance_ore": 3000000,
+      "rate": "0",
+      "amortisation": "annuity",
+      "term": { "kind": "payment", "payment_ore": 100000 },
+      "fee_per_payment_ore": 0
+    },
+    {
+      "id": "debt-003",
+      "label": "credit line",
+      "balance_ore": 0,
+      "rate": "0",
+      "amortisation": "serial",
+      "term": { "kind": "months", "months": 100 },
+      "fee_per_payment_ore": 0,
+      "credit_limit_ore": 3000000
+    }
+  ],
+  "fixed_costs": [
+    { "id": "fc-housing", "label": "housing", "monthly_ore": 1000000 },
+    { "id": "fc-insurance", "label": "insurance", "monthly_ore": 200000 }
+  ],
+  "categories": [
+    {
+      "id": "cat-food",
+      "label": "food",
+      "past_monthly_ore": [600000, 600000, 600000, 600000]
+    }
+  ],
+  "borrowers": [{ "id": "b1", "gross_yearly_ore": 60000000, "other_debt_ore": 0 }]
+}
