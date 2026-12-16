@@ -32,15 +32,24 @@ code units.
 - [ ] Examples E31 and E32 of the SPEC pass as tests (P22).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec written, awaiting the spec gate.
-- **Done:** planner SPEC: the length unit in plan validation rule 1 and for `name`, criteria P34–P36, one
-  invariant, examples E31 and E32. Planner-web SPEC: names and labels are trimmed, then counted in the
-  same unit; W13 reworded. Commit "T029: hand-off spec".
-- **Next step:** the owner approves or rejects the spec; then the plan phase. The tests are expected to
-  pass on the current code, because no behaviour changes.
-- **Failing checks:** none known; `pnpm check` was not run (only documents changed).
-- **Files changed:** `src/planner/SPEC.md`, `src/planner-web/SPEC.md`,
-  `docs/tasks/T029-planner-name-label-length.md`, `docs/STATUS.md`.
+- **Phase and state:** tests written and passing. Blocked at the runner's tests postcondition: it wants
+  new tests to fail, and these pass because the behaviour is already on `main` and T029 changes none.
+- **Done** (commit "T029: hand-off tests"):
+  - `src/planner/planner.label-length.test.ts` (new): P34 (the four collections, and labels added by
+    changes), rule 1's "counted as given", P35, and P36 as three property tests.
+  - `src/planner/planner.examples.test.ts`: E31 and E32 (P22).
+  - `tests/helpers/planner.ts`: the two boundary texts as shared constants. No stubs were needed.
+- **Why nothing fails:** the label rule compares the string's `length`. No test was made to fail
+  artificially. The 101-unit text has 51 code points, so a rule counting code points would accept it.
+- **Not verified:** that the tests fail when the rule counts code points; the role guard blocked a run on
+  a changed temporary copy. The implement phase should do it as in T028: in `isLabel`
+  (`src/planner/rules.ts`) temporarily count code points, see P34, P35, P36, E31 and E32 fail, restore.
+- **Next step:** the owner reviews the tests. A fresh tests session has nothing to add and would meet the
+  same postcondition. To pass it by hand: `pnpm task unblock T029 "[tests]"`, then
+  `pnpm task approve T029 tests`; the plan phase follows.
+- **Failing checks:** none; `pnpm check` passes.
+- **Files changed:** `src/planner/planner.label-length.test.ts`, `src/planner/planner.examples.test.ts`,
+  `tests/helpers/planner.ts`, `docs/tasks/T029-planner-name-label-length.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Decided by the owner on 2026-12-16, for the spec phase to write into the SPEC [V]:
@@ -65,3 +74,7 @@ code units.
   (ASCII only), and any planner-web code.
 - Type is feature, not spec-only, because the tests phase is needed; risk is normal, because no amount,
   rate or tax value is touched [U].
+- The skill's "code came first" case looks only at code changed on the branch, so it does not cover this
+  task; the new tests pass all the same [V: runner code read 2026-12-16].
+- The property tests build each text to a chosen number of code units and compare with that number, not
+  with the string's `length`, so they do not repeat the code's own rule [L].
