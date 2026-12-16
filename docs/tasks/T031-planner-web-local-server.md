@@ -141,7 +141,10 @@ Added by T031
   behind. The guard does not let the test-writer role delete it.
 - **Done:** interface stubs, two fixtures, three test helpers and 14 test files for W1–W32, the
   invariants and X1–X30. A second session found the cause of the restart, ran the checks again and
-  added one test (a post with `expect: 100-continue`). Commits: `T031: hand-off tests` (two).
+  added one test (a post with `expect: 100-continue`). A third session changed no tests: the
+  type check, lint on the changed folders, fixture check and new tests gave the same results. A plain
+  `pnpm test` did not touch `.vitest/`, so deleting it once should be enough [L].
+  Commits: `T031: hand-off tests` (three).
 - **Next step:** the owner deletes the folder `.vitest/` (generated, nothing in it is needed), if
   possible while the runner is still in this phase: a new run of the phase counts only test files
   changed after it starts, and would fail with "no test file was added or changed". Then review the

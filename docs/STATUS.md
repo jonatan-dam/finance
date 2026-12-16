@@ -25,7 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T031: delete the generated folder `.vitest/` (it makes the runner restart the tests phase). Then the
+- T031: delete the generated folder `.vitest/` once (it makes the runner restart the tests phase). Then the
   tests gate: `pnpm task approve T031 tests`; three SPEC questions in the task file.
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
