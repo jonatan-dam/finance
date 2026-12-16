@@ -114,14 +114,11 @@ function isHttpsOrLocalNoUserInfo(url: URL): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
 }
 
-/** JavaScript `\s`, or a C0 or C1 control character (SPEC, T020 D1). */
-function hasWhitespaceOrControl(s: string): boolean {
-  for (const ch of s) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f) || /\s/u.test(ch)) return true;
-  }
-  return false;
-}
+/**
+ * Only U+0021–U+007E: ASCII with no whitespace or control character (SPEC, T020 D1, T030). Other
+ * characters are written as `xn--` in a host and percent-encoded in a path or query.
+ */
+const URL_TEXT_PATTERN = /^[!-~]*$/;
 
 /** Characters that never belong in a configured URL as written, query included (SPEC, T020, T028). */
 const URL_FORBIDDEN_CHARS = ["#", "@", "\\"] as const;
@@ -148,7 +145,7 @@ function hasAllowedUrlPrefix(s: string): boolean {
 
 /** Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1). */
 function isAllowedUrlText(s: string, forbiddenChars: readonly string[]): boolean {
-  if (hasWhitespaceOrControl(s)) return false;
+  if (!URL_TEXT_PATTERN.test(s)) return false;
   if (forbiddenChars.some((c) => s.includes(c))) return false;
   return hasAllowedUrlPrefix(s);
 }
