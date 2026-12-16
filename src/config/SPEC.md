@@ -7,6 +7,8 @@ Server URL and keys (T020: `actual.server_url` raw-string rule, `actual.api_key_
 issue paths): approved at the T020 spec gate and merged (PR #53).
 Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`): approved at the T028
 spec gate and merged (PR #73).
+URL port and characters (T030: ASCII only, port 1–65535 and no `%` in the host, for both
+`actual.server_url` and `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -296,10 +298,26 @@ export type StoreConfig = {
     exactly `http://localhost` (lower case) followed by the end of the string, `:` or `/`.
   - `new URL(value)` (WHATWG parser) succeeds. The parsed URL has protocol `https:`, or `http:` with
     host name `localhost`, and an empty user name, password, `search` and `hash`.
+  - It meets the shared character, host and port rules below (T030).
   - A port, a path and a trailing `/` are allowed. The case of an `https` host name is not checked.
   - The value is returned exactly as written, with no normalising.
   - A value that breaks several of these rules gives exactly one `invalid-schema` issue, at
     `actual.server_url`. A missing value or a non-string gives one too.
+- Shared character, host and port rules for `actual.server_url` and
+  `adapters.enable_banking.redirect_url` (T030). They are checked on the raw string, in addition to
+  each field's own rules, and are the same for both fields. The *authority* is the text after `//` up
+  to the first `/` or `?`, or to the end of the string. The *host* is the authority up to its first
+  `:`, or the whole `[...]` part when the authority starts with `[`.
+  - Every character of the value is ASCII: none is above U+007F. With the whitespace and control rule,
+    only U+0021–U+007E remain. A host name with other characters is written in its ASCII (`xn--`)
+    form, and such a character in a path or query is written percent-encoded.
+  - The authority has no `%`. Percent-encoding in a path or query is allowed.
+  - A port is optional. When a `:` follows the host, the rest of the authority is the port: decimal
+    digits `0`–`9`, value 1–65535, with no leading zero. So `:0`, `:00`, `:0443` and a bare `:` are
+    rejected. A scheme's default port (`:443`) may be written out. A `:` in a path or query does not
+    start a port.
+  - The fixed message for a string that breaks any rule of a field names the whole rule, these parts
+    included, and no value from the file.
 - `actual.api_key_ref` and `actual.budget_ref` are required `SecretRef`s like every other `*_ref`
   field. There is no rule between them; both may name the same secret (T020).
 - Key names in issue paths (T020): an object key is written into `path` as it is only when it is
@@ -345,6 +363,7 @@ export type StoreConfig = {
       exactly `http://localhost` (lower case) followed by the end of the string, `:`, `/` or `?`.
     - `new URL(value)` (WHATWG parser) succeeds. The parsed URL has protocol `https:`, or `http:`
       with host name `localhost`, and an empty user name, password and `hash`.
+    - It meets the shared character, host and port rules given after `actual.server_url` (T030).
     - A port, a path, a trailing `/` and a query are allowed. The query may be empty (a bare `?`).
     - The value is returned exactly as written, with no normalising.
     - A value that breaks several of these rules gives exactly one `invalid-schema` issue, at
@@ -715,6 +734,66 @@ Every case starts from `fixtures/config/valid.json` with one field changed. "Rej
       `adapters.enable_banking` whose `redirect_url` is `" https://app.example/cb"` is rejected too.
 - [ ] R10 The T011 E5 and T020 U1–U9 tests, and the T011 property tests, pass unchanged.
 
+<a id="url-port-and-characters"></a>
+
+#### URL port and characters (T030)
+
+Public API: no change. `ActualConfig` and `EnableBankingConfig` keep their types, and the checks are
+tested only through `parseConfig` and `formatConfigIssues`. The tests phase adds tests and does not
+edit approved ones. Every case starts from `fixtures/config/valid.json` with one field changed. "Both
+fields" means that each value is set in turn as `actual.server_url` and as
+`adapters.enable_banking.redirect_url`, with the same outcome. "Redirect only" values hold a `?`, which
+`actual.server_url` rejects anyway. "Rejected" means `ok: false` with exactly one issue,
+`invalid-schema`, at the changed field. "Accepted" means `ok: true` with the returned value equal to
+the input string. All hosts are `*.example` or `localhost`, apart from the loopback literal `[::1]`.
+`<U+XXXX>` in a value below stands for that one character; tests write it as an escape.
+
+- [ ] N1 Both fields accept a port of 1–65535 and no port: `"https://app.example:1"`,
+      `"https://app.example:80"`, `"https://app.example:443"`, `"https://app.example:8443/cb"`,
+      `"https://app.example:65535"`, `"http://localhost:1"`, `"http://localhost:65535/cb"`,
+      `"https://[::1]"` and `"https://[::1]:8443/cb"`.
+- [ ] N2 Both fields reject port zero: `"https://app.example:0"`, `"https://app.example:00"`,
+      `"https://app.example:0/cb"`, `"http://localhost:0"`, `"http://localhost:0/cb"` and
+      `"https://[::1]:0"`. Redirect only: `"https://app.example:0?x=1"` is rejected.
+- [ ] N3 Both fields reject an empty port, a leading zero and anything else that is not a decimal
+      1–65535: `"https://app.example:"`, `"https://app.example:/cb"`, `"http://localhost:"`,
+      `"http://localhost:/"`, `"https://app.example:0443"`, `"https://app.example:08443/cb"`,
+      `"http://localhost:08080"`, `"https://app.example:65536"`, `"https://app.example:99999"`,
+      `"https://app.example:+1"`, `"https://app.example:-1"`, `"https://app.example:8a"` and
+      `"https://app.example:0x50"`. Redirect only: `"https://app.example:?x=1"`,
+      `"http://localhost:?x=1"` and `"https://app.example:0443?x=1"` are rejected.
+- [ ] N4 A `:` outside the authority is not a port. Both fields accept `"https://app.example/a:0"`,
+      `"https://app.example/cb:"` and `"http://localhost/a:0"`. Redirect only:
+      `"https://app.example/cb?x=:0"`, `"https://app.example?x=a:0"` and
+      `"https://app.example/cb?u=https://b.example:0"` are accepted.
+- [ ] N5 Both fields reject a non-ASCII character in the host or port: `"https://nøkkel.example"`,
+      `"https://app<U+3002>example"` (ideographic full stop), `"https://app<U+00AD>.example"` (soft
+      hyphen), `"https://<U+0430>pp.example"` (Cyrillic letter), `"https://<U+212A>.example"` (Kelvin
+      sign) and `"https://app.example:<U+FF18><U+FF10>"` (full-width digits). Both accept the ASCII
+      form: `"https://xn--nkkel-vua.example"` and `"https://xn--nkkel-vua.example:8443/cb"`.
+- [ ] N6 Both fields reject a non-ASCII character in the path: `"https://app.example/bø"`,
+      `"https://app.example/a<U+200B>b"` (zero-width space) and `"https://app.example/<U+1F600>"`.
+      Redirect only: `"https://app.example/cb?x=ø"` is rejected. Percent-encoded, it is accepted:
+      `"https://app.example/b%C3%B8"` in both fields, and `"https://app.example/cb?x=%C3%B8"` and
+      `"https://app.example?x=%C3%B8"` in redirect only.
+- [ ] N7 Both fields reject a `%` in the authority: `"https://%61pp.example"`,
+      `"https://%61pp.example:8443"`, `"https://n%C3%B8kkel.example"`, `"https://app%2Eexample/cb"`,
+      `"https://app.example%2Fcb"` and `"http://localhost%2E"`. Redirect only:
+      `"https://%61pp.example?x=1"` is rejected. Both accept `"https://app.example/a%20b"`.
+- [ ] N8 A value that breaks several of these rules at once, `"https://n%C3%B8kkel.ø.example:0/ø"`,
+      gives exactly one issue in total for the otherwise valid config, at the changed field.
+- [ ] N9 For each field, the issue `message` is the same text for every rejected string in N2–N8, and
+      it contains the words `ASCII` and `port`. No issue `message`, and no line of
+      `formatConfigIssues`, contains a value from the rejected URL. Checked in both fields with
+      distinctive synthetic values: `"https://zz-distinct-host-zz.example:0"`,
+      `"https://zz-distinct-host-zz.ø.example"`, `"https://%61.zz-distinct-host-zz.example"` and
+      `"https://app.example/zz-distinct-path-zz/ø"`.
+- [ ] N10 The rule does not depend on whether a bank uses the route: with no EB bank, an
+      `adapters.enable_banking` whose `redirect_url` is `"https://app.example:0/cb"` is rejected too.
+- [ ] N11 `config/example.json` and `fixtures/config/valid.json` still load with `ok: true`, and the
+      approved T002, T011 (E5), T020 (U1–U9) and T028 (R1–R10) tests and their property tests pass
+      unchanged.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -799,6 +878,20 @@ Property-test invariants (T028; generated `redirect_url` strings):
 - Every string that is valid as `actual.server_url` is valid as `redirect_url`. A string without `?`
   that is valid as `redirect_url` is valid as `actual.server_url`.
 
+Property-test invariants (T030; each holds for `actual.server_url` and for
+`adapters.enable_banking.redirect_url`; "valid values" are those of U1, or of R1 and R2, with the
+accepted values of N1 and N4–N7 for that field):
+- For any string `s` set as the field: when the result is `ok`, every character of `s` is in
+  U+0021–U+007E, the authority of `s` has no `%`, and the text after the host in the authority is empty
+  or `:` followed by a decimal 1–65535 without a leading zero.
+- Inserting any one character above U+007F at any position of a valid value makes the config invalid,
+  with an issue at that field.
+- Inserting a `%` at any position from directly after `//` to the end of the authority of a valid
+  value makes the config invalid, with an issue at that field.
+- For any integer `p` from 0 to 99999, and any base in `https://app.example`, `http://localhost` and
+  `https://[::1]`, with or without the path `/cb` after the port: the URL with the port `:p` is valid
+  exactly when `p` is 1–65535. With one or more zeros put before the digits of `p`, it is never valid.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -861,6 +954,13 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `actual.server_url: "https:actual.example"` | `invalid-schema` at `actual.server_url` (no `//`) |
 | `actual.server_url: "http://LOCALHOST:5006"` | `invalid-schema` at `actual.server_url` |
 | `actual.server_url: "http://127.0.0.1:5006"` | `invalid-schema` at `actual.server_url` |
+| `actual.server_url: "https://actual.example:0"` (T030) | `invalid-schema` at `actual.server_url` (port zero) |
+| `actual.server_url: "https://actual.example:"` (T030) | `invalid-schema` at `actual.server_url` (empty port) |
+| `actual.server_url: "https://actual.example:443"` (T030) | `ok: true`, returned unchanged |
+| `actual.server_url: "https://nøkkel.example"` (T030) | `invalid-schema` at `actual.server_url`; `"https://xn--nkkel-vua.example"` loads |
+| `actual.server_url: "https://%61ctual.example"` (T030) | `invalid-schema` at `actual.server_url` (`%` in the host) |
+| `adapters.enable_banking.redirect_url: "http://localhost:0/cb"` (T030) | `invalid-schema` at `adapters.enable_banking.redirect_url` |
+| `adapters.enable_banking.redirect_url: "https://app.example/cb?x=ø"` (T030) | `invalid-schema` at `adapters.enable_banking.redirect_url`; with `?x=%C3%B8` it loads |
 | `actual.api_key_ref` and `actual.budget_ref` both `"secret:actual-shared"` | `ok: true` |
 | extra key `actual["zz_extra-key.1"]` | `invalid-schema` at `actual.zz_extra-key.1` |
 | extra key `actual["bad key"]` | `invalid-schema` at `actual.<unprintable key>` |
@@ -917,7 +1017,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `alerts.consent_warn_days` | int[] | required | Days before consent expiry to warn | `[14, 3]` |
 | `alerts.balance_mismatch_tolerance_ore` | Money | required | Allowed difference before a balance alert | `0` |
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
-| `actual.server_url` | `https://` URL, or `http://localhost` URL; no query, fragment, user info, backslash, whitespace or control character (T020) | required | Actual Budget server; a port and a path are allowed; returned as written | `https://actual.example` |
+| `actual.server_url` | `https://` URL, or `http://localhost` URL; no query, fragment, user info, backslash, whitespace or control character (T020); ASCII only, no `%` in the host, port 1–65535 (T030) | required | Actual Budget server; a port and a path are allowed; returned as written | `https://actual.example` |
 | `actual.budget_ref` | `secret:<name>` | required | Reference to which budget on the Actual Budget server the app uses | `"secret:actual-budget"` |
 | `actual.api_key_ref` | `secret:<name>` | required | Reference to the credential the app uses with the Actual Budget server; may name the same secret as `budget_ref` (T020) | `"secret:actual-api-key"` |
 | `store.tables_dir` | absolute path | absent | Private directory for the downloaded withholding tables, outside the repository; absent when the instance has none (T009, `src/store/SPEC.md`) | `"/var/lib/example-app/tables"` |
@@ -931,7 +1031,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `banks[].aspsp.country` | `^[A-Z]{2}$` | same as `aspsp.name` | The bank's country at the aggregator (T011) | `"NO"` |
 | `profiles.<id>.balance_type` | non-empty string | required on a profile an `enable-banking` bank names, else optional | Balance type code reported as the account balance (T011) | `"ITAV"` |
 | `adapters` | object | `{}` | Per-route adapter settings (T011) | see below |
-| `adapters.enable_banking.redirect_url` | `https://` URL, or `http://localhost` URL; no fragment, `@`, backslash, whitespace or control character (T028) | required when any bank uses `enable-banking`, else optional | Where the bank sends the person back after consent; registered with the aggregator app (T011); a port, a path and a query are allowed; returned as written | `"https://app.example/consent/callback"` |
+| `adapters.enable_banking.redirect_url` | `https://` URL, or `http://localhost` URL; no fragment, `@`, backslash, whitespace or control character (T028); ASCII only, no `%` in the host, port 1–65535 (T030) | required when any bank uses `enable-banking`, else optional | Where the bank sends the person back after consent; registered with the aggregator app (T011); a port, a path and a query are allowed; returned as written | `"https://app.example/consent/callback"` |
 | `adapters.enable_banking.max_retries` | integer ≥ 0 | required with the section | Retries of a GET after a network error or 5xx (T011) | `2` |
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
@@ -1000,6 +1100,13 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Checking the content of the query, or that the aggregator accepts a query or an
     `http://localhost` redirect (see the T011 open question).
   - Sharing `safeKey` between `src/config` and `src/facts`; the modules may not import each other.
+- T030 leaves these out:
+  - Converting a host to its `xn--` form, or percent-encoding a path or query, for the user (the value
+    is rejected instead).
+  - Checking that an `xn--` label decodes to a valid name, or that a host name exists.
+  - A grammar for `https` host names, such as rejecting `_`, an empty label or a trailing dot.
+  - Rejecting a scheme's default port written out, or any other port from 1 to 65535.
+  - `planner_web.port` and `planner_web.allowed_hosts`, which keep their own rules (T014).
 
 ## Open questions
 
@@ -1034,10 +1141,9 @@ values in `config/example.json`. Owner values live in the private instance confi
 - The 0–100 bound on `planner.savings.percent` is a range check on a share, not a financial value, so
   it is not a fact [U: decision]. The same holds for the port and idle-minute ranges, which come from
   `src/planner-web/SPEC.md` (T014).
-- The WHATWG parser accepts port `0` (`"https://actual.example:0"`). Whether config should require a
-  port of 1–65535 in `server_url` and `redirect_url` [?] (T020, T028).
-- A non-ASCII host name (for example an internationalised domain) is accepted and returned as
-  written, while the parser would turn it into punycode. Whether to reject non-ASCII in `server_url`
-  and `redirect_url` [?] (T020, T028).
+- The WHATWG parser rewrites some ASCII hosts: a numeric IPv4 shorthand (one decimal or hexadecimal
+  number) becomes a dotted address, and a long IPv6 literal is shortened [V: local run 2026-12-16,
+  Node 26]. Config accepts these for `https` and returns them as written. Whether to reject them [?]
+  (T030).
 - Whether the Actual Budget server's credential is an API key or a server password; the field keeps
   the name `api_key_ref` either way [U] (T020).

@@ -6,17 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T029 (feature, planner: unit of the name and label length, UTF-16 code units): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T029, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T030 (feature, config: URL port 1–65535, ASCII only, no `%` in the host): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T030, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T030 (config: port `0` and non-ASCII host names in URLs), task file added. Still open from T020:
-   whether the aggregator accepts an `http://localhost` redirect or a query string [U].
-2. Planner-web; it can use T015's store ports (in-memory fakes first). It must trim names and labels
+1. Planner-web; it can use T015's store ports (in-memory fakes first). It must trim names and labels
    typed in the change forms, as its SPEC now says (W13 is tested there).
-3. Loans follow-ups, see below.
+2. Loans follow-ups, see below.
+3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
+   ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
@@ -25,6 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).

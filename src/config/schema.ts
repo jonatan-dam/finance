@@ -91,6 +91,14 @@ function isKnownTimeZone(zone: string): boolean {
   }
 }
 
+const MAX_TCP_PORT = 65535;
+const PORT_PATTERN = /^[1-9][0-9]{0,4}$/;
+
+/** A port as written: decimal 1–65535, no leading zero (SPEC; allowed_hosts and the URL fields). */
+function isDecimalPort(s: string): boolean {
+  return PORT_PATTERN.test(s) && Number(s) <= MAX_TCP_PORT;
+}
+
 function parseUrl(s: string): URL | undefined {
   try {
     return new URL(s);
@@ -106,14 +114,11 @@ function isHttpsOrLocalNoUserInfo(url: URL): boolean {
   return url.protocol === "https:" || (url.protocol === "http:" && url.hostname === LOCAL_HOST);
 }
 
-/** JavaScript `\s`, or a C0 or C1 control character (SPEC, T020 D1). */
-function hasWhitespaceOrControl(s: string): boolean {
-  for (const ch of s) {
-    const cp = ch.codePointAt(0) ?? 0;
-    if (cp <= 0x1f || (cp >= 0x7f && cp <= 0x9f) || /\s/u.test(ch)) return true;
-  }
-  return false;
-}
+/**
+ * Only U+0021–U+007E: ASCII with no whitespace or control character (SPEC, T020 D1, T030). Other
+ * characters are written as `xn--` in a host and percent-encoded in a path or query.
+ */
+const URL_TEXT_PATTERN = /^[!-~]*$/;
 
 /** Characters that never belong in a configured URL as written, query included (SPEC, T020, T028). */
 const URL_FORBIDDEN_CHARS = ["#", "@", "\\"] as const;
@@ -138,11 +143,38 @@ function hasAllowedUrlPrefix(s: string): boolean {
   return false;
 }
 
-/** Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1). */
+/**
+ * Authority as written, after an allowed prefix (SPEC, T030): no `%`, because the parser decodes it in
+ * a host, and after the host either nothing or `:` and a port. The parsed URL cannot be used here: it
+ * drops an empty port, leading zeros and a default port. `new URL` still validates the host itself.
+ */
+function hasAllowedAuthority(s: string): boolean {
+  const afterScheme = s.slice(s.indexOf("//") + 2);
+  const end = afterScheme.search(/[/?]/);
+  const authority = end === -1 ? afterScheme : afterScheme.slice(0, end);
+  if (authority.includes("%")) return false;
+
+  let hostEnd: number;
+  if (authority.startsWith("[")) {
+    const close = authority.indexOf("]");
+    if (close === -1) return false;
+    hostEnd = close + 1;
+  } else {
+    const colon = authority.indexOf(":");
+    hostEnd = colon === -1 ? authority.length : colon;
+  }
+  const rest = authority.slice(hostEnd);
+  return rest === "" || (rest.startsWith(":") && isDecimalPort(rest.slice(1)));
+}
+
+/**
+ * Raw-string checks before parsing, because the URL parser silently repairs such input (T020 D1,
+ * T030). Shared by server_url and redirect_url.
+ */
 function isAllowedUrlText(s: string, forbiddenChars: readonly string[]): boolean {
-  if (hasWhitespaceOrControl(s)) return false;
+  if (!URL_TEXT_PATTERN.test(s)) return false;
   if (forbiddenChars.some((c) => s.includes(c))) return false;
-  return hasAllowedUrlPrefix(s);
+  return hasAllowedUrlPrefix(s) && hasAllowedAuthority(s);
 }
 
 function isAllowedServerUrl(s: string): boolean {
@@ -319,7 +351,7 @@ const alerts = z.strictObject({
 const actual = z.strictObject({
   server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
     error:
-      "server_url must be an absolute https URL (http only for localhost), written with no user info, query, fragment, backslash, whitespace or control character",
+      "server_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, query, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
   }),
   budget_ref: secretRef,
   api_key_ref: secretRef,
@@ -345,7 +377,7 @@ const store = z.strictObject({
 const enableBanking = z.strictObject({
   redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
     error:
-      "redirect_url must be an absolute https URL (http only for localhost), written with no user info, fragment, @, backslash, whitespace or control character",
+      "redirect_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
   }),
   max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
   retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
@@ -390,7 +422,6 @@ const planner = z.strictObject({
 
 /** Planner page bounds and defaults (SPEC, `src/planner-web/SPEC.md` § Config options). */
 const MIN_PLANNER_PORT = 1024;
-const MAX_TCP_PORT = 65535;
 export const DEFAULT_PLANNER_PORT = 8790;
 const MIN_SESSION_IDLE_MINUTES = 1;
 const MAX_SESSION_IDLE_MINUTES = 1440;
@@ -404,14 +435,13 @@ const IPV4_PARTS = 4;
 const LABEL_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const ALL_DIGITS_PATTERN = /^[0-9]+$/;
 const IPV4_PART_PATTERN = /^(0|[1-9][0-9]{0,2})$/;
-const PORT_PATTERN = /^[1-9][0-9]{0,4}$/;
 
 /** A lower-case DNS name or IPv4 address, with an optional port 1–65535 (SPEC, T014 D4). */
 export function isAllowedHostEntry(s: string): boolean {
   const parts = s.split(":");
   if (parts.length > 2) return false;
   const [host = "", port] = parts;
-  if (port !== undefined && (!PORT_PATTERN.test(port) || Number(port) > MAX_TCP_PORT)) return false;
+  if (port !== undefined && !isDecimalPort(port)) return false;
   if (host.length === 0 || host.length > MAX_HOST_LENGTH) return false;
   const labels = host.split(".");
   if (!labels.every((l) => LABEL_PATTERN.test(l))) return false;
