@@ -19,31 +19,36 @@ name rule in `src/planner-web/SPEC.md` use the same unit. No behaviour change is
 From `src/planner/SPEC.md` § Name and label length (T029). 😀 is U+1F600: one code point, two UTF-16
 code units.
 
-- [ ] P34 Plan validation: a label of 50 × 😀 (100 code units) is accepted, and the same text plus `x`
+- [x] P34 Plan validation: a label of 50 × 😀 (100 code units) is accepted, and the same text plus `x`
       (101 code units, 51 code points) gives `invalid-plan` with rule `label` and the label's path.
       This holds for incomes, debts, fixed costs and categories, from `evaluateScenario` for a baseline
       and from `applyChanges`.
-- [ ] P35 Scenario document: with the same two texts, the `label` of `add-loan`, `add-income` and
+- [x] P35 Scenario document: with the same two texts, the `label` of `add-loan`, `add-income` and
       `add-fixed-cost`, and the `name`, each parse unchanged with the first and give exactly one issue,
       at that field's path, with the second.
-- [ ] P36 The length invariant holds as a property test over generated strings of 0 to 110 code units
+- [x] P36 The length invariant holds as a property test over generated strings of 0 to 110 code units
       that mix characters of one and of two code units, for a plan label, a document label and the
       `name`.
-- [ ] Examples E31 and E32 of the SPEC pass as tests (P22).
+- [x] Examples E31 and E32 of the SPEC pass as tests (P22).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done: `docs/tasks/T029-plan.md` (3 steps) is ready for the plan gate. The
-  spec and tests gates are approved.
-- **Done** (commit "T029: hand-off plan"): the plan. Earlier, in "T029: hand-off spec" and "T029:
-  hand-off tests": the SPEC text, the tests for P34–P36, E31 and E32, and two shared test texts.
-- **Not verified:** that the tests fail when the rule counts code points. Step 1 of the plan does this
-  with a temporary change in `isLabel` (`src/planner/rules.ts`), then undoes it.
+- **Phase and state:** implement done: all 3 steps of `docs/tasks/T029-plan.md` are finished.
+- **Done** (commit "T029: name the length unit in the label rule comment"): only the comment on
+  `isLabel` changed; no behaviour change.
+- **Proof that the tests can fail** (plan step 1) [V: local run 2026-12-16]: with `isLabel` temporarily
+  counting code points, 16 of the 65 tests in the two T029 test files failed:
+  - P34 (7): the 101-unit label for incomes, debts, fixed costs and categories; the labels added by
+    `add-loan`, `add-income` and `add-fixed-cost`.
+  - P35 (4): the 101-unit label of `add-loan`, `add-income` and `add-fixed-cost`; the 101-unit name.
+  - P36 (3): the properties for a plan label, a document label and the name.
+  - E31 (1) and E32 (1): the cases with `x` added.
+
+  The change was undone before any commit: `git diff --exit-code src/planner` was clean and all 65
+  tests passed.
 - **Open questions:** none.
-- **Next step:** the owner reviews the plan and runs `pnpm task approve T029 plan`; the implement phase
-  then follows the plan from step 1.
-- **Failing checks:** none. All 4076 tests pass; `pnpm check` was not run in this session (only docs
-  changed).
-- **Files changed:** `docs/tasks/T029-plan.md`, `docs/tasks/T029-planner-name-label-length.md`,
+- **Next step:** review of the branch against the SPEC and plan (`/review-task T029`).
+- **Failing checks:** none; `pnpm check` passes.
+- **Files changed:** `src/planner/rules.ts`, `docs/tasks/T029-planner-name-label-length.md`,
   `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
