@@ -135,21 +135,29 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** the tests are written, but the runner cannot open the tests gate yet. The
-  untracked file `.vitest/json/output.json` makes the working tree unclean, and the runner then
-  restarts the phase (3 restarts at most). It is a test report that the first tests session left
-  behind. The guard does not let the test-writer role delete it.
+- **Phase and state:** blocked. The tests are written except one (see Next step), but the runner cannot
+  open the tests gate: the untracked file `.vitest/json/output.json` makes the working tree unclean.
+  The first tests session made it with the JSON reporter of vitest. The guard does not let the
+  test-writer role delete it. The runner has used its 3 restarts, so the phase stops after this session.
 - **Done:** interface stubs, two fixtures, three test helpers and 14 test files for W1–W32, the
-  invariants and X1–X30. A second session found the cause of the restart, ran the checks again and
-  added one test (a post with `expect: 100-continue`). A third session changed no tests: the
-  type check, lint on the changed folders, fixture check and new tests gave the same results. A plain
-  `pnpm test` did not touch `.vitest/`, so deleting it once should be enough [L].
-  Commits: `T031: hand-off tests` (three).
-- **Next step:** the owner deletes the folder `.vitest/` (generated, nothing in it is needed), if
-  possible while the runner is still in this phase: a new run of the phase counts only test files
-  changed after it starts, and would fail with "no test file was added or changed". Then review the
-  tests and approve the tests gate; then the plan phase. A fresh tests session has no tests to write:
-  it only checks whether `.vitest/` is gone.
+  invariants and X1–X30. The second session added one test. The third and fourth changed no tests; the
+  fourth ran the checks again with the same results, confirmed that a test run does not make
+  `.vitest/` again, and measured what Node does with a slow request.
+  Commits: `T031: hand-off tests` (four).
+- **Next step:**
+  1. The owner deletes the folder `.vitest/` (generated, nothing in it is needed), then runs
+     `pnpm task unblock T031` (sets the restart count to 0) and `pnpm task next`. Optional, in a PR of
+     its own: add `.vitest/` to `.gitignore`.
+  2. The new tests session adds the missing test to `planner-web.server.test.ts`: a request over
+     `REQUEST_TIMEOUT_MS` (an unfinished head, and a post whose body stops) closes the socket with no
+     response and no log entry (SPEC § Request pipeline). It was left for that session on purpose: the
+     runner only accepts a new run of this phase if a test file changes during it. With the two
+     timeouts at 10 s, Node 26 closed both connections after about 30 s, because it looks for expired
+     requests at an interval. By default it first answers 408, which the SPEC does not allow. So send
+     both requests at the same time, wait up to about 45 s (`PATIENCE_MS` in `raw-http.ts` is 4 s) and
+     set the timeout of that test to match. Do not use the JSON reporter without an output file
+     outside the repository.
+  3. The owner reviews the tests and approves the tests gate; then the plan phase.
 - **Failing checks:** the new tests, as intended: 636 fail, 11 pass. The listed errors are "not
   implemented", property runs stopped by it, and two W1 tests that need `server.ts` and `limits.ts`.
   The 11 that pass are static checks of W1 and checks of the test setup; they pass on stubs too.
@@ -174,8 +182,8 @@ Added by T031
   - `planner-web.examples.test.ts`: W24 (X1–X30)
   - `planner-web.server.test.ts`: W2, W25, on real loopback sockets
   - `planner-web.properties.test.ts`: the other invariants
-- **Not covered by a test:** comparison in constant time; a request over `REQUEST_TIMEOUT_MS` (the test
-  would wait more than 10 s). For the code and security reviews.
+- **Not covered by a test:** a request over `REQUEST_TIMEOUT_MS` (see Next step); comparison in constant
+  time, which is for the code and security reviews.
 - **Other files changed:** `src/planner-web/index.ts`, `src/planner-web/types.ts`,
   `fixtures/planner-web/baseline-b.json`, `fixtures/planner-web/baseline-example.json`,
   `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`,
@@ -194,6 +202,9 @@ Added by T031
     say so [U: decision].
   - Node's `http` server can do what W25 asks: a request without `host`, with two `host` headers or with
     an unknown `expect` can reach the handler [V: local run 2026-12-16, Node 26].
+  - With `requestTimeout` and `headersTimeout` at 10 s and no other setting, Node's `http` server ends a
+    slow request after about 30 s and answers 408, unless a `clientError` listener destroys the socket
+    [V: local run 2026-12-16, Node 26].
 - Module, type and spec anchor inferred from the title and the SPEC; `risk: security` as in T007:
   network listener, access token, sessions and CSRF. The module does no money arithmetic [L].
 - No new dependency: `node:http` and `node:crypto` for the server, fast-check (an existing dev
