@@ -52,56 +52,31 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase (reopened): all tests are written. P1 and P2 of `docs/tasks/T032-plan.md`
-  are resolved: the planner-web tests exist, and the two scripts are in `package.json`. The dispute about
-  `planner-web.exports.test.ts` is settled by the amendment of W1 below. No implementation code exists.
-- **Next step:** the tests gate, then the plan phase checks the plan against the new tests.
-- **Not checked, for the gate and the implementer:** the bodies of the new tests have never run past the
-  missing files. Expected page values and planner errors (W43) come from the SPECs, not from a run. If one
-  contradicts the SPEC, dispute it.
-- **Done in the reopened tests phase** (planner-web; helper `tests/helpers/startup.ts`, which loads `run.ts`
-  and `demo.ts` by path and throws "not implemented" while they are missing; it also checks W39 and the
-  stdout invariant on the output of every run):
-  - `planner-web.exports.test.ts`: W1 amended. The "no main.ts yet" test is gone, the import rule has the
-    startup exceptions, and `process` and the clock are allowed in the entry files only. Two tests fail: who
-    imports the startup files, and the four new constants.
-  - `planner-web.startup.test.ts`: W33, W34, W35, W44, Y1, Y10. Fails: no `run.ts`.
-  - `planner-web.startup-errors.test.ts`: W37–W40, Y2–Y8, step order, the startup invariants. Fails: same.
-  - `planner-web.startup-link.test.ts`: W41, W42. Fails: same.
-  - `planner-web.startup-tables.test.ts`: W43, Y9. Fails: same.
-  - `planner-web.startup-store.test.ts`: constants, key overwritten, pinned source, stop order. Fails: same.
-  - `planner-web.startup-command.test.ts`: W36, and the demo as a child process. Fails: no entry files.
-  - `planner-web.demo.test.ts`: W45. Fails: no `demo.ts`; the check of the two scripts passes already.
+- **Phase and state:** implement phase, blocked by the test dispute below. Steps 1–3 of the 7 in
+  `docs/tasks/T032-plan.md` are done; steps 4–7 (everything in planner-web) are not started.
+- TEST-DISPUTE: `src/secret-refs/secret-refs.properties.test.ts` > invariant: file modes > a file gives its
+  value exactly when no bit of 0027 is set (and its owner may read it): the test cannot pass for a user
+  other than root, whatever the implementation does. It generates modes without write permission for the
+  owner, such as `0o400`, and then writes the same file again. `writeWithMode` writes before it changes the
+  mode, so its `writeFileSync` fails with `EACCES` [V: stack trace, run 2026-12-16]. The SPEC rule is not in
+  question. Possible repair: remove the file, or set its mode to `0o600`, before each new write.
+- **Done:** `T032: add the optional access_link_file config field` (step 1), `T032: write and remove the
+  private access link file` (step 2), `T032: resolve named secret references` (step 3).
+- **Next step:** the tests phase repairs the disputed test only; no `index.ts` or `types.ts` needs a change.
+  Then the implement phase goes on with plan step 4 (`limits.ts`, `run.ts`).
+- **Not checked:** the bodies of the planner-web startup tests have still never run past the missing files,
+  so more disputes are possible. Their expected values come from the SPECs.
+- **Failing checks:** `vitest run src/config src/store src/secret-refs`: 2 failed, 1801 passed. One is the
+  disputed test. The other is SR1 "who imports it", which needs `run.ts` (step 4). The planner-web startup
+  tests still fail, since steps 4–7 are not done. Type check and lint pass. `biome ci` checked 328 files
+  without a finding, but reported that it may not read `.mcp.json`, a placeholder that the command sandbox
+  makes; whether `pnpm check` passes inside the sandbox despite that is [?]. `pnpm check` was not run.
+- **Files changed:** `src/config/schema.ts`, `config/example.json`, `src/store/access-link-file.ts`,
+  `src/store/index.ts`, `src/secret-refs/directory.ts`, `src/secret-refs/read.ts`,
+  `src/secret-refs/messages.ts`, `src/secret-refs/index.ts`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: § Demo gives no message for a source file without the synthetic marker. The test wants the
   result 1 and some line with the prefix `finance: `; the plan's D14 proposes a text.
 - Not tested: that a second stop signal ends the process at once (no reliable moment to send it).
-- **Done in the implement phase** (commit `T032: hand-off implement`): checked that P1 and P2 are still open,
-  and recorded the dispute. The parts with tests (config, store, secret-refs) were not started either: once
-  code is on the branch, a reopened tests phase may not change any `index.ts` or `types.ts` [V: plan, Risks].
-- **Done in the plan phase** (commit `T032: hand-off plan`): the plan. No code or tests changed.
-- **Done in the tests phase** (commit `T032: hand-off tests`; interface stubs in `src/secret-refs`,
-  `src/store` and the optional field in `src/config/types.ts`):
-  - `src/config/config.access-link-file.test.ts`: LF1–LF3. Fails: the field is an unknown key, and the
-    example config has none.
-  - `src/store/access-link-file.test.ts`: AL1–AL7, examples 1–5, the property. Fails: not implemented.
-  - `src/secret-refs/secret-refs.directory.test.ts`: SR2, SR13, S9, S10. Fails: not implemented.
-  - `src/secret-refs/secret-refs.values.test.ts`: SR3–SR9, SR11, SR12 (S1–S8). Fails: not implemented.
-  - `src/secret-refs/secret-refs.messages.test.ts`: SR10. Fails: not implemented.
-  - `src/secret-refs/secret-refs.properties.test.ts`: the invariants, and SR7 "no file is opened"
-    (`node:fs` with a record of opened paths). Fails: not implemented.
-  - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1. Only "who imports it" fails (no `run.ts`); the
-    static checks pass against the stubs and guard the implementation.
-  - The type-only test of AL1 passes against the stubs too.
-- **Failing checks:** `vitest run src/planner-web`: 97 failed, 647 passed; every failure is a missing file or
-  constant [V: run 2026-12-16]. The earlier T032 test files fail as "not implemented" too. Three lint errors
-  were fixed after that run; the body of the hand-off commit has the results of the last type check, lint,
-  format and fixture checks. `pnpm check` was not run.
-- **Files changed:** reopened tests phase: `tests/helpers/startup.ts`, the eight planner-web test files above,
-  `docs/STATUS.md`, this file. Implement phase: this file, `docs/STATUS.md`. Plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
-  test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
-  `src/config/config.planner-types.test.ts`, `src/store/index.ts`, `src/store/types.ts`,
-  `src/secret-refs/index.ts`, `src/secret-refs/types.ts`, `tests/helpers/files.ts`,
-  `tests/helpers/secret-refs.ts`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: LF3 says that the approved T014 tests pass unchanged, but two of them cannot: PL1 wants
   exactly five keys in the example config's `planner_web`, and PL14 wants exactly five fields in
   `PlannerWebConfig`. Both were changed only to allow `access_link_file`. The tests gate should confirm.

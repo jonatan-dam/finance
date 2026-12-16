@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T032 (feature, risk security, planner-web: startup commands and named secret references): **all tests are
-written, no code yet**. Next is the tests gate.
+T032 (feature, risk security, planner-web: startup commands and named secret references): plan steps
+1–3 of 7 are implemented; **blocked by a test dispute** (see the task file). Next is the tests gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T031, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T032: the tests gate, then check the plan against the new tests, then implement. No command starts
-   the page yet, and the pages have not been viewed in a browser.
+1. T032: correct the disputed test, then implement plan steps 4–7. No command starts the page yet, and
+   the pages have not been viewed in a browser.
 2. Loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
@@ -26,8 +26,8 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T032: the reopened tests gate (planner-web startup tests; see "Not checked" in the task file).
-- T032: at the tests gate, confirm the small change to two approved T014 tests (see the task file).
+- T032: the tests gate for the disputed secret-refs test (`TEST-DISPUTE` in the task file).
+- T032: at that gate, confirm the small change to two approved T014 tests (see the task file).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
