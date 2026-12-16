@@ -52,16 +52,24 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan written (`docs/tasks/T032-plan.md`, 7 steps) and ready for the plan gate to look
-  at, but the task is **blocked** by two things for the owner:
-  - P1 The tests gate was approved at the commit where the tests phase was still in progress [V: approvals
-    log]. The planner-web tests (W1 amended, W33–W45) are **not written**, and the frozen
-    `planner-web.exports.test.ts` still forbids `main.ts`, so no implementation can pass `pnpm check`.
+- **Phase and state:** implement phase stopped with a test dispute; the task is **blocked**. No code was
+  written. P1 and P2 of `docs/tasks/T032-plan.md` are still open:
+  - P1 The planner-web tests (W1 amended, W33–W45) are **not written**, and the frozen
+    `planner-web.exports.test.ts` forbids what the SPEC requires (see the dispute).
   - P2 W45 needs two scripts in `package.json`, which no role may write while `allow_deps` is false [V:
     `.claude/roles.json`].
-- **Next step (owner):** do not approve the plan gate. Run `pnpm task unblock T032 tests`, and commit the two
-  script lines from the plan (P2) on the task branch. The tests session then does "Next step (tests)" below.
-  After its gate the plan phase runs again: check the plan against the new tests and change only what differs.
+- TEST-DISPUTE: `src/planner-web/planner-web.exports.test.ts` > "there is no main.ts yet (follow-up task)":
+  § Startup of the SPEC requires `main.ts`. Two more tests in that file contradict the amended W1: "every
+  import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto" forbids the imports that
+  `run.ts` needs, and "no computed import, global fetch, process, global randomness or global clock" forbids
+  `process` in the entry files. They pass now only because those files do not exist [V: run 2026-12-16].
+- **Next step (owner):** the runner reopens the tests gate after this dispute. Do not approve it as it stands:
+  the tests must be written first. Run `pnpm task unblock T032 tests`, and commit the two script lines from
+  the plan (P2) on the task branch. The tests session does "Next step (tests)" below and removes the dispute
+  line once it is resolved. Before implementation, check the plan against the new tests.
+- **Done in the implement phase** (commit `T032: hand-off implement`): checked that P1 and P2 are still open,
+  and recorded the dispute. The parts with tests (config, store, secret-refs) were not started either: once
+  code is on the branch, a reopened tests phase may not change any `index.ts` or `types.ts` [V: plan, Risks].
 - **Done in the plan phase** (commit `T032: hand-off plan`): the plan. No code or tests changed.
 - **Done in the tests phase** (commit `T032: hand-off tests`; interface stubs in `src/secret-refs`,
   `src/store` and the optional field in `src/config/types.ts`):
@@ -89,10 +97,11 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
      `openFilesUnder` in `tests/helpers/files.ts` shows whether the store is closed.
   4. The key overwritten with zeros and the store constants can be seen by wrapping `openStore` with
      `vi.mock`. The demo reads its sources from `repoDir`, so a temporary `repoDir` can have a free port.
-- **Failing checks:** `pnpm test` fails in the new test files only, as intended before implementation.
+- **Failing checks:** in the implement phase only `planner-web.exports.test.ts` was run (it passes), and
+  `pnpm check` was not run. From the tests phase: `pnpm test` fails in the new test files only, as intended.
   `pnpm fixtures:check` passes. `pnpm typecheck` had one error in the boundaries test; it was corrected
   afterwards, and the commit was made only after a clean type check.
-- **Files changed:** plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
+- **Files changed:** implement phase: this file, `docs/STATUS.md`. Plan phase: `docs/tasks/T032-plan.md`, `docs/STATUS.md`, this file. Tests phase: the
   test files above, `src/config/types.ts`, `src/config/config.planner.test.ts`,
   `src/config/config.planner-types.test.ts`, `src/store/index.ts`, `src/store/types.ts`,
   `src/secret-refs/index.ts`, `src/secret-refs/types.ts`, `tests/helpers/files.ts`,

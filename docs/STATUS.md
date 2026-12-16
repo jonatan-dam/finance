@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T032 (feature, risk security, planner-web: startup commands and named secret references): **plan written, task
-blocked**. The tests gate was approved before the planner-web tests were written, so they come first.
+T032 (feature, risk security, planner-web: startup commands and named secret references): **blocked by a
+test dispute, no code yet**. The planner-web tests were never written, so they come first.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T031, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -26,7 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T032: do not approve the plan gate yet. Run `pnpm task unblock T032 tests`, and commit the two
+- T032: do not approve the reopened tests gate yet. Run `pnpm task unblock T032 tests`, and commit the two
   `package.json` scripts on the task branch (see `docs/tasks/T032-plan.md`, P1 and P2).
 - T032: at the tests gate, confirm the small change to two approved T014 tests (see the task file).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
