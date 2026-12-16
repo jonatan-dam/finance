@@ -1,6 +1,7 @@
 # Facts: specification
 
 Status: approved and merged (T002).
+Key names in issue paths (T028): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -97,6 +98,12 @@ export function formatFactsIssues(error: FactsLoadError): string;
 - Dated series: facts whose `applies_from` is non-null, grouped by parent id (the id without its last
   segment). Within a group, all facts have the same `unit` and no two periods overlap
   (`applies_to: null` means open-ended).
+- Key names in issue paths (T028; the same rule as in `src/config/SPEC.md`, and already how the code
+  behaves): an object key is written into `path` as it is only when it is 1–64 characters from
+  `[A-Za-z0-9_.-]`. Any other key is written as the fixed text `<unprintable key>`. This holds for
+  facts documents and tax-year files, at every level. The key's own text then appears in no `path`,
+  `message` or `formatFactsIssues` line. Issues are not merged: each unknown key gives its own issue,
+  also when two of them get the same `path`.
 
 ### Lookup
 
@@ -273,6 +280,38 @@ PR #13, which removed the old script.
 - [ ] No rate, limit or tax value appears as a literal in `src/facts` code; tests use synthetic fixtures with `"_synthetic": true` except the load test of the repository's own `data/`.
 - [ ] Everything above is exported from `src/facts/index.ts`.
 
+<a id="key-names"></a>
+
+### Key names in issue paths (T028)
+
+Public API: no change. `safeKey` stays internal to `src/facts` and is tested only through `parseFacts`,
+`parseTaxYear` and `formatFactsIssues`. These criteria describe what the code already does, so the
+tests are expected to pass without an implementation change. Every case starts from a valid synthetic
+document (`fixtures/facts/data`) with only the named keys added, each with the value `1` unless stated.
+
+- [ ] K1 An unknown key whose name is plain is shown as it is. Inside `facts[0]`, the key
+      `"zz_extra-key.1"` gives an `invalid-schema` issue at `facts[0].zz_extra-key.1`, and a key of
+      exactly 64 `a` characters gives one at `facts[0].` followed by those 64 characters. In a
+      tax-year document, `"zz_extra-key.1"` inside `commuting` gives one at `commuting.zz_extra-key.1`.
+- [ ] K2 Each of these unknown keys inside `facts[0]` gives exactly one issue, `invalid-schema` at
+      `facts[0].<unprintable key>`, and no issue `path` or `message` contains the key's text (not
+      checked for `""` or for the literal key `"<unprintable key>"`, whose text is the placeholder):
+      65 `a` characters, `"bad key"`, `"x\nf.json: forged: line"`, `""`, `"nøkkel"`, `"a:b"`, `"a/b"`,
+      `"a\"b"` and `"<unprintable key>"`. The two keys `"bad key"` and `"a:b"` together give two
+      issues at that path.
+- [ ] K3 The placeholder is used at every level. For `parseFacts`, the unknown key `"bad key"` at the
+      top level gives an issue at `<unprintable key>`, and inside `facts[0].source` at
+      `facts[0].source.<unprintable key>`. For `parseTaxYear`, it gives an issue at
+      `<unprintable key>` (top level), `commuting.<unprintable key>`,
+      `personal_allowance.<unprintable key>` (inside a leaf) and `bracket_tax[0].<unprintable key>`.
+- [ ] K4 The rule also holds for the tax-year check that `value: "unknown"` goes with `label: "?"`,
+      which runs on unknown keys too. The unknown top-level key `"bad key"` holding
+      `{"value": "unknown", "label": "V"}` gives two issues, at `<unprintable key>` and at
+      `<unprintable key>.label`, and no issue `path` or `message` contains `bad key`.
+- [ ] K5 A key cannot forge a line. For a facts document, and for a tax-year document, whose only
+      problem is the unknown top-level key `"x\nf.json: forged: line"`, `formatFactsIssues` returns
+      exactly one line, which does not contain `forged`.
+
 ## Invariants
 
 - Every fact has: id, value, unit, applies_from, applies_to, status, label, source{title,url,publisher,published}, checked_on, next_check, trigger, notes.
@@ -290,6 +329,17 @@ Property-test invariants (T002):
 - `dueFacts(data, t)` is monotone in `t`: every item due at `t` is due at any later date.
 - Every typed accessor either returns the value parsed by core for its unit or an error; never a number
   from `parseFloat`/`Number()` of a rate or money string.
+
+Property-test invariants (T028; generated unknown key names, each with the value `1`):
+- For any key `k` added to `facts[0]` of a valid facts document that is not one of the twelve fact keys
+  or `__proto__`, there is exactly one issue. It is at `facts[0].<k>` when `k` matches
+  `^[A-Za-z0-9_.-]{1,64}$`, and otherwise at `facts[0].<unprintable key>`. In the second case no issue
+  `path` or `message` contains `k` (for `k` of at least 4 characters that is not a substring of a fixed
+  message or of the placeholder).
+- The same holds for a key added to `commuting` of a valid tax-year document, at `commuting.<k>` or
+  `commuting.<unprintable key>`, for `k` that is not one of the keys of `commuting` or `__proto__`.
+- `formatFactsIssues(error)` has exactly `error.issues.length` lines, whatever the key names (for a
+  `file` without a line break).
 
 ## Synthetic examples
 
@@ -328,6 +378,15 @@ Other synthetic facts:
 Synthetic tax leaf: `{"value": 100000, "unit": "NOK", "label": "V"}` → `{known: true, value: 10000000 øre}`;
 `{"value": "unknown", "unit": "percent", "label": "?"}` → `{known: false}`.
 
+Unknown keys added to a valid synthetic document (T028):
+
+| Key added | Issue path |
+|---|---|
+| `facts[0]["zz_extra-key.1"]` | `facts[0].zz_extra-key.1` |
+| `facts[0]["bad key"]` | `facts[0].<unprintable key>` |
+| `facts[0]["x\nf.json: forged: line"]` | `facts[0].<unprintable key>`; one output line |
+| `commuting["bad key"]` (tax year) | `commuting.<unprintable key>` |
+
 facts:due with `FACTS_TODAY=2030-03-01` and synthetic facts `a.b` (next_check 2030-03-01, trigger "T"),
 `c.d` (next_check 2030-02-01, trigger null), `e.f` (next_check 2030-03-02), and a tax file
 `data/tax/2031.json` with next_check 2030-01-15:
@@ -352,9 +411,14 @@ facts due on 2030-03-01:
 - Choosing a tax year by date; callers pass the year.
 - Editing `scripts/` or CI (owner-only); they have called `src/facts/due-main.ts` since PR #13.
 - Schemas for future `data/` files other than `facts.json` and `tax/<year>.json`.
+- Exporting `safeKey`, or sharing it with `src/config`; the modules may not import each other (T028).
+- Merging issues that have the same path and message (T028).
 
 ## Open questions
 
 - How the `facts:due` entry runs under Node without a build step and without a new dependency (imports use `.js` specifiers); to settle in the plan phase [?].
 - Whether "today" for `facts:due` should be the Europe/Oslo date rather than UTC; UTC is kept, as in the output the runner and CI already use [L].
 - Whether tax-year files should move to the fact schema (one leaf per fact id) later; kept as typed files for T003 [?].
+- `formatFactsIssues` prints `file` as given, so a file name with a line break under `data/tax/` could
+  still split an output line. File names come from the repository, not from pasted data, so this is
+  left as it is [L] (T028).

@@ -6,14 +6,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T027 (feature, planner: settle the open T026 SPEC questions): **merged** (card percent range; other rules stated and tested).
+T028 (feature, config and facts: raw-string checks for `redirect_url`, key-name criteria in facts): spec written, **at the spec gate**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T027, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T028 (feature, config and facts), the T020 follow-ups: `safeKey` tests in facts, raw-string checks
-   for `redirect_url`.
+1. T028: the phases after the spec gate.
 2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
 3. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
    or code points (SPEC change). Planner-web follows; it can use T015's store ports (in-memory fakes first).
@@ -25,6 +24,7 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 
 ## Waiting on the owner
 
+- T028: approve or reject the spec (`pnpm task approve T028 spec`).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - SPEC.md status line for planner still says draft (T027 amendment).
