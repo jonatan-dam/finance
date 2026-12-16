@@ -1,6 +1,8 @@
 // T017 loans Amortisation: exports and source boundaries (src/loans/SPEC.md § Public API ›
 // Amortisation; acceptance criterion A16). These are static checks: they pass against the interface
 // stubs too and guard the implementation.
+// T033 (criterion M13) amended two tests: the runtime exports include scheduleInputFromConfig, and the
+// allowed imports include ../config/index.js as types only.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { importSpecifiers, moduleSources, stripComments } from "../../tests/helpers/boundaries.js";
@@ -14,11 +16,16 @@ import type {
   ScheduleRow,
 } from "./index.js";
 
-const SPEC_FUNCTIONS = ["amortisationSchedule", "monthlyInterest", "scheduleFromPayment"];
+const SPEC_FUNCTIONS = [
+  "amortisationSchedule",
+  "monthlyInterest",
+  "scheduleFromPayment",
+  "scheduleInputFromConfig", // T033, M13
+];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS"];
 
-describe("A16 src/loans/index.ts exports the Amortisation names and nothing else", () => {
-  it("the runtime exports are exactly the three functions and DEFAULT_LOAN_CONVENTIONS", () => {
+describe("A16 src/loans/index.ts exports the Amortisation names, scheduleInputFromConfig (M13) and nothing else", () => {
+  it("the runtime exports are exactly the four functions and DEFAULT_LOAN_CONVENTIONS", () => {
     expect(Object.keys(loans).sort()).toEqual([...SPEC_FUNCTIONS, ...SPEC_VALUES].sort());
     for (const name of SPEC_FUNCTIONS)
       expect(typeof (loans as Record<string, unknown>)[name], name).toBe("function");
@@ -49,20 +56,30 @@ describe("A16 src/loans/index.ts exports the Amortisation names and nothing else
   });
 });
 
-describe("A16 the module imports only src/core/index.ts and uses no clock, randomness, float money or rate literal", () => {
+describe("A16 the module imports only src/core/index.ts and, as types, src/config/index.ts (M13), and uses no clock, randomness, float money or rate literal", () => {
   const sources = moduleSources("loans");
 
   it("finds the module's source files", () => {
     expect(sources.map((s) => s.file)).toContain("src/loans/index.ts");
   });
 
-  it("every import is one of the module's own files or ../core/index.js", () => {
-    for (const { file, text } of sources)
-      for (const spec of importSpecifiers(text))
+  it("every import is one of the module's own files, ../core/index.js, or ../config/index.js as types only", () => {
+    const CONFIG = "../config/index.js";
+    // A whole-statement type import. `import { type X }` does not count: with verbatimModuleSyntax it
+    // still loads the module at run time.
+    const typeOnly = /\bimport\s+type\s+\{[^}]*\}\s*from\s*["']\.\.\/config\/index\.js["']/g;
+    for (const { file, text } of sources) {
+      const specifiers = importSpecifiers(text);
+      for (const spec of specifiers)
         expect(
-          /^\.\/[A-Za-z0-9._-]+\.js$/.test(spec) || spec === "../core/index.js",
+          /^\.\/[A-Za-z0-9._-]+\.js$/.test(spec) || spec === "../core/index.js" || spec === CONFIG,
           `${file} imports "${spec}"`,
         ).toBe(true);
+      expect(
+        stripComments(text).match(typeOnly)?.length ?? 0,
+        `${file}: every import from ${CONFIG} is "import type { … }"`,
+      ).toBe(specifiers.filter((spec) => spec === CONFIG).length);
+    }
   });
 
   it("no Date, no Math.random, no process, no globalThis", () => {
