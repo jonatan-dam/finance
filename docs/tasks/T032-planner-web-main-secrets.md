@@ -52,43 +52,22 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase (reopened) is done; it waits for the tests gate. Steps 1–3 of the 7 in
-  `docs/tasks/T032-plan.md` are implemented; steps 4–7 (everything in planner-web) are not started.
-- **Done:** the disputed test in `src/secret-refs/secret-refs.properties.test.ts` (invariant: file modes) is
-  repaired. The dispute was right: the test wrote a file again after making it read-only for its owner, so
-  it failed with `EACCES` whatever the implementation did [V: stack trace, run 2026-12-16]. The test now
-  deletes the file before each write. The modes, the number of runs and the expected results are the
-  same. No other test and no stub changed. It passes now, since the implementation already exists.
-- **Next step:** after the tests gate, implement plan step 4 (`limits.ts`, `run.ts`).
-- **Not checked:** the bodies of the planner-web startup tests have still never run past the missing files,
-  so more disputes are possible. Their expected values come from the SPECs.
-- **Failing checks:** `vitest run src/planner-web src/config src/store src/secret-refs`: 98 failed, 2449
-  passed. The failures are in SR1 "who imports it" (needs `run.ts`) and in the planner-web tests, which
-  need files from steps 4–7. Type check and `fixtures:check` pass, and so does lint for `src/secret-refs`.
-  `pnpm check` was not run.
-- **Test files of this task** (criteria; state):
-  - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1; 1 fails, "who imports it" needs `run.ts`.
-  - `src/secret-refs/secret-refs.directory.test.ts`: SR2, SR13; passes.
-  - `src/secret-refs/secret-refs.values.test.ts`: SR3–SR9, SR11, SR12; passes.
-  - `src/secret-refs/secret-refs.messages.test.ts`: SR10; passes.
-  - `src/secret-refs/secret-refs.properties.test.ts`: SR7 and the invariants; passes.
-  - `src/store/access-link-file.test.ts`: AL1–AL7; passes.
-  - `src/config/config.access-link-file.test.ts`: LF1–LF3; passes.
-  - `src/planner-web/planner-web.exports.test.ts`: W1; 2 of 11 fail, constants and files are missing.
-  - `src/planner-web/planner-web.startup.test.ts`: W33–W35, W44; all fail, files are missing.
-  - `src/planner-web/planner-web.startup-errors.test.ts`: W37–W40; all fail, files are missing.
-  - `src/planner-web/planner-web.startup-link.test.ts`: W41, W42; all fail, files are missing.
-  - `src/planner-web/planner-web.startup-store.test.ts`: steps 6–8, W43; all fail, files are missing.
-  - `src/planner-web/planner-web.startup-tables.test.ts`: W43; all fail, files are missing.
-  - `src/planner-web/planner-web.startup-command.test.ts`: W36, W45; all fail, files are missing.
-  - `src/planner-web/planner-web.demo.test.ts`: W45; 11 of 12 fail, files are missing.
-- **Files changed:** `src/secret-refs/secret-refs.properties.test.ts`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: § Demo gives no message for a source file without the synthetic marker. The test wants the
-  result 1 and some line with the prefix `finance: `; the plan's D14 proposes a text.
-- Not tested: that a second stop signal ends the process at once (no reliable moment to send it).
-- SPEC-QUESTION: LF3 says that the approved T014 tests pass unchanged, but two of them cannot: PL1 wants
-  exactly five keys in the example config's `planner_web`, and PL14 wants exactly five fields in
-  `PlannerWebConfig`. Both were changed only to allow `access_link_file`. The tests gate should confirm.
+- **Phase and state:** implement phase is done. All 7 steps of `docs/tasks/T032-plan.md` are implemented.
+- **Done in the last session** (steps 4-7): "add the composition root for the planner page", "load pinned
+  withholding tables at startup", "add the finance:web entry file", "add the demo with synthetic data". No
+  approved test, fixture or helper was changed, and no test is disputed.
+- **Next step:** code review and security review. The plan asks the security review to look at its D1, D2, D6,
+  D7 and D9.
+- **Failing checks:** none. `pnpm check` passes (run 2026-12-16). `pnpm finance:demo` was also started
+  from the repository: it printed one link, stopped on `SIGINT` with exit code 0 and left no directory.
+- **Not checked:** the pages in a real browser; the time to read the full tables file at startup [U]; a second
+  stop signal, which should end the process at once (no reliable moment to send it in a test).
+- **Files changed (steps 4-7):** `src/planner-web/limits.ts`, `run.ts`, `main.ts`, `demo.ts`, `demo-main.ts`.
+- SPEC-QUESTION: § Demo gives no message for a source file without the synthetic marker. The code writes
+  `finance: demo files are not marked as synthetic` (plan D14).
+- SPEC-QUESTION: LF3 says that the approved T014 tests pass unchanged, but two of them could not: PL1 wanted
+  exactly five keys in the example config's `planner_web`, and PL14 exactly five fields in
+  `PlannerWebConfig`. The tests phase changed both only to allow `access_link_file`.
 - SPEC-QUESTION: W1 says that no other file imports `run.ts`, `demo.ts` or an entry file. Read as: `run.ts`
   only from `main.ts` and `demo.ts`, `demo.ts` only from `demo-main.ts`, and the entry files from nowhere.
 
@@ -121,6 +100,10 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
     chose].
 - Plan phase: the design decisions D1–D14 of `T032-plan.md` are numbered separately from this list. Its D14
   settles two demo cases that the SPEC leaves open [U: decision].
+- Implement phase: the entry files use `import.meta.dirname` instead of `import.meta.url` (plan D12), which
+  gives the same directory without `node:url` [V: W36 tests]. If closing
+  something throws at the stop, the rest is still closed and the result is 1 with `unexpected error`
+  [U: decision, the SPEC does not cover it].
 - Tests use synthetic secrets and temporary files only, never real credentials or data.
 - Out of scope: building the baseline from stored data, TLS, and any proxy, VPN or service manager
   setup [V: SPEC § Out of scope].
