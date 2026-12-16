@@ -91,6 +91,14 @@ function isKnownTimeZone(zone: string): boolean {
   }
 }
 
+const MAX_TCP_PORT = 65535;
+const PORT_PATTERN = /^[1-9][0-9]{0,4}$/;
+
+/** A port as written: decimal 1–65535, no leading zero (SPEC; allowed_hosts and the URL fields). */
+function isDecimalPort(s: string): boolean {
+  return PORT_PATTERN.test(s) && Number(s) <= MAX_TCP_PORT;
+}
+
 function parseUrl(s: string): URL | undefined {
   try {
     return new URL(s);
@@ -390,7 +398,6 @@ const planner = z.strictObject({
 
 /** Planner page bounds and defaults (SPEC, `src/planner-web/SPEC.md` § Config options). */
 const MIN_PLANNER_PORT = 1024;
-const MAX_TCP_PORT = 65535;
 export const DEFAULT_PLANNER_PORT = 8790;
 const MIN_SESSION_IDLE_MINUTES = 1;
 const MAX_SESSION_IDLE_MINUTES = 1440;
@@ -404,14 +411,13 @@ const IPV4_PARTS = 4;
 const LABEL_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const ALL_DIGITS_PATTERN = /^[0-9]+$/;
 const IPV4_PART_PATTERN = /^(0|[1-9][0-9]{0,2})$/;
-const PORT_PATTERN = /^[1-9][0-9]{0,4}$/;
 
 /** A lower-case DNS name or IPv4 address, with an optional port 1–65535 (SPEC, T014 D4). */
 export function isAllowedHostEntry(s: string): boolean {
   const parts = s.split(":");
   if (parts.length > 2) return false;
   const [host = "", port] = parts;
-  if (port !== undefined && (!PORT_PATTERN.test(port) || Number(port) > MAX_TCP_PORT)) return false;
+  if (port !== undefined && !isDecimalPort(port)) return false;
   if (host.length === 0 || host.length > MAX_HOST_LENGTH) return false;
   const labels = host.split(".");
   if (!labels.every((l) => LABEL_PATTERN.test(l))) return false;
