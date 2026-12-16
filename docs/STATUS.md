@@ -6,7 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T031 (feature, planner-web: local server without `main.ts`): **plan written, waiting for the plan gate**.
+T031 (feature, planner-web: local server without `main.ts`): **step 1 of 7 implemented; back to
+the tests gate with a `TEST-DISPUTE:`** (8 label cases in the baseline document test, see the task file).
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T030, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -25,7 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T031: the plan gate, with three SPEC questions in the task file.
+- T031: the tests gate for the dispute; three SPEC questions are still open in the task file.
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

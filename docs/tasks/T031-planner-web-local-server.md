@@ -135,20 +135,22 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T031-plan.md` (7 steps) is ready for the plan gate.
-- **Done:** the plan, after reading the SPEC section and the 14 test files. The server design was tried on
-  a plain Node server on loopback (see Decisions). Commit: `T031: hand-off plan`. Earlier:
-  `T031: hand-off spec`, `T031: hand-off tests` (five).
-- **Next step:** the owner approves the plan gate, with an answer to the three SPEC questions below if one
-  differs from the tests; then the implement phase starts at step 1 of the plan. It may need more than one
-  session: hand off at a step boundary. Do not use the JSON reporter of vitest without an output file
-  outside the repository: it makes `.vitest/`, which blocks the gate.
-- **Failing checks:** the new tests, as intended: 637 fail, 11 pass on the stubs (run in the tests phase,
-  not repeated here). `pnpm check` as a whole has not been run. `pnpm format:check` ended with a permission
-  error on `.mcp.json`, a file name that the sandbox blocks.
-- **Not checked yet:** the tests have never run against working code. A mistake in a helper (the HTML
-  reader, the expected page values, the request tour) would first show in the implement phase, as a
-  `TEST-DISPUTE:`.
+TEST-DISPUTE: src/planner-web/planner-web.baseline-document.test.ts > W21 no message or path contains a value from the document > a distinctive value at `<list>[<n>].label` (8 cases: incomes[0], incomes[1], debts[0], debts[1], debts[2], fixed_costs[0], fixed_costs[1], categories[0]): the test puts the text "zqMarker 81726354" in a label and expects `parseBaseline` to refuse the document. That text is a valid label: SPEC § Baseline document says labels follow the planner's plan rules, which are 1 to 100 UTF-16 code units and nothing else, and the same file's test "labels count as given, not trimmed" expects a single space to pass. So the document is valid, there is no issue to inspect, and no correct parser can pass. Suggested fix: for label paths, use a marker that is too long (over 100 code units) or only the two values that are not text.
+
+- **Phase and state:** implement phase, step 1 of 7 done; blocked by the dispute above.
+- **Done:** plan step 1: baseline parser, formatting, form input, settings and limits. Commit:
+  `T031: baseline parser, formatting, settings and limits`.
+- **Next step:** the tests gate settles the dispute. Then a fresh implement session starts at step 2 of
+  `docs/tasks/T031-plan.md`. `createPlannerWeb` and `startServer` are still stubs in `index.ts`. Write
+  files with their full path: the guard refuses relative names after `cd`. Do not use the JSON reporter
+  of vitest without an output file outside the repository: it makes `.vitest/`, which blocks the gate.
+- **Failing checks:** `baseline-document`: the 8 disputed cases. `exports`: one test, because
+  `server.ts` does not exist yet. The other test files that need the handler or the server fail on the
+  stubs. `formatting` and `config` pass, and so do type check, lint and format for the module.
+  `pnpm check` and `pnpm check:fast` have not been run.
+- **Not checked yet:** every test that needs the handler or the server has still never run against
+  working code, so more disputes are possible in steps 2 to 6. This session did not read those files in
+  full.
 - **Test files** in `src/planner-web/`, each failing because the functions are stubs:
   - `planner-web.exports.test.ts`: W1
   - `planner-web.formatting.test.ts`: W20 and the round-trip invariant
@@ -165,8 +167,9 @@ Added by T031
   - `planner-web.server.test.ts`: W2, W25 and the request timeout, on real loopback sockets
   - `planner-web.properties.test.ts`: the other invariants
 - **Not covered by a test:** comparison in constant time, which is for the code and security reviews.
-- **Files changed** in the plan phase: `docs/tasks/T031-plan.md`,
-  `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`. In the tests phase, besides the test
+- **Files changed** in this session: `src/planner-web/baseline.ts`, `src/planner-web/format.ts`,
+  `src/planner-web/limits.ts`, `src/planner-web/rules.ts`, `src/planner-web/settings.ts`,
+  `src/planner-web/index.ts`, `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`. In the tests phase, besides the test
   files: `src/planner-web/index.ts`, `src/planner-web/types.ts`,
   `fixtures/planner-web/baseline-b.json`, `fixtures/planner-web/baseline-example.json`,
   `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`.
