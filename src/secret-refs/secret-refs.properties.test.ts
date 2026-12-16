@@ -2,7 +2,7 @@
 // the part of SR7 that says no file is opened for an invalid reference. `node:fs` is replaced by itself
 // with a record of every path that is opened or read, so the real file system is still used.
 import type * as Fs from "node:fs";
-import { chmodSync, mkdirSync, symlinkSync } from "node:fs";
+import { chmodSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -136,17 +136,18 @@ describe("invariant: no directory at or below repoDir is ever opened as a secret
 
 describe("invariant: file modes", () => {
   it("a file gives its value exactly when no bit of 0027 is set (and its owner may read it)", () => {
-    const { secrets, put } = secretsWith();
+    const { secrets, dir, put } = secretsWith();
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 0o777 }), (bits) => {
         const mode = bits | 0o400;
+        // The previous run's file may be read-only for its owner, so it cannot be written again.
+        rmSync(join(dir, "a"), { force: true });
         put("a", "synthetic", mode);
         expect(secrets.text("secret:a"), mode.toString(8)).toStrictEqual(
           (mode & 0o027) === 0
             ? { ok: true, value: "synthetic" }
             : { ok: false, error: { kind: "permissions", name: "a" } },
         );
-        chmodSync(put("a", "synthetic"), 0o600);
       }),
       RUNS,
     );

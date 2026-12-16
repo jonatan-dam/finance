@@ -52,28 +52,37 @@ Draft, awaiting the spec gate. The full text and the examples are in the SPECs; 
 - [ ] LF1 Optional absolute path. LF2 Rejected values. LF3 Example config and the approved tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, blocked by the test dispute below. Steps 1–3 of the 7 in
-  `docs/tasks/T032-plan.md` are done; steps 4–7 (everything in planner-web) are not started.
-- TEST-DISPUTE: `src/secret-refs/secret-refs.properties.test.ts` > invariant: file modes > a file gives its
-  value exactly when no bit of 0027 is set (and its owner may read it): the test cannot pass for a user
-  other than root, whatever the implementation does. It generates modes without write permission for the
-  owner, such as `0o400`, and then writes the same file again. `writeWithMode` writes before it changes the
-  mode, so its `writeFileSync` fails with `EACCES` [V: stack trace, run 2026-12-16]. The SPEC rule is not in
-  question. Possible repair: remove the file, or set its mode to `0o600`, before each new write.
-- **Done:** `T032: add the optional access_link_file config field` (step 1), `T032: write and remove the
-  private access link file` (step 2), `T032: resolve named secret references` (step 3).
-- **Next step:** the tests phase repairs the disputed test only; no `index.ts` or `types.ts` needs a change.
-  Then the implement phase goes on with plan step 4 (`limits.ts`, `run.ts`).
+- **Phase and state:** tests phase (reopened) is done; it waits for the tests gate. Steps 1–3 of the 7 in
+  `docs/tasks/T032-plan.md` are implemented; steps 4–7 (everything in planner-web) are not started.
+- **Done:** the disputed test in `src/secret-refs/secret-refs.properties.test.ts` (invariant: file modes) is
+  repaired. The dispute was right: the test wrote a file again after making it read-only for its owner, so
+  it failed with `EACCES` whatever the implementation did [V: stack trace, run 2026-12-16]. The test now
+  deletes the file before each write. The modes, the number of runs and the expected results are the
+  same. No other test and no stub changed. It passes now, since the implementation already exists.
+- **Next step:** after the tests gate, implement plan step 4 (`limits.ts`, `run.ts`).
 - **Not checked:** the bodies of the planner-web startup tests have still never run past the missing files,
   so more disputes are possible. Their expected values come from the SPECs.
-- **Failing checks:** `vitest run src/config src/store src/secret-refs`: 2 failed, 1801 passed. One is the
-  disputed test. The other is SR1 "who imports it", which needs `run.ts` (step 4). The planner-web startup
-  tests still fail, since steps 4–7 are not done. Type check and lint pass. `biome ci` checked 328 files
-  without a finding, but reported that it may not read `.mcp.json`, a placeholder that the command sandbox
-  makes; whether `pnpm check` passes inside the sandbox despite that is [?]. `pnpm check` was not run.
-- **Files changed:** `src/config/schema.ts`, `config/example.json`, `src/store/access-link-file.ts`,
-  `src/store/index.ts`, `src/secret-refs/directory.ts`, `src/secret-refs/read.ts`,
-  `src/secret-refs/messages.ts`, `src/secret-refs/index.ts`, `docs/STATUS.md`, this file.
+- **Failing checks:** `vitest run src/planner-web src/config src/store src/secret-refs`: 98 failed, 2449
+  passed. The failures are in SR1 "who imports it" (needs `run.ts`) and in the planner-web tests, which
+  need files from steps 4–7. Type check and `fixtures:check` pass, and so does lint for `src/secret-refs`.
+  `pnpm check` was not run.
+- **Test files of this task** (criteria; state):
+  - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1; 1 fails, "who imports it" needs `run.ts`.
+  - `src/secret-refs/secret-refs.directory.test.ts`: SR2, SR13; passes.
+  - `src/secret-refs/secret-refs.values.test.ts`: SR3–SR9, SR11, SR12; passes.
+  - `src/secret-refs/secret-refs.messages.test.ts`: SR10; passes.
+  - `src/secret-refs/secret-refs.properties.test.ts`: SR7 and the invariants; passes.
+  - `src/store/access-link-file.test.ts`: AL1–AL7; passes.
+  - `src/config/config.access-link-file.test.ts`: LF1–LF3; passes.
+  - `src/planner-web/planner-web.exports.test.ts`: W1; 2 of 11 fail, constants and files are missing.
+  - `src/planner-web/planner-web.startup.test.ts`: W33–W35, W44; all fail, files are missing.
+  - `src/planner-web/planner-web.startup-errors.test.ts`: W37–W40; all fail, files are missing.
+  - `src/planner-web/planner-web.startup-link.test.ts`: W41, W42; all fail, files are missing.
+  - `src/planner-web/planner-web.startup-store.test.ts`: steps 6–8, W43; all fail, files are missing.
+  - `src/planner-web/planner-web.startup-tables.test.ts`: W43; all fail, files are missing.
+  - `src/planner-web/planner-web.startup-command.test.ts`: W36, W45; all fail, files are missing.
+  - `src/planner-web/planner-web.demo.test.ts`: W45; 11 of 12 fail, files are missing.
+- **Files changed:** `src/secret-refs/secret-refs.properties.test.ts`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: § Demo gives no message for a source file without the synthetic marker. The test wants the
   result 1 and some line with the prefix `finance: `; the plan's D14 proposes a text.
 - Not tested: that a second stop signal ends the process at once (no reliable moment to send it).
