@@ -1,0 +1,63 @@
+// The route table (SPEC § Routes) and matching (§ Request pipeline, check 2). Paths are compared exactly
+// as sent: no percent-decoding and no trailing slash.
+
+import type { RouteName } from "./types.js";
+
+type Method = "GET" | "POST";
+type Route = { readonly name: RouteName; readonly method: Method; readonly path: RegExp };
+
+const SCENARIO = String.raw`^/scenarios/(?<id>scn-[0-9a-f]{16})`;
+const CHANGE = String.raw`${SCENARIO}/changes/(?<index>0|[1-9]\d*)`;
+
+/** In the SPEC's order: a 405 is logged as the first route of its path. */
+const ROUTES: readonly Route[] = [
+  { name: "login", method: "GET", path: /^\/login$/ },
+  { name: "logout", method: "POST", path: /^\/logout$/ },
+  { name: "style", method: "GET", path: /^\/style\.css$/ },
+  { name: "list", method: "GET", path: /^\/$/ },
+  { name: "create", method: "POST", path: /^\/scenarios$/ },
+  { name: "show", method: "GET", path: new RegExp(`${SCENARIO}$`) },
+  { name: "rename", method: "POST", path: new RegExp(`${SCENARIO}/rename$`) },
+  { name: "duplicate", method: "POST", path: new RegExp(`${SCENARIO}/duplicate$`) },
+  { name: "delete-confirm", method: "GET", path: new RegExp(`${SCENARIO}/delete$`) },
+  { name: "delete", method: "POST", path: new RegExp(`${SCENARIO}/delete$`) },
+  { name: "change-form", method: "GET", path: new RegExp(`${SCENARIO}/changes/new$`) },
+  { name: "change-add", method: "POST", path: new RegExp(`${SCENARIO}/changes$`) },
+  { name: "change-delete", method: "POST", path: new RegExp(`${CHANGE}/delete$`) },
+  { name: "change-move", method: "POST", path: new RegExp(`${CHANGE}/move$`) },
+  { name: "edits", method: "POST", path: new RegExp(`${SCENARIO}/edits$`) },
+];
+
+export type RouteMatch =
+  | { readonly kind: "unknown-path" }
+  /** A known path with another method; `allow` lists the methods it has. */
+  | { readonly kind: "wrong-method"; readonly name: RouteName; readonly allow: string }
+  | {
+      readonly kind: "route";
+      readonly name: RouteName;
+      /** The scenario id in the path; "" for a route without one. */
+      readonly id: string;
+      /** The change index in the path; 0 for a route without one. */
+      readonly index: number;
+      readonly query: URLSearchParams;
+    };
+
+export function matchRoute(method: string, target: string): RouteMatch {
+  const [path = ""] = target.split("?", 1);
+  const samePath = ROUTES.filter((route) => route.path.test(path));
+  const [first] = samePath;
+  if (first === undefined) return { kind: "unknown-path" };
+  const route = samePath.find((r) => r.method === method);
+  if (route === undefined) {
+    const allow = samePath.map((r) => r.method).join(", ");
+    return { kind: "wrong-method", name: first.name, allow };
+  }
+  const { id = "", index = "0" } = route.path.exec(path)?.groups ?? {};
+  const query = new URLSearchParams(target.slice(path.length));
+  return { kind: "route", name: route.name, id, index: Number(index), query };
+}
+
+/** The path of a scenario, or of something below it. */
+export function scenarioPath(id: string, rest = ""): string {
+  return `/scenarios/${id}${rest}`;
+}

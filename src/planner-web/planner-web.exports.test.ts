@@ -1,0 +1,226 @@
+// T031 planner-web Local server: exports and source boundaries (src/planner-web/SPEC.md § Public API ›
+// Local server; acceptance criterion W1). Most of these are static checks: they pass against the
+// interface stubs too and guard the implementation. The checks on server.ts and limits.ts fail until
+// those files exist.
+import { readdirSync } from "node:fs";
+import { posix } from "node:path";
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import {
+  hasComputedImport,
+  importSpecifiers,
+  moduleSources,
+  stripComments,
+} from "../../tests/helpers/boundaries.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { type Json, readJson, repoPath } from "../../tests/helpers/json.js";
+import type * as store from "../store/index.js";
+import * as plannerWeb from "./index.js";
+
+const SPEC_FUNCTIONS = [
+  "createPlannerWeb",
+  "formatMoney",
+  "formatPercent",
+  "parseBaseline",
+  "parseMoneyInput",
+  "parsePercentInput",
+  "settingsFromConfig",
+  "startServer",
+];
+
+const SPEC_TYPES = [
+  "BaselineIssue",
+  "BaselineReadError",
+  "BaselineSource",
+  "LogEntry",
+  "LogEvent",
+  "PlannerWeb",
+  "PlannerWebDeps",
+  "PlannerWebSettings",
+  "RepositoryError",
+  "RouteName",
+  "ScenarioRecord",
+  "ScenarioRepository",
+  "ServerStartError",
+  "WebRequest",
+  "WebResponse",
+];
+
+describe("W1 src/planner-web/index.ts exports exactly the names in § Local server", () => {
+  it("the runtime exports are exactly the eight functions", () => {
+    expect(Object.keys(plannerWeb).sort()).toEqual(SPEC_FUNCTIONS);
+    for (const name of SPEC_FUNCTIONS)
+      expect(typeof (plannerWeb as Record<string, unknown>)[name], name).toBe("function");
+  });
+
+  it("with types included, the exports are exactly the eight functions and the 15 SPEC types", () => {
+    const file = repoPath("src/planner-web/index.ts");
+    const program = ts.createProgram([file], {
+      target: ts.ScriptTarget.ES2024,
+      module: ts.ModuleKind.NodeNext,
+      moduleResolution: ts.ModuleResolutionKind.NodeNext,
+      strict: true,
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+    });
+    const checker = program.getTypeChecker();
+    const source = program.getSourceFile(file);
+    const symbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+    if (symbol === undefined) throw new Error("src/planner-web/index.ts is not a module");
+    const names = checker.getExportsOfModule(symbol).map((s) => s.getName());
+    expect(names.sort()).toEqual([...SPEC_FUNCTIONS, ...SPEC_TYPES].sort());
+  }, 30_000);
+
+  it("the ports have the same shape as store's, so main.ts can pass store's values on (checked by the type checker)", () => {
+    type Equal<A, B> =
+      // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the usual exact type comparison
+      (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+    const same: [
+      Equal<store.ScenarioRepository, plannerWeb.ScenarioRepository>,
+      Equal<store.ScenarioRecord, plannerWeb.ScenarioRecord>,
+      Equal<store.RepositoryError, plannerWeb.RepositoryError>,
+      Equal<store.BaselineSource, plannerWeb.BaselineSource>,
+      Equal<store.BaselineReadError, plannerWeb.BaselineReadError>,
+    ] = [true, true, true, true, true];
+    expect(same).not.toContain(false);
+  });
+});
+
+describe("W1 src/planner-web imports only core, config and planner, plus node:http and node:crypto", () => {
+  const sources = moduleSources("planner-web");
+
+  it("every import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto", () => {
+    expect(sources.map((s) => s.file)).toContain("src/planner-web/index.ts");
+    for (const { file, text } of sources)
+      for (const spec of importSpecifiers(text))
+        expect(
+          spec.startsWith(".")
+            ? /^src\/(?:planner-web\/.+|(?:core|config|planner)\/index)\.js$/.test(
+                posix.join(posix.dirname(file), spec),
+              )
+            : spec === "node:http" || spec === "node:crypto",
+          `${file} imports "${spec}"`,
+        ).toBe(true);
+  });
+
+  it("node:http is imported in server.ts and nowhere else", () => {
+    const importers = sources.filter((s) => importSpecifiers(s.text).includes("node:http"));
+    expect(importers.map((s) => s.file)).toEqual(["src/planner-web/server.ts"]);
+  });
+
+  it("there is no main.ts yet (follow-up task)", () => {
+    expect(sources.map((s) => s.file)).not.toContain("src/planner-web/main.ts");
+  });
+
+  it("from core it imports only types and the eight functions and constants that do no money arithmetic", () => {
+    const allowed = new Set([
+      "ore",
+      "ZERO",
+      "isNegative",
+      "parseMoney",
+      "toDecimalString",
+      "parsePercent",
+      "rateSign",
+      "rateToPercentString",
+    ]);
+    for (const { file, text } of sources) {
+      const source = ts.createSourceFile(file, text, ts.ScriptTarget.ES2024);
+      for (const statement of source.statements) {
+        const module =
+          ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)
+            ? statement.moduleSpecifier
+            : undefined;
+        if (module === undefined || !ts.isStringLiteral(module)) continue;
+        if (!module.text.endsWith("/core/index.js")) continue;
+        if (!ts.isImportDeclaration(statement))
+          throw new Error(`${file} re-exports names from core`);
+        const clause = statement.importClause;
+        if (clause?.phaseModifier === ts.SyntaxKind.TypeKeyword) continue;
+        const bindings = clause?.namedBindings;
+        if (bindings === undefined || !ts.isNamedImports(bindings))
+          throw new Error(`${file} imports core as a whole`);
+        for (const { name, propertyName, isTypeOnly } of bindings.elements)
+          if (!isTypeOnly) expect(allowed, file).toContain((propertyName ?? name).text);
+      }
+    }
+  });
+
+  it("no computed import, global fetch, process, global randomness or global clock", () => {
+    for (const { file, text } of sources) {
+      const code = stripComments(text);
+      expect(hasComputedImport(text), file).toBe(false);
+      expect(code, file).not.toMatch(/\bfetch\s*\(|\bglobalThis\b|\bprocess\.|\bconsole\./);
+      expect(code, file).not.toMatch(/\bMath\.random\b|\bDate\.now\b|\bnew Date\b/);
+    }
+  });
+});
+
+describe("W1 src/planner-web has no rate, limit or tax literal and no floating-point money", () => {
+  /** Small structural numbers that happen to equal a value in data/: group size and tries (3), radix (10). */
+  const STRUCTURAL = new Set(["3", "10"]);
+
+  /** Every numeric value in data/: facts with a numeric unit and the leaves of each tax-year file. */
+  function dataValues(): Set<string> {
+    const values = new Set<string>();
+    const walk = (node: Json): void => {
+      if (node === null || typeof node !== "object") return;
+      if (!Array.isArray(node) && "value" in node && "unit" in node) {
+        const v = node.value;
+        if ((typeof v === "string" || typeof v === "number") && /^-?\d+(\.\d+)?$/.test(String(v)))
+          values.add(String(Number(v)));
+      }
+      for (const child of Object.values(node)) walk(child);
+    };
+    walk(readJson("data/facts.json"));
+    for (const name of readdirSync(repoPath("data/tax")))
+      if (name.endsWith(".json")) walk(readJson(`data/tax/${name}`));
+    return values;
+  }
+
+  it("no numeric literal and no numeric string in the code equals a value from data/", () => {
+    const forbidden = [...dataValues()].filter((v) => !STRUCTURAL.has(v));
+    expect(forbidden.length).toBeGreaterThan(0);
+    for (const { file, text } of moduleSources("planner-web")) {
+      const walk = (node: ts.Node): void => {
+        if (ts.isNumericLiteral(node) || (ts.isStringLiteral(node) && /^-?[\d.]+$/.test(node.text)))
+          expect(forbidden, `${file}: literal ${node.text}`).not.toContain(
+            String(Number(node.text)),
+          );
+        ts.forEachChild(node, walk);
+      };
+      walk(ts.createSourceFile(file, text, ts.ScriptTarget.ES2024));
+    }
+  });
+
+  it("no floating-point helpers", () => {
+    for (const { file, text } of moduleSources("planner-web"))
+      expect(stripComments(text), file).not.toMatch(
+        /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\bMath\.round\b|\btoLocaleString\b|\bIntl\b/,
+      );
+  });
+
+  it("the protocol limits are named constants in limits.ts with the SPEC's values", () => {
+    const limits = moduleSources("planner-web").find((s) => s.file.endsWith("/limits.ts"));
+    if (limits === undefined) throw new Error("src/planner-web/limits.ts does not exist");
+    const values = new Map<string, string>();
+    for (const statement of ts.createSourceFile("limits.ts", limits.text, ts.ScriptTarget.ES2024)
+      .statements)
+      if (ts.isVariableStatement(statement))
+        for (const { name, initializer } of statement.declarationList.declarations)
+          if (ts.isIdentifier(name) && initializer !== undefined) {
+            const literal = ts.isAsExpression(initializer) ? initializer.expression : initializer;
+            if (ts.isNumericLiteral(literal) || ts.isStringLiteral(literal))
+              values.set(name.text, literal.text);
+          }
+    expect(Object.fromEntries(values)).toMatchObject({
+      BIND_ADDRESS: "127.0.0.1",
+      MAX_BODY_BYTES: "65536",
+      TOKEN_BYTES: "32",
+      REQUEST_TIMEOUT_MS: "10000",
+      COOKIE_NAME: "planner_session",
+      SCENARIO_ID_ATTEMPTS: "3",
+    });
+  });
+});

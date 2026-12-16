@@ -1,0 +1,41 @@
+{
+  "_synthetic": true,
+  "version": 1,
+  "incomes": [{ "id": "inc-001", "label": "income inc-001", "net_monthly_ore": 4000000 }],
+  "debts": [
+    {
+      "id": "debt-001",
+      "label": "existing loan",
+      "balance_ore": 12000000,
+      "rate": "0",
+      "amortisation": "serial",
+      "term": { "kind": "months", "months": 120 },
+      "fee_per_payment_ore": 0
+    }
+  ],
+  "fixed_costs": [
+    { "id": "fc-housing", "label": "housing", "monthly_ore": 1000000 },
+    { "id": "fc-insurance", "label": "insurance", "monthly_ore": 200000 }
+  ],
+  "categories": [
+    {
+      "id": "cat-food",
+      "label": "category cat-food",
+      "past_monthly_ore": [600000, 600000, 600000, 600000]
+    },
+    {
+      "id": "cat-transport",
+      "label": "category cat-transport",
+      "past_monthly_ore": [900000, 200000, 200000, 200000]
+    },
+    {
+      "id": "cat-other",
+      "label": "category cat-other",
+      "past_monthly_ore": [200000, 200000, 200000, 200000]
+    }
+  ],
+  "borrowers": [
+    { "id": "b1", "gross_yearly_ore": 60000000, "other_debt_ore": 0 },
+    { "id": "b2", "gross_yearly_ore": 40000000, "other_debt_ore": 0 }
+  ]
+}

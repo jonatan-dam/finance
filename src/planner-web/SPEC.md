@@ -3,7 +3,9 @@
 Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
 secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
 (PR #65). T029 amendment (names and labels are trimmed, then counted in the planner's unit): approved
-at the T029 spec gate and merged (PR #77). Not yet implemented.
+at the T029 spec gate and merged (PR #77). T031 amendment (startup left to a follow-up task,
+`referrer-policy`, repairs when the baseline or a change is broken, form fields, and the details the
+implementation needs; W25–W32, X19–X30): draft, awaiting spec gate. Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -29,7 +31,7 @@ import type { Money, MoneyParseError, MoneyResult, Rate, RateParseError } from "
 import type { InstanceConfig } from "../config/index.js";
 import type { Plan, PlannerContext, PlannerOptions } from "../planner/index.js";
 
-// ---- Ports (store implements them in follow-up task T015; tests use in-memory fakes) ----
+// ---- Ports (implemented by store, T015; tests use in-memory fakes) ----
 
 /** A saved scenario: the planner's version-1 JSON document with its revision (1 on create, +1 per update). */
 export type ScenarioRecord = { readonly id: string; readonly revision: number; readonly document: unknown };
@@ -65,7 +67,10 @@ export type BaselineSource = () => Promise<MoneyResult<unknown, BaselineReadErro
 
 /** Page settings, mapped from the instance config by `settingsFromConfig`. */
 export type PlannerWebSettings = {
-  /** TCP port on 127.0.0.1. `startServer` also accepts 0 (any free port, for tests). */
+  /**
+   * TCP port on 127.0.0.1. The handler uses it for the Host check and the access link; `startServer`
+   * uses it only to listen, and also accepts 0 (any free port, for tests).
+   */
   readonly port: number;
   /** Extra accepted Host header values (`host` or `host:port`, lower case), besides the loopback defaults. */
   readonly allowedHosts: readonly string[];
@@ -116,7 +121,7 @@ export type WebRequest = {
   readonly target: string;
   /** Header names in lower case. */
   readonly headers: Readonly<Record<string, string | undefined>>;
-  /** Raw body; empty for GET. */
+  /** Raw body, cut off after MAX_BODY_BYTES + 1 bytes; empty for every method but POST. */
   readonly body: Uint8Array;
 };
 
@@ -130,6 +135,7 @@ export type WebResponse = {
 export type PlannerWeb = {
   /** Makes the first pending access token and announces its link. Call once, before serving. */
   start(): void;
+  /** Answers one request. Never rejects: an unexpected exception becomes a 500 response. */
   handle(request: WebRequest): Promise<WebResponse>;
 };
 
@@ -142,7 +148,7 @@ export type BaselineIssue = { readonly path: string; readonly message: string };
 /** Builds the handler. Pure apart from the injected dependencies. */
 export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb;
 
-/** Listens on 127.0.0.1 only, reads bodies up to MAX_BODY_BYTES and passes each request to `web.handle`. */
+/** Listens on 127.0.0.1 only, reads at most MAX_BODY_BYTES + 1 body bytes and passes each request to `web.handle`. */
 export function startServer(
   web: PlannerWeb,
   settings: PlannerWebSettings,
@@ -163,30 +169,38 @@ export function parseMoneyInput(s: string): MoneyResult<Money, MoneyParseError>;
 /** Reads a percent typed in a form ("5,25"); normalises separators, then `parsePercent`. */
 export function parsePercentInput(s: string): MoneyResult<Rate, RateParseError>;
 
-/** Maps the instance config to planner options, page settings and the baseline path reference. */
+/**
+ * Maps the instance config to planner options, page settings and the baseline path reference.
+ * Null when the config has no `planner_web` section (the page is not configured) or no `planner` section.
+ */
 export function settingsFromConfig(config: InstanceConfig): {
   readonly options: PlannerOptions;
   readonly settings: PlannerWebSettings;
   readonly baselinePathRef: string;
-};
+} | null;
 ```
 
-`main.ts` is the composition root and is not exported. It loads the config, facts and withholding
-rules the way the running app does (T009). If the rules cannot be loaded, `withholdingRules` is null
-and the planner reports `no-withholding-rules` on the page for each gross income. It builds the
-ports from store's T015 functions, calls `start()` and then `startServer`.
+#### Startup (`main.ts`, follow-up task)
 
-#### Needed from other modules
+T031 delivers everything exported above, but no command that starts the page [V: decision, T031].
+`main.ts`, the composition root, belongs to a follow-up task, because it needs a rule for resolving
+`secret:<name>` references that no SPEC has yet. The design stays as approved in T007: `main.ts` is
+not exported. It loads the config, facts and withholding rules, builds the ports with store's
+`openStore` and `createBaselineSource`, calls `start()` and then `startServer`. If the withholding
+rules cannot be loaded, `withholdingRules` is null and the planner reports `no-withholding-rules` on
+the page for each gross income.
 
-- **`src/store`** (follow-up task T015, after store's Encryption spec): functions that give a
-  `ScenarioRepository`, with documents encrypted at rest like other store data, and a `BaselineSource`
-  for a plain JSON file at a resolved path. The baseline reader never writes or creates the file.
-  Store may not import `planner`, so the types are structural: store returns objects of this shape.
-- **`src/core`** (T013): the canonical percent string of a `Rate`, for `formatPercent`. Its name is
-  decided in T013 [U].
-- **`src/config`** (T014, scope widened by this task): the `planner_web` section below.
-- **`src/planner`**: `parseScenario`, `serialiseScenario`, `applyChanges`, `evaluateScenario` and
-  their types (T006).
+#### Used from other modules
+
+All of these are merged [V: the modules' `index.ts`]:
+
+- **`src/store`** (T015): `openStore` gives the `ScenarioRepository` (encrypted at rest) and
+  `createBaselineSource` the `BaselineSource`. Only `main.ts` will import store. The port types are
+  structural, declared with the same shape in both modules.
+- **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
+- **`src/config`** (T014): the `planner` and `planner_web` sections.
+- **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
+  `evaluateScenario` and their types.
 
 #### Constants
 
@@ -211,18 +225,34 @@ later checks do not run:
    entry of `allowedHosts`. Otherwise the response is **421**, the event is `host-refused` and no cookie
    is set. A missing header is refused too.
 2. **Route**. A path that is not in the route table gives **404**. A known path with another method
-   gives **405** with an `Allow` header. The query string matters only for `login` and `change-form`.
+   gives **405** with an `Allow` header that lists the path's methods (`GET`, `POST` or `GET, POST`).
+   Paths are compared exactly as sent: no percent-decoding and no trailing slash. A target that does
+   not start with `/` gives 404. The query string matters only for `login` and `change-form`.
 3. **Session**. Every route except `login` and `style` needs a valid session. Otherwise the
    response is **401**: a page that says to open the access link printed on the server console, and
    shows no planner data.
 4. **Body** (POST only). If the `content-type` is not `application/x-www-form-urlencoded` (a
    `charset` parameter is allowed), the response is **415**. A body over `MAX_BODY_BYTES` gives
-   **413**; `startServer` stops reading at that size and answers 413 itself.
+   **413**.
 5. **CSRF** (POST only). The form field `csrf` must equal the session's CSRF token, compared in
    constant time. If an `origin` header is present, it must be `http://` or `https://` followed by an
    accepted Host value (`null` is refused). If a `sec-fetch-site` header is present, it must be
    `same-origin` or `none`. Any failure gives **403** with the event `csrf-refused`.
 6. **Handler**. The route's own work runs.
+
+When a form field or query parameter is sent more than once, the first value counts. A missing field
+counts as empty. Fields the route does not know are ignored.
+
+`startServer` makes no response of its own, so the order and the headers also hold on the socket:
+
+- It stops reading a body after `MAX_BODY_BYTES + 1` bytes and passes on what it has read. The
+  handler answers (413, or the status of an earlier check), and the connection is then closed.
+- A request without a `host` header, or with an `expect` header, reaches the handler too. `node:http`
+  would otherwise answer 400 or 417 itself, without the security headers [L]. A request with more than
+  one `host` header is passed on as one without, so it gets 421.
+- Anything that never becomes a request (a malformed request line or header, headers over Node's size
+  limit, a request over `REQUEST_TIMEOUT_MS`) closes the socket with no response and no log entry.
+- `close()` stops listening, closes every open connection and then resolves.
 
 Whatever the status, every response carries these headers:
 
@@ -230,14 +260,18 @@ Whatever the status, every response carries these headers:
 |---|---|
 | `content-security-policy` | `default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` |
 | `x-content-type-options` | `nosniff` |
-| `referrer-policy` | `no-referrer` |
+| `referrer-policy` | `same-origin` |
 | `cache-control` | `no-store` |
 | `x-frame-options` | `DENY` |
 | `cross-origin-opener-policy` | `same-origin` |
 | `cross-origin-resource-policy` | `same-origin` |
 
 It also sets `content-type` (`text/html; charset=utf-8`, or `text/css; charset=utf-8` for `style`).
-No `server` or `x-powered-by` header is ever sent.
+No `server` or `x-powered-by` header is ever sent. A 303 response has an empty body.
+
+`referrer-policy` was `no-referrer` until T031. With that value a browser sends `origin: null` on a
+form post [L], which the CSRF check refuses, so no form would work. `same-origin` still sends no
+referrer to any other origin [V: decision, T031].
 
 #### Access token and sessions
 
@@ -248,28 +282,31 @@ No `server` or `x-powered-by` header is ever sent.
   bytes. It then makes and announces a new pending token, so the next device or the next expired
   session can log in. The response is **303** to `/` with
   `Set-Cookie: planner_session=<id>; HttpOnly; SameSite=Strict; Path=/`, plus `; Secure` exactly when
-  `cookieSecure`. There is no `Max-Age` or `Expires`. The event is `login`. An existing session
-  cookie on the request is replaced.
+  `cookieSecure`. There is no `Max-Age` or `Expires`. The event is `login`. If the request carries the
+  cookie of a live session, that session ends. Other sessions go on, so several devices can be
+  logged in at once.
 - A wrong, already used or missing token gives **401** with the event `login-refused`. No cookie is
   set and no new token is made.
 - Sessions live in memory only and end when the process stops. A request whose session was last seen
   more than `sessionIdleMinutes × 60 000` ms before `now()` ends that session and gets **401**, with
   the event `session-expired`. A request at exactly the limit still passes. Every request that passes
-  the session check updates the last-seen time.
+  the session check updates the last-seen time. A 401 for a missing or unknown session cookie has
+  event null.
 - `POST /logout` ends the session and gives **303** to `/`, with
   `Set-Cookie: planner_session=; Max-Age=0; HttpOnly; SameSite=Strict; Path=/`.
 
 #### Routes
 
-`<id>` is a scenario id (`scn-` plus 16 lower-case hex digits) and `<n>` a 0-based change index, both
-in decimal. Any other shape is **404**. Every POST form carries `csrf`. Each write also carries
-`revision`, the revision the page was rendered from.
+`<id>` is a scenario id (`scn-` plus 16 lower-case hex digits) and `<n>` a 0-based change index in
+decimal without leading zeros. Any other shape is **404**. Every POST form carries `csrf`. Each write
+to an existing scenario also carries `revision`, the revision the page was rendered from; `create` and
+`duplicate` do not.
 
 | Route | Method and path | Fields | Effect | Success |
 |---|---|---|---|---|
 | login | GET `/login?token=` | | See above | 303 `/` |
 | logout | POST `/logout` | | Ends the session | 303 `/` |
-| style | GET `/style.css` | | The one stylesheet, a fixed file in the module | 200 |
+| style | GET `/style.css` | | The one stylesheet, a string constant in the module | 200 |
 | list | GET `/` | | Baseline status, scenario list (name, links), create form | 200 |
 | create | POST `/scenarios` | `name` | `create` with a new id, no changes and empty edits | 303 `/scenarios/<id>` |
 | show | GET `/scenarios/<id>` | | Compare page | 200 |
@@ -286,7 +323,8 @@ in decimal. Any other shape is **404**. Every POST form carries `csrf`. Each wri
 Handler rules:
 
 - **New scenario ids** are `scn-` plus the hex of `randomBytes(8)`. If `create` says `already-exists`,
-  a new id is drawn, up to `SCENARIO_ID_ATTEMPTS` tries in all. After that the response is **500**.
+  a new id is drawn, up to `SCENARIO_ID_ATTEMPTS` tries in all. After that the response is **500** with
+  the event `internal-error`.
 - **Names and labels**: the handler trims the ends of a posted `name` (create, rename, duplicate) and of
   a posted `label` (change forms) with `String.prototype.trim`, and passes the trimmed text on. The
   planner's label rule then applies: 1 to 100 UTF-16 code units (`src/planner/SPEC.md` § Rules, plan
@@ -296,71 +334,126 @@ Handler rules:
   `parseScenario(serialiseScenario(s))`. Any issue gives **422**, and nothing is written. Otherwise it
   calls the repository. A `revision-conflict` gives **409**: a page saying the scenario changed
   elsewhere, with a link to reload it. A `not-found` gives **404**. A `storage` error gives **500**
-  with the event `storage-error`. A missing or non-integer `revision` gives **422**.
+  with the event `storage-error`. A `revision` that is missing or not an integer ≥ 1 gives **422**.
+- **Order of checks on an existing scenario**: `get` (404 if not found), the shape of `revision`
+  (422), the posted against the stored revision (409), a readable document (422), the baseline and
+  current changes where the route needs them (422), the fields (422), then the repository call, which
+  can still answer 409 or 404. `duplicate` skips the two revision checks. `delete` runs only `get`, the
+  two revision checks and the repository call.
+- **Unreadable scenarios**: a stored document is unreadable when `parseScenario` rejects it or its id
+  differs from the record's id. Its show and change-form pages answer 200 with "Unreadable scenario"
+  and a delete link. Its confirmation page and the delete itself work. Every other write gives 422.
+- **Repairs** [V: decision, T031]: `create`, `rename`, `duplicate`, `delete`, `change-delete` and
+  `change-move` do not need the baseline (only a page shown for a refused write may read it), so they
+  work while the baseline is missing or broken and while the planner rejects the current changes.
+  `edits` needs a baseline that `parseBaseline` accepts. `change-form` and `change-add` need that and
+  an `applyChanges` of the current changes that succeeds. When that fails, `change-form` answers 200 with the error and no change form, and
+  `change-add` and `edits` answer 422 with the error and write nothing.
 - **Change forms** offer only targets that exist in the plan after the scenario's current changes
   (debts, incomes, fixed costs and borrowers, in plan order). A posted target that is not there
   gives **422**. An unknown `kind` gives **404** on the form and **422** on the post.
-- **Change fields**: money in kroner (`parseMoneyInput`), rates in percent (`parsePercentInput`),
-  `term_months` a decimal integer, `amortisation` `annuity` or `serial`, `card_method` `table` or
-  `percent`. `property_value` may be empty, which means null. `other_secured_debt` may be empty, which
-  means 0. `set-borrower` takes an existing
-  borrower id or `new`.
+- **Change fields**: see the table below. Money is in kroner (`parseMoneyInput`) and rates are in
+  percent (`parsePercentInput`); neither may be negative. `term_months` is one or more decimal digits
+  after trimming, with a value from 1 up to the largest safe integer. `amortisation` is `annuity` or
+  `serial`, `card_method` `table` or `percent`. `property_value` may be empty, which means null.
+  `other_secured_debt` may be empty, which means 0. Every other field is required. `table_number` is
+  trimmed and must not be empty; whether the table exists is left to the planner. Only the field of
+  the chosen `card_method` is read. For `set-borrower`, `target` is an existing borrower id or `new`.
+  `new` always means a new borrower, also if the baseline has a borrower with that id.
 - **Ids for added items** are `new-loan-<k>`, `new-income-<k>`, `new-cost-<k>` and `new-borrower-<k>`.
   `k` is the smallest integer ≥ 1 for which the id is used neither in that collection of the baseline
   nor by any change of the scenario.
-- **Move**: `up` on change 0, `down` on the last change, or an index out of range gives **422**.
-- **Edits**: only the fields for savings and the categories in the current plan are read. An empty
-  field means not edited (unlocked); a value locks it. Edits for categories no longer in the plan are
-  dropped on this write.
+- **Move**: `up` on change 0, `down` on the last change, another `direction`, or an index out of range
+  gives **422**. Deleting a change with an index out of range gives 422 too.
+- **Edits**: only the fields for savings and the baseline's categories are read (no change adds or
+  removes a category). An empty field means not edited (unlocked); a value locks it. Edits for
+  categories no longer in the plan are dropped on this write. The saved `edits` object has `savings`
+  and `categories` only when something in them is locked, so with nothing locked it is `{}`.
 - **Form errors** (422) render the same form again with the typed text (escaped) and one message per
-  bad field, naming the field and the rule, never the value. Nothing is written.
+  bad field, naming the field and the rule, never the value. Nothing is written. `create` renders the
+  list page, `change-add` the change form, `delete` its confirmation page, and the other writes the
+  compare page. A `change-add` that fails for another reason than its fields (an unknown `kind`, the
+  baseline, the current changes) renders the compare page.
 - **Evaluation errors** are not write errors. A saved scenario that the planner rejects, for example
   after a change is deleted or the baseline file changes, is shown with the planner error in place of
   the results.
+- **Amounts too large**: the planner throws `RangeError` when a result leaves the safe range
+  (`src/planner/SPEC.md` § Rules). The handler catches a `RangeError` from `applyChanges` and
+  `evaluateScenario` only, and treats it as a planner error with the text "Amounts are too large to
+  calculate". The compare page then still offers the buttons that delete the change.
 - **GET requests never call `create`, `update` or `remove`.**
+
+Fields of the change forms, by kind:
+
+| `kind` | Fields |
+|---|---|
+| `add-loan` | `label`, `principal`, `rate`, `amortisation`, `term_months`, `fee`, `property_value`, `other_secured_debt` |
+| `set-rate` | `target` (debt), `rate` |
+| `remove-debt` | `target` (debt) |
+| `add-income` | `label`, `gross_monthly`, `card_method`, `table_number`, `card_percent` (0 to 100) |
+| `remove-income` | `target` (income) |
+| `add-fixed-cost` | `label`, `monthly` |
+| `set-fixed-cost` | `target` (fixed cost), `monthly` |
+| `remove-fixed-cost` | `target` (fixed cost) |
+| `set-borrower` | `target` (borrower or `new`), `gross_yearly`, `other_debt` |
+| `remove-borrower` | `target` (borrower) |
 
 #### Pages
 
 - Every page is a complete `<!doctype html>` document with `<html lang="en">`, one stylesheet link
-  `/style.css`, and a logout form once a session exists. The text is English.
+  `/style.css`, and a logout form when the request passed the session check. The text is English.
+  Tag and attribute names are lower case and attribute values stand in double quotes.
 - No page contains a `script` or `style` element, a `style` attribute, an `on…` event attribute, or
   a URL with a scheme or a leading `//`. Every `href`, `src` and `action` is a path that starts with a
   single `/`.
 - Every piece of text from the baseline, the scenarios or form input is HTML-escaped (`&`, `<`, `>`,
   `"`, `'`) in text and attribute values.
 - The **list** page shows the baseline status: "Baseline loaded", or the baseline error below. It
-  lists every scenario by name, sorted by name and then id, and shows the create form. A scenario
-  whose stored document fails `parseScenario` is listed as "Unreadable scenario" with its id and a
-  delete link.
+  lists every scenario by name, sorted by name and then id (compared by UTF-16 code units), and shows
+  the create form. An unreadable scenario is listed after the others, sorted by id, as "Unreadable
+  scenario" with its id and a delete link.
 - The **compare** (show) page:
   - Shows the disclaimer "Estimates for planning, not financial advice." near the top.
   - Has three columns, baseline, scenario and difference, for every money value of `Evaluation` and
     `Difference`. Each value sits in an element with `data-value="<side>.<path>"`, where `<side>` is
     `baseline`, `scenario` or `difference`. `<path>` uses the planner's field names, with list items
     by id, for example `scenario.budget.categories.cat-food.amount`,
-    `baseline.debts.debt-001.monthlyCost` and `difference.debtCostsTotal`. The element's text is
-    `formatMoney(value)`, or `-` for a null value.
-  - Marks an edited budget line with the text "edited" (`data-edited="true"`).
+    `baseline.debts.debt-001.monthlyCost`, `difference.debtCostsTotal` and
+    `difference.categories.cat-food.amount`. The `limit` and `actual` of a lending check are under
+    `<side>.lending.<rule>`, followed by `.<subject>` when the subject is not null, for example
+    `scenario.lending.stress-test.actual` and `scenario.lending.loan-to-value.new-loan-1.limit`. The
+    element's text is exactly `formatMoney(value)`, or `-` for a null value. Where a side has no such
+    value (an item that exists on one side only, or a field `Difference` does not have), the cell is
+    empty and has no `data-value`.
+  - Marks an edited budget line with the text "edited" next to the amount. The amount's `data-value`
+    element also has `data-edited="true"`; no other element has that attribute.
   - Shows each lending check with its rule, subject, status (`pass`, `fail`, `unknown`,
     `not-applicable`), `reason` when it is not null (`unknown-fact` or `other-debt`), `limit` and
     `actual` (as `formatMoney`, or `-` when null), and its sources as `<ref> [<label>]`.
-  - Shows the interest deduction as `data-value="interestDeduction.yearly"`, or the text "unknown",
-    with its sources.
+  - Shows the interest deduction as `data-value="interestDeduction.yearly"`, or, without that element,
+    the text "unknown", with its sources.
   - Lists the changes in order with a short description, using `formatMoney` and `formatPercent` and
     escaped labels, plus delete, up and down buttons. Up is left out for the first change and down
     for the last.
   - Has links to the change form of each of the 10 kinds, the edits form (pre-filled with the
-    current edits, with each category's suggested amount and past average shown), and rename,
-    duplicate and delete.
+    current edits, with each category's amount in the scenario and its past average shown), and rename,
+    duplicate and delete. An amount is pre-filled as `formatMoney` without the trailing U+00A0 `kr`.
+  - With a baseline error, shows the changes and the forms that still work (§ Routes, Repairs), but no
+    change-form links and no edits form. With a planner error, the edits form is shown without
+    amounts and past averages, and the change-form links are left out when `applyChanges` fails.
 - **Baseline errors**: `missing` shows "Baseline file not found", `unreadable` shows "Baseline file
   could not be read", and `invalid-json` shows "Baseline file is not valid JSON". `parseBaseline`
   issues are listed as `<path>: <message>`. The list page still works. The show page returns 200 with
-  the error and no results, and logs the event `baseline-error`. The server keeps running.
-- **Planner errors** are shown as their kind plus the ids, paths, rules or indexes they carry.
+  the error and no results. Every request that reads the baseline and gets such an error logs the
+  event `baseline-error`, the list page included. The server keeps running.
+- **Planner errors** are shown as their kind plus the ids, paths, rules or indexes they carry, a nested
+  withholding or loan error included. Their event is null.
 
 #### Logging
 
-Each request gives exactly one `log` call with `LogEntry`. A `GET` or `POST` method is logged as is;
+Each call of `handle` gives exactly one `log` call with `LogEntry`. A request refused before the
+route check (421) or with an unknown path (404) has route `unmatched`; a 405 has the first route of that
+path in the table above. A `GET` or `POST` method is logged as is;
 any other method is logged as `OTHER`. `route` is the matched route name or `unmatched`. Unexpected
 exceptions are caught and give **500** with a generic page and the event `internal-error`. The
 exception's message and stack are not logged. The access link goes only to `announce`.
@@ -418,14 +511,15 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
   months term) are left to the planner,
   which reports them as `invalid-plan` or `duplicate-id` on the show page.
 - `parseBaseline` reports every issue, each with a path (e.g. `debts[1].term.months`) and a message
-  that names the rule and never contains a value from the input.
+  that names the rule and never contains a value from the input. In a path, a key that does not match
+  `^[A-Za-z0-9_.-]{1,64}$` is written as `<unprintable key>`, as the planner does.
 
 #### Display formatting and form input
 
 - `formatMoney(m)`: start from `toDecimalString(m)`. Split off the sign and the two decimals, group
   the integer digits in threes from the right with U+00A0, replace `.` with `,` and append
   U+00A0 `kr`. Negative values start with `-` (U+002D). This is string work only.
-- `formatPercent(r)`: start from core's percent string (T013). Group nothing, replace `.` with `,`
+- `formatPercent(r)`: start from core's `rateToPercentString(r)` (T013). Group nothing, replace `.` with `,`
   and append U+00A0 `%`.
 - `parseMoneyInput(s)` and `parsePercentInput(s)`: trim the ends, remove every U+0020, U+00A0 and
   U+202F, replace each `,` with `.`, then call `parseMoney` or `parsePercent` and return its result
@@ -437,12 +531,13 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
 
 Exports and boundaries
 - [ ] W1 `src/planner-web/index.ts` exports exactly the names in § Local server. The boundary test
-      sees imports only from the index files of `core`, `config`, `facts`, `tax`, `planner` and
-      `store`, plus `node:http` and `node:crypto`. `node:http` appears only in `server.ts`, and
-      `store`, `facts` and `tax` only in `main.ts`. From `core` only types, `parseMoney`, `toDecimalString`,
-      `parsePercent` and T013's percent string are imported, so there is no money arithmetic. No
-      `node:fs`, `node:net`, `node:https` or `node:child_process`, no global `fetch`, no `Math.random`,
-      and no rate, limit or tax literal.
+      sees imports only from the index files of `core`, `config` and `planner`, plus `node:http` and
+      `node:crypto`. `node:http` appears only in `server.ts`. (`store`, `facts` and `tax` are for
+      `main.ts`, which T031 does not add; test files may import them.) From `core` only types, `ore`,
+      `ZERO`, `isNegative`, `parseMoney`, `toDecimalString`, `parsePercent`, `rateSign` and
+      `rateToPercentString` are imported, so there is no money arithmetic. No `node:fs`, `node:net`,
+      `node:https` or `node:child_process`, no global `fetch`, no `Math.random`, and no rate, limit or
+      tax literal.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -504,7 +599,7 @@ Pages
       A scenario that fails `parseScenario` is listed as "Unreadable scenario" and can be deleted.
 
 Formatting and parsing
-- [ ] W20 Every example in "Formatting and input" below passes. For every Money `m`,
+- [ ] W20 Every formatting and input example below passes. For every Money `m`,
       `parseMoneyInput(formatMoney(m)` with the trailing U+00A0 `kr` removed`)` returns `m`.
 - [ ] W21 The baseline example parses with `ok: true` to the matching `Plan`. A missing required key,
       an unknown key at each level, a `version` other than 1, both or neither of net and gross, a bad
@@ -513,14 +608,40 @@ Formatting and parsing
       gives three issues. No message contains a value injected into any field.
 
 Logging and config
-- [ ] W22 Each request gives exactly one log entry with the method, route name, status and the event
+- [ ] W22 Each `handle` call gives exactly one log entry with the method, route name, status and the event
       stated for that case. Distinctive values injected into the path, query, headers, cookie, body,
       baseline and scenarios never appear in any entry. An exception in a handler gives 500 and the
       event `internal-error` with no message.
-- [ ] W23 `settingsFromConfig` maps every row of § Config options, defaults included.
+- [ ] W23 `settingsFromConfig` maps every row of § Config options, defaults included. It returns null
+      for a config without `planner_web`.
 
 General
 - [ ] W24 Every synthetic example below passes as a test. Every fixture carries `"_synthetic": true`.
+
+Added by T031
+- [ ] W25 On the running server (raw sockets in tests): a request without `host`, one with two `host`
+      headers and one with an `expect` header other than `100-continue` are answered by the handler,
+      with every security header; the first two get 421. A body over the limit on an unknown path
+      gets 404, not 413. A malformed request line closes the socket with no response and no log entry.
+      After `close()` resolves, a new connection is refused and no connection is left open.
+- [ ] W26 Every response has `referrer-policy: same-origin`. A POST with `origin`
+      `http://127.0.0.1:<port>`, `sec-fetch-site: same-origin` and a valid `csrf` succeeds.
+- [ ] W27 With the baseline `missing`, and also with a planner error in the current changes: create,
+      rename, duplicate, delete, change-delete and change-move succeed, without a call to the baseline
+      source. change-add gives 422 and writes nothing, and change-form gives 200 without a change form.
+      edits gives 422 with the baseline missing, and succeeds with only the planner error.
+- [ ] W28 Each change kind is posted with exactly the fields in the change-form table. A missing
+      required field, a negative rate, `card_percent` above 100 and an empty `table_number` give 422 for
+      that field. A bad value in the card field that `card_method` does not choose is ignored.
+- [ ] W29 The checks on an existing scenario run in the stated order: an unknown id with a bad
+      `revision` gives 404, and a stale `revision` with a bad field gives 409.
+- [ ] W30 When the planner throws `RangeError`, show answers 200 with "Amounts are too large to
+      calculate", no `data-value` element, event null and the button that deletes the change. Any
+      other exception gives 500 with the event `internal-error`.
+- [ ] W31 An unreadable scenario (a rejected document, or a document with another id) is listed and
+      shown as stated and can be deleted. Every other write on it gives 422 and writes nothing.
+- [ ] W32 Login with a live session's cookie ends that session. Two sessions made by two logins
+      without a cookie both work, and logging out of one leaves the other valid.
 
 ## Invariants
 
@@ -590,11 +711,26 @@ Requests:
 | X16 | Baseline source answers `missing`; GET `/` and GET show | 200 with "Baseline file not found"; show has no `data-value`, event `baseline-error` |
 | X17 | Scenario with `set-rate debt-999` (stored) | show 200 with planner error `unknown-reference`, change 0 |
 | X18 | DELETE `/` | 405 with `Allow: GET` |
+| X19 | PUT `/scenarios/<id>/delete` | 405 with `Allow: GET, POST`, route `delete-confirm`, method `OTHER` |
+| X20 | POST `/scenarios` with `name=Example`, a valid `csrf`, `origin: http://127.0.0.1:8790`, `sec-fetch-site: same-origin` | 303 |
+| X21 | X20 with `origin: null` | 403, event `csrf-refused`, no write |
+| X22 | X17's scenario: POST change-delete `n=0` | 303; the stored scenario has no changes and show has results |
+| X23 | X17's scenario: POST change-add `kind=remove-debt`, `target=debt-001` | 422 with `unknown-reference`, no write |
+| X24 | Baseline source answers `missing`: POST rename, then POST edits | 303, then 422 with "Baseline file not found", event `baseline-error` |
+| X25 | POST change-add `kind=add-income`, `label=new job`, `gross_monthly=50 000`, `card_method=percent`, `card_percent=30`, `table_number` empty | stored change `add-income` with id `new-income-1`, gross 5000000 øre, percent card 30 |
+| X26 | POST change-add `kind=set-borrower`, `target=new`, `gross_yearly=400 000`, `other_debt=0` | stored change `set-borrower` with id `new-borrower-1` |
+| X27 | POST change-add `kind=set-rate`, `target=debt-001`, `rate=-1` | 422 for `rate`, no write; the typed text is back in the form |
+| X28 | Two changes `add-fixed-cost`, each with `monthly_ore` 9007199254740991 (stored); GET show | 200 with "Amounts are too large to calculate", no `data-value` |
+| X29 | GET show after X8 | `scenario.lending.loan-to-value.new-loan-1.actual` is `600 000,00 kr`; no element has `baseline.lending.loan-to-value.new-loan-1.actual` |
+| X30 | POST edits with every field empty | stored `edits` is `{}` |
+
+X29 needs `lending.loan_to_value.max_share` and the other loan-to-value facts to be known, so it uses
+the planner's synthetic test facts.
 
 ## Config options
 
-Added to the instance-config schema by T014 (widened by this task). Owner values live in the private
-instance config. The values below are synthetic.
+In the instance-config schema since T014; T031 adds none. Real values live in the private instance
+config. The values below are synthetic.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -619,6 +755,8 @@ the port is part of the private instance setup (ADR 0010).
 - TLS in the app, the VPN, and any proxy or port forward (private instance setup).
 - More than one user, accounts or roles. Rate limiting (the token is 256 random bits and single-use).
 - Listening on IPv6 loopback or any non-loopback address.
+- `main.ts`, resolving `secret:<name>` references, and the size and timeout arguments of store's
+  functions (follow-up task).
 - The store side of the ports (T015) and the config schema change (T014).
 - Any write to Actual Budget or to real transactions. Any AI (ADR 0005). The optimiser (ADR 0007).
 - Locale choice: the UI is English with Norwegian number formatting only.
@@ -630,8 +768,15 @@ the port is part of the private instance setup (ADR 0010).
   [U: decision, plain]?
 - The access link goes to stdout. If the host's service manager keeps stdout in a system log, anyone
   who can read that log can use the pending token until it is consumed [U]. A later option could
-  write it to a file with mode 0600 instead.
-- The name of core's canonical percent string for a `Rate` is decided in T013 [U].
+  write it to a file with mode 0600 instead. To settle in the follow-up task that adds `main.ts`.
+- How `secret:<name>` references are resolved, and by which module [?]: the same follow-up task.
+- Whether browsers send `origin: null` on a form post from a `no-referrer` page [L]. The chosen
+  `same-origin` policy works either way, so this does not block T031.
+- Which requests `node:http` answers by itself (missing `host`, unknown `expect`) in the pinned Node
+  version [L]. W25 tests the behaviour, so it does not block T031.
+- Browsers do not separate cookies by port [L], so another server on the same host name receives the
+  session cookie if the user visits it in the same browser. `HttpOnly`, the CSRF token and the idle
+  limit reduce the risk but do not remove it.
 - Scenario encryption: settled in store's Encryption section, approved and merged in T015 (PR #39).
 - Whether the protocol limits (body size, timeouts) should become config options rather than
   constants [U: decision, constants].
