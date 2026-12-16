@@ -6,16 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T028 (feature, config and facts: raw-string checks for `redirect_url`, key-name criteria in facts): **implemented**, `pnpm check` passes, ready for review.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T027, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T028 (feature, config and facts: raw-string checks for `redirect_url`, key-name criteria in facts): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T028, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
-1. T028: the phases after implement (code review, security pass).
-2. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
-3. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
+1. Facts SPEC open question on running the `pnpm facts:due` entry under Node: settle or close.
+2. Planner follow-up: settle whether the 100-character name and label limit counts UTF-16 code units
    or code points (SPEC change). Planner-web follows; it can use T015's store ports (in-memory fakes first).
+3. Config follow-ups from T020 (`pnpm task new`): port `0` and non-ASCII host names in URLs; whether the
+   aggregator accepts an `http://localhost` redirect or a query string [U].
 
 Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
 holidays; row dates and day-count interest (after core dates); `loans[]` config mapping and options.
@@ -27,6 +28,7 @@ large `busyTimeoutMs`; planner-web SPEC still says store waits for its Encryptio
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - SPEC.md status line for planner still says draft (T027 amendment).
+- SPEC.md status line for config (Redirect URL) and facts (Key names) still says draft (T028).
 - T014: one test helper line changed despite PL preamble (D14).
 - Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].

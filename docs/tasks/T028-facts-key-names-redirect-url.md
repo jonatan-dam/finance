@@ -91,7 +91,7 @@ through `parseFacts`, `parseTaxYear` and `formatFactsIssues`; no behaviour chang
 The property-test invariants labelled T028 in both SPECs apply as well.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 plan steps finished, no deviations, no disputes.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** commits "T028: share raw-string URL helpers" (plan step 1) and "T028: raw-string checks for
   redirect_url" (steps 2 and 3, including the wider fixed message). Step 4: with `safeKey` temporarily
   returning the key unchanged, 22 of the 26 facts key-name tests failed, with failures in each of
