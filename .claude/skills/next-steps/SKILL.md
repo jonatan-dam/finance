@@ -18,11 +18,14 @@ Tasks not merged yet, with any blocked reasons (only a header means every task i
 
 !`pnpm -s task status | grep -v ' merged '`
 
-Facts due now, then facts due within 7 days:
+Facts due now:
 
 !`pnpm -s facts:due`
 
-!`FACTS_TODAY=$(date -u -d '+7 days' +%F) pnpm -s facts:due`
+Facts due within 7 days: before step 1, run this with the Bash tool, with the date 7 days from
+today (UTC) written out, not computed in the command:
+
+`FACTS_TODAY=<YYYY-MM-DD> pnpm -s facts:due`
 
 Dependency update branches, as of the last fetch (a merged one may still be listed):
 
