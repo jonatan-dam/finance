@@ -473,6 +473,12 @@ const plannerWeb = z.strictObject({
   ).default(DEFAULT_SESSION_IDLE_MINUTES),
   cookie_secure: z.boolean({ error: "must be true or false" }).default(false),
   baseline_path_ref: secretRef,
+  access_link_file: z
+    .string({ error: "access_link_file must be an absolute path" })
+    .refine(isAbsoluteNoDotDot, {
+      error: "access_link_file must be an absolute path with no .. segment",
+    })
+    .exactOptional(),
 });
 
 export const configSchema = z.strictObject({
