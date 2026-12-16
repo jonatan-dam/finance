@@ -1,7 +1,8 @@
 # Planner web: specification
 
-Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
-secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
+Status: draft, awaiting spec gate (T029 amendment: names and labels are trimmed, then counted in the
+planner's unit). Earlier parts: Local server approved at the T007 spec gate (PR #31); T026 amendment
+(credit limit, other secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
 (PR #65). Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -286,7 +287,11 @@ Handler rules:
 
 - **New scenario ids** are `scn-` plus the hex of `randomBytes(8)`. If `create` says `already-exists`,
   a new id is drawn, up to `SCENARIO_ID_ATTEMPTS` tries in all. After that the response is **500**.
-- **Names** follow the planner's label rule (1 to 100 characters after trimming).
+- **Names and labels**: the handler trims the ends of a posted `name` (create, rename, duplicate) and of
+  a posted `label` (change forms) with `String.prototype.trim`, and passes the trimmed text on. The
+  planner's label rule then applies: 1 to 100 UTF-16 code units (`src/planner/SPEC.md` § Rules, plan
+  validation rule 1). Text of only spaces is therefore refused as empty. The planner itself does not
+  trim, so labels in the baseline document count as given.
 - **Writes**: the handler builds the new `Scenario` and checks
   `parseScenario(serialiseScenario(s))`. Any issue gives **422**, and nothing is written. Otherwise it
   calls the repository. A `revision-conflict` gives **409**: a page saying the scenario changed
@@ -474,9 +479,9 @@ Scenario operations
       `new-<kind>-<k>` rule.
 - [ ] W12 A write with a stale `revision` gives 409 and writes nothing. A successful write leaves the
       stored revision one higher. A missing or non-integer `revision` gives 422.
-- [ ] W13 A bad field (empty or too-long name, money or percent that the input parsers reject, a
-      negative amount, `term_months` 0, an unknown target id, an unknown kind, a move past either end)
-      gives 422. The form comes back with the typed text escaped and one message per bad field, and
+- [ ] W13 A bad field (a name or label that is empty or too long after trimming, money or percent that
+      the input parsers reject, a negative amount, `term_months` 0, an unknown target id, an unknown
+      kind, a move past either end) gives 422. The form comes back with the typed text escaped and one message per bad field, and
       nothing is written. No message contains the typed value.
 - [ ] W14 The edits form locks the filled fields and unlocks the empty ones. It reads only the
       current categories, and drops edits for categories no longer in the plan.

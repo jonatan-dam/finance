@@ -1,10 +1,10 @@
-// T026 planner Scenarios: the synthetic examples E1–E30 (E27–E30 from T027) of src/planner/SPEC.md § Synthetic examples
-// (acceptance criterion P22). Amounts are whole NOK as in the SPEC's table; nok() turns them into øre.
+// T026 planner Scenarios: the synthetic examples of src/planner/SPEC.md § Synthetic examples, E1–E32
+// (E27–E30 from T027, E31 and E32 from T029; acceptance criterion P22). Amounts are whole NOK as in the SPEC's table; nok() turns them into øre.
 // Baseline B, change A, change O and the options are in tests/helpers/planner.ts; the facts and the
 // tax year are synthetic (fixtures/planner/data.json, fixtures/facts/data/tax/2030.json).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { type JsonObject, readJson } from "../../tests/helpers/json.js";
+import { type JsonObject, readJson, setAt } from "../../tests/helpers/json.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   addFixedCost,
@@ -16,6 +16,8 @@ import {
   debtCost,
   decided,
   DEDUCTION_SCOPE,
+  EMOJI_100,
+  EMOJI_101,
   errorOf,
   evaluate,
   inNok,
@@ -269,6 +271,42 @@ describe("P22 synthetic examples: incomes and errors", () => {
       kind: "unknown-reference",
       change: 0,
       id: "debt-999",
+    });
+  });
+});
+
+describe("P22 synthetic examples: the length of a name and a label", () => {
+  const exampleNamed = (name: string): JsonObject =>
+    setAt(readJson("fixtures/planner/scenario-example.json") as JsonObject, "name", name);
+  const labelled = (label: string) => baselineB({ debts: [debt({ label })] });
+
+  it("E31 the example document with the name 50 × 😀 parses, with the name unchanged", () => {
+    expect(unwrap(parseScenario(exampleNamed(EMOJI_100))).name).toBe(EMOJI_100);
+  });
+
+  it("E31 with x added to that name: one issue, at name", () => {
+    const issues = errorOf(parseScenario(exampleNamed(EMOJI_101)));
+    expect(issues.map((i) => i.path)).toEqual(["name"]);
+  });
+
+  it("E32 baseline B with 50 × 😀 as the label of debt-001: the same numbers as E1", () => {
+    const { baseline } = evaluate([], { plan: labelled(EMOJI_100) });
+    expect(debtCost(baseline, "debt-001")).toMatchObject({
+      monthlyCost: nok(1_000),
+      firstYearPrincipal: nok(12_000),
+      firstYearInterest: 0,
+    });
+    expect(baseline.budget.categories.map((c) => inNok(c.pastAverage ?? m(1)))).toEqual([
+      6_000, 2_000, 2_000,
+    ]);
+    expect(summary(baseline.budget)).toEqual(E1_BUDGET);
+  });
+
+  it("E32 with x added to that label: invalid-plan", () => {
+    expect(errorOf(tryEvaluate([], { plan: labelled(EMOJI_101) }))).toEqual({
+      kind: "invalid-plan",
+      path: "debts[0].label",
+      rule: "label",
     });
   });
 });

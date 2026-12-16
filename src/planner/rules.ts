@@ -29,7 +29,10 @@ export function isId(value: string): boolean {
   return ID.test(value);
 }
 
-/** The label rule: 1 to 100 characters; a scenario's name follows it too (plan D7). */
+/**
+ * The label rule: 1 to 100 UTF-16 code units, counted in the text as given (SPEC § Plan validation, rule 1).
+ * A scenario's name follows it too (plan D7).
+ */
 export function isLabel(value: string): boolean {
   return value.length > 0 && value.length <= MAX_LABEL_LENGTH;
 }

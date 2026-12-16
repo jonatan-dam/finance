@@ -88,6 +88,13 @@ export function errorOf<T, E>(r: MoneyResult<T, E>): E {
   return r.error;
 }
 
+/** U+1F600: one code point, two UTF-16 code units (SPEC § Name and label length, T029). */
+export const EMOJI = "\u{1f600}";
+/** The longest allowed label or name made of EMOJI: 100 code units, 50 code points. */
+export const EMOJI_100 = EMOJI.repeat(50);
+/** One code unit too long: 101 code units, but only 51 code points. */
+export const EMOJI_101 = `${EMOJI_100}x`;
+
 /** Freezes plain objects and arrays in depth, so a mutation throws a TypeError. */
 export function deepFreeze<T>(value: T): T {
   if (typeof value === "object" && value !== null && !Object.isFrozen(value)) {
