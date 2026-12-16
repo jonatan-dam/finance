@@ -26,6 +26,10 @@ const FREE_PORT = { ...SETTINGS, port: 0 };
 const HOST_LINE = `Host: ${HOST}`;
 const CLOSE = "Connection: close";
 const FORM = "Content-Type: application/x-www-form-urlencoded";
+/** SPEC § Constants, written out here on purpose. */
+const REQUEST_TIMEOUT_MS = 10_000;
+/** Node looks for requests over the time limit every 30 s by default, so closing one may take 40 s. */
+const SLOW_REQUEST_PATIENCE_MS = 45_000;
 
 type Running = { readonly address: string; readonly port: number; close(): Promise<void> };
 const running: Running[] = [];
@@ -276,6 +280,29 @@ describe("W25 what never becomes a request", () => {
     const h = setUp();
     const { port } = await serve(h.web);
     expect(await exchange(port, data)).toBe("");
+    expect(h.logs).toEqual([]);
+    const next = await exchange(port, head("GET / HTTP/1.1", HOST_LINE, CLOSE));
+    expect(parseResponse(next).status, "the server goes on").toBe(401);
+  });
+
+  it("a request over REQUEST_TIMEOUT_MS closes the socket with no response and no log entry", {
+    timeout: SLOW_REQUEST_PATIENCE_MS + 10_000,
+  }, async () => {
+    const h = setUp();
+    const { port } = await serve(h.web);
+    const unfinishedHead = `GET / HTTP/1.1\r\n${HOST_LINE}\r\n`;
+    const unfinishedBody = `${head("POST /scenarios HTTP/1.1", HOST_LINE, FORM, "Content-Length: 100")}abc`;
+    // Both at the same time, so that the test waits only once.
+    const slow = await Promise.all(
+      [unfinishedHead, unfinishedBody].map(async (data) => {
+        const sent = performance.now();
+        const received = await exchange(port, data, SLOW_REQUEST_PATIENCE_MS);
+        return { received, waited: performance.now() - sent };
+      }),
+    );
+    expect(slow.map(({ received }) => received)).toEqual(["", ""]);
+    // Not closed before the time is up; 100 ms of slack for timer rounding.
+    for (const { waited } of slow) expect(waited).toBeGreaterThan(REQUEST_TIMEOUT_MS - 100);
     expect(h.logs).toEqual([]);
     const next = await exchange(port, head("GET / HTTP/1.1", HOST_LINE, CLOSE));
     expect(parseResponse(next).status, "the server goes on").toBe(401);

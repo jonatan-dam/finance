@@ -8,12 +8,19 @@ const PATIENCE_MS = 4_000;
 /** Request text from its lines; the head ends with an empty line. */
 export const head = (...lines: string[]): string => `${lines.join("\r\n")}\r\n\r\n`;
 
-/** Sends `data` and gives every byte that came back once the server has closed the connection. */
-export function exchange(port: number, data: string | Uint8Array): Promise<string> {
+/**
+ * Sends `data` and gives every byte that came back once the server has closed the connection.
+ * Rejects when nothing happens on the connection for `patienceMs`.
+ */
+export function exchange(
+  port: number,
+  data: string | Uint8Array,
+  patienceMs = PATIENCE_MS,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const received: Buffer[] = [];
     const socket = connect(port, LOOPBACK, () => socket.write(data));
-    socket.setTimeout(PATIENCE_MS, () => {
+    socket.setTimeout(patienceMs, () => {
       socket.destroy();
       reject(new Error("the server did not close the connection"));
     });
