@@ -25,16 +25,12 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- SPEC.md status line for planner and planner-web still says draft (the guard refused the write in
-  the status phase); a status-sync chore can set it to "approved (T029)".
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
-- Turn-budget hook: confirm the nudge appears in a headless session near `--max-turns` [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- Dependabot alert #1 (`minimatch`, fix merged in PR #4): confirm it closed (`docs/tooling.md`).
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is

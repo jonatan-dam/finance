@@ -1,9 +1,9 @@
 # Planner web: specification
 
-Status: draft, awaiting spec gate (T029 amendment: names and labels are trimmed, then counted in the
-planner's unit). Earlier parts: Local server approved at the T007 spec gate (PR #31); T026 amendment
-(credit limit, other secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
-(PR #65). Not yet implemented.
+Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
+secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
+(PR #65). T029 amendment (names and labels are trimmed, then counted in the planner's unit): approved
+at the T029 spec gate and merged (PR #77). Not yet implemented.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
