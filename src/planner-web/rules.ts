@@ -9,6 +9,9 @@ const MAX_LABEL_LENGTH = 100;
 const BELOW_HUNDRED = /^\d{1,2}(?:\.\d+)?$/;
 const HUNDRED = "100";
 
+/** A refused form field: its name and the rule, never the typed text. */
+export type FieldError = { readonly field: string; readonly rule: string };
+
 /** Lower-case letters, digits and hyphens, at most 64 characters. */
 export function isId(value: string): boolean {
   return ID.test(value);
