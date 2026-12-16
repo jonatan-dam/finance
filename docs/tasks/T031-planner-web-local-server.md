@@ -135,27 +135,20 @@ Added by T031
       without a cookie both work, and logging out of one leaves the other valid.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** done; the tests are ready for the tests gate. The leftover folder `.vitest/` that
-  blocked the phase is gone.
-- **Done:** interface stubs, two fixtures, three test helpers and 14 test files for W1–W32, the
-  invariants and X1–X30. This session added the last test: a request over `REQUEST_TIMEOUT_MS` (an
-  unfinished head, and a post whose body stops) closes the socket with no response and no log entry.
-  Commits: `T031: hand-off tests` (five).
-- **Next step:** the owner reviews the tests and the three SPEC questions below and approves the tests
-  gate; then the plan phase. For the implementation: the timeout test takes about 30 s on working
-  code, because Node looks for expired requests at an interval, and a `clientError` listener has to
-  destroy the socket, or Node answers 408. Do not use the JSON reporter of vitest without an output
-  file outside the repository: it makes `.vitest/`, which blocks the gate.
-- **Failing checks:** the new tests, as intended: 637 fail, 11 pass. The listed errors are "not
-  implemented", property runs stopped by it, and two W1 tests that need `server.ts` and `limits.ts`.
-  The 11 that pass are static checks of W1 and checks of the test setup; they pass on stubs too.
-  `pnpm typecheck`, `pnpm lint` on the changed folders and `pnpm fixtures:check` pass. `pnpm check` as a
-  whole was not run. `pnpm format:check` ends with a permission error on `.mcp.json`, a file name that
-  the sandbox blocks; it reports nothing for the new files.
+- **Phase and state:** plan phase done; `docs/tasks/T031-plan.md` (7 steps) is ready for the plan gate.
+- **Done:** the plan, after reading the SPEC section and the 14 test files. The server design was tried on
+  a plain Node server on loopback (see Decisions). Commit: `T031: hand-off plan`. Earlier:
+  `T031: hand-off spec`, `T031: hand-off tests` (five).
+- **Next step:** the owner approves the plan gate, with an answer to the three SPEC questions below if one
+  differs from the tests; then the implement phase starts at step 1 of the plan. It may need more than one
+  session: hand off at a step boundary. Do not use the JSON reporter of vitest without an output file
+  outside the repository: it makes `.vitest/`, which blocks the gate.
+- **Failing checks:** the new tests, as intended: 637 fail, 11 pass on the stubs (run in the tests phase,
+  not repeated here). `pnpm check` as a whole has not been run. `pnpm format:check` ended with a permission
+  error on `.mcp.json`, a file name that the sandbox blocks.
 - **Not checked yet:** the tests have never run against working code. A mistake in a helper (the HTML
   reader, the expected page values, the request tour) would first show in the implement phase, as a
-  `TEST-DISPUTE:`. Only the two slow requests of the timeout test were tried on a plain Node server
-  with the SPEC's timeouts and a `clientError` listener: both closed after 30 s with no response.
+  `TEST-DISPUTE:`.
 - **Test files** in `src/planner-web/`, each failing because the functions are stubs:
   - `planner-web.exports.test.ts`: W1
   - `planner-web.formatting.test.ts`: W20 and the round-trip invariant
@@ -172,10 +165,11 @@ Added by T031
   - `planner-web.server.test.ts`: W2, W25 and the request timeout, on real loopback sockets
   - `planner-web.properties.test.ts`: the other invariants
 - **Not covered by a test:** comparison in constant time, which is for the code and security reviews.
-- **Other files changed:** `src/planner-web/index.ts`, `src/planner-web/types.ts`,
+- **Files changed** in the plan phase: `docs/tasks/T031-plan.md`,
+  `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`. In the tests phase, besides the test
+  files: `src/planner-web/index.ts`, `src/planner-web/types.ts`,
   `fixtures/planner-web/baseline-b.json`, `fixtures/planner-web/baseline-example.json`,
-  `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`,
-  `docs/tasks/T031-planner-web-local-server.md`, `docs/STATUS.md`.
+  `tests/helpers/html.ts`, `tests/helpers/planner-web.ts`, `tests/helpers/raw-http.ts`.
 - SPEC-QUESTION: are the constants of `limits.ts` exported from `index.ts`? Tested as not exported.
 - SPEC-QUESTION: which path does a net income with a `card` get in `parseBaseline`? Tested only as an
   issue at or below that income.
@@ -183,6 +177,19 @@ Added by T031
   field's name in a line of text that the page without the error does not have.
 
 ## Decisions and assumptions (with labels)
+- From the plan phase (details in the plan, D1–D18):
+  - A Node server that stops reading at the body limit still delivered its whole answer in 800 of 800
+    tries, and `closeAllConnections()` closed idle, kept-alive and half-sent connections [V: local run
+    2026-12-16, Node 26].
+  - `connectionsCheckingInterval` is set to `REQUEST_TIMEOUT_MS`, so a slow request is closed after 10 to
+    20 s instead of up to 40 s [U: decision]; both slow requests closed after 20 s with no response
+    [V: local run 2026-12-16, Node 26].
+  - The card percent range is checked on core's canonical percent string, because W1 does not allow
+    `compareRates` [U: decision].
+  - Planner's id, label and card percent rules are repeated in this module, because planner does not
+    export them [V: `src/planner/index.ts`].
+  - A baseline `payment_ore` of 0 is left to the planner, and an existing borrower with id `new` is not
+    offered in the `set-borrower` form [U: decision].
 - From the tests phase:
   - `budget.savings.pastAverage` is always null, so its cell is expected with the text `-`, as the SPEC
     says for every null money value [L].
