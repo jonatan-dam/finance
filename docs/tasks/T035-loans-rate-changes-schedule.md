@@ -84,31 +84,23 @@ wins if the two differ. Examples W1–W10 and V1–V12 are in the SPEC's Synthet
       `"unknown"` period and a closed last period.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase blocked by a TEST-DISPUTE (below); plan steps 1–3 done, steps 4–7
-  not started.
-- **Done:** commit "T035: rate-change schedule functions in Amortisation and their exports":
-  `validateChanges`, a forward-only rate cursor, `amortisationScheduleWithRateChanges` and
-  `scheduleFromPaymentWithRateChanges` in `src/loans/amortisation.ts` (T012 functions unchanged); the
-  stubs in `src/loans/index.ts` replaced by re-exports. All amortisation and schedule-input tests pass
-  except the disputed one (374 of 375).
-- **Next step:** the runner sends the task back to the tests gate for the dispute. After that, continue
-  the plan at step 4 (row payment days in `schedule-input.ts`), then steps 5–7.
-- **Failing checks:** `pnpm vitest run src/loans/amortisation.rate-changes.properties.test.ts`: the
-  disputed property fails (fixed seed). The `schedule-from-config` T035 tests still fail as intended
-  until steps 4–6 (`rateSteps` not set yet).
-- **Files changed:** `src/loans/amortisation.ts`, `src/loans/index.ts`,
+- **Phase and state:** tests gate (reopened for the TEST-DISPUTE) done; waiting for the gate to approve
+  the changed test. The implement phase has plan steps 1–3 done and steps 4–7 not started.
+- **Done:** the dispute was accepted. The test contradicted the SPEC's Validation rule (`fromRow` ≥ 2,
+  checked before the zero-balance rule) and W9. In `src/loans/amortisation.rate-changes.properties.test.ts`
+  (K18, "changes whose fromRow is beyond the last row change nothing"), the extra change now uses
+  `fromRow = max(1, row count, earlier fromRows) + 1`, so it is at least 2 even for an empty schedule.
+  The fix covers both halves of the test (term and fixed payment), and the test's intent is unchanged.
+  The implementation already existed, so this session wrote no stubs and left `index.ts` and `types.ts`
+  unchanged. All amortisation tests pass (9 files, 251 tests). `pnpm typecheck` and `pnpm fixtures:check`
+  pass. Commit "T035: hand-off tests".
+- **Next step:** the runner takes the changed test through the tests gate. After approval, the implement
+  phase continues at plan step 4 (row payment days in `schedule-input.ts`), then steps 5–7.
+- **Failing checks:** `pnpm vitest run src/loans/`: 49 failing tests, all in `schedule-from-config*`
+  (T035 behaviour, including `rateSteps`). They fail as intended until plan steps 4–6.
+- **Files changed:** `src/loans/amortisation.rate-changes.properties.test.ts`,
   `docs/tasks/T035-loans-rate-changes-schedule.md`, `docs/STATUS.md`.
-- TEST-DISPUTE: src/loans/amortisation.rate-changes.properties.test.ts > K18 no changes, changes to the
-  value in force and changes beyond the last row change nothing > changes whose fromRow is beyond the
-  last row change nothing: for a zero principal or balance (an empty schedule) with no changes, the test
-  builds the extra change with `fromRow = max(0, …) + 1 = 1` and expects the single-rate result `ok []`.
-  The SPEC (Rate-change rules, Validation; K7; W9 "principal 0 with [{1, 0}]") requires `fromRow ≥ 2`
-  and validation before the zero-balance rule, so that input must give `invalid-terms`
-  `changes[0].fromRow`, which the approved W9 test checks. No implementation can pass both. Fixed seed
-  4242, counterexample `{ principal: 0, bp: 3000, termMonths: 107, amortisation: "annuity", changes: [] }`.
-  A fix within the test's intent: use `fromRow` at least 2 (e.g. `Math.max(2, …)`), or skip empty
-  schedules. The `scheduleFromPaymentWithRateChanges` half of the same test has the same pattern for a
-  zero balance.
+- No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
 
 ## Decisions and assumptions (with labels)
 - Later rates come only from the periods of the loan's dated fact series; no new config option for

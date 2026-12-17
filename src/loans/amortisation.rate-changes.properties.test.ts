@@ -272,7 +272,8 @@ describe("K18 no changes, changes to the value in force and changes beyond the l
         if (!result.ok) return;
         const after = [
           ...t.changes,
-          { fromRow: Math.max(result.value.length, ...t.changes.map((c) => c.fromRow)) + 1, bp },
+          // fromRow is at least 2 (SPEC Validation), also for an empty schedule.
+          { fromRow: Math.max(1, result.value.length, ...t.changes.map((c) => c.fromRow)) + 1, bp },
         ];
         expect(runTerm(t, after)).toEqual(result);
       }),
@@ -283,7 +284,8 @@ describe("K18 no changes, changes to the value in force and changes beyond the l
         if (!result.ok) return;
         const after = [
           ...p.changes,
-          { fromRow: Math.max(result.value.length, ...p.changes.map((c) => c.fromRow)) + 1, bp },
+          // fromRow is at least 2 (SPEC Validation), also for an empty schedule.
+          { fromRow: Math.max(1, result.value.length, ...p.changes.map((c) => c.fromRow)) + 1, bp },
         ];
         expect(runPayment(p, after)).toEqual(result);
       }),
