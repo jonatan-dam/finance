@@ -84,52 +84,23 @@ wins if the two differ. Examples W1–W10 and V1–V12 are in the SPEC's Synthet
       `"unknown"` period and a closed last period.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; ready for the tests gate (`pnpm task approve T035 tests`).
-- **Stubs and fixtures:** `src/loans/index.ts` (the two rate-change functions throw "not implemented"),
-  `src/loans/types.ts` (`RateChange`, `CarriedRate`, `RateStep`, `LoanSchedule.rateSteps`);
-  `fixtures/loans/facts-fy-added.json` (index FY = FX plus these); helpers `tests/helpers/rate-changes.ts`
-  (test oracles: schedule reference with exact bigint interest, per-row `factOn` row-rate reference,
-  step 4 changes, `rateSteps`; checked against W2–W6 and V1–V12) and `tests/helpers/index-fy.ts`.
-- **Test files** (`pnpm test -- src/loans`: 125 failing, every one on "not implemented", a missing
-  `rateSteps` or a T034 single-rate value; nothing fails on syntax, imports or fixtures):
-  - `src/loans/amortisation.rate-changes.test.ts`: K1–K8 (W1–W10). Fails: the stubs throw "not
-    implemented" (W10 and the RangeError case: wrong error class, the stub's Error).
-  - `src/loans/amortisation.rate-changes.properties.test.ts`: K18 Amortisation part (every invariant of
-    the first T035 list). Fails: "not implemented".
-  - `src/loans/schedule-from-config.rate-changes.test.ts`: K9–K15 (V1–V12). Fails: the T034 code has no
-    `rateSteps` and uses one rate for all rows; the K14 rows checks call the stubs. The K14 failure checks
-    (Z4–Z11, Z13, Z14 as in T034) and the `unknown-series` part of K15 pass by design.
-  - `src/loans/schedule-from-config.rate-changes.properties.test.ts`: K18 config part (every invariant of
-    the second T035 list; series with gaps, "unknown" and negative periods, closed or open last period,
-    mostly short periods). Fails: missing `rateSteps`, or the reference calls the stubs. "Nothing thrown"
-    and "pure and deterministic" pass by design (the T034 code already holds them).
-  - K16 amendments: `schedule-from-config.compose.test.ts` (N6 rows from the rate-change function with
-    the step 4 changes, Z12 whole result adds `rateSteps` (V11), N8 replaced by V1; fails on the stubs or
-    the single-rate rows); `tests/helpers/schedule-from-config.ts` `composeReference` follows the T035
-    composition, so the N11 composition property in `schedule-from-config.properties.test.ts` fails on
-    the stubs; the runtime export lists in `amortisation.exports.test.ts` and
-    `schedule-from-config.exports.test.ts` (K17, pass: the stubs are exported). No other approved test
-    fails.
-- **Done:** this session amended `schedule-from-config.compose.test.ts` (K16), wrote
-  `schedule-from-config.rate-changes.properties.test.ts` (K18 config part) and ran all loans tests;
-  commit "T035: hand-off tests".
-- **Failing checks:** none outside the intended ones. `pnpm typecheck` PASS, `pnpm fixtures:check`
-  PASS, eslint on the new files PASS; `pnpm test -- src/loans` has the 125 intended failures above.
-- **Next step:** owner reviews and approves the tests gate; then the implement phase.
-- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`,
-  `src/loans/schedule-from-config.exports.test.ts`, `src/loans/schedule-from-config.compose.test.ts`,
-  `src/loans/amortisation.rate-changes.test.ts`, `src/loans/amortisation.rate-changes.properties.test.ts`,
-  `src/loans/schedule-from-config.rate-changes.test.ts`,
-  `src/loans/schedule-from-config.rate-changes.properties.test.ts`, `tests/helpers/schedule-from-config.ts`,
-  `tests/helpers/rate-changes.ts`, `tests/helpers/index-fy.ts`, `fixtures/loans/facts-fy-added.json`,
+- **Phase and state:** plan phase done; ready for the plan gate (`pnpm task approve T035 plan`).
+- **Done:** wrote `docs/tasks/T035-plan.md` (7 steps, every K1–K18 mapped to a step and a test file).
+  Approach: the two rate-change functions go in `amortisation.ts` and the T012 functions stay as they
+  are; a new internal `src/loans/row-rates.ts` maps the series' period boundaries to row numbers, so the
+  work grows with the size of the series and not with `max_schedule_rows` (K15); the row payment-day
+  helpers are internal exports of `schedule-input.ts`; `schedule-from-config.ts` gets composition steps
+  4–6; `LoanSchedule.rateSteps` becomes required. Commit "T035: hand-off plan".
+- **Earlier phases:** tests phase commit "T035: hand-off tests". The stubs are in `src/loans/index.ts`
+  and the optional `rateSteps` is in `src/loans/types.ts`. The test oracles are in
+  `tests/helpers/rate-changes.ts` (never imported by `src/`). The 125 intended failures are in the four
+  `*.rate-changes*.test.ts` files and the K16-amended loans tests.
+- **Next step:** owner approves the plan gate; then the implement phase follows the plan's steps 1–7.
+- **Failing checks:** none new. The 125 intended T035 test failures (stubs) stay until the implement phase.
+- **Files changed:** `docs/tasks/T035-plan.md`, `docs/tasks/T035-loans-rate-changes-schedule.md`,
   `docs/STATUS.md`.
-- Decision: `LoanSchedule.rateSteps` is optional in `types.ts` for now, because a required field would
-  break the type check of the T034 code, which this role may not edit. The implement phase makes it
-  required, as the SPEC says, and moves the stubs into `amortisation.ts` [U: decision].
-- SPEC-QUESTION: K16 does not list the N10 `LoanSchedule` type-equality test in
-  `schedule-from-config.exports.test.ts`, but the new `rateSteps` field means it has to change. The
-  change is as small as possible: the rest of the type must still match exactly, and `rateSteps` must
-  be `readonly RateStep[]`.
+- SPEC-QUESTION (tests phase, resolved in the approved tests): the N10 `LoanSchedule` type test in
+  `schedule-from-config.exports.test.ts` accepts `rateSteps` optional or required.
 
 ## Decisions and assumptions (with labels)
 - Later rates come only from the periods of the loan's dated fact series; no new config option for
@@ -168,3 +139,11 @@ Spec phase (interview 2026-12-17):
 - Plan-phase hint: change rows may be derived from the series' period boundaries (facts `allFacts`)
   instead of one lookup per row; the result must equal the per-row rule (SPEC § Row rate rules,
   Lookups) [U].
+- `LoanSchedule.rateSteps` was optional during the tests phase only. The implement phase makes it
+  required, as the SPEC says, and replaces the stubs in `index.ts` with re-exports from
+  `amortisation.ts` [U: decision, tests phase].
+- Plan phase: a rate date after 9999-12-31 is `no-period` without calling `factOn`, because `factOn`
+  compares ISO date strings and a five-digit year would sort wrongly [U: decision, plan phase].
+- Plan phase: the row-rate candidates are row 2 plus the rows that each period start and each
+  period-end-plus-one-day map to. Between two candidate rows the lookup gives the same result, so this
+  equals the per-row rule [L].
