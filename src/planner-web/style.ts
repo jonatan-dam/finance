@@ -19,4 +19,6 @@ svg { display: block; margin-block: 1rem; max-width: 100%; }
 .bar.scenario { fill: #36c; }
 .limit { stroke: #c33; stroke-width: 2; }
 .axis { stroke: #888; }
+svg text { fill: currentColor; font-size: 18px; }
+.deduction strong { margin-right: 0.5ch; }
 `;

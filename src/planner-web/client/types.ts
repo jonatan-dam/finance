@@ -1,8 +1,8 @@
 // Browser-side types of the planner page's client scripts (src/planner-web/SPEC.md § Interactive pages,
 // Client scripts; T039). Types only. The client code uses no DOM library types: these small structural
 // interfaces describe the part of the browser it uses. A real `document`, `fetch` and `Response`
-// satisfy them, and the tests pass a fake DOM written against them. They leave out `innerHTML`,
-// `style`, event-handler properties and the like on purpose.
+// satisfy them, and the tests pass a fake DOM written against them. They leave out HTML-string
+// setters, inline presentation, event-handler properties and the like on purpose (SPEC W48).
 
 /** An `input` or `change` event, as the client reads it. */
 export interface EventLike {
