@@ -20,10 +20,59 @@ returned as results. The spec phase writes the new section in `src/loans/SPEC.md
 the mapping into a caller" and "resolving the rate" out of the T033 out-of-scope list.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+
+From `src/loans/SPEC.md` § Acceptance criteria, Schedule from config (T034); examples Z1–Z15 and index
+FX are in § Synthetic examples.
+
+- [x] N1 Config rate: `resolveLoanRate` with `rate.source: "config"` gives `{ source: "config",
+      annualRate: rate.value }`, also with an index that has no facts (Z12). `loanScheduleFromConfig`
+      gives the same result for index FX and for an index with no facts.
+- [x] N2 Fact rate on `asOf`: Z1, Z2 and Z3 give the stated `annualRate`, `factId` and `label` (`V` for
+      p1, `L` for p2, copied as stored). The first and last day of a period select that period (Z1 with
+      `asOf` 2030-01-01, Z2, Z3). The undated fact `example.loan_rate.note` never changes the result.
+- [x] N3 Rate errors: Z4 and Z5 give `no-period`; Z7 gives `unknown-series` for both prefixes, as a
+      result, without any exception; Z8 gives `unit-mismatch`; Z9 gives `unknown-value`. Each error has
+      `prefix` equal to `rate.fact_prefix`; the last two also have the stated `factId`. A covering fact
+      that is both `"unknown"` and of unit `percent` gives `unknown-value` (`example.open_flat`).
+- [x] N4 `resolveLoanRate` checks `asOf` first: each invalid `asOf` string of M10 gives `invalid-input`
+      `asOf` for a config rate and for a fact rate, also with the prefix `example.missing`.
+- [x] N5 Order in `loanScheduleFromConfig`: Z11 (an invalid `balance` or `asOf` is reported before
+      `unknown-series`; with both invalid the field is `balance`); Z5 (`no-period` before
+      `term-ended`); Z10 (a negative fact rate resolves, then gives `invalid-input` `annualRate`).
+- [x] N6 Success: for Z1, Z2, Z3, Z12 and Z15, `input` deep-equals `scheduleInputFromConfig(loan,
+      balance, rate.annualRate, asOf)` and `rows` deep-equals the result of the schedule function that
+      `input.kind` names, called with `input`'s fields. Z1 and Z12 also give the stated rows.
+- [x] N7 Pass-through: Z6 gives `term-ended`, Z14 gives `invalid-terms` `termMonths` and Z13 gives
+      `payment-too-low`, each equal to the error that the called function returns.
+- [x] N8 One rate per schedule: Z15 uses p1's 4 % on every row, also on rows after p2 starts.
+- [x] N9 Thrown errors propagate: a serial loan without `term_months` (cast) throws `TypeError`, and a
+      config `rate.value` of `{}` cast to `Rate` throws `TypeError`, from `loanScheduleFromConfig`. No
+      call with index FX throws `UnknownFactError` (N3, N4, N5).
+- [x] N10 `src/loans/index.ts` exports `resolveLoanRate`, `loanScheduleFromConfig` and the types
+      `ResolvedRate`, `LoanRateError`, `LoanSchedule` and `LoanScheduleError` besides the names of A16
+      and M13, and nothing else. The module imports only `src/core/index.ts`, `src/facts/index.ts`
+      (at runtime: lookup functions only, no file read) and, as types only, `src/config/index.ts`. The
+      rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for
+      the new code. The tests phase changes the two approved A16/M13 tests (runtime exports, allowed
+      imports) to match, and no other approved loans test.
+- [x] N11 Property tests (fast-check) check every T034 invariant of the SPEC over generated facts and loans:
+      a series of 1–5 adjacent periods in 2000–2060 (the last one open or closed), rates 0–30 % in steps
+      of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** plan steps 1–6. Commits "T034: share the asOf day check within loans" (export
+  `parseDay` from `schedule-input.ts`, module-internal only) and "T034: resolve the loan rate and
+  build the schedule from a configured loan" (new `src/loans/schedule-from-config.ts`; stubs removed
+  from `index.ts`, re-exports added). N1–N11 ticked; the 91 new tests and all other tests pass. No
+  approved test changed. A later implement session (2026-12-17) changed no code and re-ran
+  `pnpm check`: it passes.
+- **Next step:** review gate (`/review-task T034`, `/security-pass T034`).
+- **Failing checks:** none.
+- **Files changed:** `src/loans/schedule-input.ts`, `src/loans/schedule-from-config.ts`,
+  `src/loans/index.ts`, `docs/tasks/T034-loans-schedule-from-config.md`, `docs/STATUS.md`.
+- The SPEC status line for § Schedule from config still says draft; the owner updates it.
+- No open test disputes, spec questions or scope notes.
 
 ## Decisions and assumptions (with labels)
 - The caller is a new function in `src/loans`, not planner-web or the store [U: decision, task
@@ -33,12 +82,39 @@ Not started.
 - The task resolves both rate forms, `rate.value` and `rate.fact_prefix` [U: decision, task interview
   2026-12-17].
 - Risk is `money`: the function carries amounts and rates into the schedule [U].
-- For the spec phase [U]:
-  - How `rate.fact_prefix` maps to one fact id (which suffix, and which fact when several apply) is not
-    defined yet; config only checks the prefix pattern [V: `src/config/SPEC.md`, rate fields].
-  - Whether the facts data is passed in as an argument (keeping `src/loans` free of file reads) or the
-    module imports `src/facts`. A16 today allows only `src/core` and, as types, `src/config`; a change
-    there means amending approved A16 tests in the tests phase.
-  - The error union of the new function (mapping errors, unknown or stale fact, schedule errors).
-- Out of scope: planner-web or planner using the function, store reads, rate changes within a
-  schedule, extra payments and payment holidays, row dates [U].
+- Settled in the spec phase (spec interview 2026-12-17):
+  - `rate.fact_prefix` is a dated series prefix, resolved as facts `factOn` does: the fact
+    `<prefix>.<segment>` whose period covers a date. No suffix scheme is needed [V: `src/facts/SPEC.md`
+    § Lookup, `factOn`].
+  - The date is `asOf`, the balance date; one rate is used for the whole schedule [U: decision].
+  - The caller passes a loaded `FactIndex`; loans imports the lookup functions of `src/facts/index.ts`
+    at runtime and reads no file. `src/loans/CLAUDE.md` already allows that import; A16/M13 (allowed
+    imports, runtime exports) are amended by N10 in the tests phase [U: decision]. No ADR: the module's
+    allowed imports do not change.
+  - A prefix that names no series is a result (`rate-unavailable` `unknown-series`), not a throw
+    [U: decision].
+  - Success returns rows, the `ScheduleInput` and the rate's source (config, or fact id and label);
+    a fact labelled L or U is used and its label passed through [U: decision].
+  - Only unit `percent_per_year` counts as a yearly loan rate; `percent` gives `unit-mismatch`
+    [U: decision].
+  - The error union is flat: `invalid-input`, `rate-unavailable` (with a `reason`), `term-ended`,
+    `invalid-terms`, `payment-too-low`. Balance and `asOf` are checked before the rate lookup; a
+    missing rate comes before `term-ended` [U: decision].
+  - A negative fact rate is possible (core `parsePercent` accepts negatives) and is rejected by the
+    mapping as `invalid-input` `annualRate` [V: `src/core/SPEC.md` parsing rules].
+  - No stale-fact check: loans reads no clock; `pnpm facts:due` covers due facts [U: decision].
+  - No new public fact is needed; the examples use a synthetic facts index.
+- Out of scope: planner-web or planner using the function, loading the facts index, store reads, rate
+  changes within a schedule, reference rate plus margin, extra payments and payment holidays, row
+  dates [U].
+- Tests phase: the property series uses one unit per series, because facts rejects mixed units in
+  one dated series; a `percent` series stands in for Z8's unit-mismatch case [V: `src/facts` schema rule].
+- Tests phase: "lookup functions only" (N10) is read as the facts SPEC § Lookup exports: `allFacts`,
+  the `as*` accessors, `factOn`, `getFact`, `UnknownFactError` [U: decision].
+- Plan phase: `resolveLoanRate` reuses the mapping's internal `parseDay` for the `asOf` rule (one rule,
+  not two copies) [U: decision]. `unknown-series` comes from catching `UnknownFactError` around the
+  `factOn` call only; other errors are rethrown [V: `src/facts/lookup.ts`]. The unknown-value before
+  unit-mismatch order comes from `asRate`, plus an explicit `percent_per_year` check for `percent`
+  [V: `src/facts/lookup.ts` `read`, `RATE_UNITS`].
+- Implement phase: no deviation from the plan. Steps 2–4 share one commit, because the stubs in
+  `index.ts` and the new file had to change together to keep the exports test meaningful [U: decision].

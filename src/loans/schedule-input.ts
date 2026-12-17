@@ -40,7 +40,7 @@ function daysInMonth(year: number, month: number): number {
 }
 
 /** Parses a valid calendar day `YYYY-MM-DD`, or returns null. */
-function parseDay(x: unknown): Day | null {
+export function parseDay(x: unknown): Day | null {
   if (typeof x !== "string") return null;
   const match = ISO_DAY_PATTERN.exec(x);
   if (match === null) return null;

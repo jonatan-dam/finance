@@ -3,6 +3,9 @@
 // stubs too and guard the implementation.
 // T033 (criterion M13) amended two tests: the runtime exports include scheduleInputFromConfig, and the
 // allowed imports include ../config/index.js as types only.
+// T034 (criterion N10) amended the same two tests: the runtime exports include resolveLoanRate and
+// loanScheduleFromConfig, and the allowed imports include ../facts/index.js (at runtime only its lookup
+// functions, so no file read).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { importSpecifiers, moduleSources, stripComments } from "../../tests/helpers/boundaries.js";
@@ -21,11 +24,13 @@ const SPEC_FUNCTIONS = [
   "monthlyInterest",
   "scheduleFromPayment",
   "scheduleInputFromConfig", // T033, M13
+  "resolveLoanRate", // T034, N10
+  "loanScheduleFromConfig", // T034, N10
 ];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS"];
 
-describe("A16 src/loans/index.ts exports the Amortisation names, scheduleInputFromConfig (M13) and nothing else", () => {
-  it("the runtime exports are exactly the four functions and DEFAULT_LOAN_CONVENTIONS", () => {
+describe("A16 src/loans/index.ts exports the Amortisation names, scheduleInputFromConfig (M13), resolveLoanRate and loanScheduleFromConfig (N10) and nothing else", () => {
+  it("the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS", () => {
     expect(Object.keys(loans).sort()).toEqual([...SPEC_FUNCTIONS, ...SPEC_VALUES].sort());
     for (const name of SPEC_FUNCTIONS)
       expect(typeof (loans as Record<string, unknown>)[name], name).toBe("function");
@@ -56,29 +61,66 @@ describe("A16 src/loans/index.ts exports the Amortisation names, scheduleInputFr
   });
 });
 
-describe("A16 the module imports only src/core/index.ts and, as types, src/config/index.ts (M13), and uses no clock, randomness, float money or rate literal", () => {
+describe("A16 the module imports only src/core/index.ts, src/facts/index.ts (N10: lookup functions only) and, as types, src/config/index.ts (M13), and uses no clock, randomness, float money or rate literal", () => {
   const sources = moduleSources("loans");
 
   it("finds the module's source files", () => {
     expect(sources.map((s) => s.file)).toContain("src/loans/index.ts");
   });
 
-  it("every import is one of the module's own files, ../core/index.js, or ../config/index.js as types only", () => {
+  it("every import is one of the module's own files, ../core/index.js, ../facts/index.js (lookup functions only, N10) or ../config/index.js as types only", () => {
     const CONFIG = "../config/index.js";
+    const FACTS = "../facts/index.js";
+    // The lookup functions of src/facts (its SPEC § Lookup); nothing that loads or reads a file.
+    const FACTS_LOOKUP = [
+      "allFacts",
+      "asBoolean",
+      "asDate",
+      "asDecimal",
+      "asInteger",
+      "asMoney",
+      "asRate",
+      "asText",
+      "factOn",
+      "getFact",
+      "UnknownFactError",
+    ];
     // A whole-statement type import. `import { type X }` does not count: with verbatimModuleSyntax it
     // still loads the module at run time.
     const typeOnly = /\bimport\s+type\s+\{[^}]*\}\s*from\s*["']\.\.\/config\/index\.js["']/g;
+    // A named import from facts, as a type-only statement or not; `import * as` and default imports do
+    // not match, so they fail the count below.
+    const factsNamed = /\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*["']\.\.\/facts\/index\.js["']/g;
     for (const { file, text } of sources) {
       const specifiers = importSpecifiers(text);
       for (const spec of specifiers)
         expect(
-          /^\.\/[A-Za-z0-9._-]+\.js$/.test(spec) || spec === "../core/index.js" || spec === CONFIG,
+          /^\.\/[A-Za-z0-9._-]+\.js$/.test(spec) ||
+            spec === "../core/index.js" ||
+            spec === CONFIG ||
+            spec === FACTS,
           `${file} imports "${spec}"`,
         ).toBe(true);
       expect(
         stripComments(text).match(typeOnly)?.length ?? 0,
         `${file}: every import from ${CONFIG} is "import type { … }"`,
       ).toBe(specifiers.filter((spec) => spec === CONFIG).length);
+      const factsImports = [...stripComments(text).matchAll(factsNamed)];
+      expect(
+        factsImports.length,
+        `${file}: every import from ${FACTS} is "import { … }" or "import type { … }"`,
+      ).toBe(specifiers.filter((spec) => spec === FACTS).length);
+      for (const [, typeStatement, names = ""] of factsImports) {
+        if (typeStatement !== undefined) continue;
+        for (const part of names.split(",")) {
+          const name = part.trim();
+          if (name === "" || name.startsWith("type ")) continue;
+          const imported = name.split(/\s+as\s+/)[0]?.trim() ?? "";
+          expect(FACTS_LOOKUP, `${file} imports "${imported}" from ${FACTS} at run time`).toContain(
+            imported,
+          );
+        }
+      }
     }
   });
 

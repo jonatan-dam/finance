@@ -1,6 +1,7 @@
-// Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017) and Schedule
-// input from config (T033).
+// Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
+// input from config (T033) and Schedule from config (T034).
 import type { Money, Rate, RoundingMode } from "../core/index.js";
+import type { Label } from "../facts/index.js";
 
 /** How the principal is repaid: equal total payments (annuity) or equal principal parts (serial). */
 export type Amortisation = "annuity" | "serial";
@@ -51,3 +52,40 @@ export type ScheduleInput =
 export type ScheduleInputError =
   | { readonly kind: "invalid-input"; readonly field: "balance" | "annualRate" | "asOf" }
   | { readonly kind: "term-ended" };
+
+// ---- Schedule from config (T034) ----
+
+/** A yearly rate (a factor) and where it came from. `label` is the fact's label as stored. */
+export type ResolvedRate =
+  | { readonly source: "config"; readonly annualRate: Rate }
+  | {
+      readonly source: "fact";
+      readonly annualRate: Rate;
+      readonly factId: string;
+      readonly label: Label;
+    };
+
+/** Why no rate could be resolved. `prefix` is `rate.fact_prefix`; `factId` is the fact that was found. */
+export type LoanRateError =
+  | { readonly kind: "invalid-input"; readonly field: "asOf" }
+  | {
+      readonly kind: "rate-unavailable";
+      readonly reason: "unknown-series" | "no-period";
+      readonly prefix: string;
+    }
+  | {
+      readonly kind: "rate-unavailable";
+      readonly reason: "unknown-value" | "unit-mismatch";
+      readonly prefix: string;
+      readonly factId: string;
+    };
+
+/** A loan's schedule, with the rate and the mapped input it was built from. */
+export type LoanSchedule = {
+  readonly rate: ResolvedRate;
+  readonly input: ScheduleInput;
+  readonly rows: readonly ScheduleRow[];
+};
+
+/** Every way `loanScheduleFromConfig` can fail without throwing. */
+export type LoanScheduleError = LoanRateError | ScheduleInputError | LoanTermsError;
