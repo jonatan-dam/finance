@@ -43,7 +43,8 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** tests phase done; blocked at the tests gate, which reported that the changed
-  tests pass (see "Gate conflict"). A retry session changed no test (see "Retry session"). Not code-first (only `SPEC.md` changed under `src/` on the branch
+  tests pass (see "Gate conflict"). Two retry sessions changed no test (see "Retry session" and
+  "Second retry session"). Not code-first (only `SPEC.md` changed under `src/` on the branch
   before this phase).
 - **Done (tests phase, commit "T036: hand-off tests"):** the five amendments in the SPEC table, as
   stated, plus the T035 comment above the exports test. Interface stub: `src/loans/types.ts` now
@@ -78,6 +79,11 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
   field required. So the gate cannot pass in this phase, and in this session it will also report "no test
   file was added or changed". The owner has to approve the tests gate by hand or change the gate rule
   for type-only bugs.
+- **Second retry session (2026-12-17, decision, [U]):** the runner started the tests phase a third
+  time. No test file changed. Re-checked: `pnpm typecheck` passes, the full suite passes (151 files,
+  5556 tests), and a search finds no `?.`/`??` read of `rateSteps` in `src/loans` or `tests/helpers`.
+  Adding a test only to make the gate fail would break R5, so none was added. Further retries will
+  give the same result; the owner must approve the gate by hand.
 - SPEC-QUESTION: for a task whose only behaviour is a type, how should the tests gate accept the tests,
   given that it needs a passing type check and a runtime failure?
 - **Next step:** owner reviews the gate conflict and approves or rejects the tests gate. The implement
