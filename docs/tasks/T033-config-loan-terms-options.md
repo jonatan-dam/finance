@@ -91,18 +91,17 @@ examples, the invariants in its Invariants):
       rate 0–30 % in steps of 0.01 %, both kinds of loan, with and without `monthly_payment_ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T033-plan.md` is ready for the plan gate. The spec and tests
-  gates are approved, and the leftover test report is gone.
-- **Done:** the plan: 5 steps, design decisions D1–D11, every criterion mapped to a step and a test file.
-  Commit "T033: hand-off plan". No code, test or SPEC changed.
-- **Next step:** the owner reviews the plan and approves with `pnpm task approve T033 plan`. The implementer
-  then starts at step 1 (config options: schema and types together).
-- **Open questions:** none that block. The SPEC status lines for T033 still say draft; the implementer may
-  not edit SPEC.md, so they are left for the owner or a later chore.
-- **Failing checks:** `pnpm test`: 164 tests in 7 files fail, all new and all as intended until the
-  implement phase; the other 5161 pass.
-- **Files changed:** `docs/tasks/T033-plan.md`, `docs/tasks/T033-config-loan-terms-options.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** implement, done. All 5 plan steps are complete and `pnpm check` passes. The task is
+  ready for review.
+- **Done:** commits "T033: config schema and types for the two loan schedule options", "T033: a serial
+  loan needs the full term set", "T033: example config shows both loan schedule options on one loan",
+  "T033: map a configured loan to schedule input". No test, fixture, SPEC.md or package file changed.
+- **Next step:** review (`/review-task T033`, `/security-pass T033`), then open the PR. Mention in the PR
+  text that a serial loan configured with only `monthly_payment_ore` no longer loads (intended).
+- **Failing checks:** none (`pnpm check` exit 0; 1196 config tests and 305 loans tests pass).
+- **Files changed:** `src/config/schema.ts`, `src/config/types.ts`, `src/config/rules.ts`,
+  `config/example.json`, `src/loans/schedule-input.ts`, `src/loans/index.ts`, `docs/STATUS.md`,
+  this task file.
 
 ## Decisions and assumptions (with labels)
 - The mapping lives in `src/loans`; `src/config` stays schema and loading only [U: decision, task
@@ -149,3 +148,8 @@ examples, the invariants in its Invariants):
   whether a lender keeps the term after an extra payment on a serial loan.
 - Out of scope: rate changes within a schedule, extra payments and payment holidays, row dates and
   day-count interest, and wiring the mapping into a caller [U].
+- Decided in the implement phase [U: decision]:
+  - The two config defaults are module-private constants in `schema.ts`, not exported, since nothing
+    outside the schema needs them.
+  - The new serial message is "serial loan needs all of principal_ore, term_months and start_date"; the
+    message of the existing rule is unchanged.

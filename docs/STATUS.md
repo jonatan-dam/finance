@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T033 (feature, risk money, config and loans: loan schedule options and mapping): **plan written, at the plan gate**.
+T033 (feature, risk money, config and loans: loan schedule options and mapping): **implemented, `pnpm check` green; next: review and PR**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T032, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T033: implement phase after the plan gate. Other loans follow-ups, see below.
+2. T033: review (`/review-task`, `/security-pass`) and PR. Other loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -24,7 +24,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T033: plan gate: `pnpm task approve T033 plan`.
+- T033: review and PR (serial loans with only `monthly_payment_ore` now fail to load, as intended).
 - SPEC.md status lines for config and loans still say draft (T033 sections).
 - SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
