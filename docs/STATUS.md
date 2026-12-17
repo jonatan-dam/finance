@@ -6,19 +6,20 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T037 (feature, risk money, loans: extra payments and payment holidays by row number): **merged**.
+T038 (feature, risk money, config: dated extras and holidays in `loans[]`): spec written, awaiting the
+spec gate. T037 (loans: extras and holidays by row number): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T037, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T038: dated extra payments and payment holidays in `loans[]` config. Other loans follow-ups, see below.
+2. T038 spec gate (`pnpm task approve T038 spec`), then tests and implement. Other loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: dated extras and holidays in `loans[]` config (after T037); row dates and day-count
-interest (after core dates).
+Loans follow-ups: use T038's dated extras and holidays in `loanScheduleFromConfig` (after T038); row
+dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
