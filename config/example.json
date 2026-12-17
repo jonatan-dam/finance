@@ -88,6 +88,8 @@
       "start_date": "2025-01-01",
       "payment_day": 20,
       "fees_per_payment_ore": 5000,
+      "interest_rounding": "floor",
+      "max_schedule_rows": 600,
       "detection": {
         "payee_name_contains": "EXAMPLE MORTGAGE",
         "from_account": "acc-001"
