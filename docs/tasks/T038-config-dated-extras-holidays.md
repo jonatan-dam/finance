@@ -100,16 +100,28 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
       dates, amounts and kinds, ordered and unordered lists), on both loans of the fixture.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan written (`docs/tasks/T038-plan.md`, 6 steps); ready for the plan gate.
-  Tests gate: approved tests are the three `src/config/config.dated-plan*.test.ts` files (tests phase).
-- **Done:** plan, commit "T038: hand-off plan". Earlier: tests ("T038: hand-off tests"), spec
-  ("T038: hand-off spec").
-- **Next step:** plan gate; then the implement phase follows `docs/tasks/T038-plan.md`: schema fields and
-  entry shapes in `src/config/schema.ts`, order rules in `src/config/rules.ts`, required fields in
-  `src/config/types.ts`, the four fields on `loan-002` in `config/example.json`, then `pnpm check`.
-- **Failing checks:** only the 97 new T038 tests (expected until implementation).
-- **Files changed (plan phase):** `docs/tasks/T038-plan.md`, this file, `docs/STATUS.md`.
-- Open questions for the plan gate: none.
+- TEST-DISPUTE: src/config/config.dated-plan.test.ts > DX13 "…extra_payments, payment_holidays and
+  each entry are frozen" (line 455: `loan.extra_payments ?? []`, `loan.payment_holidays ?? []`) and
+  src/config/config.dated-plan.properties.test.ts, the invariant helper (lines 192 and 203:
+  `loan.extra_payments ?? []`, `loan.payment_holidays ?? []`): once `LoanConfig` makes the four fields
+  required, as DX12 and the SPEC types demand, `eslint .` reports four
+  `@typescript-eslint/no-unnecessary-condition` errors on these `??`. Lint is part of the pre-commit
+  hook and `pnpm check`, so DX12 and a passing `pnpm check` cannot both hold without a test change.
+  Suggested fix for the tests gate: drop the `?? []` (the fields are required). The tests phase checked
+  required fields with `pnpm typecheck` only, not lint [V: `eslint .` with required fields, 2026-12-17].
+- **Phase and state:** implement, blocked by the TEST-DISPUTE above (back to the tests gate).
+- **Done:** plan steps 1–3 and 5, commit "T038: validate dated extra payments and payment holidays on
+  loans; example config" (`schema.ts`: options, entry shapes, defaults, `isValidIsoDate`; `rules.ts`:
+  order rules; `config/example.json`: four fields on `loan-002`). Step 4 (make the four `LoanConfig`
+  fields required) was tried: typecheck and every test pass, but lint fails as in the dispute, so
+  `types.ts` keeps the optional stub with a note.
+- **Next step:** after the tests gate drops the `?? []` in the two test files, do plan step 4 in
+  `src/config/types.ts` (remove the `?` on the four fields and the stub comment), then plan step 6
+  (`pnpm check`).
+- **Failing checks:** `pnpm test`: the four DX12 type tests in `config.dated-plan-types.test.ts`
+  (fields still optional); 5847 of 5851 pass. Lint and typecheck pass.
+- **Files changed:** `src/config/schema.ts`, `src/config/rules.ts`, `src/config/types.ts`,
+  `config/example.json`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module `config`, type feature, risk money: the task adds amounts that change a loan schedule. Inferred
