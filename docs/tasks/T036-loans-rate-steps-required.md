@@ -42,65 +42,26 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
       no other file under `src/` changes. K17's export list still passes unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; blocked at the tests gate, which reported that the changed
-  tests pass (see "Gate conflict"). Three retry sessions changed no test (see "Retry session",
-  "Second retry session" and "Third retry session"; commits "T036: hand-off tests (retry, no test
-  change)", "(second retry, no test change)", "(third retry, no test change)"). Not code-first (only `SPEC.md` changed under `src/` on the branch
-  before this phase).
-- **Done (tests phase, commit "T036: hand-off tests"):** the five amendments in the SPEC table, as
-  stated, plus the T035 comment above the exports test. Interface stub: `src/loans/types.ts` now
-  declares `readonly rateSteps: readonly RateStep[]` as in the SPEC type; the old comment above it
-  (why it stayed optional) is left for the implement phase to drop. Per test file:
-  - `src/loans/schedule-from-config.exports.test.ts`: R1 (`Pick<LoanSchedule, "rateSteps">` equals
-    `{ readonly rateSteps: readonly RateStep[] }`; `Omit` check unchanged; `NonNullable` check gone).
-    Without the stub it fails `pnpm typecheck` (TS2322 at line 76); with the stub it passes.
-  - `src/loans/schedule-from-config.rate-changes.test.ts`: R2 (lines 59, 188, 243 without `??`/`?.`),
-    R3, R4 (K14 test kept). Without the stub: type errors at lines 63, 188, 243 (`rateSteps` possibly
-    `undefined`); with it, passes.
-  - `src/loans/schedule-from-config.rate-changes.properties.test.ts`: R2 (`stepsOf` returns
-    `value.rateSteps`), R4 (`Array.isArray` check kept). Without the stub: type error at line 301.
-  - R5: no other test line changed; `tests/helpers/` unchanged. A repository search finds no `?.`/`??`
-    read of `rateSteps` in `src/loans/*.test.ts` or `tests/helpers/`.
-- **Verified (with the stub):** `pnpm typecheck` passes; `eslint src/loans tests/helpers` is clean
-  (`Array.isArray` on the required field is not flagged by `no-unnecessary-condition`); all 20 loans
-  test files (536 tests) pass; `pnpm fixtures:check` passes.
-- **Gate conflict (decision, [U]):** the runner's tests gate needs `pnpm typecheck` to pass *and* the
-  changed tests to fail at runtime. No set of changes meets both for a type-only bug. First attempt:
-  tests only, `types.ts` unchanged; the pre-commit hook rejected that commit because the type check
-  fails at the five amended expressions, and hooks may not be skipped. So the tests phase also changed
-  the declaration in `types.ts` to the SPEC type (a stub the role may write). Now everything compiles
-  and passes, and the gate's "new tests must fail" check will fail. The red signal was the five type
-  errors before the stub, each for the right reason (field optional). The owner decides whether to
-  approve on this evidence.
-- **Retry session (2026-12-17, decision, [U]):** the runner restarted the tests phase straight after
-  the hand-off, because its gate found the changed tests passing. This session changed no test file.
-  Re-checked: `pnpm typecheck` passes, the three changed files pass (70 tests), and `eslint src/loans
-  tests/helpers` is clean. No test was added just to fail the gate. The SPEC's out-of-scope list rules
-  out "Tests outside the R2 table" (and R5 says the same), and the R2 expressions only compile with the
-  field required. So the gate cannot pass in this phase, and in this session it will also report "no test
-  file was added or changed". The owner has to approve the tests gate by hand or change the gate rule
-  for type-only bugs.
-- **Second retry session (2026-12-17, decision, [U]):** the runner started the tests phase a third
-  time. No test file changed. Re-checked: `pnpm typecheck` passes, the full suite passes (151 files,
-  5556 tests), and a search finds no `?.`/`??` read of `rateSteps` in `src/loans` or `tests/helpers`.
-  Adding a test only to make the gate fail would break R5, so none was added. Further retries will
-  give the same result; the owner must approve the gate by hand.
-- **Third retry session (2026-12-17, decision, [U]):** the runner started the tests phase a fourth
-  time. No test file changed, for the same reason (R5). Re-checked: `pnpm typecheck` passes, the full
-  suite passes (151 files, 5556 tests), and the only `?.`/`??` reads of `rateSteps` under `src/loans`
-  and `tests/helpers` are in the SPEC's amendment table. The tests gate needs a manual approval
-  (`approvals.log` has no T036 tests entry yet); restarting the phase will not change the result.
-- SPEC-QUESTION: for a task whose only behaviour is a type, how should the tests gate accept the tests,
-  given that it needs a passing type check and a runtime failure?
-- **Next step:** owner reviews the gate conflict and approves or rejects the tests gate. The implement
-  phase is then only: drop the "stays optional" comment above `rateSteps` in `src/loans/types.ts`, and
-  run `pnpm check` (R6).
-- **Failing checks:** none locally (typecheck, loans tests, fixtures:check pass). The runner's tests
-  gate will report that the changed tests pass.
-- **Files changed:** `src/loans/schedule-from-config.exports.test.ts`,
-  `src/loans/schedule-from-config.rate-changes.test.ts`,
-  `src/loans/schedule-from-config.rate-changes.properties.test.ts`, `src/loans/types.ts`,
+- **Phase and state:** plan phase done. `docs/tasks/T036-plan.md` is ready for the plan gate. The
+  tests gate was passed before this phase (the runner started the plan phase).
+- **Done (plan phase, commit "T036: hand-off plan"):** a 3-step plan. (1) In `src/loans/types.ts`,
+  replace the stale "stays optional" comment above `rateSteps` (lines 87–89) with a trailing comment
+  in the style of the other fields; keep `readonly rateSteps: readonly RateStep[]`. (2) Use
+  `git diff main --stat -- src` to confirm that no other `src/` file changed, and grep to confirm that
+  no `?.`/`??` read of `rateSteps` is left. (3) `pnpm test -- src/loans`, then `pnpm check`.
+- **Earlier phases:** the tests phase (commit "T036: hand-off tests") made the five amendments in the
+  SPEC table, and also the declaration stub in `types.ts`, because the pre-commit type check rejected
+  the amended tests without it. Three tests-phase retries changed nothing (the gate cannot see a
+  runtime failure for a type-only bug).
+- **Next step:** plan gate; then the implement phase follows `docs/tasks/T036-plan.md`.
+- **Failing checks:** none known (with the stub, typecheck, loans tests, eslint on `src/loans` and
+  `tests/helpers`, and fixtures:check passed in the tests phase).
+- **Files changed (this session):** `docs/tasks/T036-plan.md`,
   `docs/tasks/T036-loans-rate-steps-required.md`, `docs/STATUS.md`.
+- SPEC-QUESTION (still open, for the owner): how should the tests gate accept tests for a task whose
+  only behaviour is a type, when it needs a passing type check and a runtime failure?
+- Owner item: the `src/loans/SPEC.md` status line for T036 (line 9) still says "draft, awaiting spec
+  gate"; role sessions may not edit it.
 
 ## Decisions and assumptions (with labels)
 - Type `bug`: the code type deviates from the SPEC, which already says the field is required; no new
