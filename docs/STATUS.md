@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T039 (feature, risk security, planner page scripts, preview and charts): **implement done** (all 7 plan steps, `pnpm check` passes); review and security pass next.
+T039 (feature, risk security, planner page scripts, live preview and charts): **merged**.
 T038 (feature, risk money, config: dated extras and holidays in `loans[]`): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T038, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
-Runner state (`pnpm task status`) is the source of truth for phases.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
 2. Loans: map the config's dated extras and holidays to schedule rows in `loanScheduleFromConfig`.
-3. T039: `/review-task T039` and `/security-pass T039`, then a browser check with `pnpm finance:demo`.
+3. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
+   Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -28,9 +28,8 @@ large `busyTimeoutMs`.
 
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038),
-  secret-refs, store and config (T032); guard refused. Planner-web's T032 line fixed in T039.
-- T039 before merge: add `build:client` to `package.json` (implementer may not); W47/W48 lack a test.
+- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038), planner-web,
+  secret-refs, store and config (T032); guard refused.
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

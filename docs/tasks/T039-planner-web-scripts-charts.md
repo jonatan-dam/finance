@@ -94,8 +94,7 @@ Without scripts
 
 ## Progress / hand-off (written by /end-session)
 ### Implement phase, session 2 (current; the notes below are history)
-- **Phase and state:** implement done. All 7 plan steps done; `pnpm check` passes. Ready for review
-  and the security pass.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** "T039: client scripts, preview panel, charts and regenerated client-files.ts" (steps 5 to 7),
   "T039: record client implementation decisions". W46 to W61 and Z1 to Z16 pass (896 module tests).
   W47 checked by command: two generator runs give the same file, one entry per `client/*.ts`, every
