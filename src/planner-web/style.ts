@@ -12,4 +12,11 @@ label { display: inline-block; }
 input, select, button { font: inherit; }
 .errors { border-left: 0.25rem solid #c33; padding-left: 1rem; }
 .note { font-style: italic; }
+.preview { border: 1px solid #8886; margin-block: 1rem; padding: 0 1rem; }
+.field-error { color: #c33; margin-left: 0.5rem; }
+svg { display: block; margin-block: 1rem; max-width: 100%; }
+.bar.baseline { fill: #8888; }
+.bar.scenario { fill: #36c; }
+.limit { stroke: #c33; stroke-width: 2; }
+.axis { stroke: #888; }
 `;

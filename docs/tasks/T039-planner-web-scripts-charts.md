@@ -253,3 +253,17 @@ Without scripts
   writes only under `import.meta.main`, since W1 forbids `process.` in the module [U, planner].
 - The planner gives a one-month snapshot, so charts over time are out of scope [V: `src/planner/SPEC.md`].
 - No new public fact is needed: both constants are interface timing and geometry.
+- Implementer decisions [U, implementer, 2026-12-17]:
+  - `client-files.ts` starts with `// biome-ignore-all format: ...` so that Biome leaves the generated
+    strings alone; `biome ci` passes on it (checked). No layout mimicry in the generator.
+  - `RouteMatch` carries the script name as `file` (not `name`, which is the route name).
+  - `WireFieldError.message` is the form's rule text alone (e.g. "must be ..."), without the
+    `<field>: ` prefix the error list shows; W54 checks that the page line contains it.
+  - A `parseScenario` issue path is mapped to its form field (`changes.N.annualRate` to `rate`,
+    `edits.categories.X` to `category.X`, and so on) in `preview.ts`.
+  - A storage `RepositoryError` on a JSON route gives 500 `refused` `internal` with event
+    `storage-error`, like the HTML routes' event.
+  - `preview.ts` re-parses the serialised scenario itself instead of exporting `checkedDocument`,
+    so the evaluated scenario is exactly what would be read back after saving.
+  - The panel sits right after the "Edit the budget" section on the compare page, and after the
+    change form on the change-form page. `DISCLAIMER` and `previewPanel` live in `pages.ts`.

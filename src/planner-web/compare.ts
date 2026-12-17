@@ -20,9 +20,11 @@ import { formatAmount, formatMoney } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
 import {
   baselineProblem,
+  DISCLAIMER,
   errorList,
   pageReply,
   postForm,
+  previewPanel,
   problemLines,
   type Reply,
   textField,
@@ -323,7 +325,10 @@ function editsForm(
       ? NOTHING
       : html`<th scope="col">In the scenario</th><th scope="col">Past average</th>`;
   const table = html`<table><thead><tr><td></td><th scope="col">Your amount (kr)</th>${headings}</tr></thead><tbody>${lines}</tbody></table><button>Save amounts</button>`;
-  return html`<section><h2>Edit the budget</h2><p>An amount you fill in is kept. An empty field follows the suggestion.</p>${postForm(scenarioPath(id, "/edits"), csrf, revision, table)}</section>`;
+  const preview = scenarioPath(id, "/preview/edits");
+  const form = postForm(scenarioPath(id, "/edits"), csrf, revision, table, "stacked", preview);
+  return html`<section><h2>Edit the budget</h2><p>An amount you fill in is kept. An empty field follows the suggestion.</p>${form}</section>
+${previewPanel(id)}`;
 }
 
 function nameForms(
@@ -365,7 +370,7 @@ export function comparePage(
     const evaluation = evaluated.ok ? evaluated.value : null;
     edits = editsForm(csrf, record, scenario, plan, evaluation, typedIn("edits"));
   } else result = baselineProblem(baseline.error);
-  const body = html`<p class="note">Estimates for planning, not financial advice.</p>
+  const body = html`<p class="note">${DISCLAIMER}</p>
 ${errorList(refused?.errors ?? null)}
 ${result}
 ${changeList(csrf, record, scenario, changed?.ok === true)}
@@ -378,5 +383,6 @@ ${nameForms(csrf, record, scenario, typedIn)}
     csrf,
     body,
     baselineEvent(baseline),
+    baseline.ok,
   );
 }
