@@ -1,0 +1,134 @@
+{
+  "_synthetic": true,
+  "_comment": "The facts that index FY of src/loans/SPEC.md § Synthetic examples (Rate changes within a schedule, T035) adds to index FX (facts-fx.json). Every value is invented.",
+  "facts": [
+    {
+      "id": "example.step_rate.p1",
+      "value": "4.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-01-01",
+      "applies_to": "2030-03-31",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.step_rate.p2",
+      "value": "unknown",
+      "unit": "percent_per_year",
+      "applies_from": "2030-04-01",
+      "applies_to": "2030-06-30",
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.step_rate.p3",
+      "value": "6.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-07-01",
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.same_rate.p1",
+      "value": "4.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-01-01",
+      "applies_to": "2030-06-30",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.same_rate.p2",
+      "value": "4.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-07-01",
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.neg_later.p1",
+      "value": "4.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-01-01",
+      "applies_to": "2030-06-30",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "example.neg_later.p2",
+      "value": "-1.0",
+      "unit": "percent_per_year",
+      "applies_from": "2030-07-01",
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    }
+  ]
+}

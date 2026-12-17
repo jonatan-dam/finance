@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T034 (feature, risk money, loans: schedule from a configured loan): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T034, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T035 (feature, risk money, loans: rate changes within a schedule): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T035, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
@@ -17,7 +17,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: rate changes within a schedule (T035, task created); extra payments and payment
+Loans follow-ups: make `LoanSchedule.rateSteps` required (needs a test change); extra payments and payment
 holidays; row dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
@@ -25,7 +25,8 @@ large `busyTimeoutMs`.
 ## Waiting on the owner
 
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status lines for config and loans still say draft (T033 and T034 sections); SPEC.md status line for loans still says draft.
+- SPEC.md status line for loans still says draft (T035 section); the guard refused the edit.
+- SPEC.md status lines for config and loans still say draft (T033 and T034 sections).
 - SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).

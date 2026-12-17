@@ -1,14 +1,18 @@
 // Public API of src/loans (SPEC.md). Only re-exports: the implementation lives in the module's own files.
-// Amortisation (T012, T017), Schedule input from config (T033) and Schedule from config (T034).
-// Payment detection and Year-end check are not specified yet and export nothing.
+// Amortisation (T012, T017), Schedule input from config (T033), Schedule from config (T034) and Rate
+// changes within a schedule (T035). Payment detection and Year-end check are not specified yet and
+// export nothing.
 export type {
   Amortisation,
+  CarriedRate,
   LoanConventions,
   LoanRateError,
   LoanSchedule,
   LoanScheduleError,
   LoanTerms,
   LoanTermsError,
+  RateChange,
+  RateStep,
   ResolvedRate,
   ScheduleInput,
   ScheduleInputError,
@@ -17,9 +21,11 @@ export type {
 
 export {
   amortisationSchedule,
+  amortisationScheduleWithRateChanges,
   DEFAULT_LOAN_CONVENTIONS,
   monthlyInterest,
   scheduleFromPayment,
+  scheduleFromPaymentWithRateChanges,
 } from "./amortisation.js";
 
 export { scheduleInputFromConfig } from "./schedule-input.js";

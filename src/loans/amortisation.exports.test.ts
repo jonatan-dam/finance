@@ -26,6 +26,8 @@ const SPEC_FUNCTIONS = [
   "scheduleInputFromConfig", // T033, M13
   "resolveLoanRate", // T034, N10
   "loanScheduleFromConfig", // T034, N10
+  "amortisationScheduleWithRateChanges", // T035, K17
+  "scheduleFromPaymentWithRateChanges", // T035, K17
 ];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS"];
 

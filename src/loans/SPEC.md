@@ -4,6 +4,8 @@ Status: Amortisation approved at the T012 spec gate (PR #36) and implemented in 
 T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged.
 Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, awaiting spec gate.
 Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N11): draft, awaiting spec gate.
+Rate changes within a schedule (T035: rate-change schedule functions, `rateSteps`, K1–K18; amends T034
+rule 5, the composition, N6 and N8): draft, awaiting spec gate.
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -288,6 +290,8 @@ export function loanScheduleFromConfig(
 ): MoneyResult<LoanSchedule, LoanScheduleError>;
 ```
 
+T035 adds the field `rateSteps` to `LoanSchedule` (§ Rate changes within a schedule).
+
 #### Rate rules (`resolveLoanRate`)
 
 1. `asOf` is checked first, with the rule of the Mapping rules table (row 3), for both sources. An
@@ -307,9 +311,13 @@ export function loanScheduleFromConfig(
 4. The fact's label is copied as stored. A fact labelled `L` or `U` is used, not refused. A negative
    fact value is returned as it is (core `parsePercent` accepts it); the mapping then rejects it.
 5. One rate is resolved, on `asOf`, and used for every row, also when a later period of the series
-   starts within the schedule.
+   starts within the schedule. *Amended by T035:* `resolveLoanRate` still resolves one rate, on `asOf`;
+   it is row 1's rate. Later rows of a fact-rate loan follow § Rate changes within a schedule.
 
 #### Composition rules (`loanScheduleFromConfig`)
+
+*Amended by T035:* step 4 below is replaced by steps 4–6 of § Rate changes within a schedule, and the
+result gains `rateSteps`. Steps 1–3 and their order are unchanged.
 
 Checked in this order; the first failure is the result, unchanged:
 
@@ -330,6 +338,168 @@ rate cannot be resolved. A missing rate is reported before `term-ended`.
 propagate unchanged: the `TypeError` for a loan that config would have rejected, a `TypeError` for a
 rate not built by core, and a `RangeError` from core or the schedule functions. `UnknownFactError` is
 never thrown (rule 3.1).
+
+<a id="rate-changes-within-a-schedule"></a>
+
+### Rate changes within a schedule
+
+Specified in T035. A schedule can use more than one yearly rate. Two schedule functions in Amortisation
+take the rate changes by row number (no dates, no facts). `loanScheduleFromConfig` derives those changes
+from the periods of the loan's dated fact series and reports which rate each row used. A config rate
+(`rate.value`) stays one rate for the whole schedule.
+
+```ts
+import type { Money, MoneyResult, Rate } from "../core/index.js";
+
+/** A yearly rate (a factor, ≥ 0) that applies from row `fromRow` (1-based, ≥ 2) until the next change. */
+export type RateChange = { readonly fromRow: number; readonly annualRate: Rate };
+
+/** As `amortisationSchedule`, with the rate changing at the given rows: an annuity gets a new payment at each change, a serial loan keeps its principal parts. */
+export function amortisationScheduleWithRateChanges(
+  terms: LoanTerms,
+  changes: readonly RateChange[],
+  conventions?: LoanConventions,
+): MoneyResult<readonly ScheduleRow[], LoanTermsError>;
+
+/** As `scheduleFromPayment`, with the rate changing at the given rows; every row but the last still pays `payment`. */
+export function scheduleFromPaymentWithRateChanges(
+  balance: Money,
+  annualRate: Rate,
+  payment: Money,
+  feePerPayment: Money,
+  changes: readonly RateChange[],
+  conventions?: LoanConventions,
+): MoneyResult<readonly ScheduleRow[], LoanTermsError>;
+
+/** Why a row kept the previous row's rate: no period covers its rate date, or the covering fact is not usable. */
+export type CarriedRate =
+  | { readonly reason: "no-period" }
+  | { readonly reason: "unknown-value" | "unit-mismatch" | "negative-value"; readonly factId: string };
+
+/** The rate used from row `fromRow` until the next step. `carried` is null when the rate was found for these rows. */
+export type RateStep = {
+  readonly fromRow: number;
+  readonly rate: ResolvedRate;
+  readonly carried: CarriedRate | null;
+};
+
+/** (T034, amended by T035) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
+export type LoanSchedule = {
+  readonly rate: ResolvedRate;              // row 1's rate, as in T034
+  readonly input: ScheduleInput;            // as in T034: built with row 1's rate
+  readonly rateSteps: readonly RateStep[];  // new in T035
+  readonly rows: readonly ScheduleRow[];
+};
+```
+
+`resolveLoanRate`, `loanScheduleFromConfig`'s signature and `LoanScheduleError` are unchanged.
+
+#### Rate-change rules (Amortisation)
+
+Amounts are øre; `conventions` omitted means `DEFAULT_LOAN_CONVENTIONS`. Everything in § Amortisation
+Rules holds unless stated here.
+
+**Rate of a row**: row i uses the `annualRate` of the last change with `fromRow ≤ i`; with no such change
+it uses `terms.annualRate` (or `annualRate`). Row i's interest is
+`monthlyInterest(b, rate of row i, interestRounding)` on its opening balance `b`. A change whose
+`fromRow` is beyond the last row has no effect; the row count is not known in advance, so this is not an
+error.
+
+**Serial**: the principal parts are `allocate(principal, termMonths)` in order, as in T012, whatever the
+changes. Only the interest, and so the payment, changes. The row count is the same as for
+`amortisationSchedule`.
+
+**Annuity with a term** (`amortisationScheduleWithRateChanges`, `amortisation: "annuity"`, term `n`):
+row 1's payment is the T012 annuity payment for `(principal, rate of row 1, n)`. At row i ≥ 2, with
+opening balance `b > 0`:
+- if the rate of row i is not equal to the rate of row i − 1 (core `rateEquals` is false), the payment
+  from row i on is the T012 annuity payment for `(b, rate of row i, n − i + 1)`: the smallest whole-øre
+  payment that brings `b` to 0 within the remaining rows at that rate;
+- otherwise the payment stays the previous row's payment. A change to the same value therefore has no
+  effect: the payment is not recomputed and cannot drift by an øre.
+
+Each row then follows the fixed-payment rule `p_i = min(P − I, b)` with that payment `P` and the row's
+interest `I`. The schedule always ends within `n` rows and never gives `payment-too-low`.
+
+**Fixed payment** (`scheduleFromPaymentWithRateChanges`, payment `P`): `P` never changes;
+`p_i = min(P − I_i, b)` with row i's interest `I_i`. If any row has `P ≤ I_i`, the result is
+`payment-too-low`, also when a later change would lower the rate (no row may add interest to the
+balance). As in T012 and T017, `payment-too-low` also when the balance does not reach 0 within `maxRows`
+rows. The early checks of T012 and T017 still apply: `P ≤` row 1's interest, or `ceil(b ÷ P) > maxRows`,
+give `payment-too-low` without iterating.
+
+**No changes**: with `changes` empty (or only changes to the value already in force), each function
+gives exactly the result of `amortisationSchedule` or `scheduleFromPayment` for the same other arguments.
+
+**Validation**: first the whole table of § Amortisation Rules, in its order, for the matching function.
+Then each change in list order, first `changes[i].fromRow`, then `changes[i].annualRate`. The first
+failure is returned as `invalid-terms` with that `field` (for example `changes[0].fromRow`):
+
+| Field | Rule |
+|---|---|
+| `changes[i].fromRow` | a safe integer ≥ 2, and greater than `changes[i − 1].fromRow` for i ≥ 1 |
+| `changes[i].annualRate` | ≥ 0 |
+
+Validation runs before the zero-balance rule, so invalid changes with a zero principal still fail.
+`changes` that is not an array throws `TypeError` (a programmer error). A change `annualRate` not built
+by core makes core throw `TypeError`; an amount outside the safe range throws `RangeError`, as in T017.
+
+#### Row rate rules (`loanScheduleFromConfig`)
+
+**Payment day of a row**: row k's payment day is the k-th planned payment day after `asOf` (§ Mapping
+rules, Payment days). For a `term` input the planned payment days start at the first payment; for a
+`payment` input every calendar month has one. A payment on `asOf` counts as made, so row 1's payment day
+is after `asOf`.
+
+**Rate of a row**:
+- Config rate (`rate.source: "config"`): every row uses `rate.value`. No fact is read.
+- Fact rate, row 1: the rate resolved on `asOf` (Composition step 2), as in T034.
+- Fact rate, row k ≥ 2: the *rate date* of row k is the day after row k − 1's payment day (the first day
+  of row k's interest period). The rate is looked up as in facts `factOn(facts, rate.fact_prefix, rate
+  date)`:
+
+| Lookup result for the rate date | Rate of row k | `carried` |
+|---|---|---|
+| a fact with a known value ≥ 0 and unit `percent_per_year` | that fact: `{ source: "fact", annualRate: asRate(fact), factId, label }` | null |
+| no period covers the date, or the date is after 9999-12-31 | row k − 1's rate | `{ reason: "no-period" }` |
+| the covering fact's value is `"unknown"` | row k − 1's rate | `{ reason: "unknown-value", factId }` |
+| its unit is not `percent_per_year` | row k − 1's rate | `{ reason: "unit-mismatch", factId }` |
+| its value is below 0 | row k − 1's rate | `{ reason: "negative-value", factId }` |
+
+The checks run in this order: a covering period, then `"unknown"`, then the unit (as in T034), then the
+sign; the first that fails decides `carried`. "Row k − 1's rate" is that row's whole `ResolvedRate`, so a run of carried rows keeps the fact
+that was last found, with its id and label. Labels are copied as stored; a fact labelled `L` or `U` is
+used.
+
+So a new rate applies from the first row whose interest period starts on or after the period's
+`applies_from`. One payment period is never split between two rates; a row whose payment day is the
+first day of a new period still uses the old rate.
+
+#### Composition rules, T035 (`loanScheduleFromConfig`)
+
+| Step | Check or call | Failure |
+|---|---|---|
+| 1–3 | as in T034: `balance`, `resolveLoanRate` on `asOf`, `scheduleInputFromConfig` with row 1's rate | as in T034 |
+| 4 | the rate of each row (Row rate rules); `changes` is `{ fromRow: k, annualRate }` for every row k ≥ 2 whose `annualRate` is not `rateEquals` to row k − 1's, in increasing k. A carried row never makes a change. A config rate gives no changes | never fails |
+| 5 | `kind: "term"`: `amortisationScheduleWithRateChanges(input.terms, changes, input.conventions)`; `kind: "payment"`: `scheduleFromPaymentWithRateChanges(input.balance, input.annualRate, input.payment, input.feePerPayment, changes, input.conventions)` | `invalid-terms`, `payment-too-low` |
+| 6 | `rateSteps` from the rows built | never fails |
+
+On success the result is `{ rate, input, rateSteps, rows }`. `rate` and `input` are as in T034, and
+`rows` is step 5's value.
+
+**`rateSteps`**: step 1 is `{ fromRow: 1, rate, carried: null }`. For k from 2 to the number of rows, a
+new step `{ fromRow: k, rate, carried }` starts when row k's rate or `carried` is not deep-equal to row
+k − 1's. Rows that are not built make no step. An empty schedule (zero balance) has only step 1. A
+config rate always has one step.
+
+**Lookups**: changes at rows that the schedule does not reach have no effect (Rate-change rules), so an
+implementation may pass any change list that agrees with the row rates up to the last row built. It
+need not look up every row: it may, for example, map the series' period boundaries to row numbers. Its
+work must not grow with `max_schedule_rows` when the schedule ends early (K15).
+
+Step 5 never returns a `changes[…]` field from `loanScheduleFromConfig`: steps 1–4 only produce changes
+with `fromRow ≥ 2`, increasing, and rates ≥ 0. A negative fact on row 1 is still `invalid-input`
+`annualRate` (step 3, T034). Thrown errors are as in T034.
 
 ### Payment detection
 
@@ -425,9 +595,12 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
 - [ ] N6 Success: for Z1, Z2, Z3, Z12 and Z15, `input` deep-equals `scheduleInputFromConfig(loan,
       balance, rate.annualRate, asOf)` and `rows` deep-equals the result of the schedule function that
       `input.kind` names, called with `input`'s fields. Z1 and Z12 also give the stated rows.
+      *Amended by T035 (K16):* `rows` deep-equals the result of the rate-change function that
+      `input.kind` names, called with `input`'s fields and the changes of Composition step 4 (T035).
 - [ ] N7 Pass-through: Z6 gives `term-ended`, Z14 gives `invalid-terms` `termMonths` and Z13 gives
       `payment-too-low`, each equal to the error that the called function returns.
 - [ ] N8 One rate per schedule: Z15 uses p1's 4 % on every row, also on rows after p2 starts.
+      *Superseded by T035 (K9, V1):* Z15's rows after p2 starts use 5 %.
 - [ ] N9 Thrown errors propagate: a serial loan without `term_months` (cast) throws `TypeError`, and a
       config `rate.value` of `{}` cast to `Rate` throws `TypeError`, from `loanScheduleFromConfig`. No
       call with index FX throws `UnknownFactError` (N3, N4, N5).
@@ -441,6 +614,68 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
 - [ ] N11 Property tests (fast-check) check every T034 invariant below over generated facts and loans:
       a series of 1–5 adjacent periods in 2000–2060 (the last one open or closed), rates 0–30 % in steps
       of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
+
+### Rate changes within a schedule (T035)
+
+- [ ] K1 No changes: both rate-change functions with `changes` empty give exactly the result of
+      `amortisationSchedule` or `scheduleFromPayment` for the same arguments (W1 and the property test),
+      for both kinds of loan and every result, failures included.
+- [ ] K2 Rate of a row: each row's interest is `monthlyInterest(opening balance, rate of that row,
+      interestRounding)`, where the rate is that of the last change with `fromRow` ≤ the row (W5, W6).
+- [ ] K3 Annuity with a term: at a change to a different value, the payment from that row on is the
+      smallest whole-øre payment that clears the opening balance within the remaining rows at the new
+      rate (W2, W3). The rows from a change row up to the row before the next change equal the first rows
+      of `amortisationSchedule` for (opening balance, new rate, remaining rows). The schedule has at most
+      `termMonths` rows and never gives `payment-too-low`.
+- [ ] K4 Only on change: an annuity change to the value already in force changes nothing (W4: X3's
+      rows; a recomputed payment would be 333).
+- [ ] K5 Serial: the principal parts are `allocate(principal, termMonths)` in order, and the row count
+      equals `amortisationSchedule`'s, whatever the changes (W5).
+- [ ] K6 Fixed payment: every row but the last pays `payment` (W6). A row whose interest reaches the
+      payment gives `payment-too-low` (W7). A change beyond the last row has no effect (W8; W1 with
+      `fromRow` 4).
+- [ ] K7 Validation: every case of W9 gives `invalid-terms` with the stated field. The Amortisation
+      table is checked before any change; changes are checked in list order, `fromRow` before
+      `annualRate`; a zero balance with an invalid change still fails.
+- [ ] K8 Thrown errors: a change `annualRate` of `{}` cast to `Rate`, and `changes` of `null` cast, throw
+      `TypeError` from both functions (W10). An annuity whose recomputed payment would exceed
+      `Number.MAX_SAFE_INTEGER` throws `RangeError`.
+- [ ] K9 Row rates from the series: V1, V2, V3 and V4 give the stated rates per row and the stated
+      interest. A new period applies from the first row whose interest period starts on or after its
+      `applies_from` (V4); a row whose payment day is the period's first day keeps the old rate (V3).
+- [ ] K10 `rateSteps`: V1–V12 give exactly the stated steps. The first step is `{ fromRow: 1, rate,
+      carried: null }` with `rate` equal to the result's `rate`. A config rate has one step (V11). An
+      empty schedule has one step (V12).
+- [ ] K11 Carried rates: V5 (no period after the series ends), V6 (`"unknown"` value) and V9 (negative
+      value) keep the previous row's rate for the carried rows, with the stated `carried`, and their
+      interest uses that rate.
+- [ ] K12 Annuity with a term from config: V7 (same value in a new period: rows equal the single-rate
+      schedule, no new payment) and V8 (new payment 102 434 from row 8; rows 8–12 equal
+      `amortisationSchedule` for the balance after row 7 at 5 % over 5 rows).
+- [ ] K13 Fixed payment from config: V10 gives the stated rows, with payment 250 000 kept after the
+      change at row 3.
+- [ ] K14 Composition: for V1–V12, `rate` and `input` deep-equal what T034 gives for the same call
+      (`resolveLoanRate` and `scheduleInputFromConfig` with row 1's rate), and `rows` deep-equals the
+      rate-change function that `input.kind` names, called with the changes of step 4. Failures are as in
+      T034 (Z4–Z11, Z13, Z14 unchanged); no result has an `invalid-terms` field starting with `changes`.
+- [ ] K15 Bounded work: V10 with `max_schedule_rows` 1 000 000 000 gives the same result and finishes
+      within the default test timeout. With prefix `example.missing` it still gives `unknown-series`
+      without throwing.
+- [ ] K16 Approved tests: the tests phase changes only these approved loans tests, and only as stated.
+      In `schedule-from-config.compose.test.ts`: the N6 rows check (amended N6), the Z12 whole-result
+      check (adds `rateSteps`, V11) and the N8 test (replaced by V1). In
+      `schedule-from-config.properties.test.ts` and its helper `composeReference`: the N11 composition
+      property follows the T035 composition. In the exports tests: the runtime export list (K17). If any
+      other approved test fails, the tests phase stops and reports it.
+- [ ] K17 `src/loans/index.ts` exports `amortisationScheduleWithRateChanges`,
+      `scheduleFromPaymentWithRateChanges` and the types `RateChange`, `CarriedRate` and `RateStep`
+      besides the names of A16, M13 and N10, and nothing else. Imports stay as in N10 (`src/facts` at
+      runtime: lookup functions only, no file read). The rest of A16 (no `Date`, no `Math.random`, no
+      floating point on money, no rate literal) holds for the new code.
+- [ ] K18 Property tests (fast-check) check every T035 invariant below. Amortisation: the terms of A15
+      with 0–5 changes, `fromRow` 2 to `termMonths` + 2, rates 0–30 % in steps of 0.01 %, some changes to
+      the value in force. Config: the series, loans and dates of N11, with series that have gaps, an
+      `"unknown"` period and a closed last period.
 
 ## Invariants
 
@@ -491,6 +726,33 @@ and every argument:
   `label` its stored label, and `annualRate` equals `asRate` of it. Two dates in the same period give
   the same rate.
 - `UnknownFactError` is never thrown. No label is changed.
+- Pure and deterministic; the loan, the balance and the facts index are not mutated.
+
+Rate changes within a schedule (T035). For the rate-change functions, every valid input:
+- With no changes, or only changes to the value in force, the result equals `amortisationSchedule` or
+  `scheduleFromPayment` for the same other arguments. Changes beyond the last row change nothing.
+- Every T012 row invariant holds except the equal payment: `index` without gaps, `payment = interest +
+  principal`, `principal > 0`, `interest ≥ 0`, `fee = feePerPayment`, `balanceAfter` falls strictly to 0
+  at the last row only, and the principal parts sum to the balance.
+- Row i's interest is `monthlyInterest(opening balance, rate of row i, interestRounding)`.
+- Serial: the principal parts are `allocate(B, termMonths)` in order; the row count does not depend on
+  the changes.
+- Annuity with a term: at most `termMonths` rows, never `payment-too-low`; the payment is equal on every
+  row of a run without a change of value, except the schedule's last row, which is ≤ it.
+- Fixed payment: every row but the last pays `payment`; the last is ≤ it; at most `maxRows` rows.
+- Pure and deterministic; the changes and the other inputs are not mutated.
+
+For `loanScheduleFromConfig`, every loan that config accepts, every facts index that facts accepts and
+every argument:
+- `rate` and `input` are what T034 gives; a failure is what T034 gives, or a failure of step 5.
+- `rateSteps` starts with `{ fromRow: 1, rate, carried: null }`; `fromRow` rises strictly and is at
+  most the row count (or 1); two adjacent steps differ in `rate` or `carried`.
+- Each row's interest uses the `annualRate` of the step that covers it, and that rate follows the Row
+  rate rules (a reference that calls `factOn` for every row's rate date gives the same rows and steps).
+- A config rate, or a series whose covering period also covers every later rate date, gives the
+  single-rate rows of T034 and one step.
+- A carried step has the same `rate` as the step before it.
+- No `invalid-terms` field starts with `changes`; `UnknownFactError` is never thrown; no label is changed.
 - Pure and deterministic; the loan, the balance and the facts index are not mutated.
 
 ## Synthetic examples
@@ -591,7 +853,57 @@ no fee, default options, `rate: { source: "fact", fact_prefix: "example.loan_rat
 | Z12 | Loan Q, balance 1 000 000, as of 2026-12-31, an index with no facts | `ok`: rate `{ source: "config", annualRate: parsePercent("0") }`; input `payment` (as Y2); 4 rows with payment 250 000 and fee 5 000 each |
 | Z13 | Loan Q with `rate.value` `parsePercent("12")`, balance 100 000 000, as of 2026-12-31 | `payment-too-low` (row 1 interest 1 000 000 is above the payment) |
 | Z14 | Loan F with `max_schedule_rows` 6, as Z1 | `invalid-terms` `termMonths` |
-| Z15 | Loan F, balance 600 000, as of 2030-06-25 | `ok`: p1, 4 %; `termMonths` 6; every row's interest is `monthlyInterest(opening balance, 4 %, …)`: 2 000, 1 667, 1 333, 1 000, 667, 333, although the six payments (2030-07-20 to 2030-12-20) fall in p2's period |
+| Z15 | Loan F, balance 600 000, as of 2030-06-25 | `ok`: p1, 4 %; `termMonths` 6; every row's interest is `monthlyInterest(opening balance, 4 %, …)`: 2 000, 1 667, 1 333, 1 000, 667, 333, although the six payments (2030-07-20 to 2030-12-20) fall in p2's period. *Superseded by T035:* see V1 |
+
+Rate changes within a schedule (T035), rate-change functions. Default conventions, fee 0 unless stated.
+
+| # | Call | Expected |
+|---|---|---|
+| W1 | `amortisationScheduleWithRateChanges`, annuity, principal 1 000, rate 0, 3 months, `changes` `[]`; and with `[{ fromRow: 4, annualRate: 12 % }]` | both: X3's rows (payment 334, 334, 332) |
+| W2 | annuity, principal 100 000, 12 %, 2 months, `[{ fromRow: 2, annualRate: 0 }]` | row 1 as X4: payment 50 751, interest 1 000, principal 49 751, balanceAfter 50 249. Row 2: interest 0, principal 50 249, payment 50 249, balanceAfter 0 |
+| W3 | annuity, principal 1 200, rate 0, 3 months, `[{ fromRow: 2, annualRate: 12 % }]` | row 1: payment 400, interest 0, balanceAfter 800. New payment 406: row 2 interest 8, principal 398, balanceAfter 402; row 3 interest 4, principal 402, payment 406, balanceAfter 0 (405 leaves 403, and 403 + 4 > 405) |
+| W4 | annuity, principal 1 000, rate 0, 3 months, `[{ fromRow: 2, annualRate: 0 }]` | X3's rows (334, 334, 332): no new payment (recomputing would give 333, 333) |
+| W5 | serial, principal 1 200 000, 12 %, 12 months, fee 5 000, `[{ fromRow: 7, annualRate: 0 }]` | principal 100 000 on every row; interest 12 000, 11 000, 10 000, 9 000, 8 000, 7 000, then 0 on rows 7–12 (payment 100 000); fee 5 000 on every row; total interest 57 000 |
+| W6 | `scheduleFromPaymentWithRateChanges(1 000, rate 0, 300, 0, [{ fromRow: 2, annualRate: 12 % }])` | interest 0, 7, 4, 1; principal 300, 293, 296, 111; balanceAfter 700, 407, 111, 0; payment 300, 300, 300, 112 |
+| W7 | `scheduleFromPaymentWithRateChanges(100 000, rate 0, 1 000, 0, [{ fromRow: 2, annualRate: 24 % }])` | `payment-too-low` (row 2 interest on 99 000 is 1 980 ≥ 1 000) |
+| W8 | `scheduleFromPaymentWithRateChanges(1 000, rate 0, 300, 0, [{ fromRow: 5, annualRate: 12 % }])` | X8's rows (the schedule ends at row 4) |
+| W9 | annuity, principal 1 000, rate 0, 3 months, with `changes`: `[{1, 0}]`; `[{2.5, 0}]`; `[{3, 0}, {3, 0}]`; `[{3, 0}, {2, 0}]`; `[{2, −1 %}]`; `[{2, −1 %}, {1, 0}]`; principal 0 with `[{1, 0}]`; `termMonths` 0 with `[{1, 0}]`; and `scheduleFromPaymentWithRateChanges(1 000, 0, 0, 0, [{1, 0}])` | `invalid-terms` with field `changes[0].fromRow`; `changes[0].fromRow`; `changes[1].fromRow`; `changes[1].fromRow`; `changes[0].annualRate`; `changes[0].annualRate`; `changes[0].fromRow`; `termMonths`; `payment` |
+| W10 | a change `annualRate` of `{}` cast to `Rate`; `changes` `null` cast, for both functions | throws `TypeError` |
+
+(`{2, 0}` is short for `{ fromRow: 2, annualRate: parsePercent("0") }`; "−1 %" is `parsePercent("-1")`.)
+
+Facts index FY: index FX plus these facts (label `V` unless stated, unit `percent_per_year`):
+
+| id | value | applies_from | applies_to |
+|---|---|---|---|
+| `example.step_rate.p1` | `"4.0"` | 2030-01-01 | 2030-03-31 |
+| `example.step_rate.p2` | `"unknown"` (label `?`, status `unknown`) | 2030-04-01 | 2030-06-30 |
+| `example.step_rate.p3` | `"6.0"` | 2030-07-01 | null |
+| `example.same_rate.p1` | `"4.0"` | 2030-01-01 | 2030-06-30 |
+| `example.same_rate.p2` | `"4.0"` | 2030-07-01 | null |
+| `example.neg_later.p1` | `"4.0"` | 2030-01-01 | 2030-06-30 |
+| `example.neg_later.p2` | `"-1.0"` | 2030-07-01 | null |
+
+Loan G: Loan F with `start_date` 2030-07-01. Loan A: annuity, `principal_ore` 1 200 000, `term_months` 12,
+`start_date` 2030-01-01, `payment_day` 20, no `monthly_payment_ore`, no fee, default options, prefix
+`example.loan_rate`. "p1", "p2" are the `ResolvedRate`s of `example.loan_rate.p1` (4 %, `V`) and `.p2`
+(5 %, `L`); "sp1", "sp3", "same.p1", "same.p2", "neg.p1" those of the FY facts. Steps are written
+`{fromRow, rate, carried}`, with `-` for null. Index FY unless stated.
+
+| # | Call | Expected |
+|---|---|---|
+| V1 | Loan F, balance 600 000, as of 2030-06-25 (as Z15) | payment days 2030-07-20 … 2030-12-20; row 1 4 %, rows 2–6 5 % (rate dates from 2030-07-21). Interest 2 000, 2 083, 1 667, 1 250, 833, 417; payment 102 000, 102 083, 101 667, 101 250, 100 833, 100 417. Steps `{1, p1, -}`, `{2, p2, -}` |
+| V2 | Loan F, balance 1 200 000, as of 2030-01-10 (as Z1) | rows 1–7 4 % (rate dates up to 2030-06-21), rows 8–12 5 %. Interest 4 000, 3 667, 3 333, 3 000, 2 667, 2 333, 2 000, 2 083, 1 667, 1 250, 833, 417. Steps `{1, p1, -}`, `{8, p2, -}` |
+| V3 | Loan F with `payment_day` 1, balance 1 200 000, as of 2030-01-10 | `termMonths` 11; payment days 2030-02-01 … 2030-12-01. Row 6 (payment day 2030-07-01, rate date 2030-06-02) 4 %; row 7 (rate date 2030-07-02) 5 %. Steps `{1, p1, -}`, `{7, p2, -}` |
+| V4 | Loan F with `payment_day` 30, balance 1 200 000, as of 2030-01-10 | `termMonths` 12; row 6's payment day 2030-06-30; row 7's rate date 2030-07-01 (p2's `applies_from`) gives 5 %. Steps `{1, p1, -}`, `{7, p2, -}` |
+| V5 | Loan G, balance 1 200 000, as of 2030-06-15 | `termMonths` 12; payment days 2030-07-20 … 2031-06-20. Row 1 4 %; rows 2–7 5 %; rows 8–12 carried 5 % (rate dates from 2031-01-21 have no period). Interest 4 000, 4 583, 4 167, 3 750, 3 333, 2 917, 2 500, 2 083, 1 667, 1 250, 833, 417 (total 31 500). Steps `{1, p1, -}`, `{2, p2, -}`, `{8, p2, { reason: "no-period" }}` |
+| V6 | Loan F with prefix `example.step_rate`, balance 1 200 000, as of 2030-01-10 | rows 1–4 4 %; rows 5–7 carried 4 % (rate dates 2030-04-21 to 2030-06-21 fall in p2, `"unknown"`); rows 8–12 6 %. Interest 4 000, 3 667, 3 333, 3 000, 2 667, 2 333, 2 000, 2 500, 2 000, 1 500, 1 000, 500. Steps `{1, sp1, -}`, `{5, sp1, { reason: "unknown-value", factId: "example.step_rate.p2" }}`, `{8, sp3, -}` |
+| V7 | Loan A with prefix `example.same_rate`, balance 1 200 000, as of 2030-01-10 | rows deep-equal `amortisationSchedule` (annuity 1 200 000, 4 %, 12 months): payment 102 180 on every row but the last, no new payment at row 8. Steps `{1, same.p1, -}`, `{8, same.p2, -}` |
+| V8 | Loan A, balance 1 200 000, as of 2030-01-10 | rows 1–7 equal the first 7 rows of `amortisationSchedule` (annuity 1 200 000, 4 %, 12 months), payment 102 180, balanceAfter row 7 505 829. Rows 8–12 equal `amortisationSchedule` (annuity 505 829, 5 %, 5 months) with `index` 8–12: payment 102 434, row 8 interest 2 108, row 12 interest 425, principal 102 009, balanceAfter 0. Steps `{1, p1, -}`, `{8, p2, -}` |
+| V9 | Loan F with prefix `example.neg_later`, balance 1 200 000, as of 2030-01-10 | `ok`; rows 8–12 carried 4 %, so the rows equal the single-rate rows at 4 % (as T034 gave for Z1). Steps `{1, neg.p1, -}`, `{8, neg.p1, { reason: "negative-value", factId: "example.neg_later.p2" }}` |
+| V10 | Loan Q with `rate: { source: "fact", fact_prefix: "example.loan_rate" }`, balance 1 000 000, as of 2030-05-31 | payment days 2030-06-15 …; rows 1–2 4 %, rows 3–5 5 % (rate date 2030-07-16 on). Interest 3 333, 2 511, 2 108, 1 075, 38; principal 246 667, 247 489, 247 892, 248 925, 9 027; balanceAfter 753 333, 505 844, 257 952, 9 027, 0; payment 250 000 four times, then 9 065; fee 5 000 on every row. Steps `{1, p1, -}`, `{3, p2, -}` |
+| V11 | Loan Q, balance 1 000 000, as of 2026-12-31, an index with no facts (as Z12) | Z12's rate, input and rows; steps `{1, { source: "config", annualRate: parsePercent("0") }, -}` |
+| V12 | Loan F, balance 0, as of 2030-01-10 | `ok`, no rows; steps `{1, p1, -}` |
 
 ## Config options
 
@@ -611,11 +923,15 @@ T034 adds no config option. It reads the existing `loans[].rate` (`src/config/SP
 `percent_per_year`, and the fact that covers the balance date is used. Which loan follows which series
 is instance config; the public repository holds only synthetic prefixes.
 
+T035 adds no config option. Later rates come only from the periods of the series named by
+`rate.fact_prefix`; a loan with `{ "source": "config", ... }` keeps one rate. The timing rule (a new rate
+from the first payment period that starts on or after `applies_from`) and the annuity rule (keep the
+term, new payment) are fixed, not per loan (task decisions, labels in the task file).
+
 ## Out of scope
 
-Amortisation (T012). The first three items are wanted later; each needs its own follow-up task:
-- Rate changes within a schedule (a new rate from row k). Today the caller rebuilds the schedule from
-  the current balance; a follow-up task adds a schedule with rate periods.
+Amortisation (T012). The first two items are wanted later; each needs its own follow-up task
+(rate changes within a schedule, formerly listed here, are specified by T035):
 - Extra or one-off principal payments and payment holidays within a schedule (follow-up task).
 - Dates on rows (due date from a start date and payment day) and daily interest by day count, e.g.
   actual/365 between payment dates. Both need core calendar dates (core § Dates, not specified yet);
@@ -642,12 +958,24 @@ Schedule from config (T034):
 - Planner, planner-web or any other caller using `loanScheduleFromConfig`, and loading the facts index
   (the caller passes it).
 - Reading the manual balance and its date from the store (arguments here).
-- Rate changes within a schedule: a later period of the series is not applied to later rows (follow-up
-  task, see Amortisation).
+- (Rate changes within a schedule moved to T035, § Rate changes within a schedule.)
 - A lender rate made of a published reference rate plus a margin, or a choice between several series.
 - Flagging a fact whose `next_check` has passed: loans reads no clock; `pnpm facts:due` covers it.
 - Refusing a fact because of its label; the label is passed through for the caller to show.
 - Extra payments, payment holidays, row dates and day-count interest (follow-up tasks, see Amortisation).
+
+Rate changes within a schedule (T035):
+- Splitting one payment period between two rates (pro rata by days); each row uses one rate. Needs row
+  dates and day-count interest (follow-up task, see Amortisation).
+- Dates on the returned rows. Payment days are derived internally for the rate lookup only.
+- Planned rate changes in config (a list of future rates per loan); later rates come only from facts.
+- Rate changes for a config rate (`rate.value`).
+- A per-loan choice of timing (rate on the payment day instead of the period start) or of the annuity
+  rule (keep the payment and change the term). A fixed payment (`monthly_payment_ore`) is already kept.
+- Notice periods for rate changes: the fact's `applies_from` is taken as the date the rate applies.
+- Negative rates, and interest that exceeds a fixed payment (`payment-too-low`, no negative
+  amortisation).
+- Reference rate plus margin, extra payments and payment holidays (as above).
 
 ## Open questions
 
@@ -671,11 +999,26 @@ Schedule from config (T034):
 - Whether lenders that follow a published floating rate apply a new rate from the fact's
   `applies_from`, or from the first payment period that starts on or after it [?]. The rate is taken on
   the balance date; a new balance entry rebuilds the schedule, so a one-period lag is accepted.
+  (T035 uses the first payment period that starts on or after it for rows 2 onwards; still [?].)
 - How far a rate picked on the balance date differs from the rate in force over row 1's period when a
   new period starts between the two [U]; expected to be within a planning tolerance, checked against
   the next manual balance.
 
+Rate changes within a schedule (T035):
+- Whether lenders bill the whole period in which a rate changes at the old rate (as T035 does), or split
+  it pro rata by days [?]. A split moves at most one period's interest difference; checked against the
+  next manual balance.
+- Whether lenders keep the term and change the payment of an annuity loan when the rate changes (as
+  T035 does for a loan with a term), or keep the payment and change the term [?]. A loan configured with
+  `monthly_payment_ore` keeps its payment.
+- Whether a lender rounds a recomputed annuity payment the same way as a new loan's (smallest clearing
+  payment in whole øre) [U]; the T012 open question on closed-form payments applies to each new payment.
+- Whether a row's rate should come from the period start (T035) or from the rate in force on the
+  balance date for row 1 too, when a period starts between the last payment and the balance date [U].
+  Row 1 keeps T034's rate on the balance date.
+
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
-- How to handle rate changes in the middle of a payment period [?].
+- How to handle rate changes in the middle of a payment period [?]. (T035: the whole period uses the
+  rate at its start; see the T035 open questions.)
 - Format of the year-end figures from the pre-filled tax return [?].

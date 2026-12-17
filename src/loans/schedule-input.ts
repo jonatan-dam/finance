@@ -72,6 +72,59 @@ function paymentsPassed(start: Day, asOf: Day, paymentDay: number): number {
   return Math.max(0, monthIndex(asOf) - first + onOrAfter);
 }
 
+// ---- Row payment days (T035, SPEC § Row rate rules; internal, not exported from index.ts) ----
+
+/** The day of a month index (months since year 0) that falls on the loan's payment day. */
+function payDayOfMonth(index: number, paymentDay: number): Day {
+  // index = year * 12 + month with month 1…12, so month 12 is index ≡ 0 of the next "year".
+  const year = Math.floor((index - 1) / MONTHS_PER_YEAR);
+  const month = index - year * MONTHS_PER_YEAR;
+  return { year, month, day: Math.min(paymentDay, daysInMonth(year, month)) };
+}
+
+/** The month index of the first payment day on or after `d`. */
+function firstPaymentMonthOnOrAfter(d: Day, paymentDay: number): number {
+  return monthIndex(d) + (d.day > payDay(d, paymentDay) ? 1 : 0);
+}
+
+/**
+ * The month index of row 1's payment day: the first payment day after `asOf`; for a term schedule
+ * also on or after the first payment (the first payment day on or after `start_date`). A month count,
+ * not money.
+ */
+export function rowOneMonth(loan: LoanConfig, kind: "term" | "payment", asOf: Day): number {
+  const afterAsOf = monthIndex(asOf) + (asOf.day >= payDay(asOf, loan.payment_day) ? 1 : 0);
+  if (kind === "payment") return afterAsOf;
+  const start = parseDay(loan.start_date);
+  if (start === null) return afterAsOf;
+  return Math.max(afterAsOf, firstPaymentMonthOnOrAfter(start, loan.payment_day));
+}
+
+/** Row k's payment day, given row 1's month index. */
+export function rowPaymentDay(rowOne: number, paymentDay: number, k: number): Day {
+  return payDayOfMonth(rowOne + k - 1, paymentDay);
+}
+
+/** The next calendar day. */
+export function nextDay(d: Day): Day {
+  if (d.day < daysInMonth(d.year, d.month)) return { year: d.year, month: d.month, day: d.day + 1 };
+  if (d.month < MONTHS_PER_YEAR) return { year: d.year, month: d.month + 1, day: 1 };
+  return { year: d.year + 1, month: 1, day: 1 };
+}
+
+/** Negative, zero or positive as `a` is before, on or after `b`. Numeric, never as strings. */
+export function compareDays(a: Day, b: Day): number {
+  return a.year - b.year || a.month - b.month || a.day - b.day;
+}
+
+/** `YYYY-MM-DD`, zero-padded. Only for years 0…9999. */
+export function formatDay(d: Day): IsoDate {
+  const pad = (n: number, width: number): string => String(n).padStart(width, "0");
+  return `${pad(d.year, 4)}-${pad(d.month, 2)}-${pad(d.day, 2)}`;
+}
+
+export type { Day };
+
 function conventionsOf(loan: LoanConfig): LoanConventions {
   return { interestRounding: loan.interest_rounding, maxRows: loan.max_schedule_rows };
 }

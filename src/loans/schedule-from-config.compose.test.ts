@@ -1,6 +1,8 @@
 // T034 loans: loanScheduleFromConfig (src/loans/SPEC.md § Schedule from config › Composition rules;
 // acceptance criteria N1 (second part) and N5–N9). Index FX, loans F and Q and the examples Z1–Z15 are in
 // § Synthetic examples; FX is fixtures/loans/facts-fx.json. Every value is synthetic.
+// Amended by T035 (criterion K16): the N6 rows check uses the rate-change function with the changes of
+// Composition step 4, the Z12 whole result adds `rateSteps` (V11), and the N8 test is replaced by V1.
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
 import type { Money, Rate } from "../core/index.js";
@@ -8,12 +10,14 @@ import type { FactIndex } from "../facts/index.js";
 import { UnknownFactError } from "../facts/index.js";
 import {
   amortisationSchedule,
+  amortisationScheduleWithRateChanges,
   loanScheduleFromConfig,
   monthlyInterest,
   scheduleFromPayment,
+  scheduleFromPaymentWithRateChanges,
   scheduleInputFromConfig,
 } from "./index.js";
-import type { ScheduleInput } from "./index.js";
+import type { RateChange, ScheduleInput } from "./index.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { m, pct, row, unwrap } from "../../tests/helpers/loans.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -28,6 +32,8 @@ import {
   loanFWithPrefix,
   withConfigRate,
 } from "../../tests/helpers/schedule-from-config.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { RATES, step } from "../../tests/helpers/index-fy.js";
 
 const FX = fxIndex();
 const CONVENTIONS = { interestRounding: "half-away-from-zero", maxRows: 1200 } as const;
@@ -41,6 +47,20 @@ function scheduleOf(input: ScheduleInput) {
         input.annualRate,
         input.payment,
         input.feePerPayment,
+        input.conventions,
+      );
+}
+
+/** (T035) The rate-change function that `input.kind` names, called with `input`'s fields and `changes`. */
+function rateChangeScheduleOf(input: ScheduleInput, changes: readonly RateChange[]) {
+  return input.kind === "term"
+    ? amortisationScheduleWithRateChanges(input.terms, changes, input.conventions)
+    : scheduleFromPaymentWithRateChanges(
+        input.balance,
+        input.annualRate,
+        input.payment,
+        input.feePerPayment,
+        changes,
         input.conventions,
       );
 }
@@ -150,20 +170,24 @@ describe("N5: the order of the checks in loanScheduleFromConfig", () => {
 });
 
 describe("N6: success returns the rate, the mapped input and the rows of the function that kind names", () => {
-  const cases: [string, LoanConfig, number, IsoDate, Rate, FactIndex][] = [
-    ["Z1", LOAN_F, 1_200_000, "2030-01-10", pct("4.0"), FX],
-    ["Z2", LOAN_F, 600_000, "2030-06-30", pct("4.0"), FX],
-    ["Z3", LOAN_F, 600_000, "2030-07-01", pct("5.0"), FX],
-    ["Z12", LOAN_Q, 1_000_000, "2026-12-31", pct("0"), emptyIndex()],
-    ["Z15", LOAN_F, 600_000, "2030-06-25", pct("4.0"), FX],
+  // Amended by T035 (K16): the last column is the changes of Composition step 4 (T035) for index FX. Z1
+  // (as V2) changes to p2's 5 % at row 8 (rate date 2030-07-21); Z2 and Z15 (as V1) at row 2 (rate date
+  // 2030-07-21); Z3 lies wholly in p2; Z12 has a config rate.
+  const toP2 = (fromRow: number): RateChange[] => [{ fromRow, annualRate: pct("5.0") }];
+  const cases: [string, LoanConfig, number, IsoDate, Rate, FactIndex, RateChange[]][] = [
+    ["Z1", LOAN_F, 1_200_000, "2030-01-10", pct("4.0"), FX, toP2(8)],
+    ["Z2", LOAN_F, 600_000, "2030-06-30", pct("4.0"), FX, toP2(2)],
+    ["Z3", LOAN_F, 600_000, "2030-07-01", pct("5.0"), FX, []],
+    ["Z12", LOAN_Q, 1_000_000, "2026-12-31", pct("0"), emptyIndex(), []],
+    ["Z15", LOAN_F, 600_000, "2030-06-25", pct("4.0"), FX, toP2(2)],
   ];
-  for (const [name, loan, balance, asOf, rate, facts] of cases)
-    it(`${name}: input = scheduleInputFromConfig(loan, balance, rate, asOf) and rows = its schedule`, () => {
+  for (const [name, loan, balance, asOf, rate, facts, changes] of cases)
+    it(`${name}: input = scheduleInputFromConfig(loan, balance, rate, asOf) and rows = the rate-change function with step 4's changes`, () => {
       const result = unwrap(schedule(loan, balance, asOf, facts));
       const input = unwrap(scheduleInputFromConfig(loan, m(balance), rate, asOf));
       expect(result.rate.annualRate).toEqual(rate);
       expect(result.input).toEqual(input);
-      expect(result.rows).toEqual(unwrap(scheduleOf(input)));
+      expect(result.rows).toEqual(unwrap(rateChangeScheduleOf(input, changes)));
     });
 
   it("Z1: rate p1 with label V; term with termMonths 12; 12 rows; row 1 interest 4 000, principal 100 000, payment 104 000", () => {
@@ -239,6 +263,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
           feePerPayment: 5_000,
           conventions: CONVENTIONS,
         },
+        rateSteps: [step(1, { source: "config", annualRate: pct("0") })], // added by T035 (V11)
         rows: [
           row(1, 250_000, 0, 250_000, 5_000, 750_000),
           row(2, 250_000, 0, 250_000, 5_000, 500_000),
@@ -274,20 +299,20 @@ describe("N7: errors of the mapping and the schedule functions pass through unch
   });
 });
 
-describe("N8: one rate per schedule", () => {
-  it("Z15: as of 2030-06-25 every row uses p1's 4 %, also the rows after p2 starts", () => {
+describe("N8 (superseded by T035, K9 and V1): the rows after p2 starts use p2's rate", () => {
+  it("V1 (as Z15): as of 2030-06-25 row 1 uses p1's 4 % and rows 2–6 use p2's 5 % (rate dates from 2030-07-21)", () => {
     const result = unwrap(schedule(LOAN_F, 600_000, "2030-06-25"));
-    expect(result.rate).toEqual({
-      source: "fact",
-      annualRate: pct("4.0"),
-      factId: "example.loan_rate.p1",
-      label: "V",
-    });
+    expect(result.rate).toEqual(RATES.p1);
     expect(termInput(result.input).terms.termMonths).toBe(6);
-    expect(result.rows.map((r) => r.interest)).toEqual([2_000, 1_667, 1_333, 1_000, 667, 333]);
+    expect(result.rows.map((r) => r.interest)).toEqual([2_000, 2_083, 1_667, 1_250, 833, 417]);
+    expect(result.rows.map((r) => r.payment)).toEqual([
+      102_000, 102_083, 101_667, 101_250, 100_833, 100_417,
+    ]);
+    expect(result.rateSteps).toEqual([step(1, RATES.p1), step(2, RATES.p2)]);
     let opening = 600_000;
     for (const r of result.rows) {
-      expect(r.interest).toBe(monthlyInterest(m(opening), pct("4.0"), "half-away-from-zero"));
+      const rate = r.index === 1 ? pct("4.0") : pct("5.0");
+      expect(r.interest).toBe(monthlyInterest(m(opening), rate, "half-away-from-zero"));
       opening = r.balanceAfter;
     }
   });
