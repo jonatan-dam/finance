@@ -24,66 +24,54 @@ the mapping into a caller" and "resolving the rate" out of the T033 out-of-scope
 From `src/loans/SPEC.md` § Acceptance criteria, Schedule from config (T034); examples Z1–Z15 and index
 FX are in § Synthetic examples.
 
-- [ ] N1 Config rate: `resolveLoanRate` with `rate.source: "config"` gives `{ source: "config",
+- [x] N1 Config rate: `resolveLoanRate` with `rate.source: "config"` gives `{ source: "config",
       annualRate: rate.value }`, also with an index that has no facts (Z12). `loanScheduleFromConfig`
       gives the same result for index FX and for an index with no facts.
-- [ ] N2 Fact rate on `asOf`: Z1, Z2 and Z3 give the stated `annualRate`, `factId` and `label` (`V` for
+- [x] N2 Fact rate on `asOf`: Z1, Z2 and Z3 give the stated `annualRate`, `factId` and `label` (`V` for
       p1, `L` for p2, copied as stored). The first and last day of a period select that period (Z1 with
       `asOf` 2030-01-01, Z2, Z3). The undated fact `example.loan_rate.note` never changes the result.
-- [ ] N3 Rate errors: Z4 and Z5 give `no-period`; Z7 gives `unknown-series` for both prefixes, as a
+- [x] N3 Rate errors: Z4 and Z5 give `no-period`; Z7 gives `unknown-series` for both prefixes, as a
       result, without any exception; Z8 gives `unit-mismatch`; Z9 gives `unknown-value`. Each error has
       `prefix` equal to `rate.fact_prefix`; the last two also have the stated `factId`. A covering fact
       that is both `"unknown"` and of unit `percent` gives `unknown-value` (`example.open_flat`).
-- [ ] N4 `resolveLoanRate` checks `asOf` first: each invalid `asOf` string of M10 gives `invalid-input`
+- [x] N4 `resolveLoanRate` checks `asOf` first: each invalid `asOf` string of M10 gives `invalid-input`
       `asOf` for a config rate and for a fact rate, also with the prefix `example.missing`.
-- [ ] N5 Order in `loanScheduleFromConfig`: Z11 (an invalid `balance` or `asOf` is reported before
+- [x] N5 Order in `loanScheduleFromConfig`: Z11 (an invalid `balance` or `asOf` is reported before
       `unknown-series`; with both invalid the field is `balance`); Z5 (`no-period` before
       `term-ended`); Z10 (a negative fact rate resolves, then gives `invalid-input` `annualRate`).
-- [ ] N6 Success: for Z1, Z2, Z3, Z12 and Z15, `input` deep-equals `scheduleInputFromConfig(loan,
+- [x] N6 Success: for Z1, Z2, Z3, Z12 and Z15, `input` deep-equals `scheduleInputFromConfig(loan,
       balance, rate.annualRate, asOf)` and `rows` deep-equals the result of the schedule function that
       `input.kind` names, called with `input`'s fields. Z1 and Z12 also give the stated rows.
-- [ ] N7 Pass-through: Z6 gives `term-ended`, Z14 gives `invalid-terms` `termMonths` and Z13 gives
+- [x] N7 Pass-through: Z6 gives `term-ended`, Z14 gives `invalid-terms` `termMonths` and Z13 gives
       `payment-too-low`, each equal to the error that the called function returns.
-- [ ] N8 One rate per schedule: Z15 uses p1's 4 % on every row, also on rows after p2 starts.
-- [ ] N9 Thrown errors propagate: a serial loan without `term_months` (cast) throws `TypeError`, and a
+- [x] N8 One rate per schedule: Z15 uses p1's 4 % on every row, also on rows after p2 starts.
+- [x] N9 Thrown errors propagate: a serial loan without `term_months` (cast) throws `TypeError`, and a
       config `rate.value` of `{}` cast to `Rate` throws `TypeError`, from `loanScheduleFromConfig`. No
       call with index FX throws `UnknownFactError` (N3, N4, N5).
-- [ ] N10 `src/loans/index.ts` exports `resolveLoanRate`, `loanScheduleFromConfig` and the types
+- [x] N10 `src/loans/index.ts` exports `resolveLoanRate`, `loanScheduleFromConfig` and the types
       `ResolvedRate`, `LoanRateError`, `LoanSchedule` and `LoanScheduleError` besides the names of A16
       and M13, and nothing else. The module imports only `src/core/index.ts`, `src/facts/index.ts`
       (at runtime: lookup functions only, no file read) and, as types only, `src/config/index.ts`. The
       rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for
       the new code. The tests phase changes the two approved A16/M13 tests (runtime exports, allowed
       imports) to match, and no other approved loans test.
-- [ ] N11 Property tests (fast-check) check every T034 invariant of the SPEC over generated facts and loans:
+- [x] N11 Property tests (fast-check) check every T034 invariant of the SPEC over generated facts and loans:
       a series of 1–5 adjacent periods in 2000–2060 (the last one open or closed), rates 0–30 % in steps
       of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan written (`docs/tasks/T034-plan.md`); ready for the plan gate. Tests gate
-  approved (433e071). A second plan session re-checked the plan against the approved tests, SPEC
-  § Schedule from config and `src/facts/lookup.ts`: no step changed, only the stale "awaiting tests
-  gate" notes were updated. A third plan session (2026-12-17) spot-checked the plan's facts again
-  (`parseDay` still private in `schedule-input.ts`; `factOn` throws `UnknownFactError` only for an
-  empty series; `read` checks the unknown value before the unit; `RATE_UNITS` includes `percent`;
-  `index.ts` still holds the two stubs; A16 patterns unchanged): the plan stands unchanged.
-  A fourth plan session (2026-12-17) found no code commits since the third, and the plan stood.
-  A fifth plan session (2026-12-17) found that 7d458f8 had changed the nested sub-steps of step 3
-  into bullets, so the runner now counts 6 steps. The runner shows `plan:ok`, and no code changed
-  since 433e071 (`git diff --stat 433e071 HEAD`: docs only). The plan stands unchanged. The next phase
-  is implement; no further plan session is needed.
-- **Done:** plan phase, 6 steps: export the internal `parseDay` from `schedule-input.ts`; new
-  `src/loans/schedule-from-config.ts` with `resolveLoanRate` (narrow catch of `UnknownFactError`
-  around `factOn` only; `asRate` then a `percent_per_year` unit check) and `loanScheduleFromConfig`
-  (composition table, no catch); re-export from `index.ts` and drop the stubs; run loans tests and
-  `pnpm check`. Commits "T034: hand-off plan" and (re-checks) "T034: hand-off plan"; the third
-  session changed only this Progress section.
-- **Next step:** the implement phase follows the plan (the plan gate shows `plan:ok`).
-- **Failing checks:** `pnpm test src/loans`: the 91 new tests still fail on "not implemented"
-  (expected until implementation).
-- **Files changed:** `docs/tasks/T034-plan.md`, `docs/tasks/T034-loans-schedule-from-config.md`,
-  `docs/STATUS.md`.
-- No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines. Open question for the plan gate: none.
+- **Phase and state:** implement done; `pnpm check` passes. Ready for review.
+- **Done:** plan steps 1–6. Commits "T034: share the asOf day check within loans" (export
+  `parseDay` from `schedule-input.ts`, module-internal only) and "T034: resolve the loan rate and
+  build the schedule from a configured loan" (new `src/loans/schedule-from-config.ts`; stubs removed
+  from `index.ts`, re-exports added). N1–N11 ticked; the 91 new tests and all other tests pass. No
+  approved test changed.
+- **Next step:** review gate (`/review-task T034`, `/security-pass T034`).
+- **Failing checks:** none.
+- **Files changed:** `src/loans/schedule-input.ts`, `src/loans/schedule-from-config.ts`,
+  `src/loans/index.ts`, `docs/tasks/T034-loans-schedule-from-config.md`, `docs/STATUS.md`.
+- The SPEC status line for § Schedule from config still says draft; the owner updates it.
+- No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
 
 ## Decisions and assumptions (with labels)
 - The caller is a new function in `src/loans`, not planner-web or the store [U: decision, task
@@ -127,3 +115,5 @@ FX are in § Synthetic examples.
   `factOn` call only; other errors are rethrown [V: `src/facts/lookup.ts`]. The unknown-value before
   unit-mismatch order comes from `asRate`, plus an explicit `percent_per_year` check for `percent`
   [V: `src/facts/lookup.ts` `read`, `RATE_UNITS`].
+- Implement phase: no deviation from the plan. Steps 2–4 share one commit, because the stubs in
+  `index.ts` and the new file had to change together to keep the exports test meaningful [U: decision].
