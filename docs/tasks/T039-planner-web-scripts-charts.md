@@ -93,7 +93,27 @@ Without scripts
       here. In particular, every form of W11 works by a plain form post.
 
 ## Progress / hand-off (written by /end-session)
-### Plan phase (current; the tests-phase notes below are history)
+### Implement phase, session 1 (current; the notes below are history)
+- **Phase and state:** implement in progress. Plan steps 1 to 4 are done; steps 5 to 7 are left.
+- **Done:** "T039: client build generator and generated client-files.ts" (step 1), "T039: script route,
+  JSON preview routes and the T039 CSP" (steps 2 and 3), "T039: preview panel, data-preview forms and the
+  client script element" (step 4). W46 (apart from planner.js), W49 to W55 pass; nothing earlier broke.
+- **Next step:** plan step 5: `client/dom.ts`, `client/render.ts`, `client/index.ts` (`startPlannerClient`),
+  then step 6 (`client/charts.ts`, `client/planner.ts`), then run `node src/planner-web/build-client.ts`
+  (step 7) and the W47/W48 commands of the plan, then `pnpm check`.
+- **Failing checks:** `pnpm exec vitest run src/planner-web`: 52 fail, all expected until steps 5 and 6:
+  46 in `planner-web.client.test.ts` ("not implemented"), 3 in `planner-web.exports.test.ts` (no
+  `client/planner.ts`), 3 in `planner-web.preview-routes.test.ts` (no `planner.js` in `CLIENT_FILES`).
+  `pnpm typecheck`, eslint and biome pass on the module.
+- **Files changed:** `src/planner-web/{build-client,client-files,wire,preview,preview-wire,types,routes,
+  scenarios,handler,compare,pages,html,style}.ts`, this file.
+- Tip: `pnpm test -- <file>` runs the whole suite here; use `pnpm -s exec vitest run <file>`. The guard
+  refuses writes to `$TMPDIR`, and shell heredocs with quotes are refused; use the Edit tool.
+- SCOPE (still open): the owner adds `"build:client": "node src/planner-web/build-client.ts"` to
+  `package.json`; W47/W48 have no approved test (plan step 7 checks them by command).
+- SPEC-QUESTION (still open): wording of the deduction line's label and the table's first column header.
+
+### Plan phase (history)
 - **Phase and state:** plan done (`docs/tasks/T039-plan.md`, 7 steps), waiting for the owner's plan gate.
 - **Done:** wrote the plan. Commit: "T039: hand-off plan".
 - **Next step:** the owner answers the two SCOPE questions below, then runs
