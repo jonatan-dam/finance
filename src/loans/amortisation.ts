@@ -1,4 +1,5 @@
-// Loans Amortisation (src/loans/SPEC.md § Public API › Amortisation, T012, implemented in T017).
+// Loans Amortisation (src/loans/SPEC.md § Public API › Amortisation, T012, implemented in T017), and the
+// rate-change schedule functions (§ Rate changes within a schedule, T035).
 // Pure integer-øre schedules: interest is balance × annualRate ÷ 12 rounded once (core multiplyDivide).
 // No floating point on money: products and ceilings that may pass 2^53 are done in bigint.
 import {
@@ -8,6 +9,7 @@ import {
   min,
   multiplyDivide,
   ore,
+  rateEquals,
   rateSign,
   subtract,
 } from "../core/index.js";
@@ -17,6 +19,7 @@ import type {
   LoanConventions,
   LoanTerms,
   LoanTermsError,
+  RateChange,
   ScheduleRow,
 } from "./types.js";
 
@@ -279,6 +282,195 @@ export function scheduleFromPayment(
   return fixedPaymentRows(
     balance,
     annualRate,
+    payment,
+    feePerPayment,
+    conventions.interestRounding,
+    conventions.maxRows,
+  );
+}
+
+// ---- Rate changes within a schedule (SPEC § Rate changes within a schedule, T035) ----
+
+/**
+ * First invalid field of `changes` (SPEC Rate-change rules, Validation), or null. In list order,
+ * `fromRow` before `annualRate`. `changes` not an array is a programmer error: TypeError (no values).
+ * A change `annualRate` not built by core makes rateSign throw core's TypeError, which propagates.
+ */
+function validateChanges(changes: readonly RateChange[]): string | null {
+  if (!Array.isArray(changes)) throw new TypeError("rate changes must be an array");
+  let previousFromRow = 1;
+  for (let i = 0; i < changes.length; i++) {
+    const change = changes[i] as RateChange;
+    const fromRow: unknown = change.fromRow;
+    if (
+      typeof fromRow !== "number" ||
+      !Number.isSafeInteger(fromRow) ||
+      fromRow < 2 ||
+      fromRow <= previousFromRow
+    ) {
+      return `changes[${String(i)}].fromRow`;
+    }
+    if (!isNonNegativeRate(change.annualRate)) return `changes[${String(i)}].annualRate`;
+    previousFromRow = fromRow;
+  }
+  return null;
+}
+
+/**
+ * The rate of row i for validated changes (increasing `fromRow`): the last change with `fromRow ≤ i`,
+ * else the base rate. Rows must be asked for in increasing order.
+ */
+function rateCursor(base: Rate, changes: readonly RateChange[]): (row: number) => Rate {
+  let next = 0;
+  let current = base;
+  return (row: number): Rate => {
+    for (let c = changes[next]; c !== undefined && c.fromRow <= row; c = changes[next]) {
+      current = c.annualRate;
+      next++;
+    }
+    return current;
+  };
+}
+
+/** Fixed payment `P` with a rate per row (balance > 0, valid input): P never changes (SPEC Fixed payment). */
+function fixedPaymentRowsWithChanges(
+  balance: Money,
+  rateOf: (row: number) => Rate,
+  payment: Money,
+  fee: Money,
+  rounding: RoundingMode,
+  maxRows: number,
+): Schedule {
+  const firstInterest = monthlyInterest(balance, rateOf(1), rounding);
+  if (failsWithoutIterating(balance, firstInterest, payment, maxRows)) return PAYMENT_TOO_LOW;
+  const rows: ScheduleRow[] = [];
+  let b = balance;
+  let interest = firstInterest;
+  while (rows.length < maxRows) {
+    if (payment <= interest) return PAYMENT_TOO_LOW;
+    const principal = min(subtract(payment, interest), b);
+    const balanceAfter = subtract(b, principal);
+    rows.push({
+      index: rows.length + 1,
+      payment: add(interest, principal),
+      interest,
+      principal,
+      fee,
+      balanceAfter,
+    });
+    if (balanceAfter === 0) return { ok: true, value: rows };
+    b = balanceAfter;
+    interest = monthlyInterest(b, rateOf(rows.length + 1), rounding);
+  }
+  return PAYMENT_TOO_LOW;
+}
+
+/** Serial rows with a rate per row: the parts of allocate(principal, termMonths) whatever the changes. */
+function serialRowsWithChanges(
+  principal: Money,
+  rateOf: (row: number) => Rate,
+  termMonths: number,
+  fee: Money,
+  rounding: RoundingMode,
+): Schedule {
+  const parts = allocate(principal, termMonths);
+  const rows: ScheduleRow[] = [];
+  let b = principal;
+  for (const part of parts) {
+    if (b === 0) break;
+    const interest = monthlyInterest(b, rateOf(rows.length + 1), rounding);
+    const balanceAfter = subtract(b, part);
+    rows.push({
+      index: rows.length + 1,
+      payment: add(interest, part),
+      interest,
+      principal: part,
+      fee,
+      balanceAfter,
+    });
+    b = balanceAfter;
+  }
+  return { ok: true, value: rows };
+}
+
+/**
+ * Annuity rows with term `n` and a rate per row (principal > 0): the payment is the T012 annuity payment
+ * for (opening balance, rate, remaining rows) at row 1 and at each row whose rate is not rateEquals to
+ * the previous row's; otherwise it is kept. Each payment clears its balance within the remaining rows at
+ * its rate, so the rows end within `n` and P > I on every row (no payment-too-low path).
+ */
+function annuityRowsWithChanges(
+  principal: Money,
+  rateOf: (row: number) => Rate,
+  termMonths: number,
+  fee: Money,
+  rounding: RoundingMode,
+): Schedule {
+  const rows: ScheduleRow[] = [];
+  let b = principal;
+  let previousRate = rateOf(1);
+  let payment = annuityPayment(b, previousRate, rounding, termMonths);
+  for (let i = 1; i <= termMonths; i++) {
+    const rate = rateOf(i);
+    if (i > 1 && !rateEquals(rate, previousRate)) {
+      payment = annuityPayment(b, rate, rounding, termMonths - i + 1);
+    }
+    previousRate = rate;
+    const interest = monthlyInterest(b, rate, rounding);
+    const principalPart = min(subtract(payment, interest), b);
+    const balanceAfter = subtract(b, principalPart);
+    rows.push({
+      index: i,
+      payment: add(interest, principalPart),
+      interest,
+      principal: principalPart,
+      fee,
+      balanceAfter,
+    });
+    if (balanceAfter === 0) return { ok: true, value: rows };
+    b = balanceAfter;
+  }
+  // Unreachable for valid input: the last payment clears its balance within the remaining rows.
+  throw new RangeError(
+    "amortisationScheduleWithRateChanges: the annuity did not end within its term",
+  );
+}
+
+/** As `amortisationSchedule`, with the rate changing at the given rows: an annuity gets a new payment at each change, a serial loan keeps its principal parts. */
+export function amortisationScheduleWithRateChanges(
+  terms: LoanTerms,
+  changes: readonly RateChange[],
+  conventions: LoanConventions = DEFAULT_LOAN_CONVENTIONS,
+): Schedule {
+  const field = validateScheduleArgs(terms, conventions) ?? validateChanges(changes);
+  if (field !== null) return invalid(field);
+  const { principal, annualRate, termMonths, feePerPayment } = terms;
+  if (principal === 0) return { ok: true, value: [] };
+  const rounding = conventions.interestRounding;
+  const rateOf = rateCursor(annualRate, changes);
+  if (terms.amortisation === "serial") {
+    return serialRowsWithChanges(principal, rateOf, termMonths, feePerPayment, rounding);
+  }
+  return annuityRowsWithChanges(principal, rateOf, termMonths, feePerPayment, rounding);
+}
+
+/** As `scheduleFromPayment`, with the rate changing at the given rows; every row but the last still pays `payment`. */
+export function scheduleFromPaymentWithRateChanges(
+  balance: Money,
+  annualRate: Rate,
+  payment: Money,
+  feePerPayment: Money,
+  changes: readonly RateChange[],
+  conventions: LoanConventions = DEFAULT_LOAN_CONVENTIONS,
+): Schedule {
+  const field =
+    validatePaymentArgs(balance, annualRate, payment, feePerPayment, conventions) ??
+    validateChanges(changes);
+  if (field !== null) return invalid(field);
+  if (balance === 0) return { ok: true, value: [] };
+  return fixedPaymentRowsWithChanges(
+    balance,
+    rateCursor(annualRate, changes),
     payment,
     feePerPayment,
     conventions.interestRounding,
