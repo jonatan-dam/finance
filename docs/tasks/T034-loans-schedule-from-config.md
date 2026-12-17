@@ -67,18 +67,18 @@ FX are in § Synthetic examples.
   (`parseDay` still private in `schedule-input.ts`; `factOn` throws `UnknownFactError` only for an
   empty series; `read` checks the unknown value before the unit; `RATE_UNITS` includes `percent`;
   `index.ts` still holds the two stubs; A16 patterns unchanged): the plan stands unchanged.
-  A fourth plan session (2026-12-17) found no code commits since the third (only this file changed
-  in e2cbb02), so nothing was re-checked and the plan stands. Note for the owner: the runner has now
-  started four plan sessions for a finished plan; the phase may need `pnpm task approve T034 plan`
-  (or a reject with a reason) rather than another plan session.
+  A fourth plan session (2026-12-17) found no code commits since the third, and the plan stood.
+  A fifth plan session (2026-12-17) found that 7d458f8 had changed the nested sub-steps of step 3
+  into bullets, so the runner now counts 6 steps. The runner shows `plan:ok`, and no code changed
+  since 433e071 (`git diff --stat 433e071 HEAD`: docs only). The plan stands unchanged. The next phase
+  is implement; no further plan session is needed.
 - **Done:** plan phase, 6 steps: export the internal `parseDay` from `schedule-input.ts`; new
   `src/loans/schedule-from-config.ts` with `resolveLoanRate` (narrow catch of `UnknownFactError`
   around `factOn` only; `asRate` then a `percent_per_year` unit check) and `loanScheduleFromConfig`
   (composition table, no catch); re-export from `index.ts` and drop the stubs; run loans tests and
   `pnpm check`. Commits "T034: hand-off plan" and (re-checks) "T034: hand-off plan"; the third
   session changed only this Progress section.
-- **Next step:** the owner runs `pnpm task approve T034 plan` (or rejects with a reason); then the
-  implement phase follows the plan.
+- **Next step:** the implement phase follows the plan (the plan gate shows `plan:ok`).
 - **Failing checks:** `pnpm test src/loans`: the 91 new tests still fail on "not implemented"
   (expected until implementation).
 - **Files changed:** `docs/tasks/T034-plan.md`, `docs/tasks/T034-loans-schedule-from-config.md`,
