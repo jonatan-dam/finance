@@ -287,3 +287,18 @@ Without scripts
     so the evaluated scenario is exactly what would be read back after saving.
   - The panel sits right after the "Edit the budget" section on the compare page, and after the
     change form on the change-form page. `DISCLAIMER` and `previewPanel` live in `pages.ts`.
+  - Session 2 (client): the client checks the answer's shape (`asPreviewResponse` in `render.ts`) and
+    shows "Preview not available." for any answer that is not JSON or not of the stated shape. It builds
+    the new panel body first and swaps it in with one `replaceChildren`.
+  - A `field-errors` answer replaces the table and the charts with the fields message too (the SPEC
+    names the removal only for behaviour 7); a stale table next to an error message would mislead.
+  - Paths are accepted only if they match `^/(?![/\\])[\w\-./]*$`: one slash, never two, never a
+    backslash (browsers treat `/\` like `//`), no scheme, no query.
+  - The CSRF header value is the `value` attribute of the form's `csrf` input, found by comparing
+    `getAttribute("name")`, so no selector is built from page text.
+  - `CHART_UNITS` lives in `client/charts.ts` and is re-exported by `client/index.ts`. Chart text and
+    bar heights derive from it (`BAR = CHART_UNITS / 40`), so no loose size literal hits the W1 check.
+  - The deduction line is `<p class="deduction"><strong>label</strong><span>text</span></p>` (the text
+    must be its own text node for W59); the stylesheet adds a gap and a font size for chart text.
+  - A source comment in `client/types.ts` (tests phase) named `innerHTML` and `style`; reworded so the
+    W48 grep over `client/` is clean. Types unchanged.
