@@ -6,7 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T036 (bug, risk money, loans: `rateSteps` required): **merged**.
+T037 (feature, risk money, loans: extra payments and payment holidays by row number): spec drafted,
+awaiting spec gate. T036: **merged**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T036, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -17,13 +18,14 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: extra payments and payment
-holidays (T037, task added); row dates and day-count interest (after core dates).
+Loans follow-ups: dated extras and holidays in `loans[]` config (after T037); row dates and day-count
+interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- T037: spec gate (`pnpm task approve T037 spec`).
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - SPEC.md status line for loans still says draft (T035 section); the guard refused the edit.
