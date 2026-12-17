@@ -84,7 +84,7 @@ wins if the two differ. Examples W1–W10 and V1–V12 are in the SPEC's Synthet
       `"unknown"` period and a closed last period.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done (plan steps 1–7). Ready for review.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** step 4 "T035: row payment-day helpers in schedule input"; step 5 "T035: row rates from
   the fact series at boundary rows" (new internal `row-rates.ts`); step 6 "T035: compose rate changes
   and rate steps in loanScheduleFromConfig". Step 7: `pnpm check` passes; all loans tests pass (20
