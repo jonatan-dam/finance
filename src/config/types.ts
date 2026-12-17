@@ -194,7 +194,8 @@ export type LoanConfig = {
   readonly detection: LoanDetection;
   readonly balance_entry: "monthly_manual";
   // T038 stub: the four fields below are optional only until the schema fills them in; the SPEC makes
-  // them required (criterion DX12 fails until then).
+  // them required (criterion DX12 fails until then). Kept optional while TEST-DISPUTE is open: with
+  // the fields required, lint fails on `?? []` in two approved T038 test files.
   /** What a loan with a term keeps after an extra payment; "keep-term" when absent (T038). */
   readonly after_extra_payment?: "keep-term" | "keep-payment";
   /** Whether payment holidays lengthen a loan with a term ("extend") or keep its last payment ("keep-end"); "extend" when absent (T038). */

@@ -58,6 +58,16 @@ const DEFAULT_INTEREST_ROUNDING: RoundingMode = "half-away-from-zero";
  * loans tests check that the two stay equal.
  */
 const DEFAULT_MAX_SCHEDULE_ROWS = 1200;
+/** The two rules after an extra payment (SPEC, T038); calculation options, not rates or limits. */
+const AFTER_EXTRA_PAYMENT = ["keep-term", "keep-payment"] as const;
+/** SPEC default for `loans[].after_extra_payment` (T038). */
+const DEFAULT_AFTER_EXTRA_PAYMENT = "keep-term";
+/** The two rules after payment holidays (SPEC, T038). */
+const AFTER_PAYMENT_HOLIDAY = ["extend", "keep-end"] as const;
+/** SPEC default for `loans[].after_payment_holiday` (T038). */
+const DEFAULT_AFTER_PAYMENT_HOLIDAY = "extend";
+/** The two kinds of payment holiday (SPEC, T038); no default. */
+const HOLIDAY_KINDS = ["principal", "full"] as const;
 /** The only config version (SPEC). */
 const CONFIG_VERSION = 1;
 
@@ -99,6 +109,11 @@ const secretRef = z
   .transform((s) => s as SecretRef);
 
 const isoDate = z.iso.date({ error: "must be a valid date YYYY-MM-DD" });
+
+/** True when `x` passes the schema's date rule; rules.ts compares only such dates (T038). */
+export function isValidIsoDate(x: unknown): x is string {
+  return isoDate.safeParse(x).success;
+}
 
 const int = (min: number, max: number | undefined, message: string) => {
   const base = z.int({ error: message }).min(min, { error: message });
@@ -292,6 +307,22 @@ const detection = z.strictObject({
   payee_name_contains: nonEmpty("payee_name_contains").exactOptional(),
 });
 
+/** A planned extra principal payment (T038). */
+const extraPayment = z.strictObject(
+  { date: isoDate, amount_ore: positiveMoney },
+  { error: "extra payment must be an object with date and amount_ore" },
+);
+
+/** A planned payment holiday (T038); the order of from and to is checked in rules.ts. */
+const paymentHoliday = z.strictObject(
+  {
+    from: isoDate,
+    to: isoDate,
+    kind: z.enum(HOLIDAY_KINDS, { error: "kind must be principal or full" }),
+  },
+  { error: "payment holiday must be an object with from, to and kind" },
+);
+
 const loan = z.strictObject({
   id,
   nickname: nonEmpty("nickname"),
@@ -314,6 +345,19 @@ const loan = z.strictObject({
   max_schedule_rows: int(1, undefined, "max_schedule_rows must be an integer ≥ 1").default(
     DEFAULT_MAX_SCHEDULE_ROWS,
   ),
+  after_extra_payment: z
+    .enum(AFTER_EXTRA_PAYMENT, { error: "after_extra_payment must be keep-term or keep-payment" })
+    .default(DEFAULT_AFTER_EXTRA_PAYMENT),
+  after_payment_holiday: z
+    .enum(AFTER_PAYMENT_HOLIDAY, { error: "after_payment_holiday must be extend or keep-end" })
+    .default(DEFAULT_AFTER_PAYMENT_HOLIDAY),
+  // Function defaults: every parse gets a fresh list, so deepFreeze never freezes a shared value.
+  extra_payments: z
+    .array(extraPayment, { error: "extra_payments must be a list" })
+    .default(() => []),
+  payment_holidays: z
+    .array(paymentHoliday, { error: "payment_holidays must be a list" })
+    .default(() => []),
   detection,
   balance_entry: z.literal("monthly_manual", { error: "balance_entry must be monthly_manual" }),
 });

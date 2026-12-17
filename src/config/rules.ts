@@ -3,7 +3,7 @@
 // that have the right type; the schema reports wrong types.
 
 import { childPath } from "./issues.js";
-import { ID_PATTERN } from "./schema.js";
+import { ID_PATTERN, isValidIsoDate } from "./schema.js";
 import type { ConfigIssue, ConfigIssueKind } from "./types.js";
 
 type Obj = Readonly<Record<string, unknown>>;
@@ -35,6 +35,59 @@ function ids(root: Obj, key: string): Set<string> {
     if (typeof v === "string") out.add(v);
   }
   return out;
+}
+
+/** A date field of a list entry, only when the entry is an object and the date is valid (T038). */
+function validDate(entry: unknown, key: string): string | undefined {
+  if (!isObj(entry)) return undefined;
+  const v = entry[key];
+  return isValidIsoDate(v) ? v : undefined;
+}
+
+/**
+ * Order rules for a loan's extra payments and payment holidays (SPEC, T038). Only adjacent entries are
+ * compared, one issue per violation, and an invalid date is compared with nothing (the schema reports
+ * it). Valid YYYY-MM-DD strings compare in calendar order.
+ */
+function checkDatedPlanOrder(
+  loan: Obj,
+  base: string,
+  add: (kind: ConfigIssueKind, path: string, message: string) => void,
+): void {
+  const extras = loan.extra_payments;
+  if (Array.isArray(extras)) {
+    const path = childPath(base, "extra_payments");
+    for (let j = 1; j < extras.length; j++) {
+      const prev = validDate(extras[j - 1], "date");
+      const cur = validDate(extras[j], "date");
+      if (prev !== undefined && cur !== undefined && cur <= prev) {
+        add(
+          "invalid-schema",
+          childPath(childPath(path, j), "date"),
+          "extra_payments dates must be strictly increasing",
+        );
+      }
+    }
+  }
+  const holidays = loan.payment_holidays;
+  if (Array.isArray(holidays)) {
+    const path = childPath(base, "payment_holidays");
+    for (let j = 0; j < holidays.length; j++) {
+      const from = validDate(holidays[j], "from");
+      const to = validDate(holidays[j], "to");
+      if (from !== undefined && to !== undefined && to < from) {
+        add("invalid-schema", childPath(childPath(path, j), "to"), "to must be on or after from");
+      }
+      const prevTo = j > 0 ? validDate(holidays[j - 1], "to") : undefined;
+      if (from !== undefined && prevTo !== undefined && from <= prevTo) {
+        add(
+          "invalid-schema",
+          childPath(childPath(path, j), "from"),
+          "payment_holidays must be in date order without overlap",
+        );
+      }
+    }
+  }
 }
 
 export function checkRules(input: unknown, file: string): ConfigIssue[] {
@@ -121,6 +174,7 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
         "loan needs monthly_payment_ore or all of principal_ore, term_months and start_date",
       );
     }
+    checkDatedPlanOrder(loan, base, add);
   }
 
   // Tax withholding pairing; the issue sits at the missing or forbidden field.
