@@ -84,10 +84,11 @@ export type LoanRateError =
 export type LoanSchedule = {
   readonly rate: ResolvedRate; // row 1's rate, as in T034
   readonly input: ScheduleInput; // as in T034: built with row 1's rate
-  // New in T035. The SPEC type is `readonly rateSteps: readonly RateStep[]` (required). It is optional
-  // here only until the implement phase sets it in loanScheduleFromConfig, so that the type check of
-  // the T034 implementation keeps passing in the tests phase; the implement phase makes it required.
+  // New in T035. loanScheduleFromConfig always sets it. The SPEC type is required; it stays optional
+  // because the approved tests read it with `?.` and `??`, which lint rejects on a required field
+  // (task Decisions, implement phase).
   readonly rateSteps?: readonly RateStep[];
+
   readonly rows: readonly ScheduleRow[];
 };
 

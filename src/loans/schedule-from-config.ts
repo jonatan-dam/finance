@@ -1,12 +1,17 @@
-// Schedule from config (SPEC.md § Schedule from config, T034): resolve a configured loan's yearly
-// rate on the balance date, map the loan (T033) and build its schedule (T012, T017). Pure: no clock,
-// no file read; the caller passes a loaded facts index.
+// Schedule from config (SPEC.md § Schedule from config, T034; § Rate changes within a schedule, T035):
+// resolve a configured loan's yearly rate on the balance date, map the loan (T033), derive the later
+// rows' rates from the loan's fact series and build its schedule with those rate changes (T012, T017,
+// T035). Pure: no clock, no file read; the caller passes a loaded facts index.
 import type { LoanConfig, LoanRate } from "../config/index.js";
 import type { IsoDate, Money, MoneyResult } from "../core/index.js";
 import { isMoney } from "../core/index.js";
 import type { Fact, FactIndex, FactsResult, FactLookupError } from "../facts/index.js";
 import { asRate, factOn, UnknownFactError } from "../facts/index.js";
-import { amortisationSchedule, scheduleFromPayment } from "./amortisation.js";
+import {
+  amortisationScheduleWithRateChanges,
+  scheduleFromPaymentWithRateChanges,
+} from "./amortisation.js";
+import { changesOf, rowRatesFromSeries, stepsOf } from "./row-rates.js";
 import { parseDay, scheduleInputFromConfig } from "./schedule-input.js";
 import type {
   LoanRateError,
@@ -81,16 +86,24 @@ export function loanScheduleFromConfig(
   const mapped = scheduleInputFromConfig(loan, balance, rate.value.annualRate, asOf);
   if (!mapped.ok) return mapped;
   const input = mapped.value;
+  // Step 4: the later rows' rates (Row rate rules) and the changes they make. A config rate gives none.
+  const cap = input.kind === "term" ? input.terms.termMonths : input.conventions.maxRows;
+  const candidates = rowRatesFromSeries(loan, input, asOf, facts, rate.value, cap);
+  const changes = changesOf(rate.value, candidates);
+  // Step 5: the rate-change function that input.kind names.
   const rows: MoneyResult<readonly ScheduleRow[], LoanTermsError> =
     input.kind === "term"
-      ? amortisationSchedule(input.terms, input.conventions)
-      : scheduleFromPayment(
+      ? amortisationScheduleWithRateChanges(input.terms, changes, input.conventions)
+      : scheduleFromPaymentWithRateChanges(
           input.balance,
           input.annualRate,
           input.payment,
           input.feePerPayment,
+          changes,
           input.conventions,
         );
   if (!rows.ok) return rows;
-  return { ok: true, value: { rate: rate.value, input, rows: rows.value } };
+  // Step 6: the rate steps of the rows built.
+  const rateSteps = stepsOf(rate.value, candidates, rows.value.length);
+  return { ok: true, value: { rate: rate.value, input, rateSteps, rows: rows.value } };
 }
