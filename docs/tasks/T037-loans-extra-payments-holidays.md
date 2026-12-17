@@ -73,29 +73,17 @@ draft, awaiting spec gate. Examples H1–H17 are in the SPEC's Synthetic example
       `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; the plan is ready for the plan gate. (Spec and tests phases done
-  earlier: commits "T037: hand-off spec" and "T037: hand-off tests"; tests gate approved.)
-- **Done:** commit "T037: hand-off plan". `docs/tasks/T037-plan.md` has 7 steps:
-  1. Export the T012/T035 helpers from `amortisation.ts`, and add `rowsToClear`.
-  2. In a new `src/loans/planned.ts`: plan validation, the frozen `DEFAULT_SCHEDULE_PLAN` and forward
-     cursors for holidays and extras. `index.ts` re-exports them in place of the stubs.
-  3. Fixed payment.
-  4. Loan with a term: rules 1–4 and 6.
-  5. Extras: rule 5.
-  6. Properties and identities.
-  7. `pnpm check`.
-
-  Every criterion B1–B17 maps to a step and a test file.
-- **Next step:** the owner runs `pnpm task approve T037 plan` (or `pnpm task reject T037 plan
-  "<reason>"`). Then comes the implement phase, which follows `docs/tasks/T037-plan.md`.
-- **Failing checks:** the same as at the tests hand-off. The three new T037 test files fail against the
-  stubs, as expected. This session changed no code.
-- **Files changed:** `docs/tasks/T037-plan.md`, `docs/tasks/T037-loans-extra-payments-holidays.md`,
-  `docs/STATUS.md`.
-- Open questions for the plan gate (none blocking, see the plan's Risks):
-  - The shape `TypeError` is thrown after the Amortisation table, as T035 does.
-  - If B17 reaches keep-payment with `P ≤ interest`, the reference throws where the SPEC says "count up
-    to `left`". If that happens, the implementer stops and reports it.
+- **Phase and state:** implement, done. All 7 plan steps are done and `pnpm check` passes. (Spec, tests
+  and plan phases were done earlier, and their gates approved.)
+- **Done:** commits "T037: share schedule helpers and add rowsToClear" (step 1) and "T037: add planned
+  schedule functions with extras and holidays" (steps 2–5). Steps 6–7 needed no code fix. All approved
+  tests pass unchanged, including the three T037 test files and the amended export list.
+- **Next step:** the runner's review: `/review-task T037` and `/security-pass T037`, then the owner's
+  gate.
+- **Failing checks:** none (`pnpm check` exit 0).
+- **Files changed:** `src/loans/amortisation.ts`, `src/loans/planned.ts` (new), `src/loans/index.ts`,
+  `docs/tasks/T037-loans-extra-payments-holidays.md`, `docs/STATUS.md`.
+- No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
 
 ## Decisions and assumptions (with labels)
 - Module `loans`, type feature, risk money: the task changes amounts in a schedule. Inferred from the
@@ -148,3 +136,14 @@ Tests phase (2026-12-17), test-writer's choices, not asked:
 - `DEFAULT_SCHEDULE_PLAN` is stubbed as `{}` so the B15 tests fail until the implement phase [U].
 - Example plans are built from the SPEC's literal empty plan (`EMPTY_BP_PLAN`), not from
   `DEFAULT_SCHEDULE_PLAN`, so a wrong default fails only B1/B15 [U].
+
+Implement phase (2026-12-17), implementer's choices, not asked:
+- Plan steps 2–5 went into one commit, because `planned.ts` was written as a whole. The steps' content
+  is unchanged [V, the tests pass].
+- The optional bounded-work shortcut from the plan's Risks was added for `principal` holidays only. When
+  such a holiday covers row i through `maxRows` and no extra is planned from row i on, the result is
+  decided: `payment-too-low` for a fixed payment and `invalid-terms` `termMonths` for a loan with a
+  term. `full` holidays always go row by row [L, derived from the Plan rules].
+- `rowsToClear` returns `cap` when `P ≤` a row's interest, as the SPEC says ("up to `left`"). The B17
+  property runs did not reach the case where the test reference throws [V, the runs pass].
+- The thrown `TypeError` for the plan's shape comes after the Amortisation table, as in T035 [L].
