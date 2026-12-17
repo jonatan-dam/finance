@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "finance:web": "node src/planner-web/main.ts",
     "finance:demo": "node src/planner-web/demo-main.ts",
+    "build:client": "node src/planner-web/build-client.ts",
     "format": "biome format --write .",
     "format:check": "biome ci .",
     "test": "vitest run",
