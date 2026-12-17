@@ -60,15 +60,37 @@ FX are in § Synthetic examples.
       of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; draft awaiting the spec gate.
-- **Done:** `src/loans/SPEC.md` § Schedule from config (API `resolveLoanRate`, `loanScheduleFromConfig`;
-  rate and composition rules; N1–N11; T034 invariants; index FX and examples Z1–Z15; config note;
-  out of scope; open questions); T033 out-of-scope list updated; status line. Commit "T034: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T034 spec` (or `pnpm task reject T034 spec "<reason>"`);
-  then the tests phase, which also amends the two approved A16/M13 tests (N10).
-- **Failing checks:** none run (spec-only change).
-- **Files changed:** `src/loans/SPEC.md`, `docs/tasks/T034-loans-schedule-from-config.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests phase done; awaiting the tests gate.
+- **Done:** interface stubs (`resolveLoanRate`, `loanScheduleFromConfig` throw "not implemented" in
+  `src/loans/index.ts`; types `ResolvedRate`, `LoanRateError`, `LoanSchedule`, `LoanScheduleError` in
+  `src/loans/types.ts`), index FX fixture, shared helper, four test files, and the two approved A16/M13
+  tests amended as N10 requires. Commit "T034: hand-off tests".
+  - `src/loans/schedule-from-config.rate.test.ts`: N1 (resolveLoanRate part), N2, N3, N4 and the
+    resolveLoanRate half of N9 (no throw with FX). Fails: "not implemented".
+  - `src/loans/schedule-from-config.compose.test.ts`: N1 (loanScheduleFromConfig part), N5 (Z4, Z5,
+    Z7–Z11, every M10 asOf), N6 (Z1, Z2, Z3, Z12, Z15 plus stated rows), N7 (Z6, Z13, Z14), N8 (Z15), N9.
+    Fails: "not implemented" (the two TypeError tests and the UnknownFactError test fail because the
+    stub throws a plain Error).
+  - `src/loans/schedule-from-config.properties.test.ts`: N11, every T034 invariant over generated
+    series (1–5 adjacent periods, 2000–2060, last open or closed, one unit per series, unknown values,
+    distractor facts), both rate sources, the M14 loans and balances, and now and then an invalid
+    balance or asOf. Fails: "not implemented" (fast-check counterexample on the first run).
+  - `src/loans/schedule-from-config.exports.test.ts`: N10 types and signatures. These are type-checker
+    checks, so they pass against the stubs (as the M13 type test did).
+  - `src/loans/amortisation.exports.test.ts` (amended per N10): runtime exports now include the two
+    functions; allowed imports now include `../facts/index.js`, and at run time only its lookup
+    functions (`allFacts`, `as*`, `factOn`, `getFact`, `UnknownFactError`). Passes against the stubs.
+  - Before committing, the example and property tests were run once against a throwaway reference
+    oracle, mocked in from a scratch file that was then deleted; all 91 passed.
+- **Next step:** the owner runs `pnpm task approve T034 tests` (or rejects it with a reason); then the
+  implement phase moves the two stubs out of `index.ts` into a module file and re-exports them.
+- **Failing checks:** `pnpm test src/loans`: 91 new tests fail on "not implemented" (expected).
+  `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`,
+  `src/loans/schedule-from-config.rate.test.ts`, `src/loans/schedule-from-config.compose.test.ts`,
+  `src/loans/schedule-from-config.properties.test.ts`, `src/loans/schedule-from-config.exports.test.ts`,
+  `tests/helpers/schedule-from-config.ts`, `fixtures/loans/facts-fx.json`,
+  `docs/tasks/T034-loans-schedule-from-config.md`, `docs/STATUS.md`.
 - No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
 
 ## Decisions and assumptions (with labels)
@@ -104,3 +126,7 @@ FX are in § Synthetic examples.
 - Out of scope: planner-web or planner using the function, loading the facts index, store reads, rate
   changes within a schedule, reference rate plus margin, extra payments and payment holidays, row
   dates [U].
+- Tests phase: the property series uses one unit per series, because facts rejects mixed units in
+  one dated series; a `percent` series stands in for Z8's unit-mismatch case [V: `src/facts` schema rule].
+- Tests phase: "lookup functions only" (N10) is read as the facts SPEC § Lookup exports: `allFacts`,
+  the `as*` accessors, `factOn`, `getFact`, `UnknownFactError` [U: decision].
