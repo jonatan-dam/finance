@@ -93,7 +93,25 @@ Without scripts
       here. In particular, every form of W11 works by a plain form post.
 
 ## Progress / hand-off (written by /end-session)
-### Implement phase, session 1 (current; the notes below are history)
+### Implement phase, session 2 (current; the notes below are history)
+- **Phase and state:** implement done. All 7 plan steps done; `pnpm check` passes. Ready for review
+  and the security pass.
+- **Done:** "T039: client scripts, preview panel, charts and regenerated client-files.ts" (steps 5 to 7),
+  "T039: record client implementation decisions". W46 to W61 and Z1 to Z16 pass (896 module tests).
+  W47 checked by command: two generator runs give the same file, one entry per `client/*.ts`, every
+  entry parses as an ES module (`vm.SourceTextModule`), `package.json` unchanged against `main`. W48
+  grep over `client/` and `client-files.ts` gives nothing; the only `http:` is `SVG_NS` in `client/dom.ts`.
+- **Next step:** `/review-task T039`, then `/security-pass T039`. Before merge the owner adds the
+  `build:client` script line and checks the pages in a browser with `pnpm finance:demo`.
+- **Failing checks:** none.
+- **Files changed:** `src/planner-web/client/{dom,render,charts,index,planner,types}.ts`,
+  `src/planner-web/client-files.ts`, `src/planner-web/style.ts`, this file, `docs/STATUS.md`.
+- SCOPE (still open): the owner adds `"build:client": "node src/planner-web/build-client.ts"` to
+  `package.json`; W47/W48 have no approved test (a follow-up tests-only task could add one).
+- SPEC-QUESTION (still open): wording of the deduction line's label ("Interest deduction a year:") and
+  the table's first column header ("Figure"), both [U].
+
+### Implement phase, session 1 (history)
 - **Phase and state:** implement in progress. Plan steps 1 to 4 are done; steps 5 to 7 are left.
 - **Done:** "T039: client build generator and generated client-files.ts" (step 1), "T039: script route,
   JSON preview routes and the T039 CSP" (steps 2 and 3), "T039: preview panel, data-preview forms and the
