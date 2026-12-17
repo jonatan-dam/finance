@@ -60,7 +60,7 @@ FX are in § Synthetic examples.
       of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; `pnpm check` passes. Ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1–6. Commits "T034: share the asOf day check within loans" (export
   `parseDay` from `schedule-input.ts`, module-internal only) and "T034: resolve the loan rate and
   build the schedule from a configured loan" (new `src/loans/schedule-from-config.ts`; stubs removed
