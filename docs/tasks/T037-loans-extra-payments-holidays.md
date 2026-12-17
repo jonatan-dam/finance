@@ -73,8 +73,7 @@ draft, awaiting spec gate. Examples H1–H17 are in the SPEC's Synthetic example
       `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All 7 plan steps are done and `pnpm check` passes. (Spec, tests
-  and plan phases were done earlier, and their gates approved.)
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** commits "T037: share schedule helpers and add rowsToClear" (step 1) and "T037: add planned
   schedule functions with extras and holidays" (steps 2–5). Steps 6–7 needed no code fix. All approved
   tests pass unchanged, including the three T037 test files and the amended export list.
