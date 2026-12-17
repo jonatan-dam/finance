@@ -80,15 +80,11 @@ export type LoanRateError =
       readonly factId: string;
     };
 
-/** (T034, amended by T035) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
+/** (T034, amended by T035 and T036) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
 export type LoanSchedule = {
   readonly rate: ResolvedRate; // row 1's rate, as in T034
   readonly input: ScheduleInput; // as in T034: built with row 1's rate
-  // New in T035. loanScheduleFromConfig always sets it. The SPEC type is required; it stays optional
-  // because the approved tests read it with `?.` and `??`, which lint rejects on a required field
-  // (task Decisions, implement phase).
-  readonly rateSteps?: readonly RateStep[];
-
+  readonly rateSteps: readonly RateStep[]; // T035; required since T036, always set by loanScheduleFromConfig
   readonly rows: readonly ScheduleRow[];
 };
 

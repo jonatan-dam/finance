@@ -56,7 +56,7 @@ function rateOfRow(steps: readonly RateStep[], k: number): Rate {
 
 /** Each row's interest is monthlyInterest(opening balance, the rate of the step that covers it). */
 function expectInterestFromSteps(result: LoanSchedule, balance: number): void {
-  const steps = result.rateSteps ?? [];
+  const steps = result.rateSteps;
   let opening = balance;
   for (const r of result.rows) {
     expect(r.interest, `row ${String(r.index)}`).toBe(
@@ -185,7 +185,7 @@ describe("K10 rateSteps: the stated steps; the first is { fromRow: 1, rate, carr
     it(`${name}: rateSteps are exactly the stated steps, and step 1 has the result's rate`, () => {
       const result = unwrap(schedule(loan, balance, asOf, facts));
       expect(result.rateSteps).toEqual(steps);
-      expect(result.rateSteps?.[0]).toEqual({ fromRow: 1, rate: result.rate, carried: null });
+      expect(result.rateSteps[0]).toEqual({ fromRow: 1, rate: result.rate, carried: null });
     });
 
   it("V11: a config rate has one step, also when facts exist for other series (index FY)", () => {
@@ -240,7 +240,7 @@ describe("K11 carried rates keep the previous row's rate, with the stated carrie
     expect(result.rows.map((r) => r.interest)).toEqual([
       4_000, 3_667, 3_333, 3_000, 2_667, 2_333, 2_000, 1_667, 1_333, 1_000, 667, 333,
     ]);
-    expect(result.rateSteps?.[1]).toEqual(
+    expect(result.rateSteps[1]).toEqual(
       step(8, negP1, { reason: "negative-value", factId: "example.neg_later.p2" }),
     );
     expectInterestFromSteps(result, 1_200_000);
