@@ -1,7 +1,7 @@
 // Shared helpers for the tests of resolveLoanRate and loanScheduleFromConfig
 // (src/loans/schedule-from-config.*.test.ts, T034): the synthetic facts index FX and loans F and Q of
 // src/loans/SPEC.md § Synthetic examples (Schedule from config), and a reference composition that follows
-// the Composition rules table step by step. The reference is a test oracle, not the implementation.
+// the Composition rules table step by step (amended by T035, criterion K16: the T035 composition). The reference is a test oracle, not the implementation.
 // Every value is invented.
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/config
 import type { IsoDate, LoanConfig, LoanRate } from "../../src/config/index.js";
@@ -17,14 +17,15 @@ import { parseFacts } from "../../src/facts/index.js";
 import type { LoanSchedule, LoanScheduleError } from "../../src/loans/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/loans
 import {
-  amortisationSchedule,
+  amortisationScheduleWithRateChanges,
   resolveLoanRate,
-  scheduleFromPayment,
+  scheduleFromPaymentWithRateChanges,
   scheduleInputFromConfig,
 } from "../../src/loans/index.js";
 import { valueOf } from "./facts.js";
 import { clone, type Json, type JsonObject, readJson } from "./json.js";
 import { m, pct } from "./loans.js";
+import { changesOf, referenceRowRates, stepsOf } from "./rate-changes.js";
 
 /** The synthetic index FX (SPEC § Synthetic examples, Schedule from config). */
 export const FX_FILE = "fixtures/loans/facts-fx.json";
@@ -120,9 +121,11 @@ export const INVALID_AS_OF: readonly string[] = [
 ];
 
 /**
- * The Composition rules of SPEC § Schedule from config, step by step: balance check, resolveLoanRate,
- * scheduleInputFromConfig, then the schedule function that `kind` names. The first failure is returned
- * unchanged.
+ * The Composition rules of SPEC § Schedule from config, step by step, as amended by T035 (§ Rate changes
+ * within a schedule, Composition rules T035): balance check, resolveLoanRate, scheduleInputFromConfig,
+ * then the rate of every row (one factOn call per row's rate date, tests/helpers/rate-changes.ts), the
+ * changes of step 4, the rate-change function that `kind` names, and `rateSteps` of the rows built.
+ * The first failure is returned unchanged.
  */
 export function composeReference(
   loan: LoanConfig,
@@ -137,10 +140,22 @@ export function composeReference(
   const input = scheduleInputFromConfig(loan, balance, rate.value.annualRate, asOf);
   if (!input.ok) return input;
   const i = input.value;
+  // Rows never exceed termMonths (term) or maxRows (payment); rates beyond the last row built have no effect.
+  const bound = i.kind === "term" ? i.terms.termMonths : i.conventions.maxRows;
+  const rowRates = referenceRowRates(loan, i, asOf, facts, rate.value, bound);
+  const changes = changesOf(rowRates);
   const rows =
     i.kind === "term"
-      ? amortisationSchedule(i.terms, i.conventions)
-      : scheduleFromPayment(i.balance, i.annualRate, i.payment, i.feePerPayment, i.conventions);
+      ? amortisationScheduleWithRateChanges(i.terms, changes, i.conventions)
+      : scheduleFromPaymentWithRateChanges(
+          i.balance,
+          i.annualRate,
+          i.payment,
+          i.feePerPayment,
+          changes,
+          i.conventions,
+        );
   if (!rows.ok) return rows;
-  return { ok: true, value: { rate: rate.value, input: i, rows: rows.value } };
+  const rateSteps = stepsOf(rowRates, rows.value.length);
+  return { ok: true, value: { rate: rate.value, input: i, rateSteps, rows: rows.value } };
 }

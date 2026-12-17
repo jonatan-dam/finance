@@ -14,6 +14,7 @@ import type {
   LoanScheduleError,
   LoanTermsError,
   loanScheduleFromConfig,
+  RateStep,
   ResolvedRate,
   resolveLoanRate,
   ScheduleInput,
@@ -60,16 +61,20 @@ describe("N10: the exported types are exactly those of the SPEC (checked by the 
     expect(error).toBe(true);
   });
 
-  it("LoanSchedule has the rate, the input and the rows", () => {
+  // Amended by T035 (K16/K17): LoanSchedule gains rateSteps. The check accepts the field optional or
+  // required, so it holds against the tests-phase interface and the implementation (SPEC-QUESTION in
+  // the T035 task file); that the field is always set is checked at run time (K14).
+  it("LoanSchedule has the rate, the input, the rows and (T035) rateSteps", () => {
     const schedule: Equal<
-      LoanSchedule,
+      Omit<LoanSchedule, "rateSteps">,
       {
         readonly rate: ResolvedRate;
         readonly input: ScheduleInput;
         readonly rows: readonly ScheduleRow[];
       }
     > = true;
-    expect(schedule).toBe(true);
+    const steps: Equal<NonNullable<LoanSchedule["rateSteps"]>, readonly RateStep[]> = true;
+    expect([schedule, steps]).toEqual([true, true]);
   });
 
   it("LoanScheduleError is the union of the rate, mapping and schedule errors, with five kinds", () => {

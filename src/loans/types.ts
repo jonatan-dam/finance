@@ -1,5 +1,5 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
-// input from config (T033) and Schedule from config (T034).
+// input from config (T033), Schedule from config (T034) and Rate changes within a schedule (T035).
 import type { Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
@@ -80,12 +80,36 @@ export type LoanRateError =
       readonly factId: string;
     };
 
-/** A loan's schedule, with the rate and the mapped input it was built from. */
+/** (T034, amended by T035) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
 export type LoanSchedule = {
-  readonly rate: ResolvedRate;
-  readonly input: ScheduleInput;
+  readonly rate: ResolvedRate; // row 1's rate, as in T034
+  readonly input: ScheduleInput; // as in T034: built with row 1's rate
+  // New in T035. The SPEC type is `readonly rateSteps: readonly RateStep[]` (required). It is optional
+  // here only until the implement phase sets it in loanScheduleFromConfig, so that the type check of
+  // the T034 implementation keeps passing in the tests phase; the implement phase makes it required.
+  readonly rateSteps?: readonly RateStep[];
   readonly rows: readonly ScheduleRow[];
 };
 
 /** Every way `loanScheduleFromConfig` can fail without throwing. */
 export type LoanScheduleError = LoanRateError | ScheduleInputError | LoanTermsError;
+
+// ---- Rate changes within a schedule (T035) ----
+
+/** A yearly rate (a factor, ≥ 0) that applies from row `fromRow` (1-based, ≥ 2) until the next change. */
+export type RateChange = { readonly fromRow: number; readonly annualRate: Rate };
+
+/** Why a row kept the previous row's rate: no period covers its rate date, or the covering fact is not usable. */
+export type CarriedRate =
+  | { readonly reason: "no-period" }
+  | {
+      readonly reason: "unknown-value" | "unit-mismatch" | "negative-value";
+      readonly factId: string;
+    };
+
+/** The rate used from row `fromRow` until the next step. `carried` is null when the rate was found for these rows. */
+export type RateStep = {
+  readonly fromRow: number;
+  readonly rate: ResolvedRate;
+  readonly carried: CarriedRate | null;
+};
