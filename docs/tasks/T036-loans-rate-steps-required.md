@@ -42,8 +42,8 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
       no other file under `src/` changes. K17's export list still passes unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; awaiting the tests gate, which will report that the changed
-  tests pass (see "Gate conflict"). Not code-first (only `SPEC.md` changed under `src/` on the branch
+- **Phase and state:** tests phase done; blocked at the tests gate, which reported that the changed
+  tests pass (see "Gate conflict"). A retry session changed no test (see "Retry session"). Not code-first (only `SPEC.md` changed under `src/` on the branch
   before this phase).
 - **Done (tests phase, commit "T036: hand-off tests"):** the five amendments in the SPEC table, as
   stated, plus the T035 comment above the exports test. Interface stub: `src/loans/types.ts` now
@@ -70,6 +70,14 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
   and passes, and the gate's "new tests must fail" check will fail. The red signal was the five type
   errors before the stub, each for the right reason (field optional). The owner decides whether to
   approve on this evidence.
+- **Retry session (2026-12-17, decision, [U]):** the runner restarted the tests phase straight after
+  the hand-off, because its gate found the changed tests passing. This session changed no test file.
+  Re-checked: `pnpm typecheck` passes, the three changed files pass (70 tests), and `eslint src/loans
+  tests/helpers` is clean. No test was added just to fail the gate. The SPEC's out-of-scope list rules
+  out "Tests outside the R2 table" (and R5 says the same), and the R2 expressions only compile with the
+  field required. So the gate cannot pass in this phase, and in this session it will also report "no test
+  file was added or changed". The owner has to approve the tests gate by hand or change the gate rule
+  for type-only bugs.
 - SPEC-QUESTION: for a task whose only behaviour is a type, how should the tests gate accept the tests,
   given that it needs a passing type check and a runtime failure?
 - **Next step:** owner reviews the gate conflict and approves or rejects the tests gate. The implement
