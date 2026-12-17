@@ -100,7 +100,7 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
       dates, amounts and kinds, ordered and unordered lists), on both loans of the fixture.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; ready for review. The earlier TEST-DISPUTE (`?? []` on loan lists in
+- **Phase and state:** merge gate: status written as merged. The earlier TEST-DISPUTE (`?? []` on loan lists in
   two test files) was resolved at the tests gate (commit "T038: tests: replace `?? []` on loan lists with
   a presence helper (TEST-DISPUTE)"); no dispute is open.
 - **Done:** plan steps 1–6. Commits "T038: validate dated extra payments and payment holidays on loans;
