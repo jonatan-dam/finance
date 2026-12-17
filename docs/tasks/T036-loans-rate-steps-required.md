@@ -42,22 +42,20 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
       no other file under `src/` changes. K17's export list still passes unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. `docs/tasks/T036-plan.md` is ready for the plan gate. The
-  tests gate was passed before this phase (the runner started the plan phase).
-- **Done (plan phase, commit "T036: hand-off plan"):** a 3-step plan. (1) In `src/loans/types.ts`,
-  replace the stale "stays optional" comment above `rateSteps` (lines 87–89) with a trailing comment
-  in the style of the other fields; keep `readonly rateSteps: readonly RateStep[]`. (2) Use
-  `git diff main --stat -- src` to confirm that no other `src/` file changed, and grep to confirm that
-  no `?.`/`??` read of `rateSteps` is left. (3) `pnpm test -- src/loans`, then `pnpm check`.
-- **Earlier phases:** the tests phase (commit "T036: hand-off tests") made the five amendments in the
-  SPEC table, and also the declaration stub in `types.ts`, because the pre-commit type check rejected
-  the amended tests without it. Three tests-phase retries changed nothing (the gate cannot see a
-  runtime failure for a type-only bug).
-- **Next step:** plan gate; then the implement phase follows `docs/tasks/T036-plan.md`.
-- **Failing checks:** none known (with the stub, typecheck, loans tests, eslint on `src/loans` and
-  `tests/helpers`, and fixtures:check passed in the tests phase).
-- **Files changed (this session):** `docs/tasks/T036-plan.md`,
-  `docs/tasks/T036-loans-rate-steps-required.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase done. All three plan steps finished; `pnpm check` passes
+  (exit 0). Ready for review.
+- **Done (implement phase, commit "T036: drop stale optional comment on rateSteps"):** step 1 replaced
+  the stale "stays optional" comment in `src/loans/types.ts` with a trailing comment and updated the
+  doc comment to "(T034, amended by T035 and T036)"; the declaration stays
+  `readonly rateSteps: readonly RateStep[]`. Step 2: `git diff main --stat -- src` lists only
+  `SPEC.md`, `types.ts` and the three amended test files; the grep for `?.`/`??`/`?:` on `rateSteps`
+  in `src` and `tests` finds nothing. Step 3: `pnpm test -- src/loans` and `pnpm check` pass.
+- **Earlier phases:** the tests phase made the five amendments in the SPEC table and the declaration
+  stub in `types.ts` (commit "T036: hand-off tests"); the plan phase wrote `docs/tasks/T036-plan.md`.
+- **Next step:** review of the branch diff against `main` (not only the implement commit).
+- **Failing checks:** none.
+- **Files changed (this session):** `src/loans/types.ts`, `docs/tasks/T036-loans-rate-steps-required.md`,
+  `docs/STATUS.md`.
 - SPEC-QUESTION (still open, for the owner): how should the tests gate accept tests for a task whose
   only behaviour is a type, when it needs a passing type check and a runtime failure?
 - Owner item: the `src/loans/SPEC.md` status line for T036 (line 9) still says "draft, awaiting spec
