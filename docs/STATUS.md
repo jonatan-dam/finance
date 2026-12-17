@@ -28,8 +28,7 @@ large `busyTimeoutMs`.
 - T037: spec gate (`pnpm task approve T037 spec`).
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status line for loans still says draft (T035 section); the guard refused the edit.
-- SPEC.md status lines for config and loans still say draft (T033 and T034 sections).
+- SPEC.md status lines for config and loans still say draft (T033, T034, T035 sections; guard refused).
 - SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - SPEC.md status line for config still says draft (URL port and characters section, T030).
