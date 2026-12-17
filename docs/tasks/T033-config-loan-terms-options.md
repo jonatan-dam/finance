@@ -91,8 +91,7 @@ examples, the invariants in its Invariants):
       rate 0–30 % in steps of 0.01 %, both kinds of loan, with and without `monthly_payment_ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All 5 plan steps are complete and `pnpm check` passes. The task is
-  ready for review.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** commits "T033: config schema and types for the two loan schedule options", "T033: a serial
   loan needs the full term set", "T033: example config shows both loan schedule options on one loan",
   "T033: map a configured loan to schedule input". No test, fixture, SPEC.md or package file changed.
