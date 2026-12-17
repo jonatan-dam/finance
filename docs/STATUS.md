@@ -6,8 +6,9 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T037 (feature, risk money, loans: extra payments and payment holidays by row number): tests written
-(H2–H15 checked by a reference), awaiting tests gate. T036: **merged**.
+T037 (feature, risk money, loans: extra payments and payment holidays by row number): tests approved,
+plan written (`docs/tasks/T037-plan.md`, 7 steps, new internal file `src/loans/planned.ts`), awaiting
+plan gate. T036: **merged**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T036, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -25,13 +26,12 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T037: tests gate (`pnpm task approve T037 tests`).
+- T037: plan gate (`pnpm task approve T037 plan`).
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status lines for config and loans still say draft (T033, T034, T035 sections; guard refused).
-- SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
+- SPEC.md status lines still say draft: config and loans (T030, T033–T035), planner-web, secret-refs,
+  store and config (T032); guard refused.
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
-- SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).

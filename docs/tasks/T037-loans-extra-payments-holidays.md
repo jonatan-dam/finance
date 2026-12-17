@@ -73,43 +73,29 @@ draft, awaiting spec gate. Examples H1–H17 are in the SPEC's Synthetic example
       `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; awaiting the tests gate. No implementation code existed (step 1a does
-  not apply), so interface stubs were written. (Spec phase done earlier: commit "T037: hand-off spec".)
-- **Done:** commit "T037: hand-off tests".
-  - Stubs: `src/loans/types.ts` adds the seven T037 types exactly as the SPEC; `src/loans/index.ts`
-    exports them, plus `plannedAmortisationSchedule` and `plannedScheduleFromPayment` (throw "not
-    implemented") and `DEFAULT_SCHEDULE_PLAN` as `{} as SchedulePlan` (a stub value, so B15 fails until
-    the implement phase sets the frozen SPEC value). The implement phase replaces the stubs with
-    re-exports.
-  - H values checked: a row-by-row reference of the Plan rules (`tests/helpers/planned.ts`) reproduces
-    every stated value of H2–H15, the B10 fixed-payment case, the § Invariants counter-example and the
-    totals 67 500, 63 000 and 79 568. On empty and changes-only plans it also matches the approved
-    T012/T035 functions over the B17 generators. No stated value was wrong.
-  - `src/loans/amortisation.planned.test.ts`: B1 (H1; X1–X15 under all four option pairs), B2 (row
-    identities on H2–H15), B3 (H2, H5, keep-term counter-example), B4 (H3, H6, H11 under all pairs), B5
-    (H4, cap on a fixed payment), B6 (H7, H8), B7 (H9 with totals, H10), B8 (H12), B9 (H13), B10 (H14
-    with maxRows 3 and 4, X8 + holiday with maxRows 4 and 5), B11 (H15), B12 (every H16 case for both
-    functions, order cases, zero balance, accepted plans), B13 (H17 for both functions), B14, B15
-    (frozen inputs not mutated). Fails with "not implemented"; B13 expects `TypeError` and gets the
-    stub's `Error`.
-  - `src/loans/amortisation.planned.properties.test.ts`: B17, one property per T037 invariant, plus
-    equality with the reference. Fails with "not implemented".
-  - `src/loans/amortisation.planned.exports.test.ts`: B16 types and signatures (type checker; these pass
-    against the stubs by design, as for A16/N10/K17) and B15 value and freezing (fail on the stub `{}`).
-  - `src/loans/amortisation.exports.test.ts` (approved; amended only as B16 allows): the runtime export
-    list gains the three new names. Passes.
-  - Helpers `tests/helpers/planned.ts` (reference, row builder, plan conversion) and
-    `tests/helpers/planned-examples.ts` (H2–H15 rows). No new fixture or golden file.
-- **Next step:** owner runs `pnpm task approve T037 tests` (or `pnpm task reject T037 tests "<reason>"`);
-  then the plan phase.
-- **Failing checks:** `pnpm vitest run src/loans`: 187 failures, all in the three new files and all
-  expected (stubs). `pnpm typecheck`, lint and biome on the changed files, `fixtures:check`,
-  `secrets:scan` and `public:check` pass. The 20 approved loans test files pass.
-- **Files changed:** `src/loans/types.ts`, `src/loans/index.ts`, `src/loans/amortisation.exports.test.ts`,
-  `src/loans/amortisation.planned.test.ts`, `src/loans/amortisation.planned.properties.test.ts`,
-  `src/loans/amortisation.planned.exports.test.ts`, `tests/helpers/planned.ts`,
-  `tests/helpers/planned-examples.ts`, `docs/tasks/T037-loans-extra-payments-holidays.md`,
+- **Phase and state:** plan, done; the plan is ready for the plan gate. (Spec and tests phases done
+  earlier: commits "T037: hand-off spec" and "T037: hand-off tests"; tests gate approved.)
+- **Done:** commit "T037: hand-off plan". `docs/tasks/T037-plan.md` has 7 steps:
+  1. Export the T012/T035 helpers from `amortisation.ts`, and add `rowsToClear`.
+  2. In a new `src/loans/planned.ts`: plan validation, the frozen `DEFAULT_SCHEDULE_PLAN` and forward
+     cursors for holidays and extras. `index.ts` re-exports them in place of the stubs.
+  3. Fixed payment.
+  4. Loan with a term: rules 1–4 and 6.
+  5. Extras: rule 5.
+  6. Properties and identities.
+  7. `pnpm check`.
+
+  Every criterion B1–B17 maps to a step and a test file.
+- **Next step:** the owner runs `pnpm task approve T037 plan` (or `pnpm task reject T037 plan
+  "<reason>"`). Then comes the implement phase, which follows `docs/tasks/T037-plan.md`.
+- **Failing checks:** the same as at the tests hand-off. The three new T037 test files fail against the
+  stubs, as expected. This session changed no code.
+- **Files changed:** `docs/tasks/T037-plan.md`, `docs/tasks/T037-loans-extra-payments-holidays.md`,
   `docs/STATUS.md`.
+- Open questions for the plan gate (none blocking, see the plan's Risks):
+  - The shape `TypeError` is thrown after the Amortisation table, as T035 does.
+  - If B17 reaches keep-payment with `P ≤ interest`, the reference throws where the SPEC says "count up
+    to `left`". If that happens, the implementer stops and reports it.
 
 ## Decisions and assumptions (with labels)
 - Module `loans`, type feature, risk money: the task changes amounts in a schedule. Inferred from the
