@@ -93,6 +93,24 @@ Without scripts
       here. In particular, every form of W11 works by a plain form post.
 
 ## Progress / hand-off (written by /end-session)
+### Plan phase (current; the tests-phase notes below are history)
+- **Phase and state:** plan done (`docs/tasks/T039-plan.md`, 7 steps), waiting for the owner's plan gate.
+- **Done:** wrote the plan. Commit: "T039: hand-off plan".
+- **Next step:** the owner answers the two SCOPE questions below, then runs
+  `pnpm task approve T039 plan`. The implement phase follows the plan's steps 1 to 7.
+- **Failing checks:** the approved T039 tests fail as intended (no implementation yet). Nothing else run.
+- **Files changed:** `docs/tasks/T039-plan.md`, this file, `docs/STATUS.md`.
+- SCOPE: the implementer cannot write the `build:client` line in `package.json`
+  (`.claude/roles.json` allows `package.json` only with `allow_deps: true`). The owner adds
+  `"build:client": "node src/planner-web/build-client.ts"`, or changes the task so the guard allows it.
+- SCOPE: W47 and W48 have no approved test (the tests gate passed before the static test and the
+  property tests below were written). The plan checks them by command in step 7. Proposal: a follow-up
+  tests-only task adds the W47/W48 static test and the property tests.
+- SPEC-QUESTION (open, from the tests phase): the deduction line's label and the table's first column
+  header are not worded in the SPEC. The plan uses "Interest deduction a year:" and "Figure" [U].
+- The tests sessions' "Remaining" and "Next steps" lists below are closed by the tests gate; what is
+  left of them is the SCOPE item above.
+
 ### Tests phase, session 2 (supersedes the session 1 "Failing checks" and steps 1, 2 and 4 below)
 - **Phase and state:** tests phase in progress, NOT finished. `pnpm typecheck` passes, and eslint passes
   on every new or changed test file. Session 1's type error and 24 lint errors are fixed.
@@ -229,6 +247,9 @@ Without scripts
   [L: reading of ADR 0002 and ADR 0013].
 - Which tool strips the types (`node:module` `stripTypeScriptTypes` or the pinned `typescript`) is left to
   the plan; both are in the repository [U]. `stripTypeScriptTypes` exists in Node 26.13.1, checked
-  locally on 2026-12-17; its stability level was not checked [U].
+  locally on 2026-12-17; its stability level was not checked [U]. Settled in the plan: the pinned
+  `typescript` (`transpileModule`), because `stripTypeScriptTypes` prints an ExperimentalWarning on
+  Node 26.13.1 [V: run locally 2026-12-17]. `build-client.ts` exports a pure `buildClientFiles` and
+  writes only under `import.meta.main`, since W1 forbids `process.` in the module [U, planner].
 - The planner gives a one-month snapshot, so charts over time are out of scope [V: `src/planner/SPEC.md`].
 - No new public fact is needed: both constants are interface timing and geometry.
