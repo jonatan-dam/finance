@@ -14,7 +14,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
 2. Loans: map the config's dated extras and holidays to schedule rows in `loanScheduleFromConfig`.
-3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
+3. T039: planner page with the app's own scripts, live recalculation and charts (ADR 0013; spec first).
+Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
 Loans follow-ups: build the `SchedulePlan` from the config's dated extras and holidays (an extra goes
