@@ -106,7 +106,15 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
     const fullSchedule =
       has(loan, "principal_ore") && has(loan, "term_months") && has(loan, "start_date");
-    if (!has(loan, "monthly_payment_ore") && !fullSchedule) {
+    // One check, so a loan gets at most one of these issues (plan D4): dedupeIssues compares the
+    // message too, and two separate checks would report a serial loan twice.
+    if (loan.amortisation === "serial" && !fullSchedule) {
+      add(
+        "invalid-schema",
+        base,
+        "serial loan needs all of principal_ore, term_months and start_date",
+      );
+    } else if (!has(loan, "monthly_payment_ore") && !fullSchedule) {
       add(
         "invalid-schema",
         base,
