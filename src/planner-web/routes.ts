@@ -26,6 +26,11 @@ const ROUTES: readonly Route[] = [
   { name: "change-delete", method: "POST", path: new RegExp(`${CHANGE}/delete$`) },
   { name: "change-move", method: "POST", path: new RegExp(`${CHANGE}/move$`) },
   { name: "edits", method: "POST", path: new RegExp(`${SCENARIO}/edits$`) },
+  // § Interactive pages (T039)
+  { name: "client-script", method: "GET", path: /^\/client\/(?<file>[a-z-]+)\.js$/ },
+  { name: "evaluation", method: "GET", path: new RegExp(`${SCENARIO}/evaluation$`) },
+  { name: "preview-edits", method: "POST", path: new RegExp(`${SCENARIO}/preview/edits$`) },
+  { name: "preview-change", method: "POST", path: new RegExp(`${SCENARIO}/preview/changes$`) },
 ];
 
 export type RouteMatch =
@@ -39,6 +44,8 @@ export type RouteMatch =
       readonly id: string;
       /** The change index in the path; 0 for a route without one. */
       readonly index: number;
+      /** The file name without `.js` of a client script; "" for every other route. */
+      readonly file: string;
       readonly query: URLSearchParams;
     };
 
@@ -52,9 +59,9 @@ export function matchRoute(method: string, target: string): RouteMatch {
     const allow = samePath.map((r) => r.method).join(", ");
     return { kind: "wrong-method", name: first.name, allow };
   }
-  const { id = "", index = "0" } = route.path.exec(path)?.groups ?? {};
+  const { id = "", index = "0", file = "" } = route.path.exec(path)?.groups ?? {};
   const query = new URLSearchParams(target.slice(path.length));
-  return { kind: "route", name: route.name, id, index: Number(index), query };
+  return { kind: "route", name: route.name, id, index: Number(index), file, query };
 }
 
 /** The path of a scenario, or of something below it. */

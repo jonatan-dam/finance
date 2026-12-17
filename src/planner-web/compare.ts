@@ -43,7 +43,8 @@ export type Refused = {
 
 const EMPTY_CELL = html`<td></td>`;
 
-const amountText = (amount: Money | null): string => (amount === null ? "-" : formatMoney(amount));
+export const amountText = (amount: Money | null): string =>
+  amount === null ? "-" : formatMoney(amount);
 
 /** One amount, or an empty cell when the side does not have it. */
 function cell(path: string, amount: Money | null | undefined, edited = false): Html {
@@ -60,14 +61,14 @@ const row = (heading: string, cells: readonly Html[]): Html =>
 const compareTable = (caption: string, rows: readonly Html[]): Html =>
   html`<table><caption>${caption}</caption><thead><tr><td></td><th scope="col">Baseline</th><th scope="col">Scenario</th><th scope="col">Difference</th></tr></thead><tbody>${rows}</tbody></table>`;
 
-type Pair<T> = {
+export type Pair<T> = {
   readonly key: string;
   readonly baseline: T | undefined;
   readonly scenario: T | undefined;
 };
 
 /** The items of both sides by key: those of the baseline in order, then those only the scenario has. */
-function pairs<T>(
+export function pairs<T>(
   baseline: readonly T[],
   scenario: readonly T[],
   keyOf: (item: T) => string,
@@ -208,7 +209,7 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
   )}</section>`;
 }
 
-const lendingKey = ({ rule, subject }: LendingCheck): string =>
+export const lendingKey = ({ rule, subject }: LendingCheck): string =>
   subject === null ? rule : `${rule}.${subject}`;
 
 function deductionSection(estimate: DeductionEstimate): Html {

@@ -75,7 +75,7 @@ function repositoryFailure({ csrf, id }: Visit, { kind }: RepositoryError): Repl
 }
 
 /** The scenario in a record; null when it is unreadable or has another id than its record. */
-function listed(record: ScenarioRecord): Listed {
+export function listed(record: ScenarioRecord): Listed {
   const parsed = parseScenario(record.document);
   const scenario = parsed.ok && parsed.value.id === record.id ? parsed.value : null;
   return { record, scenario };
@@ -253,7 +253,7 @@ async function duplicate(visit: Visit): Promise<Reply> {
 }
 
 /** The filled fields of savings and the baseline's categories; an empty field is not locked. */
-function readEdits(read: FieldReader, { categories }: Plan): BudgetEdits {
+export function readEdits(read: FieldReader, { categories }: Plan): BudgetEdits {
   const savings = read.isEmpty("savings") ? undefined : read.money("savings");
   const locked = categories.flatMap(({ id }) => {
     const field = `category.${id}`;
@@ -353,7 +353,10 @@ async function changeMove(visit: Visit): Promise<Reply> {
   return save(visit, found.value, { ...scenario, changes: changes.value });
 }
 
-export type ScenarioRoute = Exclude<RouteName, "login" | "logout" | "style">;
+export type ScenarioRoute = Exclude<
+  RouteName,
+  "login" | "logout" | "style" | "client-script" | "evaluation" | "preview-edits" | "preview-change"
+>;
 
 export const SCENARIO_ROUTES: Readonly<Record<ScenarioRoute, (visit: Visit) => Promise<Reply>>> = {
   list: (visit) => list(visit),
