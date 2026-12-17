@@ -183,13 +183,19 @@ const planOf = (loan: LoanConfig) => ({
   payment_holidays: loan.payment_holidays,
 });
 
+/** The returned list; fails the test when it is absent (the SPEC makes the four fields required). */
+function listOf<T>(list: readonly T[] | undefined, label: string): readonly T[] {
+  if (list === undefined) throw new Error(`${label}: list missing`);
+  return list;
+}
+
 /** Asserts the T038 rules on one returned loan (invariant 1). */
 function expectPlanRulesHold(loan: LoanConfig, label: string): void {
   expect(AFTER_EXTRA as readonly unknown[], label).toContain(loan.after_extra_payment);
   expect(AFTER_HOLIDAY as readonly unknown[], label).toContain(loan.after_payment_holiday);
 
   expect(Array.isArray(loan.extra_payments), label).toBe(true);
-  const extras = loan.extra_payments ?? [];
+  const extras = listOf(loan.extra_payments, label);
   extras.forEach((extra, j) => {
     expect(isValidDate(extra.date), `${label} extra ${String(j)} date`).toBe(true);
     expect(Number.isSafeInteger(extra.amount_ore), `${label} extra ${String(j)} amount`).toBe(true);
@@ -200,7 +206,7 @@ function expectPlanRulesHold(loan: LoanConfig, label: string): void {
   });
 
   expect(Array.isArray(loan.payment_holidays), label).toBe(true);
-  const holidays = loan.payment_holidays ?? [];
+  const holidays = listOf(loan.payment_holidays, label);
   holidays.forEach((holiday, j) => {
     expect(isValidDate(holiday.from), `${label} holiday ${String(j)} from`).toBe(true);
     expect(isValidDate(holiday.to), `${label} holiday ${String(j)} to`).toBe(true);

@@ -26,6 +26,12 @@ import { loadConfig, parseConfig } from "./index.js";
 
 const FILE = "/synthetic/instance.json";
 
+/** The returned list; fails the test when it is absent (the SPEC makes the four fields required). */
+function listOf<T>(list: readonly T[] | undefined): readonly T[] {
+  if (list === undefined) throw new Error("list missing");
+  return list;
+}
+
 /** The SPEC's base extra payment E. */
 const E = { date: "2030-03-20", amount_ore: 500_000 } as const;
 /** The second extra of DX3. */
@@ -452,7 +458,7 @@ describe("DX13: the new lists and their entries are frozen", () => {
     expect(loan.payment_holidays).toHaveLength(2);
     expect(Object.isFrozen(loan.extra_payments)).toBe(true);
     expect(Object.isFrozen(loan.payment_holidays)).toBe(true);
-    for (const entry of [...(loan.extra_payments ?? []), ...(loan.payment_holidays ?? [])]) {
+    for (const entry of [...listOf(loan.extra_payments), ...listOf(loan.payment_holidays)]) {
       expect(Object.isFrozen(entry)).toBe(true);
     }
   });

@@ -109,6 +109,10 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
   hook and `pnpm check`, so DX12 and a passing `pnpm check` cannot both hold without a test change.
   Suggested fix for the tests gate: drop the `?? []` (the fields are required). The tests phase checked
   required fields with `pnpm typecheck` only, not lint [V: `eslint .` with required fields, 2026-12-17].
+- Dispute resolved in the tests (ad-hoc session at the owner's request, 2026-12-17): the `?? []` became a
+  local `listOf` helper that fails the test when a list is absent. It typechecks with the fields optional
+  and passes lint with them required [V: `pnpm typecheck`, `eslint` and `vitest run src/config` with the
+  four fields required, 2026-12-17]. Waiting for the owner to approve the tests gate again.
 - **Phase and state:** implement, blocked by the TEST-DISPUTE above (back to the tests gate).
 - **Done:** plan steps 1–3 and 5, commit "T038: validate dated extra payments and payment holidays on
   loans; example config" (`schema.ts`: options, entry shapes, defaults, `isValidIsoDate`; `rules.ts`:
