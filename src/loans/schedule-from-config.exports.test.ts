@@ -61,9 +61,9 @@ describe("N10: the exported types are exactly those of the SPEC (checked by the 
     expect(error).toBe(true);
   });
 
-  // Amended by T035 (K16/K17): LoanSchedule gains rateSteps. The check accepts the field optional or
-  // required, so it holds against the tests-phase interface and the implementation (SPEC-QUESTION in
-  // the T035 task file); that the field is always set is checked at run time (K14).
+  // Amended by T035 (K16/K17): LoanSchedule gains rateSteps. Amended by T036 (R1): the field is
+  // required, readonly and of type readonly RateStep[]; the Pick check fails to compile if it is
+  // optional, writable or of another type. That the field is set at run time is checked by K14.
   it("LoanSchedule has the rate, the input, the rows and (T035) rateSteps", () => {
     const schedule: Equal<
       Omit<LoanSchedule, "rateSteps">,
@@ -73,7 +73,10 @@ describe("N10: the exported types are exactly those of the SPEC (checked by the 
         readonly rows: readonly ScheduleRow[];
       }
     > = true;
-    const steps: Equal<NonNullable<LoanSchedule["rateSteps"]>, readonly RateStep[]> = true;
+    const steps: Equal<
+      Pick<LoanSchedule, "rateSteps">,
+      { readonly rateSteps: readonly RateStep[] }
+    > = true;
     expect([schedule, steps]).toEqual([true, true]);
   });
 

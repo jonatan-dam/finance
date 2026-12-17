@@ -298,7 +298,7 @@ function rateOfRow(steps: readonly RateStep[], k: number): Rate {
 /** The rate steps of an ok result; a missing field fails the test (the SPEC makes it required). */
 function stepsOf(value: LoanSchedule): readonly RateStep[] {
   expect(Array.isArray(value.rateSteps), "rateSteps is set").toBe(true);
-  return value.rateSteps ?? [];
+  return value.rateSteps;
 }
 
 describe("K18: rate and input are what T034 gives; rows and steps follow the per-row reference", () => {

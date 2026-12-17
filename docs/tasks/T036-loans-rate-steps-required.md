@@ -42,16 +42,45 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
       no other file under `src/` changes. K17's export list still passes unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; draft awaiting the spec gate.
-- **Done:** SPEC section § Rate changes within a schedule › Required `rateSteps` (T036): type, table
-  of test amendments, R1–R7, invariant note, examples T1–T3, out of scope, open questions, status line.
-  Acceptance criteria copied above. Commit "T036: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T036 spec` (or reject); then the tests phase makes the
-  five amendments in the SPEC table.
-- **Failing checks:** none run (spec phase writes docs only).
-- **Files changed:** `src/loans/SPEC.md`, `docs/tasks/T036-loans-rate-steps-required.md`,
-  `docs/STATUS.md`.
-- No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
+- **Phase and state:** tests phase done; awaiting the tests gate, which will report that the changed
+  tests pass (see "Gate conflict"). Not code-first (only `SPEC.md` changed under `src/` on the branch
+  before this phase).
+- **Done (tests phase, commit "T036: hand-off tests"):** the five amendments in the SPEC table, as
+  stated, plus the T035 comment above the exports test. Interface stub: `src/loans/types.ts` now
+  declares `readonly rateSteps: readonly RateStep[]` as in the SPEC type; the old comment above it
+  (why it stayed optional) is left for the implement phase to drop. Per test file:
+  - `src/loans/schedule-from-config.exports.test.ts`: R1 (`Pick<LoanSchedule, "rateSteps">` equals
+    `{ readonly rateSteps: readonly RateStep[] }`; `Omit` check unchanged; `NonNullable` check gone).
+    Without the stub it fails `pnpm typecheck` (TS2322 at line 76); with the stub it passes.
+  - `src/loans/schedule-from-config.rate-changes.test.ts`: R2 (lines 59, 188, 243 without `??`/`?.`),
+    R3, R4 (K14 test kept). Without the stub: type errors at lines 63, 188, 243 (`rateSteps` possibly
+    `undefined`); with it, passes.
+  - `src/loans/schedule-from-config.rate-changes.properties.test.ts`: R2 (`stepsOf` returns
+    `value.rateSteps`), R4 (`Array.isArray` check kept). Without the stub: type error at line 301.
+  - R5: no other test line changed; `tests/helpers/` unchanged. A repository search finds no `?.`/`??`
+    read of `rateSteps` in `src/loans/*.test.ts` or `tests/helpers/`.
+- **Verified (with the stub):** `pnpm typecheck` passes; `eslint src/loans tests/helpers` is clean
+  (`Array.isArray` on the required field is not flagged by `no-unnecessary-condition`); all 20 loans
+  test files (536 tests) pass; `pnpm fixtures:check` passes.
+- **Gate conflict (decision, [U]):** the runner's tests gate needs `pnpm typecheck` to pass *and* the
+  changed tests to fail at runtime. No set of changes meets both for a type-only bug. First attempt:
+  tests only, `types.ts` unchanged; the pre-commit hook rejected that commit because the type check
+  fails at the five amended expressions, and hooks may not be skipped. So the tests phase also changed
+  the declaration in `types.ts` to the SPEC type (a stub the role may write). Now everything compiles
+  and passes, and the gate's "new tests must fail" check will fail. The red signal was the five type
+  errors before the stub, each for the right reason (field optional). The owner decides whether to
+  approve on this evidence.
+- SPEC-QUESTION: for a task whose only behaviour is a type, how should the tests gate accept the tests,
+  given that it needs a passing type check and a runtime failure?
+- **Next step:** owner reviews the gate conflict and approves or rejects the tests gate. The implement
+  phase is then only: drop the "stays optional" comment above `rateSteps` in `src/loans/types.ts`, and
+  run `pnpm check` (R6).
+- **Failing checks:** none locally (typecheck, loans tests, fixtures:check pass). The runner's tests
+  gate will report that the changed tests pass.
+- **Files changed:** `src/loans/schedule-from-config.exports.test.ts`,
+  `src/loans/schedule-from-config.rate-changes.test.ts`,
+  `src/loans/schedule-from-config.rate-changes.properties.test.ts`, `src/loans/types.ts`,
+  `docs/tasks/T036-loans-rate-steps-required.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Type `bug`: the code type deviates from the SPEC, which already says the field is required; no new
@@ -74,4 +103,10 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
   nothing else [U: decision, spec interview 2026-12-17].
 - `Array.isArray` on a required field is not flagged by `no-unnecessary-condition` [L]; R6 checks it.
 - No ADR: a type fix that brings the code in line with the SPEC, no lasting design decision.
+- Tests phase, 2026-12-17: the tests phase changed the `rateSteps` declaration in `src/loans/types.ts`
+  to the SPEC type. The SPEC gives that change to the implement phase, but the pre-commit type check
+  rejects the amended tests without it [U: decision, tests phase].
+- `Array.isArray(value.rateSteps)` on the required field is not flagged by
+  `no-unnecessary-condition` [V: local `eslint src/loans tests/helpers` with the field required,
+  2026-12-17].
 - No new facts and no config option.

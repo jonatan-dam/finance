@@ -87,7 +87,7 @@ export type LoanSchedule = {
   // New in T035. loanScheduleFromConfig always sets it. The SPEC type is required; it stays optional
   // because the approved tests read it with `?.` and `??`, which lint rejects on a required field
   // (task Decisions, implement phase).
-  readonly rateSteps?: readonly RateStep[];
+  readonly rateSteps: readonly RateStep[];
 
   readonly rows: readonly ScheduleRow[];
 };
