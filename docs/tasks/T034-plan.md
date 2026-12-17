@@ -1,7 +1,8 @@
 # Plan: T034 Loans: use schedule input from config in the schedule caller
 
 Spec: `src/loans/SPEC.md#schedule-from-config` (§ Schedule from config, Rate rules, Composition rules,
-Invariants T034, examples Z1–Z15 and index FX). Approved tests (tests phase, awaiting the tests gate):
+Invariants T034, examples Z1–Z15 and index FX). Approved tests (tests gate approved 2026-12-17 at
+commit 433e071; re-checked against this plan in a second plan session, no change needed):
 `src/loans/schedule-from-config.{rate,compose,properties,exports}.test.ts` and the amended
 `src/loans/amortisation.exports.test.ts`. They are frozen during implementation.
 
@@ -82,8 +83,10 @@ Invariants T034, examples Z1–Z15 and index FX). Approved tests (tests phase, a
       `schedule-from-config.properties.test.ts`.
 
 ## Risks
-- **Tests not yet approved**: the tests gate is still open. Implementation starts only after
-  `pnpm task approve T034 tests`; if the owner rejects, this plan is re-checked against the new tests.
+- **Approved tests are frozen**: the tests gate is approved (433e071). If a test looks wrong during
+  implementation, stop with a `TEST-DISPUTE:` line; never edit it. The allowed-imports test only
+  accepts runtime facts imports from its lookup list and whole-statement `import type { … }` from
+  config [V: `src/loans/amortisation.exports.test.ts`]; step 2's imports fit that.
 - **Catching `UnknownFactError` too widely** could hide a programming error: the `try` wraps only the
   `factOn` call and rethrows anything that is not `instanceof UnknownFactError` [V: `src/facts/lookup.ts`
   `factOn` throws it only when the series is empty; the `TypeError` for a non-index is rethrown].

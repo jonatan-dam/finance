@@ -60,15 +60,17 @@ FX are in § Synthetic examples.
       of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan written (`docs/tasks/T034-plan.md`); ready for the plan gate. The tests
-  gate is still open: implementation starts only after both are approved.
+- **Phase and state:** plan written (`docs/tasks/T034-plan.md`); ready for the plan gate. Tests gate
+  approved (433e071). A second plan session re-checked the plan against the approved tests, SPEC
+  § Schedule from config and `src/facts/lookup.ts`: no step changed, only the stale "awaiting tests
+  gate" notes were updated.
 - **Done:** plan phase, 6 steps: export the internal `parseDay` from `schedule-input.ts`; new
   `src/loans/schedule-from-config.ts` with `resolveLoanRate` (narrow catch of `UnknownFactError`
   around `factOn` only; `asRate` then a `percent_per_year` unit check) and `loanScheduleFromConfig`
   (composition table, no catch); re-export from `index.ts` and drop the stubs; run loans tests and
-  `pnpm check`. Commit "T034: hand-off plan".
-- **Next step:** the owner runs `pnpm task approve T034 tests` and `pnpm task approve T034 plan` (or
-  rejects with a reason); then the implement phase follows the plan.
+  `pnpm check`. Commits "T034: hand-off plan" and (re-check) "T034: hand-off plan".
+- **Next step:** the owner runs `pnpm task approve T034 plan` (or rejects with a reason); then the
+  implement phase follows the plan.
 - **Failing checks:** `pnpm test src/loans`: the 91 new tests still fail on "not implemented"
   (expected until implementation).
 - **Files changed:** `docs/tasks/T034-plan.md`, `docs/tasks/T034-loans-schedule-from-config.md`,
