@@ -32,13 +32,13 @@ commit 433e071; re-checked against this plan in a second plan session, no change
    `import type { … } from "../config/index.js"`. Done when `pnpm test -- src/loans/schedule-from-config.rate`
    passes.
 3. **`loanScheduleFromConfig`**: same file. Composition table in order:
-   1. `!isMoney(balance) || balance < 0` → `invalid-input` `balance` (core `isMoney`).
-   2. `resolveLoanRate(loan.rate, asOf, facts)`; failure returned unchanged.
-   3. `scheduleInputFromConfig(loan, balance, rate.annualRate, asOf)`; failure returned unchanged
-      (`invalid-input` `annualRate` for a negative fact, `term-ended`). Its `TypeError`s propagate.
-   4. `input.kind === "term"` → `amortisationSchedule(input.terms, input.conventions)`; `"payment"` →
-      `scheduleFromPayment(input.balance, input.annualRate, input.payment, input.feePerPayment,
-      input.conventions)`; failure returned unchanged.
+   - (1) `!isMoney(balance) || balance < 0` → `invalid-input` `balance` (core `isMoney`).
+   - (2) `resolveLoanRate(loan.rate, asOf, facts)`; failure returned unchanged.
+   - (3) `scheduleInputFromConfig(loan, balance, rate.annualRate, asOf)`; failure returned unchanged
+     (`invalid-input` `annualRate` for a negative fact, `term-ended`). Its `TypeError`s propagate.
+   - (4) `input.kind === "term"` → `amortisationSchedule(input.terms, input.conventions)`; `"payment"` →
+     `scheduleFromPayment(input.balance, input.annualRate, input.payment, input.feePerPayment,
+     input.conventions)`; failure returned unchanged.
    Success: `ok { rate, input, rows }`. No try/catch here: thrown errors propagate (N9). No clock, no
    `Date`, no decimal literal, no `parsePercent`/`parseRate` (A16). Done when
    `pnpm test -- src/loans/schedule-from-config.compose` passes.
