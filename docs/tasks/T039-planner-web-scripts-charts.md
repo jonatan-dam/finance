@@ -93,6 +93,87 @@ Without scripts
       here. In particular, every form of W11 works by a plain form post.
 
 ## Progress / hand-off (written by /end-session)
+### Tests phase, session 2 (supersedes the session 1 "Failing checks" and steps 1, 2 and 4 below)
+- **Phase and state:** tests phase in progress, NOT finished. `pnpm typecheck` passes, and eslint passes
+  on every new or changed test file. Session 1's type error and 24 lint errors are fixed.
+- **Done:** commit "T039: hand-off tests (session 2)" holds the stubs, helpers and test files below.
+- **Next step:** do the "Remaining" items in order, starting with the W49 negatives.
+- **Failing checks:** the new tests fail as intended. Every existing planner-web header check fails
+  because the T039 CSP is expected. `pnpm fixtures:check` passes.
+- **Files changed:** `src/planner-web/client/{index,types}.ts`,
+  `src/planner-web/planner-web.{client,preview-routes,preview-pages,exports,pages}.test.ts`,
+  `tests/helpers/{fake-dom,planner-web-client,planner-web}.ts`, this file, `docs/STATUS.md`.
+- **Test files and why they fail now:**
+  - `planner-web.client.test.ts` (W56–W61, Z13–Z16): 46/46 fail with "not implemented".
+  - `planner-web.preview-routes.test.ts` (W46, W50–W55, Z1–Z12): 89/89 fail (404 for the new routes,
+    or "client-files.ts exports CLIENT_FILES"). The bad-Host, unknown-path and log-injection tests
+    first check that the new route answers JSON, so they fail for the right reason too.
+  - `planner-web.preview-pages.test.ts` (W49): the 4 positive tests fail (no script, no panel). The 8
+    negative tests (list, confirmation, 401, 404/405, baseline error, unreadable, change form without a
+    form) pass today. They guard the "neither" half of W49. Next session: make them fail for the right
+    reason, or record them as accepted guards.
+  - `planner-web.exports.test.ts`: W1 amended. client-files.ts is skipped by the regex import and
+    fetch checks (it holds JS as strings). Math.round is allowed only in client/ and client-files.ts,
+    and build-client.ts gets its imports. New T039 block: 5 tests fail (no client/planner.ts,
+    client-files.ts or build-client.ts yet). Browser globals are found with the type checker.
+  - `tests/helpers/planner-web.ts`: `SECURITY_HEADERS` has the T039 CSP (W4), so every existing
+    header check fails until the implementation. `expectSafePage` allows only `CLIENT_SCRIPT` once in
+    `head` (W16). The W16 tour test in `planner-web.pages.test.ts` allows that one string.
+- **Remaining:** (1) the W49 negatives above; (2) the W47/W48 static test (step 3 below); (3) the property
+  tests (step 5 below); (4) run the whole `src/planner-web` suite and list which earlier tests now fail
+  because of the CSP. (5) Commit: nothing from the tests phase is committed yet. Stage files by name.
+  The sandbox leaves placeholder files (.bashrc, .mcp.json and others) untracked in the root. Never
+  stage them.
+- Decision [U, test-writer, 2026-12-17]: "only client/planner.ts refers to the browser globals" is
+  checked within client/ only. Server files keep the old rule (no global fetch). routes.ts and
+  handler.ts already use the Node global URLSearchParams.
+
+### Tests phase, session 1
+- **Phase and state (tests, session 1):** tests phase in progress, NOT finished. A fresh tests session continues.
+- **Failing checks:** the pre-commit lint rejected the test files (24 eslint errors: unused imports DISCLAIMER and FIXED_TEXTS in the client test, `void env` in the client stub, this-alias and void-arrow rules in fake-dom.ts, two assertions in planner-web-client.ts, and the ev.value type error below). So the code is NOT committed: it is left uncommitted in the working tree (client/index.ts, client/types.ts, the two new test files, the two new helpers). Run `pnpm -s lint` first. Also `pnpm typecheck` fails in `src/planner-web/planner-web.preview-routes.test.ts` around
+  line 615–625 (test "the rows come in the stated order..."): replace `ev.baseline`, `ev.scenario`,
+  `ev.difference` with `ev.value.…` (the `ev.ok` guard is already there). Nothing else known.
+- **Written so far:**
+  - Stubs: `src/planner-web/client/index.ts` (`startPlannerClient` throws "not implemented";
+    `PREVIEW_DELAY_MS` 300, `CHART_UNITS` 1000) and `src/planner-web/client/types.ts` (structural
+    `DocumentLike`, `ElementLike`, `EventLike`, `FormLike`, `FetchInitLike`, `ResponseLike`, `ClientEnv`).
+  - `tests/helpers/fake-dom.ts`: fake DOM (sealed elements, attribute log, selectors), fake clock, fake fetch.
+  - `tests/helpers/planner-web-client.ts`: wire types copied from the SPEC, fixed texts, synthetic `result()`,
+    fake compare page, chart and table readers, `expectOnlyAllowedTexts`.
+  - `src/planner-web/planner-web.client.test.ts`: W56–W61, Z13–Z16. All 46 fail with "not implemented".
+  - `src/planner-web/planner-web.preview-routes.test.ts`: W46 (Z1, Z2), W50–W55 (Z3–Z12). Not run yet
+    (type error above). W46 loads `client-files.ts` by a computed import and fails with
+    "client-files.ts exports CLIENT_FILES" until it exists.
+- **Next steps (remaining work):**
+  1. Fix the type error, run both test files, check each fails for the right reason.
+  2. W49 pages test (script element once in `<head>`, panel, `data-preview`; negative pages).
+  3. W47/W48 static test: generator drift, one entry per client file, `node --check --input-type=module`
+     on each entry (checked: works on stdin), `package.json` `build:client`, the forbidden-token scan,
+     `http:` only as the SVG namespace in `client/dom.ts`.
+  4. Amend W1 in `planner-web.exports.test.ts` (build-client.ts imports; client-files.ts imports nothing;
+     client/ imports; browser globals only in client/planner.ts; allow `fetch(` and `Math.round` in
+     client/ and client-files.ts). Amend `tests/helpers/planner-web.ts`: T039 CSP in `SECURITY_HEADERS`
+     (W4), and `expectSafePage` allows the one script element (W16).
+  5. Property tests (fast-check): latest answer wins over any answer order; chart geometry
+     (0..CHART_UNITS, monotonic, x(0), max at CHART_UNITS); texts and attributes; same-origin paths;
+     no write from JSON routes; W53 texts for random edits.
+- Decisions [U, test-writer, 2026-12-17]:
+  - `RouteName` is not extended in the stub: an exhaustive `Record` in `scenarios.ts` stops type-checking.
+    The implementation adds the four names; the tests compare log entries untyped.
+  - The structural DOM types live in `client/types.ts`, re-exported by `client/index.ts`. The plan may move
+    them to `client/dom.ts`. Reading of W1: client files may import types from `./<name>.js` too.
+  - Requests set `content-type: application/x-www-form-urlencoded` (a string body would otherwise be
+    `text/plain`, which the server refuses with 415).
+  - Generator contract still to fix in the W47 test: `build-client.ts` exports a pure function from
+    client sources to the text of `client-files.ts`, and importing it writes nothing.
+- SPEC-QUESTION: the deduction line's label and the table's first column header are not worded in
+  § Interactive pages; the test allows up to two such word-only text nodes.
+- SPEC-QUESTION: W1 says client files import types "only from ../wire.js", but the shared structural
+  interfaces in `client/dom.ts` must be imported by other client files. Is a type import from
+  `./<name>.js` allowed?
+- SPEC-QUESTION: how is the generator run "in memory" (W47)? Its export is not in the SPEC.
+
+### Spec phase
 - **Phase and state:** spec done. It is a draft, waiting for the owner's spec gate.
 - **Done:** wrote § Interactive pages in `src/planner-web/SPEC.md`: the wire format, the routes, the
   client scripts, the charts and the constants. Added W46–W62 and Z1–Z16, amended W1, W4 and W16,

@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T039 (feature, risk security, planner page scripts, preview and charts): spec written, **awaiting spec gate**.
+T039 (feature, risk security, planner page scripts, preview and charts): **tests phase in progress** (session 2 handed off: W47/W48, properties and W49 negatives remain).
 T038 (feature, risk money, config: dated extras and holidays in `loans[]`): **merged**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T038, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.

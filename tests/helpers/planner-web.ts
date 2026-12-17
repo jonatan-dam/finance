@@ -60,10 +60,10 @@ export const SETTINGS: PlannerWebSettings = {
   cookieSecure: false,
 };
 
-/** The SPEC's table of headers that every response carries. */
+/** The SPEC's table of headers that every response carries (W4 as amended by T039: the T039 CSP). */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy":
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "same-origin",
   "cache-control": "no-store",
@@ -611,13 +611,30 @@ export function expectSecurityHeaders(response: WebResponse, name = ""): void {
     expect(header(response, key), `${name}: ${key}`).toBeNull();
 }
 
-/** W16: no script, style, event attribute or outside URL in the markup; links, sources and actions are local paths. */
+/** The one script element a page may have (W16 as amended by T039; SPEC § Interactive pages). */
+export const CLIENT_SCRIPT = '<script type="module" src="/client/planner.js"></script>';
+
+/**
+ * W16: no style, event attribute or outside URL in the markup; links, sources and actions are local
+ * paths. Amended by T039: at most one script element, exactly CLIENT_SCRIPT, as a child of `head`.
+ */
 export function expectSafePage(body: string, name = ""): void {
   const root = parsePage(body);
+  const scripts = elements(root, "script");
+  expect(scripts.length, `${name}: script elements`).toBeLessThanOrEqual(1);
+  for (const script of scripts) {
+    expect(script.parent?.tag, `${name}: the script's parent`).toBe("head");
+    expect([...script.attrs], `${name}: the script's attributes`).toEqual([
+      ["type", "module"],
+      ["src", "/client/planner.js"],
+    ]);
+    expect(script.children, `${name}: the script's content`).toEqual([]);
+  }
+  expect(body.split("<script").length - 1, `${name}: <script in the body text`).toBe(
+    scripts.length,
+  );
   for (const element of [root, ...elements(root)]) {
-    expect(["script", "style", "base", "iframe", "object", "embed"], name).not.toContain(
-      element.tag,
-    );
+    expect(["style", "base", "iframe", "object", "embed"], name).not.toContain(element.tag);
     for (const [key, value] of element.attrs) {
       expect(key, `${name}: <${element.tag}>`).not.toMatch(/^(?:on.*|style|srcdoc|http-equiv)$/);
       if (["href", "src", "action", "formaction", "srcset", "poster"].includes(key))
