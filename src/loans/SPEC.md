@@ -3,6 +3,7 @@
 Status: Amortisation approved at the T012 spec gate (PR #36) and implemented in T017 (PR #45);
 T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged.
 Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, awaiting spec gate.
+Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N11): draft, awaiting spec gate.
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -231,6 +232,105 @@ The mapping does not compare `termMonths` with `maxRows`. `amortisationSchedule`
 - A `loan` that config would have rejected because the chosen form lacks a field (`term` without
   `term_months` or `start_date`) throws `TypeError`. Its message contains no value from the loan.
 
+<a id="schedule-from-config"></a>
+
+### Schedule from config
+
+Specified in T034. Builds the schedule of one configured loan in one call: it resolves the loan's yearly
+rate, maps the loan with `scheduleInputFromConfig`, and calls `amortisationSchedule` or
+`scheduleFromPayment` according to the result's `kind`. The caller passes the balance, its date and the
+loaded facts; nothing is read from disk, the store or a clock.
+
+```ts
+import type { IsoDate, Money, MoneyResult, Rate } from "../core/index.js";
+import type { LoanConfig, LoanRate } from "../config/index.js";
+import type { FactIndex, Label } from "../facts/index.js";
+
+/** A yearly rate (a factor) and where it came from. `label` is the fact's label as stored. */
+export type ResolvedRate =
+  | { readonly source: "config"; readonly annualRate: Rate }
+  | { readonly source: "fact"; readonly annualRate: Rate; readonly factId: string; readonly label: Label };
+
+/** Why no rate could be resolved. `prefix` is `rate.fact_prefix`; `factId` is the fact that was found. */
+export type LoanRateError =
+  | { readonly kind: "invalid-input"; readonly field: "asOf" }
+  | { readonly kind: "rate-unavailable"; readonly reason: "unknown-series" | "no-period"; readonly prefix: string }
+  | {
+      readonly kind: "rate-unavailable";
+      readonly reason: "unknown-value" | "unit-mismatch";
+      readonly prefix: string;
+      readonly factId: string;
+    };
+
+/** A loan's schedule, with the rate and the mapped input it was built from. */
+export type LoanSchedule = {
+  readonly rate: ResolvedRate;
+  readonly input: ScheduleInput;
+  readonly rows: readonly ScheduleRow[];
+};
+
+/** Every way `loanScheduleFromConfig` can fail without throwing. */
+export type LoanScheduleError = LoanRateError | ScheduleInputError | LoanTermsError;
+
+/** The loan's yearly rate on `asOf`: `rate.value`, or the fact of series `rate.fact_prefix` that covers `asOf`. */
+export function resolveLoanRate(
+  rate: LoanRate,
+  asOf: IsoDate,
+  facts: FactIndex,
+): MoneyResult<ResolvedRate, LoanRateError>;
+
+/** Resolve the rate, map the loan and build its schedule from `balance` on `asOf`. */
+export function loanScheduleFromConfig(
+  loan: LoanConfig,
+  balance: Money,
+  asOf: IsoDate,
+  facts: FactIndex,
+): MoneyResult<LoanSchedule, LoanScheduleError>;
+```
+
+#### Rate rules (`resolveLoanRate`)
+
+1. `asOf` is checked first, with the rule of the Mapping rules table (row 3), for both sources. An
+   invalid `asOf` gives `invalid-input` `asOf`.
+2. `rate.source: "config"`: the result is `{ source: "config", annualRate: rate.value }`. `facts` is
+   not read, so an index with no facts works.
+3. `rate.source: "fact"`: the series is `rate.fact_prefix`, as in facts `factOn`: the facts with id
+   `<prefix>.<segment>` (one more segment) and a non-null `applies_from`. Checked in this order:
+   1. No such series: `rate-unavailable` `unknown-series`. `UnknownFactError` from `src/facts` never
+      escapes `resolveLoanRate`.
+   2. No period of the series covers `asOf` (both end dates included; `applies_to: null` is open):
+      `rate-unavailable` `no-period`.
+   3. The covering fact's value is `"unknown"`: `rate-unavailable` `unknown-value`, with its `factId`.
+   4. Its unit is not `percent_per_year` (`percent` included): `rate-unavailable` `unit-mismatch`, with
+      its `factId`.
+   5. Otherwise `{ source: "fact", annualRate: asRate(fact), factId: fact.id, label: fact.label }`.
+4. The fact's label is copied as stored. A fact labelled `L` or `U` is used, not refused. A negative
+   fact value is returned as it is (core `parsePercent` accepts it); the mapping then rejects it.
+5. One rate is resolved, on `asOf`, and used for every row, also when a later period of the series
+   starts within the schedule.
+
+#### Composition rules (`loanScheduleFromConfig`)
+
+Checked in this order; the first failure is the result, unchanged:
+
+| Step | Check or call | Failure |
+|---|---|---|
+| 1 | `balance` is a Money (core `isMoney`) and ≥ 0 | `invalid-input` `balance` |
+| 2 | `resolveLoanRate(loan.rate, asOf, facts)` (checks `asOf` first) | `invalid-input` `asOf`, `rate-unavailable` |
+| 3 | `scheduleInputFromConfig(loan, balance, rate.annualRate, asOf)` | `invalid-input` `annualRate` (a negative fact), `term-ended` |
+| 4 | `kind: "term"`: `amortisationSchedule(input.terms, input.conventions)`; `kind: "payment"`: `scheduleFromPayment(input.balance, input.annualRate, input.payment, input.feePerPayment, input.conventions)` | `invalid-terms`, `payment-too-low` |
+
+On success the result is `{ rate, input, rows }`, where `rate` is step 2's value, `input` step 3's value
+and `rows` step 4's value.
+
+Steps 1 and 2 come before the rate lookup's data: an invalid balance or date is reported even when the
+rate cannot be resolved. A missing rate is reported before `term-ended`.
+
+**Thrown errors**: as in Amortisation and Schedule input from config, programmer errors throw and
+propagate unchanged: the `TypeError` for a loan that config would have rejected, a `TypeError` for a
+rate not built by core, and a `RangeError` from core or the schedule functions. `UnknownFactError` is
+never thrown (rule 3.1).
+
 ### Payment detection
 
 TBD (spec phase)
@@ -305,6 +405,43 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
       `start_date` and `asOf` in 2000–2060, `payment_day` 1–31, `term_months` 1–600, balance 0–10¹⁰ øre,
       rate 0–30 % in steps of 0.01 %, both kinds of loan, with and without `monthly_payment_ore`.
 
+### Schedule from config (T034)
+
+- [ ] N1 Config rate: `resolveLoanRate` with `rate.source: "config"` gives `{ source: "config",
+      annualRate: rate.value }`, also with an index that has no facts (Z12). `loanScheduleFromConfig`
+      gives the same result for index FX and for an index with no facts.
+- [ ] N2 Fact rate on `asOf`: Z1, Z2 and Z3 give the stated `annualRate`, `factId` and `label` (`V` for
+      p1, `L` for p2, copied as stored). The first and last day of a period select that period (Z1 with
+      `asOf` 2030-01-01, Z2, Z3). The undated fact `example.loan_rate.note` never changes the result.
+- [ ] N3 Rate errors: Z4 and Z5 give `no-period`; Z7 gives `unknown-series` for both prefixes, as a
+      result, without any exception; Z8 gives `unit-mismatch`; Z9 gives `unknown-value`. Each error has
+      `prefix` equal to `rate.fact_prefix`; the last two also have the stated `factId`. A covering fact
+      that is both `"unknown"` and of unit `percent` gives `unknown-value` (`example.open_flat`).
+- [ ] N4 `resolveLoanRate` checks `asOf` first: each invalid `asOf` string of M10 gives `invalid-input`
+      `asOf` for a config rate and for a fact rate, also with the prefix `example.missing`.
+- [ ] N5 Order in `loanScheduleFromConfig`: Z11 (an invalid `balance` or `asOf` is reported before
+      `unknown-series`; with both invalid the field is `balance`); Z5 (`no-period` before
+      `term-ended`); Z10 (a negative fact rate resolves, then gives `invalid-input` `annualRate`).
+- [ ] N6 Success: for Z1, Z2, Z3, Z12 and Z15, `input` deep-equals `scheduleInputFromConfig(loan,
+      balance, rate.annualRate, asOf)` and `rows` deep-equals the result of the schedule function that
+      `input.kind` names, called with `input`'s fields. Z1 and Z12 also give the stated rows.
+- [ ] N7 Pass-through: Z6 gives `term-ended`, Z14 gives `invalid-terms` `termMonths` and Z13 gives
+      `payment-too-low`, each equal to the error that the called function returns.
+- [ ] N8 One rate per schedule: Z15 uses p1's 4 % on every row, also on rows after p2 starts.
+- [ ] N9 Thrown errors propagate: a serial loan without `term_months` (cast) throws `TypeError`, and a
+      config `rate.value` of `{}` cast to `Rate` throws `TypeError`, from `loanScheduleFromConfig`. No
+      call with index FX throws `UnknownFactError` (N3, N4, N5).
+- [ ] N10 `src/loans/index.ts` exports `resolveLoanRate`, `loanScheduleFromConfig` and the types
+      `ResolvedRate`, `LoanRateError`, `LoanSchedule` and `LoanScheduleError` besides the names of A16
+      and M13, and nothing else. The module imports only `src/core/index.ts`, `src/facts/index.ts`
+      (at runtime: lookup functions only, no file read) and, as types only, `src/config/index.ts`. The
+      rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for
+      the new code. The tests phase changes the two approved A16/M13 tests (runtime exports, allowed
+      imports) to match, and no other approved loans test.
+- [ ] N11 Property tests (fast-check) check every T034 invariant below over generated facts and loans:
+      a series of 1–5 adjacent periods in 2000–2060 (the last one open or closed), rates 0–30 % in steps
+      of 0.01 %, `asOf` in 2000–2060, both rate sources, and the loans and balances of M14.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -341,6 +478,20 @@ Schedule input from config (T033), for every loan that config accepts and every 
 - For an `ok` `term` result with `termMonths` ≤ `maxRows`, `amortisationSchedule` gives `ok`. For a
   `payment` result, `scheduleFromPayment` gives `ok` or `payment-too-low`, never `invalid-terms`.
 - Pure and deterministic, and the inputs are not mutated.
+
+Schedule from config (T034), for every loan that config accepts, every facts index that facts accepts
+and every argument:
+- Composition: an `ok` result equals `{ rate, input, rows }` built by calling `resolveLoanRate`,
+  `scheduleInputFromConfig` and the schedule function by `kind`, in that order, with the same arguments.
+- A failure is exactly the first failure of the steps in the Composition rules table. The error's
+  `kind` is one of `invalid-input`, `rate-unavailable`, `term-ended`, `invalid-terms` and
+  `payment-too-low`.
+- A config rate gives a result that does not depend on `facts`.
+- A fact rate that resolves names the fact `factOn(facts, prefix, asOf)` returns: `factId` is its id,
+  `label` its stored label, and `annualRate` equals `asRate` of it. Two dates in the same period give
+  the same rate.
+- `UnknownFactError` is never thrown. No label is changed.
+- Pure and deterministic; the loan, the balance and the facts index are not mutated.
 
 ## Synthetic examples
 
@@ -404,6 +555,44 @@ Table R: `term` loans with `term_months` 12.
 | R16 | 2028-01-31 | 31 | 2028-02-29 | 10 |
 | R17 | 2026-02-28 | 30 | 2026-02-28 | 11 (first payment 2026-02-28) |
 
+Schedule from config (T034). Synthetic facts index FX (every fact otherwise valid under the facts
+schema; label `V` unless stated):
+
+| id | value | unit | applies_from | applies_to |
+|---|---|---|---|---|
+| `example.loan_rate.p1` | `"4.0"` | `percent_per_year` | 2030-01-01 | 2030-06-30 |
+| `example.loan_rate.p2` | `"5.0"` (label `L`) | `percent_per_year` | 2030-07-01 | 2030-12-31 |
+| `example.loan_rate.note` | `"how the rate is set"` | `text` | null | null |
+| `example.flat_rate.p1` | `"4.0"` | `percent` | 2030-01-01 | null |
+| `example.open_rate.p1` | `"unknown"` (label `?`, status `unknown`) | `percent_per_year` | 2030-01-01 | null |
+| `example.open_flat.p1` | `"unknown"` (label `?`, status `unknown`) | `percent` | 2030-01-01 | null |
+| `example.neg_rate.p1` | `"-1.0"` | `percent_per_year` | 2030-01-01 | null |
+| `example.undated_rate.only` | `"4.0"` | `percent_per_year` | null | null |
+
+Loan F: serial, `principal_ore` 1 200 000, `term_months` 12, `start_date` 2030-01-01, `payment_day` 20,
+no fee, default options, `rate: { source: "fact", fact_prefix: "example.loan_rate" }`. Loan Q: annuity,
+`monthly_payment_ore` 250 000, `fees_per_payment_ore` 5 000, `payment_day` 15, default options,
+`rate: { source: "config", value: parsePercent("0") }`. "Loan F with prefix X" means Loan F with
+`fact_prefix` X. Facts are FX unless stated.
+
+| # | Call | Expected |
+|---|---|---|
+| Z1 | Loan F, balance 1 200 000, as of 2030-01-10 | `ok`: rate `{ source: "fact", annualRate: parsePercent("4.0"), factId: "example.loan_rate.p1", label: "V" }`; input `term` with `termMonths` 12; 12 rows; row 1 interest 4 000, principal 100 000, payment 104 000 |
+| Z2 | Loan F, balance 600 000, as of 2030-06-30 | `ok`: p1 (last day of its period), 4 %; `termMonths` 6 (6 payment days passed); row 1 interest 2 000, principal 100 000, payment 102 000 |
+| Z3 | Loan F, balance 600 000, as of 2030-07-01 | `ok`: rate `parsePercent("5.0")`, `factId` `example.loan_rate.p2`, `label` `L`; `termMonths` 6; row 1 interest 2 500, payment 102 500 |
+| Z4 | Loan F, balance 1 200 000, as of 2029-12-31 | `rate-unavailable` `no-period`, `prefix` `example.loan_rate` |
+| Z5 | Loan F, balance 100 000, as of 2031-01-01 | `rate-unavailable` `no-period` (not `term-ended`, although every payment day has passed) |
+| Z6 | Loan F, balance 100 000, as of 2030-12-20 | `term-ended` (p2 covers the date; 12 payment days passed) |
+| Z7 | Loan F with prefix `example.missing`, and with prefix `example.undated_rate`, balance 1 200 000, as of 2030-01-10 | `rate-unavailable` `unknown-series` with that prefix; nothing thrown |
+| Z8 | Loan F with prefix `example.flat_rate`, as Z1 | `rate-unavailable` `unit-mismatch`, `factId` `example.flat_rate.p1` |
+| Z9 | Loan F with prefix `example.open_rate`, as Z1 | `rate-unavailable` `unknown-value`, `factId` `example.open_rate.p1` |
+| Z10 | Loan F with prefix `example.neg_rate`, as Z1 | `resolveLoanRate`: `ok`, `annualRate` `parsePercent("-1.0")`. `loanScheduleFromConfig`: `invalid-input` `annualRate` |
+| Z11 | Loan F with prefix `example.missing`: balance −1 as of 2030-01-10; balance 1 200 000 as of `"2030-02-30"`; balance −1 as of `"2030-02-30"` | `invalid-input` `balance`; `invalid-input` `asOf`; `invalid-input` `balance` |
+| Z12 | Loan Q, balance 1 000 000, as of 2026-12-31, an index with no facts | `ok`: rate `{ source: "config", annualRate: parsePercent("0") }`; input `payment` (as Y2); 4 rows with payment 250 000 and fee 5 000 each |
+| Z13 | Loan Q with `rate.value` `parsePercent("12")`, balance 100 000 000, as of 2026-12-31 | `payment-too-low` (row 1 interest 1 000 000 is above the payment) |
+| Z14 | Loan F with `max_schedule_rows` 6, as Z1 | `invalid-terms` `termMonths` |
+| Z15 | Loan F, balance 600 000, as of 2030-06-25 | `ok`: p1, 4 %; `termMonths` 6; every row's interest is `monthlyInterest(opening balance, 4 %, …)`: 2 000, 1 667, 1 333, 1 000, 667, 333, although the six payments (2030-07-20 to 2030-12-20) fall in p2's period |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -415,6 +604,12 @@ schema (`src/config`) already has `loans[].amortisation`, `rate`, `principal_ore
 |---|---|---|---|---|
 | `loans[].interest_rounding` | `"half-away-from-zero"` \| `"half-even"` \| `"floor"` \| `"ceil"` \| `"toward-zero"` | `"half-away-from-zero"` | How this loan's monthly interest is rounded to whole øre; set it to match the lender's statements | `"floor"` |
 | `loans[].max_schedule_rows` | integer ≥ 1 | `1200` | Longest schedule computed for this loan; a fixed payment that would take longer is reported as too low | `600` |
+
+T034 adds no config option. It reads the existing `loans[].rate` (`src/config/SPEC.md`, `LoanRate`):
+`{ "source": "config", "value": "4.5" }` is used as it is; `{ "source": "fact", "fact_prefix":
+"example.loan_rate" }` names a dated series in `data/facts.json` whose facts have unit
+`percent_per_year`, and the fact that covers the balance date is used. Which loan follows which series
+is instance config; the public repository holds only synthetic prefixes.
 
 ## Out of scope
 
@@ -434,13 +629,25 @@ Amortisation (T012). The first three items are wanted later; each needs its own 
 - Payment detection and the year-end check (their own SPEC sections and tasks).
 
 Schedule input from config (T033):
-- Wiring the mapping into a caller, reading the manual balance and its date from the store, and resolving
-  the rate (`rate.fact_prefix` or `rate.value`).
-- Building the schedule in the same call; the caller picks the schedule function by `kind`.
+- Reading the manual balance and its date from the store. (Wiring the mapping into a caller and
+  resolving the rate, `rate.fact_prefix` or `rate.value`, moved to T034, § Schedule from config.)
+- Building the schedule in the same call as the mapping; `scheduleInputFromConfig` stays a mapping only.
+  (`loanScheduleFromConfig`, T034, builds the schedule and picks the function by `kind`.)
 - Moving a payment day that falls on a weekend or holiday to a banking day, and payments that are late,
   skipped or extra. The count uses planned payment days only.
 - Comparing the balance with `principal_ore`, or a fixed payment with the term.
 - General date functions: the few month rules above stay internal to `src/loans` until core § Dates exists.
+
+Schedule from config (T034):
+- Planner, planner-web or any other caller using `loanScheduleFromConfig`, and loading the facts index
+  (the caller passes it).
+- Reading the manual balance and its date from the store (arguments here).
+- Rate changes within a schedule: a later period of the series is not applied to later rows (follow-up
+  task, see Amortisation).
+- A lender rate made of a published reference rate plus a margin, or a choice between several series.
+- Flagging a fact whose `next_check` has passed: loans reads no clock; `pnpm facts:due` covers it.
+- Refusing a fact because of its label; the label is passed through for the caller to show.
+- Extra payments, payment holidays, row dates and day-count interest (follow-up tasks, see Amortisation).
 
 ## Open questions
 
@@ -459,6 +666,14 @@ Schedule input from config (T033):
   a day earlier.
 - Whether a lender keeps the term or the instalment after an extra payment on a serial loan [?]. The
   mapping keeps the term, so the remaining instalments get smaller.
+
+Schedule from config (T034):
+- Whether lenders that follow a published floating rate apply a new rate from the fact's
+  `applies_from`, or from the first payment period that starts on or after it [?]. The rate is taken on
+  the balance date; a new balance entry rebuilds the schedule, so a one-period lag is accepted.
+- How far a rate picked on the balance date differs from the rate in force over row 1's period when a
+  new period starts between the two [U]; expected to be within a planning tolerance, checked against
+  the next manual balance.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
