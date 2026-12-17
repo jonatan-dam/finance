@@ -84,23 +84,31 @@ wins if the two differ. Examples W1–W10 and V1–V12 are in the SPEC's Synthet
       `"unknown"` period and a closed last period.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; ready for the plan gate (`pnpm task approve T035 plan`).
-- **Done:** wrote `docs/tasks/T035-plan.md` (7 steps, every K1–K18 mapped to a step and a test file).
-  Approach: the two rate-change functions go in `amortisation.ts` and the T012 functions stay as they
-  are; a new internal `src/loans/row-rates.ts` maps the series' period boundaries to row numbers, so the
-  work grows with the size of the series and not with `max_schedule_rows` (K15); the row payment-day
-  helpers are internal exports of `schedule-input.ts`; `schedule-from-config.ts` gets composition steps
-  4–6; `LoanSchedule.rateSteps` becomes required. Commit "T035: hand-off plan".
-- **Earlier phases:** tests phase commit "T035: hand-off tests". The stubs are in `src/loans/index.ts`
-  and the optional `rateSteps` is in `src/loans/types.ts`. The test oracles are in
-  `tests/helpers/rate-changes.ts` (never imported by `src/`). The 125 intended failures are in the four
-  `*.rate-changes*.test.ts` files and the K16-amended loans tests.
-- **Next step:** owner approves the plan gate; then the implement phase follows the plan's steps 1–7.
-- **Failing checks:** none new. The 125 intended T035 test failures (stubs) stay until the implement phase.
-- **Files changed:** `docs/tasks/T035-plan.md`, `docs/tasks/T035-loans-rate-changes-schedule.md`,
-  `docs/STATUS.md`.
-- SPEC-QUESTION (tests phase, resolved in the approved tests): the N10 `LoanSchedule` type test in
-  `schedule-from-config.exports.test.ts` accepts `rateSteps` optional or required.
+- **Phase and state:** implement phase blocked by a TEST-DISPUTE (below); plan steps 1–3 done, steps 4–7
+  not started.
+- **Done:** commit "T035: rate-change schedule functions in Amortisation and their exports":
+  `validateChanges`, a forward-only rate cursor, `amortisationScheduleWithRateChanges` and
+  `scheduleFromPaymentWithRateChanges` in `src/loans/amortisation.ts` (T012 functions unchanged); the
+  stubs in `src/loans/index.ts` replaced by re-exports. All amortisation and schedule-input tests pass
+  except the disputed one (374 of 375).
+- **Next step:** the runner sends the task back to the tests gate for the dispute. After that, continue
+  the plan at step 4 (row payment days in `schedule-input.ts`), then steps 5–7.
+- **Failing checks:** `pnpm vitest run src/loans/amortisation.rate-changes.properties.test.ts`: the
+  disputed property fails (fixed seed). The `schedule-from-config` T035 tests still fail as intended
+  until steps 4–6 (`rateSteps` not set yet).
+- **Files changed:** `src/loans/amortisation.ts`, `src/loans/index.ts`,
+  `docs/tasks/T035-loans-rate-changes-schedule.md`, `docs/STATUS.md`.
+- TEST-DISPUTE: src/loans/amortisation.rate-changes.properties.test.ts > K18 no changes, changes to the
+  value in force and changes beyond the last row change nothing > changes whose fromRow is beyond the
+  last row change nothing: for a zero principal or balance (an empty schedule) with no changes, the test
+  builds the extra change with `fromRow = max(0, …) + 1 = 1` and expects the single-rate result `ok []`.
+  The SPEC (Rate-change rules, Validation; K7; W9 "principal 0 with [{1, 0}]") requires `fromRow ≥ 2`
+  and validation before the zero-balance rule, so that input must give `invalid-terms`
+  `changes[0].fromRow`, which the approved W9 test checks. No implementation can pass both. Fixed seed
+  4242, counterexample `{ principal: 0, bp: 3000, termMonths: 107, amortisation: "annuity", changes: [] }`.
+  A fix within the test's intent: use `fromRow` at least 2 (e.g. `Math.max(2, …)`), or skip empty
+  schedules. The `scheduleFromPaymentWithRateChanges` half of the same test has the same pattern for a
+  zero balance.
 
 ## Decisions and assumptions (with labels)
 - Later rates come only from the periods of the loan's dated fact series; no new config option for
@@ -147,3 +155,8 @@ Spec phase (interview 2026-12-17):
 - Plan phase: the row-rate candidates are row 2 plus the rows that each period start and each
   period-end-plus-one-day map to. Between two candidate rows the lookup gives the same result, so this
   equals the per-row rule [L].
+- Implement phase: `rateSteps` compares rates by source, factId, label and `rateEquals` instead of a
+  deep comparison (planned for step 5); two rates from the same fact are built from the same string, so
+  this equals the SPEC's deep-equal [L].
+- Implement phase: the annuity row loop throws `RangeError` if it ever ran past its term; this cannot
+  happen for valid input, because each payment clears its balance within the remaining rows [L].
