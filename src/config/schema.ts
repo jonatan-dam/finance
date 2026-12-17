@@ -4,7 +4,15 @@
 // an object has an issue (plan D1).
 
 import * as z from "zod";
-import { compareRates, isMoney, type Money, parsePercent, type Rate, ZERO } from "../core/index.js";
+import {
+  compareRates,
+  isMoney,
+  type Money,
+  parsePercent,
+  type Rate,
+  type RoundingMode,
+  ZERO,
+} from "../core/index.js";
 import type { SecretRef } from "./types.js";
 
 /** Id pattern for banks, accounts, loans and profile keys (SPEC). */
@@ -34,6 +42,22 @@ const LAST_MONTH = 12;
 const HALF_TAX_MONTHS = [11, 12] as const;
 /** SPEC default for `tax.holiday_pay_month`: a common choice [U], not a rule. */
 export const DEFAULT_HOLIDAY_PAY_MONTH = 6;
+/** The five core rounding modes a loan may use for its monthly interest (SPEC, T033). */
+const ROUNDING_MODES = [
+  "half-away-from-zero",
+  "half-even",
+  "floor",
+  "ceil",
+  "toward-zero",
+] as const satisfies readonly RoundingMode[];
+/** SPEC default for `loans[].interest_rounding` (T033). */
+const DEFAULT_INTEREST_ROUNDING: RoundingMode = "half-away-from-zero";
+/**
+ * SPEC default for `loans[].max_schedule_rows` (T033): a calculation convention, not a public fact.
+ * It repeats DEFAULT_LOAN_CONVENTIONS.maxRows in src/loans, because config may not import loans; the
+ * loans tests check that the two stay equal.
+ */
+const DEFAULT_MAX_SCHEDULE_ROWS = 1200;
 /** The only config version (SPEC). */
 const CONFIG_VERSION = 1;
 
@@ -282,6 +306,14 @@ const loan = z.strictObject({
   monthly_payment_ore: positiveMoney.exactOptional(),
   fees_per_payment_ore: money.default(ZERO),
   payment_day: int(MIN_PAYMENT_DAY, MAX_PAYMENT_DAY, "payment_day must be an integer from 1 to 31"),
+  interest_rounding: z
+    .enum(ROUNDING_MODES, {
+      error: "interest_rounding must be half-away-from-zero, half-even, floor, ceil or toward-zero",
+    })
+    .default(DEFAULT_INTEREST_ROUNDING),
+  max_schedule_rows: int(1, undefined, "max_schedule_rows must be an integer ≥ 1").default(
+    DEFAULT_MAX_SCHEDULE_ROWS,
+  ),
   detection,
   balance_entry: z.literal("monthly_manual", { error: "balance_entry must be monthly_manual" }),
 });

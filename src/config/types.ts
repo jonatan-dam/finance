@@ -187,12 +187,10 @@ export type LoanConfig = {
   /** ZERO when absent. */
   readonly fees_per_payment_ore: Money;
   readonly payment_day: number;
-  // T033 interface stub: the SPEC makes the next two fields required. They are optional only until the
-  // schema fills in the defaults; the implementation removes both "?" and this note (criterion LO8).
   /** How each month's interest is rounded to whole øre; "half-away-from-zero" when absent (T033). */
-  readonly interest_rounding?: RoundingMode;
+  readonly interest_rounding: RoundingMode;
   /** Longest schedule computed for this loan; integer ≥ 1; 1200 when absent (T033). */
-  readonly max_schedule_rows?: number;
+  readonly max_schedule_rows: number;
   readonly detection: LoanDetection;
   readonly balance_entry: "monthly_manual";
 };
