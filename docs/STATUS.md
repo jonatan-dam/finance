@@ -13,7 +13,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. Loans follow-ups, see below.
+2. T038: dated extra payments and payment holidays in `loans[]` config. Other loans follow-ups, see below.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
