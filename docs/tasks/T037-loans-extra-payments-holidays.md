@@ -73,15 +73,42 @@ draft, awaiting spec gate. Examples H1–H17 are in the SPEC's Synthetic example
       `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; draft awaiting the spec gate (owner approves or rejects).
-- **Done:** SPEC section `src/loans/SPEC.md` § Extra payments and payment holidays (public API, plan
-  rules, validation, B1–B17, invariants, examples H1–H17, config note, out of scope, open questions);
-  T012/T033/T034/T035 out-of-scope and open-question lines amended; status line set to draft. Commit
-  "T037: hand-off spec".
-- **Next step:** owner runs `pnpm task approve T037 spec` (or `pnpm task reject T037 spec "<reason>"`);
-  then the tests phase writes tests for B1–B17 and checks the hand-computed values of H2–H15.
-- **Failing checks:** none run (SPEC and task file only).
-- **Files changed:** `src/loans/SPEC.md`, `docs/tasks/T037-loans-extra-payments-holidays.md`,
+- **Phase and state:** tests, done; awaiting the tests gate. No implementation code existed (step 1a does
+  not apply), so interface stubs were written. (Spec phase done earlier: commit "T037: hand-off spec".)
+- **Done:** commit "T037: hand-off tests".
+  - Stubs: `src/loans/types.ts` adds the seven T037 types exactly as the SPEC; `src/loans/index.ts`
+    exports them, plus `plannedAmortisationSchedule` and `plannedScheduleFromPayment` (throw "not
+    implemented") and `DEFAULT_SCHEDULE_PLAN` as `{} as SchedulePlan` (a stub value, so B15 fails until
+    the implement phase sets the frozen SPEC value). The implement phase replaces the stubs with
+    re-exports.
+  - H values checked: a row-by-row reference of the Plan rules (`tests/helpers/planned.ts`) reproduces
+    every stated value of H2–H15, the B10 fixed-payment case, the § Invariants counter-example and the
+    totals 67 500, 63 000 and 79 568. On empty and changes-only plans it also matches the approved
+    T012/T035 functions over the B17 generators. No stated value was wrong.
+  - `src/loans/amortisation.planned.test.ts`: B1 (H1; X1–X15 under all four option pairs), B2 (row
+    identities on H2–H15), B3 (H2, H5, keep-term counter-example), B4 (H3, H6, H11 under all pairs), B5
+    (H4, cap on a fixed payment), B6 (H7, H8), B7 (H9 with totals, H10), B8 (H12), B9 (H13), B10 (H14
+    with maxRows 3 and 4, X8 + holiday with maxRows 4 and 5), B11 (H15), B12 (every H16 case for both
+    functions, order cases, zero balance, accepted plans), B13 (H17 for both functions), B14, B15
+    (frozen inputs not mutated). Fails with "not implemented"; B13 expects `TypeError` and gets the
+    stub's `Error`.
+  - `src/loans/amortisation.planned.properties.test.ts`: B17, one property per T037 invariant, plus
+    equality with the reference. Fails with "not implemented".
+  - `src/loans/amortisation.planned.exports.test.ts`: B16 types and signatures (type checker; these pass
+    against the stubs by design, as for A16/N10/K17) and B15 value and freezing (fail on the stub `{}`).
+  - `src/loans/amortisation.exports.test.ts` (approved; amended only as B16 allows): the runtime export
+    list gains the three new names. Passes.
+  - Helpers `tests/helpers/planned.ts` (reference, row builder, plan conversion) and
+    `tests/helpers/planned-examples.ts` (H2–H15 rows). No new fixture or golden file.
+- **Next step:** owner runs `pnpm task approve T037 tests` (or `pnpm task reject T037 tests "<reason>"`);
+  then the plan phase.
+- **Failing checks:** `pnpm vitest run src/loans`: 187 failures, all in the three new files and all
+  expected (stubs). `pnpm typecheck`, lint and biome on the changed files, `fixtures:check`,
+  `secrets:scan` and `public:check` pass. The 20 approved loans test files pass.
+- **Files changed:** `src/loans/types.ts`, `src/loans/index.ts`, `src/loans/amortisation.exports.test.ts`,
+  `src/loans/amortisation.planned.test.ts`, `src/loans/amortisation.planned.properties.test.ts`,
+  `src/loans/amortisation.planned.exports.test.ts`, `tests/helpers/planned.ts`,
+  `tests/helpers/planned-examples.ts`, `docs/tasks/T037-loans-extra-payments-holidays.md`,
   `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -124,3 +151,14 @@ Spec phase (2026-12-17), decided by the owner in the spec interview unless state
   if a stated value is wrong.
 - No public fact is needed: the open questions are about lender practice, and each is covered by a
   per-call option or a stated default. No `data/facts.json` entry and no ADR.
+
+Tests phase (2026-12-17), test-writer's choices, not asked:
+- H2–H15 checked against an independent reference of the Plan rules; all stated values match [V by
+  computation, the SPEC is the source].
+- Tests beyond the stated examples, derived from the Plan rules [U]: H14 under keep-end with maxRows 3
+  (600, 600); X8 + holiday {2, 2, principal} with maxRows 5 (5 rows); the cap on a fixed payment (X8,
+  extras [{2, 5 000}]); the rows of the accepted H16 plans; the H16 plan cases also run against
+  `plannedScheduleFromPayment`; termMonths above maxRows is reported before an invalid plan.
+- `DEFAULT_SCHEDULE_PLAN` is stubbed as `{}` so the B15 tests fail until the implement phase [U].
+- Example plans are built from the SPEC's literal empty plan (`EMPTY_BP_PLAN`), not from
+  `DEFAULT_SCHEDULE_PLAN`, so a wrong default fails only B1/B15 [U].

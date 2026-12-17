@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T037 (feature, risk money, loans: extra payments and payment holidays by row number): spec drafted,
-awaiting spec gate. T036: **merged**.
+T037 (feature, risk money, loans: extra payments and payment holidays by row number): tests written
+(H2–H15 checked by a reference), awaiting tests gate. T036: **merged**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T036, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -25,7 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T037: spec gate (`pnpm task approve T037 spec`).
+- T037: tests gate (`pnpm task approve T037 tests`).
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - SPEC.md status lines for config and loans still say draft (T033, T034, T035 sections; guard refused).

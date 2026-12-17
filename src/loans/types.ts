@@ -1,5 +1,6 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
-// input from config (T033), Schedule from config (T034) and Rate changes within a schedule (T035).
+// input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035) and
+// Extra payments and payment holidays (T037).
 import type { Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
@@ -109,4 +110,41 @@ export type RateStep = {
   readonly fromRow: number;
   readonly rate: ResolvedRate;
   readonly carried: CarriedRate | null;
+};
+
+// ---- Extra payments and payment holidays (T037) ----
+
+/** An extra principal payment of `amount` (> 0) on row `row` (1-based), paid after that row's regular payment. */
+export type ExtraPayment = { readonly row: number; readonly amount: Money };
+
+/** `principal`: interest and fee are paid, no principal. `full`: only the fee is paid; the interest is added to the balance. */
+export type HolidayKind = "principal" | "full";
+
+/** A payment holiday of kind `kind` on rows `fromRow` to `toRow`, both included (1-based). */
+export type PaymentHoliday = {
+  readonly fromRow: number;
+  readonly toRow: number;
+  readonly kind: HolidayKind;
+};
+
+/** What a loan with a term keeps after an extra payment: its remaining term (lower payment) or its payment (shorter term). */
+export type AfterExtra = "keep-term" | "keep-payment";
+
+/** Whether holiday rows extend a loan with a term (`extend`) or the loan keeps its last row (`keep-end`). */
+export type AfterHoliday = "extend" | "keep-end";
+
+/** Rate changes, extras and holidays by row number, and the two term rules. */
+export type SchedulePlan = {
+  readonly changes: readonly RateChange[]; // as in T035
+  readonly extras: readonly ExtraPayment[];
+  readonly holidays: readonly PaymentHoliday[];
+  readonly afterExtra: AfterExtra; // loans with a term only; validated, unused by the fixed payment
+  readonly afterHoliday: AfterHoliday; // as afterExtra
+};
+
+/** A row of a planned schedule. `interest` is the interest paid on this row; `payment` = interest + principal as before. */
+export type PlannedScheduleRow = ScheduleRow & {
+  readonly extra: Money; // extra principal paid after the regular payment, ≥ 0
+  readonly capitalised: Money; // interest added to the balance (full holiday), else 0
+  readonly holiday: HolidayKind | null; // null on a regular row
 };
