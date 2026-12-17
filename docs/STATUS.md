@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T034 (feature, risk money, loans: schedule from a configured loan): **merged**.
+T035 (feature, risk money, loans: rate changes within a schedule): spec written, awaiting spec gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T034, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
@@ -17,13 +17,14 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: rate changes within a schedule (T035, task created); extra payments and payment
+Loans follow-ups: rate changes within a schedule (T035, spec gate); extra payments and payment
 holidays; row dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- T035 spec gate: `pnpm task approve T035 spec` (K16 lists the approved T034 tests it amends).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - SPEC.md status lines for config and loans still say draft (T033 and T034 sections); SPEC.md status line for loans still says draft.
 - SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
