@@ -6,6 +6,7 @@ Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, a
 Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N11): draft, awaiting spec gate.
 Rate changes within a schedule (T035: rate-change schedule functions, `rateSteps`, K1–K18; amends T034
 rule 5, the composition, N6 and N8): draft, awaiting spec gate.
+Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): draft, awaiting spec gate.
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -501,6 +502,45 @@ Step 5 never returns a `changes[…]` field from `loanScheduleFromConfig`: steps
 with `fromRow ≥ 2`, increasing, and rates ≥ 0. A negative fact on row 1 is still `invalid-input`
 `annualRate` (step 3, T034). Thrown errors are as in T034.
 
+#### Required `rateSteps` (T036)
+
+Specified in T036 (type `bug`). The `LoanSchedule` type above already makes `rateSteps` required. T035
+left it optional in `src/loans/types.ts` because the approved tests read it with `?.` and `??`, which
+lint (`@typescript-eslint/no-unnecessary-condition`) rejects on a required field. T036 makes the code
+type match the SPEC type. The public API and behaviour do not change: `loanScheduleFromConfig` already
+sets the field on every `ok` result.
+
+```ts
+/** (T034, amended by T035; T036: `rateSteps` required in code, as above) A loan's schedule. */
+export type LoanSchedule = {
+  readonly rate: ResolvedRate;
+  readonly input: ScheduleInput;
+  readonly rateSteps: readonly RateStep[];  // required, not `rateSteps?:`
+  readonly rows: readonly ScheduleRow[];
+};
+```
+
+**Test amendments (tests phase).** Only the approved loans tests below change, and only as stated.
+Line numbers refer to commit `d02d501`; the expressions decide.
+
+| File | Now | After T036 |
+|---|---|---|
+| `schedule-from-config.rate-changes.test.ts`, `expectInterestFromSteps` (line 59) | `result.rateSteps ?? []` | `result.rateSteps` |
+| same file, K10 test "rateSteps are exactly the stated steps" (line 188) | `result.rateSteps?.[0]` | `result.rateSteps[0]` |
+| same file, V9 test in K11 (line 243) | `result.rateSteps?.[1]` | `result.rateSteps[1]` |
+| `schedule-from-config.rate-changes.properties.test.ts`, `stepsOf` (line 301) | `return value.rateSteps ?? [];` | `return value.rateSteps;` (the `Array.isArray` check before it stays) |
+| `schedule-from-config.exports.test.ts`, "LoanSchedule has the rate, the input, the rows and (T035) rateSteps" (line 76) | `Equal<NonNullable<LoanSchedule["rateSteps"]>, readonly RateStep[]>` | `Equal<Pick<LoanSchedule, "rateSteps">, { readonly rateSteps: readonly RateStep[] }>`; the `Omit<LoanSchedule, "rateSteps">` check is unchanged |
+
+Comments in those files that describe the field as optional, or the check as accepting both forms (for
+example the T035 comment above the exports test), are updated to say the field is required. The runtime
+checks that the field is an array stay: the K14 test "every ok result has rateSteps as an array" and the
+`Array.isArray` check in `stepsOf`. `tests/helpers/` builds `rateSteps` but never reads it with `?.` or
+`??`, so no helper changes.
+
+**Implementation (implement phase).** `src/loans/types.ts` declares `readonly rateSteps: readonly
+RateStep[]` and drops the comment that explains why it was optional. No other source file changes;
+`src/loans/index.ts` exports stay as in K17.
+
 ### Payment detection
 
 TBD (spec phase)
@@ -677,6 +717,28 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
       the value in force. Config: the series, loans and dates of N11, with series that have gaps, an
       `"unknown"` period and a closed last period.
 
+### Required `rateSteps` (T036)
+
+- [ ] R1 Required type: the exports type test checks `Equal<Pick<LoanSchedule, "rateSteps">,
+      { readonly rateSteps: readonly RateStep[] }>` and the unchanged `Omit<LoanSchedule, "rateSteps">`
+      check. Both hold; the first fails to compile if the field is optional, writable or of another type.
+      The `NonNullable` check is gone.
+- [ ] R2 No optional reads: no test file under `src/loans/` and no file in `tests/helpers/` reads
+      `rateSteps` with `?.` or `??`. The five amendments in the table of § Required `rateSteps` are made
+      as stated.
+- [ ] R3 Behaviour unchanged: every T012, T017, T033, T034 and T035 test passes. The tests changed by R2
+      assert the same values as before, and V1–V12 give the same rows and steps.
+- [ ] R4 Runtime checks kept: the K14 test "every ok result has rateSteps as an array" and the
+      `Array.isArray` check in `stepsOf` are still present and pass.
+- [ ] R5 Approved tests: the tests phase changes only the expressions in the R2 table and the comments
+      that describe the field as optional. If any other approved test fails, the tests phase stops and
+      reports it.
+- [ ] R6 Checks: `pnpm check` passes with the field required (type check, lint including
+      `@typescript-eslint/no-unnecessary-condition`, all tests). No `eslint-disable` comment and no type
+      cast on `rateSteps` is added.
+- [ ] R7 Code: `src/loans/types.ts` declares `readonly rateSteps: readonly RateStep[]` without `?`, and
+      no other file under `src/` changes. K17's export list still passes unchanged.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -754,6 +816,9 @@ every argument:
 - A carried step has the same `rate` as the step before it.
 - No `invalid-terms` field starts with `changes`; `UnknownFactError` is never thrown; no label is changed.
 - Pure and deterministic; the loan, the balance and the facts index are not mutated.
+
+Required `rateSteps` (T036): every `ok` result of `loanScheduleFromConfig` has `rateSteps` as a
+non-empty array, by type and at run time. T036 adds no new property; the T035 properties hold unchanged.
 
 ## Synthetic examples
 
@@ -905,6 +970,14 @@ Loan G: Loan F with `start_date` 2030-07-01. Loan A: annuity, `principal_ore` 1 
 | V11 | Loan Q, balance 1 000 000, as of 2026-12-31, an index with no facts (as Z12) | Z12's rate, input and rows; steps `{1, { source: "config", annualRate: parsePercent("0") }, -}` |
 | V12 | Loan F, balance 0, as of 2030-01-10 | `ok`, no rows; steps `{1, p1, -}` |
 
+Required `rateSteps` (T036). No new values: V1–V12 give the same results as in T035. At type level:
+
+| # | Input | Expected |
+|---|---|---|
+| T1 | `Equal<Pick<LoanSchedule, "rateSteps">, { readonly rateSteps: readonly RateStep[] }>` | `true` (compiles) |
+| T2 | the same check against the T035 form `{ readonly rateSteps?: readonly RateStep[] }` | does not compile |
+| T3 | V12 (loan F, balance 0): `result.rateSteps[0]` | `{ fromRow: 1, rate: p1, carried: null }`, read without `?.` |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -922,6 +995,8 @@ T034 adds no config option. It reads the existing `loans[].rate` (`src/config/SP
 "example.loan_rate" }` names a dated series in `data/facts.json` whose facts have unit
 `percent_per_year`, and the fact that covers the balance date is used. Which loan follows which series
 is instance config; the public repository holds only synthetic prefixes.
+
+T036 adds no config option.
 
 T035 adds no config option. Later rates come only from the periods of the series named by
 `rate.fact_prefix`; a loan with `{ "source": "config", ... }` keeps one rate. The timing rule (a new rate
@@ -977,6 +1052,12 @@ Rate changes within a schedule (T035):
   amortisation).
 - Reference rate plus margin, extra payments and payment holidays (as above).
 
+Required `rateSteps` (T036):
+- Any change to how rows, rate changes or `rateSteps` are computed.
+- Any other field of `LoanSchedule`, and the other T035 types.
+- Removing the runtime checks that `rateSteps` is an array (kept by decision).
+- Tests outside the R2 table and their comments, and changes to `tests/helpers/`.
+
 ## Open questions
 
 Amortisation (T012):
@@ -1016,6 +1097,12 @@ Rate changes within a schedule (T035):
 - Whether a row's rate should come from the period start (T035) or from the rate in force on the
   balance date for row 1 too, when a period starts between the last payment and the balance date [U].
   Row 1 keeps T034's rate on the balance date.
+
+Required `rateSteps` (T036):
+- None open. Whether `Array.isArray(...)` on a required field trips
+  `@typescript-eslint/no-unnecessary-condition` is expected not to (the rule checks conditions such as
+  `?.`, `??` and `if`, not call arguments) [L]; R6 settles it in `pnpm check`. If it does, the tests
+  phase stops and reports it rather than dropping the R4 checks.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
