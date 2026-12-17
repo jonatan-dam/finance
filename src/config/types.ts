@@ -193,17 +193,14 @@ export type LoanConfig = {
   readonly max_schedule_rows: number;
   readonly detection: LoanDetection;
   readonly balance_entry: "monthly_manual";
-  // T038 stub: the four fields below are optional only until the schema fills them in; the SPEC makes
-  // them required (criterion DX12 fails until then). Kept optional while TEST-DISPUTE is open: with
-  // the fields required, lint fails on `?? []` in two approved T038 test files.
-  /** What a loan with a term keeps after an extra payment; "keep-term" when absent (T038). */
-  readonly after_extra_payment?: "keep-term" | "keep-payment";
+  /** What a loan with a term keeps after an extra payment; "keep-term" when absent from config (T038). */
+  readonly after_extra_payment: "keep-term" | "keep-payment";
   /** Whether payment holidays lengthen a loan with a term ("extend") or keep its last payment ("keep-end"); "extend" when absent (T038). */
-  readonly after_payment_holiday?: "extend" | "keep-end";
+  readonly after_payment_holiday: "extend" | "keep-end";
   /** Planned extra payments in strictly increasing date order; `[]` when absent (T038). */
-  readonly extra_payments?: readonly ExtraPaymentConfig[];
+  readonly extra_payments: readonly ExtraPaymentConfig[];
   /** Planned payment holidays in date order, without overlap; `[]` when absent (T038). */
-  readonly payment_holidays?: readonly PaymentHolidayConfig[];
+  readonly payment_holidays: readonly PaymentHolidayConfig[];
 };
 
 /** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
