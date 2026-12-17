@@ -43,8 +43,9 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** tests phase done; blocked at the tests gate, which reported that the changed
-  tests pass (see "Gate conflict"). Two retry sessions changed no test (see "Retry session" and
-  "Second retry session"). Not code-first (only `SPEC.md` changed under `src/` on the branch
+  tests pass (see "Gate conflict"). Three retry sessions changed no test (see "Retry session",
+  "Second retry session" and "Third retry session"; commits "T036: hand-off tests (retry, no test
+  change)", "(second retry, no test change)", "(third retry, no test change)"). Not code-first (only `SPEC.md` changed under `src/` on the branch
   before this phase).
 - **Done (tests phase, commit "T036: hand-off tests"):** the five amendments in the SPEC table, as
   stated, plus the T035 comment above the exports test. Interface stub: `src/loans/types.ts` now
@@ -84,6 +85,11 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
   5556 tests), and a search finds no `?.`/`??` read of `rateSteps` in `src/loans` or `tests/helpers`.
   Adding a test only to make the gate fail would break R5, so none was added. Further retries will
   give the same result; the owner must approve the gate by hand.
+- **Third retry session (2026-12-17, decision, [U]):** the runner started the tests phase a fourth
+  time. No test file changed, for the same reason (R5). Re-checked: `pnpm typecheck` passes, the full
+  suite passes (151 files, 5556 tests), and the only `?.`/`??` reads of `rateSteps` under `src/loans`
+  and `tests/helpers` are in the SPEC's amendment table. The tests gate needs a manual approval
+  (`approvals.log` has no T036 tests entry yet); restarting the phase will not change the result.
 - SPEC-QUESTION: for a task whose only behaviour is a type, how should the tests gate accept the tests,
   given that it needs a passing type check and a runtime failure?
 - **Next step:** owner reviews the gate conflict and approves or rejects the tests gate. The implement

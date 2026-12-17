@@ -25,7 +25,7 @@ large `busyTimeoutMs`.
 ## Waiting on the owner
 
 - T036 tests gate: type-only bug; the changed tests can only fail the type check, so the gate's
-  "tests must fail at runtime" check cannot pass. Two retries changed nothing; approve by hand (task file).
+  "tests must fail at runtime" check cannot pass. Three retries changed nothing; approve by hand (task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - SPEC.md status line for loans still says draft (T035 section); the guard refused the edit.
 - SPEC.md status lines for config and loans still say draft (T033 and T034 sections).
