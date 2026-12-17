@@ -6,7 +6,9 @@ secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T02
 at the T029 spec gate and merged (PR #77). T031 amendment (startup left to a follow-up task,
 `referrer-policy`, repairs when the baseline or a change is broken, form fields, and the details the
 implementation needs; W25–W32, X19–X30): merged (PR #82). T032 amendment (startup, the two commands, the
-access link's destination; W1, W33–W45, Y1–Y10): draft, awaiting spec gate. Not yet implemented.
+access link's destination; W1, W33–W45, Y1–Y10): merged (PR #84). T039 amendment (interactive pages
+under ADR 0013: preview panel, JSON routes, the app's own scripts and charts; § Interactive pages,
+W1, W4, W16 amended, W46–W62, Z1–Z16): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -14,7 +16,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 A small local page for the planner (ADR 0007, ADR 0010). The user of the app lists scenarios, builds
 each one from changes, edits or unlocks suggested budget values and compares the scenario with the
-baseline. The server renders plain HTML forms. The page runs no script. Every number comes from
+baseline. The server renders plain HTML forms, and they work without scripts. Since T039 (ADR 0013),
+the app's own scripts add a live preview and charts (§ Interactive pages). Every number comes from
 `src/planner`, and the page does no money arithmetic of its own. It listens on loopback only.
 It reads the baseline read-only and saves scenarios through `src/store`. It never writes to Actual
 Budget or to real transactions. Results are estimates for planning, not financial advice.
@@ -84,7 +87,9 @@ export type PlannerWebSettings = {
 /** Route names: the only request detail that is ever logged. */
 export type RouteName =
   | "login" | "logout" | "style" | "list" | "create" | "show" | "rename" | "duplicate"
-  | "delete-confirm" | "delete" | "change-form" | "change-add" | "change-delete" | "change-move" | "edits";
+  | "delete-confirm" | "delete" | "change-form" | "change-add" | "change-delete" | "change-move" | "edits"
+  // T039 (§ Interactive pages)
+  | "client-script" | "evaluation" | "preview-edits" | "preview-change";
 
 export type LogEvent =
   | "login" | "login-refused" | "logout" | "session-expired" | "host-refused" | "csrf-refused"
@@ -391,7 +396,7 @@ Whatever the status, every response carries these headers:
 
 | Header | Value |
 |---|---|
-| `content-security-policy` | `default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'` |
+| `content-security-policy` | `default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'` (T039; before T039 without `script-src`, `connect-src` and the two trusted-types directives) |
 | `x-content-type-options` | `nosniff` |
 | `referrer-policy` | `same-origin` |
 | `cache-control` | `no-store` |
@@ -399,7 +404,9 @@ Whatever the status, every response carries these headers:
 | `cross-origin-opener-policy` | `same-origin` |
 | `cross-origin-resource-policy` | `same-origin` |
 
-It also sets `content-type` (`text/html; charset=utf-8`, or `text/css; charset=utf-8` for `style`).
+It also sets `content-type` (`text/html; charset=utf-8`, or `text/css; charset=utf-8` for `style`;
+since T039 `text/javascript; charset=utf-8` for `client-script` and `application/json; charset=utf-8`
+for the JSON routes of § Interactive pages).
 No `server` or `x-powered-by` header is ever sent. A 303 response has an empty body.
 
 `referrer-policy` was `no-referrer` until T031. With that value a browser sends `origin: null` on a
@@ -536,9 +543,10 @@ Fields of the change forms, by kind:
 - Every page is a complete `<!doctype html>` document with `<html lang="en">`, one stylesheet link
   `/style.css`, and a logout form when the request passed the session check. The text is English.
   Tag and attribute names are lower case and attribute values stand in double quotes.
-- No page contains a `script` or `style` element, a `style` attribute, an `on…` event attribute, or
+- No page contains a `style` element, a `style` attribute, an `on…` event attribute, or
   a URL with a scheme or a leading `//`. Every `href`, `src` and `action` is a path that starts with a
-  single `/`.
+  single `/`. The only `script` element is the one of § Interactive pages, on pages with a preview
+  panel; it has no content (T039; before T039 no page had a `script` element).
 - Every piece of text from the baseline, the scenarios or form input is HTML-escaped (`&`, `<`, `>`,
   `"`, `'`) in text and attribute values.
 - The **list** page shows the baseline status: "Baseline loaded", or the baseline error below. It
@@ -658,6 +666,255 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
   U+202F, replace each `,` with `.`, then call `parseMoney` or `parsePercent` and return its result
   unchanged.
 
+<a id="interactive-pages"></a>
+
+### Interactive pages (T039)
+
+ADR 0013 lets the pages run the app's own scripts. On the compare page and the change-form page, a
+**preview panel** shows the planner's answer while the user of the app types, together with two SVG
+charts that compare the baseline with the scenario. The server does all the money arithmetic and
+sends display strings next to integer øre. The script shows only the server's strings, and uses the
+øre only to draw. A preview never writes: saving still takes the form's own button. Without scripts,
+the pages work exactly as before and the panel stays hidden [V: decision, owner, T039 spec].
+
+#### Wire format
+
+The wire format is in `src/planner-web/wire.ts`: types only, used by the server and by the client code.
+It is not exported from `index.ts`.
+
+```ts
+/** One amount: integer øre to draw with, and the server's display text. */
+export type WireAmount = {
+  /** A safe integer; null when the planner's value is null. Used only for chart geometry. */
+  readonly ore: number | null;
+  /** `formatMoney` of the value, or "-" when `ore` is null. The only text shown for this amount. */
+  readonly text: string;
+};
+
+/** One row of the key-figures table. A side is null where it has no such value (an empty cell). */
+export type WireRow = {
+  /** The compare page's `<path>` without the side, e.g. "budget.categories.cat-food.amount". */
+  readonly key: string;
+  /** The row heading as plain text (a category label is the planner's label). */
+  readonly heading: string;
+  readonly baseline: WireAmount | null;
+  readonly scenario: WireAmount | null;
+  readonly difference: WireAmount | null;
+  /** True when the scenario's line is edited (locked); false for every row that is not a budget line. */
+  readonly edited: boolean;
+  /** True for the rows the budget chart draws. */
+  readonly inBudgetChart: boolean;
+};
+
+/** One lending check on one side. */
+export type WireCheck = {
+  /** `<rule>` or `<rule>.<subject>`, as in the compare page's `lending` paths. */
+  readonly key: string;
+  /** `<rule>` or `<rule>: <subject>`. */
+  readonly heading: string;
+  readonly status: "pass" | "fail" | "unknown" | "not-applicable";
+  readonly reason: "unknown-fact" | "other-debt" | null;
+  readonly limit: WireAmount;
+  readonly actual: WireAmount;
+};
+
+/** A field error, the same rule text as the form's message; never the typed value. */
+export type WireFieldError = { readonly field: string; readonly message: string };
+
+/** Every JSON body of the routes in this section. */
+export type PreviewResponse =
+  | {
+      readonly kind: "result";
+      /** The stored revision the preview was computed from. */
+      readonly revision: number;
+      readonly rows: readonly WireRow[];
+      readonly lending: { readonly baseline: readonly WireCheck[]; readonly scenario: readonly WireCheck[] };
+      /** The yearly interest-deduction estimate; null when the planner says unknown. */
+      readonly deduction: WireAmount | null;
+    }
+  /** The planner rejected the scenario; the same lines as the compare page shows. */
+  | { readonly kind: "planner-error"; readonly revision: number; readonly lines: readonly string[] }
+  /** The baseline is missing or broken; the same lines as § Pages, Baseline errors. */
+  | { readonly kind: "baseline-error"; readonly lines: readonly string[] }
+  | { readonly kind: "field-errors"; readonly errors: readonly WireFieldError[] }
+  | {
+      readonly kind: "refused";
+      readonly reason:
+        | "session" | "csrf" | "media-type" | "too-large" | "not-found"
+        | "revision" | "conflict" | "unreadable" | "internal";
+    };
+```
+
+`RouteName` (§ Local server) gains `"client-script" | "evaluation" | "preview-edits" | "preview-change"`.
+
+#### Routes
+
+| Route | Method and path | Fields | Answer |
+|---|---|---|---|
+| client-script | GET `/client/<name>.js` | | One file of `CLIENT_FILES`, 200, `text/javascript; charset=utf-8`; another name gives 404 |
+| evaluation | GET `/scenarios/<id>/evaluation` | | `PreviewResponse` of the saved scenario |
+| preview-edits | POST `/scenarios/<id>/preview/edits` | Those of `edits`, with `revision` | `PreviewResponse` of the scenario with these edits; nothing is written |
+| preview-change | POST `/scenarios/<id>/preview/changes` | Those of `change-add`, with `revision` | `PreviewResponse` of the scenario with this change appended; nothing is written |
+
+`<name>` is one or more of `a-z` and `-`. Like `style`, `client-script` needs no session.
+
+**Pipeline** (§ Request pipeline) for the three JSON routes. The order and checks are the same, with these
+differences:
+- Every answer after the route check is JSON (`application/json; charset=utf-8`) with the security
+  headers. A 421, an unknown path and a 405 are answered as before, in HTML, because the route is not known yet.
+- Session: without a valid session the answer is 401 `refused` `session`. The events are the same as for the other routes.
+- Body (POST): another content type gives 415 `media-type`, and a body over `MAX_BODY_BYTES` gives 413 `too-large`.
+- CSRF (POST): the header `x-csrf-token` must equal the session's CSRF token, compared in constant time.
+  The form field `csrf` is ignored, so a plain form post cannot reach these routes. The `origin` and
+  `sec-fetch-site` rules are the same as before. A failure gives 403 `refused` `csrf`, with the event `csrf-refused`.
+- `evaluation` (GET): when a `sec-fetch-site` header is present and is not `same-origin` or `none`, the
+  answer is 403 `refused` `csrf`, with the event `csrf-refused`.
+
+**Handler**: the previews run the checks of `edits` and `change-add` in the same order (§ Routes,
+Order of checks), and the answers map to them:
+
+| Case | Status | Body |
+|---|---|---|
+| Scenario not found | 404 | `refused` `not-found` |
+| `revision` missing or not an integer ≥ 1 | 422 | `refused` `revision` |
+| Stale `revision` | 409 | `refused` `conflict` |
+| Unreadable scenario | 422 | `refused` `unreadable` |
+| Baseline error | 422 for a preview, 200 for `evaluation`; event `baseline-error` | `baseline-error` |
+| Current changes fail `applyChanges` (`preview-change` only) | 422 | `planner-error` |
+| Bad fields, or `parseScenario(serialiseScenario(s))` issues | 422 | `field-errors`, one per field as the form would show |
+| The planner rejects the result, or a `RangeError` ("Amounts are too large to calculate") | 200 | `planner-error` |
+| Evaluated | 200 | `result` |
+| Any other exception | 500; event `internal-error` | `refused` `internal` |
+
+`evaluation` runs `get`, the readable check, the baseline and the evaluation. It reads no `revision`.
+`preview-change` gives the added item the id that `change-add` would give it. No route in this section
+calls `create`, `update` or `remove`.
+
+**Rows** of `result`, in this order. A difference cell is null where `Difference` has no field.
+
+| `key` | `heading` | In budget chart |
+|---|---|---|
+| `netIncome` | Net income | no |
+| `fixedCostsTotal` | Fixed costs | yes |
+| `debtCostsTotal` | Debt costs | yes |
+| `firstYearInterestTotal` | Interest the first year | no |
+| `budget.available` | Available | no |
+| `budget.savings.amount` | Savings | yes |
+| `budget.categories.<id>.amount`, one per category in plan order | the category's label | yes |
+| `budget.unallocated` | Unallocated | no |
+| `budget.shortfall` | Shortfall | yes |
+
+Each `WireAmount` has `text` equal to the compare page's text for the same value, and `ore` equal to
+the planner's value. `lending.<side>` lists that side's checks in the planner's order.
+
+#### Client scripts
+
+- **Source**: `src/planner-web/client/*.ts`. The files use only erasable syntax. They import values only
+  from each other, as `./<name>.js`, and types only from `../wire.js`. They use no DOM library types:
+  `client/dom.ts` declares the few structural interfaces the code needs, so the existing `pnpm typecheck`
+  checks them [V: decision, T039 spec; see Decisions in the task file]. Only the entry file
+  `client/planner.ts` refers to browser globals (`document`, `fetch`, `setTimeout`, `clearTimeout`,
+  `FormData`, `URLSearchParams`). It calls `startPlannerClient` with them and does nothing else.
+- **Build**: `pnpm build:client` runs `node src/planner-web/build-client.ts`. It strips the types from
+  each client file, using a tool already in the repository (`node:module` `stripTypeScriptTypes` or the
+  pinned `typescript`; chosen in the plan) [U]. It then writes `src/planner-web/client-files.ts`, which
+  holds `export const CLIENT_FILES: Readonly<Record<string, string>>` from `<name>.js` to the JavaScript,
+  with a header comment that says it is generated. The output is committed and served from memory, like
+  the stylesheet. The output does not depend on the time or the machine.
+- **Pages**: a page that has a preview panel has exactly one script element in `<head>`:
+  `<script type="module" src="/client/planner.js"></script>`. No other page has one. The panel is
+  `<section id="preview" class="preview" data-preview-source="/scenarios/<id>/evaluation" hidden>`,
+  with the heading "Preview", the disclaimer, and an empty `<div data-preview-body>`. It appears:
+  - on the compare page when the scenario is readable and the baseline is loaded, next to the edits
+    form. That form gets `data-preview="/scenarios/<id>/preview/edits"`;
+  - on the change-form page when the change form is shown. That form gets
+    `data-preview="/scenarios/<id>/preview/changes"`.
+- **Signatures** (the plan names the files in `client/`. The shapes of `DocumentLike` and the fake DOM
+  are the plan's):
+
+  ```ts
+  // client-files.ts (generated by `pnpm build:client`)
+  /** `<name>.js` to the JavaScript served at `/client/<name>.js`. */
+  export const CLIENT_FILES: Readonly<Record<string, string>>;
+
+  // client/
+  /** What the client takes from the browser; injected so tests need no browser. */
+  export type ClientEnv = {
+    readonly document: DocumentLike;
+    readonly fetch: (path: string, init: FetchInitLike) => Promise<ResponseLike>;
+    readonly setTimeout: (run: () => void, ms: number) => unknown;
+    readonly clearTimeout: (handle: unknown) => void;
+    /** The form's fields, form-encoded in document order (`new URLSearchParams(new FormData(form))`). */
+    readonly formBody: (form: FormLike) => string;
+  };
+  /** Wires the preview panel on the current page; does nothing on a page without one. */
+  export function startPlannerClient(env: ClientEnv): void;
+  /** Wait after the last input before a preview request. */
+  export const PREVIEW_DELAY_MS = 300;
+  /** Width of a chart's bar area in SVG user units. */
+  export const CHART_UNITS = 1000;
+  ```
+
+- **Behaviour of `startPlannerClient`**:
+  1. It finds `#preview` and stops if there is none. It reads paths only from `data-preview-source` and
+     `data-preview`, and only paths that start with a single `/`. It never requests any other URL.
+  2. It removes `hidden`, sends `GET` to the source path and shows the answer.
+  3. On every `input` and `change` event in the `data-preview` form, it waits `PREVIEW_DELAY_MS` after
+     the last event, then `POST`s the form's fields form-encoded, with `x-csrf-token` set to the value of
+     the form's `csrf` field. Requests use `credentials: "same-origin"`, `cache: "no-store"` and
+     `redirect: "error"`.
+  4. Only the answer to the latest request is shown, whatever order the answers arrive in.
+  5. `result`: it rebuilds `[data-preview-body]` with the deduction line, the key-figures table (caption
+     "Key figures", columns Baseline, Preview and Difference, an "edited" note on edited rows), and the
+     two charts.
+  6. `field-errors`: it shows each message in a `<span class="field-error">` right after the input of
+     that `name`, but only for fields the user has typed in or changed since the page loaded. The
+     panel shows "Fill in or fix the marked fields to see a preview." It removes old field messages on
+     every new answer.
+  7. `planner-error` and `baseline-error`: the panel shows the lines. `refused`: the panel shows
+     `conflict`: "This scenario was changed elsewhere. Reload the page."; `session`: "The session has
+     ended. Open the access link again."; any other reason: "Preview not available.". If the answer is
+     not JSON, or the request fails, it shows "Preview not available." too. In each of these cases, the
+     table and the charts are removed.
+  8. It never submits a form, never writes to browser storage, and never changes `location`.
+- **DOM rules**: it builds elements with `createElement` and `createElementNS` (the SVG namespace),
+  and sets text with `textContent` only. It sets attributes only from this list: `class`, `id`, `role`,
+  `aria-label`, `aria-labelledby`, `hidden`, `viewBox`, `x`, `y`, `x1`, `x2`, `y1`, `y2`, `width`,
+  `height`, `data-key`, `data-side`. It never sets a `style`, an `on…` attribute or property, or an
+  `href` or `src`.
+- **Text**: every text the script shows is either a string from a response, or one of the fixed
+  English messages and headings in this section. It never formats a number itself.
+
+#### Charts
+
+Both charts are SVG, drawn by the client from a `result`. Colours and sizes come from classes in the
+stylesheet (`bar`, `baseline`, `scenario`, `limit`, `axis`).
+
+- **Scale**: a chart part has a domain `lo = min(0, values)` and `hi = max(0, values)` over its non-null
+  øre. A value `v` is at `x(v) = Math.round((v − lo) / (hi − lo) × CHART_UNITS)`, and every `x` is 0
+  when `hi = lo`. A bar runs from `x(0)` to `x(v)`, so its `x` attribute is the smaller of the two and
+  its `width` is the difference. This is geometry only; no number from it is ever shown.
+- **Budget chart** (`aria-label` "Budget a month, baseline and scenario"): one group for each row with
+  `inBudgetChart`, in row order. Each group has a baseline bar and a scenario bar (`data-key` = row key,
+  `data-side` = `baseline` or `scenario`), one domain for the whole chart, and the row heading as a text
+  label. Each bar has a `<title>` child: `<heading>, <Baseline|Scenario>: <text>`.
+- **Lending chart** (`aria-label` "Lending checks, baseline and scenario"): one group for each check key
+  that is on either side, in the baseline's order and then the keys that only the scenario has. The
+  domain is per group, over the `actual` and `limit` of both sides. For each side that has the check, and
+  where `actual` and `limit` are both non-null, there is a bar to `actual` and a `line` with class
+  `limit` at `x(limit)`. Each side that has the check gets the text `<Baseline|Scenario>: <status>`,
+  and its bar's `<title>` is `<heading>, <side>: <actual text> (limit <limit text>)`.
+- Each `svg` has `role="img"` and `aria-label`. The key-figures table carries the same numbers as text.
+
+#### Constants (T039)
+
+| Name | Where | Value | Meaning |
+|---|---|---|---|
+| `PREVIEW_DELAY_MS` | `client/` | 300 | Wait after the last input before a preview request |
+| `CHART_UNITS` | `client/` | 1 000 | Width of a chart's bar area in SVG user units |
+
+These are interface timings and geometry, not financial values [V: decision, T039 spec].
+
 ## Acceptance criteria
 
 ### Local server (T007)
@@ -673,7 +930,11 @@ Exports and boundaries
       only types, `ore`, `ZERO`, `isNegative`, `parseMoney`, `toDecimalString`, `parsePercent`,
       `rateSign` and `rateToPercentString` are imported, so there is no money arithmetic. No
       `node:net`, `node:https` or `node:child_process`, no global `fetch`, no `Math.random`, and no
-      rate, limit or tax literal.
+      rate, limit or tax literal. Amended by T039: `build-client.ts` may also import `node:fs`,
+      `node:path`, `node:url` and the tool the plan chooses (`node:module` or `typescript`), and no other
+      file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
+      `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
+      browser globals listed in § Interactive pages, `fetch` included.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -682,7 +943,8 @@ Network and headers
       resolves to loopback but is not listed each give 421 with no `set-cookie` and no planner data.
       The two loopback defaults and every configured host pass, in any letter case.
 - [ ] W4 Every response, including 3xx, 4xx and 5xx, carries exactly the header values in the
-      security table and never a `server` or `x-powered-by` header.
+      security table and never a `server` or `x-powered-by` header. Amended by T039: this means the
+      T039 CSP, and it holds for the script and JSON routes too.
 
 Access and sessions
 - [ ] W5 `start()` calls `announce` once with `http://127.0.0.1:<port>/login?token=` and 43 base64url
@@ -720,9 +982,11 @@ Scenario operations
       failures the response is 500. A `storage` error gives 500 with the event `storage-error`.
 
 Pages
-- [ ] W16 No response body of any route, error pages included, contains `<script`, `<style`, a
+- [ ] W16 No HTML response body of any route, error pages included, contains `<style`, a
       `style=` attribute, an `on…=` attribute or a URL with a scheme or a leading `//`. Every `href`,
-      `src` and `action` starts with a single `/`.
+      `src` and `action` starts with a single `/`. Amended by T039: the only `<script` is
+      `<script type="module" src="/client/planner.js"></script>`, at most once, on the pages that
+      W49 names.
 - [ ] W17 A baseline label, a scenario name and a typed field containing `<>&"'` each appear only as
       entities.
 - [ ] W18 The compare page shows every money value of `ScenarioEvaluation` in its `data-value`
@@ -836,6 +1100,81 @@ Demo
       demo reads neither `FINANCE_CONFIG` nor `FINANCE_SECRETS_DIR`. `package.json` has the two commands
       as stated, and no new dependency.
 
+### Interactive pages (T039)
+
+Server tests use the handler as before. Client tests call `startPlannerClient` with a small fake DOM,
+a fake `fetch` and a fake clock written in the test files, with no browser and no new dependency.
+
+Script files and build
+- [ ] W46 GET `/client/planner.js` without a session gives 200, `text/javascript; charset=utf-8`, and
+      exactly `CLIENT_FILES["planner.js"]`, with the route `client-script`. Every name in `CLIENT_FILES`
+      is served. `/client/other.js`, `/client/Planner.js`, `/client/../x.js` and `/client/planner.js/`
+      give 404, and a POST gives 405.
+- [ ] W47 Running the generator in memory gives exactly the committed `client-files.ts`, and two runs
+      give the same text. `CLIENT_FILES` has one entry for each file in `client/`, and every entry
+      parses as an ES module. `package.json` has `build:client` as stated, and no new dependency.
+- [ ] W48 No client source file and no `CLIENT_FILES` entry contains `innerHTML`, `outerHTML`,
+      `insertAdjacentHTML`, `document.write`, `eval`, the identifier `Function`, `.style`, `"style"`, an
+      assignment to an `on…` property, `localStorage`, `sessionStorage`, `indexedDB`, `XMLHttpRequest`,
+      `WebSocket`, `sendBeacon`, `postMessage`, `import(`, `location`, `.submit(`, `https:`, or a
+      string that starts with `//`. The one `http:` is the SVG namespace
+      `http://www.w3.org/2000/svg`, in `client/dom.ts` only.
+
+Pages
+- [ ] W49 The compare page (with a readable scenario and a loaded baseline) and the change-form page
+      (when it shows a form) each have the script element once, in `<head>`, and the panel with
+      `hidden` and its `data-preview-source`. Their forms have the stated `data-preview`. The list page,
+      the confirmation page, 401 and error pages, a compare page with a baseline error or for an
+      unreadable scenario, and a change-form page without a form have neither.
+
+JSON routes
+- [ ] W50 For each JSON route, the answer is JSON with the stated status and `refused` reason in each
+      of these cases: no session (401); for POST, a valid `csrf` field but no `x-csrf-token`, a wrong
+      header, a refused `origin`, `sec-fetch-site` `cross-site` (403, event `csrf-refused`), another
+      content type (415) and a body over the limit (413). On `evaluation`, `sec-fetch-site:
+      cross-site` gives 403. A bad Host still gives the HTML 421.
+- [ ] W51 No request to a route of § Interactive pages calls `create`, `update` or `remove`
+      (repository spy), and the stored revision and document are unchanged afterwards.
+- [ ] W52 Each row of the handler table gives its status and body. An unknown id with a bad `revision`
+      gives 404, and a stale `revision` with a bad field gives 409.
+- [ ] W53 For the same scenario and the same fields, every `text` in a `preview-edits` result equals
+      the compare page's `data-value` text for the same side and key after `edits` is posted with
+      those fields. The same holds for `preview-change` against `change-add`, including the new item's
+      id. The rows come in the stated order with the stated headings and `inBudgetChart`. A
+      difference is null exactly where `Difference` has no field, and `edited` matches `data-edited`.
+- [ ] W54 The messages in `field-errors` equal the messages the form shows for the same input, one
+      per bad field, and none of them contains the typed value.
+- [ ] W55 Each request to a route of this section gives one log entry with its route name, status and
+      event. Values injected into the path, headers, body, baseline and scenarios never appear in it.
+
+Client
+- [ ] W56 Without `#preview`, the client sends no request. With it, the client removes `hidden` and
+      sends one GET to `data-preview-source`. A source or `data-preview` value that does not start with
+      a single `/` (`//x.example`, `http://x.example`, `x`) gives no request.
+- [ ] W57 Input events at 0, 100 and 200 ms give exactly one POST, at 500 ms, to the form's
+      `data-preview`. Its body is the form's fields, form-encoded, and `x-csrf-token` is the value
+      of the `csrf` field. The options are `credentials: "same-origin"`, `cache: "no-store"` and
+      `redirect: "error"`.
+- [ ] W58 When two answers arrive in reverse order, the panel shows the later request's answer and
+      ignores the earlier one.
+- [ ] W59 A `result` gives one table row per `WireRow`, with exactly its texts, an "edited" note where
+      `edited` is true, and the deduction line ("unknown" when null). Every text node in the panel is
+      a string from the response or one of the fixed texts of § Interactive pages. Every attribute the
+      client sets is in the stated list.
+- [ ] W60 `field-errors` gives a message only after the inputs the user has typed in or changed,
+      and the next answer removes them. Each `refused` reason, `planner-error`, `baseline-error`, an
+      answer that is not JSON, and a rejected `fetch` each show the stated text and remove the table
+      and the charts.
+- [ ] W61 The budget chart has one group per row with `inBudgetChart`, with two bars that carry
+      `data-key`, `data-side` and the stated `<title>`. The lending chart has groups in the stated order,
+      bars and `limit` lines only where `actual` and `limit` are both non-null, and the status texts.
+      Each `svg` has `role="img"` and its `aria-label`. Bar `x` and `width` follow § Charts, Scale
+      (examples Z13 to Z15).
+
+Without scripts
+- [ ] W62 Every other acceptance criterion of § Local server and § Startup still passes, as amended
+      here. In particular, every form of W11 works by a plain form post.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -843,8 +1182,21 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - No request without an accepted Host, a valid session and, for POST, a valid CSRF token and origin
   causes a repository write.
 - No GET request causes a repository write. Nothing ever writes the baseline.
-- Every response carries the security headers. No response body contains a script, an inline style,
-  an event attribute or a URL to another origin.
+- Every response carries the security headers. No response body contains an inline script, an inline
+  style, an event attribute or a URL to another origin. The only script element is the one of
+  § Interactive pages (T039).
+- (T039) No request to the script or JSON routes causes a repository write. A JSON route never answers
+  a request without a valid session, or a POST without a matching `x-csrf-token`, with planner data.
+- (T039) Every `WireAmount` has `ore` as a safe integer or null, and `text` equal to `formatMoney(ore)`,
+  or "-" when `ore` is null. A preview's texts equal those of the compare page after the same input is
+  saved.
+- (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
+- (T039) The client requests only same-origin paths from the page's `data-preview-source` and
+  `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
+  attribute outside the stated list.
+- (T039) Chart geometry: every bar's `x` and `x + width` lie in `0..CHART_UNITS`. Within one domain, a
+  larger value never gives a bar that ends further left. 0 is at `x(0)`, and the largest value at
+  `CHART_UNITS` when it is positive.
 - Text from the baseline, scenarios and requests appears in pages only escaped.
 - No log entry contains any value from a request, the baseline or a scenario. The access token and
   session ids appear only in `announce` and in `set-cookie`.
@@ -939,6 +1291,32 @@ Startup (T032). Each row changes the valid setup of § Acceptance criteria, Star
 | Y9 | `tables_dir` is an empty directory; then stop | 0; `finance: warning: withholding tables not loaded (missing)` |
 | Y10 | no baseline file; then stop | 0; the list page says "Baseline file not found" |
 
+Interactive pages (T039). The scenario after X8 has revision 2, and X6's scenario has no changes and
+revision 1. "Header" means `x-csrf-token` with the session's CSRF token.
+
+| # | Request or input | Expected |
+|---|---|---|
+| Z1 | GET `/client/planner.js`, no cookie | 200, `text/javascript; charset=utf-8`, body `CLIENT_FILES["planner.js"]`, route `client-script` |
+| Z2 | GET `/client/nope.js` | 404 |
+| Z3 | GET `/scenarios/<id>/evaluation` after X8 | 200 `result`, revision 2. Row `budget.categories.cat-food.amount`: scenario `{ ore: 1260000, text: "12 600,00 kr" }`. Row `debtCostsTotal`: difference `{ ore: 200000, text: "2 000,00 kr" }`. `lending.scenario` has the key `loan-to-value.new-loan-1` with actual `{ ore: 60000000, text: "600 000,00 kr" }`; `lending.baseline` does not |
+| Z4 | POST `/scenarios/<id>/preview/edits` after X8, `category.cat-food=10000`, others empty, `revision=2`, header | 200 `result`. Food: scenario `{ ore: 1000000, text: "10 000,00 kr" }`, `edited` true. Transport: `5 500,00 kr` (planner E3). No write; stored revision still 2 |
+| Z5 | Z4 with the `csrf` field and no header | 403 `refused` `csrf`, event `csrf-refused`, no write |
+| Z6 | Z4 with `revision=1` | 409 `refused` `conflict` |
+| Z7 | POST `/scenarios/<id>/preview/changes` on X6's scenario with X8's fields, `revision=1`, header | 200 `result`, `lending.scenario` has `loan-to-value.new-loan-1`. The stored scenario still has no changes |
+| Z8 | POST preview/changes, `kind=set-rate`, `target=debt-001`, `rate=-1`, header | 422 `field-errors` with one error for `rate`, whose message does not contain `-1` |
+| Z9 | Baseline source answers `missing`: GET evaluation, then POST preview/edits | 200 `baseline-error` with `["Baseline file not found"]`, then 422 with the same; event `baseline-error` both times |
+| Z10 | GET evaluation without a cookie | 401 `refused` `session`, `application/json; charset=utf-8` |
+| Z11 | X28's scenario: GET evaluation | 200 `planner-error` with `["Amounts are too large to calculate"]` |
+| Z12 | GET evaluation with `sec-fetch-site: cross-site` | 403 `refused` `csrf` |
+| Z13 | Budget chart with the values 0, 50 000 and 100 000 øre | `x(0)` = 0; widths 0, 500 and 1 000 |
+| Z14 | Lending group: baseline actual −100 000, scenario actual 300 000, limit 0 on both | `x(0)` = 250. Baseline bar `x` 0, width 250. Scenario bar `x` 250, width 750. Both limit lines at 250 |
+| Z15 | A chart where every value is 0 | Every bar has `x` 0 and width 0 |
+| Z16 | Input events at 0, 100 and 200 ms, then at 600 ms; the second answer arrives before the first | POSTs at 500 and 900 ms. The panel shows the second answer, and the first is ignored when it arrives |
+
+Manual check (not a test): with `pnpm finance:demo` in a current browser, the panel and charts appear,
+the browser console shows no CSP or Trusted Types errors, and with scripts turned off the pages behave
+as before.
+
 ## Config options
 
 In the instance-config schema since T014, apart from `access_link_file` (T032). Real values live in the
@@ -958,6 +1336,8 @@ private instance config. The values below are synthetic.
 | `planner.*` (T006, T014) | | | Savings target and past months; mapped to `PlannerOptions` | see planner SPEC |
 | `tax.income_year`, `tax.finnmark_zone` (existing) | | | Mapped to `PlannerOptions` | see config SPEC |
 
+T039 adds no config option. The preview is always on, and the forms work the same without scripts.
+
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
 
@@ -965,8 +1345,12 @@ the port is part of the private instance setup (ADR 0010).
 
 - Building the baseline from stored transactions, balances and loan entries (a later task, after the
   store schema).
-- Comparing several scenarios with each other, charts, export and printing.
-- Any script in the page and live recalculation while typing.
+- Comparing several scenarios with each other, export and printing.
+- T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
+  pages without scripts; saving from the script (autosave); updating the compare page's own tables in
+  place; previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
+  stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
+  `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
 - TLS in the app, the VPN, and any proxy or port forward (private instance setup).
 - More than one user, accounts or roles. Rate limiting (the token is 256 random bits and single-use).
 - Listening on IPv6 loopback or any non-loopback address.
@@ -1004,3 +1388,13 @@ the port is part of the private instance setup (ADR 0010).
   constants [U: decision, constants].
 - Whether a browser reaching the page through a proxy sends `origin` and `sec-fetch-site` as this
   spec expects [L]; the CSRF token is the main protection and does not depend on them.
+- T039: whether `node:module` `stripTypeScriptTypes` is stable enough in the pinned Node version, or
+  whether the build should use the pinned `typescript` [U]. The plan chooses, and W47's drift test
+  covers either choice.
+- T039: which browsers enforce `require-trusted-types-for` [U]. Where a browser ignores it, the
+  static rules (W48) and the DOM-rule tests (W59) still hold, so this does not block the task.
+- T039: whether every current browser accepts `redirect: "error"` and `cache: "no-store"` on a
+  same-origin `fetch` as the spec expects [L]. The manual check covers this.
+- T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
+  `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
+  covers this.

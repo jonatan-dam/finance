@@ -1,6 +1,6 @@
 # ADR 0013: Interactive local pages with the app's own scripts
 
-- Status: proposed
+- Status: accepted (2026-12-17, owner decision in the T039 spec session)
 - Date: 2026-12-17
 
 ## Context
@@ -30,6 +30,21 @@ ADR 0002 requires money as integer øre in one tested code path.
   input (scenarios, monthly loan balances) through `src/store` only. They never write to Actual Budget
   or to real transactions.
 - Amends ADR 0010 (no script; CSP) and ADR 0007 ("static HTML"). Everything else in them stands.
+
+## Settled in T039 (first task)
+
+- Build: browser code is TypeScript with erasable syntax only, in `src/planner-web/client/`. A
+  generator strips the types with a tool already in the repository and writes the JavaScript into a
+  committed module that the server serves from memory. A test fails when the committed output differs
+  from a fresh build. There is no bundler: files import each other as same-origin ES modules.
+- Client code declares its own small DOM interfaces, so the existing type check covers it. It is tested
+  in Vitest with a hand-written fake DOM, with no browser and no new dependency. A browser check with
+  the demo is a manual step.
+- JSON endpoints take the form's own fields, form-encoded, so the server reuses one field parser. The
+  CSRF token goes in an `x-csrf-token` header, and a plain form post cannot reach them.
+- CSP also has `require-trusted-types-for 'script'; trusted-types 'none'`, so browsers that support it
+  refuse HTML sinks at runtime.
+- Previews never write. Saving stays the form's own submit.
 
 ## Consequences
 
