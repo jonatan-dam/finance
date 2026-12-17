@@ -1,0 +1,131 @@
+// Loans Schedule input from config (src/loans/SPEC.md § Public API › Schedule input from config, T033).
+// Maps one validated loan, its balance on `asOf` and its resolved yearly rate to the arguments of
+// amortisationSchedule or scheduleFromPayment. Builds no schedule; reads no clock and no facts.
+// The month rules are internal until core has dates (plan D8, D9): plain integers, no calendar object.
+import type { LoanConfig } from "../config/index.js";
+import { isMoney, rateSign } from "../core/index.js";
+import type { IsoDate, Money, MoneyResult, Rate } from "../core/index.js";
+import type { LoanConventions, ScheduleInput, ScheduleInputError } from "./types.js";
+
+type Result = MoneyResult<ScheduleInput, ScheduleInputError>;
+
+/** A calendar day as integers. */
+type Day = { readonly year: number; readonly month: number; readonly day: number };
+
+/** Months per year, for the month index (calendar, not a rate). */
+const MONTHS_PER_YEAR = 12;
+const FEBRUARY = 2;
+/** Days per month in a common year; February gets one more in a leap year. */
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+/** Gregorian leap-year rule: divisible by 4 and not by 100, or divisible by 400. */
+const LEAP_EVERY = 4;
+const CENTURY = 100;
+const LEAP_CENTURY = 400;
+/** `YYYY-MM-DD` only; no `m` flag, so a trailing line break does not match. */
+const ISO_DAY_PATTERN = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
+
+const TERM_ENDED: Result = { ok: false, error: { kind: "term-ended" } };
+
+function invalid(field: "balance" | "annualRate" | "asOf"): Result {
+  return { ok: false, error: { kind: "invalid-input", field } };
+}
+
+function isLeapYear(year: number): boolean {
+  return (year % LEAP_EVERY === 0 && year % CENTURY !== 0) || year % LEAP_CENTURY === 0;
+}
+
+function daysInMonth(year: number, month: number): number {
+  const days = DAYS_IN_MONTH[month - 1] ?? 0;
+  return month === FEBRUARY && isLeapYear(year) ? days + 1 : days;
+}
+
+/** Parses a valid calendar day `YYYY-MM-DD`, or returns null. */
+function parseDay(x: unknown): Day | null {
+  if (typeof x !== "string") return null;
+  const match = ISO_DAY_PATTERN.exec(x);
+  if (match === null) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > MONTHS_PER_YEAR) return null;
+  if (day < 1 || day > daysInMonth(year, month)) return null;
+  return { year, month, day };
+}
+
+/** Months since year 0, so consecutive months differ by 1. */
+function monthIndex(d: Day): number {
+  return d.year * MONTHS_PER_YEAR + d.month;
+}
+
+/** The payment day of a month: `paymentDay`, or the month's last day when the month is shorter. */
+function payDay(d: Day, paymentDay: number): number {
+  return Math.min(paymentDay, daysInMonth(d.year, d.month));
+}
+
+/**
+ * Payment days from the first payment (the first payment day on or after `start`) up to and including
+ * `asOf`. A month count, not money (plan D9).
+ */
+function paymentsPassed(start: Day, asOf: Day, paymentDay: number): number {
+  const first = monthIndex(start) + (start.day > payDay(start, paymentDay) ? 1 : 0);
+  const onOrAfter = asOf.day >= payDay(asOf, paymentDay) ? 1 : 0;
+  return Math.max(0, monthIndex(asOf) - first + onOrAfter);
+}
+
+function conventionsOf(loan: LoanConfig): LoanConventions {
+  return { interestRounding: loan.interest_rounding, maxRows: loan.max_schedule_rows };
+}
+
+/** Map a validated loan, its balance on `asOf` and its resolved yearly rate (a factor) to a ScheduleInput. */
+export function scheduleInputFromConfig(
+  loan: LoanConfig,
+  balance: Money,
+  annualRate: Rate,
+  asOf: IsoDate,
+): Result {
+  if (!isMoney(balance) || balance < 0) return invalid("balance");
+  // rateSign throws core's TypeError for a Rate not built by core; it propagates (SPEC Thrown errors).
+  if (rateSign(annualRate) < 0) return invalid("annualRate");
+  const asOfDay = parseDay(asOf);
+  if (asOfDay === null) return invalid("asOf");
+
+  const conventions = conventionsOf(loan);
+  if (loan.amortisation === "annuity" && loan.monthly_payment_ore !== undefined) {
+    return {
+      ok: true,
+      value: {
+        kind: "payment",
+        balance,
+        annualRate,
+        payment: loan.monthly_payment_ore,
+        feePerPayment: loan.fees_per_payment_ore,
+        conventions,
+      },
+    };
+  }
+
+  // Fixed message: no value from the loan (SPEC Thrown errors).
+  const start = parseDay(loan.start_date);
+  if (loan.term_months === undefined || start === null) {
+    throw new TypeError("loan lacks term_months or a valid start_date for a term schedule");
+  }
+  const remaining = Math.max(
+    0,
+    loan.term_months - paymentsPassed(start, asOfDay, loan.payment_day),
+  );
+  if (remaining === 0 && balance > 0) return TERM_ENDED;
+  return {
+    ok: true,
+    value: {
+      kind: "term",
+      terms: {
+        principal: balance,
+        annualRate,
+        termMonths: remaining === 0 ? 1 : remaining,
+        amortisation: loan.amortisation,
+        feePerPayment: loan.fees_per_payment_ore,
+      },
+      conventions,
+    },
+  };
+}

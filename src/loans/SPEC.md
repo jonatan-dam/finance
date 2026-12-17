@@ -1,8 +1,9 @@
 # Loans: specification
 
 Status: Amortisation approved at the T012 spec gate (PR #36) and implemented in T017 (PR #45);
-T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged. Payment
-detection and Year-end check: not specified.
+T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged.
+Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, awaiting spec gate.
+Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -141,6 +142,95 @@ amounts throw, as in core.
   wrong or unsafe number in a row. `LoanTermsError` gets no new kind.
 - Returned arrays and rows are `readonly` in the types only; they are not frozen at runtime.
 
+<a id="schedule-input-from-config"></a>
+
+### Schedule input from config
+
+Specified in T033. Maps one configured loan (`loans[]` in the instance config) to the arguments of
+`amortisationSchedule` or `scheduleFromPayment`. It builds no schedule itself.
+
+```ts
+import type { IsoDate, Money, MoneyResult, Rate } from "../core/index.js";
+import type { LoanConfig } from "../config/index.js";
+
+/** What to pass to the schedule functions: `term` → `amortisationSchedule`, `payment` → `scheduleFromPayment`. */
+export type ScheduleInput =
+  | { readonly kind: "term"; readonly terms: LoanTerms; readonly conventions: LoanConventions }
+  | {
+      readonly kind: "payment";
+      readonly balance: Money;
+      readonly annualRate: Rate;
+      readonly payment: Money;        // interest + principal, fee excluded
+      readonly feePerPayment: Money;
+      readonly conventions: LoanConventions;
+    };
+
+/** Why a loan could not be mapped. `term-ended`: every planned payment day has passed, but a balance remains. */
+export type ScheduleInputError =
+  | { readonly kind: "invalid-input"; readonly field: "balance" | "annualRate" | "asOf" }
+  | { readonly kind: "term-ended" };
+
+/** Map a validated loan, its balance on `asOf` and its resolved yearly rate (a factor) to a ScheduleInput. */
+export function scheduleInputFromConfig(
+  loan: LoanConfig,
+  balance: Money,
+  annualRate: Rate,
+  asOf: IsoDate,
+): MoneyResult<ScheduleInput, ScheduleInputError>;
+```
+
+#### Mapping rules
+
+`asOf` is the date of the balance. It is an argument; no clock is read. `loan` is a `LoanConfig` that
+`src/config` has validated.
+
+**Validation**, first failure returned as `invalid-input` with `field`, for both kinds of result:
+
+| Order | `field` | Rule |
+|---|---|---|
+| 1 | `balance` | a Money (core `isMoney`) and ≥ 0 |
+| 2 | `annualRate` | ≥ 0 |
+| 3 | `asOf` | a string `YYYY-MM-DD` that is a valid calendar date (Gregorian leap years) |
+
+**Which form** is used:
+
+| `amortisation` | `monthly_payment_ore` | Result |
+|---|---|---|
+| `"annuity"` | present | `payment`; `principal_ore`, `term_months` and `start_date` are ignored when present |
+| `"annuity"` | absent | `term` |
+| `"serial"` | present or absent | `term`; `monthly_payment_ore` is ignored |
+
+**Fields** of the result:
+- `balance` (or `terms.principal`) is the `balance` argument and `annualRate` is the `annualRate`
+  argument. `principal_ore` is never used: the manual balance is the source of truth.
+- `payment` is `monthly_payment_ore` unchanged. It is interest plus principal; the fee comes on top.
+- `feePerPayment` is `fees_per_payment_ore`, and `terms.amortisation` is `amortisation`.
+- `conventions` is `{ interestRounding: interest_rounding, maxRows: max_schedule_rows }`.
+- `loan.rate` is not read. The caller resolves a fact or a config rate and passes the factor.
+
+**Payment days**: the payment day of a calendar month is `payment_day`, or the month's last day when the
+month is shorter (31 is 28 or 29 February, 30 April, and so on). The *first payment* is the first payment
+day on or after `start_date`. There is one planned payment in every month from then on. When a lender
+skips a month after the payout, the user sets `start_date` to the date of the first payment.
+
+**Remaining months** (`term` only): `passed` is the number of payment days from the first payment up to
+and including `asOf`; a payment on `asOf` itself counts as made. `remaining = term_months − passed`,
+never below 0. When `asOf` is before the first payment, also before `start_date`, `passed` is 0 and the
+full term remains.
+- `remaining ≥ 1`: `terms.termMonths = remaining`.
+- `remaining = 0` and `balance > 0`: the error `term-ended`.
+- `remaining = 0` and `balance = 0`: `ok` with `termMonths` 1, so the schedule is empty (a paid-off loan).
+
+A `payment` result never gives `term-ended`, whatever `term_months` and `start_date` say.
+
+The mapping does not compare `termMonths` with `maxRows`. `amortisationSchedule` reports that as
+`invalid-terms` `termMonths`.
+
+**Thrown errors**: as in Amortisation, programmer errors throw.
+- An `annualRate` that was not built by core makes core throw `TypeError`, which propagates.
+- A `loan` that config would have rejected because the chosen form lacks a field (`term` without
+  `term_months` or `start_date`) throws `TypeError`. Its message contains no value from the loan.
+
 ### Payment detection
 
 TBD (spec phase)
@@ -168,12 +258,52 @@ TBD (spec phase)
 - [ ] A13 Omitting `conventions` gives the same result as passing `DEFAULT_LOAN_CONVENTIONS`, which is `{ interestRounding: "half-away-from-zero", maxRows: 1200 }`.
 - [ ] A14 The planner's expectations hold: serial 12 000 000 øre at 8 % over 120 months has row 1 interest 80 000 and payment 180 000; serial 12 000 000 øre at 6 % over 120 months has row 1 interest 60 000 and first-12-row interest 687 000 (planner E14, E18).
 - [ ] A15 Property tests (fast-check, an existing dev dependency) check every invariant below over generated terms: principal 0–10¹⁰ øre, rate 0–30 % in steps of 0.01 %, `termMonths` 1–600, every rounding mode, fee 0–10⁵ øre.
-- [ ] A16 `src/loans/index.ts` exports the Amortisation names above (and, until the other sections are specified, nothing else); the module imports only `src/core/index.ts` for this section; no `Date`, no `Math.random`, no floating point on money, no rate literal.
+- [ ] A16 (exports and imports amended by M13, T033) `src/loans/index.ts` exports the Amortisation names above (and, until the other sections are specified, nothing else); the module imports only `src/core/index.ts` for this section; no `Date`, no `Math.random`, no floating point on money, no rate literal.
 
 Amended in T017 (approved at the T017 spec gate and merged, PR #45):
 
 - [ ] A17 Early row bound: `scheduleFromPayment` with `ceil(balance ÷ payment) > maxRows` gives `payment-too-low` and returns without iterating (X16: a test with `maxRows` 10⁹ finishes); with `ceil(balance ÷ payment) = maxRows` it does not short-circuit (X8 with `maxRows` 4 succeeds, with `maxRows` 3 gives `payment-too-low`).
 - [ ] A18 Thrown errors: an `annualRate` not built by core makes both functions throw `TypeError`, not return `invalid-terms` (X18); an annuity whose payment would exceed `Number.MAX_SAFE_INTEGER` throws `RangeError` (X17); the error union has exactly the two kinds `invalid-terms` and `payment-too-low`.
+
+### Schedule input from config (T033)
+
+- [ ] M1 Form: an annuity with `monthly_payment_ore` gives `payment`, with or without `principal_ore`,
+      `term_months` and `start_date`; an annuity without it gives `term`; a serial loan gives `term`,
+      with or without `monthly_payment_ore` (Y1–Y4).
+- [ ] M2 Fields: every field of both results comes from the source named in the Mapping rules. The fee is
+      not added to or subtracted from `payment` (Y1, Y2).
+- [ ] M3 `principal_ore` has no effect: changing it, also to less than `balance`, gives an equal result.
+- [ ] M4 Conventions: `interest_rounding: "floor"` with `max_schedule_rows: 600` gives
+      `{ interestRounding: "floor", maxRows: 600 }`, for both kinds. A loan parsed by `parseConfig`
+      without the two options gives conventions equal to `DEFAULT_LOAN_CONVENTIONS`.
+- [ ] M5 Remaining months: every row of table R below gives the stated result, with `balance` 100 000.
+- [ ] M6 A payment on `asOf` counts as made: the day before a payment day gives one month more than the
+      payment day itself (R2 and R3, R5 and R6).
+- [ ] M7 `payment_day` 29–31 falls on the last day of a shorter month, leap years included (R11–R17).
+- [ ] M8 `asOf` before `start_date`, and between `start_date` and the first payment, gives `termMonths`
+      equal to `term_months` (R1, R2, R9).
+- [ ] M9 Every payment day has passed (R8): `balance` 100 000 gives `term-ended`. `balance` 0 gives `ok`
+      with `termMonths` 1, and `amortisationSchedule` on that result gives `ok` with no rows. The same
+      `asOf` and dates on an annuity with `monthly_payment_ore` give `ok` with kind `payment`.
+- [ ] M10 Validation: `balance` −1 and 1.5 (cast), an `annualRate` of `parsePercent("-1")`, and `asOf` as
+      `""`, `"2026-02-30"`, `"2027-02-29"`, `"2026-13-01"`, `"2026-00-10"`, `"2026-1-5"`,
+      `"2026-01-05T00:00:00Z"` and `" 2026-01-05"` each give `invalid-input` with the right `field`, for
+      a `term` loan and for a `payment` loan. With all three invalid the field is `balance`; with the
+      last two invalid it is `annualRate`. Invalid input is reported before `term-ended`.
+- [ ] M11 Thrown errors: an `annualRate` of `{}` cast to `Rate` throws `TypeError`. A serial loan and an
+      annuity without `monthly_payment_ore`, each without `term_months` or without `start_date`, throw
+      `TypeError`, and the message contains neither the loan's `id` nor its `nickname`.
+- [ ] M12 No cap check: remaining months above `max_schedule_rows` still give `ok`, and
+      `amortisationSchedule` on that result gives `invalid-terms` `termMonths` (Y5).
+- [ ] M13 `src/loans/index.ts` exports `scheduleInputFromConfig` and the types `ScheduleInput` and
+      `ScheduleInputError` besides the Amortisation names of A16, and nothing else. The module imports
+      only `src/core/index.ts` and, as types only, `src/config/index.ts`. The rest of A16 (no `Date`, no
+      `Math.random`, no floating point on money, no rate literal) holds for the mapping too. The tests
+      phase changes the two approved A16 tests (runtime exports, allowed imports) to match, and no other
+      approved loans test.
+- [ ] M14 Property tests (fast-check) check every T033 invariant below over generated loans:
+      `start_date` and `asOf` in 2000–2060, `payment_day` 1–31, `term_months` 1–600, balance 0–10¹⁰ øre,
+      rate 0–30 % in steps of 0.01 %, both kinds of loan, with and without `monthly_payment_ore`.
 
 ## Invariants
 
@@ -199,6 +329,18 @@ Amortisation (T012), for every successful schedule of a principal (or balance) `
 - Serial: the principal parts are `allocate(B, termMonths)` in order, so they differ by at most 1 øre.
 - Pure and deterministic: the same input gives the same rows; inputs are not mutated; no I/O, clock
   or randomness.
+
+Schedule input from config (T033), for every loan that config accepts and every valid argument:
+- The result is `ok` or `term-ended`. It is `term-ended` only for the `term` form with `balance` > 0.
+- Every `ok` `term` result has `termMonths` from 1 to `term_months`.
+- For `balance` > 0, a later `asOf` never gives more remaining months (`term-ended` counts as 0). Moving
+  `asOf` from one payment day to the next, from the first payment on, gives exactly one month less until
+  0 is reached.
+- Moving `asOf` to any day from a payment day up to the day before the next one changes nothing.
+- The result does not depend on `principal_ore`, `rate`, `id`, `nickname`, `kind` or `detection`.
+- For an `ok` `term` result with `termMonths` ≤ `maxRows`, `amortisationSchedule` gives `ok`. For a
+  `payment` result, `scheduleFromPayment` gives `ok` or `payment-too-low`, never `invalid-terms`.
+- Pure and deterministic, and the inputs are not mutated.
 
 ## Synthetic examples
 
@@ -228,12 +370,46 @@ Default conventions unless stated.
 | X17 | annuity, principal `Number.MAX_SAFE_INTEGER` øre, 12 %, 1 month, fee 0 | throws `RangeError` (the one payment, principal + interest, is above the safe range) |
 | X18 | `annualRate` a plain object `{}` cast to `Rate`, otherwise valid terms; same for `scheduleFromPayment` | throws `TypeError` |
 
+Schedule input from config (T033). Loan S: serial, `principal_ore` 10 000 000, `term_months` 120,
+`start_date` 2026-01-01, `payment_day` 20, no fee, default options. Loan P: annuity,
+`monthly_payment_ore` 250 000, `fees_per_payment_ore` 5 000, `payment_day` 15, default options.
+
+| # | Call | Expected |
+|---|---|---|
+| Y1 | loan S, balance 5 400 000, 12 %, as of 2026-12-31 | `term`: principal 5 400 000, `termMonths` 108 (12 payment days passed), serial, fee 0. Its schedule has 108 rows; row 1 has principal 50 000, interest 54 000, payment 104 000 |
+| Y2 | loan P, balance 1 000 000, rate 0, as of 2026-12-31 | `payment`: balance 1 000 000, payment 250 000, fee 5 000. Its schedule has 4 rows with payment 250 000 and fee 5 000 each |
+| Y3 | loan S with `monthly_payment_ore` 250 000, otherwise as Y1 | same result as Y1 |
+| Y4 | loan P with `principal_ore` 2 000 000, `term_months` 12, `start_date` 2020-01-01, otherwise as Y2 | same result as Y2; not `term-ended` |
+| Y5 | loan S with `max_schedule_rows` 100, otherwise as Y1 | `ok` with `termMonths` 108; `amortisationSchedule` then gives `invalid-terms` `termMonths` |
+
+Table R: `term` loans with `term_months` 12.
+
+| # | `start_date` | `payment_day` | `asOf` | Remaining |
+|---|---|---|---|---|
+| R1 | 2026-01-01 | 20 | 2025-06-01 | 12 |
+| R2 | 2026-01-01 | 20 | 2026-01-19 | 12 |
+| R3 | 2026-01-01 | 20 | 2026-01-20 | 11 |
+| R4 | 2026-01-01 | 20 | 2026-01-25 | 11 |
+| R5 | 2026-01-01 | 20 | 2026-02-19 | 11 |
+| R6 | 2026-01-01 | 20 | 2026-02-20 | 10 |
+| R7 | 2026-01-01 | 20 | 2026-12-19 | 1 |
+| R8 | 2026-01-01 | 20 | 2026-12-20, and 2030-01-01 | 0: `term-ended` |
+| R9 | 2026-01-21 | 20 | 2026-02-19 | 12 (first payment 2026-02-20) |
+| R10 | 2026-12-21 | 20 | 2027-01-20 | 11 (first payment 2027-01-20) |
+| R11 | 2026-01-31 | 31 | 2026-02-27 | 11 |
+| R12 | 2026-01-31 | 31 | 2026-02-28 | 10 |
+| R13 | 2026-01-31 | 31 | 2026-04-29 | 9 |
+| R14 | 2026-01-31 | 31 | 2026-04-30 | 8 |
+| R15 | 2028-01-31 | 31 | 2028-02-28 | 11 (leap year) |
+| R16 | 2028-01-31 | 31 | 2028-02-29 | 10 |
+| R17 | 2026-02-28 | 30 | 2026-02-28 | 11 (first payment 2026-02-28) |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
 schema (`src/config`) already has `loans[].amortisation`, `rate`, `principal_ore`, `term_months`,
-`monthly_payment_ore` and `fees_per_payment_ore`. The two options below are new; a follow-up config task
-adds them to the schema, and the caller maps them to `LoanConventions`.
+`monthly_payment_ore` and `fees_per_payment_ore`. T033 adds the two options below to the schema
+(`src/config/SPEC.md` § Loan schedule options); `scheduleInputFromConfig` maps them to `LoanConventions`.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -242,16 +418,13 @@ adds them to the schema, and the caller maps them to `LoanConventions`.
 
 ## Out of scope
 
-Amortisation (T012). The first four items are wanted later; each needs its own follow-up task:
+Amortisation (T012). The first three items are wanted later; each needs its own follow-up task:
 - Rate changes within a schedule (a new rate from row k). Today the caller rebuilds the schedule from
   the current balance; a follow-up task adds a schedule with rate periods.
 - Extra or one-off principal payments and payment holidays within a schedule (follow-up task).
 - Dates on rows (due date from a start date and payment day) and daily interest by day count, e.g.
   actual/365 between payment dates. Both need core calendar dates (core § Dates, not specified yet);
   follow-up task after that.
-- Mapping a configured loan (`loans[]` in the instance config, with its start date, the manual balance
-  and the rate fact) to `LoanTerms`, including the remaining months: follow-up task, together with the
-  config schema for the options above.
 - Rounding the payment up to whole kroner or another step; a lender's own payment formula (closed form
   rounded) when it differs from the smallest clearing payment by an øre.
 - Variable fees, fees that change over time, and fees added to the balance.
@@ -259,6 +432,15 @@ Amortisation (T012). The first four items are wanted later; each needs its own f
 - Freezing returned schedules at runtime, and a memory or time cap for very long valid schedules (a
   caller that sets a large `maxRows` gets that many rows) (T017).
 - Payment detection and the year-end check (their own SPEC sections and tasks).
+
+Schedule input from config (T033):
+- Wiring the mapping into a caller, reading the manual balance and its date from the store, and resolving
+  the rate (`rate.fact_prefix` or `rate.value`).
+- Building the schedule in the same call; the caller picks the schedule function by `kind`.
+- Moving a payment day that falls on a weekend or holiday to a banking day, and payments that are late,
+  skipped or extra. The count uses planned payment days only.
+- Comparing the balance with `principal_ore`, or a fixed payment with the term.
+- General date functions: the few month rules above stay internal to `src/loans` until core § Dates exists.
 
 ## Open questions
 
@@ -271,6 +453,14 @@ Amortisation (T012):
 - Whether lenders that accrue interest daily (e.g. fact `lanekassen.interest.daily_accrual` [L]) differ
   from the ÷ 12 basis by more than a planning tolerance [?]; answered by the day-count follow-up task.
 
+Schedule input from config (T033):
+- Whether a balance entered on a payment day already reflects that day's payment, for example when the
+  payment is booked the next banking day [?]. The mapping assumes it does; the user can date the balance
+  a day earlier.
+- Whether a lender keeps the term or the instalment after an extra payment on a serial loan [?]. The
+  mapping keeps the term, so the remaining instalments get smaller.
+
+Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
 - How to handle rate changes in the middle of a payment period [?].
 - Format of the year-end figures from the pre-filled tax return [?].
