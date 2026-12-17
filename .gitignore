@@ -2,6 +2,7 @@
 node_modules/
 coverage/
 .cache/
+.vitest/
 
 # Claude Code local state (written by the runner and hooks; never committed)
 .claude/state/
