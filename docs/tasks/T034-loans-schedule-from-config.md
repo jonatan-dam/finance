@@ -65,7 +65,8 @@ FX are in § Synthetic examples.
   `parseDay` from `schedule-input.ts`, module-internal only) and "T034: resolve the loan rate and
   build the schedule from a configured loan" (new `src/loans/schedule-from-config.ts`; stubs removed
   from `index.ts`, re-exports added). N1–N11 ticked; the 91 new tests and all other tests pass. No
-  approved test changed.
+  approved test changed. A later implement session (2026-12-17) changed no code and re-ran
+  `pnpm check`: it passes.
 - **Next step:** review gate (`/review-task T034`, `/security-pass T034`).
 - **Failing checks:** none.
 - **Files changed:** `src/loans/schedule-input.ts`, `src/loans/schedule-from-config.ts`,
