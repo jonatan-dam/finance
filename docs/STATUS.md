@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T036 (bug, risk money, loans: `rateSteps` required): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T036, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
+T037 (feature, risk money, loans: extra payments and payment holidays by row number): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T037, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
 Runner state (`pnpm task status`) is the source of truth for phases.
 
 ## Next 3 tasks
@@ -17,8 +17,8 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: extra payments and payment
-holidays (T037, task added); row dates and day-count interest (after core dates).
+Loans follow-ups: dated extras and holidays in `loans[]` config (after T037); row dates and day-count
+interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
@@ -26,11 +26,9 @@ large `busyTimeoutMs`.
 
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status line for loans still says draft (T035 section); the guard refused the edit.
-- SPEC.md status lines for config and loans still say draft (T033 and T034 sections).
-- SPEC.md status lines for planner-web, secret-refs, store and config still say draft (T032 sections).
+- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037), planner-web,
+  secret-refs, store and config (T032); guard refused.
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
-- SPEC.md status line for config still says draft (URL port and characters section, T030).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).

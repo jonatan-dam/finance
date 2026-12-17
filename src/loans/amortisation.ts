@@ -78,12 +78,15 @@ function isAmortisation(x: unknown): x is Amortisation {
 }
 
 /** A Rate ≥ 0. rateSign throws core's TypeError for a Rate not built by core; loans lets it propagate (A18). */
-function isNonNegativeRate(r: Rate): boolean {
+export function isNonNegativeRate(r: Rate): boolean {
   return rateSign(r) >= 0;
 }
 
 /** First invalid field of `amortisationSchedule`'s input (rows 1–8), or null. */
-function validateScheduleArgs(terms: LoanTerms, conventions: LoanConventions): string | null {
+export function validateScheduleArgs(
+  terms: LoanTerms,
+  conventions: LoanConventions,
+): string | null {
   if (!isNonNegativeMoney(terms.principal)) return "principal";
   if (!isNonNegativeRate(terms.annualRate)) return "annualRate";
   if (!isCount(terms.termMonths)) return "termMonths";
@@ -96,7 +99,7 @@ function validateScheduleArgs(terms: LoanTerms, conventions: LoanConventions): s
 }
 
 /** First invalid field of `scheduleFromPayment`'s input (rows 1–6), or null. */
-function validatePaymentArgs(
+export function validatePaymentArgs(
   balance: Money,
   annualRate: Rate,
   payment: Money,
@@ -187,6 +190,28 @@ function clearsWithin(
   return false;
 }
 
+/**
+ * Rows the fixed-payment rule with payment `P` at `annualRate` needs to bring `balance` (> 0) to 0,
+ * counted up to `cap` (T037 Plan rules, rule 5 keep-payment). Returns `cap` when the balance is not
+ * cleared within `cap` rows, or when `P` does not exceed a row's interest.
+ */
+export function rowsToClear(
+  balance: Money,
+  annualRate: Rate,
+  payment: Money,
+  rounding: RoundingMode,
+  cap: number,
+): number {
+  let b = balance;
+  for (let k = 1; k <= cap; k++) {
+    const interest = monthlyInterest(b, annualRate, rounding);
+    if (payment <= interest) return cap;
+    b = subtract(b, min(subtract(payment, interest), b));
+    if (b === 0) return k;
+  }
+  return cap;
+}
+
 // ---- Annuity and serial ----
 
 /**
@@ -194,7 +219,7 @@ function clearsWithin(
  * (the balance after k rows does not increase as the payment grows). Throws RangeError when no safe
  * payment clears it (X17).
  */
-function annuityPayment(
+export function annuityPayment(
   principal: Money,
   annualRate: Rate,
   rounding: RoundingMode,
@@ -296,7 +321,7 @@ export function scheduleFromPayment(
  * `fromRow` before `annualRate`. `changes` not an array is a programmer error: TypeError (no values).
  * A change `annualRate` not built by core makes rateSign throw core's TypeError, which propagates.
  */
-function validateChanges(changes: readonly RateChange[]): string | null {
+export function validateChanges(changes: readonly RateChange[]): string | null {
   if (!Array.isArray(changes)) throw new TypeError("rate changes must be an array");
   let previousFromRow = 1;
   for (let i = 0; i < changes.length; i++) {
@@ -320,7 +345,7 @@ function validateChanges(changes: readonly RateChange[]): string | null {
  * The rate of row i for validated changes (increasing `fromRow`): the last change with `fromRow ≤ i`,
  * else the base rate. Rows must be asked for in increasing order.
  */
-function rateCursor(base: Rate, changes: readonly RateChange[]): (row: number) => Rate {
+export function rateCursor(base: Rate, changes: readonly RateChange[]): (row: number) => Rate {
   let next = 0;
   let current = base;
   return (row: number): Rate => {

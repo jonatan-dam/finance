@@ -28,8 +28,10 @@ const SPEC_FUNCTIONS = [
   "loanScheduleFromConfig", // T034, N10
   "amortisationScheduleWithRateChanges", // T035, K17
   "scheduleFromPaymentWithRateChanges", // T035, K17
+  "plannedAmortisationSchedule", // T037, B16
+  "plannedScheduleFromPayment", // T037, B16
 ];
-const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS"];
+const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS", "DEFAULT_SCHEDULE_PLAN"]; // T037 B16: DEFAULT_SCHEDULE_PLAN
 
 describe("A16 src/loans/index.ts exports the Amortisation names, scheduleInputFromConfig (M13), resolveLoanRate and loanScheduleFromConfig (N10) and nothing else", () => {
   it("the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS", () => {

@@ -7,6 +7,8 @@ Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N1
 Rate changes within a schedule (T035: rate-change schedule functions, `rateSteps`, K1–K18; amends T034
 rule 5, the composition, N6 and N8): draft, awaiting spec gate.
 Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): approved (T036).
+Extra payments and payment holidays (T037: planned schedule functions, `SchedulePlan`, B1–B17):
+draft, awaiting spec gate.
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -541,6 +543,170 @@ checks that the field is an array stay: the K14 test "every ok result has rateSt
 RateStep[]` and drops the comment that explains why it was optional. No other source file changes;
 `src/loans/index.ts` exports stay as in K17.
 
+<a id="extra-payments-and-payment-holidays"></a>
+
+### Extra payments and payment holidays
+
+Specified in T037. Two new schedule functions take a *plan*: the rate changes of T035, planned extra
+principal payments and payment holidays, each by row number (no dates, no facts, no config). A caller
+such as the planner passes the plan. Dated entries in `loans[]` and their use in `loanScheduleFromConfig`
+are a follow-up task (Out of scope). Existing functions, `ScheduleRow` and `LoanSchedule` do not change.
+
+```ts
+import type { Money, MoneyResult, Rate } from "../core/index.js";
+
+/** An extra principal payment of `amount` (> 0) on row `row` (1-based), paid after that row's regular payment. */
+export type ExtraPayment = { readonly row: number; readonly amount: Money };
+
+/** `principal`: interest and fee are paid, no principal. `full`: only the fee is paid; the interest is added to the balance. */
+export type HolidayKind = "principal" | "full";
+
+/** A payment holiday of kind `kind` on rows `fromRow` to `toRow`, both included (1-based). */
+export type PaymentHoliday = { readonly fromRow: number; readonly toRow: number; readonly kind: HolidayKind };
+
+/** What a loan with a term keeps after an extra payment: its remaining term (lower payment) or its payment (shorter term). */
+export type AfterExtra = "keep-term" | "keep-payment";
+
+/** Whether holiday rows extend a loan with a term (`extend`) or the loan keeps its last row (`keep-end`). */
+export type AfterHoliday = "extend" | "keep-end";
+
+/** Rate changes, extras and holidays by row number, and the two term rules. */
+export type SchedulePlan = {
+  readonly changes: readonly RateChange[];       // as in T035
+  readonly extras: readonly ExtraPayment[];
+  readonly holidays: readonly PaymentHoliday[];
+  readonly afterExtra: AfterExtra;               // loans with a term only; validated, unused by the fixed payment
+  readonly afterHoliday: AfterHoliday;           // as afterExtra
+};
+
+/** The empty plan, frozen: `{ changes: [], extras: [], holidays: [], afterExtra: "keep-term", afterHoliday: "extend" }`. */
+export const DEFAULT_SCHEDULE_PLAN: SchedulePlan;
+
+/** A row of a planned schedule. `interest` is the interest paid on this row; `payment` = interest + principal as before. */
+export type PlannedScheduleRow = ScheduleRow & {
+  readonly extra: Money;                // extra principal paid after the regular payment, ≥ 0
+  readonly capitalised: Money;          // interest added to the balance (full holiday), else 0
+  readonly holiday: HolidayKind | null; // null on a regular row
+};
+
+/** As `amortisationScheduleWithRateChanges`, with the plan's extras and holidays applied. */
+export function plannedAmortisationSchedule(
+  terms: LoanTerms,
+  plan: SchedulePlan,
+  conventions?: LoanConventions,
+): MoneyResult<readonly PlannedScheduleRow[], LoanTermsError>;
+
+/** As `scheduleFromPaymentWithRateChanges`, with the plan's extras and holidays; the payment never changes. */
+export function plannedScheduleFromPayment(
+  balance: Money,
+  annualRate: Rate,
+  payment: Money,
+  feePerPayment: Money,
+  plan: SchedulePlan,
+  conventions?: LoanConventions,
+): MoneyResult<readonly PlannedScheduleRow[], LoanTermsError>;
+```
+
+`LoanTermsError` gets no new kind.
+
+#### Plan rules
+
+Amounts are øre; `conventions` omitted means `DEFAULT_LOAN_CONVENTIONS`. Everything in § Amortisation
+Rules and § Rate-change rules holds unless stated here. The *rate of a row* is as in T035 (the last
+change with `fromRow ≤ i`, else the base rate). A row is a *holiday row* of kind k when a holiday of kind
+k covers its index; otherwise it is a *regular row*.
+
+**Each row** i has an opening balance `b > 0` (row 1: `principal` or `balance`; row i + 1: row i's
+`balanceAfter`). Its *accrued interest* is `A = monthlyInterest(b, rate of row i, interestRounding)`.
+
+| Row | `principal` | `interest` | `capitalised` |
+|---|---|---|---|
+| regular | by the function's rule below, > 0 | `A` | 0 |
+| holiday `principal` | 0 | `A` | 0 |
+| holiday `full` | 0 | 0 | `A` |
+
+On every row: `payment = interest + principal`, `fee = feePerPayment` (holiday rows included),
+`rest = b − principal + capitalised`, `extra = min(amount of the extra planned for row i, or 0; rest)`,
+`balanceAfter = rest − extra`. Rows stop at the first row whose `balanceAfter` is 0; there is never a row
+with an opening balance of 0. Interest added on a full holiday bears interest on later rows. An extra
+larger than `rest` is capped, so that row ends the schedule; this is not an error. Extras and holidays
+on rows that the schedule does not reach have no effect.
+
+**Fixed payment** (`plannedScheduleFromPayment`, payment `P`): `P` never changes. A regular row has
+`principal = min(P − A, b)`; if `P ≤ A` on any regular row, the result is `payment-too-low` (holiday rows
+are not checked against `P`). If the balance is not 0 after `maxRows` rows, the result is
+`payment-too-low`. `afterExtra` and `afterHoliday` are validated but have no effect: an extra shortens the
+schedule, and a holiday lengthens it.
+
+**Loan with a term** (`plannedAmortisationSchedule`, term `n`). The function keeps `left`, the number of
+rows of the term the loan has left, starting at `n` (under `extend` only regular rows count, under
+`keep-end` every row), and a *repayment plan*: for an annuity a payment `P` and
+the rate it was computed at, for a serial loan a list of principal parts. There is no repayment plan
+before the first regular row. Row by row:
+
+1. **Recompute** at a regular row i when there is no repayment plan yet, when the recompute flag is set,
+   or (annuity only) when the rate of row i is not `rateEquals` to the plan's rate. Recomputing sets
+   `left = max(left, 1)`, then: annuity `P` = the T012 annuity payment for `(b, rate of row i, left)` (the
+   smallest whole-øre payment that clears `b` within `left` rows at that rate), serial parts =
+   `allocate(b, left)`. It clears the flag.
+2. A regular row's principal is `min(P − A, b)` (annuity) or `min(next unused part, b)` (serial).
+3. A holiday row sets the recompute flag when it is `full`, or when `afterHoliday` is `keep-end`.
+4. After the row: a regular row lowers `left` by 1. A holiday row lowers it by 1 under `keep-end`
+   and leaves it unchanged under `extend`.
+5. After a row with `extra > 0` and `balanceAfter > 0`:
+   - `keep-term`: the recompute flag is set, so the next regular row gets a new, lower payment (annuity)
+     or new, smaller parts (serial) over the same `left` rows.
+   - `keep-payment`: with a repayment plan, `left` becomes the number of rows the plan still needs for
+     `balanceAfter`, counted up to `left` at most (so `left` never grows). For an annuity, that is the row
+     count of the fixed-payment rule with payment `P` at the plan's rate, from `balanceAfter`. For a serial
+     loan, it is the smallest k such that the next k unused parts sum to at least `balanceAfter`. The
+     payment or the parts do not change; the schedule ends sooner. Without a repayment plan yet (an extra
+     on a holiday row before the first regular row), nothing changes.
+6. If row `maxRows` is built and its `balanceAfter` is above 0, the result is `invalid-terms` with field
+   `termMonths` (the term, lengthened by holidays, exceeds the row cap). It is never `payment-too-low`.
+
+Consequences, stated for tests:
+- With an empty plan, or `changes` only, rule 1 recomputes exactly where T035 does (row 1, and at each
+  change of value). The rows are T035's rows, with `extra` 0, `capitalised` 0 and `holiday` null.
+- A `principal` holiday under `extend` does not recompute: the balance and `left` are unchanged, so the
+  payment stays and cannot drift by an øre.
+- `extend`: the loan has at most `n` regular rows and ends at most one row later per holiday row.
+- `keep-end`: every row counts toward the term, so the loan ends by row `n`. A holiday that covers row `n`
+  or later leaves `left` at 0. The first regular row after it then recomputes with `left` 1 and pays the
+  whole balance (H13).
+- A repayment plan computed after a holiday uses the rate of the regular row where it is computed (H12).
+
+**Validation**: first the whole table of § Amortisation Rules for the matching function, in its order.
+Then `changes` as in T035 (fields `changes[i].fromRow`, `changes[i].annualRate`). Then each extra in
+list order, then each holiday in list order, then `afterExtra`, then `afterHoliday`. The first failure is
+returned as `invalid-terms` with that `field`:
+
+| Field | Rule |
+|---|---|
+| `extras[i].row` | a safe integer ≥ 1, and greater than `extras[i − 1].row` for i ≥ 1 |
+| `extras[i].amount` | a Money (core `isMoney`) > 0 |
+| `holidays[i].fromRow` | a safe integer ≥ 1, and greater than `holidays[i − 1].toRow` for i ≥ 1 |
+| `holidays[i].toRow` | a safe integer ≥ `holidays[i].fromRow` |
+| `holidays[i].kind` | `"principal"` or `"full"` |
+| `afterExtra` | `"keep-term"` or `"keep-payment"` |
+| `afterHoliday` | `"extend"` or `"keep-end"` |
+
+So extras are on distinct rows in increasing order, and holidays do not overlap and are in increasing
+order. An extra on a holiday row is allowed (H15). There is no rule between holidays and `termMonths` or
+`maxRows`. Validation runs before the zero-balance rule, so an invalid plan with a zero balance still
+fails.
+
+**Thrown errors**, as in T017 and T035: `plan` that is not an object, or `changes`, `extras` or
+`holidays` that is not an array, throws `TypeError` (a programmer error). A change `annualRate` not built
+by core makes core throw `TypeError`. An amount outside the safe range (for example a balance grown by
+long full holidays) throws `RangeError`.
+
+**Bounded work**: the result is that of the row-by-row rules. An implementation may stop as soon as the
+result is decided. The work must not grow with the length of a holiday beyond the last row built, or with
+`maxRows` when the schedule ends early. When `extras` is empty, the T017 early bound still decides the
+fixed payment: every regular row repays at most `P`, holiday rows repay nothing and the total repaid is at
+least `balance`. So `ceil(balance ÷ P) > maxRows` gives `payment-too-low` without iterating (B14).
+
 ### Payment detection
 
 TBD (spec phase)
@@ -739,6 +905,58 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
 - [ ] R7 Code: `src/loans/types.ts` declares `readonly rateSteps: readonly RateStep[]` without `?`, and
       no other file under `src/` changes. K17's export list still passes unchanged.
 
+### Extra payments and payment holidays (T037)
+
+- [ ] B1 Empty plan: with `DEFAULT_SCHEDULE_PLAN`, under either `afterExtra` and either `afterHoliday`,
+      both planned functions give the result of `amortisationSchedule` or `scheduleFromPayment` for the
+      same other arguments. Each row has `extra` 0, `capitalised` 0 and `holiday` null, and is otherwise
+      deep-equal; failures are equal. With `changes` only, they give the T035 functions' result in the
+      same way (H1 and the property test).
+- [ ] B2 Row identities: on every row of H2–H15, `payment = interest + principal`,
+      `interest + capitalised = monthlyInterest(opening balance, rate of the row, interestRounding)`,
+      `balanceAfter = opening balance − principal − extra + capitalised`, and `fee = feePerPayment`,
+      holiday rows included (H9).
+- [ ] B3 Extra, `keep-term`: H2 (annuity: new payment 200 from row 2) and H5 (serial: parts 50 000 over
+      rows 7–12) give the stated rows.
+- [ ] B4 Extra, `keep-payment`: H3 (annuity ends at row 2) and H6 (serial ends at row 9) give the stated
+      rows. A fixed payment ignores the option: H11 gives the same rows under both options.
+- [ ] B5 Extra cap and unreached rows: H4 caps the extra at the remaining balance and ends at row 2. An
+      extra on row 4 of the same loan, which ends at row 3, has no effect.
+- [ ] B6 Principal holiday: H7 (`extend`: 3 rows, payment 50 751 computed at row 2 over 2 rows) and H8 (`keep-end`:
+      2 rows, payment 101 000) give the stated rows; holiday rows pay the interest and no principal.
+- [ ] B7 Full holiday: H9 (serial, fee charged on holiday rows, interest added and charged interest on
+      later rows) and H10 (fixed payment) give the stated rows.
+- [ ] B8 Rates and holidays: H12 computes the annuity payment at the first regular row with that row's
+      rate (50 000 at 0 %, not X4's 50 751).
+- [ ] B9 `keep-end` over the last term row: H13 gives 4 rows, with all of the balance paid on row 4. Under
+      `extend` the same plan gives 5 rows.
+- [ ] B10 Row cap: H14 gives `invalid-terms` `termMonths` with `maxRows` 3 and the stated 4 rows with
+      `maxRows` 4. A fixed payment whose holidays push it past `maxRows` gives `payment-too-low` (X8 with
+      holiday `{2, 2, "principal"}` and `maxRows` 4).
+- [ ] B11 Extra on a holiday row: H15 gives the stated rows.
+- [ ] B12 Validation: every case of H16 gives `invalid-terms` with the stated field, in the stated order
+      (the Amortisation table, then `changes`, extras, holidays, `afterExtra`, `afterHoliday`). A zero
+      balance with an invalid plan still fails.
+- [ ] B13 Thrown errors: every case of H17 throws `TypeError` from both planned functions.
+- [ ] B14 Bounded work: X16 with holidays `[{5, 6, "principal"}]` and `maxRows` 1 000 000 000 gives
+      `payment-too-low` within the default test timeout. X8 with holiday
+      `{fromRow: 10, toRow: Number.MAX_SAFE_INTEGER, kind: "full"}` gives X8's rows (with the three new
+      fields) within the timeout. The same holiday from row 4 on X3's terms gives X3's rows.
+- [ ] B15 `DEFAULT_SCHEDULE_PLAN` deep-equals `{ changes: [], extras: [], holidays: [], afterExtra:
+      "keep-term", afterHoliday: "extend" }`. The object and its three arrays are frozen
+      (`Object.isFrozen`). The planned functions do not mutate `terms`, the plan or its arrays.
+- [ ] B16 `src/loans/index.ts` exports `plannedAmortisationSchedule`, `plannedScheduleFromPayment`,
+      `DEFAULT_SCHEDULE_PLAN` and the types `ExtraPayment`, `HolidayKind`, `PaymentHoliday`,
+      `AfterExtra`, `AfterHoliday`, `SchedulePlan` and `PlannedScheduleRow`, besides the names of A16,
+      M13, N10 and K17, and nothing else. Imports stay as in N10. The rest of A16 (no `Date`, no
+      `Math.random`, no floating point on money, no rate literal) holds for the new code. The tests phase
+      changes only the approved runtime export list test to match. If any other approved test fails, it
+      stops and reports it.
+- [ ] B17 Property tests (fast-check) check every T037 invariant below over the terms of A15 and the
+      fixed payments of the T012 properties, with plans of 0–3 changes, 0–3 extras (rows 1 to
+      `termMonths` + 2, amounts 1 to 2 × principal + 1) and 0–3 holidays (1–6 rows each, from rows 1 to
+      `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -819,6 +1037,35 @@ every argument:
 
 Required `rateSteps` (T036): every `ok` result of `loanScheduleFromConfig` has `rateSteps` as a
 non-empty array, by type and at run time. T036 adds no new property; the T035 properties hold unchanged.
+
+Extra payments and payment holidays (T037), for the planned functions and every valid input:
+- An empty plan gives the T012 result, and `changes` alone the T035 result, with the three new fields at
+  0, 0 and null (B1). Extras and holidays on rows beyond the last row change nothing.
+- `index` runs 1…n without gaps. On every row: `payment = interest + principal`;
+  `interest + capitalised = monthlyInterest(opening balance, rate of the row, interestRounding)`;
+  `balanceAfter = opening balance − principal − extra + capitalised`; `fee = feePerPayment`; the next
+  row's opening balance is this row's `balanceAfter`.
+- A regular row has `principal > 0`, `capitalised` 0 and `holiday` null. A `principal` holiday row has
+  `principal` 0 and `capitalised` 0. A `full` holiday row has `principal` 0, `interest` 0 and
+  `payment` 0.
+- `extra` is 0 on a row with no planned extra; otherwise it equals the planned amount, unless the row's
+  `balanceAfter` is 0, where it is at most the planned amount.
+- Only the last row has `balanceAfter` 0; every other is > 0. The sum of `principal + extra −
+  capitalised` over all rows is the starting balance.
+- Fixed payment: every regular row but the last pays `payment`; the last regular row pays at most
+  `payment`; at most `maxRows` rows.
+- Loan with a term: at most `maxRows` rows, never `payment-too-low`; at most `termMonths` regular rows.
+  Under `extend`, at most `termMonths` plus the number of holiday rows in the schedule. Under `keep-end`,
+  when no holiday covers row `termMonths` or later, at most `termMonths` rows.
+- Annuity with a term: between two recomputes (rule 1), every regular row but the schedule's last has the
+  same payment.
+- Serial: with no extras and no full holidays under `extend`, the regular rows' principal parts are
+  `allocate(B, termMonths)` in order.
+- Fixed payment: adding an extra payment to a plan whose result is `ok` gives `ok` with at most as many
+  rows, and every row's opening balance is at most the one without the extra. (Not for a loan with a
+  term under `keep-term`: annuity 6 øre at 0 % over 4 months pays 2 on 3 rows, while an extra of 1 on
+  row 1 recomputes the payment to 1 over the 3 rows left, giving 4 rows.)
+- Pure and deterministic; the plan, its arrays and the other inputs are not mutated.
 
 ## Synthetic examples
 
@@ -978,6 +1225,59 @@ Required `rateSteps` (T036). No new values: V1–V12 give the same results as in
 | T2 | the same check against the T035 form `{ readonly rateSteps?: readonly RateStep[] }` | does not compile |
 | T3 | V12 (loan F, balance 0): `result.rateSteps[0]` | `{ fromRow: 1, rate: p1, carried: null }`, read without `?.` |
 
+Extra payments and payment holidays (T037). Default conventions and fee 0 unless stated. A plan is
+written as the fields that differ from `DEFAULT_SCHEDULE_PLAN`. `{1, 400}` is the extra
+`{ row: 1, amount: 400 }`, and `{2, 3, full}` is the holiday `{ fromRow: 2, toRow: 3, kind: "full" }`.
+Rows list `payment / principal / extra / balanceAfter` (interest is `payment − principal`). Rows not
+otherwise marked have `extra` 0, `capitalised` 0 and `holiday` null. "A" is `plannedAmortisationSchedule`,
+and "F" is `plannedScheduleFromPayment`.
+
+| # | Call | Expected |
+|---|---|---|
+| H1 | A: annuity, principal 1 000, rate 0, 3 months, `DEFAULT_SCHEDULE_PLAN`. A: W2's terms with `changes` `[{ fromRow: 2, annualRate: 0 }]` | X3's rows (334, 334, 332), and W2's rows, each with `extra` 0, `capitalised` 0 and `holiday` null |
+| H2 | A: annuity, principal 1 200, rate 0, 3 months, extras `[{1, 400}]` (`keep-term`) | 400 / 400 / 400 / 400; then new payment 200: 200 / 200 / 0 / 200; 200 / 200 / 0 / 0. 3 rows |
+| H3 | as H2 with `afterExtra: "keep-payment"` | 400 / 400 / 400 / 400; 400 / 400 / 0 / 0. 2 rows |
+| H4 | A: annuity, principal 1 200, rate 0, 3 months, extras `[{2, 5 000}]` | 400 / 400 / 0 / 800; 400 / 400 / 400 / 0 (extra capped at 400). 2 rows. With extras `[{4, 100}]`: 400, 400, 400, no extra on any row |
+| H5 | A: serial, principal 1 200 000, 12 %, 12 months, extras `[{6, 300 000}]` (`keep-term`) | rows 1–6 as X1 without fee (principal 100 000, interest 12 000 … 7 000); row 6 extra 300 000, balanceAfter 300 000. Rows 7–12: principal 50 000 each, interest 3 000, 2 500, 2 000, 1 500, 1 000, 500; balanceAfter 250 000 … 0. Total interest 67 500 |
+| H6 | as H5 with `afterExtra: "keep-payment"` | rows 1–6 as H5. Rows 7–9: principal 100 000 each, interest 3 000, 2 000, 1 000; payment 103 000, 102 000, 101 000; balanceAfter 200 000, 100 000, 0. 9 rows, total interest 63 000 |
+| H7 | A: annuity, principal 100 000, 12 %, 2 months, holidays `[{1, 1, principal}]` (`extend`) | row 1 (`holiday` principal): 1 000 / 0 / 0 / 100 000. Then X4's rows with `index` 2–3: 50 751 / 49 751 / 0 / 50 249; 50 751 / 50 249 / 0 / 0 (row 3 interest 502). 3 rows |
+| H8 | as H7 with `afterHoliday: "keep-end"` | row 1 as H7; row 2: payment 101 000, interest 1 000, principal 100 000, balanceAfter 0 (as X4b). 2 rows |
+| H9 | A: serial, principal 1 200 000, 12 %, 12 months, fee 5 000, holidays `[{1, 2, full}]` (`extend`) | row 1 (`holiday` full): payment 0, interest 0, capitalised 12 000, fee 5 000, balanceAfter 1 212 000. Row 2 (full): capitalised 12 120, fee 5 000, balanceAfter 1 224 120. Rows 3–14: principal 102 010 each (`allocate(1 224 120, 12)`), fee 5 000. Row 3 interest 12 241, payment 114 251, balanceAfter 1 122 110. Row 14 interest 1 020, payment 103 030, balanceAfter 0. 14 rows; total interest 79 568, total capitalised 24 120 |
+| H10 | F: `(100 000, 12 %, 30 000, 0)` with holidays `[{2, 2, full}]` | row 1: 30 000 / 29 000 / 0 / 71 000 (interest 1 000). Row 2 (full): payment 0, capitalised 710, balanceAfter 71 710. Row 3: interest 717, principal 29 283, balanceAfter 42 427. Row 4: interest 424, principal 29 576, balanceAfter 12 851. Row 5: interest 129, principal 12 851, payment 12 980, balanceAfter 0. 5 rows |
+| H11 | F: `(100 000, 12 %, 30 000, 0)` with extras `[{1, 20 000}]`, under `keep-term` and under `keep-payment` | both: row 1: 30 000 / 29 000 / 20 000 / 51 000. Row 2: interest 510, principal 29 490, balanceAfter 21 510. Row 3: interest 215, principal 21 510, payment 21 725, balanceAfter 0. 3 rows |
+| H12 | A: annuity, principal 100 000, 12 %, 2 months, `changes` `[{ fromRow: 2, annualRate: 0 }]`, holidays `[{1, 1, principal}]` | row 1 (principal holiday, 12 %): 1 000 / 0 / 0 / 100 000. Rows 2–3 at 0 %: 50 000 / 50 000 / 0 / 50 000; 50 000 / 50 000 / 0 / 0 |
+| H13 | A: annuity, principal 1 200, rate 0, 3 months, holidays `[{2, 3, principal}]`, `afterHoliday: "keep-end"` | 400 / 400 / 0 / 800; rows 2–3 (principal holiday): 0 / 0 / 0 / 800; row 4: 800 / 800 / 0 / 0. 4 rows. Under `extend`: 400, holiday, holiday, 400, 400; balanceAfter 800, 800, 800, 400, 0. 5 rows |
+| H14 | A: annuity, principal 1 200, rate 0, 3 months, holidays `[{1, 1, principal}]`, conventions `maxRows` 3; then `maxRows` 4 | `invalid-terms` `termMonths`; with `maxRows` 4: row 1 holiday 0 / 0 / 0 / 1 200, then 400 / 400 / 0 / 800, 400 / 400 / 0 / 400, 400 / 400 / 0 / 0 |
+| H15 | A: annuity, principal 1 200, rate 0, 3 months, holidays `[{1, 1, full}]`, extras `[{1, 600}]` | row 1 (full holiday): payment 0, capitalised 0, extra 600, balanceAfter 600. First regular row 2: payment 200 (600 over 3 rows). Rows 2–4: 200 / 200 / 0 / 400, 200, 0. 4 rows |
+
+H16, validation. Terms: annuity, principal 1 000, rate 0, 3 months. Each plan is `DEFAULT_SCHEDULE_PLAN`
+with the stated fields:
+
+| Plan | `invalid-terms` field |
+|---|---|
+| extras `[{0, 100}]`; `[{1.5, 100}]` | `extras[0].row` |
+| extras `[{1, 0}]`; `[{1, −5}]`; `[{1, 1.5}]` (cast) | `extras[0].amount` |
+| extras `[{2, 100}, {2, 100}]`; `[{3, 100}, {2, 100}]` | `extras[1].row` |
+| holidays `[{0, 1, principal}]` | `holidays[0].fromRow` |
+| holidays `[{3, 2, principal}]`; `[{1, 2⁵³, principal}]` | `holidays[0].toRow` |
+| holidays `[{1, 2, principal}, {2, 3, full}]` | `holidays[1].fromRow` |
+| holidays `[{1, 1, "interest"}]` (cast) | `holidays[0].kind` |
+| `afterExtra: "keep-both"` (cast) | `afterExtra` |
+| `afterHoliday: "skip"` (cast) | `afterHoliday` |
+| `changes` `[{ fromRow: 1, annualRate: 0 }]` with extras `[{0, 100}]` | `changes[0].fromRow` |
+| extras `[{0, 100}]` with holidays `[{0, 1, full}]` | `extras[0].row` |
+| holidays `[{0, 1, full}]` with `afterExtra: "keep-both"` | `holidays[0].fromRow` |
+| principal 0 with extras `[{0, 100}]` | `extras[0].row` |
+| `termMonths` 0 with extras `[{0, 100}]` | `termMonths` |
+| F `(1 000, 0, 0, 0)` with extras `[{0, 100}]` | `payment` |
+
+Accepted (no error): holidays `[{1, 1, full}]` (one row); `[{4, Number.MAX_SAFE_INTEGER, full}]`;
+`[{1, 1, principal}, {2, 2, full}]` (adjacent); extras on a holiday row (H15).
+
+H17, thrown `TypeError`, for both planned functions with otherwise valid input: `plan` `null` (cast);
+`extras` `null` (cast); `holidays` `"x"` (cast); `changes` `null` (cast); a change `annualRate` of `{}`
+cast to `Rate`.
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -1003,18 +1303,29 @@ T035 adds no config option. Later rates come only from the periods of the series
 from the first payment period that starts on or after `applies_from`) and the annuity rule (keep the
 term, new payment) are fixed, not per loan (task decisions, labels in the task file).
 
+T037 adds no config option. `afterExtra` and `afterHoliday` are per call: the caller chooses them for
+each schedule, defaulting to `keep-term` and `extend` (`DEFAULT_SCHEDULE_PLAN`). Lenders differ, so the
+config follow-up task is expected to add per-loan options with these names and defaults. Planned extras
+and holidays would then be dated entries; an example with synthetic values:
+`"after_extra_payment": "keep-payment"`, `"after_payment_holiday": "extend"`,
+`"extra_payments": [{ "date": "2030-03-20", "amount_ore": 500000 }]`,
+`"payment_holidays": [{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]`. These are not
+part of the schema until that task is specified.
+
 ## Out of scope
 
 Amortisation (T012). The first two items are wanted later; each needs its own follow-up task
 (rate changes within a schedule, formerly listed here, are specified by T035):
-- Extra or one-off principal payments and payment holidays within a schedule (follow-up task).
+- Extra or one-off principal payments and payment holidays within a schedule. *T037:* specified by row
+  number in § Extra payments and payment holidays; dated entries in config remain a follow-up task.
 - Dates on rows (due date from a start date and payment day) and daily interest by day count, e.g.
   actual/365 between payment dates. Both need core calendar dates (core § Dates, not specified yet);
   follow-up task after that.
 - Rounding the payment up to whole kroner or another step; a lender's own payment formula (closed form
   rounded) when it differs from the smallest clearing payment by an øre.
 - Variable fees, fees that change over time, and fees added to the balance.
-- Interest-only periods, bullet loans and negative rates.
+- Interest-only periods, bullet loans and negative rates. (A `principal` payment holiday of T037 is an
+  interest-only period by row number; interest-only loan terms and bullet loans stay out of scope.)
 - Freezing returned schedules at runtime, and a memory or time cap for very long valid schedules (a
   caller that sets a large `maxRows` gets that many rows) (T017).
 - Payment detection and the year-end check (their own SPEC sections and tasks).
@@ -1037,7 +1348,8 @@ Schedule from config (T034):
 - A lender rate made of a published reference rate plus a margin, or a choice between several series.
 - Flagging a fact whose `next_check` has passed: loans reads no clock; `pnpm facts:due` covers it.
 - Refusing a fact because of its label; the label is passed through for the caller to show.
-- Extra payments, payment holidays, row dates and day-count interest (follow-up tasks, see Amortisation).
+- Extra payments, payment holidays, row dates and day-count interest (follow-up tasks, see Amortisation;
+  extras and holidays by row number: T037, not yet used by `loanScheduleFromConfig`).
 
 Rate changes within a schedule (T035):
 - Splitting one payment period between two rates (pro rata by days); each row uses one rate. Needs row
@@ -1050,13 +1362,28 @@ Rate changes within a schedule (T035):
 - Notice periods for rate changes: the fact's `applies_from` is taken as the date the rate applies.
 - Negative rates, and interest that exceeds a fixed payment (`payment-too-low`, no negative
   amortisation).
-- Reference rate plus margin, extra payments and payment holidays (as above).
+- Reference rate plus margin, extra payments and payment holidays (as above; the last two by row
+  number: T037).
 
 Required `rateSteps` (T036):
 - Any change to how rows, rate changes or `rateSteps` are computed.
 - Any other field of `LoanSchedule`, and the other T035 types.
 - Removing the runtime checks that `rateSteps` is an array (kept by decision).
 - Tests outside the R2 table and their comments, and changes to `tests/helpers/`.
+
+Extra payments and payment holidays (T037):
+- Dated extras and holidays in `loans[]` config, mapping dates to rows through payment days, and their
+  use in `loanScheduleFromConfig` and `LoanSchedule` (follow-up task; it also amends `src/config/SPEC.md`).
+- Per-loan `afterExtra` and `afterHoliday` options in config (same follow-up).
+- Interest that is deferred during a holiday and tracked apart from the balance (paid later, without
+  interest on it). A `full` holiday always adds the interest to the balance.
+- A fee waived or changed on holiday rows; fees stay as in T012.
+- Extra payments that reduce interest only, or that are applied before the row's interest; an extra is
+  always principal, paid after the row's regular payment.
+- Rounding a recomputed payment to whole kroner; lender rules for the smallest extra amount; fees for an
+  extra payment.
+- Past extras and holidays: the manual balance already reflects them; a plan describes future rows only.
+- Negative amortisation on regular rows of a fixed payment (`payment-too-low`, as in T035).
 
 ## Open questions
 
@@ -1074,7 +1401,8 @@ Schedule input from config (T033):
   payment is booked the next banking day [?]. The mapping assumes it does; the user can date the balance
   a day earlier.
 - Whether a lender keeps the term or the instalment after an extra payment on a serial loan [?]. The
-  mapping keeps the term, so the remaining instalments get smaller.
+  mapping keeps the term, so the remaining instalments get smaller. (T037 makes this a per-call choice,
+  `afterExtra`, default `keep-term`.)
 
 Schedule from config (T034):
 - Whether lenders that follow a published floating rate apply a new rate from the fact's
@@ -1103,6 +1431,22 @@ Required `rateSteps` (T036):
   `@typescript-eslint/no-unnecessary-condition` is expected not to (the rule checks conditions such as
   `?.`, `??` and `if`, not call arguments) [L]; R6 settles it in `pnpm check`. If it does, the tests
   phase stops and reports it rather than dropping the R4 checks.
+
+Extra payments and payment holidays (T037):
+- Whether lenders keep the term (lower payment) or the payment (shorter term) after an extra payment,
+  and whether the borrower may choose [?]. Per-call option `afterExtra`, default `keep-term`, consistent
+  with T035's rule for rate changes.
+- Whether a payment holiday lengthens the loan or keeps its end date [?]. Per-call option `afterHoliday`,
+  default `extend`.
+- Whether lenders add interest to the balance during a full holiday (as T037 does) or defer it apart
+  from the balance [?]. Deferral is out of scope.
+- Whether lenders charge the per-payment fee on holiday rows [?]. T037 charges it on every row.
+- Whether a lender recomputes the annuity payment from the next payment after an extra (as T037 does)
+  or later, for example from the next interest adjustment [?]. A difference shows in the next manual
+  balance.
+- Whether an extra paid between two payment days is credited on the day it is paid, which saves
+  interest for part of a period, or with the next payment [?]. T037 has no dates; an extra counts after
+  its row's payment.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
