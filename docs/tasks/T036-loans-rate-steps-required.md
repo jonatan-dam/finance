@@ -42,8 +42,7 @@ is in § Rate changes within a schedule › Required `rateSteps` (T036).
       no other file under `src/` changes. K17's export list still passes unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All three plan steps finished; `pnpm check` passes
-  (exit 0). Ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement phase, commit "T036: drop stale optional comment on rateSteps"):** step 1 replaced
   the stale "stays optional" comment in `src/loans/types.ts` with a trailing comment and updated the
   doc comment to "(T034, amended by T035 and T036)"; the declaration stays

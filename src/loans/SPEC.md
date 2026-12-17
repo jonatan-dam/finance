@@ -6,7 +6,7 @@ Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, a
 Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N11): draft, awaiting spec gate.
 Rate changes within a schedule (T035: rate-change schedule functions, `rateSteps`, K1–K18; amends T034
 rule 5, the composition, N6 and N8): draft, awaiting spec gate.
-Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): draft, awaiting spec gate.
+Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): approved (T036).
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
