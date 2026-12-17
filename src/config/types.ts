@@ -193,6 +193,26 @@ export type LoanConfig = {
   readonly max_schedule_rows: number;
   readonly detection: LoanDetection;
   readonly balance_entry: "monthly_manual";
+  // T038 stub: the four fields below are optional only until the schema fills them in; the SPEC makes
+  // them required (criterion DX12 fails until then).
+  /** What a loan with a term keeps after an extra payment; "keep-term" when absent (T038). */
+  readonly after_extra_payment?: "keep-term" | "keep-payment";
+  /** Whether payment holidays lengthen a loan with a term ("extend") or keep its last payment ("keep-end"); "extend" when absent (T038). */
+  readonly after_payment_holiday?: "extend" | "keep-end";
+  /** Planned extra payments in strictly increasing date order; `[]` when absent (T038). */
+  readonly extra_payments?: readonly ExtraPaymentConfig[];
+  /** Planned payment holidays in date order, without overlap; `[]` when absent (T038). */
+  readonly payment_holidays?: readonly PaymentHolidayConfig[];
+};
+
+/** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
+export type ExtraPaymentConfig = { readonly date: IsoDate; readonly amount_ore: Money };
+
+/** A planned payment holiday: every planned payment day from `from` to `to`, both included, is a holiday of kind `kind` (T038). */
+export type PaymentHolidayConfig = {
+  readonly from: IsoDate;
+  readonly to: IsoDate;
+  readonly kind: "principal" | "full";
 };
 
 export type TaxConfig = {

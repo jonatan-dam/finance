@@ -100,17 +100,33 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
       dates, amounts and kinds, ordered and unordered lists), on both loans of the fixture.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; draft awaiting the spec gate.
-- **Done:** interview (2 rounds); `src/config/SPEC.md` § Dated extra payments and payment holidays
-  (types, validation rules, meaning for the follow-up), criteria DX1–DX15, T038 invariants, synthetic
-  examples, config options, out of scope, open questions, status line; cross-reference in
-  `src/loans/SPEC.md` § Config options; criteria copied here. Commit "T038: hand-off spec".
-- **Next step:** owner approves with `pnpm task approve T038 spec` (or rejects with a reason); then the
-  tests phase. A follow-up loans task (map dates to rows, build the `SchedulePlan` in
-  `loanScheduleFromConfig`) should be created.
-- **Failing checks:** none run (spec only).
-- **Files changed:** `src/config/SPEC.md`, `src/loans/SPEC.md`,
-  `docs/tasks/T038-config-dated-extras-holidays.md`, `docs/STATUS.md`.
+- **Phase and state:** tests written; awaiting the tests gate (`pnpm task approve T038 tests`).
+- **Done:** tests, stubs and the DX14 helper fields, commit "T038: hand-off tests". Earlier: spec
+  (commit "T038: hand-off spec").
+- **Test files** (all new tests fail for the right reason, except the four noted):
+  - `src/config/config.dated-plan.test.ts`: DX1–DX11, DX13, DX14 (84 tests). Fails because the
+    stub schema rejects the four new keys ("expected the config to be accepted"), the returned loans
+    lack the four fields (`undefined` instead of the defaults), and `config/example.json` does not
+    carry the fields yet. Every rejection test first checks that valid values load (the control).
+  - `src/config/config.dated-plan-types.test.ts`: DX12 (8 tests). The four `LoanConfig` field checks
+    fail because the stub fields are optional. The harness self-test, the export count and the exact
+    shapes of `ExtraPaymentConfig` and `PaymentHolidayConfig` pass already: they are the interface.
+  - `src/config/config.dated-plan.properties.test.ts`: DX15, one property per T038 invariant (9
+    tests); the generators cover both options, 0–4 extras and 0–4 holidays per loan, valid and
+    invalid, ordered and unordered, on both fixture loans and on varied loan shapes. Fails on the
+    first run: missing defaults, or valid plans rejected.
+- **Stubs:** `src/config/types.ts` adds `ExtraPaymentConfig`, `PaymentHolidayConfig` and the four
+  `LoanConfig` fields; `src/config/index.ts` exports the two types.
+- **DX14 helpers:** the four default fields added to `LOAN_S`, `LOAN_P` (`tests/helpers/schedule-input.ts`)
+  and `LOAN_F`, `LOAN_Q` (`tests/helpers/schedule-from-config.ts`); no other approved test changed. With
+  this change the whole suite passes apart from the new tests (5754 passed).
+- **Next step:** tests gate; then the implement phase: schema and loader fill the four fields, make
+  them required in `types.ts` (remove the stub note), and update `config/example.json` (DX14).
+- **Failing checks:** only the 97 new T038 tests (expected). `pnpm typecheck`, `pnpm lint` and
+  `pnpm fixtures:check` pass.
+- **Files changed (tests phase):** the three test files above, `src/config/types.ts`,
+  `src/config/index.ts`, `tests/helpers/schedule-input.ts`, `tests/helpers/schedule-from-config.ts`,
+  this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module `config`, type feature, risk money: the task adds amounts that change a loan schedule. Inferred
@@ -144,3 +160,18 @@ Spec phase (interview, 2026-12-17):
   SPEC lets the tests phase add the default fields there and nowhere else (DX14) [V: grep of the repo,
   2026-12-17].
 - No public fact is needed; no placeholder added to `data/facts.json` [U: decision].
+
+Tests phase (2026-12-17):
+- The four new `LoanConfig` fields are optional in the stub only: `load.ts` builds loans from the zod
+  output, so required fields would fail `pnpm typecheck` before the schema fills them in. DX12 fails until
+  they are required. A trial with the fields required broke only `src/config/load.ts`, not another approved
+  test or helper [V: `pnpm typecheck`, 2026-12-17] [U: decision].
+- DX5 "give one issue at" (without "exactly") is tested as exactly one issue, because the order rule says
+  "A violation is one issue" [U: decision].
+- DX11 puts the distinct values on `loans[0]` and the out-of-order 2031 extras on `loans[1]` in one
+  config, and checks that no message contains `zz-distinct`, `987654` or `2031` [U: decision].
+- `config/example.json` is outside the test-writer's paths; the implementer adds the fields there (DX14).
+- The DX15 "no cross-check" property compares the issues under the four fields for two loan shapes that
+  are valid by their own rules, and requires a plan that is valid by construction to load on both [U:
+  decision]. The invariant-1 property always includes the fixture without the new fields (fast-check
+  `examples`), so the defaults are checked on every run.
