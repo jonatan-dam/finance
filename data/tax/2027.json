@@ -1,10 +1,10 @@
 {
-  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not confirmed as adopted on 2026-12-15 (Stortingets skattevedtak 2027 not found on Lovdata). Leaves labelled L come from Skatteetaten's 2027 withholding code of 2026-11-10, before the budget agreement. checked_on stays 2026-12-05 because commuting, ips_max and union_fees_max were not re-checked. 'unknown' means no value was found. Not financial advice.",
+  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not confirmed as adopted on 2026-12-17 (Stortingets skattevedtak 2027 not found on Lovdata). On 2026-12-17 Skatteetaten's undated rate pages for 2027 showed trinnskatt 16.9 and 17.9 percent in trinn 4 and 5, and trygdeavgift 7.5 percent, which matches pending_changes. They do not say the values were adopted, so pending_changes is not applied. Leaves labelled L come from Skatteetaten's 2027 withholding code of 2026-11-10, before the budget agreement. checked_on stays 2026-12-05 because commuting, ips_max and union_fees_max were not re-checked. 'unknown' means no value was found. Not financial advice.",
   "year": 2027,
   "status": "proposal",
   "label": "V",
   "checked_on": "2026-12-05",
-  "next_check": "2026-12-17",
+  "next_check": "2026-12-21",
   "trigger": "After the Storting vote (reported for 2026-12-14 [U]): replace with Stortingets skattevedtak 2027 from Lovdata",
   "sources": [
     {
