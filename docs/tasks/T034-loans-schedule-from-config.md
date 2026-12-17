@@ -67,6 +67,10 @@ FX are in § Synthetic examples.
   (`parseDay` still private in `schedule-input.ts`; `factOn` throws `UnknownFactError` only for an
   empty series; `read` checks the unknown value before the unit; `RATE_UNITS` includes `percent`;
   `index.ts` still holds the two stubs; A16 patterns unchanged): the plan stands unchanged.
+  A fourth plan session (2026-12-17) found no code commits since the third (only this file changed
+  in e2cbb02), so nothing was re-checked and the plan stands. Note for the owner: the runner has now
+  started four plan sessions for a finished plan; the phase may need `pnpm task approve T034 plan`
+  (or a reject with a reason) rather than another plan session.
 - **Done:** plan phase, 6 steps: export the internal `parseDay` from `schedule-input.ts`; new
   `src/loans/schedule-from-config.ts` with `resolveLoanRate` (narrow catch of `UnknownFactError`
   around `factOn` only; `asRate` then a `percent_per_year` unit check) and `loanScheduleFromConfig`
