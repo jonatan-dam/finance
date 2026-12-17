@@ -84,21 +84,17 @@ wins if the two differ. Examples W1–W10 and V1–V12 are in the SPEC's Synthet
       `"unknown"` period and a closed last period.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests gate (reopened for the TEST-DISPUTE) done; waiting for the gate to approve
-  the changed test. The implement phase has plan steps 1–3 done and steps 4–7 not started.
-- **Done:** the dispute was accepted. The test contradicted the SPEC's Validation rule (`fromRow` ≥ 2,
-  checked before the zero-balance rule) and W9. In `src/loans/amortisation.rate-changes.properties.test.ts`
-  (K18, "changes whose fromRow is beyond the last row change nothing"), the extra change now uses
-  `fromRow = max(1, row count, earlier fromRows) + 1`, so it is at least 2 even for an empty schedule.
-  The fix covers both halves of the test (term and fixed payment), and the test's intent is unchanged.
-  The implementation already existed, so this session wrote no stubs and left `index.ts` and `types.ts`
-  unchanged. All amortisation tests pass (9 files, 251 tests). `pnpm typecheck` and `pnpm fixtures:check`
-  pass. Commit "T035: hand-off tests".
-- **Next step:** the runner takes the changed test through the tests gate. After approval, the implement
-  phase continues at plan step 4 (row payment days in `schedule-input.ts`), then steps 5–7.
-- **Failing checks:** `pnpm vitest run src/loans/`: 49 failing tests, all in `schedule-from-config*`
-  (T035 behaviour, including `rateSteps`). They fail as intended until plan steps 4–6.
-- **Files changed:** `src/loans/amortisation.rate-changes.properties.test.ts`,
+- **Phase and state:** implement done (plan steps 1–7). Ready for review.
+- **Done:** step 4 "T035: row payment-day helpers in schedule input"; step 5 "T035: row rates from
+  the fact series at boundary rows" (new internal `row-rates.ts`); step 6 "T035: compose rate changes
+  and rate steps in loanScheduleFromConfig". Step 7: `pnpm check` passes; all loans tests pass (20
+  files, 536 tests); `git diff bc278aa -- '*.test.ts' tests/ fixtures/` is empty.
+- **Deviation:** `LoanSchedule.rateSteps` stays optional (see Decisions, implement phase). The field
+  is always set at runtime.
+- **Next step:** review (`/review-task T035`, `/security-pass`).
+- **Failing checks:** none.
+- **Files changed:** `src/loans/schedule-input.ts`, `src/loans/row-rates.ts`,
+  `src/loans/schedule-from-config.ts`, `src/loans/types.ts`,
   `docs/tasks/T035-loans-rate-changes-schedule.md`, `docs/STATUS.md`.
 - No open TEST-DISPUTE, SPEC-QUESTION or SCOPE lines.
 
@@ -152,3 +148,8 @@ Spec phase (interview 2026-12-17):
   this equals the SPEC's deep-equal [L].
 - Implement phase: the annuity row loop throws `RangeError` if it ever ran past its term; this cannot
   happen for valid input, because each payment clears its balance within the remaining rows [L].
+- Implement phase (deviation from plan step 6 and the SPEC type): `LoanSchedule.rateSteps` stays
+  optional in `types.ts`. With the field required, lint (`no-unnecessary-condition`) fails on the
+  approved tests, which read it with `?.` and `??`, and approved tests cannot be changed. The type test
+  accepts either form, and `loanScheduleFromConfig` always sets the field (tested). Follow-up: make it
+  required once the tests no longer use `?.`/`??` on it [U: decision, implement phase].
