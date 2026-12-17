@@ -71,7 +71,7 @@ FX are in § Synthetic examples.
 - **Files changed:** `src/loans/schedule-input.ts`, `src/loans/schedule-from-config.ts`,
   `src/loans/index.ts`, `docs/tasks/T034-loans-schedule-from-config.md`, `docs/STATUS.md`.
 - The SPEC status line for § Schedule from config still says draft; the owner updates it.
-- No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines.
+- No open test disputes, spec questions or scope notes.
 
 ## Decisions and assumptions (with labels)
 - The caller is a new function in `src/loans`, not planner-web or the store [U: decision, task
