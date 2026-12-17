@@ -17,7 +17,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
 3. Open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups (`pnpm task new`): rate changes within a schedule; extra payments and payment
+Loans follow-ups: rate changes within a schedule (T035, task created); extra payments and payment
 holidays; row dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
