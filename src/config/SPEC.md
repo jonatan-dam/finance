@@ -12,6 +12,8 @@ URL port and characters (T030: ASCII only, port 1–65535 and no `%` in the host
 Access link file (T032: `planner_web.access_link_file`): draft, awaiting spec gate.
 Loan schedule options (T033: `loans[].interest_rounding`, `loans[].max_schedule_rows`, the term set for
 serial loans): draft, awaiting spec gate.
+Dated extra payments and payment holidays (T038: `loans[].after_extra_payment`,
+`after_payment_holiday`, `extra_payments`, `payment_holidays`, DX1–DX15): draft, awaiting spec gate.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -439,6 +441,97 @@ export type StoreConfig = {
   - Config does not map these sections to `PlannerOptions` or `PlannerWebSettings`; that is
     `settingsFromConfig` in `src/planner-web`.
 
+<a id="dated-extra-payments-and-payment-holidays"></a>
+
+### Dated extra payments and payment holidays
+
+Specified in T038. Each entry in `loans[]` may carry planned extra principal payments and payment
+holidays by date, and the two per-loan rules of `src/loans/SPEC.md` § Extra payments and payment
+holidays (T037). Config validates the fields, fills in defaults and returns them in `LoanConfig`. It maps
+no date to a schedule row and builds no `SchedulePlan`; that is a follow-up loans task (Out of scope).
+
+```ts
+import type { IsoDate, Money } from "../core/index.js";
+
+/** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
+export type ExtraPaymentConfig = { readonly date: IsoDate; readonly amount_ore: Money };
+
+/** A planned payment holiday: every planned payment day from `from` to `to`, both included, is a holiday of kind `kind` (T038). */
+export type PaymentHolidayConfig = {
+  readonly from: IsoDate;
+  readonly to: IsoDate;
+  readonly kind: "principal" | "full";
+};
+
+/** (T002, T033; T038 adds the last four fields) A configured loan. Fields not shown are unchanged. */
+export type LoanConfig = {
+  // ...every field of LoanConfig above, unchanged...
+  /** What a loan with a term keeps after an extra payment; "keep-term" when absent (T038). */
+  readonly after_extra_payment: "keep-term" | "keep-payment";
+  /** Whether payment holidays lengthen a loan with a term ("extend") or keep its last payment ("keep-end"); "extend" when absent (T038). */
+  readonly after_payment_holiday: "extend" | "keep-end";
+  /** Planned extra payments in strictly increasing date order; `[]` when absent (T038). */
+  readonly extra_payments: readonly ExtraPaymentConfig[];
+  /** Planned payment holidays in date order, without overlap; `[]` when absent (T038). */
+  readonly payment_holidays: readonly PaymentHolidayConfig[];
+};
+```
+
+`src/config/index.ts` exports the types `ExtraPaymentConfig` and `PaymentHolidayConfig`. No function is
+added or changed.
+
+#### Validation rules (T038)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are
+fixed and contain no value from the file. Paths below are for `loans[i]`.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `after_extra_payment` | optional; `"keep-term"` or `"keep-payment"`; default `"keep-term"` | `loans[i].after_extra_payment` |
+| `after_payment_holiday` | optional; `"extend"` or `"keep-end"`; default `"extend"` | `loans[i].after_payment_holiday` |
+| `extra_payments` | optional; a JSON array (it may be empty); default `[]` | `loans[i].extra_payments` |
+| `extra_payments[j]` | an object with exactly the keys `date` and `amount_ore`, both required | `loans[i].extra_payments[j]`; a missing or unknown key at `loans[i].extra_payments[j].<key>` |
+| `extra_payments[j].date` | a date as in § Validation rules (`YYYY-MM-DD`, a valid calendar date) | `loans[i].extra_payments[j].date` |
+| `extra_payments[j].amount_ore` | Money > 0 (a safe JSON integer) | `loans[i].extra_payments[j].amount_ore` |
+| `payment_holidays` | optional; a JSON array (it may be empty); default `[]` | `loans[i].payment_holidays` |
+| `payment_holidays[j]` | an object with exactly the keys `from`, `to` and `kind`, all required | `loans[i].payment_holidays[j]`; a missing or unknown key at `loans[i].payment_holidays[j].<key>` |
+| `payment_holidays[j].from`, `.to` | a date as above | that field |
+| `payment_holidays[j].kind` | `"principal"` or `"full"`; no default | `loans[i].payment_holidays[j].kind` |
+
+**Order rules.** They compare two dates only when both are valid dates. A date that is invalid gets its
+own issue and is compared with nothing. Dates are compared in calendar order (for valid `YYYY-MM-DD`
+strings, this is the same as comparing the strings).
+- *Extras:* for j ≥ 1, `extra_payments[j].date` is later than `extra_payments[j − 1].date`. Two extras on
+  the same date are rejected. A violation is one issue at `loans[i].extra_payments[j].date`.
+- *One holiday:* `to` is on or after `from` (a one-day holiday, `from` equal to `to`, is allowed). A
+  violation is one issue at `loans[i].payment_holidays[j].to`.
+- *Two holidays:* for j ≥ 1, `payment_holidays[j].from` is later than `payment_holidays[j − 1].to`, so
+  holidays do not overlap and are in date order. Holidays that touch on one day overlap. A violation is
+  one issue at `loans[i].payment_holidays[j].from`.
+
+**No other rule.** Config does not check the new fields against `start_date`, `term_months`,
+`payment_day`, `amortisation`, `monthly_payment_ore`, `max_schedule_rows`, a balance or today's date
+(config reads no clock). The fields are allowed on both kinds of loan and both forms. There is no bound on
+the number of entries or the sum of the amounts beyond the safe-integer rule for each amount. A holiday
+whose range contains no payment day is valid.
+
+**Returned value.** Every returned loan has all four fields. The lists keep the input's entries, in the
+input's order, unchanged. An absent list and an empty list give the same returned loan. As for the whole
+config, the lists and their entries are frozen.
+
+**Meaning** (decided at the T038 interview for the follow-up loans task; config computes none of it).
+Payment days, the first payment and the payment on the balance date `asOf` are as in `src/loans/SPEC.md`
+§ Mapping rules and § Row rate rules: row k is the k-th planned payment day after `asOf`.
+- An extra goes with the first planned payment day on or after its `date`. An extra dated on a payment day
+  goes with that payment. It is paid after that payment's regular payment (T037 rule). Two extras that go
+  with the same payment are added together.
+- A holiday makes every planned payment day `d` with `from ≤ d ≤ to` a holiday row of its `kind`.
+- An entry dated on or before `asOf` is skipped, because the manual balance already includes it. For a
+  holiday, only its payment days after `asOf` count.
+- An entry whose payment is beyond the last row of the schedule has no effect (T037 rule).
+- `after_extra_payment` and `after_payment_holiday` become the plan's `afterExtra` and `afterHoliday`. For
+  an annuity with a fixed payment (`monthly_payment_ore`), they are validated and have no effect (T037).
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -864,6 +957,85 @@ and whose `loans[1]` is an annuity with only `monthly_payment_ore`. The fixture 
 - [ ] LO9 `config/example.json` carries both options, with synthetic values, on one loan and neither on
       another, and loads with `ok: true`. The approved config tests pass unchanged.
 
+### Dated extra payments and payment holidays (T038)
+
+Every case starts from `fixtures/config/valid.json` (`loans[0]` serial with the full term set, `loans[1]`
+an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixture itself does not change.
+`E` is `{"date": "2030-03-20", "amount_ore": 500000}` and `H` is
+`{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}`.
+
+- [ ] DX1 Defaults: a loan without the four fields loads, and the returned loan has
+      `after_extra_payment` `"keep-term"`, `after_payment_holiday` `"extend"`, `extra_payments` `[]` and
+      `payment_holidays` `[]`. This holds for every loan in the list. `extra_payments: []` and
+      `payment_holidays: []` given explicitly give a returned config deep-equal to the one without them.
+- [ ] DX2 Options: `after_extra_payment` accepts `"keep-term"` and `"keep-payment"`, and rejects
+      `"keep_term"`, `"Keep-term"`, `""`, `1` and `null` at `loans[0].after_extra_payment`.
+      `after_payment_holiday` accepts `"extend"` and `"keep-end"`, and rejects `"keep_end"`, `"shorten"`,
+      `""`, `true` and `null` at `loans[0].after_payment_holiday`. Accepted values are returned unchanged.
+- [ ] DX3 Extras accepted: `extra_payments: [E, {"date": "2030-09-20", "amount_ore": 1}]` loads on
+      `loans[0]` and on `loans[1]`, and is returned deep-equal and in the same order. One entry with
+      `amount_ore` `9007199254740991` loads.
+- [ ] DX4 Extras rejected, each a single change to `E` as the only entry, giving `invalid-schema` at the
+      stated path:
+      `amount_ore` `0`, `-1`, `2.5`, `"500000"`, `null` and `9007199254740992` at
+      `loans[0].extra_payments[0].amount_ore`; `date` `"2030-02-30"`, `"2030-3-20"`, `"20300320"`, `""`,
+      `null` and `20300320` at `loans[0].extra_payments[0].date`; `date` removed at that path and
+      `amount_ore` removed at `…[0].amount_ore`; an extra key `note` at `loans[0].extra_payments[0].note`;
+      the entry `null`, `[]` or `"x"` at `loans[0].extra_payments[0]`. `extra_payments` `{}`, `null` or
+      `"x"` gives `invalid-schema` at `loans[0].extra_payments`.
+- [ ] DX5 Extra order: two entries both dated `2030-03-20` give exactly one issue, at
+      `loans[0].extra_payments[1].date`. Dates `2030-09-20`, `2030-03-20` give one issue at `…[1].date`.
+      Dates `2030-01-20`, `2030-02-20`, `2030-01-25` give exactly one issue, at `…[2].date`. Dates
+      `2030-02-30`, `2030-01-01` give exactly one issue, at `…[0].date` (an invalid date is compared with
+      nothing).
+- [ ] DX6 Holidays accepted: `payment_holidays: [H, {"from": "2031-01-01", "to": "2031-01-01", "kind":
+      "full"}]` loads on `loans[0]` and on `loans[1]` and is returned deep-equal and in the same order. Two
+      holidays that end on `2030-08-31` and start on `2030-09-01` load.
+- [ ] DX7 Holidays rejected, each a single change to `H` as the only entry, giving `invalid-schema` at the
+      stated path: `kind` `"interest"`, `"Full"`, `""`, `null` and removed at
+      `loans[0].payment_holidays[0].kind`; `from` `"2030-06-31"`, `"2030-6-1"`, `null` and removed at
+      `…[0].from`; `to` `"2030-13-01"` and removed at `…[0].to`; an extra key `days` at `…[0].days`; the
+      entry `null` or `"x"` at `loans[0].payment_holidays[0]`. `payment_holidays` `{}` or `null` gives
+      `invalid-schema` at `loans[0].payment_holidays`.
+- [ ] DX8 Holiday order: `from` `2030-08-31`, `to` `2030-06-01` gives exactly one issue, at
+      `loans[0].payment_holidays[0].to`. `H` then `{"from": "2030-08-31", "to": "2030-09-30", "kind":
+      "full"}` (touching on one day) gives exactly one issue, at `…[1].from`.
+      `{"from": "2031-01-01", "to": "2031-01-31", "kind": "full"}` then `H` gives one issue at
+      `…[1].from`. `H` with `to` `"2030-02-30"`, then `{"from": "2030-07-01", "to": "2030-07-31", "kind":
+      "full"}`, gives exactly one issue, at `…[0].to` (an invalid date is compared with nothing).
+- [ ] DX9 No cross-check: on `loans[0]` (start date `2026-01-01`, 120 months) and on `loans[1]` (no term),
+      for each of the dates `1900-01-01`, `2025-12-31` (before the start), `2040-01-20` (after the term)
+      and `9999-12-31`, a config with one extra on that date and one holiday from and to that date loads.
+      A holiday from `2030-06-02` to `2030-06-03`, which contains no payment day, loads.
+      `after_extra_payment: "keep-payment"` and `after_payment_holiday: "keep-end"` load on the annuity
+      with only `monthly_payment_ore`.
+- [ ] DX10 All problems are reported together: on `loans[0]`, `after_extra_payment: "x"`, an extra with
+      `amount_ore: 0` and a holiday with `kind: "x"`, plus `after_payment_holiday: "x"` on `loans[1]`,
+      give at least those four issues, at their paths.
+- [ ] DX11 No issue `message` contains a value from the new fields. Checked with `after_extra_payment`
+      `"zz-distinct-after-zz"`, `kind` `"zz-distinct-kind-zz"`, `amount_ore` `987654.5`, `date`
+      `"zz-distinct-date-zz"`, and extras dated `2031-07-13` then `2031-07-12` (no message contains
+      `2031`).
+- [ ] DX12 Types (type-level test): `LoanConfig` has the four fields, required and readonly, with exactly
+      the types of § Dated extra payments and payment holidays. `ExtraPaymentConfig` and
+      `PaymentHolidayConfig` are exported from `src/config/index.ts` and are exactly
+      `{ readonly date: IsoDate; readonly amount_ore: Money }` and
+      `{ readonly from: IsoDate; readonly to: IsoDate; readonly kind: "principal" | "full" }`.
+- [ ] DX13 Frozen: in a config loaded with DX3's extras and DX6's holidays, `extra_payments`,
+      `payment_holidays` and each of their entries are frozen (`Object.isFrozen`). The default `[]` lists
+      of a loan without the fields are frozen too.
+- [ ] DX14 `config/example.json` carries all four fields, with synthetic values, on one loan (at least one
+      extra and one holiday) and none of them on another, and loads with `ok: true`. LO9 still holds. The
+      approved config tests pass unchanged. The tests phase adds the four default fields
+      (`after_extra_payment: "keep-term"`, `after_payment_holiday: "extend"`, `extra_payments: []`,
+      `payment_holidays: []`) to the two loans that end in `satisfies LoanConfig` in each of
+      `tests/helpers/schedule-input.ts` and `tests/helpers/schedule-from-config.ts`, and changes no other
+      approved test. The approved loans tests then pass unchanged. If any other approved test fails, the
+      phase stops and reports it.
+- [ ] DX15 Property tests (fast-check) check every T038 invariant below. The generators cover both
+      options, 0–4 extras and 0–4 holidays per loan (valid and invalid dates, amounts and kinds, ordered
+      and unordered lists), on both loans of the fixture.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -972,6 +1144,21 @@ forms):
 - Changing an annuity that has only `monthly_payment_ore` to `"serial"` makes a valid config invalid, with
   an issue at that loan.
 
+Property-test invariants (T038; generators as in DX15):
+- In every `ok` config, each loan has the four fields. `after_extra_payment` is `"keep-term"` or
+  `"keep-payment"`, and `after_payment_holiday` is `"extend"` or `"keep-end"`. Every extra has a valid
+  date and an `amount_ore` that is a safe integer > 0, and the extra dates are strictly increasing. Every
+  holiday has valid dates with `from ≤ to`, a kind of `"principal"` or `"full"`, and each `from` is later
+  than the previous holiday's `to`.
+- For a valid config, the returned lists equal the input lists, entry by entry and in order.
+- Removing any of the four fields from a loan of a valid config gives the same returned config, except that
+  the field equals its default.
+- Swapping two extras with different dates, or two holidays, in a valid config makes it invalid, with an
+  issue at the later index's `date` (extras) or `from` (holidays).
+- Validity of the new fields does not depend on `start_date`, `term_months`, `payment_day`,
+  `amortisation` or the form of the loan: changing any of those, while the loan stays valid by its own
+  rules, does not add or remove an issue under `extra_payments`, `payment_holidays` or the two options.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1052,6 +1239,16 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `loans[0].interest_rounding: "round"` (T033) | `invalid-schema` at `loans[0].interest_rounding` |
 | `loans[0].max_schedule_rows: 0` (T033) | `invalid-schema` at `loans[0].max_schedule_rows` |
 | `loans[1].amortisation: "serial"`, only `monthly_payment_ore` (T033) | `invalid-schema` at `loans[1]` |
+| none of the four T038 fields on `loans[0]` | `ok: true`, returned `"keep-term"`, `"extend"`, `[]`, `[]` |
+| `loans[0].extra_payments: [{"date": "2030-03-20", "amount_ore": 500000}]` (T038) | `ok: true`, returned unchanged |
+| `loans[0].extra_payments: [{"date": "2030-03-20", "amount_ore": 0}]` | `invalid-schema` at `loans[0].extra_payments[0].amount_ore` |
+| `loans[0].extra_payments` dated `2030-09-20` then `2030-03-20` | `invalid-schema` at `loans[0].extra_payments[1].date` |
+| `loans[0].payment_holidays: [{"from": "2030-06-01", "to": "2030-08-31", "kind": "full"}]` (T038) | `ok: true`, returned unchanged |
+| `loans[0].payment_holidays: [{"from": "2030-06-01", "to": "2030-05-31", "kind": "full"}]` | `invalid-schema` at `loans[0].payment_holidays[0].to` |
+| holidays `2030-06-01`–`2030-08-31` then `2030-08-31`–`2030-09-30` | `invalid-schema` at `loans[0].payment_holidays[1].from` |
+| `loans[0].payment_holidays: [{"from": "2030-06-01", "to": "2030-06-01"}]` (no `kind`) | `invalid-schema` at `loans[0].payment_holidays[0].kind` |
+| `loans[0].after_payment_holiday: "shorten"` | `invalid-schema` at `loans[0].after_payment_holiday` |
+| an extra dated `2025-12-31` on a loan with `start_date` `2026-01-01` | `ok: true` (no cross-check) |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1076,7 +1273,17 @@ Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "othe
 "rate": {"source": "config", "value": "4.5"}, "principal_ore": 10000000, "term_months": 120,
 "start_date": "2026-01-01", "payment_day": 20, "detection": {"from_account": "acc-001",
 "payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`,
-`interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033).
+`interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033),
+`after_extra_payment = "keep-term"`, `after_payment_holiday = "extend"`, `extra_payments = []`,
+`payment_holidays = []` (T038).
+
+Dated plan example (synthetic, T038), added to that loan:
+`"after_extra_payment": "keep-payment", "after_payment_holiday": "extend",
+"extra_payments": [{"date": "2030-03-20", "amount_ore": 500000}, {"date": "2031-03-20", "amount_ore": 250000}],
+"payment_holidays": [{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` → valid, returned
+unchanged. With `payment_day` 20, the follow-up loans task reads this as: an extra of 5 000 kr with the
+2030-03-20 payment and one of 2 500 kr with the 2031-03-20 payment, and principal holidays on the payments
+of 2030-06-20, 2030-07-20 and 2030-08-20, all only when after the balance date.
 
 ## Config options
 
@@ -1098,6 +1305,10 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].payment_day` | integer 1–31 | required | Day of the month the payment is due; the last day of a shorter month (T033) | `20` |
 | `loans[].interest_rounding` | `"half-away-from-zero"` \| `"half-even"` \| `"floor"` \| `"ceil"` \| `"toward-zero"` | `"half-away-from-zero"` | How this loan's monthly interest is rounded to whole øre; set it to match the lender's statements (T033) | `"floor"` |
 | `loans[].max_schedule_rows` | integer ≥ 1 | `1200` | Longest schedule computed for this loan; a fixed payment that would take longer is reported as too low (T033) | `600` |
+| `loans[].after_extra_payment` | `"keep-term"` \| `"keep-payment"` | `"keep-term"` | After an extra payment, a loan with a term keeps its remaining term (lower payment) or its payment (shorter term); set it to match the lender. No effect with `monthly_payment_ore` (T038, `src/loans/SPEC.md` § Extra payments and payment holidays) | `"keep-payment"` |
+| `loans[].after_payment_holiday` | `"extend"` \| `"keep-end"` | `"extend"` | Whether payment holidays lengthen a loan with a term or keep its last payment date; set it to match the lender. No effect with `monthly_payment_ore` (T038) | `"extend"` |
+| `loans[].extra_payments` | list of `{date, amount_ore}`, dates strictly increasing, `amount_ore` > 0 | `[]` | Planned extra principal payments; each is paid with the first planned payment on or after its date; entries on or before the balance date are skipped (T038) | `[{"date": "2030-03-20", "amount_ore": 500000}]` |
+| `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
@@ -1207,6 +1418,18 @@ values in `config/example.json`. Owner values live in the private instance confi
     upper bound on `max_schedule_rows`.
   - Rejecting or warning about a `monthly_payment_ore` that a serial loan does not use, or term fields
     that an annuity with a fixed payment does not use.
+- T038 leaves these out:
+  - Mapping dates to schedule rows, building the T037 `SchedulePlan`, and using it in
+    `loanScheduleFromConfig` and `LoanSchedule` (follow-up loans task; config may not import loans).
+  - Checking entries against `start_date`, the term, `payment_day`, the form of the loan or a balance, and
+    rejecting entries in the past (config reads no clock), all decided against at the T038 interview.
+  - Sorting entries for the user (out-of-order lists are rejected) and merging two extras on one date
+    (rejected; two extras on different dates that go with the same payment are added together by the
+    follow-up mapping).
+  - Holidays given as months or as a number of payments; a holiday is a date range.
+  - Interest deferred apart from the balance, fees waived on holiday rows, and extras that reduce interest
+    only (as in T037's Out of scope).
+  - Recording extras or holidays that were actually paid or taken; the manual balance covers the past.
 
 ## Open questions
 
@@ -1252,3 +1475,14 @@ values in `config/example.json`. Owner values live in the private instance confi
   comparing a statement with the schedule, and not a public fact (T033).
 - The defaults of the two loan options repeat `DEFAULT_LOAN_CONVENTIONS` in `src/loans`, because config may
   not import loans. Loans criterion M4 checks that they stay equal [U: decision] (T033).
+- The defaults `"keep-term"` and `"extend"` repeat `DEFAULT_SCHEDULE_PLAN` in `src/loans` for the same
+  reason. The follow-up loans task should check that they stay equal, as M4 does [U: decision] (T038).
+- Whether lenders keep the term or the payment after an extra, and whether a holiday lengthens the loan
+  [?]. Per-loan options with the T037 defaults; the user sets them to match the lender (T038).
+- Whether a lender credits an extra paid between two payment days on the day it is paid, or with the
+  next payment [?]. T038 decides that an extra goes with the first payment on or after its date, which
+  does not count interest saved before that payment [U: decision] (T038).
+- Whether a holiday range should be checked to contain at least one payment day, so a typo is caught [?].
+  Today such a holiday is valid and has no effect (T038).
+- Whether the planner page should report entries that the mapping skips (dated on or before the balance
+  date, or beyond the last row) [?]. Belongs to the follow-up loans task (T038).

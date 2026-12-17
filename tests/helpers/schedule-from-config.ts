@@ -73,6 +73,10 @@ export const LOAN_F = {
   payment_day: 20,
   interest_rounding: "half-away-from-zero",
   max_schedule_rows: 1200,
+  after_extra_payment: "keep-term",
+  after_payment_holiday: "extend",
+  extra_payments: [],
+  payment_holidays: [],
   detection: { from_account: "acc-001", payee_name_contains: "EXAMPLE LENDER" },
   balance_entry: "monthly_manual",
 } as const satisfies LoanConfig;
@@ -89,6 +93,10 @@ export const LOAN_Q = {
   payment_day: 15,
   interest_rounding: "half-away-from-zero",
   max_schedule_rows: 1200,
+  after_extra_payment: "keep-term",
+  after_payment_holiday: "extend",
+  extra_payments: [],
+  payment_holidays: [],
   detection: { from_account: "acc-001", payee_account: "SYNTHETIC-PAYEE" },
   balance_entry: "monthly_manual",
 } as const satisfies LoanConfig;

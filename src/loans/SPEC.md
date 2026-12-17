@@ -1311,6 +1311,9 @@ and holidays would then be dated entries; an example with synthetic values:
 `"extra_payments": [{ "date": "2030-03-20", "amount_ore": 500000 }]`,
 `"payment_holidays": [{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]`. These are not
 part of the schema until that task is specified.
+*T038 (draft):* these four fields are specified with these names and defaults in `src/config/SPEC.md`
+§ Dated extra payments and payment holidays, which also states how a date maps to a payment. Using them in
+`loanScheduleFromConfig` is a further loans task.
 
 ## Out of scope
 

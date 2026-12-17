@@ -90,6 +90,13 @@
       "fees_per_payment_ore": 5000,
       "interest_rounding": "floor",
       "max_schedule_rows": 600,
+      "after_extra_payment": "keep-payment",
+      "after_payment_holiday": "extend",
+      "extra_payments": [
+        { "date": "2030-03-20", "amount_ore": 500000 },
+        { "date": "2031-03-20", "amount_ore": 250000 }
+      ],
+      "payment_holidays": [{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }],
       "detection": {
         "payee_name_contains": "EXAMPLE MORTGAGE",
         "from_account": "acc-001"
