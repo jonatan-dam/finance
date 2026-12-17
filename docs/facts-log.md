@@ -737,3 +737,39 @@ the trekktabell README (the README was seen on 2026-12-09 but not used).
   (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skattebetalingshandboken/gjeldende/SKTB_ID-5-0.001)
   was fetched, but the tool reported the text as truncated; nothing on the unknown parts was found in
   what was read. Characters 200000 onwards of the Lovdata chapter were not read.
+
+## 2026-12-17 — reverify data/tax/2027.json, tax.2027.vote_date
+Checked 2026-12-17 by a reverify-facts session with web access. stortinget.no and regjeringen.no
+could not be fetched (permission not granted). Search summaries of their pages, which said the
+vote took place on 2026-12-14, were not used for any value or label.
+- tax.2027.vote_date: "2026-12-14"/U -> unchanged/U, status current. Still not confirmed, so
+  checked_on stays 2026-12-05. next_check 2026-12-21.
+  https://lovdata.no/register/stortingsvedtak?year=2026 (Lovdata, undated) was read today. Quote:
+  "0 treff", "Ingen dokumenter å vise". The first page of https://lovdata.no/register/lovtidend
+  (newest entry "Kunngjort 16.12.2026 kl. 16.40") showed no Stortingsvedtak. Neither shows that the
+  vote did not take place.
+- data/tax/2027.json: status proposal -> proposal (adoption not confirmed). Values and labels
+  unchanged. pending_changes not applied and stays L. checked_on stays 2026-12-05 because commuting,
+  ips_max and union_fees_max were not re-checked. next_check 2026-12-21. Only _comment changed.
+  - New source: https://www.skatteetaten.no/rettskilder/type/uttalelser/uttalelser/forskuddsutskrivningen-for-2027
+    (Skatteetaten, "Avgitt 16.12.2026"; note the spelling, the URL pattern of the 2026 edition gives
+    404). It cites Prop. 1 LS, Innst. 3 S and Innst. 4 L (2026–2027) and refers to "Skattesatser
+    2027 på regjeringen.no". It gives no rates and does not say the decisions were adopted.
+  - https://www.skatteetaten.no/satser/trinnskatt/?year=2027 (Skatteetaten, undated; 2027 was not
+    offered on 2026-12-15). Quotes: "Inntekten mellom 0 – 235 150 kroner" "Ingen trinnskatt";
+    "Inntekten mellom 235 151 – 331 050 kroner" "1,7 % trinnskatt"; "Inntekten mellom 331 051 –
+    754 050 kroner" "4,0 % trinnskatt"; "Inntekten mellom 754 051 – 1 019 300 kroner" "13,7 %
+    trinnskatt"; "Inntekten mellom 1 019 301 – 1 525 900 kroner" "16,9 % trinnskatt"; "Inntekten fra
+    og med 1 525 901 kroner" "17,9 % trinnskatt". The year parameter works: ?year=2026 shows the
+    2026 table (226 100 to 1 467 200, 16,8 % and 17,8 %).
+  - https://www.skatteetaten.no/satser/trygdeavgift/?year=2027 (Skatteetaten, undated). Quotes:
+    "Lønnsinntekt, sykepenger osv." "7,5 %"; "Nedre grense i personinntekten / grunnlaget" "99 650
+    kr"; "Avgiften utgjør aldri mer enn 25 prosent av den delen av personinntekten/grunnlaget som
+    overstiger".
+  - These values match pending_changes (trinn 4 and 5 +0.1, trygdeavgift 7.5) and the file's
+    thresholds, floor and 25 percent. No label was upgraded: the pages are undated and do not say
+    whether the values are proposed or adopted.
+  - Not yet on Skatteetaten for 2027: personfradrag and minstefradrag (year selector ends at 2026;
+    personfradrag 2026 shows "114 540 kroner", minstefradrag 2026 "46 %" and "95 700 kr", both 2026
+    values). https://www.skatteetaten.no/satser/reisefradrag/?year=2027 returned HTTP 404.
+  - Not re-checked: commuting (three values), ips_max, union_fees_max (still unknown/?).

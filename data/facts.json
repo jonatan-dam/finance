@@ -719,9 +719,9 @@
         "published": null
       },
       "checked_on": "2026-12-05",
-      "next_check": "2026-12-17",
+      "next_check": "2026-12-21",
       "trigger": "After the vote: read Stortingets skattevedtak 2027 on Lovdata",
-      "notes": "Reported date of the vote. Not confirmed on 2026-12-15: stortinget.no could not be fetched, and Lovdata's register of Storting decisions listed none for 2026 yet. checked_on is therefore unchanged."
+      "notes": "Reported date of the vote. Not confirmed on 2026-12-15 or 2026-12-17: stortinget.no and regjeringen.no could not be fetched, and Lovdata's register of Storting decisions listed none for 2026 yet. checked_on is therefore unchanged."
     },
     {
       "id": "tax.text_tables.2026.url",
