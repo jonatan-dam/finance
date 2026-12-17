@@ -18,7 +18,7 @@ Runner state (`pnpm task status`) is the source of truth for phases.
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
 Loans follow-ups: extra payments and payment
-holidays; row dates and day-count interest (after core dates).
+holidays (T037, task added); row dates and day-count interest (after core dates).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
