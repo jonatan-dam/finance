@@ -100,33 +100,16 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
       dates, amounts and kinds, ordered and unordered lists), on both loans of the fixture.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests written; awaiting the tests gate (`pnpm task approve T038 tests`).
-- **Done:** tests, stubs and the DX14 helper fields, commit "T038: hand-off tests". Earlier: spec
-  (commit "T038: hand-off spec").
-- **Test files** (all new tests fail for the right reason, except the four noted):
-  - `src/config/config.dated-plan.test.ts`: DX1–DX11, DX13, DX14 (84 tests). Fails because the
-    stub schema rejects the four new keys ("expected the config to be accepted"), the returned loans
-    lack the four fields (`undefined` instead of the defaults), and `config/example.json` does not
-    carry the fields yet. Every rejection test first checks that valid values load (the control).
-  - `src/config/config.dated-plan-types.test.ts`: DX12 (8 tests). The four `LoanConfig` field checks
-    fail because the stub fields are optional. The harness self-test, the export count and the exact
-    shapes of `ExtraPaymentConfig` and `PaymentHolidayConfig` pass already: they are the interface.
-  - `src/config/config.dated-plan.properties.test.ts`: DX15, one property per T038 invariant (9
-    tests); the generators cover both options, 0–4 extras and 0–4 holidays per loan, valid and
-    invalid, ordered and unordered, on both fixture loans and on varied loan shapes. Fails on the
-    first run: missing defaults, or valid plans rejected.
-- **Stubs:** `src/config/types.ts` adds `ExtraPaymentConfig`, `PaymentHolidayConfig` and the four
-  `LoanConfig` fields; `src/config/index.ts` exports the two types.
-- **DX14 helpers:** the four default fields added to `LOAN_S`, `LOAN_P` (`tests/helpers/schedule-input.ts`)
-  and `LOAN_F`, `LOAN_Q` (`tests/helpers/schedule-from-config.ts`); no other approved test changed. With
-  this change the whole suite passes apart from the new tests (5754 passed).
-- **Next step:** tests gate; then the implement phase: schema and loader fill the four fields, make
-  them required in `types.ts` (remove the stub note), and update `config/example.json` (DX14).
-- **Failing checks:** only the 97 new T038 tests (expected). `pnpm typecheck`, `pnpm lint` and
-  `pnpm fixtures:check` pass.
-- **Files changed (tests phase):** the three test files above, `src/config/types.ts`,
-  `src/config/index.ts`, `tests/helpers/schedule-input.ts`, `tests/helpers/schedule-from-config.ts`,
-  this file, `docs/STATUS.md`.
+- **Phase and state:** plan written (`docs/tasks/T038-plan.md`, 6 steps); ready for the plan gate.
+  Tests gate: approved tests are the three `src/config/config.dated-plan*.test.ts` files (tests phase).
+- **Done:** plan, commit "T038: hand-off plan". Earlier: tests ("T038: hand-off tests"), spec
+  ("T038: hand-off spec").
+- **Next step:** plan gate; then the implement phase follows `docs/tasks/T038-plan.md`: schema fields and
+  entry shapes in `src/config/schema.ts`, order rules in `src/config/rules.ts`, required fields in
+  `src/config/types.ts`, the four fields on `loan-002` in `config/example.json`, then `pnpm check`.
+- **Failing checks:** only the 97 new T038 tests (expected until implementation).
+- **Files changed (plan phase):** `docs/tasks/T038-plan.md`, this file, `docs/STATUS.md`.
+- Open questions for the plan gate: none.
 
 ## Decisions and assumptions (with labels)
 - Module `config`, type feature, risk money: the task adds amounts that change a loan schedule. Inferred
@@ -175,3 +158,14 @@ Tests phase (2026-12-17):
   are valid by their own rules, and requires a plan that is valid by construction to load on both [U:
   decision]. The invariant-1 property always includes the fixture without the new fields (fast-check
   `examples`), so the defaults are checked on every run.
+
+Plan phase (2026-12-17):
+- Shapes and defaults in the zod schema; order rules in `rules.ts` over the raw JSON, so all problems
+  are reported together (same split as the existing rules) [U: decision].
+- `rules.ts` uses a date check exported from `schema.ts` (`isValidIsoDate`), so an invalid date is
+  never compared [U: decision].
+- List defaults use the function form `.default(() => [])`; zod 4.6.7 also shallow-clones plain
+  defaults [V: `node_modules/zod/v4/classic/schemas.js`, read 2026-12-17].
+- No non-test code builds a `LoanConfig`, and other test literals spread the helpers that already carry
+  the four fields, so making them required breaks no approved test [V: grep, 2026-12-17].
+- The example fields go on `loan-002`, which already carries the T033 options (LO9) [U: decision].
