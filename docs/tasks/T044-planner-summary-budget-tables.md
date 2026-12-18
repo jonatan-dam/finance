@@ -57,28 +57,20 @@ Not in this task:
       `index.ts` do not change.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. Waits for the owner's approval at the tests gate.
-- **Done:** tests for W72 to W82, V1 to V11 and the three T044 invariants. Commit: "T044: hand-off tests".
-  No interface stubs: the SPEC adds no exported name or type. No approved test changed.
-  - `planner-web.layout.test.ts`: W72 (order, unique `data-value`), W73 (band), W74 (the six rows, with V1 and
-    V3 to V7, and a shortfall of 30 øre), W75 (same markup for every sign, errors, 422), W78 (full tables),
-    W79 (lending checks), W80 (the page part), W82 (forms, script, panel, CSP).
-  - `planner-web.suggestions.test.ts`: W76 (placeholders, text above the form) and W77 (posting as rendered,
-    typed text after a refused post).
-  - `planner-web.stylesheet.test.ts`: W80 (the stylesheet part) and W81 (colours, contrast).
-  - `planner-web.layout-examples.test.ts`: V1 to V3 and V8 to V11, with the amounts written out.
-  - `planner-web.layout-properties.test.ts`: the three T044 invariants, with a fixed seed.
-- Proof: 101 tests in 5 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 22 on
-  26 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0.
+- **Phase and state:** plan, done. `docs/tasks/T044-plan.md` is ready for the plan gate.
+- **Done:** the plan, with 5 steps: stylesheet; order, collapsible sections and scrolling tables; summary
+  band; suggestions; full check. No open questions. Commit: "T044: hand-off plan".
+- From the tests phase ("T044: hand-off tests"): five new test files cover W72 to W82, V1 to V11 and the three
+  T044 invariants, 101 tests in all. Each was shown to fail, on the code before T044 or on a deliberate fault.
 - **Not in the new tests:** for W82, approved tests already cover the exports (W1) and that `CLIENT_FILES`
   matches `client/` (W47). That `client/` itself does not change is for the review to see in the diff. For
   W79, a check that only the baseline has cannot be reached: only added loans have a check of their own.
-- **Next step:** after approval, the plan phase.
-- **Failing checks:** `pnpm test`: the new tests that need the layout fail until it is implemented, as
-  intended. Type check, lint and `fixtures:check` pass. `pnpm format:check` found nothing to fix in 404 files,
-  but reported an error on `.mcp.json`, a sandbox placeholder it may not read; it is not in the repository.
-- **Files changed:** the five test files above in `src/planner-web/`, `tests/helpers/planner-web-layout.ts`,
-  `tests/helpers/css.ts`, this file, `docs/STATUS.md`.
+- **Next step:** after the plan gate, the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 79 tests in the five new files fail until the layout is implemented, as
+  intended; the other 6338 pass. `pnpm format:check` finds nothing to fix in 404 files, but reports an error on
+  `.mcp.json`, a sandbox placeholder it may not read; it is not in the repository. `pnpm check` therefore
+  stops there in the sandbox (see Risks in the plan). Type check and lint were not run in this phase.
+- **Files changed:** `docs/tasks/T044-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner:
@@ -124,3 +116,11 @@ Settled in the tests phase:
   sign of the difference only [U: decision].
 - `baselineDocument` in `tests/helpers/planner-web-layout.ts` repeats a private function of the approved
   `planner-web.preview-properties.test.ts`, so that this file did not have to change [U: decision].
+
+Settled in the plan phase:
+- The summary band gets a file of its own, `src/planner-web/summary.ts`, since `compare.ts` is already long. It
+  is internal, so the exports do not change [U: decision].
+- `--limit` is near the text colour, not red: the limit line is drawn over the chart's bars, and red has a
+  contrast of only about 1.1 to the blue bar [V: calculated 2026-12-18]. The colour values are in the plan
+  [U: decision].
+- `pnpm test <file>` runs one file; with `--` before the name, the whole suite runs [V: run 2026-12-18].
