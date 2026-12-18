@@ -32,6 +32,7 @@ import {
 import { scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
 import { baselineEvent, calculated, type PageState } from "./state.js";
+import { summaryBand } from "./summary.js";
 import type { PlannerWebDeps, RouteName, ScenarioRecord } from "./types.js";
 
 /** A refused write that shows the compare page again: its form gets the typed text back. */
@@ -69,8 +70,21 @@ const differenceCell = (path: string, amount: Money | undefined): Html =>
 const row = (heading: string, cells: readonly Html[]): Html =>
   html`<tr><th scope="row">${heading}</th>${cells}</tr>`;
 
-const compareTable = (caption: string, rows: readonly Html[]): Html =>
-  html`<table><caption>${caption}</caption><thead><tr><td></td><th scope="col">Baseline</th><th scope="col">Scenario</th><th scope="col">Difference</th></tr></thead><tbody>${rows}</tbody></table>`;
+/** A table in its own box, which scrolls sideways on a narrow screen. */
+const scrolling = (table: Html): Html => html`<div class="table-scroll">${table}</div>`;
+
+const COMPARE_HEAD = html`<thead><tr><td></td><th scope="col">Baseline</th><th scope="col">Scenario</th><th scope="col">Difference</th></tr></thead>`;
+
+/** A closed section that opens without scripts. Never put a form or an error message inside. */
+const collapsible = (summary: string, content: Html): Html =>
+  html`<details><summary>${summary}</summary>${content}</details>`;
+
+/** One of the full tables; its name is the section's `summary`, so the table itself has no caption. */
+const fullTable = (name: string, rows: readonly Html[]): Html =>
+  collapsible(
+    name,
+    scrolling(html`<table aria-label="${name}">${COMPARE_HEAD}<tbody>${rows}</tbody></table>`),
+  );
 
 export type Pair<T> = {
   readonly key: string;
@@ -191,7 +205,7 @@ function categoryRows(baseline: Evaluation, scenario: Evaluation, difference: Di
 const sourceList = (sources: readonly Source[]): Html =>
   html`<ul>${sources.map(({ ref, label }) => html`<li>${ref} [${label}]</li>`)}</ul>`;
 
-/** A check on both sides. Its rule is named in the heading only, so that each row is about one thing. */
+/** A check on both sides. The summary names it with each side's status, so a failed check is always visible. */
 function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
   const subject = (scenario ?? baseline)?.subject ?? null;
   const rule = (scenario ?? baseline)?.rule ?? "";
@@ -208,16 +222,22 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
       cell(`scenario.lending.${key}.${field}`, scenario?.[field]),
       EMPTY_CELL,
     ]);
-  return html`<section><h3>${rule}${subject === null ? "" : `: ${subject}`}</h3>${compareTable(
-    "Result of the check",
-    [
-      textRow("Status", (check) => check.status),
-      textRow("Reason", (check) => check.reason ?? ""),
-      amountRow("Limit", "limit"),
-      amountRow("Actual", "actual"),
-      textRow("Sources", (check) => sourceList(check.sources)),
-    ],
-  )}</section>`;
+  const status = (side: string, check: LendingCheck | undefined): string =>
+    check === undefined ? "" : ` ${side}: ${check.status}.`;
+  const name = subject === null ? rule : `${rule}: ${subject}`;
+  const rows = [
+    textRow("Status", (check) => check.status),
+    textRow("Reason", (check) => check.reason ?? ""),
+    amountRow("Limit", "limit"),
+    amountRow("Actual", "actual"),
+    textRow("Sources", (check) => sourceList(check.sources)),
+  ];
+  return collapsible(
+    `${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
+    scrolling(
+      html`<table><caption>Result of the check</caption>${COMPARE_HEAD}<tbody>${rows}</tbody></table>`,
+    ),
+  );
 }
 
 export const lendingKey = ({ rule, subject }: LendingCheck): string =>
@@ -231,7 +251,8 @@ function deductionSection(estimate: DeductionEstimate): Html {
   return html`<section><h2>Interest deduction</h2><p>Less tax a year, estimated: ${amount}</p>${sourceList(estimate.sources)}</section>`;
 }
 
-function results(evaluation: ScenarioEvaluation): Html {
+/** The parts after the forms for the changes and the budget: the full tables, the checks and the deduction. */
+function details(evaluation: ScenarioEvaluation): Html {
   const { baseline, scenario, difference, interestDeduction } = evaluation;
   const incomes = itemRows("incomes", INCOME_AMOUNTS, baseline.incomes, scenario.incomes);
   const debts = itemRows("debts", DEBT_AMOUNTS, baseline.debts, scenario.debts);
@@ -242,8 +263,8 @@ function results(evaluation: ScenarioEvaluation): Html {
     scenario.budget.savings,
     differenceCell("savings", difference.savings),
   );
-  return html`<section><h2>Results</h2>
-${compareTable("Budget a month", [
+  return html`<section><h2>Full tables</h2>
+${fullTable("Budget a month", [
   totalRow("Income after tax", "netIncome", evaluation),
   totalRow("Fixed costs", "fixedCostsTotal", evaluation),
   totalRow("Debt costs", "debtCostsTotal", evaluation),
@@ -253,8 +274,8 @@ ${compareTable("Budget a month", [
   budgetRow("Not allocated", "unallocated", evaluation),
   budgetRow("Shortfall", "shortfall", evaluation),
 ])}
-${compareTable("Incomes a month", incomes)}
-${compareTable("Debts", [...debts, totalRow("Interest the first year, all debts", "firstYearInterestTotal", evaluation)])}
+${fullTable("Incomes a month", incomes)}
+${fullTable("Debts", [...debts, totalRow("Interest the first year, all debts", "firstYearInterestTotal", evaluation)])}
 </section>
 <section><h2>Lending checks</h2>${checks}</section>
 ${deductionSection(interestDeduction)}`;
@@ -312,11 +333,16 @@ function editsForm(
     shown: BudgetLine | undefined,
   ): Html => {
     const text = typed?.(name) ?? (value === undefined ? "" : formatAmount(value));
+    // Never the `value`: an untouched field has to be posted as empty, so that it locks nothing.
+    const suggestion =
+      shown === undefined || shown.edited
+        ? NOTHING
+        : html` placeholder="${formatKroner(shown.amount)}"`;
     const amounts =
       shown === undefined
         ? NOTHING
         : html`<td class="amount">${kronerText(shown.amount)}</td><td class="amount">${kronerText(shown.pastAverage)}</td>`;
-    return html`<tr><th scope="row"><label for="edit-${name}">${label}</label></th><td><input type="text" id="edit-${name}" name="${name}" value="${text}" autocomplete="off"></td>${amounts}</tr>`;
+    return html`<tr><th scope="row"><label for="edit-${name}">${label}</label></th><td><input type="text" id="edit-${name}" name="${name}" value="${text}"${suggestion} autocomplete="off"></td>${amounts}</tr>`;
   };
   const lines = [
     line("savings", "Savings", edits.savings, budget?.savings),
@@ -333,10 +359,13 @@ function editsForm(
     budget === undefined
       ? NOTHING
       : html`<th scope="col">In the scenario</th><th scope="col">Past average</th>`;
-  const table = html`<table><thead><tr><td></td><th scope="col">Your amount (kr)</th>${headings}</tr></thead><tbody>${lines}</tbody></table><button>Save amounts</button>`;
+  const table = scrolling(
+    html`<table><thead><tr><td></td><th scope="col">Your amount (kr)</th>${headings}</tr></thead><tbody>${lines}</tbody></table>`,
+  );
+  const fields = html`${table}<button>Save amounts</button>`;
   const preview = scenarioPath(id, "/preview/edits");
-  const form = postForm(scenarioPath(id, "/edits"), csrf, revision, table, "stacked", preview);
-  return html`<section><h2>Edit the budget</h2><p>An amount you fill in is kept. An empty field follows the suggestion.</p>${form}</section>
+  const form = postForm(scenarioPath(id, "/edits"), csrf, revision, fields, "stacked", preview);
+  return html`<section><h2>Edit the budget</h2><p>An amount you fill in is kept. An empty field follows the suggestion, shown in grey. Suggestions are updated when you save.</p>${form}</section>
 ${previewPanel(id)}`;
 }
 
@@ -366,24 +395,27 @@ export function comparePage(
 ): Reply {
   const typedIn = (route: RouteName): FieldText | null =>
     refused?.route === route ? refused.typed : null;
-  let result = NOTHING;
+  let top = NOTHING;
   let edits = NOTHING;
+  let rest = NOTHING;
   if (baseline.ok) {
     const plan = baseline.value;
     const evaluated = calculated(() =>
       evaluateScenario(deps.context, plan, scenario, deps.options),
     );
-    result = evaluated.ok
-      ? results(evaluated.value)
-      : problemLines([describePlannerProblem(evaluated.error)]);
+    if (evaluated.ok) {
+      top = summaryBand(evaluated.value);
+      rest = details(evaluated.value);
+    } else top = problemLines([describePlannerProblem(evaluated.error)]);
     const evaluation = evaluated.ok ? evaluated.value : null;
     edits = editsForm(csrf, record, scenario, plan, evaluation, typedIn("edits"));
-  } else result = baselineProblem(baseline.error);
+  } else top = baselineProblem(baseline.error);
   const body = html`<p class="note">${DISCLAIMER}</p>
 ${errorList(refused?.errors ?? null)}
-${result}
+${top}
 ${changeList(csrf, record, scenario, changed?.ok === true)}
 ${edits}
+${rest}
 ${nameForms(csrf, record, scenario, typedIn)}
 <p><a href="/">All scenarios</a></p>`;
   return pageReply(
