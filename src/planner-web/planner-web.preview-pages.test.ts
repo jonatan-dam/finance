@@ -1,5 +1,6 @@
 // T039 planner-web: which pages carry the script element and the preview panel (src/planner-web/SPEC.md
-// § Interactive pages, Client scripts › Pages; criterion W49, with W16 as amended by T039).
+// § Interactive pages, Client scripts › Pages; criterion W49 as amended by T046, with W16 as amended by
+// T039). The rest of the compare page's markup for the live updates (W92) is in planner-web.live.test.ts.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -89,25 +90,25 @@ function expectNoPreview(text: string, name: string): void {
 }
 
 describe("W49 the compare page and the change-form page carry the script and the panel", () => {
-  it("the compare page with a readable scenario and a loaded baseline: one script in head, the panel, the edits form's data-preview", async () => {
+  it("the compare page with an evaluation: one script in head, the edits form's data-preview, and no panel", async () => {
     const { h, s } = await signedIn();
     seed(h, { changes: [changeA({ id: "new-loan-1" })] });
     const text = await body(h, at(SCN), s);
     const root = parsePage(text);
     expect(scripts(root)).toEqual(ONE_SCRIPT_IN_HEAD);
-    expectPanel(root, SCN);
+    expect(panels(root)).toEqual([]);
     expect(formTo(root, at(SCN, "/edits")).element.attrs.get("data-preview")).toBe(
       `/scenarios/${SCN}/preview/edits`,
     );
     expectSafePage(text, "compare page");
   });
 
-  it("the compare page of a scenario without changes has them too", async () => {
+  it("the compare page of a scenario without changes has the script and no panel too", async () => {
     const { h, s } = await signedIn();
     seed(h);
     const root = await page(h, at(SCN), s);
     expect(scripts(root)).toEqual(ONE_SCRIPT_IN_HEAD);
-    expectPanel(root, SCN);
+    expect(panels(root)).toEqual([]);
   });
 
   it("the change-form page with a form: one script in head, the panel, the change form's data-preview", async () => {
@@ -187,6 +188,12 @@ describe("W49 no other page has the script or the panel", () => {
         expectNoPreview(await body(h, target, s), `${target} (${kind})`);
     },
   );
+
+  it("the compare page with a planner error", async () => {
+    const { h, s } = await signedIn();
+    seed(h, { changes: [UNKNOWN_DEBT] });
+    expectNoPreview(await body(h, at(SCN), s), "planner error");
+  });
 
   it("the compare page and the change-form page of an unreadable scenario", async () => {
     const { h, s } = await signedIn();

@@ -62,14 +62,29 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the owner's approval.
-- **Done:** the owner answered the five questions. The SPEC has § Scenario page, Live updates (T046), criteria
-  W92 to W103, three invariants, examples T1 to T10, a manual check, out of scope and open questions.
-  The budget amounts of T1 to T3, T6 and T9 were checked with the planner's own code. Commit: `T046: hand-off
-  spec`.
-- **Next step:** the owner approves or rejects the spec. Then the plan.
-- **Failing checks:** none known.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests, in progress: all tests are written, the proof lacks one fault.
+- **Done** (commit `T046: hand-off tests`), by test file in `src/planner-web/`:
+  - `planner-web.live.test.ts`: W92 to W96 (T1 to T6, T9, T10).
+  - `planner-web.live-client.test.ts`: W97 to W101, the "no writes" part of W103, W56 for the new form (T1 to T10).
+  - `planner-web.live-properties.test.ts`: the three invariants (T046), and W95 and W96 over generated input.
+  - `planner-web.stylesheet.test.ts`: W102.
+  - Amended: `planner-web.preview-pages.test.ts` (W49, and W103 for the change-form page),
+    `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
+    `planner-web.suggestions.test.ts` (the text above the form).
+  - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
+- **Next step:** add one fault to `.scratch/broken.json` that removes the kind from the links to the change
+  forms on the compare page. Run `pnpm test:prove`, `pnpm typecheck` and `pnpm fixtures:check`, add the `Proof:`
+  line here, and update `docs/STATUS.md` (it still says that the spec waits for approval).
+- **Failing checks:** `pnpm test:prove`: NOT PROVEN, only for the W82 test "the links to the 10 change forms are
+  still there with an evaluation", which has no fault yet. Type check and lint passed; `pnpm fixtures:check` was
+  not run. The new and amended tests fail until the implementation exists, as intended.
+- **Files changed:** the test files above, `tests/helpers/planner-web-live.ts` (new),
+  `tests/helpers/fake-dom.ts`, this file.
+- SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
+  the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
+- SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
+- SPEC-QUESTION: the SPEC does not list what makes a `live` invalid. The tests use a missing or null `live`,
+  missing parts, and a line or table cell that the page does not have [U].
 
 ## Decisions and assumptions (with labels)
 Decided by the owner when the task was created [V: decision, owner, 2026-12-18]:

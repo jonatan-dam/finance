@@ -1,7 +1,8 @@
 // T044 planner-web: the one stylesheet (src/planner-web/SPEC.md § Scenario page, Layout, "Narrow screens"
 // and "Light and dark mode"; the stylesheet part of W80, and W81). The colours are design constants: the
 // tests read them from the stylesheet and calculate the contrast ratios, they state no colour. Amended by
-// T045: two more colours (W81), and the rules for the badges and the bars (W90).
+// T045: two more colours (W81), and the rules for the badges and the bars (W90); and by T046: the rules for
+// the marks and the bar of the live updates (W102).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -268,6 +269,54 @@ describe("W90 the colours and sizes of the badges and bars", () => {
     expect(colour(bar, "bar", "fill")).toBe("var(--scenario)");
     expect(colour(bar, "limit", "stroke")).toBe("var(--limit)");
     expect(colour(bar, "axis", "stroke")).toMatch(/^var\(--[a-z]+\)$/);
+  });
+
+  it("W102 the bar of the live updates stays at the bottom, on the page's background, with a border", async () => {
+    const rules = await stylesheet();
+    const bar = only(byClass((await shownPage()).root, "live-bar"), "live-bar");
+    for (const media of conditions(rules)) {
+      const declarations = declarationsFor(rules, bar, media);
+      expect(valueIn(declarations, "position"), String(media)).toBe("sticky");
+      expect(valueIn(declarations, "bottom"), String(media)).toBe("0");
+      const background =
+        valueIn(declarations, "background-color") ?? valueIn(declarations, "background");
+      expect(background, String(media)).toBe("var(--background)");
+      const top = declarations.filter(([property]) => property.startsWith("border-top"));
+      expect(top.map(([, value]) => value).join(" "), String(media)).toContain("var(--line)");
+    }
+  });
+
+  it("W102 a field that gets the focus stays clear of the bar: html has a scroll-padding-bottom", async () => {
+    const values = valuesOf(await stylesheet(), "html", "scroll-padding-bottom");
+    expect(values).toHaveLength(1);
+    expect(Number.parseFloat(values[0] ?? "")).toBeGreaterThan(0);
+  });
+
+  it("W102 a mark has the normal font size and weight, also in a heading", async () => {
+    const rules = await stylesheet();
+    const marks = byClass((await shownPage()).root, "live-mark");
+    expect(marks).toHaveLength(5);
+    for (const mark of marks)
+      for (const media of conditions(rules)) {
+        const declarations = declarationsFor(rules, mark, media);
+        expect(valueIn(declarations, "font-size"), String(media)).toBe("1rem");
+        expect(valueIn(declarations, "font-weight"), String(media)).toMatch(/^(?:normal|400)$/);
+      }
+  });
+
+  it("W102 nothing shows a mark or the bar while it has `hidden`", async () => {
+    const rules = await stylesheet();
+    const { root } = await shownPage();
+    const hidden = [...byClass(root, "live-mark"), ...byClass(root, "live-bar")];
+    expect(hidden).toHaveLength(6);
+    for (const element of hidden) {
+      expect(element.attrs.has("hidden")).toBe(true);
+      // Any `display` of the app's own wins over the browser's rule for `hidden`.
+      for (const media of conditions(rules))
+        expect([null, "none"], String(media)).toContain(
+          valueIn(declarationsFor(rules, element, media), "display"),
+        );
+    }
   });
 
   it("an svg of the client's charts keeps its own size", async () => {
