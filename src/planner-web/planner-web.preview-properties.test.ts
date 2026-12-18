@@ -215,11 +215,15 @@ const tokenArb = fc.constantFrom(
   "other",
   "right",
 );
-const sessionArb = fc.constantFrom("live", "absent", "unknown", "malformed", "logged-out", "idle");
+// Mostly a live session and nothing else wrong, so that the token alone decides in many runs.
+const sessionArb = weighted("live", ["absent", "unknown", "malformed", "logged-out", "idle"]);
+const rarely = weighted(false, [true]);
 
 describe("P8 without a valid session or a matching token the answer is the refused answer", () => {
   it("exactly the stated refusal, in the pipeline's order, and a control request gives a result", async () => {
     const seen = { session: 0, "media-type": 0, "too-large": 0, csrf: 0, controls: 0 };
+    /** Runs where a wrong token was the only thing wrong, for each kind of wrong token. */
+    const tokenOnly = { absent: 0, empty: 0, changed: 0, added: 0, removed: 0, other: 0 };
     await fc.assert(
       fc.asyncProperty(
         fc.constantFrom<Exclude<Route, "client-script">>(
@@ -229,9 +233,9 @@ describe("P8 without a valid session or a matching token the answer is the refus
         ),
         sessionArb,
         tokenArb,
-        fc.boolean(),
-        fc.boolean(),
-        fc.boolean(),
+        rarely,
+        rarely,
+        rarely,
         async (route, session, token, wrongType, large, crossSite) => {
           const { h, s } = await signedIn();
           seed(h, { changes: TWO_COSTS });
@@ -302,13 +306,16 @@ describe("P8 without a valid session or a matching token the answer is the refus
           else {
             expect(parsed(response)).toEqual({ kind: "refused", reason });
             seen[reason as keyof typeof seen] += 1;
+            if (isPost && reason === "csrf" && !crossSite && token !== "right")
+              tokenOnly[token] += 1;
           }
           expect(h.repo.all()).toEqual(before);
         },
       ),
       { numRuns: 300 },
     );
-    for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(2);
+    for (const [name, n] of Object.entries({ ...seen, ...tokenOnly }))
+      expect(n, name).toBeGreaterThan(2);
   });
 });
 
