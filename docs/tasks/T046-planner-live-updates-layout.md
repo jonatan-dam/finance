@@ -62,7 +62,7 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done (plan steps 1 to 7).
+- **Phase and state:** merge gate: status written as merged.
 - **Done** in this session (commit `T046: hand-off implement`): step 7, the full `pnpm check`, passes. No code
   changed. The code is in the earlier commits of steps 1 to 6.
 - **Earlier, in the tests phase:** both tests in `planner-web.live-properties.test.ts` got their own time limit of
