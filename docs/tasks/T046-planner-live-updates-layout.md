@@ -62,14 +62,13 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The dispute about the time limit is settled. All code of the task is written
-  (plan steps 1 to 6).
-- **Done** in this session (commit `T046: hand-off tests`): both tests in `planner-web.live-properties.test.ts` have
-  their own time limit of 30 s. No check, seed or number of runs changed.
-  - Why: in a full parallel run the first test took 5.0 s and the second 4.2 s (2026-12-18), against the default
-    limit of 5 s. Most of that time is in the test helpers, not in `src/`. In the same run no other test on the
-    default limit took more than about 3.1 s.
-- **Next step:** implement phase, step 7: run `pnpm check`. No code is left to write.
+- **Phase and state:** implement, done (plan steps 1 to 7).
+- **Done** in this session (commit `T046: hand-off implement`): step 7, the full `pnpm check`, passes. No code
+  changed. The code is in the earlier commits of steps 1 to 6.
+- **Earlier, in the tests phase:** both tests in `planner-web.live-properties.test.ts` got their own time limit of
+  30 s, since they took 5.0 s and 4.2 s in a full parallel run against the default limit of 5 s. No check, seed
+  or number of runs changed.
+- **Next step:** the review phase. The pages were not looked at in a browser [U].
 - **For the review:** the client refuses an answer with fewer lines than the page has. A table cell that an answer
   leaves out gets the server's own content. No test covers either case, since the SPEC does not state them (see
   the last SPEC-QUESTION).
@@ -86,10 +85,9 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Failing checks** (2026-12-18): none. `pnpm test` passed in 3 full runs in a row with the default settings (6671
-  tests); `typecheck`, `lint` and `fixtures:check` pass. `pnpm check` as a whole was not run in this session.
-- **Files changed** in this session: `src/planner-web/planner-web.live-properties.test.ts`, `docs/STATUS.md`, this
-  file. In the implement phase, in `src/planner-web/`: `client/request.ts` (new), `client/live.ts` (new),
+- **Failing checks:** none. `pnpm check` passed as a whole in one run (2026-12-18).
+- **Files changed** in this session: `docs/STATUS.md`, this file. Earlier in the implement phase, in
+  `src/planner-web/`: `client/request.ts` (new), `client/live.ts` (new),
   `client/index.ts`, `client/dom.ts`, `client/types.ts`, `client/render.ts`, `client-files.ts` (generated),
   `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`, `pages.ts`, `html.ts`, `style.ts`, `preview.ts`,
   `preview-wire.ts`, `live.ts` (new), `fingerprint.ts` (new).
