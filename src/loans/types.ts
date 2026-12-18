@@ -1,6 +1,6 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
-// input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035) and
-// Extra payments and payment holidays (T037).
+// input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035),
+// Extra payments and payment holidays (T037) and Dated plan in the schedule from config (T040).
 import type { Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
@@ -81,12 +81,12 @@ export type LoanRateError =
       readonly factId: string;
     };
 
-/** (T034, amended by T035 and T036) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
+/** (T034, amended by T035, T036 and T040) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
 export type LoanSchedule = {
   readonly rate: ResolvedRate; // row 1's rate, as in T034
   readonly input: ScheduleInput; // as in T034: built with row 1's rate
   readonly rateSteps: readonly RateStep[]; // T035; required since T036, always set by loanScheduleFromConfig
-  readonly rows: readonly ScheduleRow[];
+  readonly rows: readonly PlannedScheduleRow[]; // T040: the loan's dated extras and holidays applied
 };
 
 /** Every way `loanScheduleFromConfig` can fail without throwing. */
