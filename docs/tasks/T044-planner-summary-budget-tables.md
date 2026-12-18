@@ -57,7 +57,7 @@ Not in this task:
       `index.ts` do not change.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. Ready for review.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** all 5 plan steps. Commits: "T044: colours for light and dark mode, and boxes that scroll",
   "T044: summary band with five figures", "T044: new order of the compare page, collapsible tables and
   suggestions".
