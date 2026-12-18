@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T042 (chore, risk security, property tests for the planner-web preview and charts): **merged**.
+T043 (planner-web, feature, risk money, scenario page): **spec in progress**, interview round 1 open.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,6 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- T043: answer the five round 1 questions in the task file (split, rounding, small differences, tables, live view).
 - Planner page design: T043 covers the scenario page; results on the list page are not in it [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).

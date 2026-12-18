@@ -23,7 +23,39 @@ calculated values stay in integer øre. The layout works on narrow screens and i
 (filled at the spec gate)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, in progress. The reading is done and interview round 1 was asked; no answers
+  are in yet. The SPEC is unchanged.
+- **Done:** read the module SPEC, the planner types, ADR 0013 and the page and preview code (findings below).
+- **Next step:** ask the owner round 1 again (below), then write the SPEC section `scenario-page`. Do not
+  treat a proposal as a decision until the owner has answered.
+- **Failing checks:** none (no checks run; only documents changed).
+- **Files changed:** `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
+
+Findings:
+- The planner's `Difference` has no field for `available` or `unallocated`, and the page does no money
+  arithmetic. The summary band needs both, so `src/planner` (SPEC, types, code, tests) needs two new fields.
+- The full goal gives about 18 acceptance criteria (estimate), above the limit of about 12 for a split.
+- To amend in the SPEC: § Pages (compare: the text is exactly `formatMoney`), § Display formatting, § Wire
+  format (`text`), § Charts, criteria W1 (names imported from core, if `roundTo` is used), W18, W20, W49,
+  W53, W59 and W61, the invariants about `formatMoney`, and examples X9, X10, X29, Z3 and Z4.
+- The edits form is filled by `formatAmount`, which keeps øre, so a saved edit is safe if that stays.
+
+Round 1, each with the proposed default:
+1. Split. Proposed: three parts. T043 keeps whole kroner, signed differences and the two planner fields, on
+   today's page and preview; then the new layout; then live updates in that layout. Or two parts (amounts
+   with layout, then live updates), or no split.
+2. Rounding. Proposed: nearest krone, half away from zero, also for negative amounts. A difference is
+   rounded from the exact øre difference, so a row can look 1 kr off.
+3. A difference that is not zero but rounds to 0 kr. Proposed: "Under 1 kr", so that "No change" always
+   means exactly equal. Or "No change".
+4. Full tables. Proposed: keep øre there, with signed differences, and whole kroner everywhere else. Or
+   whole kroner everywhere except the edit fields.
+5. Behaviour while typing. Proposed: the server draws everything, bars included, and scripts update it in
+   place, marked "Not saved yet", without a separate preview panel. Or keep the separate panel.
+
+For round 2, not asked yet: which difference the "not allocated or shortfall" figure shows when the two
+sides differ in kind; the sign character and any colour for differences; whether amounts in the change
+descriptions keep øre; the wording and look of the `unknown` badge.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk, dependencies and goal are as the owner stated them [V: decision, owner, 2026-12-18].
