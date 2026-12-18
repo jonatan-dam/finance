@@ -61,20 +61,17 @@ Follow-up tasks (not created yet):
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T043-plan.md` is ready for the plan gate: five steps (the
-  planner's two differences, the formatters, the compare page, the preview, the full check).
-- **Done** (commit "T043: hand-off plan"): the plan, with one open question for the owner (below).
-  The tests phase before it (commits "T043: hand-off tests") covered and proved every criterion: P37, P38
-  and W63 to W71. The approved tests are in `src/planner/planner.{evaluation,examples}.test.ts`,
-  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes,scenario-page}.test.ts`
-  and `tests/helpers/planner-web.ts`.
-- **Next step:** the plan gate. Then the implement phase starts at step 1 of the plan. It replaces the three
-  formatter stubs in `src/planner-web/index.ts` and makes the optional fields in `src/planner/types.ts`
-  required.
-- **Failing checks:** `pnpm test -- src/planner src/planner-web`: 74 of 1414 tests fail, in 9 files, all on
-  the stubs, as expected before the implement phase.
-- **Files changed:** `docs/tasks/T043-plan.md`, `docs/tasks/T043-planner-scenario-page-layout.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** implement, done. All five steps of `docs/tasks/T043-plan.md` are finished, with no
+  deviation from the plan. No approved test, fixture or file in `client/` changed.
+- **Done**, one commit for each of steps 1 to 4: "T043: planner differences for available and unallocated",
+  "T043: whole-krone and signed difference formatters", "T043: signed differences and whole-krone overview
+  on the compare page", "T043: whole kroner and signed differences in the preview". Step 5: `pnpm check`
+  passes.
+- **Next step:** the review phase. The pages were not looked at in a browser [U].
+- **Failing checks:** none.
+- **Files changed:** `src/planner/types.ts`, `src/planner/evaluate.ts`, `src/planner-web/format.ts`,
+  `src/planner-web/index.ts`, `src/planner-web/compare.ts`, `src/planner-web/preview-wire.ts`,
+  `src/planner-web/wire.ts`, this file, `docs/STATUS.md`.
 
 SPEC-QUESTION: W53 says the compare page shows `formatMoney(ore)` for every `ore` of a result, but W18 and the
 table in § Scenario page give the interest deduction as `formatKroner`. The tests and the plan follow W18 and
