@@ -11,43 +11,65 @@ created: 2026-12-18
 ---
 ## Goal
 Last part of the new scenario page layout (follows T043 to T045). While the user of the app edits the budget
-on the scenario page, every result on the page updates in place: the summary band, the budget bars, the
-suggestions, the lending badges and bars, the full tables and the interest deduction. The page then shows
+on the scenario page, every result on the page that an edit can change updates in place: the second figure of
+the summary band, the budget bars, the suggestions and the table "Budget a month". The page then shows
 clearly that the results are not saved yet. The separate preview panel goes away on this page. Nothing is
 written until the user saves, and without scripts the page and its forms work as before.
+
+The lending checks and the interest deduction were in the first version of this goal. A budget edit never
+changes them, so they are not redrawn (see "Decisions and assumptions").
 
 Not in this task:
 - The forms for adding a change: they keep their preview panel and its charts.
 - Saving from the script (autosave).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+Full text in `src/planner-web/SPEC.md` § Acceptance criteria, Live updates (T046). "The page after saving" is
+the compare page the server sends after `edits` is posted with the same fields.
+
+Page and answers
+- [ ] W92 With an evaluation, also after a refused write, the compare page has the stated markup, with marks
+      and bar `hidden` and message and bar text empty. Without an evaluation it has none of it and no script.
+      There is no `#preview` in either case.
+- [ ] W93 `data-baseline` is 64 lower-case hex digits, equal for equal baselines, different after a change to
+      an amount, label, id or the order of the categories, and never logged.
+- [ ] W94 Only a `preview-edits` result has `live`. Its texts, paths, positions, headings, order and `edited`
+      values are those of the live parts of the page after saving, and its `baseline` is that page's
+      `data-baseline` (T1 to T3).
+- [ ] W95 `live.saved` is true exactly when saving the same fields would leave the stored edits unchanged
+      (T4 to T6).
+- [ ] W96 Outside the live parts, the input values and the revision fields, the pages before and after saving
+      any valid edits are equal, lending checks and deduction included.
+
+Client
+- [ ] W97 At the start, exactly one POST with the form's fields and no GET. Nothing is shown until the answer,
+      and nothing changes when the answer is `saved`.
+- [ ] W98 "Updating…" at the first changed field, one POST 300 ms after the last change. An event that changes
+      no field does nothing. An answer after a later change or request is ignored (T7).
+- [ ] W99 After an unsaved answer, the four live parts equal those of the page after saving, also when rows come
+      or go, with the stated marks, bar and message.
+- [ ] W100 After a `saved` answer and after each answer without new results, the live parts equal those the
+      server sent, with the stated marks, bar, message and field errors (T6, T8, T9).
+- [ ] W101 Inputs stay the same elements with the typed values, each `details` stays as the user left it, and
+      everything else is as the server sent it. Only answer texts, fixed texts and listed attributes are set.
+
+Stylesheet and the other pages
+- [ ] W102 The stylesheet has the stated rules for the bar, the marks and `html`; nothing with `hidden` is shown.
+- [ ] W103 The change-form page is unchanged (W56 to W61), every form works by a plain post (W62), and no
+      request of the live updates writes (W51).
+
+Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests for these need to change in
+the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, in progress. Nothing is written in the SPEC yet. The first round of questions was
-  asked and is not answered.
-- **Done:** read the task, the SPEC, ADR 0013 and the code of the page, the preview routes, the client and the
-  planner's lending checks. The finding and the proposals are under "Decisions and assumptions".
-- **Next step:** ask the owner the five questions below again, as they stand, with the finding first. Then
-  write the SPEC section, the acceptance criteria and the examples.
-- **Failing checks:** none known; no check was run, since only this file and `docs/STATUS.md` changed.
-- **Files changed:** this file, `docs/STATUS.md`.
-
-Questions for the owner, round 1 (the suggested answer is in brackets):
-1. What updates: (a) only the parts an edit can change, with a guard for a changed baseline file, or
-   (b) everything, also the parts an edit never changes? [a]
-2. What shows when there are no new results (invalid field, failed request, ended session, scenario changed
-   elsewhere): (a) the saved results again, with a message that says so, or (b) the last unsaved results,
-   greyed out and marked "Out of date"? [a]
-3. Where "Not saved yet" shows: (a) at the form and at the heading of each updated part, (b) also in a slim
-   bar at the bottom of the window with "Not allocated" or "Shortfall", since the summary can be off screen
-   while typing, or (c) as b, with a "Save amounts" button in the bar? [b]
-4. Is this right: "Updating…" from the first keystroke until the answer; the mark goes away when the typed
-   amounts equal the saved ones, however they are written; rows come and go as after a save, and the bars
-   rescale; opened sections stay open and the cursor stays in its field; screen readers hear one short
-   message per update, with the text of the bar? [yes]
-5. Is it fine to leave out a warning about losing unsaved amounts when leaving the page or using another form
-   on it, as today, with a possible follow-up task? [yes]
+- **Phase and state:** spec, done; waits for the owner's approval.
+- **Done:** the owner answered the five questions. The SPEC has § Scenario page, Live updates (T046), criteria
+  W92 to W103, three invariants, examples T1 to T10, a manual check, out of scope and open questions.
+  The budget amounts of T1 to T3, T6 and T9 were checked with the planner's own code. Commit: `T046: hand-off
+  spec`.
+- **Next step:** the owner approves or rejects the spec. Then the plan.
+- **Failing checks:** none known.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner when the task was created [V: decision, owner, 2026-12-18]:
@@ -56,41 +78,35 @@ Decided by the owner when the task was created [V: decision, owner, 2026-12-18]:
 - The collapsed parts update too, so that saved and unsaved amounts are never mixed on the page.
 - The change forms keep the preview panel as it is.
 
+Decided by the owner in the spec session [V: decision, owner, 2026-12-18]:
+- Only the parts an edit can change update, with a guard for a changed baseline file.
+- Without new results the page goes back to the saved results and says why.
+- "Not saved yet" stands at the form, at each updated part, and in a slim bar at the bottom of the window with
+  "Not allocated" or "Shortfall". The bar has no save button.
+- "Updating…" from the first change; no mark when the typed amounts equal the saved ones; rows come and go as
+  after a save; opened sections and the cursor stay; one short message per update for screen readers.
+- No warning about unsaved amounts when leaving the page (possible follow-up task).
+
+Found in the code:
+- A budget edit changes only the scenario's savings, categories, "Not allocated" and "Shortfall", and their
+  differences [V: `src/planner/evaluate.ts`, `budget.ts` and `lending.ts`, read 2026-12-18]. W96 tests it.
+- The baseline file is read for each request, so it can differ from the one the page was made from. A changed
+  scenario is already refused by its revision [V: `src/planner-web/preview.ts`, read 2026-12-18].
+
+Decided in the SPEC, for the owner to check [U: decision]:
+- No live updates on a page without an evaluation (planner error), also where an edit could solve the error.
+  The preview panel did show results there; now they come after saving.
+- The wording of the marks and messages, and "Same as the saved amounts." at the form after typing the stored
+  amounts again.
+- `preview-edits` keeps its earlier fields next to the new `live`, so its existing criteria stay valid.
+- The server sends the bar positions as ready texts, so the rules for bars are in one place.
+- 12 criteria, so no split.
+
 Assumptions:
 - Module, type, risk and dependencies are the same as in T043 to T045 [U].
-- The server keeps making every display string, and the scripts show only those strings [V: ADR 0013].
-- The wire format probably needs more fields, since it was made for the preview panel [L]. The shared client
-  code must still serve the change forms.
-- The planner already gives every figure on the page, so `src/planner` should not need to change [L].
+- `src/planner` does not change: it already gives every figure [V: `src/planner/evaluate.ts`, read 2026-12-18].
 
-Found in the spec phase:
-- A budget edit changes only, on the scenario side: savings, the categories (amount, "edited", suggestion), "Not
-  allocated", "Shortfall", and their differences. So on the page it can change the summary band's second
-  figure, the budget bars, the edits form's suggestions and "In the scenario", and the table "Budget a month".
-  It never changes available money, incomes, fixed costs, debts, the lending checks (they use past averages) or
-  the deduction [V: `src/planner/lending.ts`, read 2026-12-18; L: `src/planner/evaluate.ts` and `budget.ts`,
-  searched only].
-- The baseline file is read fresh for each request, so it can differ from the one the page was made from. A
-  changed scenario is already refused by its revision [V: `src/planner-web/preview.ts`, read 2026-12-18].
-
-Proposed for the SPEC, not decided [U]:
-- Main invariant: after a live update, the results on the page equal those of the page the server would make
-  after saving the same edits.
-- The page carries a fingerprint of the baseline and the answer carries it too. When they differ, the page
-  shows no new results and asks the user to save or reload.
-- The answer says whether the typed edits differ from the stored ones, compared as exact amounts by the server.
-  The client never decides this itself.
-- The client sends one request when the page loads, with the form's fields, so that text the browser put back
-  or a refused write left in the form is never shown next to saved results without a message.
-- The client keeps the server's own elements, so that it can put the saved results back without a request.
-- The `evaluation` route, the preview panel and its charts stay for the change forms.
-
-For the spec phase:
-- What the page shows when a field is invalid, the request fails, the session has ended or the scenario was
-  changed elsewhere, so that old results are never taken for current ones [?].
-- What happens to rows that exist only before or only after an edit, such as "Shortfall", and to sections the
-  user has opened [?].
-- How screen readers are told about an update [?].
-- `src/planner-web/SPEC.md` § Out of scope excludes updating the page's own tables in place (T039), and the
-  text above the edits form says that suggestions are updated on save (T044). Both need to change.
-- If the criteria are too many for one task, propose a split [U].
+For the plan:
+- The written form of the baseline plan for the fingerprint: it must handle every type in `Plan`.
+- `DocumentLike` and `ElementLike` may need more members, for example for keeping the server's own elements.
+- Let the page and `live` use the same functions for rows, positions and texts.
