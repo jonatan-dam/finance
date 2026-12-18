@@ -10,75 +10,98 @@ paths: []
 created: 2026-12-18
 ---
 ## Goal
-Redesign the scenario page. A summary band at the top shows available, not allocated (or shortfall),
-income after tax, fixed costs and debt costs, each with its difference from the baseline. Below it are
-the changes, the editable budget with the suggestion shown in each empty field, baseline and scenario
-bars, and lending checks with a pass, fail or not applicable badge and a limit line. Full tables sit in
-collapsible sections.
+Part 1 of 3 of the scenario page redesign (split in the spec phase). On today's page and preview:
+amounts in the preview, the charts and the edits form's overview are shown in whole kroner. Differences
+carry a sign, or "No change" at zero. The full tables, the change descriptions and the input fields keep
+øre. The planner gives two more differences, for available and not allocated. Stored and calculated
+values stay in integer øre.
 
-Amounts are shown in whole kroner, and differences carry a sign, or "No change" at zero. Stored and
-calculated values stay in integer øre. The layout works on narrow screens and in light and dark mode.
+Follow-up tasks (not created yet):
+- Follow-up task: Planner page: new scenario layout. A summary band shows available, not allocated (or
+  shortfall), income after tax, fixed costs and debt costs, each with its difference from the baseline.
+  Below it are the changes, the editable budget with the suggestion shown in each empty field, baseline
+  and scenario bars, and lending checks with a pass, fail or not applicable badge and a limit line. Full
+  tables sit in collapsible sections. It works on narrow screens and in light and dark mode.
+- Follow-up task: Planner page: live updates in the new scenario layout.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+
+`src/planner/SPEC.md`
+- [ ] P37 `difference.available` and `difference.unallocated` equal the scenario's minus the baseline's
+      `budget.available` and `budget.unallocated`, in øre, for a rise, a fall and no change (examples
+      E33 and E34). No other field of `ScenarioEvaluation` changes.
+- [ ] P38 The two difference identities hold as property tests over generated plans, scenarios
+      and edits, shortfalls and plans without categories included.
+
+`src/planner-web/SPEC.md` (W18 and W53, examples X9, Z3 and Z4, and two invariants are amended there)
+- [ ] W63 `formatKroner`, `formatMoneyDifference` and `formatKronerDifference` are exported from
+      `index.ts` and give every result in the T043 formatting table, exactly, U+00A0 included. W1's list
+      of names imported from `core` is unchanged.
+- [ ] W64 For every Money `m` where core's `roundTo(m, 100, "half-away-from-zero")` does not throw,
+      `formatKroner(m)` is `formatMoney` of that rounded amount without its `,00`. For the largest and the
+      smallest safe integer it gives the text in the table and does not throw.
+- [ ] W65 For every Money `m`: both difference functions give `No change` exactly when `m` is 0;
+      `formatKronerDifference(m)` is `Under 1 kr` exactly when `m` is from 1 to 49 or from −49 to −1 øre;
+      every other text starts with `+` when `m` is positive and with `-` when it is negative.
+- [ ] W66 On the compare page, every `data-value` element of the sides `baseline` and `scenario` has the
+      text `formatMoney(value)`, and every one of `difference` has `formatMoneyDifference(value)`; a
+      difference of 30 øre shows `+0,30 kr`, not `Under 1 kr`. A scenario with no changes and no edits
+      shows `No change` in every `difference` element.
+- [ ] W67 The rows "Available" and "Not allocated" have the elements `difference.available` and
+      `difference.unallocated` with the planner's values. Rows of single incomes and debts, past
+      averages, limits and actuals still have an empty difference cell.
+- [ ] W68 In the edits form, "In the scenario" and "Past average" show `formatKroner`, while a locked
+      amount with øre fills its input with the øre. Posting the form with the values the page filled in
+      leaves the stored edits unchanged.
+- [ ] W69 The descriptions of the changes show the typed amounts with øre, as before T043.
+- [ ] W70 In a `result`, every `ore` is the planner's exact value, and every `text` is `formatKroner(ore)`,
+      or `formatKronerDifference(ore)` for a row's `difference`, or `-` for null. This holds for the rows,
+      the lending limits and actuals, and the deduction.
+- [ ] W71 Given such a `result`, the preview table and the chart titles show those texts unchanged,
+      `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, in progress. The reading is done and interview round 1 was asked; no answers
-  are in yet. The SPEC is unchanged.
-- **Done:** read the module SPEC, the planner types, ADR 0013 and the page and preview code (findings below).
-- **Next step:** ask the owner round 1 again (below), then write the SPEC section `scenario-page`. Do not
-  treat a proposal as a decision until the owner has answered.
+- **Phase and state:** spec, done; waits for the owner's approval.
+- **Done:** interview answered; SPEC section `scenario-page` (T043) written, with amendments to § Pages,
+  § Display formatting, § Wire format and § Rows; the planner SPEC has P37, P38, E33 and E34.
+- **Next step:** after the approval, the plan phase. It covers two modules: `src/planner` (types and
+  `differenceOf`) and `src/planner-web` (`format.ts`, `index.ts`, `compare.ts`, `preview-wire.ts`, and the
+  comments in `wire.ts`). `client/` should need no change, since it shows the server's texts as they are [L].
 - **Failing checks:** none (no checks run; only documents changed).
-- **Files changed:** `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner/SPEC.md`,
+  `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
 
-Findings:
-- The planner's `Difference` has no field for `available` or `unallocated`, and the page does no money
-  arithmetic. The summary band needs both, so `src/planner` (SPEC, types, code, tests) needs two new fields.
-- The full goal gives about 18 acceptance criteria (estimate), above the limit of about 12 for a split.
-- To amend in the SPEC: § Pages (compare: the text is exactly `formatMoney`), § Display formatting, § Wire
-  format (`text`), § Charts, criteria W1 (names imported from core, if `roundTo` is used), W18, W20, W49,
-  W53, W59 and W61, the invariants about `formatMoney`, and examples X9, X10, X29, Z3 and Z4.
-- The edits form is filled by `formatAmount`, which keeps øre, so a saved edit is safe if that stays.
-
-Round 1, each with the proposed default:
-1. Split. Proposed: three parts. T043 keeps whole kroner, signed differences and the two planner fields, on
-   today's page and preview; then the new layout; then live updates in that layout. Or two parts (amounts
-   with layout, then live updates), or no split.
-2. Rounding. Proposed: nearest krone, half away from zero, also for negative amounts. A difference is
-   rounded from the exact øre difference, so a row can look 1 kr off.
-3. A difference that is not zero but rounds to 0 kr. Proposed: "Under 1 kr", so that "No change" always
-   means exactly equal. Or "No change".
-4. Full tables. Proposed: keep øre there, with signed differences, and whole kroner everywhere else. Or
-   whole kroner everywhere except the edit fields.
-5. Behaviour while typing. Proposed: the server draws everything, bars included, and scripts update it in
-   place, marked "Not saved yet", without a separate preview panel. Or keep the separate panel.
-
-For round 2, not asked yet: which difference the "not allocated or shortfall" figure shows when the two
-sides differ in kind; the sign character and any colour for differences; whether amounts in the change
-descriptions keep øre; the wording and look of the `unknown` badge.
+For the tests phase: existing tests that expect the old texts or the exact fields of `Difference` need
+the amended values (W18, W53, X9, Z3, Z4).
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk, dependencies and goal are as the owner stated them [V: decision, owner, 2026-12-18].
 - The "scenario page" is the compare page of `src/planner-web/SPEC.md` § Pages [L].
-- The anchor `scenario-page` does not exist yet; the spec phase adds it and amends § Pages, § Display
-  formatting and form input, and § Interactive pages (T039), with their criteria and examples [U].
-- Collapsible sections can be plain `details` elements and the layout plain CSS in the one stylesheet, so
-  ADR 0013 and the CSP stay as they are: no inline style, no outside URL [U].
 - The server keeps making every display string, and the scripts show only those strings [V: ADR 0013].
 
-For the spec phase to settle:
-- Rounding to whole kroner: the rule for half a krone and for negative amounts, done with integer
-  arithmetic. Core has a helper that rounds to a multiple of øre [V: `src/core/SPEC.md`] [?].
-- Whether a difference is rounded from the exact øre difference or taken between the two rounded amounts.
-  With the first, the shown amounts may not add up by 1 kr [?].
-- Whether a difference that is not zero but rounds to 0 kr shows "No change" [?].
-- Whether the full tables also show whole kroner, or keep øre [?].
-- A saved edit must not change because of display rounding: the form should keep the exact value the user
-  of the app typed, øre included [U].
-- The status `unknown` exists next to `pass`, `fail` and `not-applicable` [V: `src/planner-web/SPEC.md`]. It
-  needs its own badge, so that it is never shown as one of the other three [U].
-- Today the bars are drawn by the script only, in the preview panel. Whether the new bars and limit lines
-  also show without scripts, and whether the preview updates the summary band and replaces the separate
-  panel, is open [?]. The forms must keep working without scripts [V: ADR 0013].
-- Results on the list page are in the mockup note in `docs/STATUS.md` but not in the goal, so they are out
-  of scope here [U].
+Settled in the spec phase:
+- Split in three: amounts (this task, 11 criteria), then the new layout, then live updates in it. The full
+  goal would give about 18 criteria [V: decision, owner, 2026-12-18].
+- Whole kroner: the nearest krone, half a krone away from zero. A difference is rounded from the exact øre
+  difference, so a row can look 1 kr off [V: decision, owner, 2026-12-18].
+- A difference that is not zero but rounds to 0 kr shows "Under 1 kr", so "No change" always means exactly
+  equal [V: decision, owner, 2026-12-18].
+- The full tables and the change descriptions keep øre, and so do the input fields. The edits form's
+  overview, the preview and the charts use whole kroner [V: decision, owner, 2026-12-18].
+- The interest deduction uses whole kroner on the page too. The planner already rounds it to whole
+  kroner [V: `src/planner/SPEC.md`], so nothing is lost [U: decision].
+- Signs are `+` (U+002B) and `-` (U+002D), as `formatMoney` already uses for negative amounts [U: decision].
+- An amount that is not a difference and is below half a krone shows as `0 kr` [U: decision].
+- `formatKroner` works on the decimal string and not with core's `roundTo`, which throws at the edge of
+  the safe range [V: `src/core/SPEC.md`]; a page must not fail there [U: decision].
+
+For the two follow-up tasks:
+- Collapsible sections can be plain `details` elements and the layout plain CSS in the one stylesheet, so
+  ADR 0013 and the CSP stay as they are: no inline style, no outside URL [U].
+- The lending status `unknown` needs its own badge, so that it is never shown as one of the other three [U].
+- Which difference the "not allocated or shortfall" figure shows when the two sides differ in kind, and
+  any colour for differences [?].
+- Live updates. Proposed, not answered: the server draws everything, bars included, and the scripts update
+  it in place, marked "Not saved yet", without a separate preview panel [?]. The forms must keep working
+  without scripts [V: ADR 0013].
+- Results on the list page are in no part of the split [U].

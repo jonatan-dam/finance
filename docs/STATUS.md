@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T043 (planner-web, feature, risk money, scenario page): **spec in progress**, interview round 1 open.
+T043 (planner-web and planner, feature, risk money): **spec written, waits for approval**. Part 1 of 3: amounts.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -14,7 +14,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T043 (planner-web, feature, risk money): new scenario page layout, whole kroner, signed differences.
+3. T043: whole kroner and signed differences. Then two new tasks: the new scenario layout, and live updates in it.
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -26,8 +26,8 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T043: answer the five round 1 questions in the task file (split, rounding, small differences, tables, live view).
-- Planner page design: T043 covers the scenario page; results on the list page are not in it [U].
+- T043: approve the spec, and create the two follow-up tasks (titles in the task file).
+- Planner page design: results on the list page are in none of the three parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);

@@ -218,8 +218,12 @@ export type Difference = {
   readonly fixedCostsTotal: Money;
   readonly debtCostsTotal: Money;
   readonly firstYearInterestTotal: Money;
+  /** Scenario minus baseline `budget.available` (T043). */
+  readonly available: Money;
   readonly savings: Money;
   readonly categories: readonly { readonly id: string; readonly amount: Money }[];
+  /** Scenario minus baseline `budget.unallocated` (T043). */
+  readonly unallocated: Money;
   readonly shortfall: Money;
 };
 
@@ -657,6 +661,17 @@ point, two UTF-16 code units.
       units that mix characters of one and of two code units, for a plan label, a document label and
       the `name`.
 
+### Differences of available and unallocated (T043)
+
+The planner page shows a difference for these two amounts and does no money arithmetic itself
+(`src/planner-web/SPEC.md` § Scenario page).
+
+- [ ] P37 `difference.available` and `difference.unallocated` equal the scenario's minus the baseline's
+      `budget.available` and `budget.unallocated`, in øre, for a rise, a fall and no change (examples
+      E33 and E34). No other field of `ScenarioEvaluation` changes.
+- [ ] P38 The two difference identities below hold as property tests over generated plans, scenarios
+      and edits, shortfalls and plans without categories included.
+
 ## Invariants
 
 Property tests over generated synthetic plans, scenarios, options and edits:
@@ -673,6 +688,9 @@ Property tests over generated synthetic plans, scenarios, options and edits:
   categories or the savings.
 - No changes and no edits: scenario equals baseline and the difference is zero.
 - `Difference` fields equal scenario minus baseline for every field.
+- Difference identities (T043), exactly, in øre: `available = netIncome − fixedCostsTotal −
+  debtCostsTotal`, and `available = savings + Σ categories + unallocated − shortfall`, where every term
+  is the field of `Difference`.
 - `parseScenario(serialiseScenario(s))` deep-equals `s` for every `s` that follows the document's rules.
 - A label or a scenario `name` meets the label rule exactly when it has 1 to 100 UTF-16 code units.
 - A lending check is `unknown` exactly when one of its needed facts is unknown, or, for the stress
@@ -718,6 +736,8 @@ property value 750 000, other secured debt 0. Change O = set-borrower `b2` gross
 | E29 | `suggestBudget`: net −25 000, no costs, savings percent "10", categories as B | available −25 000; savings 0; all categories 0; shortfall 25 000 |
 | E31 | the scenario document example with `name` 50 × 😀 | parses, `name` unchanged. With 50 × 😀 plus `x`: one issue, at `name` |
 | E32 | baseline B with 50 × 😀 as the label of `debt-001` | valid, same numbers as E1. With 50 × 😀 plus `x`: `invalid-plan`, path `debts[0].label`, rule `label` |
+| E33 | baseline B without categories, change A | unallocated 23 000 in the baseline and 21 000 in the scenario; difference: available −2 000, unallocated −2 000, savings 0, shortfall 0 |
+| E34 | E6 | difference: available −32 000, unallocated 0, shortfall +5 000 |
 
 Lending and deduction, with synthetic facts (invented values, not the real rules): `rate_addition`
 "2", `minimum_rate` "8", `max_factor` "4", `max_share` "80", text facts "synthetic", all label `V`;

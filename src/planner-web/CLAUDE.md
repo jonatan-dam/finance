@@ -17,6 +17,8 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
 - Every text from the baseline, scenarios or requests is HTML-escaped.
 - GET never writes. Writes go through the injected `ScenarioRepository` with a revision check. The baseline is never written.
 - All numbers come from `src/planner`; this module formats and parses strings only. No money arithmetic here.
+- Whole kroner are for display only (T043): never store, post back, compare or calculate with a rounded
+  amount. Input fields keep øre. "No change" means exactly equal.
 - Logs hold only method, route name, status and event. Never a path, query, header, body, id, label, amount or token.
 - `startServer` makes no response of its own: every response, 413 and a missing Host included, comes from the handler.
 - `referrer-policy` stays `same-origin`; with `no-referrer` browsers send `origin: null` and every form fails [L].

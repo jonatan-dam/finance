@@ -156,6 +156,17 @@ export function parseBaseline(input: unknown): MoneyResult<Plan, readonly Baseli
 /** Display form of øre, e.g. "-12 600,00 kr" (U+00A0 spaces); string operations on `toDecimalString` only. */
 export function formatMoney(m: Money): string;
 
+// T043 (§ Scenario page)
+
+/** Whole-krone display form, half a krone away from zero, e.g. "-12 601 kr"; display only, never parsed back. */
+export function formatKroner(m: Money): string;
+
+/** A difference with its sign and øre, e.g. "+2 000,00 kr"; "No change" at zero. */
+export function formatMoneyDifference(m: Money): string;
+
+/** A difference with its sign in whole kroner, e.g. "+2 000 kr"; "No change" at zero, "Under 1 kr" below half a krone. */
+export function formatKronerDifference(m: Money): string;
+
 /** Display form of a rate in percent, e.g. "5,25 %" (U+00A0 before %); from core's percent string (T013). */
 export function formatPercent(r: Rate): string;
 
@@ -553,7 +564,8 @@ Fields of the change forms, by kind:
     `difference.categories.cat-food.amount`. The `limit` and `actual` of a lending check are under
     `<side>.lending.<rule>`, followed by `.<subject>` when the subject is not null, for example
     `scenario.lending.stress-test.actual` and `scenario.lending.loan-to-value.new-loan-1.limit`. The
-    element's text is exactly `formatMoney(value)`, or `-` for a null value. Where a side has no such
+    element's text is exactly `formatMoney(value)` for the sides `baseline` and `scenario`,
+    `formatMoneyDifference(value)` for `difference` (T043), or `-` for a null value. Where a side has no such
     value (an item that exists on one side only, or a field `Difference` does not have), the cell is
     empty and has no `data-value`.
   - Marks an edited budget line with the text "edited" next to the amount. The amount's `data-value`
@@ -561,14 +573,16 @@ Fields of the change forms, by kind:
   - Shows each lending check with its rule, subject, status (`pass`, `fail`, `unknown`,
     `not-applicable`), `reason` when it is not null (`unknown-fact` or `other-debt`), `limit` and
     `actual` (as `formatMoney`, or `-` when null), and its sources as `<ref> [<label>]`.
-  - Shows the interest deduction as `data-value="interestDeduction.yearly"`, or, without that element,
+  - Shows the interest deduction as `data-value="interestDeduction.yearly"` with the text
+    `formatKroner(yearly)` (T043; the planner already gives whole kroner), or, without that element,
     the text "unknown", with its sources.
   - Lists the changes in order with a short description, using `formatMoney` and `formatPercent` and
     escaped labels, plus delete, up and down buttons. Up is left out for the first change and down
     for the last.
   - Has links to the change form of each of the 10 kinds, the edits form (pre-filled with the
-    current edits, with each category's amount in the scenario and its past average shown), and rename,
-    duplicate and delete. An amount is pre-filled as `formatMoney` without the trailing U+00A0 `kr`.
+    current edits, with each category's amount in the scenario and its past average shown with
+    `formatKroner`, T043), and rename, duplicate and delete. An amount is pre-filled as `formatMoney`
+    without the trailing U+00A0 `kr`, so øre are kept.
   - With a baseline error, shows the changes and the forms that still work (§ Routes, Repairs), but no
     change-form links and no edits form. With a planner error, the edits form is shown without
     amounts and past averages, and the change-form links are left out when `applyChanges` fails.
@@ -650,6 +664,7 @@ strings in percent (`parsePercent`), and unknown keys rejected at every level. A
 - `formatMoney(m)`: start from `toDecimalString(m)`. Split off the sign and the two decimals, group
   the integer digits in threes from the right with U+00A0, replace `.` with `,` and append
   U+00A0 `kr`. Negative values start with `-` (U+002D). This is string work only.
+- `formatKroner(m)`, `formatMoneyDifference(m)` and `formatKronerDifference(m)`: § Scenario page (T043).
 - `formatPercent(r)`: start from core's `rateToPercentString(r)` (T013). Group nothing, replace `.` with `,`
   and append U+00A0 `%`.
 - `parseMoneyInput(s)` and `parsePercentInput(s)`: trim the ends, remove every U+0020, U+00A0 and
@@ -677,7 +692,10 @@ It is not exported from `index.ts`.
 export type WireAmount = {
   /** A safe integer; null when the planner's value is null. Used only for chart geometry. */
   readonly ore: number | null;
-  /** `formatMoney` of the value, or "-" when `ore` is null. The only text shown for this amount. */
+  /**
+   * `formatKroner` of the value, or `formatKronerDifference` for a row's `difference` (T043; before T043
+   * `formatMoney`); "-" when `ore` is null. The only text shown for this amount.
+   */
   readonly text: string;
 };
 
@@ -780,7 +798,8 @@ Order of checks), and the answers map to them:
 `preview-change` gives the added item the id that `change-add` would give it. No route in this section
 calls `create`, `update` or `remove`.
 
-**Rows** of `result`, in this order. A difference cell is null where `Difference` has no field.
+**Rows** of `result`, in this order. Since T043 `Difference` has a field for every row, so no
+difference cell is null.
 
 | `key` | `heading` | In budget chart |
 |---|---|---|
@@ -794,8 +813,9 @@ calls `create`, `update` or `remove`.
 | `budget.unallocated` | Unallocated | no |
 | `budget.shortfall` | Shortfall | yes |
 
-Each `WireAmount` has `text` equal to the compare page's text for the same value, and `ore` equal to
-the planner's value. `lending.<side>` lists that side's checks in the planner's order.
+Each `WireAmount` has `ore` equal to the planner's value, which is never rounded, and `text` in whole
+kroner as § Wire format says (T043; the compare page's tables show the same value with øre).
+`lending.<side>` lists that side's checks in the planner's order.
 
 #### Client scripts
 
@@ -905,6 +925,50 @@ stylesheet (`bar`, `baseline`, `scenario`, `limit`, `axis`).
 
 These are interface timings and geometry, not financial values [V: decision, T039 spec].
 
+<a id="scenario-page"></a>
+
+### Scenario page (T043)
+
+The scenario page is the compare page. Its redesign comes in three tasks [V: decision, owner, T043
+spec]. This first one changes how amounts are shown, on today's page and preview. The new layout and the
+live updates in it are follow-up tasks (§ Out of scope).
+
+**Where each form is used** [V: decision, owner, T043 spec]:
+
+| Place | Amounts | Differences |
+|---|---|---|
+| Compare page: tables "Budget a month", "Incomes a month", "Debts" and the lending checks | `formatMoney` | `formatMoneyDifference` |
+| Compare page: descriptions of the changes, and an amount in a planner error | `formatMoney` | none |
+| Compare page: edits form, "In the scenario" and "Past average" | `formatKroner` | none |
+| Compare page: edits form, the input fields | `formatMoney` without U+00A0 `kr` | none |
+| Compare page: interest deduction | `formatKroner` | none |
+| Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
+
+"Differences" are the fields of the planner's `Difference` only. A negative amount that is not a
+difference, such as a negative `available`, has `-` but never `+`.
+
+**Two new differences**: `Difference` has `available` and `unallocated` since T043 (`src/planner/SPEC.md`,
+P37). The compare page shows them in the rows "Available" and "Not allocated" as
+`data-value="difference.available"` and `data-value="difference.unallocated"`. The preview shows them in
+the rows `budget.available` and `budget.unallocated`.
+
+**Formatting rules**:
+- `formatKroner(m)`: the nearest whole krone, half a krone away from zero, also for negative amounts.
+  The digits are grouped as in `formatMoney`, with no decimals, then U+00A0 `kr`. A result of 0 is
+  `0 kr`, never `-0 kr`. It is defined for every `Money`, also where the rounded amount would leave the
+  safe range. Core's `roundTo` throws there, so it is not used: the rounding is string and `bigint`
+  work on `toDecimalString(m)`, for display only.
+- `formatMoneyDifference(m)`: `No change` when `m` is 0. Otherwise `formatMoney(m)`, with `+` (U+002B) in
+  front when `m` is positive.
+- `formatKronerDifference(m)`: `No change` when `m` is 0. `Under 1 kr` (U+00A0 before `kr`, no sign) when
+  `m` is not 0 but `formatKroner(m)` is `0 kr`. Otherwise `formatKroner(m)`, with `+` in front when `m`
+  is positive. So `No change` always means exactly equal.
+- A difference is rounded from the exact øre difference, not taken between two rounded amounts. A row
+  in whole kroner can therefore look 1 kr off; the tables with øre show the exact amounts.
+- Rounding is for display only. No rounded amount is stored, sent back in a form, compared or used in a
+  calculation. Lending statuses come from the planner's exact amounts, so a check can fail while its
+  amount and limit show the same whole krone. The compare page's table then shows the øre.
+
 ## Acceptance criteria
 
 ### Local server (T007)
@@ -979,8 +1043,9 @@ Pages
       W49 names.
 - [ ] W17 A baseline label, a scenario name and a typed field containing `<>&"'` each appear only as
       entities.
-- [ ] W18 The compare page shows every money value of `ScenarioEvaluation` in its `data-value`
-      element with the text `formatMoney(value)` (or `-` for null). It marks edited lines, shows every
+- [ ] W18 (amended by T043) The compare page shows every money value of `ScenarioEvaluation` in its
+      `data-value` element with the text `formatMoney(value)`, or `formatMoneyDifference(value)` for a
+      `difference`, or `formatKroner(value)` for the deduction (or `-` for null). It marks edited lines, shows every
       lending check's status, reason when not null, limit, actual and sources with labels, shows the
       deduction or "unknown" with sources, and shows the disclaimer.
 - [ ] W19 With the baseline `missing`, `unreadable`, `invalid-json`, or failing `parseBaseline`, the
@@ -1127,11 +1192,12 @@ JSON routes
       (repository spy), and the stored revision and document are unchanged afterwards.
 - [ ] W52 Each row of the handler table gives its status and body. An unknown id with a bad `revision`
       gives 404, and a stale `revision` with a bad field gives 409.
-- [ ] W53 For the same scenario and the same fields, every `text` in a `preview-edits` result equals
-      the compare page's `data-value` text for the same side and key after `edits` is posted with
-      those fields. The same holds for `preview-change` against `change-add`, including the new item's
-      id. The rows come in the stated order with the stated headings and `inBudgetChart`. A
-      difference is null exactly where `Difference` has no field, and `edited` matches `data-edited`.
+- [ ] W53 (amended by T043) For the same scenario and the same fields, take every `ore` in a
+      `preview-edits` result. `formatMoney(ore)`, or `formatMoneyDifference(ore)` for a difference, equals
+      the compare page's `data-value` text for the same value after `edits` is posted with those fields
+      (`-` for null). The same holds for `preview-change` against `change-add`, including the new item's
+      id. The rows come in the stated order with the stated headings and `inBudgetChart`. No row has a
+      null difference, and `edited` matches `data-edited`.
 - [ ] W54 The messages in `field-errors` equal the messages the form shows for the same input, one
       per bad field, and none of them contains the typed value.
 - [ ] W55 Each request to a route of this section gives one log entry with its route name, status and
@@ -1165,6 +1231,41 @@ Without scripts
 - [ ] W62 Every other acceptance criterion of § Local server and § Startup still passes, as amended
       here. In particular, every form of W11 works by a plain form post.
 
+### Scenario page (T043)
+
+Needs the planner's P37 and P38 (`src/planner/SPEC.md`), which are part of the same task.
+
+Formatting
+- [ ] W63 `formatKroner`, `formatMoneyDifference` and `formatKronerDifference` are exported from
+      `index.ts` and give every result in the T043 formatting table, exactly, U+00A0 included. W1's list
+      of names imported from `core` is unchanged.
+- [ ] W64 For every Money `m` where core's `roundTo(m, 100, "half-away-from-zero")` does not throw,
+      `formatKroner(m)` is `formatMoney` of that rounded amount without its `,00`. For the largest and the
+      smallest safe integer it gives the text in the table and does not throw.
+- [ ] W65 For every Money `m`: both difference functions give `No change` exactly when `m` is 0;
+      `formatKronerDifference(m)` is `Under 1 kr` exactly when `m` is from 1 to 49 or from −49 to −1 øre;
+      every other text starts with `+` when `m` is positive and with `-` when it is negative.
+
+Pages
+- [ ] W66 On the compare page, every `data-value` element of the sides `baseline` and `scenario` has the
+      text `formatMoney(value)`, and every one of `difference` has `formatMoneyDifference(value)`; a
+      difference of 30 øre shows `+0,30 kr`, not `Under 1 kr`. A scenario with no changes and no edits shows `No change`
+      in every `difference` element.
+- [ ] W67 The rows "Available" and "Not allocated" have the elements `difference.available` and
+      `difference.unallocated` with the planner's values. Rows of single incomes and debts, past
+      averages, limits and actuals still have an empty difference cell.
+- [ ] W68 In the edits form, "In the scenario" and "Past average" show `formatKroner`, while a locked
+      amount with øre fills its input with the øre. Posting the form with the values the page filled in
+      leaves the stored edits unchanged.
+- [ ] W69 The descriptions of the changes show the typed amounts with øre, as before T043.
+
+Preview
+- [ ] W70 In a `result`, every `ore` is the planner's exact value, and every `text` is `formatKroner(ore)`,
+      or `formatKronerDifference(ore)` for a row's `difference`, or `-` for null. This holds for the rows,
+      the lending limits and actuals, and the deduction.
+- [ ] W71 Given such a `result`, the preview table and the chart titles show those texts unchanged,
+      `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -1177,9 +1278,13 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   § Interactive pages (T039).
 - (T039) No request to the script or JSON routes causes a repository write. A JSON route never answers
   a request without a valid session, or a POST without a matching `x-csrf-token`, with planner data.
-- (T039) Every `WireAmount` has `ore` as a safe integer or null, and `text` equal to `formatMoney(ore)`,
-  or "-" when `ore` is null. A preview's texts equal those of the compare page after the same input is
-  saved.
+- (T039, amended by T043) Every `WireAmount` has `ore` as a safe integer or null. Its `text` is
+  `formatKronerDifference(ore)` for a row's difference and `formatKroner(ore)` elsewhere, or "-" when `ore`
+  is null. A preview's `ore` values are those the compare page shows after the same input is saved.
+- (T043) `formatKroner` is monotonic: a larger amount never shows fewer kroner. The shown krone amount
+  is at most 50 øre from the exact amount. `formatKroner(−m)` is `formatKroner(m)` with the other sign,
+  except that 0 has none.
+- (T043) No page, preview or form post changes a stored amount because of display rounding.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -1192,8 +1297,9 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   session ids appear only in `announce` and in `set-cookie`.
 - After a successful write the stored revision is exactly one higher. After a refused write, storage
   is unchanged.
-- Every money value on the compare page equals `formatMoney` of the planner's value. The module never
-  computes money itself.
+- Every money value on the compare page is one of the module's display forms of the planner's exact value
+  (§ Scenario page, T043). The module never computes money itself; rounding to whole kroner is for
+  display only.
 - `formatMoney` round trip: removing the U+00A0 characters and the `kr` suffix and replacing `,` with
   `.` gives `toDecimalString(m)`.
 - Session expiry is monotonic: once a session is refused as idle, it is never accepted again.
@@ -1227,6 +1333,24 @@ Formatting and input (amounts in øre):
 | `parseMoneyInput("")` | error `empty` |
 | `parsePercentInput("5,25")` | same Rate as `parsePercent("5.25")` |
 
+Whole kroner and differences (T043; amounts in øre; every space in a result that contains `kr` before
+the `kr` or between digits is U+00A0, the space in `Under 1` is U+0020):
+
+| `m` | `formatKroner(m)` | `formatMoneyDifference(m)` | `formatKronerDifference(m)` |
+|---|---|---|---|
+| 0 | `0 kr` | `No change` | `No change` |
+| 49 | `0 kr` | `+0,49 kr` | `Under 1 kr` |
+| 50 | `1 kr` | `+0,50 kr` | `+1 kr` |
+| −49 | `0 kr` | `-0,49 kr` | `Under 1 kr` |
+| −50 | `-1 kr` | `-0,50 kr` | `-1 kr` |
+| 120 | `1 kr` | `+1,20 kr` | `+1 kr` |
+| 99950 | `1 000 kr` | `+999,50 kr` | `+1 000 kr` |
+| 123456 | `1 235 kr` | `+1 234,56 kr` | `+1 235 kr` |
+| 1260000 | `12 600 kr` | `+12 600,00 kr` | `+12 600 kr` |
+| −1260050 | `-12 601 kr` | `-12 600,50 kr` | `-12 601 kr` |
+| 9007199254740991 | `90 071 992 547 410 kr` | `+90 071 992 547 409,91 kr` | `+90 071 992 547 410 kr` |
+| −9007199254740991 | `-90 071 992 547 410 kr` | `-90 071 992 547 409,91 kr` | `-90 071 992 547 410 kr` |
+
 Requests:
 
 | # | Request | Expected |
@@ -1239,7 +1363,7 @@ Requests:
 | X6 | X5 with the session's `csrf` | 303 `/scenarios/scn-<16 hex>`; stored revision 1, no changes, empty edits |
 | X7 | GET `/` at 30 min after the last request, then a second GET 30 min + 1 ms after that one | 200, then 401 with event `session-expired` |
 | X8 | POST change-add `kind=add-loan`, `label=home`, `principal=600 000`, `rate=0`, `amortisation=serial`, `term_months=300`, `fee=0`, `property_value=750 000`, `other_secured_debt` empty | stored change equals the planner's change A with id `new-loan-1` |
-| X9 | GET show after X8 | `scenario.budget.categories.cat-food.amount` is `12 600,00 kr`; `difference.debtCostsTotal` is `2 000,00 kr`; disclaimer present (planner E2) |
+| X9 | GET show after X8 | `scenario.budget.categories.cat-food.amount` is `12 600,00 kr`; `difference.debtCostsTotal` is `+2 000,00 kr`, `difference.available` is `-2 000,00 kr`, `difference.netIncome` is `No change` (T043); disclaimer present (planner E2) |
 | X10 | POST edits `category.cat-food=10000`, others empty | food `10 000,00 kr` with `data-edited="true"`, transport `5 500,00 kr` (planner E3) |
 | X11 | Two POST rename with `revision=2` | first 303, second 409; the name is from the first |
 | X12 | POST rename with `name=<script>x</script>` | the list page shows `&lt;script&gt;x&lt;/script&gt;` |
@@ -1261,6 +1385,8 @@ Requests:
 | X28 | Two changes `add-fixed-cost`, each with `monthly_ore` 9007199254740991 (stored); GET show | 200 with "Amounts are too large to calculate", no `data-value` |
 | X29 | GET show after X8 | `scenario.lending.loan-to-value.new-loan-1.actual` is `600 000,00 kr`; no element has `baseline.lending.loan-to-value.new-loan-1.actual` |
 | X30 | POST edits with every field empty | stored `edits` is `{}` |
+| X31 (T043) | After X8, POST edits `category.cat-food=10000,50`, others empty; GET show | stored food edit 1000050 øre. `scenario.budget.categories.cat-food.amount` is `10 000,50 kr` and `difference.categories.cat-food.amount` is `-3 799,50 kr`. In the edits form, the input holds `10 000,50` and "In the scenario" shows `10 001 kr` |
+| X32 (T043) | X6's scenario: GET show | every `difference` element has the text `No change` |
 
 X29 needs `lending.loan_to_value.max_share` and the other loan-to-value facts to be known, so it uses
 the planner's synthetic test facts.
@@ -1288,8 +1414,8 @@ revision 1. "Header" means `x-csrf-token` with the session's CSRF token.
 |---|---|---|
 | Z1 | GET `/client/planner.js`, no cookie | 200, `text/javascript; charset=utf-8`, body `CLIENT_FILES["planner.js"]`, route `client-script` |
 | Z2 | GET `/client/nope.js` | 404 |
-| Z3 | GET `/scenarios/<id>/evaluation` after X8 | 200 `result`, revision 2. Row `budget.categories.cat-food.amount`: scenario `{ ore: 1260000, text: "12 600,00 kr" }`. Row `debtCostsTotal`: difference `{ ore: 200000, text: "2 000,00 kr" }`. `lending.scenario` has the key `loan-to-value.new-loan-1` with actual `{ ore: 60000000, text: "600 000,00 kr" }`; `lending.baseline` does not |
-| Z4 | POST `/scenarios/<id>/preview/edits` after X8, `category.cat-food=10000`, others empty, `revision=2`, header | 200 `result`. Food: scenario `{ ore: 1000000, text: "10 000,00 kr" }`, `edited` true. Transport: `5 500,00 kr` (planner E3). No write; stored revision still 2 |
+| Z3 | GET `/scenarios/<id>/evaluation` after X8 | 200 `result`, revision 2. Row `budget.categories.cat-food.amount`: scenario `{ ore: 1260000, text: "12 600 kr" }`. Row `debtCostsTotal`: difference `{ ore: 200000, text: "+2 000 kr" }`. Row `budget.available`: difference `{ ore: -200000, text: "-2 000 kr" }`. Row `netIncome`: difference `{ ore: 0, text: "No change" }`. `lending.scenario` has the key `loan-to-value.new-loan-1` with actual `{ ore: 60000000, text: "600 000 kr" }`; `lending.baseline` does not (texts amended by T043) |
+| Z4 | POST `/scenarios/<id>/preview/edits` after X8, `category.cat-food=10000`, others empty, `revision=2`, header | 200 `result`. Food: scenario `{ ore: 1000000, text: "10 000 kr" }`, `edited` true. Transport: `5 500 kr` (planner E3; texts amended by T043). No write; stored revision still 2 |
 | Z5 | Z4 with the `csrf` field and no header | 403 `refused` `csrf`, event `csrf-refused`, no write |
 | Z6 | Z4 with `revision=1` | 409 `refused` `conflict` |
 | Z7 | POST `/scenarios/<id>/preview/changes` on X6's scenario with X8's fields, `revision=1`, header | 200 `result`, `lending.scenario` has `loan-to-value.new-loan-1`. The stored scenario still has no changes |
@@ -1302,6 +1428,8 @@ revision 1. "Header" means `x-csrf-token` with the session's CSRF token.
 | Z14 | Lending group: baseline actual −100 000, scenario actual 300 000, limit 0 on both | `x(0)` = 250. Baseline bar `x` 0, width 250. Scenario bar `x` 250, width 750. Both limit lines at 250 |
 | Z15 | A chart where every value is 0 | Every bar has `x` 0 and width 0 |
 | Z16 | Input events at 0, 100 and 200 ms, then at 600 ms; the second answer arrives before the first | POSTs at 500 and 900 ms. The panel shows the second answer, and the first is ignored when it arrives |
+| Z17 (T043) | Z4 with `category.cat-food=10000,50` | Food: baseline `{ ore: 1380000, text: "13 800 kr" }`, scenario `{ ore: 1000050, text: "10 001 kr" }`, difference `{ ore: -379950, text: "-3 800 kr" }`. The row looks 1 kr off, as intended |
+| Z18 (T043) | Z4 with `category.cat-food=13800,30` on X6's scenario, `revision=1` | Food: difference `{ ore: 30, text: "Under 1 kr" }` |
 
 Manual check (not a test): with `pnpm finance:demo` in a current browser, the panel and charts appear,
 the browser console shows no CSP or Trusted Types errors, and with scripts turned off the pages behave
@@ -1327,6 +1455,7 @@ private instance config. The values below are synthetic.
 | `tax.income_year`, `tax.finnmark_zone` (existing) | | | Mapped to `PlannerOptions` | see config SPEC |
 
 T039 adds no config option. The preview is always on, and the forms work the same without scripts.
+T043 adds none either: the rounding and the sign rules are fixed.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -1341,6 +1470,12 @@ the port is part of the private instance setup (ADR 0010).
   place; previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
   stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
   `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
+- T043, part 2. Follow-up task: Planner page: new scenario layout (the summary band, the suggestion in
+  each empty budget field, server-drawn bars, lending checks with badges and limit lines, full tables in
+  collapsible sections, narrow screens, light and dark mode).
+- T043, part 3. Follow-up task: Planner page: live updates in the new scenario layout.
+- T043: colours for differences, new row headings, results on the list page, whole kroner in the tables
+  with øre, and a config option for rounding.
 - TLS in the app, the VPN, and any proxy or port forward (private instance setup).
 - More than one user, accounts or roles. Rate limiting (the token is 256 random bits and single-use).
 - Listening on IPv6 loopback or any non-loopback address.
@@ -1385,6 +1520,11 @@ the port is part of the private instance setup (ADR 0010).
   static rules (W48) and the DOM-rule tests (W59) still hold, so this does not block the task.
 - T039: whether every current browser accepts `redirect: "error"` and `cache: "no-store"` on a
   same-origin `fetch` as the spec expects [L]. The manual check covers this.
+- T043: an amount below half a krone that is not a difference shows as `0 kr`, for example a small
+  shortfall in the preview [U: decision]. The table on the compare page shows its øre.
+- T043, for the layout task: which difference the "not allocated or shortfall" figure shows when the
+  baseline has money left and the scenario a shortfall, or the other way round [?]; the look and
+  wording of the badge for the lending status `unknown` [?]. Neither blocks T043.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.
