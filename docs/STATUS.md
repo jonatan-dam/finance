@@ -13,7 +13,8 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T040, runner
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
+2. T041 (chore, risk security, tests for W47/W48: generator drift and forbidden tokens): in an ad-hoc session, not `pnpm task`.
+3. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
