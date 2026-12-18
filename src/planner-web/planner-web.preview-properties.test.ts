@@ -5,15 +5,15 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { type HtmlElement, readableText } from "../../tests/helpers/html.js";
+import { readableText } from "../../tests/helpers/html.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
   baselineFails,
   CHANGE_POSTS,
   cellElements,
-  cells,
   encodeFields,
+  expectSameAsPage,
   FORM_TYPE,
   type Fields,
   type Harness,
@@ -30,14 +30,16 @@ import {
   signedIn,
   syntheticContext,
   TWO_COSTS,
+  wholeKr,
+  wholeKrDifference,
 } from "../../tests/helpers/planner-web.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import type { PreviewResponse, ResultResponse } from "../../tests/helpers/planner-web-client.js";
+import type { PreviewResponse } from "../../tests/helpers/planner-web-client.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { bpRate, caseArb, m, plannerData, unknownFactsArb } from "../../tests/helpers/planner.js";
+import { bpRate, caseArb, plannerData, unknownFactsArb } from "../../tests/helpers/planner.js";
 import { rateToPercentString } from "../core/index.js";
 import type { Plan } from "../planner/index.js";
-import { formatMoney, type WebResponse } from "./index.js";
+import type { WebResponse } from "./index.js";
 
 /** A plan as a version-1 baseline document. */
 function baselineDocument(plan: Plan): unknown {
@@ -323,8 +325,11 @@ describe("P8 without a valid session or a matching token the answer is the refus
 
 type Found = { n: number; nulls: number; negative: number };
 
-/** Every object with an `ore` or a `text` key must be a WireAmount: a safe integer or null, and its text. */
-function checkAmounts(value: unknown, found: Found): void {
+/**
+ * Every object with an `ore` or a `text` key must be a WireAmount: a safe integer or null, and its text in
+ * whole kroner, signed where the amount is under the key `difference` (amended by T043).
+ */
+function checkAmounts(value: unknown, found: Found, key = ""): void {
   if (Array.isArray(value)) {
     for (const v of value) checkAmounts(v, found);
     return;
@@ -335,13 +340,14 @@ function checkAmounts(value: unknown, found: Found): void {
     expect(Object.keys(o).sort()).toEqual(["ore", "text"]);
     const ore = o.ore;
     expect(ore === null || Number.isSafeInteger(ore)).toBe(true);
-    expect(o.text).toBe(ore === null ? "-" : formatMoney(m(ore as number)));
+    const text = key === "difference" ? wholeKrDifference : wholeKr;
+    expect(o.text).toBe(ore === null ? "-" : text(ore as number));
     found.n += 1;
     if (ore === null) found.nulls += 1;
     else if ((ore as number) < 0) found.negative += 1;
     return;
   }
-  for (const v of Object.values(o)) checkAmounts(v, found);
+  for (const [k, v] of Object.entries(o)) checkAmounts(v, found, k);
 }
 
 describe("P9 every WireAmount is an integer or null with the server's text", () => {
@@ -373,41 +379,6 @@ describe("P9 every WireAmount is an integer or null with the server's text", () 
 });
 
 // ---- P10 the preview shows what the compare page shows ----
-
-/** Checks every text of `r` against the compare page `root` (SPEC § Pages, compare). */
-function expectSameAsPage(r: ResultResponse, root: HtmlElement): void {
-  const shown = cells(root);
-  const edited = new Set(
-    cellElements(root)
-      .filter(([, e]) => e.attrs.get("data-edited") === "true")
-      .map(([path]) => path),
-  );
-  const differencePath = (key: string): string | null => {
-    if (key === "budget.available" || key === "budget.unallocated") return null;
-    if (key === "budget.savings.amount") return "difference.savings";
-    if (key === "budget.shortfall") return "difference.shortfall";
-    if (key.startsWith("budget.categories.")) return `difference.${key.slice("budget.".length)}`;
-    return `difference.${key}`;
-  };
-  for (const w of r.rows) {
-    for (const side of ["baseline", "scenario"] as const) {
-      const a = w[side];
-      if (a === null) expect(shown, `${side}.${w.key}`).not.toHaveProperty([`${side}.${w.key}`]);
-      else expect(a.text, `${side}.${w.key}`).toBe(shown[`${side}.${w.key}`]);
-    }
-    const d = differencePath(w.key);
-    if (d === null) expect(w.difference, w.key).toBeNull();
-    else expect(w.difference?.text, w.key).toBe(shown[d]);
-    expect(w.edited, w.key).toBe(edited.has(`scenario.${w.key}`));
-  }
-  for (const side of ["baseline", "scenario"] as const)
-    for (const k of r.lending[side])
-      for (const part of ["limit", "actual"] as const)
-        expect(k[part].text, `${side}.${k.key}.${part}`).toBe(
-          shown[`${side}.lending.${k.key}.${part}`],
-        );
-  expect(r.deduction?.text ?? null).toBe(shown["interestDeduction.yearly"] ?? null);
-}
 
 /** Previews `fields`, saves the same fields, and compares with the compare page. Returns the answer's kind. */
 async function previewThenSave(

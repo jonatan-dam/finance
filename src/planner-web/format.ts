@@ -1,6 +1,7 @@
 // Display formatting and form input (SPEC § Display formatting and form input). String work only.
 
 import {
+  isNegative,
   type Money,
   type MoneyParseError,
   type MoneyResult,
@@ -10,12 +11,13 @@ import {
   type RateParseError,
   rateToPercentString,
   toDecimalString,
+  ZERO,
 } from "../core/index.js";
 
 /** U+00A0, the no-break space. */
 const NBSP = " ";
-/** Places between two digits with a multiple of three digits to the right, up to the decimal point. */
-const GROUP_BREAK = /\B(?=(?:\d{3})+\.)/g;
+/** Places between two digits with a multiple of three digits to the right, up to the decimal point or the end. */
+const GROUP_BREAK = /\B(?=(?:\d{3})+(?:\.|$))/g;
 /** U+0020, U+00A0 and U+202F: the spaces people type or paste between digits. */
 const DIGIT_SPACES = /[   ]/g;
 
@@ -27,6 +29,34 @@ export function formatAmount(m: Money): string {
 /** Display form of øre, e.g. "-12 600,00 kr" (U+00A0 spaces); string operations on `toDecimalString` only. */
 export function formatMoney(m: Money): string {
   return `${formatAmount(m)}${NBSP}kr`;
+}
+
+/**
+ * Whole-krone display form, half a krone away from zero, e.g. "-12 601 kr"; display only, never parsed back.
+ * Works on the decimal string, since core's `roundTo` throws at the edge of the safe range.
+ */
+export function formatKroner(m: Money): string {
+  const ore = BigInt(toDecimalString(m).replace("-", "").replace(".", ""));
+  const kroner = (ore + 50n) / 100n;
+  const sign = isNegative(m) && kroner !== 0n ? "-" : "";
+  return `${sign}${kroner.toString().replace(GROUP_BREAK, NBSP)}${NBSP}kr`;
+}
+
+const NO_CHANGE = "No change";
+
+/** `text` with "+" in front when `m` is positive; the text of a negative amount already has its "-". */
+const signed = (m: Money, text: string): string => (isNegative(m) ? text : `+${text}`);
+
+/** A difference with its sign and øre, e.g. "+2 000,00 kr"; "No change" at zero. */
+export function formatMoneyDifference(m: Money): string {
+  return m === ZERO ? NO_CHANGE : signed(m, formatMoney(m));
+}
+
+/** A difference with its sign in whole kroner, e.g. "+2 000 kr"; "No change" at zero, "Under 1 kr" below half a krone. */
+export function formatKronerDifference(m: Money): string {
+  if (m === ZERO) return NO_CHANGE;
+  const text = formatKroner(m);
+  return text === formatKroner(ZERO) ? `Under 1${NBSP}kr` : signed(m, text);
 }
 
 /** Display form of a rate in percent, e.g. "5,25 %" (U+00A0 before %); from core's percent string (T013). */

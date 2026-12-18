@@ -24,7 +24,10 @@ const isClientFile = (file: string): boolean => file.startsWith("src/planner-web
 
 const SPEC_FUNCTIONS = [
   "createPlannerWeb",
+  "formatKroner",
+  "formatKronerDifference",
   "formatMoney",
+  "formatMoneyDifference",
   "formatPercent",
   "parseBaseline",
   "parseMoneyInput",
@@ -52,13 +55,13 @@ const SPEC_TYPES = [
 ];
 
 describe("W1 src/planner-web/index.ts exports exactly the names in § Local server", () => {
-  it("the runtime exports are exactly the eight functions", () => {
+  it("the runtime exports are exactly the 11 functions, with W63's three formatters", () => {
     expect(Object.keys(plannerWeb).sort()).toEqual(SPEC_FUNCTIONS);
     for (const name of SPEC_FUNCTIONS)
       expect(typeof (plannerWeb as Record<string, unknown>)[name], name).toBe("function");
   });
 
-  it("with types included, the exports are exactly the eight functions and the 15 SPEC types", () => {
+  it("with types included, the exports are exactly the 11 functions and the 15 SPEC types", () => {
     const file = repoPath("src/planner-web/index.ts");
     const program = ts.createProgram([file], {
       target: ts.ScriptTarget.ES2024,

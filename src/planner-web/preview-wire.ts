@@ -1,13 +1,20 @@
 // A `result` of the preview routes from the planner's evaluation (SPEC § Interactive pages, Routes, Rows;
-// T039). Every amount is the planner's own, with the compare page's text for it: the texts come from the
-// same helpers as compare.ts, so a preview and the saved page cannot differ.
+// T039, T043). Every `ore` is the planner's own exact value. The texts are in whole kroner, while the
+// compare page's tables show the same values with øre (§ Scenario page).
 
 import type { Money } from "../core/index.js";
 import type { LendingCheck, ScenarioEvaluation } from "../planner/index.js";
-import { amountText, lendingKey, pairs } from "./compare.js";
+import { kronerText, lendingKey, pairs } from "./compare.js";
+import { formatKronerDifference } from "./format.js";
 import type { PreviewResponse, WireAmount, WireCheck, WireRow } from "./wire.js";
 
-const amount = (value: Money | null): WireAmount => ({ ore: value, text: amountText(value) });
+const amount = (value: Money | null): WireAmount => ({ ore: value, text: kronerText(value) });
+
+/** One of the planner's differences, with its sign. */
+const signedAmount = (value: Money): WireAmount => ({
+  ore: value,
+  text: formatKronerDifference(value),
+});
 
 /** A cell that the side may not have; null where the compare page leaves the cell empty. */
 const maybe = (value: Money | null | undefined): WireAmount | null =>
@@ -16,7 +23,7 @@ const maybe = (value: Money | null | undefined): WireAmount | null =>
 type Cells = {
   readonly baseline: Money | null | undefined;
   readonly scenario: Money | null | undefined;
-  readonly difference: Money | null | undefined;
+  readonly difference: Money | undefined;
 };
 
 function wireRow(
@@ -31,7 +38,7 @@ function wireRow(
     heading,
     baseline: maybe(baseline),
     scenario: maybe(scenario),
-    difference: maybe(difference),
+    difference: difference === undefined ? null : signedAmount(difference),
     edited,
     inBudgetChart,
   };
@@ -62,7 +69,7 @@ function rows(evaluation: ScenarioEvaluation): readonly WireRow[] {
       {
         baseline: baseline.budget[field],
         scenario: scenario.budget[field],
-        difference: field === "shortfall" ? difference.shortfall : undefined,
+        difference: difference[field],
       },
       inBudgetChart,
     );

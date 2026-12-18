@@ -1,5 +1,6 @@
 // T031 planner-web: the pages (src/planner-web/SPEC.md § Pages; criteria W16, W17 and W18). Expected
-// amounts are the planner's own results in the SPEC's display form; nothing is worked out here.
+// amounts are the planner's own results in the SPEC's display form; nothing is worked out here. Amended by
+// T043: differences have a sign, and the deduction and the edits form's overview are in whole kroner.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -41,6 +42,7 @@ import {
   signedIn,
   tour,
   TWO_COSTS,
+  wholeKr,
 } from "../../tests/helpers/planner-web.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -299,11 +301,11 @@ describe("W18 the compare page shows every money value of the evaluation", () =>
     expect(cells(await page(h, at(SCN), s))).toMatchObject({
       "scenario.budget.categories.cat-food.amount": kr(1_260_000),
       "baseline.debts.debt-001.monthlyCost": kr(100_000),
-      "difference.debtCostsTotal": kr(200_000),
+      "difference.debtCostsTotal": `+${kr(200_000)}`,
       "difference.categories.cat-food.amount": kr(-120_000),
       "scenario.lending.stress-test.actual": kr(1_020_000),
       "scenario.lending.loan-to-value.new-loan-1.limit": kr(60_000_000),
-      "interestDeduction.yearly": kr(0),
+      "interestDeduction.yearly": wholeKr(0),
     });
   });
 
@@ -405,7 +407,7 @@ describe("W18 lending checks and the interest deduction", () => {
     const { h, s } = await signedIn();
     seed(h, { changes: [setRate("debt-001", "6")] });
     const root = await page(h, at(SCN), s);
-    expect(cells(root)["interestDeduction.yearly"]).toBe(kr(137_400));
+    expect(cells(root)["interestDeduction.yearly"]).toBe(wholeKr(137_400));
     expect(readableText(root)).toContain("data/tax/2030.json#ordinary_income.rate [V]");
     expect(readableText(root)).toContain(`${DEDUCTION_SCOPE} [V]`);
   });
@@ -484,8 +486,8 @@ describe("the compare page's changes and forms", () => {
     const shown = readableText(form.element);
     for (const c of unwrap(evaluated(h, value)).scenario.budget.categories) {
       expect(shown, c.id).toContain(c.label);
-      expect(shown, c.id).toContain(kr(c.amount));
-      expect(shown, c.id).toContain(kr(c.pastAverage ?? m(0)));
+      expect(shown, c.id).toContain(wholeKr(c.amount));
+      expect(shown, c.id).toContain(wholeKr(c.pastAverage ?? m(0)));
     }
   });
 

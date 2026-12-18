@@ -20,7 +20,15 @@ export type {
 } from "./types.js";
 
 export { parseBaseline } from "./baseline.js";
-export { formatMoney, formatPercent, parseMoneyInput, parsePercentInput } from "./format.js";
+export {
+  formatKroner,
+  formatKronerDifference,
+  formatMoney,
+  formatMoneyDifference,
+  formatPercent,
+  parseMoneyInput,
+  parsePercentInput,
+} from "./format.js";
 export { createPlannerWeb } from "./handler.js";
 export { startServer } from "./server.js";
 export { settingsFromConfig } from "./settings.js";

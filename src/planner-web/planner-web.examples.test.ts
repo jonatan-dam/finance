@@ -1,5 +1,5 @@
 // T031 planner-web: the request examples X1–X30 of src/planner-web/SPEC.md § Synthetic examples
-// (criterion W24). Settings, clock and random bytes are in tests/helpers/planner-web.ts; the baseline is
+// (criterion W24), with X31 and X32 from T043, which also amended X9. Settings, clock and random bytes are in tests/helpers/planner-web.ts; the baseline is
 // fixtures/planner-web/baseline-b.json. The formatting examples are in planner-web.formatting.test.ts.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -18,6 +18,7 @@ import {
   header,
   HOST,
   IDLE_MS,
+  lockedFood,
   MAX_BODY_BYTES,
   NBSP,
   page,
@@ -177,9 +178,59 @@ describe("W24 examples: building and comparing a scenario", () => {
     const root = await page(h, at(SCN), s);
     expect(cells(root)).toMatchObject({
       "scenario.budget.categories.cat-food.amount": `12${NBSP}600,00${NBSP}kr`,
-      "difference.debtCostsTotal": `2${NBSP}000,00${NBSP}kr`,
+      // Amended by T043: signed differences, and one for available.
+      "difference.debtCostsTotal": `+2${NBSP}000,00${NBSP}kr`,
+      "difference.available": `-2${NBSP}000,00${NBSP}kr`,
+      "difference.netIncome": "No change",
     });
     expect(readableText(root)).toContain("Estimates for planning, not financial advice.");
+  });
+
+  it("X31 food locked at 10 000,50: øre in the store, the tables and the input, whole kroner in the overview", async () => {
+    const { h, s } = await afterX8();
+    const fields = {
+      savings: "",
+      "category.cat-food": "10000,50",
+      "category.cat-transport": "",
+      "category.cat-other": "",
+      revision: "2",
+    };
+    expect((await post(h, at(SCN, "/edits"), fields, s)).status).toBe(303);
+    expect((h.repo.stored(SCN).document as { edits: unknown }).edits).toEqual(
+      (
+        serialiseScenario({ id: SCN, name: "x", changes: [], edits: lockedFood(1_000_050) }) as {
+          edits: unknown;
+        }
+      ).edits,
+    );
+    const root = await page(h, at(SCN), s);
+    expect(cells(root)).toMatchObject({
+      "scenario.budget.categories.cat-food.amount": `10${NBSP}000,50${NBSP}kr`,
+      "difference.categories.cat-food.amount": `-3${NBSP}799,50${NBSP}kr`,
+    });
+    const form = formTo(root, at(SCN, "/edits"));
+    expect(control(form, "category.cat-food").value).toBe(`10${NBSP}000,50`);
+    expect(readableText(form.element)).toContain(`10${NBSP}001${NBSP}kr`);
+  });
+
+  it("X32 every difference of X6's scenario is No change", async () => {
+    const { h, s } = await signedIn();
+    seed(h);
+    const shown = cells(await page(h, at(SCN), s));
+    const differences = Object.entries(shown).filter(([path]) => path.startsWith("difference."));
+    expect(Object.fromEntries(differences)).toEqual({
+      "difference.netIncome": "No change",
+      "difference.fixedCostsTotal": "No change",
+      "difference.debtCostsTotal": "No change",
+      "difference.firstYearInterestTotal": "No change",
+      "difference.available": "No change",
+      "difference.savings": "No change",
+      "difference.categories.cat-food.amount": "No change",
+      "difference.categories.cat-transport.amount": "No change",
+      "difference.categories.cat-other.amount": "No change",
+      "difference.unallocated": "No change",
+      "difference.shortfall": "No change",
+    });
   });
 
   it("X10 food locked at 10 000", async () => {

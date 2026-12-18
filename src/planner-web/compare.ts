@@ -16,7 +16,7 @@ import {
 } from "../planner/index.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
-import { formatAmount, formatMoney } from "./format.js";
+import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
 import {
   baselineProblem,
@@ -45,8 +45,11 @@ export type Refused = {
 
 const EMPTY_CELL = html`<td></td>`;
 
-export const amountText = (amount: Money | null): string =>
-  amount === null ? "-" : formatMoney(amount);
+const amountText = (amount: Money | null): string => (amount === null ? "-" : formatMoney(amount));
+
+/** The same in whole kroner, for the edits form's overview and the preview (SPEC § Scenario page). */
+export const kronerText = (amount: Money | null): string =>
+  amount === null ? "-" : formatKroner(amount);
 
 /** One amount, or an empty cell when the side does not have it. */
 function cell(path: string, amount: Money | null | undefined, edited = false): Html {
@@ -55,6 +58,12 @@ function cell(path: string, amount: Money | null | undefined, edited = false): H
   const note = edited ? html` <span class="note">edited</span>` : NOTHING;
   return html`<td class="amount"><span data-value="${path}"${mark}>${amountText(amount)}</span>${note}</td>`;
 }
+
+/** One of the planner's differences with its sign, or an empty cell when there is none. */
+const differenceCell = (path: string, amount: Money | undefined): Html =>
+  amount === undefined
+    ? EMPTY_CELL
+    : html`<td class="amount"><span data-value="difference.${path}">${formatMoneyDifference(amount)}</span></td>`;
 
 /** A row with the cells of the three columns. */
 const row = (heading: string, cells: readonly Html[]): Html =>
@@ -126,7 +135,7 @@ function totalRow(
   return row(caption, [
     cell(`baseline.${field}`, baseline[field]),
     cell(`scenario.${field}`, scenario[field]),
-    cell(`difference.${field}`, difference[field]),
+    differenceCell(field, difference[field]),
   ]);
 }
 
@@ -138,7 +147,7 @@ function budgetRow(
   return row(caption, [
     cell(`baseline.budget.${field}`, baseline.budget[field]),
     cell(`scenario.budget.${field}`, scenario.budget[field]),
-    field === "shortfall" ? cell(`difference.${field}`, difference[field]) : EMPTY_CELL,
+    differenceCell(field, difference[field]),
   ]);
 }
 
@@ -172,7 +181,7 @@ function categoryRows(baseline: Evaluation, scenario: Evaluation, difference: Di
         `categories.${pair.key}`,
         pair.baseline,
         pair.scenario,
-        cell(`difference.categories.${pair.key}.amount`, changes.get(pair.key)),
+        differenceCell(`categories.${pair.key}.amount`, changes.get(pair.key)),
       ),
   );
 }
@@ -217,7 +226,7 @@ export const lendingKey = ({ rule, subject }: LendingCheck): string =>
 function deductionSection(estimate: DeductionEstimate): Html {
   const amount =
     estimate.status === "estimate"
-      ? html`<span data-value="interestDeduction.yearly">${formatMoney(estimate.yearly)}</span>`
+      ? html`<span data-value="interestDeduction.yearly">${formatKroner(estimate.yearly)}</span>`
       : html`<span>unknown</span>`;
   return html`<section><h2>Interest deduction</h2><p>Less tax a year, estimated: ${amount}</p>${sourceList(estimate.sources)}</section>`;
 }
@@ -231,7 +240,7 @@ function results(evaluation: ScenarioEvaluation): Html {
     "savings",
     baseline.budget.savings,
     scenario.budget.savings,
-    cell("difference.savings", difference.savings),
+    differenceCell("savings", difference.savings),
   );
   return html`<section><h2>Results</h2>
 ${compareTable("Budget a month", [
@@ -306,7 +315,7 @@ function editsForm(
     const amounts =
       shown === undefined
         ? NOTHING
-        : html`<td class="amount">${formatMoney(shown.amount)}</td><td class="amount">${amountText(shown.pastAverage)}</td>`;
+        : html`<td class="amount">${kronerText(shown.amount)}</td><td class="amount">${kronerText(shown.pastAverage)}</td>`;
     return html`<tr><th scope="row"><label for="edit-${name}">${label}</label></th><td><input type="text" id="edit-${name}" name="${name}" value="${text}" autocomplete="off"></td>${amounts}</tr>`;
   };
   const lines = [
