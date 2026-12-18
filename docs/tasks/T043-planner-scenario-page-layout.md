@@ -61,41 +61,24 @@ Follow-up tasks (not created yet):
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. Every criterion (P37, P38, W63 to W71) has tests, and all are proven.
-- Proof: 342 tests in 9 files pass with the throwaway implementation. Shown to fail: 73 on the stubs, 17 on
-  13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 252.
-  All other tests of `src/planner` and `src/planner-web` pass with it too.
-- **Done** (commits "T043: hand-off tests"):
-  - Stubs: three formatters in `src/planner-web/index.ts`; `available` and `unallocated` in `Difference`
-    (`src/planner/types.ts`), optional in the stub only.
-  - `src/planner/planner.evaluation.test.ts`: P37 (rise, fall, no change, exact type, no other new field),
-    P38 (property); P8 and the `Difference` property amended.
-  - `src/planner/planner.examples.test.ts`: E33, E34 (P37); E2 amended.
-  - `src/planner-web/planner-web.formatting.test.ts`: W63 (table), W64, W65, and the `formatKroner` invariants
-    (monotonic, at most 50 øre off, opposite sign).
-  - `src/planner-web/planner-web.exports.test.ts`: W63 (exports), W1 amended to 11 functions.
-  - `src/planner-web/planner-web.examples.test.ts`: X31, X32; X9 amended.
-  - `src/planner-web/planner-web.preview-routes.test.ts`: W70, Z17, Z18; W53, Z3 and Z4 amended.
-  - `src/planner-web/planner-web.preview-properties.test.ts`: P9 and P10 amended (W53 and W70 as properties).
-  - `src/planner-web/planner-web.pages.test.ts`: W18 and the edits form's overview amended.
-  - `tests/helpers/planner-web.ts`: expected texts (`wholeKr`, `krDifference`, `wholeKrDifference`),
-    `differenceCells`, `expectSameAsPage`, `expectWholeKroneTexts`; `expectedCells` amended for W66.
-  - `src/planner-web/planner-web.scenario-page.test.ts`: W66 (30 øre; exact texts with a rise, a fall and no
-    change), W67 (both new elements in their rows, no categories, empty difference cells), W68 (overview
-    beside the inputs; posting the filled-in form, as an example and a property for the invariant on stored
-    amounts), W69 (each change kind with amounts; the amount in a planner error), W71 (table, both charts,
-    and a server answer given to the client).
-- **Next step:** the tests gate. Then the plan phase works from the SPEC and these tests. The three formatter
-  stubs in `src/planner-web/index.ts` and the optional fields in `src/planner/types.ts` are to be replaced.
-- **Failing checks:** vitest only: the new tests fail on the stubs, as expected before the implement phase.
-  `pnpm typecheck`, `pnpm fixtures:check`, eslint and biome on `src` and `tests` pass.
-- **Files changed:** `src/planner/types.ts`, `src/planner/planner.evaluation.test.ts`,
-  `src/planner/planner.examples.test.ts`, `src/planner-web/index.ts`,
-  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes,scenario-page}.test.ts`,
-  `tests/helpers/planner-web.ts`, `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
+- **Phase and state:** plan, done. `docs/tasks/T043-plan.md` is ready for the plan gate: five steps (the
+  planner's two differences, the formatters, the compare page, the preview, the full check).
+- **Done** (commit "T043: hand-off plan"): the plan, with one open question for the owner (below).
+  The tests phase before it (commits "T043: hand-off tests") covered and proved every criterion: P37, P38
+  and W63 to W71. The approved tests are in `src/planner/planner.{evaluation,examples}.test.ts`,
+  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes,scenario-page}.test.ts`
+  and `tests/helpers/planner-web.ts`.
+- **Next step:** the plan gate. Then the implement phase starts at step 1 of the plan. It replaces the three
+  formatter stubs in `src/planner-web/index.ts` and makes the optional fields in `src/planner/types.ts`
+  required.
+- **Failing checks:** `pnpm test -- src/planner src/planner-web`: 74 of 1414 tests fail, in 9 files, all on
+  the stubs, as expected before the implement phase.
+- **Files changed:** `docs/tasks/T043-plan.md`, `docs/tasks/T043-planner-scenario-page-layout.md`,
+  `docs/STATUS.md`.
 
 SPEC-QUESTION: W53 says the compare page shows `formatMoney(ore)` for every `ore` of a result, but W18 and the
-table in § Scenario page give the interest deduction as `formatKroner`. The tests follow W18 and the table.
+table in § Scenario page give the interest deduction as `formatKroner`. The tests and the plan follow W18 and
+the table. The plan recommends a one-line change to W53 in the next spec change; the code is not affected.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk, dependencies and goal are as the owner stated them [V: decision, owner, 2026-12-18].
@@ -123,6 +106,13 @@ Settled in the tests phase:
   `evaluate.ts`, which this role may not edit. A P37 test fails until they are required [U: decision].
 - The three formatters are stubbed in `index.ts` itself, since `format.ts` is implementation. The implement
   phase replaces them with re-exports [U: decision].
+
+Settled in the plan phase:
+- The two new differences can leave the safe range for extreme amounts where the old ones did not. The page
+  then shows "Amounts are too large to calculate", the SPEC's rule for such results; no special case
+  [U: decision].
+- `client/` and `client-files.ts` do not change: the scripts already show the server's texts unchanged
+  [V: `src/planner-web/client/render.ts` and `charts.ts`, read 2026-12-18].
 
 For the two follow-up tasks:
 - Collapsible sections can be plain `details` elements and the layout plain CSS in the one stylesheet, so

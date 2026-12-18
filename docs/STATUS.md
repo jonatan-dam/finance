@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T043 (planner-web and planner, feature, risk money): **tests done and proven, at the tests gate**. Part 1 of 3: amounts.
+T043 (planner-web and planner, feature, risk money): **plan done, at the plan gate**. Part 1 of 3: amounts.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,6 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- T043: the open question in the plan (W53's wording on the interest deduction; the code is not affected).
 - T043: create the two follow-up tasks (titles in the task file).
 - Planner page design: results on the list page are in none of the three parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
