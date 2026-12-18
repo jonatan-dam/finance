@@ -3,11 +3,14 @@
 // `rateSteps`; acceptance criteria K9–K15, examples V1–V12). Index FY is index FX plus
 // fixtures/loans/facts-fy-added.json; loans F, Q, G and A are as in § Synthetic examples. Every value is
 // synthetic.
+// Amended by T040 (criterion D17): rows are planned rows, so the expected rows of the whole-row checks of
+// V1, V2, V5–V10, K14 and V11 carry extra 0, capitalised 0 and holiday null (helper `planned`). No
+// expected amount changes.
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
 import type { Rate } from "../core/index.js";
 import type { FactIndex } from "../facts/index.js";
-import type { LoanSchedule, RateStep, ScheduleInput, ScheduleRow } from "./index.js";
+import type { LoanSchedule, PlannedScheduleRow, RateStep, ScheduleInput } from "./index.js";
 import {
   amortisationSchedule,
   amortisationScheduleWithRateChanges,
@@ -21,6 +24,8 @@ import {
 import { m, pct, row, unwrap } from "../../tests/helpers/loans.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { termInput } from "../../tests/helpers/schedule-input.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { planned } from "../../tests/helpers/planned.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   emptyIndex,
@@ -66,10 +71,10 @@ function expectInterestFromSteps(result: LoanSchedule, balance: number): void {
   }
 }
 
-/** Rows of a serial loan with principal parts of 100 000 and the given interest per row. */
-function serialRows(start: number, interest: readonly number[]): ScheduleRow[] {
+/** Planned rows (T040) of a serial loan with principal parts of 100 000 and the given interest per row. */
+function serialRows(start: number, interest: readonly number[]): PlannedScheduleRow[] {
   return interest.map((int, i) =>
-    row(i + 1, 100_000 + int, int, 100_000, 0, start - 100_000 * (i + 1)),
+    planned(row(i + 1, 100_000 + int, int, 100_000, 0, start - 100_000 * (i + 1))),
   );
 }
 
@@ -236,7 +241,7 @@ describe("K11 carried rates keep the previous row's rate, with the stated carrie
         feePerPayment: m(0),
       }),
     );
-    expect(result.rows).toEqual(single);
+    expect(result.rows).toEqual(single.map(planned));
     expect(result.rows.map((r) => r.interest)).toEqual([
       4_000, 3_667, 3_333, 3_000, 2_667, 2_333, 2_000, 1_667, 1_333, 1_000, 667, 333,
     ]);
@@ -260,7 +265,7 @@ describe("K12 annuity with a term from config", () => {
     const loan = { ...LOAN_A, rate: { source: "fact", fact_prefix: "example.same_rate" } } as const;
     const result = unwrap(schedule(loan, 1_200_000, "2030-01-10"));
     const single = unwrap(amortisationSchedule(annuity4));
-    expect(result.rows).toEqual(single);
+    expect(result.rows).toEqual(single.map(planned));
     expect(result.rows.slice(0, 11).map((r) => r.payment)).toEqual(Array(11).fill(102_180));
     expect(result.rateSteps).toEqual([step(1, sameP1), step(8, sameP2)]);
   });
@@ -268,7 +273,7 @@ describe("K12 annuity with a term from config", () => {
   it("V8: loan A: rows 1–7 as the 4 % annuity (balanceAfter row 7 505 829), rows 8–12 as the annuity of 505 829 at 5 % over 5 rows (payment 102 434)", () => {
     const result = unwrap(schedule(LOAN_A, 1_200_000, "2030-01-10"));
     const first = unwrap(amortisationSchedule(annuity4));
-    expect(result.rows.slice(0, 7)).toEqual(first.slice(0, 7));
+    expect(result.rows.slice(0, 7)).toEqual(first.slice(0, 7).map(planned));
     expect(result.rows[6]?.balanceAfter).toBe(505_829);
     expect(result.rows[0]?.payment).toBe(102_180);
     const rest = unwrap(
@@ -280,23 +285,25 @@ describe("K12 annuity with a term from config", () => {
         feePerPayment: m(0),
       }),
     );
-    expect(result.rows.slice(7)).toEqual(rest.map((r, i) => ({ ...r, index: 8 + i })));
+    expect(result.rows.slice(7)).toEqual(rest.map((r, i) => planned({ ...r, index: 8 + i })));
     expect(result.rows).toHaveLength(12);
     expect(result.rows[7]).toMatchObject({ payment: 102_434, interest: 2_108 });
-    expect(result.rows[11]).toEqual(row(12, 102_434, 425, 102_009, 0, 0));
+    expect(result.rows[11]).toEqual(planned(row(12, 102_434, 425, 102_009, 0, 0)));
   });
 });
 
 describe("K13 fixed payment from config", () => {
   it("V10: loan Q with the fact rate, balance 1 000 000, as of 2030-05-31: rows 1–2 at 4 %, rows 3–5 at 5 %, payment 250 000 kept", () => {
     const result = unwrap(schedule(LOAN_Q_FACT, 1_000_000, "2030-05-31"));
-    expect(result.rows).toEqual([
-      row(1, 250_000, 3_333, 246_667, 5_000, 753_333),
-      row(2, 250_000, 2_511, 247_489, 5_000, 505_844),
-      row(3, 250_000, 2_108, 247_892, 5_000, 257_952),
-      row(4, 250_000, 1_075, 248_925, 5_000, 9_027),
-      row(5, 9_065, 38, 9_027, 5_000, 0),
-    ]);
+    expect(result.rows).toEqual(
+      [
+        row(1, 250_000, 3_333, 246_667, 5_000, 753_333),
+        row(2, 250_000, 2_511, 247_489, 5_000, 505_844),
+        row(3, 250_000, 2_108, 247_892, 5_000, 257_952),
+        row(4, 250_000, 1_075, 248_925, 5_000, 9_027),
+        row(5, 9_065, 38, 9_027, 5_000, 0),
+      ].map(planned),
+    );
     expect(result.input.kind).toBe("payment");
   });
 });
@@ -376,7 +383,7 @@ describe("K14 composition: rate and input as in T034, rows from the rate-change 
       const input = unwrap(scheduleInputFromConfig(loan, m(balance), rate.annualRate, asOf));
       expect(result.rate).toEqual(rate);
       expect(result.input).toEqual(input);
-      expect(result.rows).toEqual(unwrap(rateChangeScheduleOf(input, changes)));
+      expect(result.rows).toEqual(unwrap(rateChangeScheduleOf(input, changes)).map(planned));
     });
 
   it("V11: Z12's rate, input and rows, plus one config step (the whole result)", () => {
@@ -398,7 +405,7 @@ describe("K14 composition: rate and input as in T034, rows from the rate-change 
           row(2, 250_000, 0, 250_000, 5_000, 500_000),
           row(3, 250_000, 0, 250_000, 5_000, 250_000),
           row(4, 250_000, 0, 250_000, 5_000, 0),
-        ],
+        ].map(planned),
       },
     });
   });

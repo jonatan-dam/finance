@@ -6,21 +6,20 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
+T040 (feature, risk money, dated extras and holidays in the loan schedule): **merged**.
 T039 (feature, risk security, planner page scripts, live preview and charts): **merged**.
-T038 (feature, risk money, config: dated extras and holidays in `loans[]`): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T040, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T040 (feature, risk money): apply the config's dated extras and holidays in `loanScheduleFromConfig`; next is the spec phase.
-3. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
+2. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
-Loans follow-ups: build the `SchedulePlan` from the config's dated extras and holidays (an extra goes
-with the first payment day on or after its date); row dates and day-count interest (after core dates).
+Loans follow-ups: row dates and day-count interest (after core dates); a page warning for dated entries
+without effect, and a config field for the payment kept after a past extra, if needed (T040).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
 large `busyTimeoutMs`.
 
@@ -29,7 +28,7 @@ large `busyTimeoutMs`.
 - Planner page design: approve the mockup (whole kroner, signed differences, list results), then add a task.
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038), planner-web,
+- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038, T040), planner-web,
   secret-refs, store and config (T032); guard refused.
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
@@ -57,4 +56,4 @@ large `busyTimeoutMs`.
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18

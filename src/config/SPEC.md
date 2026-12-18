@@ -448,7 +448,8 @@ export type StoreConfig = {
 Specified in T038. Each entry in `loans[]` may carry planned extra principal payments and payment
 holidays by date, and the two per-loan rules of `src/loans/SPEC.md` § Extra payments and payment
 holidays (T037). Config validates the fields, fills in defaults and returns them in `LoanConfig`. It maps
-no date to a schedule row and builds no `SchedulePlan`; that is a follow-up loans task (Out of scope).
+no date to a schedule row and builds no `SchedulePlan`; `loanScheduleFromConfig` does that
+(`src/loans/SPEC.md` § Dated plan in the schedule from config, T040).
 
 ```ts
 import type { IsoDate, Money } from "../core/index.js";
@@ -519,15 +520,18 @@ whose range contains no payment day is valid.
 input's order, unchanged. An absent list and an empty list give the same returned loan. As for the whole
 config, the lists and their entries are frozen.
 
-**Meaning** (decided at the T038 interview for the follow-up loans task; config computes none of it).
+**Meaning** (decided at the T038 interview and specified in `src/loans/SPEC.md` § Dated plan in the
+schedule from config, T040; config computes none of it).
 Payment days, the first payment and the payment on the balance date `asOf` are as in `src/loans/SPEC.md`
 § Mapping rules and § Row rate rules: row k is the k-th planned payment day after `asOf`.
 - An extra goes with the first planned payment day on or after its `date`. An extra dated on a payment day
   goes with that payment. It is paid after that payment's regular payment (T037 rule). Two extras that go
   with the same payment are added together.
 - A holiday makes every planned payment day `d` with `from ≤ d ≤ to` a holiday row of its `kind`.
-- An entry dated on or before `asOf` is skipped, because the manual balance already includes it. For a
-  holiday, only its payment days after `asOf` count.
+- An extra dated on or before `asOf` is skipped, because the manual balance already includes it. Of a
+  holiday, only the payment days after `asOf` become holiday rows.
+- *Amended by T040:* for a loan with a term under `"extend"`, payment days up to `asOf` that are inside a
+  holiday do not use up `term_months`. Past holidays therefore stay in the list for as long as the loan runs.
 - An entry whose payment is beyond the last row of the schedule has no effect (T037 rule).
 - `after_extra_payment` and `after_payment_holiday` become the plan's `afterExtra` and `afterHoliday`. For
   an annuity with a fixed payment (`monthly_payment_ore`), they are validated and have no effect (T037).
@@ -1308,7 +1312,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].after_extra_payment` | `"keep-term"` \| `"keep-payment"` | `"keep-term"` | After an extra payment, a loan with a term keeps its remaining term (lower payment) or its payment (shorter term); set it to match the lender. No effect with `monthly_payment_ore` (T038, `src/loans/SPEC.md` § Extra payments and payment holidays) | `"keep-payment"` |
 | `loans[].after_payment_holiday` | `"extend"` \| `"keep-end"` | `"extend"` | Whether payment holidays lengthen a loan with a term or keep its last payment date; set it to match the lender. No effect with `monthly_payment_ore` (T038) | `"extend"` |
 | `loans[].extra_payments` | list of `{date, amount_ore}`, dates strictly increasing, `amount_ore` > 0 | `[]` | Planned extra principal payments; each is paid with the first planned payment on or after its date; entries on or before the balance date are skipped (T038) | `[{"date": "2030-03-20", "amount_ore": 500000}]` |
-| `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
+| `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038). Keep past holidays in the list: under `"extend"` they do not use up the term (T040) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
@@ -1420,7 +1424,7 @@ values in `config/example.json`. Owner values live in the private instance confi
     that an annuity with a fixed payment does not use.
 - T038 leaves these out:
   - Mapping dates to schedule rows, building the T037 `SchedulePlan`, and using it in
-    `loanScheduleFromConfig` and `LoanSchedule` (follow-up loans task; config may not import loans).
+    `loanScheduleFromConfig` and `LoanSchedule` (loans task T040; config may not import loans).
   - Checking entries against `start_date`, the term, `payment_day`, the form of the loan or a balance, and
     rejecting entries in the past (config reads no clock), all decided against at the T038 interview.
   - Sorting entries for the user (out-of-order lists are rejected) and merging two extras on one date
@@ -1476,7 +1480,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 - The defaults of the two loan options repeat `DEFAULT_LOAN_CONVENTIONS` in `src/loans`, because config may
   not import loans. Loans criterion M4 checks that they stay equal [U: decision] (T033).
 - The defaults `"keep-term"` and `"extend"` repeat `DEFAULT_SCHEDULE_PLAN` in `src/loans` for the same
-  reason. The follow-up loans task should check that they stay equal, as M4 does [U: decision] (T038).
+  reason. Loans criterion D15 (T040) checks that they stay equal [U: decision] (T038).
 - Whether lenders keep the term or the payment after an extra, and whether a holiday lengthens the loan
   [?]. Per-loan options with the T037 defaults; the user sets them to match the lender (T038).
 - Whether a lender credits an extra paid between two payment days on the day it is paid, or with the
@@ -1485,4 +1489,5 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Whether a holiday range should be checked to contain at least one payment day, so a typo is caught [?].
   Today such a holiday is valid and has no effect (T038).
 - Whether the planner page should report entries that the mapping skips (dated on or before the balance
-  date, or beyond the last row) [?]. Belongs to the follow-up loans task (T038).
+  date, or beyond the last row) [?]. T040 decides that `loanScheduleFromConfig` does not report them; a
+  page task can take it up again (T038).

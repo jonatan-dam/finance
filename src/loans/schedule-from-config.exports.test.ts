@@ -17,10 +17,10 @@ import type {
   RateStep,
   ResolvedRate,
   resolveLoanRate,
-  ScheduleInput,
   ScheduleInputError,
-  ScheduleRow,
 } from "./index.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { typeErrors } from "../../tests/helpers/type-check.js";
 
 // True only for identical types, readonly and optional modifiers included.
 type Equal<A, B> =
@@ -64,21 +64,31 @@ describe("N10: the exported types are exactly those of the SPEC (checked by the 
   // Amended by T035 (K16/K17): LoanSchedule gains rateSteps. Amended by T036 (R1): the field is
   // required, readonly and of type readonly RateStep[]; the Pick check fails to compile if it is
   // optional, writable or of another type. That the field is set at run time is checked by K14.
+  // Amended by T040 (D14, D17): `rows` is `readonly PlannedScheduleRow[]` in the Omit check. That check
+  // is compiled at test time (tests/helpers/type-check.ts), so the type check of the module still passes
+  // while the code type is the T035 one, and this test fails until types.ts follows the SPEC.
   it("LoanSchedule has the rate, the input, the rows and (T035) rateSteps", () => {
-    const schedule: Equal<
-      Omit<LoanSchedule, "rateSteps">,
-      {
-        readonly rate: ResolvedRate;
-        readonly input: ScheduleInput;
-        readonly rows: readonly ScheduleRow[];
-      }
-    > = true;
+    const schedule = typeErrors(
+      "src/loans/t040-loan-schedule.virtual.ts",
+      `import type { LoanSchedule, PlannedScheduleRow, ResolvedRate, ScheduleInput } from "./index.js";
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+const schedule: Equal<
+  Omit<LoanSchedule, "rateSteps">,
+  {
+    readonly rate: ResolvedRate;
+    readonly input: ScheduleInput;
+    readonly rows: readonly PlannedScheduleRow[];
+  }
+> = true;
+export { schedule };
+`,
+    );
     const steps: Equal<
       Pick<LoanSchedule, "rateSteps">,
       { readonly rateSteps: readonly RateStep[] }
     > = true;
-    expect([schedule, steps]).toEqual([true, true]);
-  });
+    expect([schedule, steps]).toEqual([[], true]);
+  }, 60_000);
 
   it("LoanScheduleError is the union of the rate, mapping and schedule errors, with five kinds", () => {
     const union: Equal<LoanScheduleError, LoanRateError | ScheduleInputError | LoanTermsError> =

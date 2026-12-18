@@ -1,4 +1,5 @@
-// Loans Schedule input from config (src/loans/SPEC.md § Public API › Schedule input from config, T033).
+// Loans Schedule input from config (src/loans/SPEC.md § Public API › Schedule input from config, T033;
+// § Dated plan in the schedule from config, T040: past payment holidays in the remaining months).
 // Maps one validated loan, its balance on `asOf` and its resolved yearly rate to the arguments of
 // amortisationSchedule or scheduleFromPayment. Builds no schedule; reads no clock and no facts.
 // The month rules are internal until core has dates (plan D8, D9): plain integers, no calendar object.
@@ -62,14 +63,31 @@ function payDay(d: Day, paymentDay: number): number {
   return Math.min(paymentDay, daysInMonth(d.year, d.month));
 }
 
+/** A date that was checked before (config, or the `asOf` check), so an invalid one is a programmer error. */
+export function validDay(date: IsoDate): Day {
+  const day = parseDay(date);
+  // Fixed message: no value from the loan (SPEC Thrown errors).
+  if (day === null) throw new TypeError("loan has a date that is not a valid calendar day");
+  return day;
+}
+
 /**
  * Payment days from the first payment (the first payment day on or after `start`) up to and including
- * `asOf`. A month count, not money (plan D9).
+ * `asOf`. Under `after_payment_holiday: "extend"`, payment days inside a configured holiday do not count
+ * (T040); config holidays do not overlap, so none is subtracted twice. A month count, not money.
  */
-function paymentsPassed(start: Day, asOf: Day, paymentDay: number): number {
-  const first = monthIndex(start) + (start.day > payDay(start, paymentDay) ? 1 : 0);
-  const onOrAfter = asOf.day >= payDay(asOf, paymentDay) ? 1 : 0;
-  return Math.max(0, monthIndex(asOf) - first + onOrAfter);
+function paymentsPassed(loan: LoanConfig, start: Day, asOf: Day): number {
+  const first = firstPaymentMonthOnOrAfter(start, loan.payment_day);
+  const last = lastPaymentMonthOnOrBefore(asOf, loan.payment_day);
+  const all = Math.max(0, last - first + 1);
+  if (loan.after_payment_holiday !== "extend") return all;
+  let insideHolidays = 0;
+  for (const holiday of loan.payment_holidays) {
+    const from = firstPaymentMonthOnOrAfter(validDay(holiday.from), loan.payment_day);
+    const to = lastPaymentMonthOnOrBefore(validDay(holiday.to), loan.payment_day);
+    insideHolidays += Math.max(0, Math.min(last, to) - Math.max(first, from) + 1);
+  }
+  return all - insideHolidays;
 }
 
 // ---- Row payment days (T035, SPEC § Row rate rules; internal, not exported from index.ts) ----
@@ -83,8 +101,13 @@ function payDayOfMonth(index: number, paymentDay: number): Day {
 }
 
 /** The month index of the first payment day on or after `d`. */
-function firstPaymentMonthOnOrAfter(d: Day, paymentDay: number): number {
+export function firstPaymentMonthOnOrAfter(d: Day, paymentDay: number): number {
   return monthIndex(d) + (d.day > payDay(d, paymentDay) ? 1 : 0);
+}
+
+/** The month index of the last payment day on or before `d`. */
+export function lastPaymentMonthOnOrBefore(d: Day, paymentDay: number): number {
+  return monthIndex(d) - (d.day < payDay(d, paymentDay) ? 1 : 0);
 }
 
 /**
@@ -162,10 +185,7 @@ export function scheduleInputFromConfig(
   if (loan.term_months === undefined || start === null) {
     throw new TypeError("loan lacks term_months or a valid start_date for a term schedule");
   }
-  const remaining = Math.max(
-    0,
-    loan.term_months - paymentsPassed(start, asOfDay, loan.payment_day),
-  );
+  const remaining = Math.max(0, loan.term_months - paymentsPassed(loan, start, asOfDay));
   if (remaining === 0 && balance > 0) return TERM_ENDED;
   return {
     ok: true,
