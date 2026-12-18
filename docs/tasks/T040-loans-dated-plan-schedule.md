@@ -69,24 +69,31 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; `docs/tasks/T040-plan.md` (5 steps) is ready for the plan gate. But the
-  tests phase is NOT finished, although its gate was approved at the partial commit `09e959b`: no test
-  exists for table P (D11), D15 or D18. Implementation should wait.
-- **Done:** the plan. Commit "T040: hand-off plan".
-- **Next step:** `pnpm task unblock T040 tests`. The tests session does the steps under "Earlier: tests
-  phase" and these two changes, then the tests gate is approved again:
-  1. `tests/helpers/schedule-from-config.ts`, `composeT035Reference`: declare the value as
-     `Omit<LoanSchedule, "rows"> & { readonly rows: readonly ScheduleRow[] }`. Declared as `LoanSchedule`,
-     it stops compiling when `types.ts` gets planned rows [L].
-  2. `schedule-from-config.dated-plan.test.ts`, the 2030-06-21 test (D2): pass the rows through a variable
-     typed `readonly ScheduleRow[]` before the cast. Otherwise lint rejects the cast as unnecessary once
-     `rows` is planned [L].
-- **Failing checks:** `pnpm test -- src/loans`: 136 failures, all in `schedule-from-config.*` (dated-plan
-  102, rate-changes 20, compose 9, rate-changes.properties 3, exports 1, properties 1), expected before
-  implementation. `pnpm typecheck` passes.
-- **Files changed:** `docs/tasks/T040-plan.md`, this file, `docs/STATUS.md`.
-- **Open question for the owner:** finish the tests phase first (recommended), or accept that D11 table P,
-  D15 and D18 stay untested? The two typing changes are needed either way.
+- **Phase and state:** implement, blocked by two frozen typing lines (disputes below). All behaviour of the
+  plan is implemented and committed. The type of `LoanSchedule.rows` (plan step 1, D14) is NOT changed yet.
+
+TEST-DISPUTE: tests/helpers/schedule-from-config.ts > composeT035Reference: it is declared to return `LoanSchedule` but returns T035 rows without `extra`, `capitalised` and `holiday`, so `tsc` fails (TS2322, line 216) when `rows` is `readonly PlannedScheduleRow[]`, the type the SPEC requires (D14).
+TEST-DISPUTE: src/loans/schedule-from-config.dated-plan.test.ts > an extra dated 2030-06-21 is on row 7 and on no other row: with the SPEC's row type the cast does not change the type, so lint fails (`no-unnecessary-type-assertion`, line 153).
+
+- **Done:** plan steps 2–4 and the comments of step 5, commit "T040: apply dated extras and holidays in the
+  schedule from config". The type change was tried on 2026-12-18 and undone: all 6121 tests passed with it,
+  but the two lines above failed type check and lint, so the commit hook rejects it.
+- **Next step (tests, session 2):** `pnpm task unblock T040 tests` if the runner did not send the task back.
+  Fix both lines in a form that passes before and after the type change:
+  1. `composeT035Reference`: declare the value type as
+     `Omit<LoanSchedule, "rows"> & { readonly rows: readonly ScheduleRow[] }` [L: not compiled].
+  2. The 2030-06-21 test: pass the rows through a variable typed `readonly ScheduleRow[]` before the cast
+     [L: not linted].
+  3. Write the missing tests, steps 2–4 under "Earlier: tests phase": table P (D11), D15 and D18. These
+     tests will now run against existing code, so a failure is a finding, not an expected failure.
+- **Then (implement):** in `src/loans/types.ts`, make `LoanSchedule.rows` `readonly PlannedScheduleRow[]` and
+  mention T040 in its comment and the file header. Run `pnpm check`.
+- **Failing checks:** `pnpm test`: 1 of 6121 fails, `schedule-from-config.exports.test.ts` > "LoanSchedule
+  has the rate, the input, the rows and (T035) rateSteps"; the type change fixes it. Type check and lint
+  pass as committed. The full `pnpm check` was not run.
+- **Not tested:** table P (the remaining months with past holidays beyond E14–E16), D15 and D18.
+- **Files changed:** `src/loans/dated-plan.ts` (new), `src/loans/schedule-input.ts`,
+  `src/loans/schedule-from-config.ts`, `src/loans/index.ts`, this file, `docs/STATUS.md`.
 
 ### Earlier: tests phase
 - **Phase and state (tests, session 1, partial):** the tests phase is NOT finished. Done:
@@ -166,6 +173,8 @@ Spec-writer's choices, not asked; they can be rejected at the gate [U]:
 - Plan phase: dated entries are mapped to rows by month arithmetic in a new internal file
   `src/loans/dated-plan.ts`. The payment-month helpers stay in `schedule-input.ts`, shared with the count of
   past holidays. `planned.ts` and `row-rates.ts` do not change [U: decision].
+- Implement phase: the behaviour was implemented before the row type (plan step 1 last), because the commit
+  hook rejects the type change until the two disputed lines change [U: decision].
 - Plan phase: a dated entry with an invalid date (config rejects it) throws a `TypeError` without values,
   as for a missing `start_date` [U: decision].
 - E1–E3 and E7–E9 reuse the rows of approved T037 examples. The other example amounts were worked out by
