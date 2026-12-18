@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. Loans: map the config's dated extras and holidays to schedule rows in `loanScheduleFromConfig`.
+2. T040 (feature, risk money): apply the config's dated extras and holidays in `loanScheduleFromConfig`; next is the spec phase.
 3. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
