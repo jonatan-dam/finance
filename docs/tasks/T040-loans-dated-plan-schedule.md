@@ -69,6 +69,15 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state:** implement (session 2), done. All plan steps are implemented.
+- **Done:** plan step 1, the last one left: `LoanSchedule.rows` is `readonly PlannedScheduleRow[]`, with its
+  comment and the file header mentioning T040 (D14). Commit "T040: schedule rows from config are planned
+  rows". No test, helper or fixture was changed.
+- **Next step:** the review phase, started by the runner.
+- **Failing checks:** none. The full `pnpm check` passes (2026-12-18).
+- **Files changed:** `src/loans/types.ts`, this file, `docs/STATUS.md`.
+
+### Earlier: tests phase, session 2
 - **Phase and state:** tests (session 2), done; awaits the tests gate. The behaviour was implemented before
   these tests, so the new tests pass (skill step 1a); no stub, `index.ts` or `types.ts` was changed.
 - **Done** (commit "T040: hand-off tests"):
