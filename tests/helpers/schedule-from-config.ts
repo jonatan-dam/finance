@@ -14,7 +14,12 @@ import type { FactIndex } from "../../src/facts/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/facts
 import { parseFacts } from "../../src/facts/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/loans
-import type { LoanSchedule, LoanScheduleError, SchedulePlan } from "../../src/loans/index.js";
+import type {
+  LoanSchedule,
+  LoanScheduleError,
+  SchedulePlan,
+  ScheduleRow,
+} from "../../src/loans/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/loans
 import {
   plannedAmortisationSchedule,
@@ -179,6 +184,9 @@ export function composeReference(
   return { ok: true, value: { rate: rate.value, input: i, rateSteps, rows: rows.value } };
 }
 
+/** The result before T040: a LoanSchedule whose rows have no extra, capitalised or holiday. */
+type T035Schedule = Omit<LoanSchedule, "rows"> & { readonly rows: readonly ScheduleRow[] };
+
 /**
  * (T035, kept for T040 criterion D1) The composition before T040: the T035 rate-change function with the
  * changes of step 4, rows bounded by termMonths (term) or maxRows (payment), and no dated entries.
@@ -188,7 +196,7 @@ export function composeT035Reference(
   balance: Money,
   asOf: IsoDate,
   facts: FactIndex,
-): MoneyResult<LoanSchedule, LoanScheduleError> {
+): MoneyResult<T035Schedule, LoanScheduleError> {
   if (!isMoney(balance) || balance < 0)
     return { ok: false, error: { kind: "invalid-input", field: "balance" } };
   const rate = resolveLoanRate(loan.rate, asOf, facts);

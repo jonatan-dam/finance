@@ -69,11 +69,38 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, blocked by two frozen typing lines (disputes below). All behaviour of the
+- **Phase and state:** tests (session 2), done; awaits the tests gate. The behaviour was implemented before
+  these tests, so the new tests pass (skill step 1a); no stub, `index.ts` or `types.ts` was changed.
+- **Done** (commit "T040: hand-off tests"):
+  - Both test disputes are resolved by typing only; no expected value changed. In an in-memory compile of
+    the whole project with `LoanSchedule.rows` as `readonly PlannedScheduleRow[]`, there are no type errors.
+    Lint was run only with the current type [L: passes after the change too].
+  - `src/loans/schedule-from-config.dated-plan.test.ts`: new D15 test; D14 now also has E14 and E15 under
+    `"extend"`, and E16. Passes.
+  - `src/loans/schedule-input.past-holidays.test.ts` (new): D11, table P under both options and both kinds;
+    the same result with and without holidays under `"keep-end"` and for the `payment` form; D16 for
+    `scheduleInputFromConfig`. Passes.
+  - `src/loans/schedule-from-config.dated-plan.properties.test.ts` (new): D18, every T040 invariant, and a
+    guard that the generated cases contain extras, both holiday kinds and rate changes. Passes.
+  - `tests/helpers/dated-plan-cases.ts` (new): the generators for D18.
+  - The stated rows of E1–E18 agree with the code, and E1–E16 also with `composeReference`.
+- **Next step:** the tests gate, `pnpm task approve T040 tests`. Then implement: in `src/loans/types.ts`, make
+  `LoanSchedule.rows` `readonly PlannedScheduleRow[]`, mention T040 in its comment and the file header, and
+  run `pnpm check`.
+- **Failing checks:** `pnpm test`: 1 of 6203 fails, `schedule-from-config.exports.test.ts` > "LoanSchedule has
+  the rate, the input, the rows and (T035) rateSteps" (D14), because `types.ts` still has `ScheduleRow[]`.
+  Expected until the implement step above. Type check, lint, format of the changed folders and
+  `pnpm fixtures:check` pass. The full `pnpm check` was not run.
+- **Not checked:** that the new tests catch deliberately introduced bugs (this role may not edit the code).
+- **Files changed:** the four files above, `tests/helpers/schedule-from-config.ts`, this file,
+  `docs/STATUS.md`.
+
+### Earlier: implement phase, session 1
+- **Phase and state:** implement, blocked by two frozen typing lines (both since resolved). All behaviour of the
   plan is implemented and committed. The type of `LoanSchedule.rows` (plan step 1, D14) is NOT changed yet.
 
-TEST-DISPUTE: tests/helpers/schedule-from-config.ts > composeT035Reference: it is declared to return `LoanSchedule` but returns T035 rows without `extra`, `capitalised` and `holiday`, so `tsc` fails (TS2322, line 216) when `rows` is `readonly PlannedScheduleRow[]`, the type the SPEC requires (D14).
-TEST-DISPUTE: src/loans/schedule-from-config.dated-plan.test.ts > an extra dated 2030-06-21 is on row 7 and on no other row: with the SPEC's row type the cast does not change the type, so lint fails (`no-unnecessary-type-assertion`, line 153).
+Resolved dispute 1: tests/helpers/schedule-from-config.ts > composeT035Reference: it is declared to return `LoanSchedule` but returns T035 rows without `extra`, `capitalised` and `holiday`, so `tsc` fails (TS2322, line 216) when `rows` is `readonly PlannedScheduleRow[]`, the type the SPEC requires (D14).
+Resolved dispute 2: src/loans/schedule-from-config.dated-plan.test.ts > an extra dated 2030-06-21 is on row 7 and on no other row: with the SPEC's row type the cast does not change the type, so lint fails (`no-unnecessary-type-assertion`, line 153).
 
 - **Done:** plan steps 2–4 and the comments of step 5, commit "T040: apply dated extras and holidays in the
   schedule from config". The type change was tried on 2026-12-18 and undone: all 6121 tests passed with it,

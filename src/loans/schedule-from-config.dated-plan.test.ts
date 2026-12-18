@@ -1,13 +1,18 @@
 // T040 loans: loanScheduleFromConfig applies the loan's dated extras and holidays (src/loans/SPEC.md
-// § Dated plan in the schedule from config; acceptance criteria D1–D10, D12–D14, D16 and the E examples
-// of § Synthetic examples). Loans C, AC(r, n) and CH are in tests/helpers/dated-plan.ts; index FY as in
+// § Dated plan in the schedule from config; acceptance criteria D1–D10, D12–D16, E14–E16 of D11, and the
+// E examples of § Synthetic examples). Loans C, AC(r, n) and CH are in tests/helpers/dated-plan.ts; index FY as in
 // T035. Unless stated: balance 1 200 000, asOf 2030-01-10, "keep-term" and "extend". Every value is
 // synthetic.
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
+import { parseConfig } from "../config/index.js";
 import type { FactIndex } from "../facts/index.js";
-import { loanScheduleFromConfig } from "./index.js";
-import type { PlannedScheduleRow } from "./index.js";
+import { DEFAULT_SCHEDULE_PLAN, loanScheduleFromConfig } from "./index.js";
+import type { PlannedScheduleRow, ScheduleRow } from "./index.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { VALID_CONFIG_FILE, validConfig, valueOf } from "../../tests/helpers/config.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import type { JsonObject } from "../../tests/helpers/json.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { m, row, unwrap } from "../../tests/helpers/loans.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -149,10 +154,11 @@ describe("D2: an extra goes with the first payment day on or after its date; ext
     });
 
   it("an extra dated 2030-06-21 is on row 7 and on no other row", () => {
-    // The cast reads the T040 row type while the code type is still the T035 one (D14).
-    const rows = rowsOf(
+    // Read as ScheduleRow first, so that the cast is valid before and after the row type changes (D14).
+    const built: readonly ScheduleRow[] = rowsOf(
       withDated(LOAN_C, { extras: [extra("2030-06-21", 300_000)] }),
-    ) as readonly PlannedScheduleRow[];
+    );
+    const rows = built as readonly PlannedScheduleRow[];
     expect(rows.filter((r) => r.extra > 0).map((r) => [r.index, r.extra])).toEqual([[7, 300_000]]);
   });
 });
@@ -506,8 +512,11 @@ describe("D14: the result is the composition of steps 1–7, with exactly four k
       1_000_000,
       "2030-05-31",
     ],
+    ["E14 extend", loanCH("extend"), 1_000_000, "2030-06-01"],
     ["E14 keep-end", loanCH("keep-end"), 1_000_000, "2030-06-01"],
+    ["E15 extend", loanCH("extend"), 1_000_000, "2030-04-10"],
     ["E15 keep-end", loanCH("keep-end"), 1_000_000, "2030-04-10"],
+    ["E16 extend", loanCH("extend"), 300_000, "2031-01-10"],
   ];
   for (const [name, loan, balance, asOf] of cases)
     it(`${name}: equals the reference composition (planned function with the plan of step 5), keys rate, input, rateSteps, rows`, () => {
@@ -515,6 +524,26 @@ describe("D14: the result is the composition of steps 1–7, with exactly four k
       expect(result).toEqual(unwrap(composeReference(loan, m(balance), asOf, FY)));
       expect(Object.keys(result).sort()).toEqual(["input", "rate", "rateSteps", "rows"]);
     });
+});
+
+describe("D15: the config defaults are the defaults of the empty plan", () => {
+  it("every loan parsed by parseConfig without the four T038 fields has DEFAULT_SCHEDULE_PLAN's afterExtra and afterHoliday", () => {
+    const doc = validConfig();
+    for (const loan of doc.loans as JsonObject[])
+      for (const field of [
+        "after_extra_payment",
+        "after_payment_holiday",
+        "extra_payments",
+        "payment_holidays",
+      ])
+        expect(loan, "the fixture has no T038 field").not.toHaveProperty(field);
+    const { loans } = valueOf(parseConfig(doc, VALID_CONFIG_FILE));
+    expect(loans.length).toBeGreaterThan(0);
+    for (const loan of loans) {
+      expect(loan.after_extra_payment).toBe(DEFAULT_SCHEDULE_PLAN.afterExtra);
+      expect(loan.after_payment_holiday).toBe(DEFAULT_SCHEDULE_PLAN.afterHoliday);
+    }
+  });
 });
 
 describe("D16: the loan and its lists are not mutated; frozen lists as config returns them are accepted", () => {
