@@ -61,7 +61,7 @@ Whole task
       file and `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implemented, C2 done; `pnpm check` passes. Waits on review and the security pass.
+- **Phase and state:** merge gate: status written as merged.
   The runner aborted after the implement phase, as the plan's Risks said: the new test files match
   `frozen_test_globs`. No test that existed before this task was changed.
 - **Done:** "T042: client property tests (P1 to P6)", "T042: JSON route property tests (P7 to P10)",
