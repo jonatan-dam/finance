@@ -45,11 +45,17 @@ Whole task
       `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
-
-How to run it: in an ad-hoc session (no role, outside `pnpm task`) on a task branch, then
-`/review-task T041` and `/security-pass T041`. Do not start it with `pnpm task next`; see the first
-decision.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** plan steps 1 to 4: the new test file with G1 to G5, F1 to F3 (38 tests, all pass)
+  (commit "T041: static tests for generated client files and forbidden tokens").
+- **Next step:** `/review-task T041` and `/security-pass T041`. Plan step 5, the by-hand proof that G1
+  and F1 fail on a change in `client/`, was not done: this role may not write `client/` [U]. The owner or
+  a reviewer can try it and undo it.
+- **Failing checks:** none.
+- **Files changed:** `src/planner-web/planner-web.client-files.test.ts`,
+  `docs/tasks/T041-client-files-static-tests.md`, `docs/STATUS.md` (and `docs/tasks/T041-plan.md`, earlier).
+- Open: C1 does not name the plan file (see plan Risks) [U].
+- Note: `node --input-type=module --check` with standard input works for G4 on Node 26 [V: tests pass].
 
 ## Decisions and assumptions (with labels)
 - Route: the runner has no path for a task that only adds tests for existing code. The tests gate refuses
@@ -67,4 +73,9 @@ decision.
 - "No new dependency" (W47) is checked in review from the diff, not by a test that pins the dependency
   list [U].
 - The parse check should use what is already installed, such as `node --check` with module input or the
-  pinned `typescript` [U].
+  pinned `typescript` [U]. Plan: Node's own parser in a child process, because the pinned `typescript`
+  reports no error for `with (a) b;`, a top-level `return` or a double `let` [V: run locally 2026-12-18].
+- The scan reads the values of `CLIENT_FILES`, not the text of `client-files.ts`, where quotes are escaped
+  and `"style"` would be missed [V: code read].
+- Forbidden tokens are plain substrings, comments included; only `Function` is a whole word [U: the plan's
+  reading of W48].

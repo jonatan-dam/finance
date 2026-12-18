@@ -6,19 +6,20 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T040 (feature, risk money, dated extras and holidays in the loan schedule): **merged**.
-T039 (feature, risk security, planner page scripts, live preview and charts): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T040, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T041 (chore, risk security, static tests for W47/W48: generator drift and forbidden tokens): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T041, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T041 (chore, risk security, tests for W47/W48: generator drift and forbidden tokens): in an ad-hoc session, not `pnpm task`.
+2. Planner-web property tests left from T039 (answer order, chart geometry, texts and attributes,
+   same-origin paths, no write from the JSON routes).
 3. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
+T041 open: the by-hand proof that the drift and token tests fail on a change in `client/` was not done [U].
 Loans follow-ups: row dates and day-count interest (after core dates); a page warning for dated entries
 without effect, and a config field for the payment kept after a past extra, if needed (T040).
 Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
@@ -52,7 +53,6 @@ large `busyTimeoutMs`.
 
 | Date | Trigger | Facts |
 |---|---|---|
-| 2026-12-17 | 2027 rates after the budget vote | `tax.2027.vote_date`, `data/tax/2027.json` |
 | Weekly in December (next 2026-12-23) | Trekktabell 2027 rate updates | `tax.trekktabell.2027_available` |
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
