@@ -62,10 +62,12 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done: all tests are written and proven; they wait for the tests gate.
-- **Proof** (`pnpm test:prove`, 2026-12-18):
+- **Phase and state:** plan, done: `docs/tasks/T046-plan.md` (7 steps, no open questions) is ready for the
+  plan gate. The tests phase is done.
+- **Proof of the tests** (`pnpm test:prove`, 2026-12-18):
   Proof: 342 tests in 8 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 36 on 9 deliberate faults, 0 by the type check only. Not checked (names that existed before): 195.
-- **Done** (commits `T046: hand-off tests`), by test file in `src/planner-web/`:
+- **Done** in this session (commit `T046: hand-off plan`): the plan.
+- **Tests** (commits `T046: hand-off tests`), by test file in `src/planner-web/`:
   - `planner-web.live.test.ts`: W92 to W96 (T1 to T6, T9, T10).
   - `planner-web.live-client.test.ts`: W97 to W101, the "no writes" part of W103, W56 for the new form (T1 to T10).
   - `planner-web.live-properties.test.ts`: the three invariants (T046), and W95 and W96 over generated input.
@@ -74,11 +76,10 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Next step:** the owner reviews the tests and the SPEC-QUESTION lines at the tests gate; then the next phase.
-- **Failing checks:** none of `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and `pnpm lint`.
-  `pnpm test` fails for the new and amended tests until the implementation exists, as intended.
-- **Files changed:** the test files above, `tests/helpers/planner-web-live.ts` (new),
-  `tests/helpers/fake-dom.ts`, this file.
+- **Next step:** after the plan gate, implement from step 1 of the plan.
+- **Failing checks:** in `src/planner-web`, 111 tests in 8 files fail and 1242 pass (run 2026-12-18), as
+  intended until the implementation exists. Other checks were not run in the plan phase.
+- **Files changed:** `docs/tasks/T046-plan.md` (new), `docs/STATUS.md`, this file.
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
   the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
 - SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
@@ -120,7 +121,11 @@ Assumptions:
 - Module, type, risk and dependencies are the same as in T043 to T045 [U].
 - `src/planner` does not change: it already gives every figure [V: `src/planner/evaluate.ts`, read 2026-12-18].
 
-For the plan:
-- The written form of the baseline plan for the fingerprint: it must handle every type in `Plan`.
-- `DocumentLike` and `ElementLike` may need more members, for example for keeping the server's own elements.
-- Let the page and `live` use the same functions for rows, positions and texts.
+Decided in the plan [U: decision]:
+- The server makes the live parts as `WireLive` data first; the page is drawn from it and the answer sends it.
+- The fingerprint's written form is JSON with the fields of each type in a fixed order, written out by hand. A
+  rate is written as its exact percent text, since it holds bigints [V: `src/core/rate.ts`, read 2026-12-18].
+- The client checks for a changed baseline before it looks for elements the page does not have, so a new
+  category in the baseline file gives the message about the baseline.
+- An answer with fewer lines than the page has is not valid, so the parts are never mixed.
+- `ElementLike` gets `children`; `DocumentLike` does not change.
