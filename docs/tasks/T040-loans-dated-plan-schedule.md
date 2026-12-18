@@ -69,6 +69,26 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state:** plan, done; `docs/tasks/T040-plan.md` (5 steps) is ready for the plan gate. But the
+  tests phase is NOT finished, although its gate was approved at the partial commit `09e959b`: no test
+  exists for table P (D11), D15 or D18. Implementation should wait.
+- **Done:** the plan. Commit "T040: hand-off plan".
+- **Next step:** `pnpm task unblock T040 tests`. The tests session does the steps under "Earlier: tests
+  phase" and these two changes, then the tests gate is approved again:
+  1. `tests/helpers/schedule-from-config.ts`, `composeT035Reference`: declare the value as
+     `Omit<LoanSchedule, "rows"> & { readonly rows: readonly ScheduleRow[] }`. Declared as `LoanSchedule`,
+     it stops compiling when `types.ts` gets planned rows [L].
+  2. `schedule-from-config.dated-plan.test.ts`, the 2030-06-21 test (D2): pass the rows through a variable
+     typed `readonly ScheduleRow[]` before the cast. Otherwise lint rejects the cast as unnecessary once
+     `rows` is planned [L].
+- **Failing checks:** `pnpm test -- src/loans`: 136 failures, all in `schedule-from-config.*` (dated-plan
+  102, rate-changes 20, compose 9, rate-changes.properties 3, exports 1, properties 1), expected before
+  implementation. `pnpm typecheck` passes.
+- **Files changed:** `docs/tasks/T040-plan.md`, this file, `docs/STATUS.md`.
+- **Open question for the owner:** finish the tests phase first (recommended), or accept that D11 table P,
+  D15 and D18 stay untested? The two typing changes are needed either way.
+
+### Earlier: tests phase
 - **Phase and state (tests, session 1, partial):** the tests phase is NOT finished. Done:
   - D17 amendments: `schedule-from-config.compose.test.ts` (N6 rows, Z1/Z2/Z3 first rows, Z12),
     `schedule-from-config.rate-changes.test.ts` (V1, V2, V5–V10 whole rows, K14, V11),
@@ -143,6 +163,11 @@ Spec-writer's choices, not asked; they can be rejected at the gate [U]:
 - Rows past the original term get their rate by the T035 rules. Today the lookup stops at `termMonths`
   [V: `src/loans/schedule-from-config.ts`, read 2026-12-18]. `rowRatesFromSeries` works by period
   boundaries, so a limit of `maxRows` for both forms does not grow the work [L].
+- Plan phase: dated entries are mapped to rows by month arithmetic in a new internal file
+  `src/loans/dated-plan.ts`. The payment-month helpers stay in `schedule-input.ts`, shared with the count of
+  past holidays. `planned.ts` and `row-rates.ts` do not change [U: decision].
+- Plan phase: a dated entry with an invalid date (config rejects it) throws a `TypeError` without values,
+  as for a missing `start_date` [U: decision].
 - E1–E3 and E7–E9 reuse the rows of approved T037 examples. The other example amounts were worked out by
   hand, not by a program [L]; the tests phase checks them against the independent reference functions. If
   one differs, it stops and reports it.

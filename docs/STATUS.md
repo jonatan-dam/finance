@@ -6,13 +6,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T040 (feature, risk money, dated extras and holidays in the loan schedule): tests phase in progress (session 1 partial: D17 amendments, example tests; property tests, table P and D15 next; see the task file).
+T040 (feature, risk money, dated extras and holidays in the loan schedule): plan written; the tests phase is still partial (property tests, table P, D15 and two typing changes missing; see the task file).
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T040 (feature, risk money): apply the config's dated extras and holidays in `loanScheduleFromConfig`; SPEC drafted, awaits the spec gate, then the tests phase.
+2. T040 (feature, risk money): apply the config's dated extras and holidays in `loanScheduleFromConfig`; finish the tests phase, then implement the plan.
 3. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
@@ -25,7 +25,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T040 spec gate: `pnpm task approve T040 spec`.
+- T040: tests gate was approved on a partial test set; before implementing, `pnpm task unblock T040 tests`.
 - Planner page design: approve the mockup (whole kroner, signed differences, list results), then add a task.
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
