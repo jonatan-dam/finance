@@ -57,20 +57,18 @@ Not in this task:
       `index.ts` do not change.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T044-plan.md` is ready for the plan gate.
-- **Done:** the plan, with 5 steps: stylesheet; order, collapsible sections and scrolling tables; summary
-  band; suggestions; full check. No open questions. Commit: "T044: hand-off plan".
-- From the tests phase ("T044: hand-off tests"): five new test files cover W72 to W82, V1 to V11 and the three
-  T044 invariants, 101 tests in all. Each was shown to fail, on the code before T044 or on a deliberate fault.
-- **Not in the new tests:** for W82, approved tests already cover the exports (W1) and that `CLIENT_FILES`
-  matches `client/` (W47). That `client/` itself does not change is for the review to see in the diff. For
-  W79, a check that only the baseline has cannot be reached: only added loans have a check of their own.
-- **Next step:** after the plan gate, the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 79 tests in the five new files fail until the layout is implemented, as
-  intended; the other 6338 pass. `pnpm format:check` finds nothing to fix in 404 files, but reports an error on
-  `.mcp.json`, a sandbox placeholder it may not read; it is not in the repository. `pnpm check` therefore
-  stops there in the sandbox (see Risks in the plan). Type check and lint were not run in this phase.
-- **Files changed:** `docs/tasks/T044-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done. Ready for review.
+- **Done:** all 5 plan steps. Commits: "T044: colours for light and dark mode, and boxes that scroll",
+  "T044: summary band with five figures", "T044: new order of the compare page, collapsible tables and
+  suggestions".
+- **For the review:** `client/`, `client-files.ts`, `index.ts`, `src/planner` and the tests are not in the
+  diff (W82). No test covers a lending check that only the baseline has, since the planner cannot give one;
+  see `status` in `lendingSection` in `compare.ts`. The pages were not looked at in a browser [U].
+- **Next step:** the review of the branch.
+- **Failing checks:** none. `pnpm check` ran through to its last part, with 6417 tests passing. In the
+  sandbox, `pnpm format:check` still prints "Permission denied" for the placeholder `.mcp.json`.
+- **Files changed:** `src/planner-web/style.ts`, `src/planner-web/compare.ts`, `src/planner-web/summary.ts`
+  (new), this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner:
@@ -124,3 +122,7 @@ Settled in the plan phase:
   contrast of only about 1.1 to the blue bar [V: calculated 2026-12-18]. The colour values are in the plan
   [U: decision].
 - `pnpm test <file>` runs one file; with `--` before the name, the whole suite runs [V: run 2026-12-18].
+
+Settled in the implement phase:
+- Plan steps 2 and 4 both change only `compare.ts` and are in one commit, after the one for the band (step 3).
+  The content follows the plan [U: decision].
