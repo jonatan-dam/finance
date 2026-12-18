@@ -15,7 +15,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T044, runner
    The T043 and T044 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. Planner page: scenario bars and lending check badges; then live updates in the new layout.
+3. T045 Planner page: scenario bars and lending check badges; then live updates in the new layout.
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -27,7 +27,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T044: create the two follow-up tasks (titles in the task file).
+- T044: create the second follow-up task, live updates (title in the task file); the first is T045.
 - Planner page design: results on the list page are in none of the parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
