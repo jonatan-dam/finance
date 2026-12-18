@@ -50,13 +50,29 @@ and V11 are amended there too)
       of `index.ts` do not change. Each `data-bar` value is on the page at most once.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the SPEC part "Bars and badges" with W83 to W91, invariants, examples U1 to U10, and the amended
-  W72, W79, W81 and V11. Commit: "T045: hand-off spec".
-- **Next step:** after the spec gate, the tests phase. Write tests for W83 to W91, and change the approved
-  tests that look for the planner's status words or for eight colours on the compare page.
-- **Failing checks:** none known; only documents changed, and `pnpm check` was not run.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** tests for W83 to W91, the (T045) invariants and U1 to U10, and the approved tests that T045
+  amends. No stubs: the public API does not change. Commits: "T045: hand-off spec", "T045: hand-off tests".
+- New test files in `src/planner-web/`:
+  - `planner-web.bars.test.ts`: W83 to W89, and the new parts of W91 (each `data-bar` once, the preview keeps
+    the planner's status words).
+  - `planner-web.bars-examples.test.ts`: U1 to U10, written out.
+  - `planner-web.bars-properties.test.ts`: the three (T045) invariants.
+- Changed test files in `src/planner-web/`:
+  - `planner-web.stylesheet.test.ts`: W90, and W81 with ten colours.
+  - `planner-web.layout.test.ts`: W72 with the budget bars in the order, W79 with the new words. Its W72, W73
+    and W82 tests also cover the unchanged parts of W91.
+  - `planner-web.layout-examples.test.ts`: V11. `planner-web.pages.test.ts`: the status words in W18.
+  - `planner-web.exports.test.ts`: W1, `Math.round` (see the decisions below).
+- Helpers in `tests/helpers/`: `planner-web-bars.ts` (new), `planner-web-layout.ts`, `css.ts`, `html.ts`.
+- Proof: 276 tests in 8 files pass with the throwaway implementation. Shown to fail: 166 on the stubs, 7 on 20
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 103.
+- **Next step:** the tests gate, with a look at the `Math.round` decision below; then the plan phase.
+- **Failing checks:** `pnpm test` fails in the new and amended tests until T045 is implemented, as intended.
+  `pnpm typecheck`, `pnpm fixtures:check` and eslint on the module and the helpers pass. In the sandbox,
+  `pnpm format:check` prints "Permission denied" for the placeholder `.mcp.json`. The full `pnpm check` was
+  not run.
+- **Files changed:** the test and helper files above, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is the follow-up task named in T044 and in `src/planner-web/SPEC.md` § Out of scope
@@ -88,3 +104,16 @@ Settled in the spec phase:
 - The texts for "not applicable" follow from the planner's rules, since the planner gives no reason there
   [V: `src/planner/lending.ts`, read 2026-12-18].
 - Amounts are in whole kroner, as in the summary band; the tables inside keep øre [U: decision].
+
+Settled in the tests phase:
+- The approved W1 test allowed `Math.round` only in `client/` and `client-files.ts`. T045 asks for the same
+  formula on the server, so the test now allows one use in all server files together, for that scale. This
+  makes an approved test less strict; the SPEC text of W1 does not name `Math.round` [U: decision].
+- No page test covers a check or a budget row that only the baseline has, since the planner cannot give one
+  [V: `src/planner/lending.ts` and `src/planner/types.ts`, read 2026-12-18].
+- The tests read "right after" as: no other element in between, apart from one around the bar itself
+  [U: decision].
+- The stylesheet tests work out which rules apply to the real elements of a page, so the selectors are free.
+  A badge needs the same border on every side [U: decision].
+- The HTML reader of the tests now accepts elements that close themselves inside an `svg`, as browsers do
+  [U: decision].
