@@ -6,7 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T044 (planner-web, feature, risk money: summary band, editable budget, collapsible tables): **merged**.
+T045 (planner-web, feature, risk money: scenario bars and lending check badges): spec written, waits for the
+spec gate.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T044, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -15,7 +16,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T044, runner
    The T043 and T044 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T045 Planner page: scenario bars and lending check badges; then live updates in the new layout.
+3. T045: tests phase after the spec gate; then the live-updates task for the new layout.
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 

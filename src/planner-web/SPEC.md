@@ -572,8 +572,9 @@ Fields of the change forms, by kind:
   - Marks an edited budget line with the text "edited" next to the amount. The amount's `data-value`
     element also has `data-edited="true"`; no other element has that attribute.
   - Shows each lending check with its rule, subject, status (`pass`, `fail`, `unknown`,
-    `not-applicable`), `reason` when it is not null (`unknown-fact` or `other-debt`), `limit` and
-    `actual` (as `formatMoney`, or `-` when null), and its sources as `<ref> [<label>]`.
+    `not-applicable`; since T045 in the words of § Scenario page, Bars and badges), `reason` when it is
+    not null (`unknown-fact` or `other-debt`), `limit` and `actual` (as `formatMoney`, or `-` when
+    null), and its sources as `<ref> [<label>]`.
   - Shows the interest deduction as `data-value="interestDeduction.yearly"` with the text
     `formatKroner(yearly)` (T043; the planner already gives whole kroner), or, without that element,
     the text "unknown", with its sources.
@@ -928,11 +929,12 @@ These are interface timings and geometry, not financial values [V: decision, T03
 
 <a id="scenario-page"></a>
 
-### Scenario page (T043, T044)
+### Scenario page (T043, T044, T045)
 
 The scenario page is the compare page. Its redesign comes in four tasks [V: decision, owner, T043 and
-T044]. T043 changed how amounts are shown. T044 adds the layout (§ Layout below). The bars and the
-lending badges, and then the live updates in the new layout, are follow-up tasks (§ Out of scope).
+T044]. T043 changed how amounts are shown. T044 added the layout (§ Layout below). T045 adds the bars and
+the lending badges (§ Bars and badges below). The live updates in the new layout are a follow-up task
+(§ Out of scope).
 
 **Where each form is used** [V: decision, owner, T043 spec]:
 
@@ -944,6 +946,7 @@ lending badges, and then the live updates in the new layout, are follow-up tasks
 | Compare page: edits form, the input fields | `formatMoney` without U+00A0 `kr` | none |
 | Compare page: edits form, the suggestion in an empty field (T044) | `formatKroner` | none |
 | Compare page: summary band (T044) | `formatKroner` | `formatKronerDifference` |
+| Compare page: texts of the bars (T045) | `formatKroner` | none |
 | Compare page: interest deduction | `formatKroner` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
 
@@ -980,7 +983,8 @@ Every figure is a field the planner already gives.
 
 **Order of the parts** [V: decision, owner, T044]. Each part is there under the same conditions as before:
 1. the heading with the scenario's name, the disclaimer, and the messages of a refused write;
-2. the **summary band**, or in its place the baseline error or the planner error;
+2. the **summary band** and then the **budget bars** (T045), or in their place the baseline error or the
+   planner error;
 3. "Changes", with the links to the change forms;
 4. "Edit the budget", then the preview panel;
 5. "Full tables";
@@ -1040,7 +1044,7 @@ No form and no error message is inside a `details`.
 - "Lending checks" has one per check, in today's order, with today's table inside. The `summary` is
   `<rule>.` or `<rule>: <subject>.`, then ` Baseline: <status>.` and ` Scenario: <status>.`, each only when
   that side has the check. So a failed or unknown check is always visible [V: decision, owner, T044].
-  The badges are a follow-up task.
+  Since T045 each `<status>` is a badge (§ Bars and badges).
 
 **Narrow screens** [V: decision, owner, T044]: at a width of 360 CSS pixels the page itself does not scroll
 sideways. Every table the server puts on the compare page stands in its own `<div class="table-scroll">`,
@@ -1052,14 +1056,97 @@ table. The band's figures wrap into as many columns as fit, down to one.
 - Every colour is a custom property, defined in `:root` for light mode and again in `:root` under
   `@media (prefers-color-scheme: dark)`. No other rule has a literal colour.
 - The properties are `--background`, `--text`, `--muted` (placeholders), `--line` (borders), `--error`, and
-  for the charts `--baseline`, `--scenario` and `--limit`. Each value is `#` and six hex digits.
+  for the charts `--baseline`, `--scenario` and `--limit`. T045 adds `--pass` and `--unknown` for the badges.
+  Each value is `#` and six hex digits.
 - `body` and `input` use `--background` and `--text`. `color-scheme: light dark` stays, for the browser's own
   controls.
 - Against `--background`, in both modes, the WCAG contrast ratio is at least 4.5 for `--text`, `--muted` and
-  `--error`, and at least 3 for `--baseline`, `--scenario` and `--limit` [L: WCAG 2 AA levels, not
-  re-checked]. These are design constants, not financial values.
+  `--error`, `--pass` and `--unknown`, and at least 3 for `--baseline`, `--scenario` and `--limit` [L: WCAG 2
+  AA levels, not re-checked]. `--limit` also has at least 3 against `--baseline` and `--scenario`, since the
+  limit line is drawn over the bars (T045). These are design constants, not financial values.
 
 The stylesheet is shared, so the colours also apply to the other pages. Their markup does not change.
+
+#### Bars and badges (T045)
+
+The server draws the bars and badges from the same evaluation as the rest of the page, so they show without
+scripts. They show the stored scenario, also after a refused write, as the summary band does. T045 adds no
+route, exported name, script, planner field or config option: `src/planner`, `client/`, `client-files.ts`,
+the wire format and the CSP stay as they are. The preview panel keeps its own two charts, and the planner's
+own status words, until the live-updates task [V: decision, owner, T045].
+
+**Budget bars** [V: decision, owner, T045]: `<section class="comparison">` right after the summary band, with
+the heading "Baseline and scenario" and the note "Amounts a month. All bars have the same scale." It is there
+exactly when the summary band is. Its rows, in this order, each have the heading in an `h3`:
+
+| Heading | `<path>` | Left out |
+|---|---|---|
+| Fixed costs | `fixedCostsTotal` | never |
+| Debt costs | `debtCostsTotal` | never |
+| Savings | `budget.savings.amount` | never |
+| the category's label, one row per category, in the order of the full table | `budget.categories.<id>.amount` | never |
+| Not allocated | `budget.unallocated` | when it is exactly 0 on both sides |
+| Shortfall | `budget.shortfall` | when it is exactly 0 on both sides |
+
+- Each row has the baseline and then the scenario. Each side is an element with `data-bar="<side>.<path>"`
+  that holds the text `<Baseline|Scenario>: <formatKroner(amount)>` and one bar. A side that does not have the
+  row is left out.
+- "Exactly 0" is about the exact øre. A shortfall of 30 øre keeps its row, with the text `0 kr`.
+- All rows of the section share one scale, over every amount they show on both sides.
+
+**Lending badges** [V: decision, owner, T045]: each status in the `summary` of a check is a badge. The word is
+always there, so neither the colour nor the symbol is the only sign.
+
+| Status | Symbol | Word | Colour | Border |
+|---|---|---|---|---|
+| `pass` | `✓` (U+2713) | Pass | `--pass` | solid |
+| `fail` | `✗` (U+2717) | Fail | `--error` | solid |
+| `unknown` | `?` | Unknown | `--unknown` | dashed |
+| `not-applicable` | `–` (U+2013) | Not applicable | `--muted` | solid |
+
+- A badge is `<span class="badge badge-<status>">` with the symbol in a `<span aria-hidden="true">` and then
+  the word. The colour is that of its text and its border; its background is the page's.
+- Without the `aria-hidden` elements, and with each run of white space read as one space, the text of the
+  `summary` is as in § Layout with the words above, for example `stress-test. Baseline: Pass. Scenario: Fail.`
+- The "Status" row of the table inside shows the same words, without a symbol. The "Reason" row does not
+  change.
+
+**Lending bars** [V: decision, owner, T045]: right after each check's `details`, and outside it, so that they
+show without opening anything. Each side that has the check is an element with
+`data-bar="<side>.lending.<key>"`, where `<key>` is `<rule>` or `<rule>.<subject>`, the baseline first. Its
+text is `<Baseline|Scenario>: ` and then:
+
+| Check on that side | Text |
+|---|---|
+| `debt-to-income` or `loan-to-value`, with `pass` or `fail` | `<actual>, limit: at most <limit>` |
+| `stress-test`, with `pass` or `fail` | `<actual> left, limit: at least <limit>` |
+| `unknown`, reason `unknown-fact` | `no amounts, a value from the lending rules is unknown` |
+| `unknown`, reason `other-debt` | `no amounts, the monthly cost of other debt is unknown` |
+| `not-applicable`, `debt-to-income` | `no amounts, no borrower is entered` |
+| `not-applicable`, `loan-to-value` | `no amounts, no property value is entered` |
+
+- `<actual>` and `<limit>` are `formatKroner` of the planner's values. A check can fail while both show the
+  same whole krone (§ Formatting rules). The badge is then still right, and the table inside shows the øre.
+- The two `not-applicable` texts follow from the planner's rules, which give that status in no other case
+  (`src/planner/SPEC.md`, Lending checks). The planner never gives it for the stress test.
+- Exactly the sides with `pass` or `fail` have a bar, drawn to `actual`, with a limit line at `limit`. Each
+  check has its own scale, over the `actual` and `limit` of both sides.
+
+**Drawing a bar** [U: decision]:
+- A bar is one `<svg aria-hidden="true">` with a `line` of class `axis` at 0, then a `rect` with the classes
+  `bar` and `baseline` or `scenario`, and for a lending check a `line` of class `limit` last, so that it is
+  drawn on top. It has no text and no `title`: its meaning is the visible text next to it.
+- The scale is that of § Charts, with the same formula and 1 000 units, from the exact øre. Positions are per
+  cent of the width with at most one decimal: `x(v) / 10` and `%`, such as `0%`, `37.7%` or `100%`. The `rect`
+  has `x` and `width`. Each line has `x1` and `x2` equal, at `x(0)` or `x(limit)`. This is geometry only; no
+  number from it is ever shown as text.
+- With per cent no `viewBox` is needed. The bars then fit every width with the same line widths, and every
+  text is normal page text that stays readable on narrow screens. There is no `style` attribute.
+- An amount that rounds to 0 units has a bar with width `0%`. The text still gives the amount.
+
+**Stylesheet**: the server's `svg` elements have `width: 100%` and `overflow: visible`, so that a limit line at
+the edge is not cut. At 360 CSS pixels the page still does not scroll sideways. The client's charts keep
+their rules.
 
 ## Acceptance criteria
 
@@ -1361,8 +1448,9 @@ Preview
 ### Scenario page layout (T044)
 
 Page
-- [ ] W72 With an evaluation, the parts of the compare page come in the order of § Layout. W18 still
-      holds: each `data-value` path is on the page at most once, with the same text as before.
+- [ ] W72 (order amended by T045) With an evaluation, the parts of the compare page come in the order of
+      § Layout. W18 still holds: each `data-value` path is on the page at most once, with the same text
+      as before.
 - [ ] W73 The band has the five figures in the stated order, each with its heading, caption and two
       `data-summary` elements. The amounts have the text `formatKroner(value)` and the differences
       `formatKronerDifference(value)` of the planner's exact values, a negative `available` included.
@@ -1382,21 +1470,59 @@ Page
 - [ ] W78 The three full tables each stand in a `details` with the stated `summary` and `aria-label`. No
       `details` on the page has `open`, and none contains a `form`, an `input` or an element with class
       `errors`.
-- [ ] W79 Each lending check has one `details` with the stated `summary`, for each of the four statuses
-      and for a check that only one side has. Inside are the status, reason, limit, actual and sources
-      as before (W18).
+- [ ] W79 (status words amended by T045) Each lending check has one `details` with the stated `summary`,
+      for each of the four statuses and for a check that only one side has. Inside are the status,
+      reason, limit, actual and sources as before (W18).
 
 Stylesheet
 - [ ] W80 Every `table` on the compare page is inside a `.table-scroll` element. The stylesheet gives
       `.table-scroll` and `[data-preview-body]` `overflow-x: auto`, and no rule has a `width` or
       `min-width` in `px`.
-- [ ] W81 The stylesheet defines the eight colour properties for light and dark mode, and uses no literal
-      colour anywhere else. The stated contrast ratios hold, calculated in the test from those values.
+- [ ] W81 (amended by T045) The stylesheet defines the ten colour properties for light and dark mode, and
+      uses no literal colour anywhere else. The stated contrast ratios hold, calculated in the test from
+      those values.
 
 Unchanged
 - [ ] W82 The compare page has the same forms as before, with the same actions and field names, the same
       one script element and the same preview panel. `CLIENT_FILES`, the CSP and the exports of
       `index.ts` do not change.
+
+### Bars and badges (T045)
+
+Budget bars
+- [ ] W83 With an evaluation, the section "Baseline and scenario" stands between the summary band and
+      "Changes", with its note. With a baseline error, a planner error or amounts too large, the page has
+      no `data-bar`. A refused write (422) shows the stored scenario's bars.
+- [ ] W84 The section has the rows of § Bars and badges in the stated order, with their headings, and for
+      each side one `data-bar` element with the stated text from the planner's exact value. "Not allocated"
+      and "Shortfall" are each left out exactly when they are 0 øre on both sides; 1 øre on one side keeps
+      the row.
+- [ ] W85 Every bar of the section has the `x` and `width` that the scale gives over all amounts shown in
+      the section (examples U1 to U3).
+
+Lending badges and bars
+- [ ] W86 Each status in a check's `summary` is one badge with the stated classes, symbol and word, for each
+      of the four statuses and for a check that only one side has. The symbol is in an `aria-hidden` element,
+      the text without it is as stated, and the "Status" row has the same words.
+- [ ] W87 Each side of each check has one `data-bar` element with the stated text, for every row of the text
+      table. It comes after the check's `details` and before the next check, and is not inside a `details`.
+- [ ] W88 Exactly the sides with `pass` or `fail` have a bar and a limit line. Their positions follow the
+      scale over that check's amounts on both sides, a negative `actual` and the limit 0 included
+      (examples U4 to U8).
+
+Drawing
+- [ ] W89 Every `svg` in the compare page as the server sends it stands in a `data-bar` element and has
+      `aria-hidden="true"`, no text and no `title`. Its parts, classes and order are as stated, every
+      horizontal position is per cent with at most one decimal, and no element has a `style` attribute.
+- [ ] W90 In the stylesheet, each badge class takes the stated colour property for its text and border, and
+      only `badge-unknown` is dashed. `--limit` has a contrast of at least 3 against `--baseline` and
+      `--scenario` in both modes, calculated in the test. The server's `svg` elements have `width: 100%` and
+      `overflow: visible`.
+
+Unchanged
+- [ ] W91 The `data-value` and `data-summary` elements and their texts, the forms, the script element, the
+      preview panel, `CLIENT_FILES`, the wire format with the planner's status words, the CSP and the exports
+      of `index.ts` do not change. Each `data-bar` value is on the page at most once.
 
 ## Invariants
 
@@ -1421,7 +1547,14 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   whole-krone form of one planner field, and equals the text for the same field in the `evaluation` rows.
 - (T044) A suggestion is never a field's value: for any scenario, posting the edits form as rendered
   leaves the stored edits unchanged.
-- (T044) For any evaluation, each lending check's status on each side is in the text of a `summary`.
+- (T044, words amended by T045) For any evaluation, the word for each lending check's status on each side is
+  in the text of a `summary`.
+- (T045) For any evaluation, every amount in the text of a bar is `formatKroner` of one planner field, and
+  no text on the page depends on the geometry.
+- (T045) For any evaluation, every bar's `x` and `x + width` lie from 0 to 100 per cent. On one scale, a
+  larger value never gives a bar that ends further left, and two equal values give equal bars.
+- (T045) For any evaluation, a lending check on one side has a bar exactly when its planner `limit` and
+  `actual` are not null. A status `unknown` never gets the badge or the word of another status.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -1584,7 +1717,28 @@ figure" is the one that shows not allocated or a shortfall.
 | V8 | B; `set-fixed-cost` `fc-insurance` 2 000,30 | Fixed costs `12 000 kr`, `Under 1 kr`. Available `27 000 kr`, `Under 1 kr`. The full table shows `+0,30 kr` and `-0,30 kr` |
 | V9 | B; food locked at 10 000. POST edits with `savings=x` and the rest empty | 422, nothing written. Savings: value `x`, placeholder `4 000 kr`. Food: empty value, no placeholder. The band shows the stored scenario |
 | V10 | X17's scenario (planner error) | No band, no `details`, no placeholder. The edits form is there, and the error stands before "Changes" |
-| V11 | B; A and `add-fixed-cost` 20 000 (planner E15, synthetic facts) | Summaries `stress-test. Baseline: pass. Scenario: fail.` and `loan-to-value: new-loan-1. Scenario: pass.` No `details` is open |
+| V11 (words amended by T045) | B; A and `add-fixed-cost` 20 000 (planner E15, synthetic facts) | Summaries, without the symbols: `stress-test. Baseline: Pass. Scenario: Fail.` and `loan-to-value: new-loan-1. Scenario: Pass.` No `details` is open |
+
+Bars and badges (T045). Baseline B, the planner's options and its synthetic lending facts; amounts in the
+second column are whole NOK. A bar is given as `x` + `width`, and "limit" is the position of the limit line.
+The spaces inside the amounts of the texts are U+00A0.
+
+| # | Baseline and scenario | Expected on the compare page |
+|---|---|---|
+| U1 | B; change A (X8) | Largest amount 13 800. Every `x` is `0%`. Widths, baseline then scenario: fixed costs `87%`, `87%`; debt costs `7.2%`, `21.7%`; savings `29%`, `29%`; food `100%`, `91.3%`; transport and other `33.3%`, `30.4%`. No rows "Not allocated" and "Shortfall". Text of `scenario.debtCostsTotal`: `Scenario: 3 000 kr` |
+| U2 | B; A and `add-fixed-cost` 30 000 (planner E6) | Largest amount 42 000. Fixed costs `28.6%`, `100%`; debt costs `2.4%`, `7.1%`; savings `9.5%`, `0%`. Shortfall `0%`, `11.9%`, with the texts `Baseline: 0 kr` and `Scenario: 5 000 kr`. No row "Not allocated" |
+| U3 | B without categories; A (planner E33) | Largest amount 23 000. Not allocated `100%`, `91.3%`. No row "Shortfall" |
+| U4 | B; A and `add-fixed-cost` 20 000 (planner E15) | Stress test: baseline `Baseline: 16 200 kr left, limit: at least 0 kr`, bar `37.7%` + `62.3%`; scenario `Scenario: -9 800 kr left, limit: at least 0 kr`, bar `0%` + `37.7%`. Both limits and both axis lines at `37.7%`. Badges Pass and Fail |
+| U5 | B; A (X8) | Debt to income: baseline `0%` + `3%`, scenario `0%` + `18%`, limits at `100%`, text `Scenario: 720 000 kr, limit: at most 4 000 000 kr`. Loan to value, scenario only: `0%` + `100%`, limit at `100%`, badge Pass |
+| U6 | B; A with other secured debt 100 000 (planner E25) | Loan to value: `Scenario: 700 000 kr, limit: at most 600 000 kr`, bar `0%` + `100%`, limit at `85.7%`, badge Fail |
+| U7 | B; A with no property value, and change O (planner E22) | Stress test, scenario: badge Unknown, text `Scenario: no amounts, the monthly cost of other debt is unknown`, no `svg`. Its baseline side has the bar `0%` + `100%` and the limit at `0%`. Loan to value: badge Not applicable, text `Scenario: no amounts, no property value is entered`, no `svg` |
+| U8 | B; A, with every lending fact `?` (planner E21) | Every badge is Unknown, every text of a check ends with `no amounts, a value from the lending rules is unknown`, and no check has an `svg`. The budget bars are as in U1 |
+| U9 | B with no borrowers; no changes (planner E20) | Debt to income: two badges Not applicable, texts `Baseline: no amounts, no borrower is entered` and the same for `Scenario` |
+| U10 | X17's scenario (planner error) | No `data-bar`, no badge and no `svg` in the server's page |
+
+Manual check for T045 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
+full width, in light and dark mode, with and without scripts: bars, limit lines and badges are easy to see
+and tell apart, a limit line at either edge is visible, and the page does not scroll sideways.
 
 Manual check for T044 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
 full width, in light and dark mode, with and without scripts: the page does not scroll sideways, wide
@@ -1615,7 +1769,7 @@ private instance config. The values below are synthetic.
 
 T039 adds no config option. The preview is always on, and the forms work the same without scripts.
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
-start closed, the colours are fixed, and light or dark mode follows the browser.
+start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -1626,14 +1780,15 @@ the port is part of the private instance setup (ADR 0010).
   store schema).
 - Comparing several scenarios with each other, export and printing.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
-  pages without scripts; saving from the script (autosave); updating the compare page's own tables in
+  pages without scripts (added in T045 as bars); saving from the script (autosave); updating the compare page's own tables in
   place; previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
   stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
   `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
-- Follow-up task: Planner page: scenario bars and lending check badges (server-drawn baseline and scenario
-  bars; lending checks with a status badge and a limit line).
-- Follow-up task: Planner page: live updates in the new scenario layout. Until then the preview panel stays,
-  and the band and the suggestions change only when the page loads.
+- Follow-up task: Planner page: live updates in the new scenario layout. Until then the preview panel stays
+  with its own charts, and the band, the suggestions, the bars and the badges change only when the page
+  loads.
+- T045: bars for income, available money, single incomes and debts, and past averages; differences in the
+  bars; new names for the rules and subjects of the checks; badges in the preview panel.
 - T044: remembering which sections are open, a switch for light and dark mode, stacked table rows on narrow
   screens, a suggestion for a locked line (the planner does not give one), and the layout of the list,
   change-form and confirmation pages.
@@ -1685,9 +1840,12 @@ the port is part of the private instance setup (ADR 0010).
   same-origin `fetch` as the spec expects [L]. The manual check covers this.
 - T043: an amount below half a krone that is not a difference shows as `0 kr`, for example a small
   shortfall in the preview [U: decision]. The table on the compare page shows its øre.
-- T043, for the badge task: the look and wording of the badge for the lending status `unknown` [?]. T044
-  shows the status as plain text. The question about the "not allocated or shortfall" figure is settled
-  in § Layout.
+- T043: the badge for the lending status `unknown` is settled in § Bars and badges (T045), and the "not
+  allocated or shortfall" figure in § Layout (T044).
+- T045: whether screen readers read a `summary` with badges, and the texts of the bars, in a useful way [U].
+  They are normal page text, so this does not block the task.
+- T045: whether every current browser draws `svg` lines and bars with positions in per cent and no
+  `viewBox` as expected [L]. The manual check covers this.
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
