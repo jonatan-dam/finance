@@ -75,7 +75,11 @@ export type RouteName =
   | "change-add"
   | "change-delete"
   | "change-move"
-  | "edits";
+  | "edits"
+  | "client-script"
+  | "evaluation"
+  | "preview-edits"
+  | "preview-change";
 
 export type LogEvent =
   | "login"

@@ -1,8 +1,10 @@
 // The request pipeline (SPEC § Request pipeline, § Logging; plan D7). The checks run in the SPEC's order;
 // the first one that fails gives the response.
 
+import { CLIENT_FILES } from "./client-files.js";
 import { BIND_ADDRESS, MAX_BODY_BYTES } from "./limits.js";
 import { internalError, messagePage, notFound, redirect, type Reply } from "./pages.js";
+import { isPreviewRoute, PREVIEW_ROUTES, refusedReply } from "./preview.js";
 import { matchRoute } from "./routes.js";
 import { SCENARIO_ROUTES } from "./scenarios.js";
 import { CLEARED_COOKIE, createSessions, sameSecret, type Session } from "./sessions.js";
@@ -11,7 +13,7 @@ import type { LogEntry, PlannerWeb, PlannerWebDeps, WebRequest } from "./types.j
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "content-security-policy":
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; require-trusted-types-for 'script'; trusted-types 'none'",
   "x-content-type-options": "nosniff",
   "referrer-policy": "same-origin",
   "cache-control": "no-store",
@@ -52,13 +54,18 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
       (scheme) => origin.startsWith(scheme) && hosts.has(origin.slice(scheme.length)),
     );
 
-  /** Check 5: the CSRF token, and the origin and site when the browser names them. */
-  const isOwnForm = ({ headers }: WebRequest, form: URLSearchParams, csrf: string): boolean => {
+  /** A `sec-fetch-site` header, when the browser sends one, that names this origin or a typed URL. */
+  const isOwnSite = (site: string | undefined): boolean =>
+    site === undefined || site === "same-origin" || site === "none";
+
+  /**
+   * Check 5: the CSRF token, and the origin and site when the browser names them. `token` is the
+   * form's `csrf` field, or for the JSON routes the `x-csrf-token` header (T039).
+   */
+  const isOwnForm = ({ headers }: WebRequest, token: string, csrf: string): boolean => {
     const { origin, "sec-fetch-site": site } = headers;
     return (
-      sameSecret(form.get("csrf") ?? "", csrf) &&
-      (origin === undefined || isOwnOrigin(origin)) &&
-      (site === undefined || site === "same-origin" || site === "none")
+      sameSecret(token, csrf) && (origin === undefined || isOwnOrigin(origin)) && isOwnSite(site)
     );
   };
 
@@ -93,12 +100,22 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
         body: STYLESHEET,
         event: null,
       };
+    if (name === "client-script") {
+      const file = `${match.file}.js`;
+      const text = Object.hasOwn(CLIENT_FILES, file) ? CLIENT_FILES[file] : undefined;
+      if (text === undefined) return notFound(null);
+      const scriptType = { "content-type": "text/javascript; charset=utf-8" };
+      return { status: 200, headers: scriptType, body: text, event: null };
+    }
     if (name === "login") return login(match.query.get("token") ?? "", headers["cookie"]);
 
     // 3. Session
     const check = sessions.check(headers["cookie"]);
-    if (check.kind !== "live")
-      return signInPage(check.kind === "expired" ? "session-expired" : null);
+    const json = isPreviewRoute(name);
+    if (check.kind !== "live") {
+      const event = check.kind === "expired" ? "session-expired" : null;
+      return json ? refusedReply(401, "session", event) : signInPage(event);
+    }
     const { session } = check;
     const { csrf } = session;
     progress.session = session;
@@ -107,13 +124,20 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
     if (method === "POST") {
       // 4. Body
       if (!isForm(headers["content-type"]))
-        return messagePage(415, "Wrong content type", "Only a form can be posted.", csrf);
+        return json
+          ? refusedReply(415, "media-type")
+          : messagePage(415, "Wrong content type", "Only a form can be posted.", csrf);
       if (body.length > MAX_BODY_BYTES)
-        return messagePage(413, "Too large", "The form is too large.", csrf);
+        return json
+          ? refusedReply(413, "too-large")
+          : messagePage(413, "Too large", "The form is too large.", csrf);
 
-      // 5. CSRF
+      // 5. CSRF. The JSON routes read the token from the header only, so a plain form post
+      // cannot reach them.
       form = new URLSearchParams(new TextDecoder().decode(body));
-      if (!isOwnForm(request, form, csrf)) {
+      const token = json ? (headers["x-csrf-token"] ?? "") : (form.get("csrf") ?? "");
+      if (!isOwnForm(request, token, csrf)) {
+        if (json) return refusedReply(403, "csrf", "csrf-refused");
         const reason = "The form did not come from this page. Reload the page and try again.";
         return messagePage(403, "Refused", reason, csrf, "csrf-refused");
       }
@@ -124,16 +148,19 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
       sessions.end(session);
       return redirect("/", "logout", { "set-cookie": CLEARED_COOKIE });
     }
+    if (name === "evaluation" && !isOwnSite(headers["sec-fetch-site"]))
+      return refusedReply(403, "csrf", "csrf-refused");
     const { id, index, query } = match;
-    return SCENARIO_ROUTES[name]({
+    const visit = {
       deps,
       route: name,
       csrf,
       id,
       index,
-      query: (key) => query.get(key) ?? "",
-      field: (key) => form.get(key) ?? "",
-    });
+      query: (key: string) => query.get(key) ?? "",
+      field: (key: string) => form.get(key) ?? "",
+    };
+    return isPreviewRoute(name) ? PREVIEW_ROUTES[name](visit) : SCENARIO_ROUTES[name](visit);
   };
 
   return {
@@ -146,7 +173,9 @@ export function createPlannerWeb(deps: PlannerWebDeps): PlannerWeb {
       try {
         reply = await answer(request, progress);
       } catch {
-        reply = internalError(progress.session?.csrf ?? null);
+        reply = isPreviewRoute(progress.route)
+          ? refusedReply(500, "internal", "internal-error")
+          : internalError(progress.session?.csrf ?? null);
       }
       const { status, headers, body, event } = reply;
       deps.log({ method: loggedMethod(request.method), route: progress.route, status, event });

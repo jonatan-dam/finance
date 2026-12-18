@@ -28,8 +28,9 @@ export function pageReply(
   csrf: string | null,
   body: Html,
   event: LogEvent | null = null,
+  script = false,
 ): Reply {
-  return { status, headers: HTML_TYPE, body: document(title, csrf, body), event };
+  return { status, headers: HTML_TYPE, body: document(title, csrf, body, script), event };
 }
 
 export function redirect(
@@ -68,19 +69,31 @@ export function conflictPage(csrf: string, id: string): Reply {
 
 // ---- Parts ----
 
-/** A POST form with its CSRF token and, for a write to an existing scenario, the revision shown. */
+/**
+ * A POST form with its CSRF token and, for a write to an existing scenario, the revision shown. With
+ * `preview`, the path of its preview route, the client script previews what is typed (T039).
+ */
 export function postForm(
   action: string,
   csrf: string,
   revision: number | null,
   content: Html,
   style = "stacked",
+  preview: string | null = null,
 ): Html {
   const shown =
     revision === null
       ? NOTHING
       : html`<input type="hidden" name="revision" value="${String(revision)}">`;
-  return html`<form method="post" action="${action}" class="${style}"><input type="hidden" name="csrf" value="${csrf}">${shown}${content}</form>`;
+  const previewed = preview === null ? NOTHING : html` data-preview="${preview}"`;
+  return html`<form method="post" action="${action}" class="${style}"${previewed}><input type="hidden" name="csrf" value="${csrf}">${shown}${content}</form>`;
+}
+
+export const DISCLAIMER = "Estimates for planning, not financial advice.";
+
+/** The preview panel; hidden until the client script shows it (SPEC § Interactive pages; T039). */
+export function previewPanel(id: string): Html {
+  return html`<section id="preview" class="preview" data-preview-source="${scenarioPath(id, "/evaluation")}" hidden><h2>Preview</h2><p class="note">${DISCLAIMER}</p><div data-preview-body></div></section>`;
 }
 
 export function textField(name: string, caption: string, value: string): Html {
@@ -181,8 +194,10 @@ export function changeFormPage(
   });
   const content = html`<input type="hidden" name="kind" value="${kind}">${controls}<button>Add this change</button>`;
   const action = scenarioPath(record.id, "/changes");
-  const body = html`${errorList(refused?.errors ?? null)}${postForm(action, csrf, record.revision, content)}${backToScenario(record.id)}`;
-  return pageReply(refused === null ? 200 : 422, title, csrf, body);
+  const preview = scenarioPath(record.id, "/preview/changes");
+  const form = postForm(action, csrf, record.revision, content, "stacked", preview);
+  const body = html`${errorList(refused?.errors ?? null)}${form}${previewPanel(record.id)}${backToScenario(record.id)}`;
+  return pageReply(refused === null ? 200 : 422, title, csrf, body, null, true);
 }
 
 /** In place of a change form when there is no plan to change. */

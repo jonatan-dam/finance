@@ -6,15 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
+T039 (feature, risk security, planner page scripts, live preview and charts): **merged**.
 T038 (feature, risk money, config: dated extras and holidays in `loans[]`): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T038, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011 accepted; 0009 accepted (T022).
-Runner state (`pnpm task status`) is the source of truth for phases.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
 2. Loans: map the config's dated extras and holidays to schedule rows in `loanScheduleFromConfig`.
-3. T039: planner page with the app's own scripts, live recalculation and charts (ADR 0013; spec first).
+3. Planner page: manual browser check of scripts and charts; a tests-only task for W47/W48 (static scan, drift test).
+   Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 

@@ -41,8 +41,15 @@ export function html(markup: TemplateStringsArray, ...parts: readonly Part[]): H
 
 export const NOTHING: Html = html``;
 
-/** A complete page. With `csrf`, the token of the session, it has the logout form. */
-export function document(title: string, csrf: string | null, body: Html): string {
+/** The one script element (SPEC § Interactive pages, Client scripts › Pages; T039). */
+const CLIENT_SCRIPT = html`
+<script type="module" src="/client/planner.js"></script>`;
+
+/**
+ * A complete page. With `csrf`, the token of the session, it has the logout form. With `script`, a page
+ * with a preview panel, it loads the app's own client script once in `head`.
+ */
+export function document(title: string, csrf: string | null, body: Html, script = false): string {
   const logout =
     csrf === null
       ? NOTHING
@@ -53,7 +60,7 @@ export function document(title: string, csrf: string | null, body: Html): string
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css">${script ? CLIENT_SCRIPT : NOTHING}
 </head>
 <body>
 <header><p>Planner</p>${logout}</header>

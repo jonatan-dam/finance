@@ -21,6 +21,7 @@ import {
   cellElements,
   cells,
   CHANGE_KINDS,
+  CLIENT_SCRIPT,
   CHANGE_POSTS,
   evaluated,
   expectedCells,
@@ -67,7 +68,9 @@ describe("W16 no page has a script, an inline style, an event attribute or an ou
     const { steps } = await tour();
     for (const { name, response, expected } of steps) {
       if (response.status === 303) continue;
-      expect(response.body, name).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=|javascript:/i);
+      // Amended by T039: the only script is CLIENT_SCRIPT, at most once (where, is W49's).
+      const rest = response.body.replace(CLIENT_SCRIPT, "");
+      expect(rest, name).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=|javascript:/i);
       expect(response.body, name).not.toMatch(/[a-z][a-z0-9+.-]*:\/\/|["'(]\/\//i);
       if (expected.route === "style" && response.status === 200)
         expect(response.body, name).not.toMatch(/@import|url\(/i);

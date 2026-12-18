@@ -18,6 +18,10 @@ import { type Json, readJson, repoPath } from "../../tests/helpers/json.js";
 import type * as store from "../store/index.js";
 import * as plannerWeb from "./index.js";
 
+const CLIENT_FILES_TS = "src/planner-web/client-files.ts";
+const BUILD_CLIENT_TS = "src/planner-web/build-client.ts";
+const isClientFile = (file: string): boolean => file.startsWith("src/planner-web/client/");
+
 const SPEC_FUNCTIONS = [
   "createPlannerWeb",
   "formatMoney",
@@ -98,6 +102,8 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
       (module) => `src/${module}/index.js`,
     ),
     "src/planner-web/demo.ts": ["node:fs", "node:path"],
+    // Amended by T039: the generator, with the type-stripping tool the plan chooses.
+    [BUILD_CLIENT_TS]: ["node:fs", "node:path", "node:url", "node:module", "typescript"],
     "src/planner-web/main.ts": ENTRY_BUILTINS,
     "src/planner-web/demo-main.ts": ENTRY_BUILTINS,
   };
@@ -106,7 +112,9 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
 
   it("every import is an own file, ../{core,config,planner}/index.js, node:http or node:crypto, with the exceptions for the startup files", () => {
     expect(sources.map((s) => s.file)).toContain("src/planner-web/index.ts");
-    for (const { file, text } of sources)
+    // client-files.ts holds JavaScript with import statements inside strings; its own imports are
+    // checked on the syntax tree in the T039 block below.
+    for (const { file, text } of sources.filter((s) => s.file !== CLIENT_FILES_TS))
       for (const spec of importSpecifiers(text)) {
         const target = resolved(file, spec);
         expect(
@@ -174,10 +182,14 @@ describe("W1 src/planner-web imports only core, config and planner, plus node:ht
 
   it("no computed import, global fetch, console or Math.random; process and the clock only in the two entry files", () => {
     const entries = ["src/planner-web/main.ts", "src/planner-web/demo-main.ts"];
-    for (const { file, text } of sources) {
+    // Amended by T039: client-files.ts holds the client's JavaScript as strings (checked by W47 and W48),
+    // and client files call the injected env.fetch; their globals are checked in the T039 block below.
+    for (const { file, text } of sources.filter((s) => s.file !== CLIENT_FILES_TS)) {
       const code = stripComments(text);
       expect(hasComputedImport(text), file).toBe(false);
-      expect(code, file).not.toMatch(/\bfetch\s*\(|\bglobalThis\b|\bconsole\./);
+      const fetchCall = isClientFile(file) ? /(?<![.\w$])fetch\s*\(/ : /\bfetch\s*\(/;
+      if (file !== "src/planner-web/client/planner.ts") expect(code, file).not.toMatch(fetchCall);
+      expect(code, file).not.toMatch(/\bglobalThis\b|\bconsole\./);
       expect(code, file).not.toMatch(/\bMath\.random\b/);
       // The entry files set process.exitCode, so that everything is closed before the process ends.
       if (entries.includes(file)) expect(code, file).not.toMatch(/\bprocess\.exit\b/);
@@ -223,11 +235,15 @@ describe("W1 src/planner-web has no rate, limit or tax literal and no floating-p
     }
   });
 
-  it("no floating-point helpers", () => {
-    for (const { file, text } of moduleSources("planner-web"))
-      expect(stripComments(text), file).not.toMatch(
-        /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\bMath\.round\b|\btoLocaleString\b|\bIntl\b/,
+  it("no floating-point helpers (amended by T039: Math.round for chart geometry only in client/ and client-files.ts)", () => {
+    for (const { file, text } of moduleSources("planner-web")) {
+      const code = stripComments(text);
+      expect(code, file).not.toMatch(
+        /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\btoLocaleString\b|\bIntl\b/,
       );
+      if (!isClientFile(file) && file !== CLIENT_FILES_TS)
+        expect(code, file).not.toMatch(/\bMath\.round\b/);
+    }
   });
 
   it("the protocol limits are named constants in limits.ts with the SPEC's values", () => {
@@ -256,4 +272,136 @@ describe("W1 src/planner-web has no rate, limit or tax literal and no floating-p
       MAX_BASELINE_BYTES: "1048576",
     });
   });
+});
+
+describe("W1 as amended by T039: build-client.ts, client-files.ts and client/", () => {
+  const sources = moduleSources("planner-web");
+  const clientSources = sources.filter((s) => isClientFile(s.file));
+  const ENTRY = "src/planner-web/client/planner.ts";
+  const BROWSER_GLOBALS = new Set([
+    "document",
+    "fetch",
+    "setTimeout",
+    "clearTimeout",
+    "FormData",
+    "URLSearchParams",
+    "window",
+    "self",
+    "navigator",
+    "globalThis",
+  ]);
+
+  type ModuleImport = { readonly spec: string; readonly typeOnly: boolean };
+
+  /** Static imports and re-exports, read from the syntax tree (so text inside strings is not an import). */
+  function moduleImports(file: string, text: string): ModuleImport[] {
+    const found: ModuleImport[] = [];
+    for (const statement of ts.createSourceFile(file, text, ts.ScriptTarget.ES2024).statements) {
+      if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
+        const clause = statement.importClause;
+        const named = clause?.namedBindings;
+        const typeOnly =
+          clause !== undefined &&
+          (clause.phaseModifier === ts.SyntaxKind.TypeKeyword ||
+            (clause.name === undefined &&
+              named !== undefined &&
+              ts.isNamedImports(named) &&
+              named.elements.length > 0 &&
+              named.elements.every((e) => e.isTypeOnly)));
+        found.push({ spec: statement.moduleSpecifier.text, typeOnly });
+      } else if (
+        ts.isExportDeclaration(statement) &&
+        statement.moduleSpecifier !== undefined &&
+        ts.isStringLiteral(statement.moduleSpecifier)
+      ) {
+        const named = statement.exportClause;
+        const typeOnly =
+          statement.isTypeOnly ||
+          (named !== undefined &&
+            ts.isNamedExports(named) &&
+            named.elements.length > 0 &&
+            named.elements.every((e) => e.isTypeOnly));
+        found.push({ spec: statement.moduleSpecifier.text, typeOnly });
+      }
+    }
+    return found;
+  }
+
+  it("the client has source files, among them the entry file client/planner.ts", () => {
+    expect(clientSources.map((s) => s.file)).toContain(ENTRY);
+  });
+
+  it("files in client/ import values only from ./<name>.js in client/, and types only from there or ../wire.js", () => {
+    // Reading of W1 [U, test-writer]: other client files need the structural interfaces of client/dom.ts,
+    // so a type import from ./<name>.js is allowed too (SPEC-QUESTION in the task file).
+    expect(clientSources.map((s) => s.file)).toContain(ENTRY);
+    for (const { file, text } of clientSources) {
+      expect(hasComputedImport(text), file).toBe(false);
+      for (const { spec, typeOnly } of moduleImports(file, text)) {
+        const sibling = /^\.\/[a-z-]+\.js$/.test(spec);
+        if (typeOnly)
+          expect(sibling || spec === "../wire.js", `${file} imports type "${spec}"`).toBe(true);
+        else expect(sibling, `${file} imports "${spec}"`).toBe(true);
+      }
+    }
+  });
+
+  it("client-files.ts exists and imports nothing", () => {
+    const generated = sources.find((s) => s.file === CLIENT_FILES_TS);
+    if (generated === undefined) throw new Error(`${CLIENT_FILES_TS} does not exist`);
+    expect(moduleImports(generated.file, generated.text)).toEqual([]);
+  });
+
+  it("build-client.ts exists and no other non-test file imports it", () => {
+    expect(sources.map((s) => s.file)).toContain(BUILD_CLIENT_TS);
+    const target = BUILD_CLIENT_TS.replace(/\.ts$/, "");
+    const importers = moduleSources(".")
+      .map(({ file, text }) => ({ file: posix.normalize(file), text }))
+      .filter(({ file, text }) =>
+        moduleImports(file, text).some(
+          ({ spec }) =>
+            spec.startsWith(".") &&
+            posix.join(posix.dirname(file), spec).replace(/\.[jt]s$/, "") === target,
+        ),
+      );
+    expect(importers.map((s) => s.file)).toEqual([]);
+  });
+
+  it("only client/planner.ts refers to the browser globals; other client files use what the env passes in", () => {
+    // Resolved by the type checker without DOM or Node types: a name that does not resolve to a
+    // declaration in client/ refers to a global.
+    expect(clientSources.map((s) => s.file)).toContain(ENTRY);
+    const program = ts.createProgram(
+      clientSources.map((s) => repoPath(s.file)),
+      {
+        target: ts.ScriptTarget.ES2024,
+        lib: ["lib.es2024.d.ts"],
+        module: ts.ModuleKind.NodeNext,
+        moduleResolution: ts.ModuleResolutionKind.NodeNext,
+        noEmit: true,
+        types: [],
+      },
+    );
+    const checker = program.getTypeChecker();
+    const clientDir = posix.dirname(repoPath(ENTRY));
+    const uses: string[] = [];
+    for (const { file } of clientSources) {
+      const source = program.getSourceFile(repoPath(file));
+      if (source === undefined) throw new Error(`${file} is not in the program`);
+      const walk = (node: ts.Node): void => {
+        if (ts.isTypeNode(node)) return;
+        if (ts.isIdentifier(node) && BROWSER_GLOBALS.has(node.text)) {
+          const declarations = checker.getSymbolAtLocation(node)?.declarations ?? [];
+          const local = declarations.some((d) =>
+            d.getSourceFile().fileName.startsWith(`${clientDir}/`),
+          );
+          if (!local) uses.push(`${file}: ${node.text}`);
+        }
+        ts.forEachChild(node, walk);
+      };
+      walk(source);
+    }
+    expect(uses.filter((use) => !use.startsWith(`${ENTRY}:`))).toEqual([]);
+    expect(uses.filter((use) => use.endsWith(": globalThis"))).toEqual([]);
+  }, 30_000);
 });
