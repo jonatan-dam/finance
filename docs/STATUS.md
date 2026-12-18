@@ -6,15 +6,13 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T041 (chore, risk security, static tests for W47/W48: generator drift and forbidden tokens): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T041, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T042 (chore, risk security, property tests for the planner-web preview and charts): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T042 (chore, risk security): planner-web property tests left from T039 (answer order, chart geometry,
-   texts and attributes, same-origin paths, the JSON routes). Task file written, not started.
-3. Planner page: manual browser check of scripts and charts.
+2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].

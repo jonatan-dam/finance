@@ -61,9 +61,33 @@ Whole task
       file and `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged.
+  The runner aborted after the implement phase, as the plan's Risks said: the new test files match
+  `frozen_test_globs`. No test that existed before this task was changed.
+- **Done:** "T042: client property tests (P1 to P6)", "T042: JSON route property tests (P7 to P10)",
+  "T042: P8 reaches a wrong token as the only fault". Counts or fixed examples are in each test (C1).
+- **C2 (each property can fail):** all ten tried on 2026-12-18, with the changes of the plan's step 7 made one
+  at a time in a scratch copy, never in this working tree. Each made the property's own test fail:
+  - P1 every answer shown; P2 width from 0, and uncharted rows in the domain; P3 domain from `actual` only.
+  - P4 `String(ore)` for an amount (fails in the `beforeAll` of the P4 and P5 block, which then skips its
+    tests), and the raw `reason` of a refusal; P5 attribute `data-ore`; P6 any value that starts with `/`.
+  - P7 `update` before the answer (`preview-edits`); P9 empty text for null; P10 stored edits kept (edits only).
+  - P8 token read from the form field when the header is absent: the first version of the test did **not**
+    fail. The case came up in about 0.2% of runs. The generator is now weighted and counts each kind of wrong
+    token as the only fault; the test then fails as it should.
+- **Next step:** `pnpm task unblock T042 review`, then `pnpm task` (review, then the merge gate). Run
+  `/security-pass T042` by hand before approving the merge; the chore phases have none.
+- **Failing checks:** none.
+- **Files changed:** `src/planner-web/planner-web.client-properties.test.ts`,
+  `src/planner-web/planner-web.preview-properties.test.ts`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+- Plan: P6 is tested one way. A request needs a value with a single leading `/`, but not every such value
+  must give a request: the client also refuses, for example, a query string [V: code read; U: the reading].
+- Plan: P4 allows a bar title with an empty amount text when a side is null, as the approved W61 test does;
+  the SPEC does not word this case [U].
+- Plan: C2 is done by hand, by changing a source file for a moment and undoing it. This needs a session
+  without a role [V: guard read 2026-12-18].
 - Route: same as T041. The runner has no path for a task that only adds tests for existing code, so this
   is a chore done in an ad-hoc session [V: T041 Decisions; U: that the owner wants the same route here].
 - The list of properties comes from T039 Progress, step 5, and the (T039) lines of SPEC § Invariants.
@@ -78,3 +102,7 @@ Not started.
   range for chart values, so the rules are tested there too [U].
 - If an existing helper is not enough, the generator is written in the new test file; a change to a shared
   helper needs the owner's agreement [U].
+- P10 differs from the plan [U]: the comparison reuses the existing W53 check (each preview text against the
+  page) instead of a record equality; generated added changes cover six kinds, all ten kinds are fixed examples on baseline B.
+- P8 and P7 count runs per refusal reason or route with a lower limit of 3 runs, as some reasons are rare [U].
+  P8 also counts each kind of wrong token on a POST with nothing else wrong, with the same limit.
