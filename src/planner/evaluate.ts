@@ -131,11 +131,13 @@ function differenceOf(baseline: Evaluation, scenario: Evaluation): Difference {
     fixedCostsTotal: change((e) => e.fixedCostsTotal),
     debtCostsTotal: change((e) => e.debtCostsTotal),
     firstYearInterestTotal: change((e) => e.firstYearInterestTotal),
+    available: change((e) => e.budget.available),
     savings: change((e) => e.budget.savings.amount),
     categories: scenario.budget.categories.map(({ id }, i) => ({
       id,
       amount: change((e) => e.budget.categories[i]?.amount ?? ZERO),
     })),
+    unallocated: change((e) => e.budget.unallocated),
     shortfall: change((e) => e.budget.shortfall),
   };
 }
