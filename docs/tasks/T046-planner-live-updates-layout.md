@@ -62,8 +62,10 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, in progress: all tests are written, the proof lacks one fault.
-- **Done** (commit `T046: hand-off tests`), by test file in `src/planner-web/`:
+- **Phase and state:** tests, done: all tests are written and proven; they wait for the tests gate.
+- **Proof** (`pnpm test:prove`, 2026-12-18):
+  Proof: 342 tests in 8 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 36 on 9 deliberate faults, 0 by the type check only. Not checked (names that existed before): 195.
+- **Done** (commits `T046: hand-off tests`), by test file in `src/planner-web/`:
   - `planner-web.live.test.ts`: W92 to W96 (T1 to T6, T9, T10).
   - `planner-web.live-client.test.ts`: W97 to W101, the "no writes" part of W103, W56 for the new form (T1 to T10).
   - `planner-web.live-properties.test.ts`: the three invariants (T046), and W95 and W96 over generated input.
@@ -72,12 +74,9 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Next step:** add one fault to `.scratch/broken.json` that removes the kind from the links to the change
-  forms on the compare page. Run `pnpm test:prove`, `pnpm typecheck` and `pnpm fixtures:check`, add the `Proof:`
-  line here, and update `docs/STATUS.md` (it still says that the spec waits for approval).
-- **Failing checks:** `pnpm test:prove`: NOT PROVEN, only for the W82 test "the links to the 10 change forms are
-  still there with an evaluation", which has no fault yet. Type check and lint passed; `pnpm fixtures:check` was
-  not run. The new and amended tests fail until the implementation exists, as intended.
+- **Next step:** the owner reviews the tests and the SPEC-QUESTION lines at the tests gate; then the next phase.
+- **Failing checks:** none of `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and `pnpm lint`.
+  `pnpm test` fails for the new and amended tests until the implementation exists, as intended.
 - **Files changed:** the test files above, `tests/helpers/planner-web-live.ts` (new),
   `tests/helpers/fake-dom.ts`, this file.
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
