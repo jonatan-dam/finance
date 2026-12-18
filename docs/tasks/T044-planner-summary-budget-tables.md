@@ -57,13 +57,28 @@ Not in this task:
       `index.ts` do not change.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. Waits for the owner's approval.
-- **Done:** § Layout in `src/planner-web/SPEC.md` with criteria W72 to W82, three invariants and examples V1 to
-  V11; W53 corrected. Commit: "T044: hand-off spec".
-- **Next step:** after approval, the tests phase: tests for W72 to W82 and V1 to V11, and the three T044
-  invariants as property tests.
-- **Failing checks:** none known. No check was run; only Markdown files changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests, done. Waits for the owner's approval at the tests gate.
+- **Done:** tests for W72 to W82, V1 to V11 and the three T044 invariants. Commit: "T044: hand-off tests".
+  No interface stubs: the SPEC adds no exported name or type. No approved test changed.
+  - `planner-web.layout.test.ts`: W72 (order, unique `data-value`), W73 (band), W74 (the six rows, with V1 and
+    V3 to V7, and a shortfall of 30 øre), W75 (same markup for every sign, errors, 422), W78 (full tables),
+    W79 (lending checks), W80 (the page part), W82 (forms, script, panel, CSP).
+  - `planner-web.suggestions.test.ts`: W76 (placeholders, text above the form) and W77 (posting as rendered,
+    typed text after a refused post).
+  - `planner-web.stylesheet.test.ts`: W80 (the stylesheet part) and W81 (colours, contrast).
+  - `planner-web.layout-examples.test.ts`: V1 to V3 and V8 to V11, with the amounts written out.
+  - `planner-web.layout-properties.test.ts`: the three T044 invariants, with a fixed seed.
+- Proof: 101 tests in 5 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 22 on
+  26 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0.
+- **Not in the new tests:** for W82, approved tests already cover the exports (W1) and that `CLIENT_FILES`
+  matches `client/` (W47). That `client/` itself does not change is for the review to see in the diff. For
+  W79, a check that only the baseline has cannot be reached: only added loans have a check of their own.
+- **Next step:** after approval, the plan phase.
+- **Failing checks:** `pnpm test`: the new tests that need the layout fail until it is implemented, as
+  intended. Type check, lint and `fixtures:check` pass. `pnpm format:check` found nothing to fix in 404 files,
+  but reported an error on `.mcp.json`, a sandbox placeholder it may not read; it is not in the repository.
+- **Files changed:** the five test files above in `src/planner-web/`, `tests/helpers/planner-web-layout.ts`,
+  `tests/helpers/css.ts`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner:
@@ -101,3 +116,11 @@ Settled in the spec phase:
   suggestions change only when the page loads; the text above the form says so [U: decision].
 - T043's open question is settled: W53 now names `formatKroner` for the deduction. The approved tests and the
   code already do this [V: `docs/tasks/T043-plan.md`, open questions].
+
+Settled in the tests phase:
+- Each figure of the band stands in an element of its own, with its heading first and no text but the stated
+  parts. The tests leave the element names and the other class names open [U: decision].
+- "Not allocated" and "Shortfall" are compared for the same markup each on its own, since W75 speaks of the
+  sign of the difference only [U: decision].
+- `baselineDocument` in `tests/helpers/planner-web-layout.ts` repeats a private function of the approved
+  `planner-web.preview-properties.test.ts`, so that this file did not have to change [U: decision].
