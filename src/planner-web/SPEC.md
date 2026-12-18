@@ -554,7 +554,8 @@ Fields of the change forms, by kind:
   lists every scenario by name, sorted by name and then id (compared by UTF-16 code units), and shows
   the create form. An unreadable scenario is listed after the others, sorted by id, as "Unreadable
   scenario" with its id and a delete link.
-- The **compare** (show) page:
+- The **compare** (show) page. The order of its parts, the summary band, the collapsible sections and the
+  suggestions in the edits form are in § Scenario page, Layout (T044):
   - Shows the disclaimer "Estimates for planning, not financial advice." near the top.
   - Has three columns, baseline, scenario and difference, for every money value of `Evaluation` and
     `Difference`. Each value sits in an element with `data-value="<side>.<path>"`, where `<side>` is
@@ -927,11 +928,11 @@ These are interface timings and geometry, not financial values [V: decision, T03
 
 <a id="scenario-page"></a>
 
-### Scenario page (T043)
+### Scenario page (T043, T044)
 
-The scenario page is the compare page. Its redesign comes in three tasks [V: decision, owner, T043
-spec]. This first one changes how amounts are shown, on today's page and preview. The new layout and the
-live updates in it are follow-up tasks (§ Out of scope).
+The scenario page is the compare page. Its redesign comes in four tasks [V: decision, owner, T043 and
+T044]. T043 changed how amounts are shown. T044 adds the layout (§ Layout below). The bars and the
+lending badges, and then the live updates in the new layout, are follow-up tasks (§ Out of scope).
 
 **Where each form is used** [V: decision, owner, T043 spec]:
 
@@ -941,6 +942,8 @@ live updates in it are follow-up tasks (§ Out of scope).
 | Compare page: descriptions of the changes, and an amount in a planner error | `formatMoney` | none |
 | Compare page: edits form, "In the scenario" and "Past average" | `formatKroner` | none |
 | Compare page: edits form, the input fields | `formatMoney` without U+00A0 `kr` | none |
+| Compare page: edits form, the suggestion in an empty field (T044) | `formatKroner` | none |
+| Compare page: summary band (T044) | `formatKroner` | `formatKronerDifference` |
 | Compare page: interest deduction | `formatKroner` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
 
@@ -968,6 +971,95 @@ the rows `budget.available` and `budget.unallocated`.
 - Rounding is for display only. No rounded amount is stored, sent back in a form, compared or used in a
   calculation. Lending statuses come from the planner's exact amounts, so a check can fail while its
   amount and limit show the same whole krone. The compare page's table then shows the øre.
+
+#### Layout (T044)
+
+T044 changes the compare page's markup and the stylesheet only. It adds no route, exported name, script or
+planner field: `src/planner`, `client/`, `client-files.ts`, the wire format and the CSP stay as they are.
+Every figure is a field the planner already gives.
+
+**Order of the parts** [V: decision, owner, T044]. Each part is there under the same conditions as before:
+1. the heading with the scenario's name, the disclaimer, and the messages of a refused write;
+2. the **summary band**, or in its place the baseline error or the planner error;
+3. "Changes", with the links to the change forms;
+4. "Edit the budget", then the preview panel;
+5. "Full tables";
+6. "Lending checks";
+7. "Interest deduction";
+8. "Rename", "Duplicate", the delete link and the link to all scenarios.
+
+**Summary band**: `<section class="summary">` with the heading "Summary" and the note "Amounts a month in
+the scenario. Differences are from the baseline." It has five figures in this order. Each has a heading,
+the scenario's amount, a caption and the difference:
+
+| Heading | Amount | Difference | Caption |
+|---|---|---|---|
+| Available | `scenario.budget.available` | `difference.available` | Difference |
+| Not allocated, or Shortfall | see the next table | see the next table | see the next table |
+| Income after tax | `scenario.netIncome` | `difference.netIncome` | Difference |
+| Fixed costs | `scenario.fixedCostsTotal` | `difference.fixedCostsTotal` | Difference |
+| Debt costs | `scenario.debtCostsTotal` | `difference.debtCostsTotal` | Difference |
+
+The second figure shows one of two amounts. The planner never gives a side both an `unallocated` and a
+`shortfall` above 0 (`src/planner/SPEC.md`, Budget rules 6 and 7), so these rows cover every case:
+
+| Scenario | Baseline | Heading and amount | Difference | Caption |
+|---|---|---|---|---|
+| `shortfall` > 0 | `unallocated` = 0 | Shortfall, `scenario.budget.shortfall` | `difference.shortfall` | Difference |
+| `shortfall` > 0 | `unallocated` > 0 | Shortfall, `scenario.budget.shortfall` | `difference.available` | Change in available money |
+| `unallocated` > 0 | `shortfall` = 0 | Not allocated, `scenario.budget.unallocated` | `difference.unallocated` | Difference |
+| `unallocated` > 0 | `shortfall` > 0 | Not allocated, `scenario.budget.unallocated` | `difference.available` | Change in available money |
+| both 0 | `shortfall` > 0 | Shortfall, `scenario.budget.shortfall` (`0 kr`) | `difference.shortfall` | Difference |
+| both 0 | `shortfall` = 0 | Not allocated, `scenario.budget.unallocated` (`0 kr`) | `difference.unallocated` | Difference |
+
+- The rows with "Change in available money" are the owner's choice [V: decision, owner, T044]. The fifth
+  row is there so that a shortfall that went away is not shown as "No change" [U: decision].
+- The amount and the difference each stand in an element with `data-summary="<path>"`, with the paths of the
+  tables above. The element's text is exactly the formatted amount. The band has no `data-value`, so each
+  `data-value` stays unique on the page [U: decision].
+- A difference looks the same whether it is a rise, a fall or no change: nothing but its text depends on
+  the sign [V: decision, owner, T044].
+- The band is there exactly when the planner gave an evaluation. After a refused write it shows the stored
+  scenario, as the tables do.
+
+**Suggestion in an empty field** [V: decision, owner, T044]: in the edits form, the input of a line has
+`placeholder="<formatKroner(amount)>"`, where `amount` is the line's amount in `scenario.budget`, exactly
+when there is an evaluation and the line's `edited` is false. Otherwise it has no `placeholder`.
+- For a locked line the planner gives only the locked value, so there is no suggestion to show. This also
+  holds when a refused write left that field empty.
+- A suggestion is never the input's `value`. An empty field is posted as empty and stays unlocked.
+- The columns "In the scenario" and "Past average" stay, so the amount is also there as normal text.
+- The text above the form is "An amount you fill in is kept. An empty field follows the suggestion, shown
+  in grey. Suggestions are updated when you save."
+
+**Collapsible sections** are `details` elements with a `summary`, and work without scripts. None has the
+`open` attribute, so all start closed on every page load, also after a save [V: decision, owner, T044].
+No form and no error message is inside a `details`.
+- "Full tables" has three: "Budget a month", "Incomes a month" and "Debts". The `summary` is the table's
+  former caption. The table has no `caption`, and has the same text as `aria-label` instead.
+- "Lending checks" has one per check, in today's order, with today's table inside. The `summary` is
+  `<rule>.` or `<rule>: <subject>.`, then ` Baseline: <status>.` and ` Scenario: <status>.`, each only when
+  that side has the check. So a failed or unknown check is always visible [V: decision, owner, T044].
+  The badges are a follow-up task.
+
+**Narrow screens** [V: decision, owner, T044]: at a width of 360 CSS pixels the page itself does not scroll
+sideways. Every table the server puts on the compare page stands in its own `<div class="table-scroll">`,
+which scrolls sideways when the table is wider. `[data-preview-body]` does the same for the preview's
+table. The band's figures wrap into as many columns as fit, down to one.
+
+**Light and dark mode**: the pages follow the browser's setting. There is no switch and no stored choice
+[U: decision]. In the stylesheet:
+- Every colour is a custom property, defined in `:root` for light mode and again in `:root` under
+  `@media (prefers-color-scheme: dark)`. No other rule has a literal colour.
+- The properties are `--background`, `--text`, `--muted` (placeholders), `--line` (borders), `--error`, and
+  for the charts `--baseline`, `--scenario` and `--limit`. Each value is `#` and six hex digits.
+- `body` and `input` use `--background` and `--text`. `color-scheme: light dark` stays, for the browser's own
+  controls.
+- Against `--background`, in both modes, the WCAG contrast ratio is at least 4.5 for `--text`, `--muted` and
+  `--error`, and at least 3 for `--baseline`, `--scenario` and `--limit` [L: WCAG 2 AA levels, not
+  re-checked]. These are design constants, not financial values.
+
+The stylesheet is shared, so the colours also apply to the other pages. Their markup does not change.
 
 ## Acceptance criteria
 
@@ -1192,9 +1284,9 @@ JSON routes
       (repository spy), and the stored revision and document are unchanged afterwards.
 - [ ] W52 Each row of the handler table gives its status and body. An unknown id with a bad `revision`
       gives 404, and a stale `revision` with a bad field gives 409.
-- [ ] W53 (amended by T043) For the same scenario and the same fields, take every `ore` in a
-      `preview-edits` result. `formatMoney(ore)`, or `formatMoneyDifference(ore)` for a difference, equals
-      the compare page's `data-value` text for the same value after `edits` is posted with those fields
+- [ ] W53 (amended by T043 and T044) For the same scenario and the same fields, take every `ore` in a
+      `preview-edits` result. `formatMoney(ore)`, or `formatMoneyDifference(ore)` for a difference, or
+      `formatKroner(ore)` for the deduction, equals the compare page's `data-value` text for the same value after `edits` is posted with those fields
       (`-` for null). The same holds for `preview-change` against `change-add`, including the new item's
       id. The rows come in the stated order with the stated headings and `inBudgetChart`. No row has a
       null difference, and `edited` matches `data-edited`.
@@ -1266,6 +1358,46 @@ Preview
 - [ ] W71 Given such a `result`, the preview table and the chart titles show those texts unchanged,
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
+### Scenario page layout (T044)
+
+Page
+- [ ] W72 With an evaluation, the parts of the compare page come in the order of § Layout. W18 still
+      holds: each `data-value` path is on the page at most once, with the same text as before.
+- [ ] W73 The band has the five figures in the stated order, each with its heading, caption and two
+      `data-summary` elements. The amounts have the text `formatKroner(value)` and the differences
+      `formatKronerDifference(value)` of the planner's exact values, a negative `available` included.
+      A scenario with no changes and no edits shows `No change` five times.
+- [ ] W74 Each of the six rows of the table for the second figure gives its heading, amount, difference
+      and caption (examples V1 and V3 to V7).
+- [ ] W75 The band's elements and attributes, apart from `data-summary`, are the same for a rise, a fall
+      and no change. With a baseline error, a planner error or amounts too large, the page has no
+      `data-summary`, and the error stands before "Changes". A refused write (422) shows the stored
+      scenario's band.
+- [ ] W76 In the edits form, an input has the stated `placeholder` exactly when the page has an evaluation
+      and the line is not edited. The `value` of an unlocked line is empty, apart from typed text after a
+      refused write (W77). With a planner error, no input has a `placeholder`.
+- [ ] W77 Posting the edits form as the page rendered it leaves the stored edits unchanged, also when
+      every field is empty. After a refused `edits` post, each input has the typed text as `value`, and a
+      locked line that was emptied has no `placeholder` (example V9).
+- [ ] W78 The three full tables each stand in a `details` with the stated `summary` and `aria-label`. No
+      `details` on the page has `open`, and none contains a `form`, an `input` or an element with class
+      `errors`.
+- [ ] W79 Each lending check has one `details` with the stated `summary`, for each of the four statuses
+      and for a check that only one side has. Inside are the status, reason, limit, actual and sources
+      as before (W18).
+
+Stylesheet
+- [ ] W80 Every `table` on the compare page is inside a `.table-scroll` element. The stylesheet gives
+      `.table-scroll` and `[data-preview-body]` `overflow-x: auto`, and no rule has a `width` or
+      `min-width` in `px`.
+- [ ] W81 The stylesheet defines the eight colour properties for light and dark mode, and uses no literal
+      colour anywhere else. The stated contrast ratios hold, calculated in the test from those values.
+
+Unchanged
+- [ ] W82 The compare page has the same forms as before, with the same actions and field names, the same
+      one script element and the same preview panel. `CLIENT_FILES`, the CSP and the exports of
+      `index.ts` do not change.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -1285,6 +1417,11 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   is at most 50 øre from the exact amount. `formatKroner(−m)` is `formatKroner(m)` with the other sign,
   except that 0 has none.
 - (T043) No page, preview or form post changes a stored amount because of display rounding.
+- (T044) For any baseline and scenario that the planner evaluates, every amount in the band is the
+  whole-krone form of one planner field, and equals the text for the same field in the `evaluation` rows.
+- (T044) A suggestion is never a field's value: for any scenario, posting the edits form as rendered
+  leaves the stored edits unchanged.
+- (T044) For any evaluation, each lending check's status on each side is in the text of a `summary`.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -1431,6 +1568,28 @@ revision 1. "Header" means `x-csrf-token` with the session's CSRF token.
 | Z17 (T043) | Z4 with `category.cat-food=10000,50` | Food: baseline `{ ore: 1380000, text: "13 800 kr" }`, scenario `{ ore: 1000050, text: "10 001 kr" }`, difference `{ ore: -379950, text: "-3 800 kr" }`. The row looks 1 kr off, as intended |
 | Z18 (T043) | Z4 with `category.cat-food=13800,30` on X6's scenario, `revision=1` | Food: difference `{ ore: 30, text: "Under 1 kr" }` |
 
+Scenario page layout (T044). Baseline B and the planner's options; amounts in the second column are whole
+NOK, and the spaces in the expected amounts are U+00A0 (U+0020 in `No change` and `Under 1`). "Second
+figure" is the one that shows not allocated or a shortfall.
+
+| # | Baseline and scenario | Expected on the compare page |
+|---|---|---|
+| V1 | B; change A (X8) | Available `25 000 kr`, `-2 000 kr`. Second figure: Not allocated `0 kr`, `No change`. Income after tax `40 000 kr`, `No change`. Fixed costs `12 000 kr`, `No change`. Debt costs `3 000 kr`, `+2 000 kr`. Placeholders: savings `4 000 kr`, food `12 600 kr`, transport and other `4 200 kr` |
+| V2 | V1 with food locked at 10 000,50 (X31) | Food: value `10 000,50`, no placeholder. Transport and other: empty value, placeholder `5 500 kr` |
+| V3 | B; A and `add-fixed-cost` 30 000 (planner E6) | Available `-5 000 kr`, `-32 000 kr`. Second figure: Shortfall `5 000 kr`, `+5 000 kr`. Fixed costs `42 000 kr`, `+30 000 kr`. Every placeholder is `0 kr` |
+| V4 | B without categories; A (planner E33) | Second figure: Not allocated `21 000 kr`, `-2 000 kr` |
+| V5 | B without categories; V3's changes | Second figure: Shortfall `5 000 kr`, `-32 000 kr`, caption "Change in available money" |
+| V6 | B without categories, with a fixed cost `fc-extra` 30 000; `remove-fixed-cost` `fc-extra` | Second figure: Not allocated `23 000 kr`, `+30 000 kr`, caption "Change in available money" |
+| V7 | B with a fixed cost `fc-extra` 30 000; `remove-fixed-cost` `fc-extra` | Second figure: Shortfall `0 kr`, `-3 000 kr`, caption "Difference" |
+| V8 | B; `set-fixed-cost` `fc-insurance` 2 000,30 | Fixed costs `12 000 kr`, `Under 1 kr`. Available `27 000 kr`, `Under 1 kr`. The full table shows `+0,30 kr` and `-0,30 kr` |
+| V9 | B; food locked at 10 000. POST edits with `savings=x` and the rest empty | 422, nothing written. Savings: value `x`, placeholder `4 000 kr`. Food: empty value, no placeholder. The band shows the stored scenario |
+| V10 | X17's scenario (planner error) | No band, no `details`, no placeholder. The edits form is there, and the error stands before "Changes" |
+| V11 | B; A and `add-fixed-cost` 20 000 (planner E15, synthetic facts) | Summaries `stress-test. Baseline: pass. Scenario: fail.` and `loan-to-value: new-loan-1. Scenario: pass.` No `details` is open |
+
+Manual check for T044 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
+full width, in light and dark mode, with and without scripts: the page does not scroll sideways, wide
+tables scroll in their own box, and the text, placeholders, charts and sections are readable and usable.
+
 Manual check (not a test): with `pnpm finance:demo` in a current browser, the panel and charts appear,
 the browser console shows no CSP or Trusted Types errors, and with scripts turned off the pages behave
 as before.
@@ -1455,7 +1614,8 @@ private instance config. The values below are synthetic.
 | `tax.income_year`, `tax.finnmark_zone` (existing) | | | Mapped to `PlannerOptions` | see config SPEC |
 
 T039 adds no config option. The preview is always on, and the forms work the same without scripts.
-T043 adds none either: the rounding and the sign rules are fixed.
+T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
+start closed, the colours are fixed, and light or dark mode follows the browser.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -1470,10 +1630,13 @@ the port is part of the private instance setup (ADR 0010).
   place; previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
   stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
   `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
-- T043, part 2. Follow-up task: Planner page: new scenario layout (the summary band, the suggestion in
-  each empty budget field, server-drawn bars, lending checks with badges and limit lines, full tables in
-  collapsible sections, narrow screens, light and dark mode).
-- T043, part 3. Follow-up task: Planner page: live updates in the new scenario layout.
+- Follow-up task: Planner page: scenario bars and lending check badges (server-drawn baseline and scenario
+  bars; lending checks with a status badge and a limit line).
+- Follow-up task: Planner page: live updates in the new scenario layout. Until then the preview panel stays,
+  and the band and the suggestions change only when the page loads.
+- T044: remembering which sections are open, a switch for light and dark mode, stacked table rows on narrow
+  screens, a suggestion for a locked line (the planner does not give one), and the layout of the list,
+  change-form and confirmation pages.
 - T043: colours for differences, new row headings, results on the list page, whole kroner in the tables
   with øre, and a config option for rounding.
 - TLS in the app, the VPN, and any proxy or port forward (private instance setup).
@@ -1522,9 +1685,11 @@ the port is part of the private instance setup (ADR 0010).
   same-origin `fetch` as the spec expects [L]. The manual check covers this.
 - T043: an amount below half a krone that is not a difference shows as `0 kr`, for example a small
   shortfall in the preview [U: decision]. The table on the compare page shows its øre.
-- T043, for the layout task: which difference the "not allocated or shortfall" figure shows when the
-  baseline has money left and the scenario a shortfall, or the other way round [?]; the look and
-  wording of the badge for the lending status `unknown` [?]. Neither blocks T043.
+- T043, for the badge task: the look and wording of the badge for the lending status `unknown` [?]. T044
+  shows the status as plain text. The question about the "not allocated or shortfall" figure is settled
+  in § Layout.
+- T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
+  in it [U]. The manual check covers this, so it does not block the task.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.
