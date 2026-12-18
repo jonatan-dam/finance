@@ -26,6 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
+- Planner page design: approve the mockup (whole kroner, signed differences, list results), then add a task.
 - T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038), planner-web,
