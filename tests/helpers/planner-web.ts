@@ -33,6 +33,7 @@ import {
 } from "../../src/planner-web/index.js";
 import { control, elements, formsTo, type HtmlElement, parsePage, textContent } from "./html.js";
 import { readJson } from "./json.js";
+import type { ResultResponse } from "./planner-web-client.js";
 import {
   baselineB,
   changeA,
@@ -524,6 +525,25 @@ export function kr(amount: number): string {
   return `${amount < 0 ? "-" : ""}${groups},${digits.slice(-2)}${NBSP}kr`;
 }
 
+/** The SPEC's whole-krone form (T043), written independently: the nearest krone, half away from zero. */
+export function wholeKr(amount: number): string {
+  const krone = (BigInt(Math.abs(amount)) + 50n) / 100n;
+  const groups = String(krone).replace(/\B(?=(?:\d{3})+$)/g, NBSP);
+  return `${amount < 0 && krone > 0n ? "-" : ""}${groups}${NBSP}kr`;
+}
+
+const withPlus = (amount: number, text: string): string => (amount > 0 ? `+${text}` : text);
+
+/** The SPEC's form of a difference with øre (T043). */
+export const krDifference = (amount: number): string =>
+  amount === 0 ? "No change" : withPlus(amount, kr(amount));
+
+/** The SPEC's form of a difference in whole kroner (T043). */
+export function wholeKrDifference(amount: number): string {
+  if (amount === 0) return "No change";
+  return Math.abs(amount) < 50 ? `Under 1${NBSP}kr` : withPlus(amount, wholeKr(amount));
+}
+
 const cellText = (amount: number | null): string => (amount === null ? "-" : kr(amount));
 
 function evaluationCells(side: string, e: Evaluation): [string, number | null][] {
@@ -560,18 +580,43 @@ function evaluationCells(side: string, e: Evaluation): [string, number | null][]
   ].map(([path, amount]) => [`${side}.${path}`, amount]);
 }
 
-/** Every `data-value` path the SPEC asks for, with its text. */
+/**
+ * Scenario minus baseline for every `difference` path, worked out here from the two sides, so that a
+ * field the planner leaves out is missed (T043).
+ */
+export function differenceCells({ baseline, scenario }: ScenarioEvaluation): [string, number][] {
+  const change = (amount: (e: Evaluation) => number): number => amount(scenario) - amount(baseline);
+  return [
+    ["difference.netIncome", change((e) => e.netIncome)],
+    ["difference.fixedCostsTotal", change((e) => e.fixedCostsTotal)],
+    ["difference.debtCostsTotal", change((e) => e.debtCostsTotal)],
+    ["difference.firstYearInterestTotal", change((e) => e.firstYearInterestTotal)],
+    ["difference.available", change((e) => e.budget.available)],
+    ["difference.savings", change((e) => e.budget.savings.amount)],
+    ...baseline.budget.categories.map(({ id }): [string, number] => [
+      `difference.categories.${id}.amount`,
+      change((e) => e.budget.categories.find((c) => c.id === id)?.amount ?? NaN),
+    ]),
+    ["difference.unallocated", change((e) => e.budget.unallocated)],
+    ["difference.shortfall", change((e) => e.budget.shortfall)],
+  ];
+}
+
+/**
+ * Every `data-value` path the SPEC asks for, with its text: øre on both sides, a sign or "No change" for a
+ * difference, and whole kroner for the deduction (W18 and W66, as amended by T043).
+ */
 export function expectedCells(ev: ScenarioEvaluation): Record<string, string> {
-  const { categories, ...totals } = ev.difference;
-  const cells: [string, number | null][] = [
-    ...evaluationCells("baseline", ev.baseline),
-    ...evaluationCells("scenario", ev.scenario),
-    ...Object.entries(totals).map(([k, v]): [string, number] => [`difference.${k}`, v]),
-    ...categories.map((c): [string, number] => [`difference.categories.${c.id}.amount`, c.amount]),
+  const texts: [string, string][] = [
+    ...[
+      ...evaluationCells("baseline", ev.baseline),
+      ...evaluationCells("scenario", ev.scenario),
+    ].map(([path, amount]): [string, string] => [path, cellText(amount)]),
+    ...differenceCells(ev).map(([path, amount]): [string, string] => [path, krDifference(amount)]),
   ];
   if (ev.interestDeduction.status === "estimate")
-    cells.push(["interestDeduction.yearly", ev.interestDeduction.yearly]);
-  return Object.fromEntries(cells.map(([path, amount]) => [path, cellText(amount)]));
+    texts.push(["interestDeduction.yearly", wholeKr(ev.interestDeduction.yearly)]);
+  return Object.fromEntries(texts);
 }
 
 /** What the planner gives for a scenario on the harness's data and baseline B (or `plan`). */
@@ -595,6 +640,60 @@ export function cells(root: HtmlElement): Record<string, string> {
     found[path] = text;
   }
   return found;
+}
+
+/** A preview row's path in the compare page's `difference` elements. */
+export function differencePath(key: string): string {
+  if (key === "budget.savings.amount") return "difference.savings";
+  return `difference.${key.startsWith("budget.") ? key.slice("budget.".length) : key}`;
+}
+
+/**
+ * W53 as amended by T043: every `ore` of `r`, in the compare page's form, is the text the compare page
+ * `root` shows for the same value; no row has a null difference, and `edited` matches `data-edited`.
+ */
+export function expectSameAsPage(r: ResultResponse, root: HtmlElement): void {
+  const shown = cells(root);
+  const edited = new Set(
+    cellElements(root)
+      .filter(([, e]) => e.attrs.get("data-edited") === "true")
+      .map(([path]) => path),
+  );
+  for (const w of r.rows) {
+    for (const side of ["baseline", "scenario"] as const) {
+      const a = w[side];
+      if (a === null) expect(shown, `${side}.${w.key}`).not.toHaveProperty([`${side}.${w.key}`]);
+      else expect(cellText(a.ore), `${side}.${w.key}`).toBe(shown[`${side}.${w.key}`]);
+    }
+    const difference = w.difference?.ore ?? null;
+    if (difference === null) throw new Error(`the row ${w.key} has no difference`);
+    expect(krDifference(difference), w.key).toBe(shown[differencePath(w.key)]);
+    expect(w.edited, w.key).toBe(edited.has(`scenario.${w.key}`));
+  }
+  for (const side of ["baseline", "scenario"] as const)
+    for (const k of r.lending[side])
+      for (const part of ["limit", "actual"] as const)
+        expect(cellText(k[part].ore), `${side}.${k.key}.${part}`).toBe(
+          shown[`${side}.lending.${k.key}.${part}`],
+        );
+  const deduction = r.deduction?.ore ?? null;
+  expect(deduction === null ? null : wholeKr(deduction)).toBe(
+    shown["interestDeduction.yearly"] ?? null,
+  );
+}
+
+/** W70: every text of `r` is the whole-krone form of its `ore`: with a sign for a row's difference, or "-" for null. */
+export function expectWholeKroneTexts(r: ResultResponse): void {
+  const whole = (ore: number | null): string => (ore === null ? "-" : wholeKr(ore));
+  const checks = [...r.lending.baseline, ...r.lending.scenario];
+  for (const a of [
+    ...r.rows.flatMap((w) => [w.baseline, w.scenario]),
+    ...checks.flatMap((k) => [k.limit, k.actual]),
+    r.deduction,
+  ])
+    if (a !== null) expect(a).toEqual({ ore: a.ore, text: whole(a.ore) });
+  for (const { key, difference: d } of r.rows)
+    expect(d, key).toEqual({ ore: d?.ore, text: wholeKrDifference(d?.ore ?? NaN) });
 }
 
 export const lockedFood = (amount: number): BudgetEdits => ({

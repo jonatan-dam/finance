@@ -1,5 +1,5 @@
-// T026 planner Scenarios: the synthetic examples of src/planner/SPEC.md § Synthetic examples, E1–E32
-// (E27–E30 from T027, E31 and E32 from T029; acceptance criterion P22). Amounts are whole NOK as in the SPEC's table; nok() turns them into øre.
+// T026 planner Scenarios: the synthetic examples of src/planner/SPEC.md § Synthetic examples, E1–E34
+// (E27–E30 from T027, E31 and E32 from T029, E33 and E34 from T043; acceptance criterion P22). Amounts are whole NOK as in the SPEC's table; nok() turns them into øre.
 // Baseline B, change A, change O and the options are in tests/helpers/planner.ts; the facts and the
 // tax year are synthetic (fixtures/planner/data.json, fixtures/facts/data/tax/2030.json).
 import { describe, expect, it } from "vitest";
@@ -100,12 +100,14 @@ describe("P22 synthetic examples: budget", () => {
       fixedCostsTotal: 0,
       debtCostsTotal: nok(2_000),
       firstYearInterestTotal: 0,
+      available: nok(-2_000),
       savings: 0,
       categories: [
         { id: "cat-food", amount: nok(-1_200) },
         { id: "cat-transport", amount: nok(-400) },
         { id: "cat-other", amount: nok(-400) },
       ],
+      unallocated: 0,
       shortfall: 0,
     });
   });
@@ -193,6 +195,29 @@ describe("P22 synthetic examples: budget", () => {
       categories: [0, 0, 0],
       unallocated: 0,
       shortfall: 25_000,
+    });
+  });
+
+  it("E33 baseline B without categories, change A: unallocated falls by 2 000 (P37)", () => {
+    const { baseline, scenario, difference } = evaluate([A], {
+      plan: baselineB({ categories: [] }),
+    });
+    expect(inNok(baseline.budget.unallocated)).toBe(23_000);
+    expect(inNok(scenario.budget.unallocated)).toBe(21_000);
+    expect(difference).toMatchObject({
+      available: nok(-2_000),
+      unallocated: nok(-2_000),
+      savings: 0,
+      categories: [],
+      shortfall: 0,
+    });
+  });
+
+  it("E34 E6: available falls by 32 000 and the shortfall rises by 5 000 (P37)", () => {
+    expect(evaluate([A, addFixedCost(nok(30_000))]).difference).toMatchObject({
+      available: nok(-32_000),
+      unallocated: 0,
+      shortfall: nok(5_000),
     });
   });
 });

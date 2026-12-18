@@ -1,12 +1,13 @@
 // T026 planner Scenarios: no-change scenarios, the interest deduction, determinism, and the
 // invariants over generated plans and scenarios (src/planner/SPEC.md § Rules › Interest deduction,
-// § Invariants; acceptance criteria P8, P20, P21, and from T027 P32).
+// § Invariants; acceptance criteria P8, P20, P21, from T027 P32, and from T043 P37 and P38).
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { expectValidMoney } from "../../tests/helpers/money.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  addFixedCost,
   baselineB,
   type Case,
   caseArb,
@@ -30,6 +31,8 @@ import {
   unwrap,
   YEAR,
 } from "../../tests/helpers/planner.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { typeErrors } from "../../tests/helpers/type-check.js";
 import { sum } from "../core/index.js";
 import {
   applyChanges,
@@ -64,12 +67,14 @@ describe("P8 no changes and no edits", () => {
       fixedCostsTotal: 0,
       debtCostsTotal: 0,
       firstYearInterestTotal: 0,
+      available: 0,
       savings: 0,
       categories: [
         { id: "cat-food", amount: 0 },
         { id: "cat-transport", amount: 0 },
         { id: "cat-other", amount: 0 },
       ],
+      unallocated: 0,
       shortfall: 0,
     });
     expect(result.interestDeduction).toMatchObject({ status: "estimate", yearly: 0 });
@@ -86,6 +91,103 @@ describe("P8 no changes and no edits", () => {
         expect(result.interestDeduction).toMatchObject({ status: "estimate", yearly: 0 });
       }),
     );
+  });
+});
+
+describe("P37 the differences of available and unallocated", () => {
+  const plan = baselineB({ categories: [] });
+  const NO_OTHER_CHANGE = { netIncome: 0, debtCostsTotal: 0, savings: 0, shortfall: 0 };
+
+  it("a rise: a fixed cost that goes away raises both by its exact amount, in øre", () => {
+    const cost = { id: "fc-extra", label: "extra", monthly: m(123_457) };
+    const before = { ...plan, fixedCosts: [...plan.fixedCosts, cost] };
+    const { difference } = evaluate([{ kind: "remove-fixed-cost", fixedCostId: "fc-extra" }], {
+      plan: before,
+    });
+    expect(difference).toMatchObject({
+      ...NO_OTHER_CHANGE,
+      available: 123_457,
+      unallocated: 123_457,
+    });
+  });
+
+  it("a fall: a new fixed cost lowers both by its exact amount, in øre", () => {
+    const { difference } = evaluate([addFixedCost(m(123_457), "new-cost-1")], { plan });
+    expect(difference).toMatchObject({
+      ...NO_OTHER_CHANGE,
+      available: -123_457,
+      unallocated: -123_457,
+    });
+  });
+
+  it("no change: both are 0", () => {
+    expect(evaluate([], { plan }).difference).toMatchObject({
+      ...NO_OTHER_CHANGE,
+      available: 0,
+      unallocated: 0,
+    });
+  });
+
+  it("an edit moves unallocated only: available stays the same", () => {
+    const { difference } = evaluate([], { plan, edits: { savings: nok(5_000) } });
+    expect(difference).toMatchObject({
+      available: 0,
+      savings: nok(1_000),
+      unallocated: nok(-1_000),
+      shortfall: 0,
+    });
+  });
+
+  it("Difference has exactly the SPEC's fields, both new ones required and read-only (type check)", () => {
+    const source = `
+      import type { Money } from "../core/index.js";
+      import type { Difference } from "./index.js";
+      type Equal<A, B> =
+        (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
+      type Spec = {
+        readonly netIncome: Money;
+        readonly fixedCostsTotal: Money;
+        readonly debtCostsTotal: Money;
+        readonly firstYearInterestTotal: Money;
+        readonly available: Money;
+        readonly savings: Money;
+        readonly categories: readonly { readonly id: string; readonly amount: Money }[];
+        readonly unallocated: Money;
+        readonly shortfall: Money;
+      };
+      export const same: Equal<Difference, Spec> = true;
+    `;
+    expect(typeErrors("src/planner/difference.virtual.ts", source)).toEqual([]);
+  }, 30_000);
+
+  it("ScenarioEvaluation and its parts have no other new field", () => {
+    const result = evaluate([changeA()]);
+    expect(Object.keys(result).sort()).toEqual([
+      "baseline",
+      "difference",
+      "interestDeduction",
+      "scenario",
+      "scenarioId",
+    ]);
+    for (const side of [result.baseline, result.scenario]) {
+      expect(Object.keys(side).sort()).toEqual([
+        "budget",
+        "debtCostsTotal",
+        "debts",
+        "firstYearInterestTotal",
+        "fixedCostsTotal",
+        "incomes",
+        "lending",
+        "netIncome",
+      ]);
+      expect(Object.keys(side.budget).sort()).toEqual([
+        "available",
+        "categories",
+        "savings",
+        "shortfall",
+        "unallocated",
+      ]);
+    }
   });
 });
 
@@ -366,18 +468,38 @@ describe("Invariants over generated plans, changes, edits and options", () => {
           fixedCostsTotal: s.fixedCostsTotal - b.fixedCostsTotal,
           debtCostsTotal: s.debtCostsTotal - b.debtCostsTotal,
           firstYearInterestTotal: s.firstYearInterestTotal - b.firstYearInterestTotal,
+          available: s.budget.available - b.budget.available,
           savings: s.budget.savings.amount - b.budget.savings.amount,
           categories: c.plan.categories.map(({ id }, i) => ({
             id,
             amount:
               (s.budget.categories[i]?.amount ?? NaN) - (b.budget.categories[i]?.amount ?? NaN),
           })),
+          unallocated: s.budget.unallocated - b.budget.unallocated,
           shortfall: s.budget.shortfall - b.budget.shortfall,
         });
       }),
     );
   });
 
+  it("property: P38 the two difference identities hold in øre, with shortfalls and without categories too", () => {
+    const seen = { shortfall: 0, noCategories: 0, rise: 0, fall: 0 };
+    fc.assert(
+      fc.property(caseArb, (c) => {
+        const { baseline, scenario, difference: d } = run(c);
+        const costs = d.fixedCostsTotal + d.debtCostsTotal;
+        expect(d.available).toBe(d.netIncome - costs);
+        // The second identity, solved for unallocated: both sides are fields of Difference.
+        const placed = d.savings + total(d.categories.map((x) => x.amount)) - d.shortfall;
+        expect(d.unallocated).toBe(d.netIncome - costs - placed);
+        if (baseline.budget.shortfall > 0 || scenario.budget.shortfall > 0) seen.shortfall += 1;
+        if (c.plan.categories.length === 0) seen.noCategories += 1;
+        if (scenario.budget.available > baseline.budget.available) seen.rise += 1;
+        if (scenario.budget.available < baseline.budget.available) seen.fall += 1;
+      }),
+    );
+    for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(5);
+  });
   it("property: the scenario's debts are the debts of applyChanges, with the costs of their schedules", () => {
     fc.assert(
       fc.property(caseArb, unknownFactsArb, (c, unknown) => {

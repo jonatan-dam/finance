@@ -235,8 +235,12 @@ export type Difference = {
   readonly fixedCostsTotal: Money;
   readonly debtCostsTotal: Money;
   readonly firstYearInterestTotal: Money;
+  /** Scenario minus baseline `budget.available` (T043). Optional in the stub only; the SPEC requires it. */
+  readonly available?: Money;
   readonly savings: Money;
   readonly categories: readonly { readonly id: string; readonly amount: Money }[];
+  /** Scenario minus baseline `budget.unallocated` (T043). Optional in the stub only; the SPEC requires it. */
+  readonly unallocated?: Money;
   readonly shortfall: Money;
 };
 

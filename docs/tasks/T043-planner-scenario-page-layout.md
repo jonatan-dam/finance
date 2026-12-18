@@ -61,18 +61,44 @@ Follow-up tasks (not created yet):
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the owner's approval.
-- **Done:** interview answered; SPEC section `scenario-page` (T043) written, with amendments to § Pages,
-  § Display formatting, § Wire format and § Rows; the planner SPEC has P37, P38, E33 and E34.
-- **Next step:** after the approval, the plan phase. It covers two modules: `src/planner` (types and
-  `differenceOf`) and `src/planner-web` (`format.ts`, `index.ts`, `compare.ts`, `preview-wire.ts`, and the
-  comments in `wire.ts`). `client/` should need no change, since it shows the server's texts as they are [L].
-- **Failing checks:** none (no checks run; only documents changed).
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner/SPEC.md`,
-  `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
+- **Phase and state:** tests, in progress, not finished. Nothing is proven yet and `.scratch/` is empty.
+- **Done** (commit "T043: hand-off tests"; written, type-checked, but never run):
+  - Stubs: three formatters in `src/planner-web/index.ts`; `available` and `unallocated` in `Difference`
+    (`src/planner/types.ts`), optional in the stub only.
+  - `src/planner/planner.evaluation.test.ts`: P37 (rise, fall, no change, exact type, no other new field),
+    P38 (property); P8 and the `Difference` property amended.
+  - `src/planner/planner.examples.test.ts`: E33, E34 (P37); E2 amended.
+  - `src/planner-web/planner-web.formatting.test.ts`: W63 (table), W64, W65, and the `formatKroner` invariants
+    (monotonic, at most 50 øre off, opposite sign).
+  - `src/planner-web/planner-web.exports.test.ts`: W63 (exports), W1 amended to 11 functions.
+  - `src/planner-web/planner-web.examples.test.ts`: X31, X32; X9 amended.
+  - `src/planner-web/planner-web.preview-routes.test.ts`: W70, Z17, Z18; W53, Z3 and Z4 amended.
+  - `src/planner-web/planner-web.preview-properties.test.ts`: P9 and P10 amended (W53 and W70 as properties).
+  - `src/planner-web/planner-web.pages.test.ts`: W18 and the edits form's overview amended.
+  - `tests/helpers/planner-web.ts`: expected texts (`wholeKr`, `krDifference`, `wholeKrDifference`),
+    `differenceCells`, `expectSameAsPage`, `expectWholeKroneTexts`; `expectedCells` amended for W66.
+- **Next step:**
+  1. Write `src/planner-web/planner-web.scenario-page.test.ts`:
+     - W66: 30 øre shows `+0,30 kr` on the page. With food locked at 13 800,30 on baseline B.
+     - W67: the two new elements in the rows "Available" and "Not allocated", also with a baseline without
+       categories; empty difference cells for incomes, debts, past averages, limits and actuals.
+     - W68: the overview cells in whole kroner beside an input with øre; posting the filled-in form leaves the
+       stored edits unchanged (example, and a property over generated edits for the T043 invariant).
+     - W69: descriptions with øre for each change kind that has amounts; an amount in a planner error.
+     - W71: a hand-made `result` whose texts round away small øre, so that bars drawn from a text would
+       differ, and a server `result` (Z17, Z18) given to the client. Use `tests/helpers/planner-web-client.ts`.
+  2. Run the changed tests, lint and format, and correct what they show.
+  3. Prove everything (`/write-tests` step 3). The exports tests and those for unchanged behaviour (W68
+     posting, W69, W71, empty cells, no other new field) pass on the stubs, so they need faults.
+- **Failing checks:** `pnpm typecheck` passes. Not run: vitest, eslint, biome, `pnpm fixtures:check` and
+  `pnpm test:prove`. The new tests are expected to fail until the implement phase.
+- **Files changed:** `src/planner/types.ts`, `src/planner/planner.evaluation.test.ts`,
+  `src/planner/planner.examples.test.ts`, `src/planner-web/index.ts`,
+  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes}.test.ts`,
+  `tests/helpers/planner-web.ts`, `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
 
-For the tests phase: existing tests that expect the old texts or the exact fields of `Difference` need
-the amended values (W18, W53, X9, Z3, Z4).
+SPEC-QUESTION: W53 says the compare page shows `formatMoney(ore)` for every `ore` of a result, but W18 and the
+table in § Scenario page give the interest deduction as `formatKroner`. The tests follow W18 and the table.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk, dependencies and goal are as the owner stated them [V: decision, owner, 2026-12-18].
@@ -94,6 +120,12 @@ Settled in the spec phase:
 - An amount that is not a difference and is below half a krone shows as `0 kr` [U: decision].
 - `formatKroner` works on the decimal string and not with core's `roundTo`, which throws at the edge of
   the safe range [V: `src/core/SPEC.md`]; a page must not fail there [U: decision].
+
+Settled in the tests phase:
+- The two new `Difference` fields are optional in the stub only: required fields would fail the type check in
+  `evaluate.ts`, which this role may not edit. A P37 test fails until they are required [U: decision].
+- The three formatters are stubbed in `index.ts` itself, since `format.ts` is implementation. The implement
+  phase replaces them with re-exports [U: decision].
 
 For the two follow-up tasks:
 - Collapsible sections can be plain `details` elements and the layout plain CSS in the one stylesheet, so

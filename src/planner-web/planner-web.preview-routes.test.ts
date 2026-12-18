@@ -1,6 +1,6 @@
 // T039 planner-web: the script route and the JSON routes of § Interactive pages (src/planner-web/SPEC.md
-// § Interactive pages, Routes and Wire format; criteria W46, W50 to W55, examples Z1 to Z12). The handler
-// is called directly, as in the other server tests.
+// § Interactive pages, Routes and Wire format; criteria W46, W50 to W55, examples Z1 to Z12; from T043
+// W70, Z17 and Z18). The handler is called directly, as in the other server tests.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { type HtmlElement, newLines, parsePage } from "../../tests/helpers/html.js";
@@ -11,17 +11,19 @@ import {
   at,
   baselineFails,
   CHANGE_POSTS,
-  cellElements,
-  cells,
+  differenceCells,
+  differencePath,
   evaluated,
+  expectSameAsPage,
   expectSecurityHeaders,
+  expectWholeKroneTexts,
   type Fields,
   get,
   type Harness,
   type Headers,
   header,
-  kr,
   MAX_BODY_BYTES,
+  NBSP,
   page,
   post,
   postRequest,
@@ -32,6 +34,7 @@ import {
   type Session,
   seed,
   signedIn,
+  wholeKr,
 } from "../../tests/helpers/planner-web.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import type {
@@ -40,7 +43,15 @@ import type {
   WireAmount,
 } from "../../tests/helpers/planner-web-client.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { addFixedCost, changeA, m, pct } from "../../tests/helpers/planner.js";
+import {
+  addFixedCost,
+  changeA,
+  changeO,
+  m,
+  pct,
+  setRate,
+  unwrap,
+} from "../../tests/helpers/planner.js";
 import type { WebResponse } from "./index.js";
 
 const JSON_TYPE = "application/json; charset=utf-8";
@@ -508,43 +519,9 @@ describe("W52 the handler table, row by row", () => {
   });
 });
 
-describe("W53 previews show the texts the compare page shows after the same input is saved", () => {
-  /** Checks every text of `r` against the compare page `root` (SPEC § Pages, compare). */
-  function expectSameAsPage(r: ResultResponse, root: HtmlElement): void {
-    const shown = cells(root);
-    const edited = new Set(
-      cellElements(root)
-        .filter(([, e]) => e.attrs.get("data-edited") === "true")
-        .map(([path]) => path),
-    );
-    const differencePath = (key: string): string | null => {
-      if (key === "budget.available" || key === "budget.unallocated") return null;
-      if (key === "budget.savings.amount") return "difference.savings";
-      if (key === "budget.shortfall") return "difference.shortfall";
-      if (key.startsWith("budget.categories.")) return `difference.${key.slice("budget.".length)}`;
-      return `difference.${key}`;
-    };
-    for (const w of r.rows) {
-      for (const side of ["baseline", "scenario"] as const) {
-        const a = w[side];
-        if (a === null) expect(shown, `${side}.${w.key}`).not.toHaveProperty([`${side}.${w.key}`]);
-        else expect(a.text, `${side}.${w.key}`).toBe(shown[`${side}.${w.key}`]);
-      }
-      const d = differencePath(w.key);
-      if (d === null) expect(w.difference, w.key).toBeNull();
-      else expect(w.difference?.text, w.key).toBe(shown[d]);
-      expect(w.edited, w.key).toBe(edited.has(`scenario.${w.key}`));
-    }
-    for (const side of ["baseline", "scenario"] as const)
-      for (const k of r.lending[side])
-        for (const part of ["limit", "actual"] as const)
-          expect(k[part].text, `${side}.${k.key}.${part}`).toBe(
-            shown[`${side}.lending.${k.key}.${part}`],
-          );
-    expect(r.deduction?.text ?? null).toBe(shown["interestDeduction.yearly"] ?? null);
-  }
-
-  it("Z4 preview-edits after X8: food 10 000,00 kr edited, transport 5 500,00 kr; no write, revision still 2", async () => {
+// Amended by T043: the preview is in whole kroner, so its exact øre are compared with the page's texts.
+describe("W53 a preview has the amounts the compare page shows after the same input is saved", () => {
+  it("Z4 preview-edits after X8: food 10 000 kr edited, transport 5 500 kr; no write, revision still 2", async () => {
     const { h, s } = await afterX8();
     const r = asResult(
       await withoutWrites(h, () =>
@@ -553,11 +530,31 @@ describe("W53 previews show the texts the compare page shows after the same inpu
     );
     expect(r.revision).toBe(2);
     const food = r.rows.find((w) => w.key === "budget.categories.cat-food.amount");
-    expect(food?.scenario).toEqual({ ore: 1_000_000, text: kr(1_000_000) });
+    expect(food?.scenario).toEqual({ ore: 1_000_000, text: `10${NBSP}000${NBSP}kr` });
     expect(food?.edited).toBe(true);
     const transport = r.rows.find((w) => w.key === "budget.categories.cat-transport.amount");
-    expect(transport?.scenario?.text).toBe(kr(550_000));
+    expect(transport?.scenario?.text).toBe(`5${NBSP}500${NBSP}kr`);
     expect(h.repo.stored(SCN).revision).toBe(2);
+  });
+
+  it("Z17 food 10 000,50 after X8: each amount is rounded from its own exact øre, so the row looks 1 kr off", async () => {
+    const { h, s } = await afterX8();
+    const fields = { ...EDITS_Z4, "category.cat-food": "10000,50", revision: "2" };
+    const r = asResult(await withoutWrites(h, () => previewPost(h, s, previewEdits(), fields)));
+    expect(r.rows.find((w) => w.key === "budget.categories.cat-food.amount")).toMatchObject({
+      baseline: { ore: 1_380_000, text: `13${NBSP}800${NBSP}kr` },
+      scenario: { ore: 1_000_050, text: `10${NBSP}001${NBSP}kr` },
+      difference: { ore: -379_950, text: `-3${NBSP}800${NBSP}kr` },
+    });
+  });
+
+  it("Z18 food 13 800,30 on X6's scenario: a difference of 30 øre is Under 1 kr", async () => {
+    const { h, s } = await signedIn();
+    seed(h);
+    const fields = { ...EDITS_Z4, "category.cat-food": "13800,30", revision: "1" };
+    const r = asResult(await withoutWrites(h, () => previewPost(h, s, previewEdits(), fields)));
+    const food = r.rows.find((w) => w.key === "budget.categories.cat-food.amount");
+    expect(food?.difference).toEqual({ ore: 30, text: `Under 1${NBSP}kr` });
   });
 
   it("preview-edits equals the compare page after edits is posted with the same fields", async () => {
@@ -587,11 +584,18 @@ describe("W53 previews show the texts the compare page shows after the same inpu
     const byKey = new Map(r.rows.map((w) => [w.key, w]));
     expect(byKey.get("budget.categories.cat-food.amount")?.scenario).toEqual({
       ore: 1_260_000,
-      text: kr(1_260_000),
+      text: `12${NBSP}600${NBSP}kr`,
     });
-    expect(byKey.get("debtCostsTotal")?.difference).toEqual({ ore: 200_000, text: kr(200_000) });
+    const differences = ["debtCostsTotal", "budget.available", "netIncome"].map(
+      (key) => byKey.get(key)?.difference,
+    );
+    expect(differences).toEqual([
+      { ore: 200_000, text: `+2${NBSP}000${NBSP}kr` },
+      { ore: -200_000, text: `-2${NBSP}000${NBSP}kr` },
+      { ore: 0, text: "No change" },
+    ]);
     const ltv = r.lending.scenario.find((k) => k.key === "loan-to-value.new-loan-1");
-    expect(ltv?.actual).toEqual({ ore: 60_000_000, text: kr(60_000_000) });
+    expect(ltv?.actual).toEqual({ ore: 60_000_000, text: `600${NBSP}000${NBSP}kr` });
     expect(ltv?.heading).toBe("loan-to-value: new-loan-1");
     expect(r.lending.baseline.map((k) => k.key)).not.toContain("loan-to-value.new-loan-1");
     expectSameAsPage(r, await page(h, at(SCN), s));
@@ -635,7 +639,55 @@ describe("W53 previews show the texts the compare page shows after the same inpu
     for (const w of r.rows) expect(w.edited, w.key).toBe(false);
   });
 
-  it("every WireAmount has ore as a safe integer or null, and text formatMoney(ore) or -", async () => {
+  it("W70 ore is the planner's exact value and text its whole-krone form, for rows, limits, actuals and the deduction", async () => {
+    const { h, s } = await signedIn();
+    // Amounts with øre, a higher rate for a deduction, and a borrower's other debt for a null limit.
+    const { changes, edits } = seed(h, {
+      changes: [
+        changeA({ id: "new-loan-1", principal: m(60_000_049), propertyValue: m(75_000_099) }),
+        setRate("debt-001", "6"),
+        addFixedCost(m(123_456), "new-cost-1"),
+        changeO(),
+      ],
+      edits: { savings: m(612_345), categories: { "cat-food": m(1_000_050) } },
+    });
+    const r = asResult(await get(h, evaluation(), s));
+    const ev = unwrap(evaluated(h, { id: SCN, name: "Example", changes, edits }));
+    const { budget } = ev.scenario;
+    const exact = Object.fromEntries(differenceCells(ev));
+    expect(r.rows.map((w) => w.difference?.ore)).toEqual(
+      r.rows.map((w) => exact[differencePath(w.key)]),
+    );
+    expect(r.rows.map((w) => w.scenario?.ore)).toEqual([
+      ev.scenario.netIncome,
+      ev.scenario.fixedCostsTotal,
+      ev.scenario.debtCostsTotal,
+      ev.scenario.firstYearInterestTotal,
+      budget.available,
+      budget.savings.amount,
+      ...budget.categories.map((c) => c.amount),
+      budget.unallocated,
+      budget.shortfall,
+    ]);
+    for (const side of ["baseline", "scenario"] as const)
+      expect(r.lending[side].map((k) => [k.limit.ore, k.actual.ore])).toEqual(
+        ev[side].lending.map((k) => [k.limit, k.actual]),
+      );
+    const { interestDeduction } = ev;
+    if (interestDeduction.status !== "estimate") throw new Error("test setup: no deduction");
+    expect(r.deduction).toEqual({
+      ore: interestDeduction.yearly,
+      text: wholeKr(interestDeduction.yearly),
+    });
+    expect(interestDeduction.yearly, "test setup").not.toBe(0);
+    expect(
+      r.lending.scenario.map((k) => k.actual.text),
+      "test setup: a null amount",
+    ).toContain("-");
+    expectWholeKroneTexts(r);
+  });
+
+  it("every WireAmount has ore as a safe integer or null, and the whole-krone text of ore or -", async () => {
     const { h, s } = await afterX8();
     const r = asResult(await get(h, evaluation(), s));
     const amounts: WireAmount[] = [
@@ -643,13 +695,8 @@ describe("W53 previews show the texts the compare page shows after the same inpu
       ...[...r.lending.baseline, ...r.lending.scenario].flatMap((k) => [k.limit, k.actual]),
       ...(r.deduction === null ? [] : [r.deduction]),
     ];
-    for (const a of amounts) {
-      if (a.ore === null) expect(a.text).toBe("-");
-      else {
-        expect(Number.isSafeInteger(a.ore)).toBe(true);
-        expect(a.text).toBe(kr(a.ore));
-      }
-    }
+    for (const a of amounts) if (a.ore !== null) expect(Number.isSafeInteger(a.ore)).toBe(true);
+    expectWholeKroneTexts(r);
   });
 });
 

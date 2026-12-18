@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T043 (planner-web and planner, feature, risk money): **spec written, waits for approval**. Part 1 of 3: amounts.
+T043 (planner-web and planner, feature, risk money): **tests phase in progress**. Part 1 of 3: amounts.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T042, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,7 +26,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T043: approve the spec, and create the two follow-up tasks (titles in the task file).
+- T043: create the two follow-up tasks (titles in the task file).
 - Planner page design: results on the list page are in none of the three parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
