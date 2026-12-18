@@ -50,7 +50,7 @@ and V11 are amended there too)
       of `index.ts` do not change. Each `data-bar` value is on the page at most once.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 steps of the plan, with no deviation.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** commits "T045: badge colours and bar sizes in the stylesheet", "T045: budget bars after the
   summary band", "T045: status badges on the lending checks" and "T045: lending bars below each check".
 - **Next step:** the review of the branch. The pages were not looked at in a browser.
