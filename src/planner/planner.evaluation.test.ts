@@ -500,6 +500,7 @@ describe("Invariants over generated plans, changes, edits and options", () => {
     );
     for (const [name, n] of Object.entries(seen)) expect(n, name).toBeGreaterThan(5);
   });
+
   it("property: the scenario's debts are the debts of applyChanges, with the costs of their schedules", () => {
     fc.assert(
       fc.property(caseArb, unknownFactsArb, (c, unknown) => {

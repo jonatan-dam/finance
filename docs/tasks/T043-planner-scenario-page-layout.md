@@ -61,8 +61,11 @@ Follow-up tasks (not created yet):
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, in progress, not finished. Nothing is proven yet and `.scratch/` is empty.
-- **Done** (commit "T043: hand-off tests"; written, type-checked, but never run):
+- **Phase and state:** tests, done. Every criterion (P37, P38, W63 to W71) has tests, and all are proven.
+- Proof: 342 tests in 9 files pass with the throwaway implementation. Shown to fail: 73 on the stubs, 17 on
+  13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 252.
+  All other tests of `src/planner` and `src/planner-web` pass with it too.
+- **Done** (commits "T043: hand-off tests"):
   - Stubs: three formatters in `src/planner-web/index.ts`; `available` and `unallocated` in `Difference`
     (`src/planner/types.ts`), optional in the stub only.
   - `src/planner/planner.evaluation.test.ts`: P37 (rise, fall, no change, exact type, no other new field),
@@ -77,24 +80,18 @@ Follow-up tasks (not created yet):
   - `src/planner-web/planner-web.pages.test.ts`: W18 and the edits form's overview amended.
   - `tests/helpers/planner-web.ts`: expected texts (`wholeKr`, `krDifference`, `wholeKrDifference`),
     `differenceCells`, `expectSameAsPage`, `expectWholeKroneTexts`; `expectedCells` amended for W66.
-- **Next step:**
-  1. Write `src/planner-web/planner-web.scenario-page.test.ts`:
-     - W66: 30 øre shows `+0,30 kr` on the page. With food locked at 13 800,30 on baseline B.
-     - W67: the two new elements in the rows "Available" and "Not allocated", also with a baseline without
-       categories; empty difference cells for incomes, debts, past averages, limits and actuals.
-     - W68: the overview cells in whole kroner beside an input with øre; posting the filled-in form leaves the
-       stored edits unchanged (example, and a property over generated edits for the T043 invariant).
-     - W69: descriptions with øre for each change kind that has amounts; an amount in a planner error.
-     - W71: a hand-made `result` whose texts round away small øre, so that bars drawn from a text would
-       differ, and a server `result` (Z17, Z18) given to the client. Use `tests/helpers/planner-web-client.ts`.
-  2. Run the changed tests, lint and format, and correct what they show.
-  3. Prove everything (`/write-tests` step 3). The exports tests and those for unchanged behaviour (W68
-     posting, W69, W71, empty cells, no other new field) pass on the stubs, so they need faults.
-- **Failing checks:** `pnpm typecheck` passes. Not run: vitest, eslint, biome, `pnpm fixtures:check` and
-  `pnpm test:prove`. The new tests are expected to fail until the implement phase.
+  - `src/planner-web/planner-web.scenario-page.test.ts`: W66 (30 øre; exact texts with a rise, a fall and no
+    change), W67 (both new elements in their rows, no categories, empty difference cells), W68 (overview
+    beside the inputs; posting the filled-in form, as an example and a property for the invariant on stored
+    amounts), W69 (each change kind with amounts; the amount in a planner error), W71 (table, both charts,
+    and a server answer given to the client).
+- **Next step:** the tests gate. Then the plan phase works from the SPEC and these tests. The three formatter
+  stubs in `src/planner-web/index.ts` and the optional fields in `src/planner/types.ts` are to be replaced.
+- **Failing checks:** vitest only: the new tests fail on the stubs, as expected before the implement phase.
+  `pnpm typecheck`, `pnpm fixtures:check`, eslint and biome on `src` and `tests` pass.
 - **Files changed:** `src/planner/types.ts`, `src/planner/planner.evaluation.test.ts`,
   `src/planner/planner.examples.test.ts`, `src/planner-web/index.ts`,
-  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes}.test.ts`,
+  `src/planner-web/planner-web.{examples,exports,formatting,pages,preview-properties,preview-routes,scenario-page}.test.ts`,
   `tests/helpers/planner-web.ts`, `docs/tasks/T043-planner-scenario-page-layout.md`, `docs/STATUS.md`.
 
 SPEC-QUESTION: W53 says the compare page shows `formatMoney(ore)` for every `ore` of a result, but W18 and the
