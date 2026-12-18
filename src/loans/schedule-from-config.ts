@@ -1,25 +1,23 @@
-// Schedule from config (SPEC.md § Schedule from config, T034; § Rate changes within a schedule, T035):
-// resolve a configured loan's yearly rate on the balance date, map the loan (T033), derive the later
-// rows' rates from the loan's fact series and build its schedule with those rate changes (T012, T017,
-// T035). Pure: no clock, no file read; the caller passes a loaded facts index.
+// Schedule from config (SPEC.md § Schedule from config, T034; § Rate changes within a schedule, T035;
+// § Dated plan in the schedule from config, T040): resolve a configured loan's yearly rate on the balance
+// date, map the loan (T033), derive the later rows' rates from the loan's fact series, map its dated
+// extra payments and payment holidays to rows, and build the schedule with that plan (T037). Pure: no
+// clock, no file read; the caller passes a loaded facts index.
 import type { LoanConfig, LoanRate } from "../config/index.js";
 import type { IsoDate, Money, MoneyResult } from "../core/index.js";
 import { isMoney } from "../core/index.js";
 import type { Fact, FactIndex, FactsResult, FactLookupError } from "../facts/index.js";
 import { asRate, factOn, UnknownFactError } from "../facts/index.js";
-import {
-  amortisationScheduleWithRateChanges,
-  scheduleFromPaymentWithRateChanges,
-} from "./amortisation.js";
+import { datedEntries } from "./dated-plan.js";
+import { plannedAmortisationSchedule, plannedScheduleFromPayment } from "./planned.js";
 import { changesOf, rowRatesFromSeries, stepsOf } from "./row-rates.js";
-import { parseDay, scheduleInputFromConfig } from "./schedule-input.js";
+import { parseDay, scheduleInputFromConfig, validDay } from "./schedule-input.js";
 import type {
   LoanRateError,
   LoanSchedule,
   LoanScheduleError,
-  LoanTermsError,
   ResolvedRate,
-  ScheduleRow,
+  SchedulePlan,
 } from "./types.js";
 
 /** The only fact unit that counts as a yearly loan rate (Rate rules). */
@@ -71,7 +69,7 @@ export function resolveLoanRate(
   };
 }
 
-/** Resolve the rate, map the loan and build its schedule from `balance` on `asOf`. */
+/** Resolve the rate, map the loan and build its schedule from `balance` on `asOf`, with its dated entries applied. */
 export function loanScheduleFromConfig(
   loan: LoanConfig,
   balance: Money,
@@ -87,23 +85,30 @@ export function loanScheduleFromConfig(
   if (!mapped.ok) return mapped;
   const input = mapped.value;
   // Step 4: the later rows' rates (Row rate rules) and the changes they make. A config rate gives none.
-  const cap = input.kind === "term" ? input.terms.termMonths : input.conventions.maxRows;
-  const candidates = rowRatesFromSeries(loan, input, asOf, facts, rate.value, cap);
-  const changes = changesOf(rate.value, candidates);
-  // Step 5: the rate-change function that input.kind names.
-  const rows: MoneyResult<readonly ScheduleRow[], LoanTermsError> =
+  // Holidays can add rows after termMonths, so the only limit is the row cap.
+  const { maxRows } = input.conventions;
+  const candidates = rowRatesFromSeries(loan, input, asOf, facts, rate.value, maxRows);
+  // Step 5: the plan, with the loan's dated extras and holidays as rows (Date rules).
+  const plan: SchedulePlan = {
+    changes: changesOf(rate.value, candidates),
+    ...datedEntries(loan, input.kind, validDay(asOf)),
+    afterExtra: loan.after_extra_payment,
+    afterHoliday: loan.after_payment_holiday,
+  };
+  // Step 6: the planned function that input.kind names.
+  const rows =
     input.kind === "term"
-      ? amortisationScheduleWithRateChanges(input.terms, changes, input.conventions)
-      : scheduleFromPaymentWithRateChanges(
+      ? plannedAmortisationSchedule(input.terms, plan, input.conventions)
+      : plannedScheduleFromPayment(
           input.balance,
           input.annualRate,
           input.payment,
           input.feePerPayment,
-          changes,
+          plan,
           input.conventions,
         );
   if (!rows.ok) return rows;
-  // Step 6: the rate steps of the rows built.
+  // Step 7: the rate steps of the rows built.
   const rateSteps = stepsOf(rate.value, candidates, rows.value.length);
   return { ok: true, value: { rate: rate.value, input, rateSteps, rows: rows.value } };
 }
