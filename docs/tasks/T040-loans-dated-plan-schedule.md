@@ -69,6 +69,43 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state (tests, session 1, partial):** the tests phase is NOT finished. Done:
+  - D17 amendments: `schedule-from-config.compose.test.ts` (N6 rows, Z1/Z2/Z3 first rows, Z12),
+    `schedule-from-config.rate-changes.test.ts` (V1, V2, V5–V10 whole rows, K14, V11),
+    `schedule-from-config.rate-changes.properties.test.ts` (single-rate result planned),
+    `schedule-from-config.exports.test.ts` (Omit check with `readonly PlannedScheduleRow[]`),
+    `tests/helpers/schedule-from-config.ts` (`composeReference` follows T040; the T035 one is kept as
+    `composeT035Reference` for D1). Expected rows wrapped in `planned`; no amount changed. They fail now
+    because the rows lack `extra`, `capitalised` and `holiday`.
+  - New `tests/helpers/dated-plan-reference.ts` (payment days one by one, row bound, Date rules plan,
+    remaining months with past holidays) and `tests/helpers/dated-plan.ts` (loans C, AC(r, n), CH).
+  - New `src/loans/schedule-from-config.dated-plan.test.ts`: D1 (V1–V12, Z2, Z3 × four option pairs;
+    failures Z4–Z11, Z13, Z14), D2–D10, D11 (E14–E16), D12, D13, D14, D16. They fail on missing planned
+    fields or on the ignored entries. The D1 failure tests and nothing else pass by design (unchanged
+    behaviour).
+- **Decision [U]:** `types.ts` is NOT changed. Changing `LoanSchedule.rows` to `PlannedScheduleRow[]`
+  breaks `pnpm typecheck` in `schedule-from-config.ts`, which this role may not edit. The exports test
+  checks the new `rows` type with `tests/helpers/type-check.ts` at test time, so it fails until the
+  implementer changes `types.ts`. One cast in the dated-plan test reads `extra` for the same reason.
+- **Next step (tests, session 2):**
+  1. Check every stated E row list against `composeReference` (which uses the approved T037 planned
+     functions) with a scratch run. E1–E13, E17 and E18 should agree. E14–E16 should agree once the
+     remaining months follow T040; checked by hand in session 1. If one differs, stop and report it.
+  2. Write `src/loans/schedule-input.past-holidays.test.ts`: table P under both options and both kinds,
+     and the same result with and without `payment_holidays` under `"keep-end"` and for the `payment`
+     form (D11).
+  3. D15 test: `parseConfig` on `fixtures/config/valid.json` gives `after_extra_payment` and
+     `after_payment_holiday` equal to `DEFAULT_SCHEDULE_PLAN.afterExtra` and `.afterHoliday`.
+  4. D18: `src/loans/schedule-from-config.dated-plan.properties.test.ts`. Copy the K18 generators from
+     `schedule-from-config.rate-changes.properties.test.ts` into a helper, because the approved file may
+     not change beyond D17. Add 0–4 extras and 0–4 holidays, and test every T040 invariant (composition =
+     `composeReference`, T037 row invariants, holiday and extra rows, removal invariants, no dated
+     entries, remaining months, rolling forward, no plan fields in errors, purity).
+  5. Check that only the D17 tests and the new tests fail in `pnpm test -- src/loans`, and run
+     `pnpm fixtures:check`. The last full run had 136 failures, not yet sorted by file.
+- **Failing checks:** the new and amended tests (expected). `pnpm typecheck` passes.
+
+### Earlier: spec phase
 - **Phase and state:** spec, done; awaits the spec gate.
 - **Done:** interview answered (one round, four questions). `src/loans/SPEC.md`: new § Dated plan in the
   schedule from config with criteria D1–D18, invariants, examples E1–E18 and table P; notes for T033–T037

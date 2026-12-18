@@ -3,6 +3,9 @@
 // § Synthetic examples; FX is fixtures/loans/facts-fx.json. Every value is synthetic.
 // Amended by T035 (criterion K16): the N6 rows check uses the rate-change function with the changes of
 // Composition step 4, the Z12 whole result adds `rateSteps` (V11), and the N8 test is replaced by V1.
+// Amended by T040 (criterion D17): rows are planned rows, so the expected rows of the N6 rows check, the
+// Z1, Z2 and Z3 first-row checks and the Z12 whole result carry extra 0, capitalised 0 and holiday null
+// (helper `planned`). No expected amount changes.
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
 import type { Money, Rate } from "../core/index.js";
@@ -22,6 +25,8 @@ import type { RateChange, ScheduleInput } from "./index.js";
 import { m, pct, row, unwrap } from "../../tests/helpers/loans.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { termInput, without } from "../../tests/helpers/schedule-input.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { planned } from "../../tests/helpers/planned.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   emptyIndex,
@@ -187,7 +192,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
       const input = unwrap(scheduleInputFromConfig(loan, m(balance), rate, asOf));
       expect(result.rate.annualRate).toEqual(rate);
       expect(result.input).toEqual(input);
-      expect(result.rows).toEqual(unwrap(rateChangeScheduleOf(input, changes)));
+      expect(result.rows).toEqual(unwrap(rateChangeScheduleOf(input, changes)).map(planned));
     });
 
   it("Z1: rate p1 with label V; term with termMonths 12; 12 rows; row 1 interest 4 000, principal 100 000, payment 104 000", () => {
@@ -212,7 +217,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
     });
     const { rows } = unwrap(schedule(LOAN_F, 1_200_000, "2030-01-10"));
     expect(rows).toHaveLength(12);
-    expect(rows[0]).toEqual(row(1, 104_000, 4_000, 100_000, 0, 1_100_000));
+    expect(rows[0]).toEqual(planned(row(1, 104_000, 4_000, 100_000, 0, 1_100_000)));
   });
 
   it("Z1 with asOf 2030-01-01: the first day of p1 gives p1 and 12 months", () => {
@@ -235,7 +240,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
       label: "V",
     });
     expect(termInput(result.input).terms.termMonths).toBe(6);
-    expect(result.rows[0]).toEqual(row(1, 102_000, 2_000, 100_000, 0, 500_000));
+    expect(result.rows[0]).toEqual(planned(row(1, 102_000, 2_000, 100_000, 0, 500_000)));
   });
 
   it("Z3: p2 with label L; termMonths 6; row 1 interest 2 500, payment 102 500", () => {
@@ -247,7 +252,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
       label: "L",
     });
     expect(termInput(result.input).terms.termMonths).toBe(6);
-    expect(result.rows[0]).toEqual(row(1, 102_500, 2_500, 100_000, 0, 500_000));
+    expect(result.rows[0]).toEqual(planned(row(1, 102_500, 2_500, 100_000, 0, 500_000)));
   });
 
   it("Z12: config rate 0 %; input payment as Y2; 4 rows with payment 250 000 and fee 5 000 each", () => {
@@ -269,7 +274,7 @@ describe("N6: success returns the rate, the mapped input and the rows of the fun
           row(2, 250_000, 0, 250_000, 5_000, 500_000),
           row(3, 250_000, 0, 250_000, 5_000, 250_000),
           row(4, 250_000, 0, 250_000, 5_000, 0),
-        ],
+        ].map(planned),
       },
     });
   });

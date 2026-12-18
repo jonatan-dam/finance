@@ -14,9 +14,11 @@ import type { FactIndex } from "../../src/facts/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/facts
 import { parseFacts } from "../../src/facts/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/loans
-import type { LoanSchedule, LoanScheduleError } from "../../src/loans/index.js";
+import type { LoanSchedule, LoanScheduleError, SchedulePlan } from "../../src/loans/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/loans
 import {
+  plannedAmortisationSchedule,
+  plannedScheduleFromPayment,
   amortisationScheduleWithRateChanges,
   resolveLoanRate,
   scheduleFromPaymentWithRateChanges,
@@ -26,6 +28,7 @@ import { valueOf } from "./facts.js";
 import { clone, type Json, type JsonObject, readJson } from "./json.js";
 import { m, pct } from "./loans.js";
 import { changesOf, referenceRowRates, stepsOf } from "./rate-changes.js";
+import { paymentDaysOf, referenceDatedPlan, rowBound } from "./dated-plan-reference.js";
 
 /** The synthetic index FX (SPEC § Synthetic examples, Schedule from config). */
 export const FX_FILE = "fixtures/loans/facts-fx.json";
@@ -129,13 +132,58 @@ export const INVALID_AS_OF: readonly string[] = [
 ];
 
 /**
- * The Composition rules of SPEC § Schedule from config, step by step, as amended by T035 (§ Rate changes
- * within a schedule, Composition rules T035): balance check, resolveLoanRate, scheduleInputFromConfig,
- * then the rate of every row (one factOn call per row's rate date, tests/helpers/rate-changes.ts), the
- * changes of step 4, the rate-change function that `kind` names, and `rateSteps` of the rows built.
- * The first failure is returned unchanged.
+ * The Composition rules of SPEC § Schedule from config, step by step, as amended by T040 (§ Dated plan
+ * in the schedule from config, Composition rules T040): balance check, resolveLoanRate,
+ * scheduleInputFromConfig, then the rate of every row (one factOn call per row's rate date), the changes
+ * of step 4, the plan of step 5 with the extras and holidays of the Date rules (payment days listed one
+ * by one, tests/helpers/dated-plan-reference.ts), the planned function that `kind` names, and
+ * `rateSteps` of the rows built. The row bound covers the rows that holidays add. The first failure is
+ * returned unchanged.
  */
 export function composeReference(
+  loan: LoanConfig,
+  balance: Money,
+  asOf: IsoDate,
+  facts: FactIndex,
+): MoneyResult<LoanSchedule, LoanScheduleError> {
+  if (!isMoney(balance) || balance < 0)
+    return { ok: false, error: { kind: "invalid-input", field: "balance" } };
+  const rate = resolveLoanRate(loan.rate, asOf, facts);
+  if (!rate.ok) return rate;
+  const input = scheduleInputFromConfig(loan, balance, rate.value.annualRate, asOf);
+  if (!input.ok) return input;
+  const i = input.value;
+  const bound = rowBound(loan, i, asOf);
+  const rowRates = referenceRowRates(loan, i, asOf, facts, rate.value, bound);
+  const { extras, holidays } = referenceDatedPlan(loan, paymentDaysOf(loan, i, asOf, bound), asOf);
+  const plan: SchedulePlan = {
+    changes: changesOf(rowRates),
+    extras,
+    holidays,
+    afterExtra: loan.after_extra_payment,
+    afterHoliday: loan.after_payment_holiday,
+  };
+  const rows =
+    i.kind === "term"
+      ? plannedAmortisationSchedule(i.terms, plan, i.conventions)
+      : plannedScheduleFromPayment(
+          i.balance,
+          i.annualRate,
+          i.payment,
+          i.feePerPayment,
+          plan,
+          i.conventions,
+        );
+  if (!rows.ok) return rows;
+  const rateSteps = stepsOf(rowRates, rows.value.length);
+  return { ok: true, value: { rate: rate.value, input: i, rateSteps, rows: rows.value } };
+}
+
+/**
+ * (T035, kept for T040 criterion D1) The composition before T040: the T035 rate-change function with the
+ * changes of step 4, rows bounded by termMonths (term) or maxRows (payment), and no dated entries.
+ */
+export function composeT035Reference(
   loan: LoanConfig,
   balance: Money,
   asOf: IsoDate,

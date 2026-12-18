@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T040 (feature, risk money, dated extras and holidays in the loan schedule): spec phase done, **awaits the spec gate**.
+T040 (feature, risk money, dated extras and holidays in the loan schedule): tests phase in progress (session 1 partial: D17 amendments, example tests; property tests, table P and D15 next; see the task file).
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T039, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks

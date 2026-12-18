@@ -5,6 +5,8 @@
 // closed last period; asOf in 2000–2060; both rate sources; the loans and balances of M14. Periods are
 // mostly short, so that schedules cross several of them. Every value is synthetic. fast-check runs with
 // the fixed seed of tests/helpers/money.ts.
+// Amended by T040 (criterion D17): the expected result built from singleRateScheduleOf has planned rows
+// (extra 0, capitalised 0, holiday null). composeReference follows the T040 composition.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig, LoanRate } from "../config/index.js";
@@ -41,6 +43,8 @@ import { formatScaled } from "../../tests/helpers/money.js";
 import { composeReference, emptyIndex, indexOf } from "../../tests/helpers/schedule-from-config.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { addDays, LOAN_S } from "../../tests/helpers/schedule-input.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { planned } from "../../tests/helpers/planned.js";
 
 const PREFIX = "example.loan_rate";
 const FIRST_DAY = "2000-01-01";
@@ -431,7 +435,7 @@ describe("K18: one rate when nothing changes", () => {
         rate,
         input: input.value,
         rateSteps: [{ fromRow: 1, rate, carried: null }],
-        rows: rows.value,
+        rows: rows.value.map(planned), // T040 (D17): planned rows
       },
     };
   }
