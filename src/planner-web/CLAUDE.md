@@ -19,6 +19,10 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
 - All numbers come from `src/planner`; this module formats and parses strings only. No money arithmetic here.
 - Whole kroner are for display only (T043): never store, post back, compare or calculate with a rounded
   amount. Input fields keep øre. "No change" means exactly equal.
+- A suggestion is an input's `placeholder`, never its `value` (T044): saving untouched fields locks nothing.
+- Each `data-value` path is on the compare page at most once; the summary band uses `data-summary` (T044).
+- Collapsible sections are plain `details`, with no form or error inside; a lending status is in its `summary`.
+- `style.ts`: colours only as the custom properties of SPEC § Layout, each for light and dark mode (T044).
 - Logs hold only method, route name, status and event. Never a path, query, header, body, id, label, amount or token.
 - `startServer` makes no response of its own: every response, 413 and a missing Host included, comes from the handler.
 - `referrer-policy` stays `same-origin`; with `no-referrer` browsers send `origin: null` and every form fails [L].

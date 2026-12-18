@@ -22,10 +22,48 @@ Not in this task:
 - Follow-up task: Planner page: live updates in the new scenario layout.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+`src/planner-web/SPEC.md` (§ Scenario page, Layout, and examples V1 to V11; W53 is amended there too)
+- [ ] W72 With an evaluation, the parts of the compare page come in the order of § Layout. W18 still
+      holds: each `data-value` path is on the page at most once, with the same text as before.
+- [ ] W73 The band has the five figures in the stated order, each with its heading, caption and two
+      `data-summary` elements. The amounts have the text `formatKroner(value)` and the differences
+      `formatKronerDifference(value)` of the planner's exact values, a negative `available` included.
+      A scenario with no changes and no edits shows `No change` five times.
+- [ ] W74 Each of the six rows of the table for the second figure gives its heading, amount, difference
+      and caption (examples V1 and V3 to V7).
+- [ ] W75 The band's elements and attributes, apart from `data-summary`, are the same for a rise, a fall
+      and no change. With a baseline error, a planner error or amounts too large, the page has no
+      `data-summary`, and the error stands before "Changes". A refused write (422) shows the stored
+      scenario's band.
+- [ ] W76 In the edits form, an input has the stated `placeholder` exactly when the page has an evaluation
+      and the line is not edited. The `value` of an unlocked line is empty, apart from typed text after a
+      refused write (W77). With a planner error, no input has a `placeholder`.
+- [ ] W77 Posting the edits form as the page rendered it leaves the stored edits unchanged, also when
+      every field is empty. After a refused `edits` post, each input has the typed text as `value`, and a
+      locked line that was emptied has no `placeholder` (example V9).
+- [ ] W78 The three full tables each stand in a `details` with the stated `summary` and `aria-label`. No
+      `details` on the page has `open`, and none contains a `form`, an `input` or an element with class
+      `errors`.
+- [ ] W79 Each lending check has one `details` with the stated `summary`, for each of the four statuses
+      and for a check that only one side has. Inside are the status, reason, limit, actual and sources
+      as before (W18).
+- [ ] W80 Every `table` on the compare page is inside a `.table-scroll` element. The stylesheet gives
+      `.table-scroll` and `[data-preview-body]` `overflow-x: auto`, and no rule has a `width` or
+      `min-width` in `px`.
+- [ ] W81 The stylesheet defines the eight colour properties for light and dark mode, and uses no literal
+      colour anywhere else. The stated contrast ratios hold, calculated in the test from those values.
+- [ ] W82 The compare page has the same forms as before, with the same actions and field names, the same
+      one script element and the same preview panel. `CLIENT_FILES`, the CSP and the exports of
+      `index.ts` do not change.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done. Waits for the owner's approval.
+- **Done:** § Layout in `src/planner-web/SPEC.md` with criteria W72 to W82, three invariants and examples V1 to
+  V11; W53 corrected. Commit: "T044: hand-off spec".
+- **Next step:** after approval, the tests phase: tests for W72 to W82 and V1 to V11, and the three T044
+  invariants as property tests.
+- **Failing checks:** none known. No check was run; only Markdown files changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner:
@@ -36,17 +74,30 @@ Decided by the owner:
   [V: decision, owner, 2026-12-18].
 - Differences have no colours; the sign and the text carry the meaning [V: decision, owner, 2026-12-18].
 
-Assumptions, for the spec phase to confirm:
+- A suggestion is the empty field's `placeholder`. The columns "In the scenario" and "Past average" stay
+  [V: decision, owner, 2026-12-18].
+- The three full tables start closed [V: decision, owner, 2026-12-18].
+- Each lending check is a closed section with both sides' status in its summary line
+  [V: decision, owner, 2026-12-18].
+- On narrow screens, wide tables scroll inside their own box [V: decision, owner, 2026-12-18].
+
+Settled in the spec phase:
+- 11 criteria, so no further split [U: decision].
 - Module, type, risk and dependencies are the same as in T043 [U].
-- The band uses `formatKroner` and `formatKronerDifference`; the full tables keep øre [U].
 - Every figure and difference in the band is a field the planner already gives, so `src/planner` does not
-  change and the page does no arithmetic [L: `src/planner/types.ts`, read 2026-12-18].
-- A suggestion in an empty field is a hint, never the field's value: saving the form without typing must
-  not lock any amount. How it is shown (`placeholder` or text beside the field) is open [?].
-- Collapsible sections are plain `details` elements and the layout is plain CSS in the one stylesheet, so
-  ADR 0013 and the CSP stay as they are [U]. Which sections start open is open [?].
-- The lending checks keep today's content in this task. A failed or unknown check must not be hidden in a
-  closed section without a visible sign [U].
-- The compare page's `data-value` elements stay unique if the band repeats a value that is also in a table;
-  the spec says how the band's figures are marked [?].
-- The preview panel and the charts keep working as they are until the live-updates task [U].
+  change and the page does no arithmetic [V: `src/planner/types.ts`, read 2026-12-18].
+- The band uses whole kroner; the full tables keep øre [U: decision].
+- When the baseline has a shortfall and the scenario neither a shortfall nor money left, the figure shows
+  "Shortfall 0 kr" with the fall. "Not allocated, No change" would hide the improvement [U: decision].
+- A locked line has no suggestion, since the planner gives only the locked value there
+  [V: `src/planner/types.ts`, `BudgetLine`].
+- The band marks its figures with `data-summary`, so each `data-value` stays unique [U: decision].
+- Light and dark mode follow the browser, without a switch [U: decision]. The contrast levels are WCAG 2 AA
+  from memory, not re-checked [L].
+- The stylesheet is shared, so the other pages get the colours too; their markup stays [U: decision].
+- Collapsible sections are plain `details` and the layout is plain CSS in the one stylesheet, so ADR 0013
+  and the CSP stay as they are [L].
+- The preview panel and the charts keep working as they are. Until the live-updates task, the band and the
+  suggestions change only when the page loads; the text above the form says so [U: decision].
+- T043's open question is settled: W53 now names `formatKroner` for the deduction. The approved tests and the
+  code already do this [V: `docs/tasks/T043-plan.md`, open questions].

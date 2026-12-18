@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T043 (planner-web and planner, feature, risk money, part 1 of 3: whole kroner and signed differences): **merged**.
+T044 (planner-web, feature, risk money: summary band, editable budget, collapsible tables): **spec written, waits for approval**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T043, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -15,8 +15,8 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T043, runner
    The T043 pages were not looked at in a browser [U].
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T044 Planner page: summary band, editable budget and collapsible tables (with narrow screens, light and
-   dark mode). Then: scenario bars and lending check badges; then live updates in that layout.
+3. T044 tests phase, after the spec gate (criteria W72 to W82).
+   Then: scenario bars and lending check badges; then live updates in that layout.
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -28,9 +28,8 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T044: create the two follow-up tasks after it (titles in the task file).
-- T043: the open question in the plan (W53's wording on the interest deduction; the code is not affected).
-- Planner page design: results on the list page are in none of the three parts [U].
+- T044: approve the spec; create the two follow-up tasks after it (titles in the task file).
+- Planner page design: results on the list page are in none of the parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
