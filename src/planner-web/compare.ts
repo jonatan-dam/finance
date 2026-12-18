@@ -14,7 +14,7 @@ import {
   type ScenarioEvaluation,
   type Source,
 } from "../planner/index.js";
-import { badge, budgetBars, statusWord } from "./bars.js";
+import { badge, budgetBars, lendingBars, statusWord } from "./bars.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
@@ -187,7 +187,8 @@ const sourceList = (sources: readonly Source[]): Html =>
   html`<ul>${sources.map(({ ref, label }) => html`<li>${ref} [${label}]</li>`)}</ul>`;
 
 /** A check on both sides. The summary names it with each side's status, so a failed check is always visible. */
-function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
+function lendingSection(pair: Pair<LendingCheck>): Html {
+  const { key, baseline, scenario } = pair;
   const subject = (scenario ?? baseline)?.subject ?? null;
   const rule = (scenario ?? baseline)?.rule ?? "";
   const textRow = (heading: string, text: (check: LendingCheck) => Html | string): Html =>
@@ -213,12 +214,13 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
     amountRow("Actual", "actual"),
     textRow("Sources", (check) => sourceList(check.sources)),
   ];
-  return collapsible(
+  const closed = collapsible(
     html`${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
     scrolling(
       html`<table><caption>Result of the check</caption>${COMPARE_HEAD}<tbody>${rows}</tbody></table>`,
     ),
   );
+  return html`${closed}${lendingBars(pair)}`;
 }
 
 function deductionSection(estimate: DeductionEstimate): Html {

@@ -3,10 +3,15 @@
 // attributes of the `svg` and are never shown as text.
 
 import { type Money, ZERO } from "../core/index.js";
-import type { CheckStatus, Evaluation, ScenarioEvaluation } from "../planner/index.js";
+import type {
+  CheckStatus,
+  Evaluation,
+  LendingCheck,
+  ScenarioEvaluation,
+} from "../planner/index.js";
 import { formatKroner } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
-import { pairs } from "./sides.js";
+import { type Pair, pairs } from "./sides.js";
 
 type Side = "baseline" | "scenario";
 const SIDES: readonly Side[] = ["baseline", "scenario"];
@@ -68,6 +73,49 @@ export const statusWord = (status: CheckStatus): string => STATUS[status].word;
 /** A status as a badge: the word, with a symbol that screen readers skip. */
 export const badge = (status: CheckStatus): Html =>
   html`<span class="badge badge-${status}"><span aria-hidden="true">${STATUS[status].symbol}</span> ${statusWord(status)}</span>`;
+
+// ---- Lending bars ----
+
+const NO_AMOUNTS = "no amounts";
+
+/** Why a check does not apply. The planner never gives that status for the stress test, so it has no reason. */
+const NOT_APPLICABLE: Readonly<Record<LendingCheck["rule"], string>> = {
+  "stress-test": NO_AMOUNTS,
+  "debt-to-income": `${NO_AMOUNTS}, no borrower is entered`,
+  "loan-to-value": `${NO_AMOUNTS}, no property value is entered`,
+};
+const UNKNOWN: Readonly<Record<NonNullable<LendingCheck["reason"]>, string>> = {
+  "unknown-fact": `${NO_AMOUNTS}, a value from the lending rules is unknown`,
+  "other-debt": `${NO_AMOUNTS}, the monthly cost of other debt is unknown`,
+};
+
+/** The text of a side without amounts. */
+function withoutAmounts({ rule, status, reason }: LendingCheck): string {
+  if (status === "not-applicable") return NOT_APPLICABLE[rule];
+  return reason === null ? NO_AMOUNTS : UNKNOWN[reason];
+}
+
+/** The text of a side with amounts. The stress test's limit is the lowest allowed, the others' the highest. */
+function withAmounts(rule: LendingCheck["rule"], actual: Money, limit: Money): string {
+  return rule === "stress-test"
+    ? `${formatKroner(actual)} left, limit: at least ${formatKroner(limit)}`
+    : `${formatKroner(actual)}, limit: at most ${formatKroner(limit)}`;
+}
+
+/** The bars of one check, on its own scale. Whether it passed is the planner's status, never decided here. */
+export function lendingBars(pair: Pair<LendingCheck>): readonly Html[] {
+  // 0 is always on the scale, so an amount that is not there changes nothing as ZERO.
+  const x = scale(SIDES.flatMap((side) => [pair[side]?.actual ?? ZERO, pair[side]?.limit ?? ZERO]));
+  return SIDES.map((side) => {
+    const check = pair[side];
+    if (check === undefined) return NOTHING;
+    const { rule, actual, limit } = check;
+    const path = `lending.${pair.key}`;
+    return actual === null || limit === null
+      ? sideBar(side, path, withoutAmounts(check), NOTHING)
+      : sideBar(side, path, withAmounts(rule, actual, limit), drawing(side, x, actual, limit));
+  });
+}
 
 // ---- Budget bars ----
 
