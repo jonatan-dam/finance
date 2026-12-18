@@ -394,9 +394,15 @@ async function previewThenSave(
   const saved = await post(h, at(SCN, `/${route}`), all, s);
   expect(saved.status, "the same input is saved").toBe(303);
   const root = await page(h, at(SCN), s);
-  checkAmounts(body, { n: 0, nulls: 0, negative: 0 });
-  if (body.kind === "result") expectSameAsPage(body, root);
-  else {
+  // `live` of `preview-edits` (T046) has page texts, not WireAmounts: planner-web.live-properties.test.ts
+  // compares it with the page. A change preview never has it, so there it is not left out.
+  const amounts = Object.entries(body).filter(([key]) => route !== "edits" || key !== "live");
+  const found: Found = { n: 0, nulls: 0, negative: 0 };
+  checkAmounts(Object.fromEntries(amounts), found);
+  if (body.kind === "result") {
+    expect(found.n, "amounts checked").toBeGreaterThan(0);
+    expectSameAsPage(body, root);
+  } else {
     expect(cellElements(root)).toEqual([]);
     for (const line of body.lines) expect(readableText(root)).toContain(line);
   }

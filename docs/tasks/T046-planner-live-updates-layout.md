@@ -62,20 +62,23 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, blocked by the test dispute below. Plan steps 1 to 4 are written. Steps 5, 6 and
-  7 (the client and the full check) are not started.
-
-TEST-DISPUTE: src/planner-web/planner-web.preview-properties.test.ts > P10 the preview equals the compare page after the same input is saved > edits: its helper `checkAmounts` walks the whole answer and requires every object with a `text` key to be a `WireAmount` (exactly `ore` and `text`). The approved SPEC (§ Live updates, Wire format; W94) adds `live` to this answer, and its `WireBar`, `WireLine` and `WireCell` have `text` without `ore`. The SPEC invariant (T039, amended by T043) is only about a `WireAmount`, so no implementation can meet both this test and W94. A possible change: leave `live` out of what `checkAmounts` walks in `previewThenSave`.
-
-- **Done** in this session:
-  - `T046: markup of the live updates on the compare page (rest of step 2)`.
-  - `T046: live in the preview-edits answer (step 3)`.
-- **Next step:** tests gate: settle the dispute. Then implement plan step 5 (shared client code), 6 and 7.
+- **Phase and state:** tests (gate reopened by a dispute), done. Plan steps 1 to 4 are written. Steps 5, 6 and 7
+  (the client and the full check) are not started.
+- **Done** in this session (commit `T046: hand-off tests`): the dispute about P10 "edits" in
+  `planner-web.preview-properties.test.ts` was right, and the test is changed. Its helper took the texts in `live`
+  for `WireAmount`s, but the invariant (T039, T043) is only about `WireAmount`s.
+  - For `preview-edits`, P10 now leaves the key `live` out of the `WireAmount` check. For `preview-change` nothing
+    is left out, so a `live` there still fails (W94). P10 also checks that a result has amounts to check.
+  - No cover is lost: `planner-web.live-properties.test.ts` compares all of `live` with the page after saving.
+  - No other test changed.
+- **Next step:** owner: the tests gate. Then implement plan step 5 (shared client code), 6 and 7.
 - **Design for step 6, not written yet:** keep the server's own content and `live` in one "view" type (figure and
   bar elements, text and placeholder per line, text and `edited` per cell). Build the whole view before the first
   change to the page, then put it in with one function. The shape helpers in `client/render.ts` need an export.
   Scripts that write files are refused by the guard: use the file tools, with few large edits.
-- **Proof of the tests** (`pnpm test:prove`, 2026-12-18):
+- **Proof of the changed test file** (`pnpm test:prove`, 2026-12-18, since the last implement commit):
+  Proof: 15 tests in 1 files pass on the existing code. Shown to fail: 0 on the stubs, 13 on 4 deliberate faults, 0 by the type check only. Not checked (names that existed before): 2.
+- **Proof of all tests of the task**, from the first tests phase (2026-12-18, not repeated):
   Proof: 342 tests in 8 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 36 on 9 deliberate faults, 0 by the type check only. Not checked (names that existed before): 195.
 - **Tests** (commits `T046: hand-off tests`), by test file in `src/planner-web/`:
   - `planner-web.live.test.ts`: W92 to W96 (T1 to T6, T9, T10).
@@ -86,13 +89,13 @@ TEST-DISPUTE: src/planner-web/planner-web.preview-properties.test.ts > P10 the p
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Failing checks:** `pnpm test src/planner-web` (run 2026-12-18): 55 tests fail and 1298 pass. 52 are in
+- **Failing checks:** `pnpm test src/planner-web` (run 2026-12-18): 54 tests fail and 1299 pass. 52 are in
   `planner-web.live-client.test.ts` and 2 in `planner-web.live-properties.test.ts`, which need the client (step 6).
-  1 is the disputed test, which passed before step 3. `pnpm typecheck` and `pnpm lint` pass.
-  `pnpm check:fast` and `pnpm check` were not run.
-- **Files changed** in this phase: in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`,
-  `pages.ts`, `html.ts`, `style.ts`, `preview.ts`, `preview-wire.ts`, `live.ts` (new), `fingerprint.ts` (new);
-  `docs/STATUS.md`, this file.
+  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass. `pnpm check:fast` and `pnpm check` were not run.
+- **Files changed** in this session: `src/planner-web/planner-web.preview-properties.test.ts`, `docs/STATUS.md`,
+  this file. In the implement phase so far, in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`,
+  `compare.ts`, `pages.ts`, `html.ts`, `style.ts`, `preview.ts`, `preview-wire.ts`, `live.ts` (new),
+  `fingerprint.ts` (new).
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
   the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
 - SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
