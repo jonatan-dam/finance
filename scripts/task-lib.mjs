@@ -5,7 +5,8 @@
 // .claude/roles.json ("runner"); ctx is {io, opts, root, roles, runner, bins} (see task.mjs).
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -62,9 +63,12 @@ export function nextStep(steps, step) {
   return i >= 0 && i + 1 < steps.length ? steps[i + 1] : "merged";
 }
 
-/** Where a rejection at a gate sends the task: implement for merge, else the phase before it. */
+/** The phase that fixes review findings: implement, tests (a tests-only task), or null. */
+export const workPhase = (steps) => ["implement", "tests"].find((p) => steps.includes(p)) ?? null;
+
+/** Where a rejection at a gate sends the task: the work phase for merge, else the phase before it. */
 export function rejectTarget(steps, gate) {
-  if (gate === "merge" && steps.includes("implement")) return "implement";
+  if (gate === "merge" && workPhase(steps)) return workPhase(steps);
   const i = steps.indexOf(`[${gate}]`);
   for (let j = i - 1; j >= 0; j--) if (!gateName(steps[j])) return steps[j];
   return steps[0];
@@ -119,11 +123,54 @@ export function relativizePaths(text, root) {
 export const HOME_PATH =
   /(?:^|[\s`'"(:=])(?:\/home\/|\/Users\/|\/root\/|[A-Za-z]:[\\/]Users[\\/])/m;
 
-/** Numbered items under "## Steps" in a plan file. */
+/** Numbered items under "## Steps" in a plan file; items nested under a step (3 spaces or more) do not count. */
 export function planStepCount(text) {
   return section(text, "Steps")
     .split("\n")
-    .filter((l) => /^\s{0,3}\d+[.)]\s+\S/.test(l)).length;
+    .filter((l) => /^ {0,2}\d+[.)]\s+\S/.test(l)).length;
+}
+
+/** True if the plan has an "## Open questions" section that says "none" and nothing else. */
+export const noOpenQuestions = (plan) =>
+  /^(?:[-*]\s+)?none\.?$/i.test(section(plan, "Open questions"));
+
+/** An open dispute: the tag at the start of a line, after an optional list bullet. */
+export const hasDispute = (text) => /^\s*(?:[-*]\s+)?TEST-DISPUTE:/m.test(text ?? "");
+
+/**
+ * How a session says it ended, from its last "SESSION-END: done|partial|blocked [- <reason>]" line
+ * (written by /end-session): {state, note}; null without such a line.
+ */
+export function sessionEnd(text) {
+  const all = [...String(text ?? "").matchAll(/^SESSION-END: (done|partial|blocked)\b(.*)$/gm)];
+  const m = all.at(-1);
+  return m ? { state: m[1], note: oneLine(m[2].replace(/^\s*[-:\u2013\u2014]\s*/, "")) } : null;
+}
+
+/** text on one line, at most max characters. */
+export function oneLine(text, max = 500) {
+  const t = String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t.length > max ? `${t.slice(0, max - 1)}\u2026` : t;
+}
+
+const LIFECYCLE = /^(?:pre|post|install$|prepare|dependencies$)/;
+/**
+ * Why a package.json change is more than new scripts, or null. Existing scripts are the project's
+ * checks, so a role session may add a script but never change or remove one.
+ */
+export function packageProblem(before, after) {
+  const keys = uniq([...Object.keys(before), ...Object.keys(after)]);
+  const changed = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const other = keys.filter((k) => k !== "scripts" && changed(before[k], after[k]));
+  if (other.length) return `package.json changed outside scripts: ${other.join(", ")}`;
+  const [was, now] = [before.scripts ?? {}, after.scripts ?? {}];
+  const edited = Object.keys(was).filter((k) => changed(was[k], now[k]));
+  if (edited.length) return `existing package.json scripts changed: ${edited.join(", ")}`;
+  const auto = Object.keys(now).filter((k) => !Object.hasOwn(was, k) && LIFECYCLE.test(k));
+  if (auto.length) return `package.json scripts that run by themselves: ${auto.join(", ")}`;
+  return null;
 }
 
 // ---- command building -------------------------------------------------------------------
@@ -410,6 +457,12 @@ export function update(ctx, task, fn) {
   renameSync(`${p}.tmp`, p);
   return t;
 }
+/** One line per restart and stop, appended to stops.log: time, task, phase, kind, reason. */
+export function logStop(ctx, task, phase, kind, reason) {
+  mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
+  const line = [iso(ctx.io.now()), task.id, phase, kind, oneLine(reason, 1000)].join(" ");
+  appendFileSync(statePath(ctx, "stops.log"), `${line}\n`);
+}
 export const lastRun = (ctx, task, phase, outcome, log) =>
   update(ctx, task, (t) => {
     t.last_run = { phase, at: iso(ctx.io.now()), outcome, ...(log ? { log } : {}) };
@@ -556,7 +609,7 @@ export function summary(ctx, label, gate, branch) {
     `\n== ${label}: gate ${gate} (branch ${branch})\nCommits:\n${log || "(none)"}\n${stat}`,
   );
 }
-/** {answer: y|n|q, reason}; d shows the full diff; end of input means q. */
+/** {answer: y|n|q, reason}; d shows the full diff; end of input means q; other text asks again. */
 export async function askGate(ctx, label, gate, branch) {
   summary(ctx, label, gate, branch);
   for (;;) {
@@ -564,7 +617,12 @@ export async function askGate(ctx, label, gate, branch) {
     const v = a === null ? "q" : a.trim().toLowerCase();
     if (v === "d" || v === "diff") ctx.io.out(git(ctx, ["diff", `main...${branch}`]).stdout);
     else if (v === "y" || v === "yes" || v === "q") return { answer: v[0] };
-    else return { answer: "n", reason: ((await ctx.io.ask("Reason (optional): ")) ?? "").trim() };
+    else if (v === "" || v === "n" || v === "no")
+      return { answer: "n", reason: ((await ctx.io.ask("Reason (optional): ")) ?? "").trim() };
+    else
+      ctx.io.out(
+        `"${v}" is not an answer: y approves, n or Enter rejects, d shows the diff, q waits`,
+      );
   }
 }
 export function parseArgs(argv) {

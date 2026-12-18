@@ -47,7 +47,7 @@ Also:
   question and tell the owner to run `pnpm task facts <fact-id>`. Never type a rate or limit from memory.
 - Decisions go in the task's "Decisions and assumptions" section, with labels; a lasting
   architectural decision gets `/new-adr`.
-- Set the SPEC's status line to "draft, awaiting spec gate".
+- Write no approval status in the SPEC: the runner records the gates (`pnpm task status`).
 
 ## 4. Finish
 

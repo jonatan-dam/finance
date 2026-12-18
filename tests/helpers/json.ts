@@ -1,10 +1,11 @@
 // Shared JSON helpers for the T002 config and facts tests: read fixtures, edit plain JSON values by
 // issue path ("loans[0].rate.value"), list leaf and object paths, and write temporary files.
 // Test code only; nothing here is implementation.
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { afterAll } from "vitest";
 
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type JsonObject = { [key: string]: Json };
@@ -102,9 +103,16 @@ export function objectPaths(root: Json, prefix: (string | number)[] = []): strin
   return [...own, ...entries.flatMap(([k, v]) => objectPaths(v, [...prefix, k]))];
 }
 
-/** A new empty temporary directory (under the OS temp dir) for one test. */
+const tempDirs: string[] = [];
+afterAll(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A new empty temporary directory (under the OS temp dir), removed after the test file. */
 export function tempDir(): string {
-  return mkdtempSync(join(tmpdir(), "finance-t002-"));
+  const dir = mkdtempSync(join(tmpdir(), "finance-t002-"));
+  tempDirs.push(dir);
+  return dir;
 }
 
 /** Writes `content` (a string as is, anything else as JSON) to `dir/relative`, creating folders. */

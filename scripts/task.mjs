@@ -5,7 +5,8 @@
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
 //   role <role> | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>
 // Numbers and phase lists: .claude/roles.json "runner". State (gitignored, runner-only):
-// .claude/state/tasks.json, approvals.log, runner.lock; session output: .claude/runs/.
+// .claude/state/tasks.json, approvals.log, stops.log (every restart and stop with its reason),
+// runner.lock; session output: .claude/runs/.
 // Binaries: CLAUDE_BIN, GH_BIN, PNPM_BIN (defaults claude, gh, pnpm); git is real git.
 // GitHub content is never passed to claude. Never bypass permissions, auto mode or --bare.
 // Exit: 0 ok or waiting at a gate, 1 failure, 2 usage error, 3 paused for plan usage.
@@ -16,9 +17,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { matchList } from "../.claude/hooks/lib.mjs";
+import { clearScratch, proveTests } from "./prove-tests.mjs";
 import * as lib from "./task-lib.mjs";
 import { askGate, branchHead, context, diffNames, dirtyFiles, fail } from "./task-lib.mjs";
-import { fresh, gh, git, gitOut, iso, lastRun, loadState, lock, parseArgs } from "./task-lib.mjs";
+import { fresh, gh, git, gitOut, iso, lastRun, loadState, lock, logStop } from "./task-lib.mjs";
+import { parseArgs } from "./task-lib.mjs";
 import { pause, pnpm, preflight, publicCheck, readJson, realIO, reload } from "./task-lib.mjs";
 import { run, session, statePath, Stop, steps, tasks, taskState } from "./task-lib.mjs";
 import { uniq, update, USAGE, usageOk } from "./task-lib.mjs";
@@ -29,19 +32,45 @@ const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
 // ---- sessions -----------------------------------------------------------------------------
 
-/** One phase: preflight, usage, session, limit retry, hand-off restarts, postconditions. */
+const isReview = (phase) => phase === "review" || phase === "security";
+
+/** The commit the phase started from: it may span hand-off restarts and runs of the runner. */
+function phaseBase(ctx, task, phase) {
+  const saved = taskState(ctx, task).phase_base;
+  const known =
+    saved?.phase === phase &&
+    git(ctx, ["merge-base", "--is-ancestor", saved.commit, "HEAD"]).status === 0;
+  if (known) return saved.commit;
+  const commit = gitOut(ctx, ["rev-parse", "HEAD"]);
+  update(ctx, task, (t) => {
+    t.phase_base = { phase, commit };
+  });
+  return commit;
+}
+
+/**
+ * One phase: preflight, usage, session, limit retry, postconditions. A session ends as done,
+ * partial or blocked (SESSION-END line). Done goes on if the postconditions hold; partial and a
+ * failed postcondition restart it with the reason, unless that reason is the same as last time;
+ * blocked stops for the owner.
+ */
 async function phaseStep(ctx, task, phase) {
   preflight(ctx, task.branch);
+  // The test-writer's throwaway implementation lives until the next phase starts (a rejected gate
+  // needs it again); the planner, the implementer and the reviewer never see it.
+  if (phase !== "tests") clearScratch(ctx.root);
   let restarts = taskState(ctx, task).restarts?.[phase] ?? 0;
   let usageRetries = 0;
-  const base = gitOut(ctx, ["rev-parse", "HEAD"]); // the phase may span hand-off restarts
-  const evidence = phase === "review" || phase === "security" ? reviewEvidence(ctx, task) : null;
+  const base = phaseBase(ctx, task, phase);
+  const evidence = isReview(phase) ? reviewEvidence(ctx, task) : null;
   for (;;) {
     await usageOk(ctx);
     const s = lib.phaseSession(ctx.roles, task, phase);
+    const last = taskState(ctx, task).why?.[phase] ?? null;
     lastRun(ctx, task, phase, "running");
     ctx.io.out(`${task.id}: ${phase} -> ${lib.formatCommand(s.env, ctx.bins.claude, s.args)}`);
-    const r = session(ctx, { ...s, env: sessionEnv(s, evidence), label: `${task.id}-${phase}` });
+    const extra = { evidence, why: last, base: phase === "tests" ? base : null };
+    const r = session(ctx, { ...s, env: sessionEnv(s, extra), label: `${task.id}-${phase}` });
     const margin = ctx.runner.usage.reset_margin_s;
     const limit =
       r.isError && r.mode === "headless" ? lib.limitReset(r.text, ctx.io.now(), margin) : null;
@@ -61,29 +90,58 @@ async function phaseStep(ctx, task, phase) {
       continue;
     }
     if (phase === "implement" && disputed(ctx, task, r)) return reopenForDispute(ctx, task);
-    const why = postcondition(ctx, task, phase, base, r);
+    assertFrozen(ctx, task, phase, r);
+    const end = r.isError || isReview(phase) ? null : lib.sessionEnd(r.text);
+    if (end?.state === "blocked") return blockedBySession(ctx, task, phase, end, r);
+    const why = postcondition(ctx, task, phase, base, r, end);
     if (!why) return succeed(ctx, task, phase, r);
-    if (r.text?.includes("HANDOFF-COMPLETE") && restarts < ctx.runner.handoff_restarts_max) {
+    update(ctx, task, (t) => {
+      t.why = { ...t.why, [phase]: lib.oneLine(why, 1000) };
+    });
+    const handedOff = r.text?.includes("HANDOFF-COMPLETE") || end?.state === "partial";
+    const same = last === lib.oneLine(why, 1000);
+    if (handedOff && !same && restarts < ctx.runner.handoff_restarts_max) {
       restarts++;
       update(ctx, task, (t) => {
         t.restarts[phase] = restarts;
       });
       lastRun(ctx, task, phase, `hand-off restart ${restarts}`, r.log);
+      logStop(ctx, task, phase, `restart-${restarts}`, why);
       ctx.io.out(`${task.id}: ${phase} handed off (${why}); restarting fresh (${restarts})`);
       continue;
     }
+    const twice = handedOff && same ? " (the same reason twice in a row, so no restart)" : "";
     lastRun(ctx, task, phase, `failed: ${why}`, r.log);
-    fail(`${task.id}: ${phase} failed: ${why}${r.log ? ` (log ${r.log})` : ""}`);
+    fail(`${task.id}: ${phase} failed: ${why}${twice}${r.log ? ` (log ${r.log})` : ""}`);
   }
 }
 
-/** The session's environment plus FINANCE_MAX_TURNS (the turn hook) and FINANCE_EVIDENCE. */
-function sessionEnv(s, evidence) {
+/** A session that ended as blocked: the task waits for the owner. */
+function blockedBySession(ctx, task, phase, end, r) {
+  const note = end.note || "no reason given; see the task's Progress";
+  update(ctx, task, (t) => {
+    t.blocked = `${phase}: ${note}`;
+    t.last_run = { phase, at: iso(ctx.io.now()), outcome: "blocked", log: r.log };
+  });
+  fail(
+    `${task.id}: the ${phase} session is blocked: ${note}${r.log ? ` (log ${r.log})` : ""}. ` +
+      `Fix it, then: pnpm task unblock ${task.id}`,
+  );
+}
+
+/**
+ * The session's environment plus FINANCE_MAX_TURNS (the turn hook), FINANCE_EVIDENCE (reviews),
+ * FINANCE_RESTART_WHY (why the last session of this phase was not accepted; the SessionStart hook
+ * shows it) and FINANCE_TESTS_BASE (pnpm test:prove).
+ */
+function sessionEnv(s, { evidence = null, why = null, base = null } = {}) {
   const i = s.args.indexOf("--max-turns");
   return {
     ...s.env,
     ...(i >= 0 ? { FINANCE_MAX_TURNS: s.args[i + 1] } : {}),
     ...(evidence ? { FINANCE_EVIDENCE: evidence } : {}),
+    ...(why ? { FINANCE_RESTART_WHY: why } : {}),
+    ...(base ? { FINANCE_TESTS_BASE: base } : {}),
   };
 }
 
@@ -109,11 +167,11 @@ function reviewEvidence(ctx, task) {
 }
 
 function disputed(ctx, task, r) {
-  if (r.text?.includes("TEST-DISPUTE:")) return true;
+  if (lib.hasDispute(r.text)) return true;
   const text = existsSync(join(ctx.root, task.file))
     ? readFileSync(join(ctx.root, task.file), "utf8")
     : "";
-  return lib.section(text, "Progress").includes("TEST-DISPUTE:");
+  return lib.hasDispute(lib.section(text, "Progress"));
 }
 function reopenForDispute(ctx, task) {
   const gate = lib.disputeGate(steps(ctx, task));
@@ -129,8 +187,8 @@ function reopenForDispute(ctx, task) {
   );
 }
 
-/** Why the phase's postconditions fail, or null. Throws (task blocked) on a frozen-test change. */
-function postcondition(ctx, task, phase, base, r) {
+/** Blocks the task (throws) if the implement phase changed a frozen test file. */
+function assertFrozen(ctx, task, phase, r) {
   const st = taskState(ctx, task);
   if (phase === "implement") {
     const gate = st.gates.tests ?? st.gates.plan;
@@ -138,7 +196,9 @@ function postcondition(ctx, task, phase, base, r) {
       const all = [...diffNames(ctx, gate.commit, "HEAD"), ...dirtyFiles(ctx)];
       const frozen = uniq(all.filter((f) => matchList(f, ctx.runner.frozen_test_globs)));
       if (frozen.length) {
-        const msg = `approved test files changed after the gate (never reverted): ${frozen.join(", ")}`;
+        const route =
+          task.type === "chore" ? " (a task that only adds tests has type: tests-only)" : "";
+        const msg = `approved test files changed after the gate (never reverted): ${frozen.join(", ")}${route}`;
         update(ctx, task, (t) => {
           t.blocked = msg;
           t.last_run = { phase, at: iso(ctx.io.now()), outcome: "ABORT", log: r.log };
@@ -147,9 +207,19 @@ function postcondition(ctx, task, phase, base, r) {
       }
     }
   }
+}
+
+/** Why the phase is not finished, or null. end: {state, note} from the SESSION-END line, or null. */
+function postcondition(ctx, task, phase, base, r, end) {
   if (r.isError) return `the session ended with an error (${r.subtype ?? `exit ${r.code}`})`;
+  const open = [];
   const dirty = dirtyFiles(ctx);
-  if (dirty.length) return `the working tree is not clean afterwards: ${dirty.join(", ")}`;
+  if (dirty.length) open.push(`the working tree is not clean afterwards: ${dirty.join(", ")}`);
+  if (r.mode === "headless" && !isReview(phase)) {
+    if (!end) open.push("the reply has no SESSION-END line (done, partial or blocked)");
+    if (end?.state === "partial") open.push(`partial: ${end.note || "no reason given"}`);
+  }
+  if (open.length) return open.join("; ");
   const root = ctx.root;
   if (phase === "spec") {
     const file = task.spec.split("#")[0];
@@ -167,20 +237,20 @@ function postcondition(ctx, task, phase, base, r) {
     const allowed = [...role.write, ...(ctx.roles.common_write ?? []), task.file];
     const bad = changed.filter((f) => !matchList(f, allowed));
     if (bad.length) return `files outside the test-writer's paths changed: ${bad.join(", ")}`;
-    // Code already on the branch (a reopened tests gate): no stubs over it, and new tests may pass.
-    const codeFirst = diffNames(ctx, `main...${base}`).filter(lib.isImplementation).length > 0;
+    // Code already there (a reopened tests gate, or a tests-only task): no stubs over it.
+    const codeFirst =
+      task.type === "tests-only" ||
+      diffNames(ctx, `main...${base}`).filter(lib.isImplementation).length > 0;
     const iface = changed.filter((f) => /^src\/.+\/(index|types)\.ts$/.test(f));
     if (codeFirst && iface.length)
       return `implementation code already exists, so the tests phase may not change ${iface.join(", ")}`;
     if (pnpm(ctx, ["-s", "typecheck"]) !== 0) return "pnpm typecheck failed";
     if (pnpm(ctx, ["-s", "fixtures:check"]) !== 0) return "pnpm fixtures:check failed";
-    const tests = changed.filter((f) => /\.test\.[cm]?[jt]s$/.test(f) && existsSync(join(root, f)));
-    if (!tests.length) return "no test file was added or changed";
-    if (
-      !codeFirst &&
-      run(ctx, ctx.bins.pnpm, ["-s", "exec", "vitest", "run", ...tests]).status === 0
-    )
-      return `the new tests pass; they must fail before implementation (${tests.join(", ")})`;
+    const proof = proveTests({ root, base, pnpm: ctx.bins.pnpm, env: ctx.io.env });
+    if (proof.why) return proof.why;
+    update(ctx, task, (t) => {
+      t.proof = proof.summary;
+    });
   } else if (phase === "plan") {
     const plan = join(root, "docs", "tasks", `${task.id}-plan.md`);
     if (!existsSync(plan)) return `docs/tasks/${task.id}-plan.md is missing`;
@@ -188,6 +258,8 @@ function postcondition(ctx, task, phase, base, r) {
     if (n < 1 || n > ctx.runner.plan_steps_max)
       return `the plan has ${n} steps under "## Steps" (allowed 1 to ${ctx.runner.plan_steps_max})`;
   } else if (phase === "implement") {
+    const pkg = packageChange(ctx, task);
+    if (pkg) return pkg;
     if (task.allowDeps) {
       if (pnpm(ctx, ["install"]) !== 0) return "pnpm install failed";
       const changed = dirtyFiles(ctx);
@@ -206,11 +278,30 @@ function postcondition(ctx, task, phase, base, r) {
   return null;
 }
 
+/** Why the branch's package.json change is not allowed, or null (chores list it in paths:). */
+function packageChange(ctx, task) {
+  if (task.type === "chore" || task.allowDeps) return null;
+  if (!diffNames(ctx, "main...HEAD").includes("package.json")) return null;
+  const base = gitOut(ctx, ["merge-base", "main", "HEAD"]);
+  const at = (rev) => {
+    const r = git(ctx, ["show", `${rev}:package.json`]);
+    try {
+      return r.status === 0 ? JSON.parse(r.stdout) : {};
+    } catch {
+      return {};
+    }
+  };
+  const why = lib.packageProblem(at(base), at("HEAD"));
+  return why && `${why}. Without allow_deps: true a task may only add scripts`;
+}
+
 /** Advance after a phase that met its postconditions (review/security BLOCK loops back). */
 function succeed(ctx, task, phase, r) {
   if (r.verdict === "BLOCK") return reviewBlocked(ctx, task, phase, r);
   const head = gitOut(ctx, ["rev-parse", "HEAD"]);
   update(ctx, task, (t) => {
+    delete t.phase_base;
+    delete t.why?.[phase];
     if (r.verdict) {
       t.verdicts = { ...t.verdicts, [phase]: `VERDICT: ${r.verdict}` };
       t.verdict_commits = { ...t.verdict_commits, [phase]: head };
@@ -248,7 +339,8 @@ function reviewBlocked(ctx, task, phase, r) {
   writeFileSync(p, `${head}## ${phase}, round ${loops} (${date})\n\n${text}\n`);
   gitOut(ctx, ["add", "--", rel]);
   gitOut(ctx, ["commit", "-q", "-m", `${task.id}: ${phase} findings, round ${loops}`]);
-  const others = uniq(lib.blockingFixers(text).filter((f) => f !== "implement"));
+  const home = lib.workPhase(steps(ctx, task)) ?? "implement";
+  const others = uniq(lib.blockingFixers(text).filter((f) => f !== "implement" && f !== home));
   const over = loops > ctx.runner.review_loops_max;
   const why = over
     ? `${phase} blocked ${loops} times`
@@ -259,8 +351,12 @@ function reviewBlocked(ctx, task, phase, r) {
     t.review_loops = loops;
     t.verdicts = { ...t.verdicts, [phase]: "VERDICT: BLOCK" };
     t.last_run = { phase, at: iso(ctx.io.now()), outcome: "BLOCK", log: r.log };
+    delete t.phase_base;
     if (why) t.blocked = `${why}; read ${rel}`;
-    else t.phase = "implement";
+    else {
+      t.phase = home;
+      t.why = { ...t.why, [home]: `${phase} BLOCK, round ${loops}: fix the findings in ${rel}` };
+    }
   });
   if (why) {
     const next = others.map((f) => `${f}: ${HINTS[f](task.id)}`);
@@ -269,7 +365,7 @@ function reviewBlocked(ctx, task, phase, r) {
         (next.length ? `\nNext:\n  ${next.join("\n  ")}` : ""),
     );
   }
-  ctx.io.out(`${task.id}: ${phase} BLOCK (round ${loops}); findings in ${rel}; back to implement`);
+  ctx.io.out(`${task.id}: ${phase} BLOCK (round ${loops}); findings in ${rel}; back to ${home}`);
 }
 
 // ---- gates --------------------------------------------------------------------------------
@@ -296,6 +392,9 @@ function decide(ctx, task, gate, decision, reason = "") {
       delete t.gates[gate];
       t.phase = lib.rejectTarget(all, gate);
       t.restarts = {};
+      t.rejected = { ...t.rejected, [gate]: true }; // a plan rejected once is always asked about
+      delete t.why;
+      delete t.phase_base;
     }
   });
   ctx.io.out(`${task.id}: ${gate} ${decision} at ${commit.slice(0, 12)}`);
@@ -312,6 +411,16 @@ async function gateStep(ctx, task, gate) {
     });
     return ctx.io.out(`${task.id}: ${gate} already approved`);
   }
+  if (
+    gate === "plan" &&
+    !st.rejected?.plan &&
+    ctx.runner.plan_gate_auto_types.includes(task.type)
+  ) {
+    const plan = join(ctx.root, "docs", "tasks", `${task.id}-plan.md`);
+    if (existsSync(plan) && lib.noOpenQuestions(readFileSync(plan, "utf8")))
+      return decide(ctx, task, gate, "approved", "automatic: the plan has no open questions");
+  }
+  if (gate === "tests" && st.proof) ctx.io.out(`\n${st.proof}`);
   const a = await askGate(ctx, task.id, gate, task.branch);
   if (a.answer === "q")
     throw new Stop(
@@ -355,7 +464,7 @@ async function mergeTask(ctx, task) {
   if (taskState(ctx, task).status_commit !== branchHead(ctx, task.branch)) {
     await usageOk(ctx);
     const s = lib.phaseSession(ctx.roles, task, "status");
-    const r = session(ctx, { ...s, env: sessionEnv(s, null), label: `${task.id}-status` });
+    const r = session(ctx, { ...s, env: sessionEnv(s), label: `${task.id}-status` });
 
     const dirty = dirtyFiles(ctx);
     if (r.isError || dirty.length) {
@@ -479,10 +588,12 @@ async function next(ctx) {
   if (!task) return ctx.io.out("no open tasks");
   if (ctx.opts.dryRun) return dryRun(ctx, task);
   const release = lock(ctx);
+  let at = "-";
   try {
     for (;;) {
       task = reload(ctx, task);
       const st = taskState(ctx, task);
+      at = st.phase;
       if (st.blocked) fail(`${task.id} is blocked: ${st.blocked}`);
       if (st.phase === "merged") return ctx.io.out(`${task.id}: merged`);
       const owned = ownerOnlyChanges(ctx, task);
@@ -508,6 +619,10 @@ async function next(ctx) {
       else await phaseStep(ctx, task, st.phase);
       if (ctx.opts.once) return;
     }
+  } catch (e) {
+    const kind = e instanceof Stop ? ({ 0: "waiting", 3: "paused" }[e.code] ?? "stopped") : "error";
+    logStop(ctx, task, at, kind, e.message);
+    throw e;
   } finally {
     release();
   }
@@ -598,6 +713,8 @@ function unblock(ctx, [id, phase]) {
     delete t.blocked;
     t.review_loops = 0;
     t.restarts = {};
+    delete t.why;
+    if (phase && phase !== t.phase) delete t.phase_base;
     if (phase) t.phase = phase;
   });
   ctx.io.out(`${id}: unblocked at ${taskState(ctx, task).phase}`);

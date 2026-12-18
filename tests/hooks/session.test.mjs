@@ -143,3 +143,16 @@ test("format: never blocks, also for files outside the repository or without Bio
     assert.equal(r.stdout, "");
   }
 });
+
+test("a restarted phase is told why the last session was not accepted", () => {
+  const root = makeProject();
+  const env = { FINANCE_TASK: "T001", FINANCE_PHASE: "tests", FINANCE_ROLE: "test-writer" };
+  const context = (extra) =>
+    start(root, {}, { ...env, ...extra }).json.hookSpecificOutput.additionalContext;
+  const why = "partial: table P\nis not covered";
+  assert.match(
+    context({ FINANCE_RESTART_WHY: why }),
+    /This phase runs again\..*: partial: table P is not covered\. Deal with that first/,
+  );
+  assert.ok(!context({}).includes("This phase runs again"));
+});

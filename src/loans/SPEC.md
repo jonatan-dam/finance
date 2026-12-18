@@ -1,20 +1,7 @@
 # Loans: specification
 
-Status: Amortisation approved at the T012 spec gate (PR #36) and implemented in T017 (PR #45);
-T017 amendment (early row bound, thrown errors: A17, A18, X16–X18) approved and merged.
-Schedule input from config (T033: `scheduleInputFromConfig`, M1–M14): draft, awaiting spec gate.
-Schedule from config (T034: `resolveLoanRate`, `loanScheduleFromConfig`, N1–N11): draft, awaiting spec gate.
-Rate changes within a schedule (T035: rate-change schedule functions, `rateSteps`, K1–K18; amends T034
-rule 5, the composition, N6 and N8): draft, awaiting spec gate.
-Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): approved (T036).
-Extra payments and payment holidays (T037: planned schedule functions, `SchedulePlan`, B1–B17):
-draft, awaiting spec gate.
-Dated plan in the schedule from config (T040: dated extras and holidays in `loanScheduleFromConfig`,
-D1–D18; amends the T033 remaining months, the T034–T036 `rows` type and the T035 composition): draft,
-awaiting spec gate.
-Payment detection and Year-end check: not specified.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
+Payment detection and Year-end check: not specified.
 
 ## Purpose
 

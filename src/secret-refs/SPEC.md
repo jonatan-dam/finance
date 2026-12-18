@@ -1,7 +1,5 @@
 # Secret references: specification
 
-Status: draft, awaiting spec gate (T032). Not yet implemented.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose

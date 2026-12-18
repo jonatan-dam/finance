@@ -9,9 +9,18 @@ argument-hint: "[task-id]"
 Write a hand-off that lets a fresh session continue without this conversation, commit it, and
 print the marker. Do every step, in order, even if the work is unfinished.
 
-The last line of your final reply must be exactly:
+The last two lines of your final reply say how the session ended, then the marker, exactly:
 
+SESSION-END: <done | partial - what is left | blocked - what is needed>
 HANDOFF-COMPLETE ${CLAUDE_SESSION_ID}
+
+- `done`: everything the phase asks for is finished and committed. Only `done` can reach a gate.
+- `partial`: work is left that a fresh session of the same phase can do. The runner starts one and
+  tells it your reason. Use this whenever anything is unfinished, also when the checks pass.
+- `blocked`: another session would not help; the owner or another phase must act. The runner stops.
+  An open `TEST-DISPUTE:` is `blocked`.
+
+The reason is one line of generic wording.
 
 ## Current state
 
@@ -31,7 +40,12 @@ Replace the body of the "Progress / hand-off" section (keep the heading) with:
 - **Next step:** the exact next action for a fresh session.
 - **Failing checks:** command and a one-line summary, or "none".
 - **Files changed:** paths only.
-- Any `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines that are still open.
+- Lines that are still open, each starting with its tag: `TEST-DISPUTE:`, `SPEC-QUESTION:`, `SCOPE:`.
+  With none open, leave the tags out completely: do not write "no open" lines. A `TEST-DISPUTE:`
+  at the start of a line sends the task back to the tests gate.
+
+Use the Edit tool for this file and for `docs/STATUS.md`. Shell writes to them (`>`, `sed -i`, a
+script) are refused and cost turns.
 
 New decisions or assumptions go in "Decisions and assumptions", each with a label:
 [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -53,5 +67,5 @@ items until it fits. Do not leave the trim for another session.
 
 ## 5. Marker
 
-End your reply with the marker line above, exactly as shown, and stop working.
+End your reply with the two lines above, exactly as shown, and stop working.
 Everything in the hand-off is public: nothing about the owner, no real data.

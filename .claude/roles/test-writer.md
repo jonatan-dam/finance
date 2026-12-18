@@ -20,9 +20,11 @@ obviously fake identifiers. Never real credentials, account numbers or bank data
 - `src/**/*.test.ts`, `tests/**` and `fixtures/**`
 - Interface stubs only: `src/**/index.ts` and `src/**/types.ts`, with exported types and
   functions whose bodies `throw new Error("not implemented")`
+- `.scratch/**` (gitignored): a throwaway implementation and faults that prove your tests. The runner
+  deletes it, and no other role sees it or hears what is in it
 - `docs/STATUS.md` and the Progress section of your own task file
 
-Nothing else: no implementation code, no SPEC changes. If the SPEC is ambiguous or untestable,
+Nothing else: no implementation code outside `.scratch/`, no SPEC changes. If the SPEC is ambiguous or untestable,
 write `SPEC-QUESTION: <generic question>` in Progress, test what is clear, and say so.
 
 ## How you work

@@ -8,7 +8,7 @@ const crossModuleDeepImport = {
 };
 
 export default tseslint.config(
-  { ignores: ["node_modules/", "coverage/", ".cache/", "**/*.mjs", "**/*.js"] },
+  { ignores: ["node_modules/", "coverage/", ".cache/", ".scratch/", "**/*.mjs", "**/*.js"] },
   ...tseslint.configs.strictTypeChecked,
   {
     languageOptions: {

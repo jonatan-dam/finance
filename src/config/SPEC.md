@@ -1,20 +1,5 @@
 # Config: specification
 
-Status: approved and merged (T002: instance config; T010: `ingest` and profile matching fields;
-T011: `adapters.enable_banking`, `banks[].aspsp`, `profiles.<id>.balance_type`).
-Planner options (T014: `planner`, `planner_web`): approved at the T014 spec gate and merged (PR #38).
-Server URL and keys (T020: `actual.server_url` raw-string rule, `actual.api_key_ref`, key names in
-issue paths): approved at the T020 spec gate and merged (PR #53).
-Redirect URL (T028: raw-string rule for `adapters.enable_banking.redirect_url`): approved at the T028
-spec gate and merged (PR #73).
-URL port and characters (T030: ASCII only, port 1–65535 and no `%` in the host, for both
-`actual.server_url` and `adapters.enable_banking.redirect_url`): draft, awaiting spec gate.
-Access link file (T032: `planner_web.access_link_file`): draft, awaiting spec gate.
-Loan schedule options (T033: `loans[].interest_rounding`, `loans[].max_schedule_rows`, the term set for
-serial loans): draft, awaiting spec gate.
-Dated extra payments and payment holidays (T038: `loans[].after_extra_payment`,
-`after_payment_holiday`, `extra_payments`, `payment_holidays`, DX1–DX15): draft, awaiting spec gate.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose

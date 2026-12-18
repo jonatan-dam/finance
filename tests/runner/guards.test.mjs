@@ -15,6 +15,7 @@ import {
   git,
   jsonResult,
   makeRunnerRepo,
+  PARTIAL,
 } from "./helpers.mjs";
 import {
   phaseEntry,
@@ -24,6 +25,7 @@ import {
   state,
   T0,
   verdictStream,
+  vitestRun,
   writeState,
 } from "./helpers.mjs";
 
@@ -138,22 +140,21 @@ describe("implement and review rules", () => {
 
   test("HANDOFF-COMPLETE without postconditions restarts the phase, at most handoff_restarts_max", async () => {
     const { dir } = makeRunnerRepo([CHORE]);
-    const handoff = {
-      match: "-n T003-plan",
-      repeat: true,
-      stdout: jsonResult("partial\nHANDOFF-COMPLETE s1"),
-    };
-    const r = await runTask(dir, ["next"], { script: { claude: [handoff] } });
     const max = ROLES.runner.handoff_restarts_max;
+    const handoffs = Array.from({ length: max + 1 }, (_, i) => ({
+      match: "-n T003-plan",
+      stdout: jsonResult(PARTIAL(`part ${i + 1} is written`)),
+    }));
+    const r = await runTask(dir, ["next"], { script: { claude: handoffs } });
     assert.equal(r.code, 1);
     assert.equal(claude(r).length, max + 1);
-    assert.match(r.err, /plan failed: docs\/tasks\/T003-plan\.md is missing/);
+    assert.match(r.err, new RegExp(`plan failed: partial: part ${max + 1} is written`));
     assert.equal(state(dir).T003.restarts.plan, max);
   });
 
   test("a restart that completes the phase moves on; no marker means no restart", async () => {
     const { dir } = makeRunnerRepo([CHORE]);
-    const handoff = { match: "-n T003-plan", stdout: jsonResult("partial\nHANDOFF-COMPLETE s1") };
+    const handoff = { match: "-n T003-plan", stdout: jsonResult(PARTIAL("not written yet")) };
     const r = await runTask(dir, ["next", "--once"], {
       script: { claude: [handoff, phaseEntry(CHORE, "plan")] },
     });
@@ -207,7 +208,7 @@ describe("implement and review rules", () => {
     );
     const dispute = {
       match: "-n T001-implement",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [{ write: [file, text] }, { commit: "T001: hand-off implement" }],
     };
     const r = await runTask(dir, ["next"], { script: { claude: [dispute] } });
@@ -225,7 +226,7 @@ describe("phase postconditions", () => {
     writeState(dir, { T001: fresh("tests", { gates: { spec: gate(head) } }) });
     const outside = {
       match: "-n T001-tests",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [
         { write: ["src/core/helper.test.ts", "//\n"] },
         { write: ["src/core/helper.ts", "//\n"] },
@@ -241,15 +242,19 @@ describe("phase postconditions", () => {
       "src/core/SPEC.md": "## Acceptance criteria\n",
     });
     writeState(d2, { T001: fresh("tests", { gates: { spec: gate(h2) } }) });
-    const passing = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("done") };
-    const p = await runTask(d2, ["next"], { script: { claude: [passing], pnpm: [] } });
+    const passing = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("SESSION-END: done") };
+    const always = { ...vitestRun("src/core/helper.test.ts", { adds: true }), repeat: true };
+    const p = await runTask(d2, ["next"], { script: { claude: [passing], pnpm: [always] } });
     assert.equal(p.code, 1);
-    assert.match(p.err, /the new tests pass/);
+    assert.match(p.err, /1 tests never fail on the stubs or a fault.*helper\.test\.ts > adds/);
     const ran = p.calls.filter((c) => c.bin === "pnpm").map((c) => c.argv.join(" "));
+    const exec = "-s --config.verify-deps-before-run=false exec";
     assert.deepEqual(ran, [
       "-s typecheck",
       "-s fixtures:check",
-      "-s exec vitest run src/core/helper.test.ts",
+      `${exec} vitest run --reporter=json --outputFile=prove-report.json src/core/helper.test.ts`,
+      `${exec} tsc --noEmit --pretty false`,
+      `${exec} vitest run --reporter=json --outputFile=prove-report.json src/core/helper.test.ts`,
     ]);
   });
 
@@ -261,7 +266,7 @@ describe("phase postconditions", () => {
     ).join("\n");
     const long = {
       match: "-n T003-plan",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [
         { write: ["docs/tasks/T003-plan.md", `## Steps\n${steps}\n`] },
         { commit: "T003: plan" },
@@ -276,7 +281,7 @@ describe("phase postconditions", () => {
     const { dir } = makeRunnerRepo([CHORE]);
     const dirty = {
       match: "-n T003-plan",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [{ write: ["docs/tasks/T003-plan.md", "## Steps\n1. a\n"] }],
     };
     const r = await runTask(dir, ["next"], { script: { claude: [dirty] } });
@@ -758,7 +763,7 @@ describe("smoke, role and facts", () => {
     git(dir, ["commit", "-qam", "Synthetic due fact"]);
     const work = {
       match: "reverify-facts",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [{ write: ["src/core/x.ts", "//\n"] }],
     };
     const r = await runTask(dir, ["facts"], { env, script: { claude: [work] } });
@@ -902,7 +907,7 @@ describe("lessons from the first two tasks", () => {
     assert.equal(claude(r).length, 0);
   });
 
-  test("tests phase after the code: passing tests are accepted, index.ts and types.ts stay", async () => {
+  test("tests phase after the code: a fault proves the tests, index.ts and types.ts stay", async () => {
     const files = {
       "src/core/SPEC.md": "## Acceptance criteria\n",
       "src/core/helper.ts": "export const x = 1;\n",
@@ -910,8 +915,18 @@ describe("lessons from the first two tasks", () => {
     const { dir } = makeRunnerRepo([MONEY]);
     const head = branchWith(dir, "task/T001-money-helper", files);
     writeState(dir, { T001: fresh("tests", { gates: { spec: gate(head) } }) });
-    const passing = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("done") };
-    const r = await runTask(dir, ["next"], { script: { claude: [passing], pnpm: [] } });
+    const fault = { name: "two", file: "src/core/helper.ts", find: "x = 1", replace: "x = 2" };
+    const entry = phaseEntry(MONEY, "tests");
+    const passing = {
+      ...entry,
+      actions: [
+        ...entry.actions.slice(0, 2),
+        { write: [".scratch/broken.json", JSON.stringify([fault])] },
+      ],
+    };
+    const file = "src/core/helper.test.ts";
+    const pnpm = [vitestRun(file, { adds: true }), vitestRun(file, { adds: false })];
+    const r = await runTask(dir, ["next"], { script: { claude: [passing], pnpm } });
     assert.equal(r.code, 0, r.err);
     assert.equal(state(dir).T001.phase, "[tests]");
 
@@ -920,7 +935,7 @@ describe("lessons from the first two tasks", () => {
     writeState(d2, { T001: fresh("tests", { gates: { spec: gate(h2) } }) });
     const stubs = {
       match: "-n T001-tests",
-      stdout: jsonResult("done"),
+      stdout: jsonResult("SESSION-END: done"),
       actions: [
         { write: ["src/core/helper.test.ts", "// synthetic\n"] },
         {
