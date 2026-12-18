@@ -12,6 +12,8 @@ export const STYLESHEET = `:root {
   --baseline: #8a8a8a;
   --scenario: #3d74dc;
   --limit: #1c1c1c;
+  --pass: #1b6e3a;
+  --unknown: #8a5a00;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -23,6 +25,8 @@ export const STYLESHEET = `:root {
     --baseline: #7d7d7d;
     --scenario: #4f83e6;
     --limit: #ffffff;
+    --pass: #7fd49a;
+    --unknown: #f0b84a;
   }
 }
 body, input { background: var(--background); color: var(--text); }
@@ -45,11 +49,18 @@ summary { cursor: pointer; }
 .note { font-style: italic; }
 .preview { border: 1px solid var(--line); margin-block: 1rem; padding: 0 1rem; }
 .field-error { color: var(--error); margin-left: 0.5rem; }
+.badge { border: 1px solid; border-radius: 0.25rem; display: inline-block; padding: 0 0.375rem; }
+.badge-pass { color: var(--pass); }
+.badge-fail { color: var(--error); }
+.badge-unknown { border-style: dashed; color: var(--unknown); }
+.badge-not-applicable { color: var(--muted); }
+.comparison h3 { margin-block: 1rem 0.25rem; }
 svg { display: block; margin-block: 1rem; max-width: 100%; }
 .bar.baseline { fill: var(--baseline); }
 .bar.scenario { fill: var(--scenario); }
 .limit { stroke: var(--limit); stroke-width: 2; }
 .axis { stroke: var(--line); }
+[data-bar] svg { height: 1rem; margin-block: 0.25rem 0.5rem; overflow: visible; width: 100%; }
 svg text { fill: currentColor; font-size: 18px; }
 .deduction strong { margin-right: 0.5ch; }
 `;
