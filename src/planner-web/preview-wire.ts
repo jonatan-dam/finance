@@ -128,7 +128,10 @@ function wireCheck(check: LendingCheck): WireCheck {
 }
 
 /** The `result` answer for an evaluation computed from the stored `revision`. */
-export function resultResponse(revision: number, evaluation: ScenarioEvaluation): PreviewResponse {
+export function resultResponse(
+  revision: number,
+  evaluation: ScenarioEvaluation,
+): Extract<PreviewResponse, { kind: "result" }> {
   const { baseline, scenario, interestDeduction } = evaluation;
   return {
     kind: "result",

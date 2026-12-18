@@ -2,9 +2,36 @@
 // page is drawn from these texts and `preview-edits` sends them, so each of them has one rule.
 
 import type { Money } from "../core/index.js";
-import type { BudgetLine, ScenarioEvaluation } from "../planner/index.js";
+import type { BudgetEdits, BudgetLine, Plan, ScenarioEvaluation } from "../planner/index.js";
+import { budgetBarRows } from "./bars.js";
+import { baselineFingerprint } from "./fingerprint.js";
 import { formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
-import type { WireCell, WireLine } from "./wire.js";
+import { leftOrShort } from "./summary.js";
+import type { WireCell, WireLine, WireLive } from "./wire.js";
+
+/**
+ * Whether saving `typed` would leave the `stored` edits as they are: the same locked lines, each with exactly
+ * the same øre. A missing amount is not 0, and the order of the categories does not count.
+ */
+export function sameEdits(stored: BudgetEdits, typed: BudgetEdits): boolean {
+  const before = new Map(Object.entries(stored.categories ?? {}));
+  const after = Object.entries(typed.categories ?? {});
+  return (
+    stored.savings === typed.savings &&
+    before.size === after.length &&
+    after.every(([id, amount]) => before.get(id) === amount)
+  );
+}
+
+/** The live parts of the compare page for this evaluation; `saved` is what `sameEdits` gives. */
+export const wireLive = (plan: Plan, evaluation: ScenarioEvaluation, saved: boolean): WireLive => ({
+  baseline: baselineFingerprint(plan),
+  saved,
+  figure: leftOrShort(evaluation),
+  bars: budgetBarRows(evaluation),
+  lines: editLines(evaluation),
+  table: budgetCells(evaluation),
+});
 
 /** The lines of the edits form: savings, then each category. */
 export function editLines({ scenario }: ScenarioEvaluation): readonly WireLine[] {
