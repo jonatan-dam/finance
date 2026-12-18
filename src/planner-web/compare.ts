@@ -5,8 +5,6 @@ import type { Money } from "../core/index.js";
 import {
   type BudgetLine,
   type DeductionEstimate,
-  type Difference,
-  type Evaluation,
   evaluateScenario,
   type LendingCheck,
   type Plan,
@@ -19,6 +17,7 @@ import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
+import { budgetCells, editLines } from "./live.js";
 import {
   baselineProblem,
   DISCLAIMER,
@@ -36,6 +35,7 @@ import { lendingKey, type Pair, pairs } from "./sides.js";
 import { baselineEvent, calculated, type PageState } from "./state.js";
 import { summaryBand } from "./summary.js";
 import type { PlannerWebDeps, RouteName, ScenarioRecord } from "./types.js";
+import type { WireCell } from "./wire.js";
 
 /** A refused write that shows the compare page again: its form gets the typed text back. */
 export type Refused = {
@@ -54,19 +54,31 @@ const amountText = (amount: Money | null): string => (amount === null ? "-" : fo
 export const kronerText = (amount: Money | null): string =>
   amount === null ? "-" : formatKroner(amount);
 
-/** One amount, or an empty cell when the side does not have it. */
-function cell(path: string, amount: Money | null | undefined, edited = false): Html {
-  if (amount === undefined) return EMPTY_CELL;
+/** A cell with an amount. The client updates the live ones to the same markup (client/live.ts). */
+function textCell({ path, text, edited }: WireCell): Html {
   const mark = edited ? html` data-edited="true"` : NOTHING;
   const note = edited ? html` <span class="note">edited</span>` : NOTHING;
-  return html`<td class="amount"><span data-value="${path}"${mark}>${amountText(amount)}</span>${note}</td>`;
+  return html`<td class="amount"><span data-value="${path}"${mark}>${text}</span>${note}</td>`;
 }
 
-/** One of the planner's differences with its sign, or an empty cell when there is none. */
-const differenceCell = (path: string, amount: Money | undefined): Html =>
-  amount === undefined
-    ? EMPTY_CELL
-    : html`<td class="amount"><span data-value="difference.${path}">${formatMoneyDifference(amount)}</span></td>`;
+/** One amount, or an empty cell when the side does not have it. */
+const cell = (path: string, amount: Money | null | undefined, edited = false): Html =>
+  amount === undefined ? EMPTY_CELL : textCell({ path, text: amountText(amount), edited });
+
+/** One of the planner's differences with its sign. */
+const differenceCell = (path: string, amount: Money): Html =>
+  textCell({ path: `difference.${path}`, text: formatMoneyDifference(amount), edited: false });
+
+/** The cell of a path that a budget edit can change, or an empty cell when there is none. */
+type LiveCell = (path: string) => Html;
+
+function liveCells(evaluation: ScenarioEvaluation): LiveCell {
+  const cells = new Map(budgetCells(evaluation).map((found) => [found.path, found]));
+  return (path) => {
+    const found = cells.get(path);
+    return found === undefined ? EMPTY_CELL : textCell(found);
+  };
+}
 
 /** A row with the cells of the three columns. */
 const row = (heading: string, cells: readonly Html[]): Html =>
@@ -134,31 +146,42 @@ function totalRow(
   ]);
 }
 
-function budgetRow(
-  caption: string,
-  field: "available" | "unallocated" | "shortfall",
-  { baseline, scenario, difference }: ScenarioEvaluation,
-): Html {
-  return row(caption, [
-    cell(`baseline.budget.${field}`, baseline.budget[field]),
-    cell(`scenario.budget.${field}`, scenario.budget[field]),
-    differenceCell(field, difference[field]),
+function availableRow({ baseline, scenario, difference }: ScenarioEvaluation): Html {
+  return row("Available", [
+    cell("baseline.budget.available", baseline.budget.available),
+    cell("scenario.budget.available", scenario.budget.available),
+    differenceCell("available", difference.available),
   ]);
 }
 
-/** The amount and the past average of a budget line; `difference` is the cell of the amount. */
+/** Money left or missing: a budget edit can change the scenario's, never the baseline's. */
+function leftOrShortRow(
+  caption: string,
+  field: "unallocated" | "shortfall",
+  { baseline }: ScenarioEvaluation,
+  live: LiveCell,
+): Html {
+  return row(caption, [
+    cell(`baseline.budget.${field}`, baseline.budget[field]),
+    live(`scenario.budget.${field}`),
+    live(`difference.${field}`),
+  ]);
+}
+
+/** The amount and the past average of a budget line; `differencePath` is that of the amount. */
 function budgetLineRows(
   path: string,
+  differencePath: string,
   baseline: BudgetLine | undefined,
   scenario: BudgetLine | undefined,
-  difference: Html,
+  live: LiveCell,
 ): readonly Html[] {
   const label = (scenario ?? baseline)?.label ?? path;
   return [
     row(label, [
       cell(`baseline.budget.${path}.amount`, baseline?.amount, baseline?.edited),
-      cell(`scenario.budget.${path}.amount`, scenario?.amount, scenario?.edited),
-      difference,
+      live(`scenario.budget.${path}.amount`),
+      live(`difference.${differencePath}`),
     ]),
     row(`${label}: past average`, [
       cell(`baseline.budget.${path}.pastAverage`, baseline?.pastAverage),
@@ -168,16 +191,12 @@ function budgetLineRows(
   ];
 }
 
-function categoryRows(baseline: Evaluation, scenario: Evaluation, difference: Difference) {
-  const changes = new Map(difference.categories.map(({ id, amount }) => [id, amount]));
+function categoryRows({ baseline, scenario }: ScenarioEvaluation, live: LiveCell): readonly Html[] {
   return pairs(baseline.budget.categories, scenario.budget.categories, ({ id }) => id).flatMap(
-    (pair) =>
-      budgetLineRows(
-        `categories.${pair.key}`,
-        pair.baseline,
-        pair.scenario,
-        differenceCell(`categories.${pair.key}.amount`, changes.get(pair.key)),
-      ),
+    (pair) => {
+      const path = `categories.${pair.key}`;
+      return budgetLineRows(path, `${path}.amount`, pair.baseline, pair.scenario, live);
+    },
   );
 }
 
@@ -233,26 +252,28 @@ function deductionSection(estimate: DeductionEstimate): Html {
 
 /** The parts after the forms for the changes and the budget: the full tables, the checks and the deduction. */
 function details(evaluation: ScenarioEvaluation): Html {
-  const { baseline, scenario, difference, interestDeduction } = evaluation;
+  const { baseline, scenario, interestDeduction } = evaluation;
+  const live = liveCells(evaluation);
   const incomes = itemRows("incomes", INCOME_AMOUNTS, baseline.incomes, scenario.incomes);
   const debts = itemRows("debts", DEBT_AMOUNTS, baseline.debts, scenario.debts);
   const checks = pairs(baseline.lending, scenario.lending, lendingKey).map(lendingSection);
   const savings = budgetLineRows(
     "savings",
+    "savings",
     baseline.budget.savings,
     scenario.budget.savings,
-    differenceCell("savings", difference.savings),
+    live,
   );
   return html`<section><h2>Full tables</h2>
 ${fullTable("Budget a month", [
   totalRow("Income after tax", "netIncome", evaluation),
   totalRow("Fixed costs", "fixedCostsTotal", evaluation),
   totalRow("Debt costs", "debtCostsTotal", evaluation),
-  budgetRow("Available", "available", evaluation),
+  availableRow(evaluation),
   ...savings,
-  ...categoryRows(baseline, scenario, difference),
-  budgetRow("Not allocated", "unallocated", evaluation),
-  budgetRow("Shortfall", "shortfall", evaluation),
+  ...categoryRows(evaluation, live),
+  leftOrShortRow("Not allocated", "unallocated", evaluation, live),
+  leftOrShortRow("Shortfall", "shortfall", evaluation, live),
 ])}
 ${fullTable("Incomes a month", incomes)}
 ${fullTable("Debts", [...debts, totalRow("Interest the first year, all debts", "firstYearInterestTotal", evaluation)])}
@@ -305,33 +326,35 @@ function editsForm(
   typed: FieldText | null,
 ): Html {
   const budget = evaluation?.scenario.budget;
+  const shownLines = new Map(
+    (evaluation === null ? [] : editLines(evaluation)).map((found) => [found.name, found]),
+  );
   const locked = new Map(Object.entries(edits.categories ?? {}));
   const line = (
     name: string,
     label: string,
     value: Money | undefined,
-    shown: BudgetLine | undefined,
+    pastAverage: Money | null | undefined,
   ): Html => {
+    const shown = shownLines.get(name);
     const text = typed?.(name) ?? (value === undefined ? "" : formatAmount(value));
     // Never the `value`: an untouched field has to be posted as empty, so that it locks nothing.
     const suggestion =
-      shown === undefined || shown.edited
-        ? NOTHING
-        : html` placeholder="${formatKroner(shown.amount)}"`;
+      shown === undefined || shown.edited ? NOTHING : html` placeholder="${shown.text}"`;
     const amounts =
-      shown === undefined
+      shown === undefined || pastAverage === undefined
         ? NOTHING
-        : html`<td class="amount">${kronerText(shown.amount)}</td><td class="amount">${kronerText(shown.pastAverage)}</td>`;
+        : html`<td class="amount">${shown.text}</td><td class="amount">${kronerText(pastAverage)}</td>`;
     return html`<tr><th scope="row"><label for="edit-${name}">${label}</label></th><td><input type="text" id="edit-${name}" name="${name}" value="${text}"${suggestion} autocomplete="off"></td>${amounts}</tr>`;
   };
   const lines = [
-    line("savings", "Savings", edits.savings, budget?.savings),
+    line("savings", "Savings", edits.savings, budget?.savings.pastAverage),
     ...plan.categories.map((category) =>
       line(
         `category.${category.id}`,
         category.label,
         locked.get(category.id),
-        budget?.categories.find((c) => c.id === category.id),
+        budget?.categories.find((c) => c.id === category.id)?.pastAverage,
       ),
     ),
   ];

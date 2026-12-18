@@ -42,6 +42,64 @@ export type WireCheck = {
 /** A field error, the same rule text as the form's message; never the typed value. */
 export type WireFieldError = { readonly field: string; readonly message: string };
 
+/**
+ * What an edit can change on the compare page, as that page would show it after saving the edits (SPEC
+ * § Scenario page, Live updates; T046).
+ */
+export type WireLive = {
+  /** The fingerprint of the baseline used, to compare with the form's `data-baseline`. */
+  readonly baseline: string;
+  /** True when the typed edits are the stored edits: the same locked lines with exactly the same øre. */
+  readonly saved: boolean;
+  /** The summary band's second figure. */
+  readonly figure: {
+    readonly heading: string;
+    /** `data-summary` of the amount, and its text. */
+    readonly amountPath: string;
+    readonly amount: string;
+    readonly caption: string;
+    /** `data-summary` of the difference, and its text. */
+    readonly differencePath: string;
+    readonly difference: string;
+  };
+  /** The rows of the budget bars that are shown, in order. */
+  readonly bars: readonly { readonly heading: string; readonly sides: readonly WireBar[] }[];
+  /** One per line of the edits form, in order. */
+  readonly lines: readonly WireLine[];
+  /** The cells of "Budget a month" that an edit can change. */
+  readonly table: readonly WireCell[];
+};
+
+/** One side of a row of the budget bars. The positions are per cent texts such as "37.7%", for geometry only. */
+export type WireBar = {
+  readonly side: "baseline" | "scenario";
+  /** The `data-bar` value. */
+  readonly path: string;
+  /** The whole text, for example "Scenario: 4 000 kr". */
+  readonly text: string;
+  readonly axis: string;
+  readonly x: string;
+  readonly width: string;
+};
+
+/** A line of the edits form. */
+export type WireLine = {
+  /** The input's name: "savings" or "category.<id>". */
+  readonly name: string;
+  /** The text for "In the scenario"; also the `placeholder` when `edited` is false. */
+  readonly text: string;
+  readonly edited: boolean;
+};
+
+/** A cell of "Budget a month". */
+export type WireCell = {
+  /** The `data-value`. */
+  readonly path: string;
+  readonly text: string;
+  /** Whether the cell has `data-edited` and the "edited" note. */
+  readonly edited: boolean;
+};
+
 /** Every JSON body of the routes in this section. */
 export type PreviewResponse =
   | {
@@ -55,6 +113,8 @@ export type PreviewResponse =
       };
       /** The yearly interest-deduction estimate; null when the planner says unknown. */
       readonly deduction: WireAmount | null;
+      /** There exactly in a `preview-edits` result (T046). */
+      readonly live?: WireLive;
     }
   /** The planner rejected the scenario; the same lines as the compare page shows. */
   | { readonly kind: "planner-error"; readonly revision: number; readonly lines: readonly string[] }

@@ -5,20 +5,37 @@ import { type Money, ZERO } from "../core/index.js";
 import type { ScenarioEvaluation } from "../planner/index.js";
 import { formatKroner, formatKronerDifference } from "./format.js";
 import { type Html, html } from "./html.js";
+import type { WireLive } from "./wire.js";
 
 /** An amount of the planner's result with its path, for `data-summary`. */
 type Field = readonly [path: string, amount: Money];
 
-function figure(heading: string, amount: Field, difference: Field, caption = "Difference"): Html {
-  return html`<div><h3>${heading}</h3><p class="figure-amount" data-summary="scenario.${amount[0]}">${formatKroner(amount[1])}</p><p>${caption} <span data-summary="difference.${difference[0]}">${formatKronerDifference(difference[1])}</span></p></div>`;
-}
+/** A figure's texts and paths: the page draws them, and the live updates send those of the second figure. */
+type Figure = WireLive["figure"];
+
+const figure = (
+  heading: string,
+  amount: Field,
+  difference: Field,
+  caption = "Difference",
+): Figure => ({
+  heading,
+  amountPath: `scenario.${amount[0]}`,
+  amount: formatKroner(amount[1]),
+  caption,
+  differencePath: `difference.${difference[0]}`,
+  difference: formatKronerDifference(difference[1]),
+});
+
+const drawn = (shown: Figure): Html =>
+  html`<div><h3>${shown.heading}</h3><p class="figure-amount" data-summary="${shown.amountPath}">${shown.amount}</p><p>${shown.caption} <span data-summary="${shown.differencePath}">${shown.difference}</span></p></div>`;
 
 /**
  * The second figure: money not allocated, or a shortfall. The exact øre decide which, never the rounded
  * text. When one side has money left and the other a shortfall, neither field's own difference tells the
  * whole change, so the figure shows the change in available money.
  */
-function leftOrShort({ baseline, scenario, difference }: ScenarioEvaluation): Html {
+export function leftOrShort({ baseline, scenario, difference }: ScenarioEvaluation): Figure {
   const { unallocated, shortfall } = scenario.budget;
   const short = shortfall !== ZERO;
   const left = unallocated !== ZERO;
@@ -51,14 +68,16 @@ export function summaryBand(evaluation: ScenarioEvaluation): Html {
   const total = (
     heading: string,
     field: "netIncome" | "fixedCostsTotal" | "debtCostsTotal",
-  ): Html => figure(heading, [field, scenario[field]], [field, difference[field]]);
+  ): Html => drawn(figure(heading, [field, scenario[field]], [field, difference[field]]));
   const figures = [
-    figure(
-      "Available",
-      ["budget.available", scenario.budget.available],
-      ["available", difference.available],
+    drawn(
+      figure(
+        "Available",
+        ["budget.available", scenario.budget.available],
+        ["available", difference.available],
+      ),
     ),
-    leftOrShort(evaluation),
+    drawn(leftOrShort(evaluation)),
     total("Income after tax", "netIncome"),
     total("Fixed costs", "fixedCostsTotal"),
     total("Debt costs", "debtCostsTotal"),
