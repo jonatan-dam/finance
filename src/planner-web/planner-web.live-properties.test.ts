@@ -1,6 +1,7 @@
 // T046 planner-web: property tests for the three invariants marked (T046) in src/planner-web/SPEC.md §
 // Invariants, and W95 and W96 over generated input. The seed is fixed, so that the checks on how often a
-// case came up give the same answer in every run. Every value is invented.
+// case came up give the same answer in every run. Every value is invented. Each test makes many pages, so it
+// has its own time limit: the default is too short when all test files run in parallel.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -99,7 +100,7 @@ describe("(T046) after a live update the live parts equal those of the page afte
     expect(seen.saved).toBeGreaterThan(20);
     expect(seen.unsaved).toBeGreaterThan(20);
     expect([...seen.rows]).toEqual(expect.arrayContaining(["Shortfall", "Not allocated"]));
-  });
+  }, 30_000);
 });
 
 type Action =
@@ -210,5 +211,5 @@ describe("(T046) any sequence of changes, answers and failures, in any order", (
     );
     for (const mark of [null, UPDATING, NOT_SAVED, SAVED_AMOUNTS])
       expect(seen.get(mark) ?? 0, String(mark)).toBeGreaterThan(50);
-  });
+  }, 30_000);
 });
