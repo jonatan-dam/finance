@@ -4,6 +4,7 @@
 // navigates; everything it needs from the browser comes in through `ClientEnv`.
 
 import type { PreviewResponse } from "../wire.js";
+import { startLive } from "./live.js";
 import { fieldMessage, panelContent } from "./render.js";
 import { controls, getAnswer, ownPath, postAnswer, PREVIEW_DELAY_MS } from "./request.js";
 import type { ClientEnv, ElementLike, EventLike } from "./types.js";
@@ -20,11 +21,14 @@ export type {
   ResponseLike,
 } from "./types.js";
 
-/** Wires the preview panel on the current page; does nothing on a page without one. */
+/** Wires the preview panel or the live updates (T046) of the current page; does nothing without either. */
 export function startPlannerClient(env: ClientEnv): void {
   const doc = env.document;
   const panel = doc.getElementById("preview");
-  if (panel === null) return;
+  if (panel === null) {
+    startLive(env);
+    return;
+  }
   const source = panel.getAttribute("data-preview-source");
   const body = panel.querySelector("[data-preview-body]");
   if (!ownPath(source) || body === null) return;
