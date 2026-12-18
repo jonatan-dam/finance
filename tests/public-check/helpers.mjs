@@ -4,7 +4,7 @@
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { randomBytes, randomInt } from "node:crypto";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,7 +88,16 @@ export const pemHeader = (kind) => "-----BEGIN " + kind + "-----";
 
 // ---- processes and repositories ---------------------------------------------------------
 
-export const tempDir = (prefix = "pc-test-") => mkdtempSync(join(tmpdir(), prefix));
+const tempDirs = [];
+process.on("exit", () => {
+  for (const d of tempDirs) rmSync(d, { recursive: true, force: true });
+});
+/** A new directory under os.tmpdir(), removed when the test process exits. */
+export function tempDir(prefix = "pc-test-") {
+  const d = mkdtempSync(join(tmpdir(), prefix));
+  tempDirs.push(d);
+  return d;
+}
 
 /** Git env isolated from the user's global/system config. */
 export const GIT_ENV = {

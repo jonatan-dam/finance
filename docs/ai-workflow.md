@@ -31,15 +31,22 @@ against its documentation on 2026-12-06 and 2026-12-07 [V unless marked]; they c
 
 ## Task phases
 
-A task is a file `docs/tasks/T###-slug.md` with a type (`feature`, `bug`, `chore`, `spec-only`) and a
+A task is a file `docs/tasks/T###-slug.md` with a type (`feature`, `bug`, `chore`, `spec-only`, `tests-only`) and a
 risk (`money`, `security`, `normal`). The pair selects the phases from `roles.json`:
 
 ```
 money / security:  spec [gate] → tests [gate] → plan [gate] → implement → review → security → [merge]
-normal:            spec [gate] → plan [gate] → implement → review → [merge]
+normal:            spec [gate] → tests [gate] → plan [gate] → implement → review → [merge]
 chore:             plan [gate] → implement → review → [merge]
 spec-only:         spec [gate] → [merge]
+tests-only:        tests [gate] → review → (security, unless risk is normal) → [merge]
 ```
+
+The plan gate of a feature or bug passes by itself when the plan's "Open questions" section says none;
+the approvals log then says "automatic". A chore always asks, because no other gate comes before its code.
+
+**Task size.** Above about 12 acceptance criteria, the spec-writer proposes splitting the task before the
+spec gate, and the human decides. This is a guideline; the runner does not enforce it.
 
 | Phase | Role | Model, effort | Mode | Writes |
 |---|---|---|---|---|
@@ -53,6 +60,14 @@ spec-only:         spec [gate] → [merge]
 Rules the runner enforces, not the agents:
 - **Approved tests are frozen.** If the implement phase changes a file under the frozen test globs,
   the runner aborts the phase.
+- **A session says how it ended:** done, partial or blocked. Only done can reach a gate; blocked stops
+  the run; partial, or a failed check, restarts the phase and tells the new session why. The same reason
+  twice in a row stops the run. Every restart and stop is a line in `.claude/state/stops.log`.
+- **New tests are proven before their gate** (`pnpm test:prove`). In a temporary copy, they must pass with
+  a throwaway implementation (or the existing code), and each must fail on the stubs or on a deliberate
+  fault. For a type-only change, the failing type check counts. The throwaway code is in the gitignored
+  `.scratch/`, which the runner deletes before the next phase.
+- **package.json:** without `allow_deps` a feature or bug may only add scripts.
 - **Review loop limit.** A `BLOCK` verdict sends the task back to implement; after the configured
   number of loops the task is marked blocked for the human.
 - **Restart limit.** A phase that hands off at its context limit restarts fresh, a bounded number of
@@ -149,7 +164,7 @@ primary source.
 
 ## What stays manual
 
-- The gates: spec, tests, plan and merge.
+- The gates: spec, tests and merge, and plan when the plan has open questions or the task is a chore.
 - The spec interview, which runs interactively.
 - Adding private terms.
 - GitHub repository settings and visibility.

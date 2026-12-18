@@ -26,10 +26,7 @@ large `busyTimeoutMs`.
 ## Waiting on the owner
 
 - Planner page design: approve the mockup (whole kroner, signed differences, list results), then add a task.
-- T036: how the tests gate should accept a type-only bug (SPEC-QUESTION in the task file).
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
-- SPEC.md status lines still say draft: config and loans (T030, T033–T035, T037, T038, T040), planner-web,
-  secret-refs, store and config (T032); guard refused.
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

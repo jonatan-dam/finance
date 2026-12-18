@@ -75,10 +75,12 @@ describe("role write rules", () => {
       "tests/a.test.mjs",
       "docs/tasks/T901-synthetic.md",
       "docs/tasks/T900-plan.md",
-      "package.json",
+      "pnpm-lock.yaml",
+      ".scratch/impl/src/core/money.ts",
       "README.md",
     ])
       denied(p, o);
+    allowed("package.json", o); // new scripts only: the runner checks the change
     denied(join(tempDir("hk-out-"), "x.ts"), o, /outside the repository/);
     allowed("package.json", { role: "implementer", task: "T902", root: DEPS });
     allowed("pnpm-lock.yaml", { role: "implementer", task: "T902", root: DEPS });
@@ -91,6 +93,7 @@ describe("role write rules", () => {
       "fixtures/a.json",
       "src/core/index.ts",
       "src/core/types.ts",
+      ".scratch/impl/src/core/money.ts",
     ])
       allowed(p, o);
     for (const p of ["src/core/money.ts", "src/core/SPEC.md", "config/example.json"]) denied(p, o);

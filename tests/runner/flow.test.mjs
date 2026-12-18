@@ -15,10 +15,12 @@ import {
   makeRunnerRepo,
   phaseEntry,
   pnpmDefault,
+  vitestRun,
 } from "./helpers.mjs";
 import { REPO, runnerEnv, runTask, state, writeState } from "./helpers.mjs";
 import { tempDir } from "../public-check/helpers.mjs";
 
+const FAULT = { name: "two", file: "src/core/helper.ts", find: "x = 1", replace: "x = 2" };
 const SHAPES = {
   "feature/money": {
     t: { id: "T001", slug: "money-helper", type: "feature", risk: "money", effort: "high" },
@@ -35,6 +37,16 @@ const SHAPES = {
     phases: ["plan", "implement", "review", "status"],
     gates: ["plan", "merge"],
   },
+  "tests-only": {
+    t: { id: "T006", slug: "prove-helper", type: "tests-only", risk: "security" },
+    phases: ["tests", "review", "security", "status"],
+    gates: ["tests", "merge"],
+    files: { ".scratch/broken.json": JSON.stringify([FAULT]), "src/core/helper.ts": "x = 1;\n" },
+    pnpm: [
+      vitestRun("src/core/helper.test.ts", { adds: true }),
+      vitestRun("src/core/helper.test.ts", { adds: false }),
+    ],
+  },
   "spec-only": {
     t: { id: "T004", slug: "dedup-rules", type: "spec-only", risk: "normal", module: "ingest" },
     phases: ["spec", "status"],
@@ -47,13 +59,26 @@ const ghCalls = (calls) =>
   calls.filter((c) => c.bin === "gh").map((c) => c.argv.slice(0, 2).join(" "));
 
 describe("full flows: every phase and gate, for each task shape", () => {
-  for (const [name, { t, phases, gates }] of Object.entries(SHAPES)) {
+  for (const [name, { t, phases, gates, files, pnpm }] of Object.entries(SHAPES)) {
     test(name, async () => {
       const { dir, origin } = makeRunnerRepo([t]);
+      if (files) {
+        // the code is on main already; the faults come from the test-writer
+        writeFileSync(join(dir, "src/core/helper.ts"), files["src/core/helper.ts"]);
+        git(dir, ["add", "-A"]);
+        git(dir, ["commit", "-q", "-m", "Synthetic existing code"]);
+        git(dir, ["push", "-q", "origin", "main"]);
+      }
+      const claude = phases.map((p) => phaseEntry(t, p));
+      if (files)
+        claude[0].actions = [
+          ...claude[0].actions.slice(0, 2),
+          { write: [".scratch/broken.json", files[".scratch/broken.json"]] },
+        ];
       const script = {
-        claude: phases.map((p) => phaseEntry(t, p)),
+        claude,
         gh: ghMerge(),
-        pnpm: pnpmDefault(),
+        pnpm: pnpm ?? pnpmDefault(`src/${t.module ?? "core"}/helper.test.ts`),
       };
       const r = await runTask(dir, ["next"], { script, answers: [...gates.map(() => "y"), "y"] });
       assert.equal(r.code, 0, r.err);
@@ -96,6 +121,7 @@ describe("full flows: every phase and gate, for each task shape", () => {
       );
       const ultra = r.out.includes("claude ultrareview 7");
       assert.equal(ultra, false, "core/config/ingest are not on the ultrareview list");
+      assert.ok(!existsSync(join(dir, ".scratch")), "the throwaway code is gone");
       if (t.risk === "money") assert.ok(existsSync(join(dir, ".claude/runs")));
     });
   }
@@ -233,6 +259,7 @@ describe("status and dry run", () => {
     assert.match(lines[2], /^T002\s+feature\s+normal\s+spec\s+spec:- tests:- plan:- merge:-\s+-$/);
     assert.match(lines[3], /^T003\s+chore\s+normal\s+plan\s+plan:- merge:-\s+-$/);
     assert.match(lines[4], /^T004\s+spec-only\s+normal\s+spec\s+spec:- merge:-\s+-$/);
+    assert.match(lines[5], /^T006\s+tests-only\s+security\s+tests\s+tests:- merge:-\s+-$/);
   });
 
   test("A12: dry run prints the exact claude line and mutates nothing", async () => {
@@ -272,7 +299,10 @@ describe("status and dry run", () => {
     assert.equal((await runTask(dir, ["next", "--id", "T999"])).code, 2);
     assert.equal((await runTask(dir, ["role", "nobody"])).code, 2);
     assert.ok(!existsSync(join(dir, ".claude/state/tasks.json")));
-    assert.equal(readFileSync(join(dir, ".gitignore"), "utf8"), ".claude/state/\n.claude/runs/\n");
+    assert.equal(
+      readFileSync(join(dir, ".gitignore"), "utf8"),
+      ".claude/state/\n.claude/runs/\n.scratch/\n",
+    );
   });
 });
 

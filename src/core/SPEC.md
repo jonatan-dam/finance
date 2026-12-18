@@ -1,10 +1,7 @@
 # Core: specification
 
-Status: Money section approved at the T001 spec gate (2026-12-07). Money › Rate helpers approved at the
-T013 spec gate and merged (PR #37). Adapter output types approved at the T023 spec gate and merged (PR #59).
-Dates and Result: not yet specified.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
+Dates and Result: not yet specified.
 
 ## Purpose
 

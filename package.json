@@ -19,6 +19,7 @@
     "format:check": "biome ci .",
     "test": "vitest run",
     "test:tools": "node --test tests/public-check/ tests/hooks/ tests/runner/",
+    "test:prove": "node scripts/prove-tests.mjs",
     "test:golden": "vitest run tests/golden",
     "golden:fetch": "node scripts/golden-fetch.mjs",
     "fixtures:check": "node scripts/fixtures-check.mjs",

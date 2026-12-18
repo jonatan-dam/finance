@@ -4,6 +4,9 @@ coverage/
 .cache/
 .vitest/
 
+# The test-writer's throwaway implementation (deleted by the runner)
+.scratch/
+
 # Claude Code local state (written by the runner and hooks; never committed)
 .claude/state/
 .claude/runs/

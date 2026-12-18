@@ -1,7 +1,5 @@
 # Tax: specification
 
-Status: Withholding approved and merged (T003).
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose

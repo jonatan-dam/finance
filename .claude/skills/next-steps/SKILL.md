@@ -41,9 +41,9 @@ Branch, local changes and recent commits:
 
 !`cat docs/STATUS.md`
 
-Spec status lines that say draft or awaiting a gate:
+Specs not approved yet (the runner table above has the gates of every other spec):
 
-!`grep -nEi 'awaiting (the )?spec gate|status:.*draft' src/*/SPEC.md || true`
+!`grep -nEi '^status:.*draft' src/*/SPEC.md || true`
 
 ## Steps
 
@@ -51,8 +51,7 @@ Spec status lines that say draft or awaiting a gate:
    - a task's phase or "awaiting" line: the runner table and the commit subjects (`T###: ... (#NN)`);
    - a fact or trigger date: that fact's `label`, `checked_on` and `next_check` in `data/facts.json`;
    - a "Next 3 tasks" or follow-up item: search the code, specs and commits for signs it is done;
-   - a spec "awaiting spec gate" line: stale if the runner shows that task's spec gate as ok. A module
-     that is "draft, not approved" with no task is future work, not a stale line.
+   - a spec status line "draft, not approved": future work, stale only if a merged task covers it.
    What you cannot check from here (GitHub alerts, pull request state) is "unconfirmed", never "done".
 2. Rank what is left, first match first:
    1. a blocked task: give the reason and `pnpm task unblock <id> <phase>`;
@@ -67,8 +66,8 @@ Spec status lines that say draft or awaiting a gate:
    - **Waiting on you:** only items that need the owner and can be acted on today.
    - **Coming up:** dated items, soonest first.
    - **Stale documents:** `file:line`, what it says, and what is true according to which source.
-4. If anything is stale, offer to fix it. Only after a yes: edit `docs/STATUS.md` (at most 60 lines)
-   and the status lines in `SPEC.md`, changing only what step 1 proved. Do not commit: `main` takes
+4. If anything is stale, offer to fix it. Only after a yes: edit `docs/STATUS.md` (at most 60 lines),
+   changing only what step 1 proved. Do not commit: `main` takes
    changes by pull request, so list the changed files and let the user put them on a branch.
 
 ## Rules

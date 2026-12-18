@@ -64,8 +64,65 @@ describe("phase planning (Appendix F)", () => {
   test("plan step count reads only numbered items under ## Steps", () => {
     const text =
       "# Plan\n\n## Steps (at most 7)\n1. a\n2) b\n   3. c\n- d\n\n## Risks\n4. not a step\n";
-    assert.equal(task.planStepCount(text), 3);
+    assert.equal(task.planStepCount(text), 2, "a nested number is not a step");
     assert.equal(task.planStepCount("# Plan\n"), 0);
+  });
+});
+
+describe("session endings, disputes and package.json", () => {
+  test("planStepCount ignores nested numbers (T009, T034)", () => {
+    const nested = "## Steps\n1. a\n   1. detail\n   2. detail\n2. b\n   - 3 x\n";
+    assert.equal(task.planStepCount(nested), 2);
+    assert.equal(task.planStepCount("## Steps\n 1. a\n 2. b\n"), 2);
+    assert.equal(task.planStepCount("## Steps\nnone\n"), 0);
+  });
+
+  test("noOpenQuestions: only a section that says none", () => {
+    for (const t of ["None", "none.", "- None"])
+      assert.ok(task.noOpenQuestions(`## Open questions\n${t}\n\n## Risks\n- x\n`), t);
+    for (const t of ["", "None, but see Risks", "- None\n- one?", "Which unit?"])
+      assert.ok(!task.noOpenQuestions(`## Open questions\n${t}\n`), t);
+    assert.ok(!task.noOpenQuestions("## Steps\n1. a\n"), "no section");
+  });
+
+  test("sessionEnd: the last line wins; the reason is one line", () => {
+    assert.deepEqual(task.sessionEnd("x\nSESSION-END: done\nHANDOFF-COMPLETE s"), {
+      state: "done",
+      note: "",
+    });
+    assert.deepEqual(
+      task.sessionEnd("SESSION-END: done\nSESSION-END: partial - table P  is left"),
+      {
+        state: "partial",
+        note: "table P is left",
+      },
+    );
+    assert.equal(task.sessionEnd("SESSION-END: blocked: no fact")?.note, "no fact");
+    for (const t of [null, "", "done", "I print SESSION-END: done", "SESSION-END: maybe"])
+      assert.equal(task.sessionEnd(t), null, String(t));
+  });
+
+  test("hasDispute: only a tag at the start of a line (T017, T034)", () => {
+    assert.ok(task.hasDispute("a\nTEST-DISPUTE: f > t: why"));
+    assert.ok(task.hasDispute("- TEST-DISPUTE: f > t: why"));
+    assert.ok(!task.hasDispute("- No open `TEST-DISPUTE:`, `SPEC-QUESTION:` or `SCOPE:` lines."));
+    assert.ok(!task.hasDispute("No TEST-DISPUTE: here"));
+  });
+
+  test("packageProblem: new scripts only", () => {
+    const was = { name: "x", scripts: { check: "a" }, dependencies: { zod: "1" } };
+    const add = (s) => ({ ...was, scripts: { ...was.scripts, ...s } });
+    assert.equal(task.packageProblem(was, add({ demo: "node d.ts" })), null);
+    assert.match(task.packageProblem(was, add({ check: "true" })), /existing.*check/);
+    assert.match(task.packageProblem(was, { ...was, scripts: {} }), /existing.*check/);
+    assert.match(task.packageProblem(was, add({ precheck: "x" })), /by themselves: precheck/);
+    assert.match(task.packageProblem(was, { ...was, dependencies: {} }), /outside scripts: dep/);
+  });
+
+  test("a tests-only task has the tests phase as its work phase", () => {
+    const steps = task.planSteps(ROLES.runner, { id: "T1", type: "tests-only", risk: "money" });
+    assert.deepEqual(steps, ["tests", "[tests]", "review", "security", "[merge]"]);
+    assert.equal(task.rejectTarget(steps, "merge"), "tests");
   });
 });
 
@@ -104,7 +161,7 @@ describe("command building", () => {
       "--output-format",
       "json",
       "--max-turns",
-      "60",
+      "90",
       "--permission-mode",
       "acceptEdits",
       "/write-tests T009",

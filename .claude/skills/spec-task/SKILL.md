@@ -29,6 +29,16 @@ their personal details**. Nothing the owner says about their own situation goes 
 - Stop interviewing when every acceptance criterion is testable, or after 3 rounds; leave the
   rest as open questions.
 
+### Task size
+
+With more than about 12 acceptance criteria, consider splitting the task: larger ones have often
+needed several test sessions. Before writing the SPEC section, propose a split to the owner in which
+each part can be tested and merged on its own. The owner decides.
+
+- Split: this task keeps the first part. List each other part under "Out of scope" as
+  `Follow-up task: <generic title>`, and tell the owner to run `pnpm task new "<title>"` for it.
+- Not split: record the number of criteria and the reason in "Decisions and assumptions".
+
 ## 3. Write the SPEC section (at the task's `spec:` anchor)
 
 1. **Public API** as TypeScript signatures, with a one-line doc comment each.
@@ -47,7 +57,7 @@ Also:
   question and tell the owner to run `pnpm task facts <fact-id>`. Never type a rate or limit from memory.
 - Decisions go in the task's "Decisions and assumptions" section, with labels; a lasting
   architectural decision gets `/new-adr`.
-- Set the SPEC's status line to "draft, awaiting spec gate".
+- Write no approval status in the SPEC: the runner records the gates (`pnpm task status`).
 
 ## 4. Finish
 

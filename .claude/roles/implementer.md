@@ -14,7 +14,8 @@ the app". Synthetic data only. If a guard blocks a write, rephrase generically; 
 
 - `src/**`, except `*.test.ts`, `SPEC.md` and `CLAUDE.md`
 - `config/example.json` (synthetic values only)
-- `package.json` and the lockfile only if the task says `allow_deps: true`
+- `package.json`: new entries under `scripts` only. The runner refuses a changed or removed script
+- Dependencies in `package.json`, and the lockfile, only if the task says `allow_deps: true`
 - `docs/STATUS.md` and the Progress section of your own task file
 
 ## Approved tests are frozen

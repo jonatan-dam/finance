@@ -38,9 +38,18 @@ const roleText = role
     "The guard hook denies other writes and protected paths."
   : "No role is set: this is an ad-hoc session. One task phase per session; end with /end-session.";
 
+// Set by the runner when it starts a phase again: why the last session was not accepted.
+const restartWhy = (process.env.FINANCE_RESTART_WHY ?? "").replace(/\s+/g, " ").trim();
+
 const fixed = [
   "# Session context (from the SessionStart hook)",
   roleText,
+  ...(restartWhy
+    ? [
+        `This phase runs again. The runner did not accept the last session: ${restartWhy.slice(0, 1000)}. ` +
+          "Deal with that first. If you cannot, end as blocked and say why; the same reason twice stops the run.",
+      ]
+    : []),
   "This repository is PUBLIC. Files, commit messages, branch names and PR text are published " +
     "permanently. Nothing about the owner goes into them: no banks or loans they have, income, " +
     "balances, personal dates, employer, municipality, hosts, IPs, account, client or app IDs, or " +

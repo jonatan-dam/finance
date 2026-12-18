@@ -35,6 +35,9 @@ Write `docs/tasks/$id-plan.md`. Change no code, tests or SPEC.
 ## Risks
 - <risk>: <mitigation>. Label [V]/[L]/[U]/[?] where it rests on a fact.
 
+## Open questions
+None
+
 ## Check commands
 - pnpm check:fast after each step; pnpm check before /end-session
 ```
@@ -42,6 +45,11 @@ Write `docs/tasks/$id-plan.md`. Change no code, tests or SPEC.
 Rules:
 - At most 7 steps; the runner rejects more. If the task needs more, say so in Risks and propose
   how to split it into separate tasks.
+- Number only the steps themselves from the margin; write details under a step as `-` bullets.
+- "Open questions" holds what the owner should decide or know before code is written: an unclear
+  SPEC, a proposed split, tests that look wrong or incomplete, a file no role may write. For a feature
+  or bug, a section that says only "None" passes the plan gate without the owner, so write "None"
+  only when that is true.
 - Every acceptance criterion maps to a step and a check.
 - For chores, list only files inside the task's `paths:`.
 - Respect the project rules: integer øre; no rate, limit or tax literal in code; no dependency
@@ -50,5 +58,4 @@ Rules:
 
 ## 3. Finish
 
-Note in the task's Progress section that the plan is ready for the plan gate, with any open
-questions. Then run `/end-session $id`.
+Note in the task's Progress section that the plan is ready for the plan gate. Then run `/end-session $id`.

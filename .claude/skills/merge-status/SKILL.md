@@ -27,7 +27,8 @@ HANDOFF-COMPLETE ${CLAUDE_SESSION_ID}
 1. Read `git show main:docs/STATUS.md`. That is the base text, not this branch's copy.
 2. Read the task file `docs/tasks/$ARGUMENTS-*.md` (not the `-plan.md`): its goal, follow-ups and the
    Progress section.
-3. Write `docs/STATUS.md` as the base text with these changes:
+3. Write `docs/STATUS.md` as the base text with these changes. Use the Write or Edit tool: shell
+   writes to this file (`>`, `sed -i`, a script) are refused and cost turns.
    - "Current task": this task is **merged**. Remove its "awaiting review", "awaiting the merge
      gate" and similar lines. Keep other tasks' lines from the base unless the `main` log above
      shows them merged (subject `T###: ... (#NN)`); then mark them merged too.
@@ -35,13 +36,9 @@ HANDOFF-COMPLETE ${CLAUDE_SESSION_ID}
    - "Waiting on the owner": drop the gate approvals for this task; keep its open fact checks.
    - "Last updated": today's date.
    - At most 60 lines (`wc -l docs/STATUS.md`); cut resolved or repeated items to fit.
-4. If this task approved a spec section, change that module's `src/<module>/SPEC.md` line 3
-   (`Status: ...`) from "awaiting spec gate" to "approved (<task-id>)" for the sections the task
-   covers. Change nothing else in the spec. If the write is refused, do not retry or work around
-   it: add "SPEC.md status line for <module> still says draft" to "Waiting on the owner".
-5. In the task file, set the Progress "Phase and state" line to "merge gate: status written as
+4. In the task file, set the Progress "Phase and state" line to "merge gate: status written as
    merged". Leave the rest of the file as it is.
-6. `git add` the files you changed, by name, and `git commit -m "$ARGUMENTS: status at merge"`.
+5. `git add` the files you changed, by name, and `git commit -m "$ARGUMENTS: status at merge"`.
    Normal hooks run; never `--no-verify`. If a hook rejects the text, rephrase generically.
 
 ## Rules

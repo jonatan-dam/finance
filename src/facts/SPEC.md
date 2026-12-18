@@ -1,8 +1,5 @@
 # Facts: specification
 
-Status: approved and merged (T002).
-Key names in issue paths (T028): approved at the T028 spec gate and merged (PR #73).
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose

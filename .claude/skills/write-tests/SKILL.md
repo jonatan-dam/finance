@@ -9,7 +9,8 @@ argument-hint: "<task-id>"
 # Write tests for task $id
 
 Write tests from the approved SPEC's acceptance criteria and invariants **only**. The type check
-must pass and every new test must fail at runtime, for the right reason. No implementation code.
+must pass, and `pnpm test:prove` must show that every new test can pass and can fail. The only
+implementation code is a throwaway one in `.scratch/`, which nobody else sees.
 
 ## 1. Read
 
@@ -19,10 +20,12 @@ must pass and every new test must fail at runtime, for the right reason. No impl
 
 ## 1a. If the code came first
 
-Run `git diff --name-only main...HEAD -- src`. If it lists source files other than tests,
-`index.ts`, `types.ts` and `.md` files, implementation already exists (a reopened tests gate).
-Then write no stubs and do not change `index.ts` or `types.ts`: the runner rejects that. The new
-tests may pass. Say so in the Progress section.
+The code exists already if the task has `type: tests-only`, or if
+`git diff --name-only main...HEAD -- src` lists source files other than tests, `index.ts`,
+`types.ts` and `.md` files (a reopened tests gate). Then write no stubs, do not change `index.ts`
+or `types.ts` (the runner rejects that), and write no throwaway implementation: the tests pass on
+the existing code, and faults show that they can fail. If a correct test fails on the existing code,
+that is a bug: keep the test, and end as blocked with the bug as the reason.
 
 
 ## 2. Write
@@ -40,16 +43,32 @@ tests may pass. Say so in the Progress section.
   and invented values. Expected values for rates or limits come from data/ by fact id, or from a
   synthetic golden file; never from memory.
 
-## 3. Verify
+## 3. Prove the tests
 
-1. `pnpm typecheck` must pass.
-2. `pnpm test -- <each new test file>`: unless 1a applies, every new test must fail, and fail because of
-   "not implemented" or a wrong value, not because of a syntax, import or fixture error.
-   Fix any test that fails for the wrong reason, or that passes.
-3. `pnpm fixtures:check` must pass.
+The runner repeats this proof before the tests gate. `.scratch/` is gitignored, and the runner
+deletes it before the next phase.
+
+1. Unless 1a applies, write the simplest implementation that follows the SPEC in
+   `.scratch/impl/<same path as in the repository>`, for example `.scratch/impl/src/core/index.ts`.
+   It is laid over the repository in a temporary copy. It need not be fast or tidy, but do not bend it
+   to a test: if a test fails on an implementation that follows the SPEC, the test is wrong.
+2. A test that already passes on the stubs (unchanged behaviour), and every test when 1a applies,
+   needs a fault in `.scratch/broken.json` that makes it fail. One fault may cover many tests:
+   `[{"name": "rounds down", "file": "src/core/x.ts", "find": "<text that occurs once>", "replace": "<fault>"}]`
+   Make the faults realistic: a wrong sign, boundary, rounding, order or missing check. A test that no
+   fault in `src/` can break (it checks only its own helper) cannot be proven: end as blocked and name
+   it, and the owner decides at the gate.
+3. If only a type changes, add `"signal": "types"` to a fault that restores the wrong type: the type
+   check must then fail in the test file.
+4. `pnpm test:prove` must print `Proof: ...`. `NOT PROVEN` names what is missing.
+5. `pnpm typecheck` and `pnpm fixtures:check` must pass.
+
+Do not describe the throwaway implementation in Progress, a commit or your reply: the planner and the
+implementer work from the SPEC and the tests only. If you run out of turns, commit the tests and end as
+partial; `.scratch/` is still there for the next session.
 
 ## 4. Record and finish
 
 In the task's "Progress / hand-off" section, list each test file with one line: which acceptance
-criteria it covers and why it currently fails. Ambiguities go in as `SPEC-QUESTION: ...` lines.
+criteria it covers. Add the `Proof:` line. Ambiguities go in as `SPEC-QUESTION: ...` lines.
 Then run `/end-session $id`.

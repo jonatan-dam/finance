@@ -1,15 +1,5 @@
 # Planner web: specification
 
-Status: Local server approved at the T007 spec gate (PR #31); T026 amendment (credit limit, other
-secured debt, check reason, to match `src/planner/SPEC.md`): approved at the T026 spec gate and merged
-(PR #65). T029 amendment (names and labels are trimmed, then counted in the planner's unit): approved
-at the T029 spec gate and merged (PR #77). T031 amendment (startup left to a follow-up task,
-`referrer-policy`, repairs when the baseline or a change is broken, form fields, and the details the
-implementation needs; W25–W32, X19–X30): merged (PR #82). T032 amendment (startup, the two commands, the
-access link's destination; W1, W33–W45, Y1–Y10): merged (PR #84). T039 amendment (interactive pages
-under ADR 0013: preview panel, JSON routes, the app's own scripts and charts; § Interactive pages,
-W1, W4, W16 amended, W46–W62, Z1–Z16): draft, awaiting spec gate.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose

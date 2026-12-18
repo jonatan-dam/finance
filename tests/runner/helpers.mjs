@@ -83,7 +83,7 @@ export function makeRunnerRepo(tasks) {
   git(dir, ["config", "user.name", "Test Owner"]);
   git(dir, ["config", "user.email", ALLOWED_EMAIL]);
   git(dir, ["config", "commit.gpgsign", "false"]);
-  put(".gitignore", ".claude/state/\n.claude/runs/\n");
+  put(".gitignore", ".claude/state/\n.claude/runs/\n.scratch/\n");
   mkdirSync(join(dir, ".claude"), { recursive: true });
   copyFileSync(join(REPO, ".claude", "roles.json"), join(dir, ".claude", "roles.json"));
   put("docs/STATUS.md", "# Project status\n\nSynthetic.\n");
@@ -194,7 +194,9 @@ export const deadPid = () => spawnSync(process.execPath, ["-e", "0"]).pid;
 
 // ---- scripted phase sessions ------------------------------------------------------------------
 
-const ok = (result = "done\nHANDOFF-COMPLETE synthetic") => ({
+export const DONE = "SESSION-END: done\nHANDOFF-COMPLETE synthetic";
+export const PARTIAL = (why) => `SESSION-END: partial - ${why}\nHANDOFF-COMPLETE synthetic`;
+const ok = (result = DONE) => ({
   type: "result",
   subtype: "success",
   is_error: false,
@@ -239,6 +241,7 @@ export function phaseEntry(t, phase) {
         actions: [
           { write: [`src/${mod}/helper.test.ts`, "// synthetic failing test\n"] },
           c("tests"),
+          { write: [`.scratch/impl/src/${mod}/helper.ts`, "export const x = 1;\n"] },
         ],
       };
     case "plan":
@@ -246,7 +249,12 @@ export function phaseEntry(t, phase) {
         match,
         stdout: ok(),
         actions: [
-          { write: [`docs/tasks/${t.id}-plan.md`, "# Plan\n\n## Steps\n1. a\n2. b\n"] },
+          {
+            write: [
+              `docs/tasks/${t.id}-plan.md`,
+              "# Plan\n\n## Steps\n1. a\n2. b\n\n## Open questions\n- one?\n",
+            ],
+          },
           c("plan"),
         ],
       };
@@ -280,5 +288,23 @@ export const ghMerge = () => [
   { match: "^pr checks" },
   { match: "^pr merge" },
 ];
-/** pnpm entries: the new tests fail; everything else passes (default exit 0). */
-export const pnpmDefault = () => [{ match: "vitest run", exit: 1, repeat: true }];
+/** A vitest JSON report: {file: {test name: passed}}. */
+export const vitestReport = (files) => ({
+  testResults: Object.entries(files).map(([name, tests]) => ({
+    name,
+    assertionResults: Object.entries(tests).map(([fullName, ok]) => ({
+      fullName,
+      status: ok ? "passed" : "failed",
+    })),
+  })),
+});
+/** One fake vitest run of `file` with the given results. */
+export const vitestRun = (file, tests) => ({
+  match: "vitest run",
+  actions: [{ write: ["prove-report.json", JSON.stringify(vitestReport({ [file]: tests }))] }],
+});
+/** pnpm entries: the new test fails on the stubs and passes after; the rest exits 0. */
+export const pnpmDefault = (file = "src/core/helper.test.ts") => [
+  vitestRun(file, { adds: false }),
+  vitestRun(file, { adds: true }),
+];

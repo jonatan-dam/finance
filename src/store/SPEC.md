@@ -1,9 +1,5 @@
 # Store: specification
 
-Status: Withholding tables approved and merged (T009).
-Schema, Encryption and Scenarios approved at the T015 spec gate and merged (PR #39).
-Access link file (T032): draft, awaiting spec gate. Not yet implemented.
-
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 ## Purpose
