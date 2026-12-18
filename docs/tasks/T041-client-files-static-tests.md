@@ -45,7 +45,18 @@ Whole task
       `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done (2026-12-18), ready for the plan gate. No test or code written.
+- **Done:** `docs/tasks/T041-plan.md`, 5 steps (commit "T041: hand-off plan").
+- **Next step:** the owner reads the plan. Then an ad-hoc session on this branch starts at plan step 1.
+  Do not continue with `pnpm task`: its implement phase would abort on the new test file
+  [V: `scripts/task.mjs`].
+- **Failing checks:** none known; `pnpm check` was not run, as only documents changed.
+- **Files changed:** `docs/tasks/T041-plan.md`, `docs/tasks/T041-client-files-static-tests.md`,
+  `docs/STATUS.md`.
+- **Open question for the gate:** C1 does not name the plan file. The plan counts it as one of the task's
+  own documents [U].
+- **Not verified:** `node --input-type=module --check` with the text on standard input (G4) [U]; the plan
+  has a fallback.
 
 How to run it: in an ad-hoc session (no role, outside `pnpm task`) on a task branch, then
 `/review-task T041` and `/security-pass T041`. Do not start it with `pnpm task next`; see the first
@@ -67,4 +78,9 @@ decision.
 - "No new dependency" (W47) is checked in review from the diff, not by a test that pins the dependency
   list [U].
 - The parse check should use what is already installed, such as `node --check` with module input or the
-  pinned `typescript` [U].
+  pinned `typescript` [U]. Plan: Node's own parser in a child process, because the pinned `typescript`
+  reports no error for `with (a) b;`, a top-level `return` or a double `let` [V: run locally 2026-12-18].
+- The scan reads the values of `CLIENT_FILES`, not the text of `client-files.ts`, where quotes are escaped
+  and `"style"` would be missed [V: code read].
+- Forbidden tokens are plain substrings, comments included; only `Function` is a whole word [U: the plan's
+  reading of W48].
