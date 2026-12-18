@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T046 (planner-web, feature, risk money: live updates in the new scenario layout): **plan written**
-(7 steps), ready for the plan gate; then implementation.
+T046 (planner-web, feature, risk money: live updates in the new scenario layout): **implementation in
+progress**; plan step 1 done, step 2 half done, step 4 written. Next: the rest of step 2 in `compare.ts`.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T045, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -16,7 +16,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T045, runner
    The T043 to T045 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T046: plan gate, then implement; three SPEC-QUESTION lines in the task file are still open.
+3. T046: finish the implementation; three SPEC-QUESTION lines in the task file are still open.
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 

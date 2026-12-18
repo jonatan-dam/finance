@@ -62,11 +62,28 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done: `docs/tasks/T046-plan.md` (7 steps, no open questions) is ready for the
-  plan gate. The tests phase is done.
+- **Phase and state:** implement, in progress. Plan step 1 is done, step 2 is half done, step 4 is written.
+  Steps 3, 5, 6 and 7 are not started. The session stopped at its turn budget, not at a problem.
+- **Done** in this session:
+  - `T046: live parts of the compare page as data, page unchanged` (step 1).
+  - `T046: baseline fingerprint, marks and stylesheet rules (part of step 2, step 4)`: `fingerprint.ts`;
+    `postForm` takes the fingerprint as its last argument; `LIVE_MARK` in `pages.ts`; the marks and `data-live`
+    of the summary band and the budget bars; the rules in `style.ts`.
+- **Next step:** finish step 2. All that is left of it is in `compare.ts`:
+  - `data-live-amount="<name>"` on the "In the scenario" cell; `LIVE_MARK` last in the `h2` "Edit the budget"
+    and in the `summary` of "Budget a month" (give `fullTable` a mark; `aria-label` keeps the plain name);
+  - only with an evaluation: `data-preview` and `baselineFingerprint(plan)` in `postForm`, the message
+    `<p data-live="message" role="status"></p>` after the form inside its section, the bar after the link
+    "All scenarios", and `script` in `pageReply`;
+  - the new text above the form (SPEC § Layout), and no `previewPanel`.
+
+  Then step 3 (`sameEdits` and `wireLive` in `live.ts`, used only by `previewEdits`), then 5 to 7.
+- **Design for step 6, not written yet:** keep the server's own content and `live` in one "view" type (figure and
+  bar elements, text and placeholder per line, text and `edited` per cell). Build the whole view before the first
+  change to the page, then put it in with one function. The shape helpers in `client/render.ts` need an export.
+  Scripts that write files are refused by the guard: use the file tools, with few large edits.
 - **Proof of the tests** (`pnpm test:prove`, 2026-12-18):
   Proof: 342 tests in 8 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 36 on 9 deliberate faults, 0 by the type check only. Not checked (names that existed before): 195.
-- **Done** in this session (commit `T046: hand-off plan`): the plan.
 - **Tests** (commits `T046: hand-off tests`), by test file in `src/planner-web/`:
   - `planner-web.live.test.ts`: W92 to W96 (T1 to T6, T9, T10).
   - `planner-web.live-client.test.ts`: W97 to W101, the "no writes" part of W103, W56 for the new form (T1 to T10).
@@ -76,10 +93,11 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Next step:** after the plan gate, implement from step 1 of the plan.
-- **Failing checks:** in `src/planner-web`, 111 tests in 8 files fail and 1242 pass (run 2026-12-18), as
-  intended until the implementation exists. Other checks were not run in the plan phase.
-- **Files changed:** `docs/tasks/T046-plan.md` (new), `docs/STATUS.md`, this file.
+- **Failing checks:** `pnpm test src/planner-web`: 110 tests in the same 8 files fail and 1243 pass (run
+  2026-12-18; 111 and 1242 before this session). `pnpm typecheck` and `pnpm lint` pass. `pnpm check:fast` and
+  `pnpm check` were not run.
+- **Files changed:** in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`, `pages.ts`,
+  `html.ts`, `style.ts`, `live.ts` (new), `fingerprint.ts` (new); `docs/STATUS.md`, this file.
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
   the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
 - SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
@@ -129,3 +147,8 @@ Decided in the plan [U: decision]:
   category in the baseline file gives the message about the baseline.
 - An answer with fewer lines than the page has is not valid, so the parts are never mixed.
 - `ElementLike` gets `children`; `DocumentLike` does not change.
+
+Decided in the implementation [U: decision]:
+- If the planner gave no difference for a category, `budgetCells` leaves that cell out, and the page shows an empty
+  cell as before. It is never shown as "No change".
+- The mark in the bar has its margin on the other side (`.live-bar .live-mark`), since text follows it there.
