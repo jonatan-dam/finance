@@ -45,8 +45,7 @@ export type Refused = {
 
 const EMPTY_CELL = html`<td></td>`;
 
-export const amountText = (amount: Money | null): string =>
-  amount === null ? "-" : formatMoney(amount);
+const amountText = (amount: Money | null): string => (amount === null ? "-" : formatMoney(amount));
 
 /** The same in whole kroner, for the edits form's overview and the preview (SPEC § Scenario page). */
 export const kronerText = (amount: Money | null): string =>

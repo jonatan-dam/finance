@@ -5,7 +5,10 @@
 export type WireAmount = {
   /** A safe integer; null when the planner's value is null. Used only for chart geometry. */
   readonly ore: number | null;
-  /** `formatMoney` of the value, or "-" when `ore` is null. The only text shown for this amount. */
+  /**
+   * `formatKroner` of the value, or `formatKronerDifference` for a row's `difference` (T043); "-" when
+   * `ore` is null. The only text shown for this amount.
+   */
   readonly text: string;
 };
 
