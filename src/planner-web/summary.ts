@@ -4,7 +4,8 @@
 import { type Money, ZERO } from "../core/index.js";
 import type { ScenarioEvaluation } from "../planner/index.js";
 import { formatKroner, formatKronerDifference } from "./format.js";
-import { type Html, html } from "./html.js";
+import { type Html, html, NOTHING } from "./html.js";
+import { LIVE_MARK } from "./pages.js";
 import type { WireLive } from "./wire.js";
 
 /** An amount of the planner's result with its path, for `data-summary`. */
@@ -27,8 +28,9 @@ const figure = (
   difference: formatKronerDifference(difference[1]),
 });
 
-const drawn = (shown: Figure): Html =>
-  html`<div><h3>${shown.heading}</h3><p class="figure-amount" data-summary="${shown.amountPath}">${shown.amount}</p><p>${shown.caption} <span data-summary="${shown.differencePath}">${shown.difference}</span></p></div>`;
+/** One figure. The client draws the live one again with the same markup (client/live.ts). */
+const drawn = (shown: Figure, live = false): Html =>
+  html`<div${live ? html` data-live="figure"` : NOTHING}><h3>${shown.heading}</h3><p class="figure-amount" data-summary="${shown.amountPath}">${shown.amount}</p><p>${shown.caption} <span data-summary="${shown.differencePath}">${shown.difference}</span></p></div>`;
 
 /**
  * The second figure: money not allocated, or a shortfall. The exact øre decide which, never the rounded
@@ -77,10 +79,10 @@ export function summaryBand(evaluation: ScenarioEvaluation): Html {
         ["available", difference.available],
       ),
     ),
-    drawn(leftOrShort(evaluation)),
+    drawn(leftOrShort(evaluation), true),
     total("Income after tax", "netIncome"),
     total("Fixed costs", "fixedCostsTotal"),
     total("Debt costs", "debtCostsTotal"),
   ];
-  return html`<section class="summary"><h2>Summary</h2><p class="note">Amounts a month in the scenario. Differences are from the baseline.</p><div class="figures">${figures}</div></section>`;
+  return html`<section class="summary"><h2>Summary${LIVE_MARK}</h2><p class="note">Amounts a month in the scenario. Differences are from the baseline.</p><div class="figures">${figures}</div></section>`;
 }

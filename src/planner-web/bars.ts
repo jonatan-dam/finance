@@ -11,6 +11,7 @@ import type {
 } from "../planner/index.js";
 import { formatKroner } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
+import { LIVE_MARK } from "./pages.js";
 import { type Pair, pairs } from "./sides.js";
 import type { WireBar, WireLive } from "./wire.js";
 
@@ -203,5 +204,5 @@ export function budgetBars(evaluation: ScenarioEvaluation): Html {
     ({ heading, sides }) =>
       html`<h3>${heading}</h3>${sides.map((bar) => sideBar(bar, drawing(bar.side, bar, null)))}`,
   );
-  return html`<section class="comparison"><h2>Baseline and scenario</h2><p class="note">Amounts a month. All bars have the same scale.</p>${rows}</section>`;
+  return html`<section class="comparison"><h2>Baseline and scenario${LIVE_MARK}</h2><p class="note">Amounts a month. All bars have the same scale.</p><div data-live="bars">${rows}</div></section>`;
 }

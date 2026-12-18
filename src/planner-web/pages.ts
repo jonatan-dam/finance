@@ -71,7 +71,8 @@ export function conflictPage(csrf: string, id: string): Reply {
 
 /**
  * A POST form with its CSRF token and, for a write to an existing scenario, the revision shown. With
- * `preview`, the path of its preview route, the client script previews what is typed (T039).
+ * `preview`, the path of its preview route, the client script previews what is typed (T039). With
+ * `baseline`, the fingerprint of the baseline shown, it updates the page in place (T046).
  */
 export function postForm(
   action: string,
@@ -80,13 +81,15 @@ export function postForm(
   content: Html,
   style = "stacked",
   preview: string | null = null,
+  baseline: string | null = null,
 ): Html {
   const shown =
     revision === null
       ? NOTHING
       : html`<input type="hidden" name="revision" value="${String(revision)}">`;
   const previewed = preview === null ? NOTHING : html` data-preview="${preview}"`;
-  return html`<form method="post" action="${action}" class="${style}"${previewed}><input type="hidden" name="csrf" value="${csrf}">${shown}${content}</form>`;
+  const live = baseline === null ? NOTHING : html` data-baseline="${baseline}"`;
+  return html`<form method="post" action="${action}" class="${style}"${previewed}${live}><input type="hidden" name="csrf" value="${csrf}">${shown}${content}</form>`;
 }
 
 export const DISCLAIMER = "Estimates for planning, not financial advice.";
@@ -95,6 +98,9 @@ export const DISCLAIMER = "Estimates for planning, not financial advice.";
 export function previewPanel(id: string): Html {
   return html`<section id="preview" class="preview" data-preview-source="${scenarioPath(id, "/evaluation")}" hidden><h2>Preview</h2><p class="note">${DISCLAIMER}</p><div data-preview-body></div></section>`;
 }
+
+/** The mark of a live part, the last thing in its heading; hidden until the client script shows it (T046). */
+export const LIVE_MARK: Html = html`<span class="live-mark" data-live="mark" hidden></span>`;
 
 export function textField(name: string, caption: string, value: string): Html {
   return html`<p><label>${caption} <input type="text" name="${name}" value="${value}" autocomplete="off"></label></p>`;
