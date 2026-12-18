@@ -161,7 +161,7 @@ describe("command building", () => {
       "--output-format",
       "json",
       "--max-turns",
-      "60",
+      "90",
       "--permission-mode",
       "acceptEdits",
       "/write-tests T009",

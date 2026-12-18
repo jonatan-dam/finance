@@ -45,6 +45,9 @@ tests-only:        tests [gate] → review → (security, unless risk is normal)
 The plan gate of a feature or bug passes by itself when the plan's "Open questions" section says none;
 the approvals log then says "automatic". A chore always asks, because no other gate comes before its code.
 
+**Task size.** Above about 12 acceptance criteria, the spec-writer proposes splitting the task before the
+spec gate, and the human decides. This is a guideline; the runner does not enforce it.
+
 | Phase | Role | Model, effort | Mode | Writes |
 |---|---|---|---|---|
 | spec | spec-writer | opus, high | interactive (interviews the human) | `SPEC.md`, module `CLAUDE.md`, ADRs, task files |

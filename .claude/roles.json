@@ -33,7 +33,7 @@
       "effort": "high",
       "mode": "headless",
       "permissionMode": "acceptEdits",
-      "maxTurns": 60,
+      "maxTurns": 90,
       "write": [
         "src/**/*.test.ts",
         "tests/**",

@@ -7,7 +7,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { proveTests, readFaults } from "../../scripts/prove-tests.mjs";
-import { commitAll, GIT_ENV, makeRepo, REPO } from "../public-check/helpers.mjs";
+import { commitAll, GIT_ENV, makeRepo, REPO, tempDir } from "../public-check/helpers.mjs";
+
+// Own temp dir: runner tests in parallel processes run proofs too, and one test checks for leftovers.
+process.env.TMPDIR = tempDir("pc-prove-");
 
 const STUB =
   'export function half(n: number): number {\n  throw new Error("not implemented " + String(n));\n}\n';
