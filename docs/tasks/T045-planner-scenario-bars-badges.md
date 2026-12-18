@@ -50,29 +50,14 @@ and V11 are amended there too)
       of `index.ts` do not change. Each `data-bar` value is on the page at most once.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** tests for W83 to W91, the (T045) invariants and U1 to U10, and the approved tests that T045
-  amends. No stubs: the public API does not change. Commits: "T045: hand-off spec", "T045: hand-off tests".
-- New test files in `src/planner-web/`:
-  - `planner-web.bars.test.ts`: W83 to W89, and the new parts of W91 (each `data-bar` once, the preview keeps
-    the planner's status words).
-  - `planner-web.bars-examples.test.ts`: U1 to U10, written out.
-  - `planner-web.bars-properties.test.ts`: the three (T045) invariants.
-- Changed test files in `src/planner-web/`:
-  - `planner-web.stylesheet.test.ts`: W90, and W81 with ten colours.
-  - `planner-web.layout.test.ts`: W72 with the budget bars in the order, W79 with the new words. Its W72, W73
-    and W82 tests also cover the unchanged parts of W91.
-  - `planner-web.layout-examples.test.ts`: V11. `planner-web.pages.test.ts`: the status words in W18.
-  - `planner-web.exports.test.ts`: W1, `Math.round` (see the decisions below).
-- Helpers in `tests/helpers/`: `planner-web-bars.ts` (new), `planner-web-layout.ts`, `css.ts`, `html.ts`.
-- Proof: 276 tests in 8 files pass with the throwaway implementation. Shown to fail: 166 on the stubs, 7 on 20
-  deliberate faults, 0 by the type check only. Not checked (names that existed before): 103.
-- **Next step:** the tests gate, with a look at the `Math.round` decision below; then the plan phase.
-- **Failing checks:** `pnpm test` fails in the new and amended tests until T045 is implemented, as intended.
-  `pnpm typecheck`, `pnpm fixtures:check` and eslint on the module and the helpers pass. In the sandbox,
-  `pnpm format:check` prints "Permission denied" for the placeholder `.mcp.json`. The full `pnpm check` was
-  not run.
-- **Files changed:** the test and helper files above, this file, `docs/STATUS.md`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T045-plan.md`, with 5 steps and no open questions. Commits: "T045: hand-off spec",
+  "T045: hand-off tests", "T045: hand-off plan".
+- **Next step:** the plan gate; then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test src/planner-web`: 167 tests in 8 files fail and 1079 pass, as intended until
+  T045 is implemented. `pnpm typecheck` passes. In the sandbox, `pnpm format:check` fails only with
+  "Permission denied" for the placeholder `.mcp.json`. The full `pnpm check` was not run.
+- **Files changed:** `docs/tasks/T045-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is the follow-up task named in T044 and in `src/planner-web/SPEC.md` § Out of scope
@@ -117,3 +102,13 @@ Settled in the tests phase:
   A badge needs the same border on every side [U: decision].
 - The HTML reader of the tests now accepts elements that close themselves inside an `svg`, as browsers do
   [U: decision].
+
+Settled in the plan phase:
+- The bars and badges get their own file, `bars.ts`. `pairs` and `lendingKey` move unchanged from `compare.ts`
+  to a new `sides.ts`, so that the two files do not import each other [U: decision].
+- The server has its own copy of the scale's formula and does not import it from `client/`, which is browser
+  code [U: decision].
+- Values for `--pass` and `--unknown` are in the plan; their contrast is at least 5.9 in both modes
+  [V: calculated 2026-12-18].
+- If the planner ever gave `not-applicable` for the stress test, the text would be only "no amounts". The SPEC
+  has no text for that case, since the planner never gives it [U: decision].
