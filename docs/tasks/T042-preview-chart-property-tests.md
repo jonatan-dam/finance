@@ -61,9 +61,23 @@ Whole task
       file and `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; ready for the plan gate. No test is written yet.
+- **Done:** `docs/tasks/T042-plan.md`, 7 steps (commit "T042: hand-off plan").
+- **Next step:** the owner reads the plan. Then do plan steps 1 to 7 in an ad-hoc session without a role on
+  this branch (not `pnpm task`: its implement phase aborts on new test files), then `/review-task T042` and
+  `/security-pass T042`.
+- **Failing checks:** none known; `pnpm check` was not run in this session, as only documents changed.
+- **Files changed:** `docs/tasks/T042-plan.md`, `docs/tasks/T042-preview-chart-property-tests.md`,
+  `docs/STATUS.md`.
+- Open for the plan gate, both [U]: the two readings marked "Plan:" under Decisions (P6 and P4).
 
 ## Decisions and assumptions (with labels)
+- Plan: P6 is tested one way. A request needs a value with a single leading `/`, but not every such value
+  must give a request: the client also refuses, for example, a query string [V: code read; U: the reading].
+- Plan: P4 allows a bar title with an empty amount text when a side is null, as the approved W61 test does;
+  the SPEC does not word this case [U].
+- Plan: C2 is done by hand, by changing a source file for a moment and undoing it. This needs a session
+  without a role [V: guard read 2026-12-18].
 - Route: same as T041. The runner has no path for a task that only adds tests for existing code, so this
   is a chore done in an ad-hoc session [V: T041 Decisions; U: that the owner wants the same route here].
 - The list of properties comes from T039 Progress, step 5, and the (T039) lines of SPEC § Invariants.
