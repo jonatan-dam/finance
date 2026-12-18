@@ -16,15 +16,16 @@ import { badge, budgetBars, lendingBars, statusWord } from "./bars.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
+import { baselineFingerprint } from "./fingerprint.js";
 import { type Html, html, NOTHING } from "./html.js";
 import { budgetCells, editLines } from "./live.js";
 import {
   baselineProblem,
   DISCLAIMER,
   errorList,
+  LIVE_MARK,
   pageReply,
   postForm,
-  previewPanel,
   problemLines,
   type Reply,
   textField,
@@ -94,9 +95,9 @@ const collapsible = (summary: string | Html, content: Html): Html =>
   html`<details><summary>${summary}</summary>${content}</details>`;
 
 /** One of the full tables; its name is the section's `summary`, so the table itself has no caption. */
-const fullTable = (name: string, rows: readonly Html[]): Html =>
+const fullTable = (name: string, rows: readonly Html[], mark = NOTHING): Html =>
   collapsible(
-    name,
+    html`${name}${mark}`,
     scrolling(html`<table aria-label="${name}">${COMPARE_HEAD}<tbody>${rows}</tbody></table>`),
   );
 
@@ -264,17 +265,18 @@ function details(evaluation: ScenarioEvaluation): Html {
     scenario.budget.savings,
     live,
   );
+  const budget = [
+    totalRow("Income after tax", "netIncome", evaluation),
+    totalRow("Fixed costs", "fixedCostsTotal", evaluation),
+    totalRow("Debt costs", "debtCostsTotal", evaluation),
+    availableRow(evaluation),
+    ...savings,
+    ...categoryRows(evaluation, live),
+    leftOrShortRow("Not allocated", "unallocated", evaluation, live),
+    leftOrShortRow("Shortfall", "shortfall", evaluation, live),
+  ];
   return html`<section><h2>Full tables</h2>
-${fullTable("Budget a month", [
-  totalRow("Income after tax", "netIncome", evaluation),
-  totalRow("Fixed costs", "fixedCostsTotal", evaluation),
-  totalRow("Debt costs", "debtCostsTotal", evaluation),
-  availableRow(evaluation),
-  ...savings,
-  ...categoryRows(evaluation, live),
-  leftOrShortRow("Not allocated", "unallocated", evaluation, live),
-  leftOrShortRow("Shortfall", "shortfall", evaluation, live),
-])}
+${fullTable("Budget a month", budget, LIVE_MARK)}
 ${fullTable("Incomes a month", incomes)}
 ${fullTable("Debts", [...debts, totalRow("Interest the first year, all debts", "firstYearInterestTotal", evaluation)])}
 </section>
@@ -344,7 +346,7 @@ function editsForm(
     const amounts =
       shown === undefined || pastAverage === undefined
         ? NOTHING
-        : html`<td class="amount">${shown.text}</td><td class="amount">${kronerText(pastAverage)}</td>`;
+        : html`<td class="amount" data-live-amount="${name}">${shown.text}</td><td class="amount">${kronerText(pastAverage)}</td>`;
     return html`<tr><th scope="row"><label for="edit-${name}">${label}</label></th><td><input type="text" id="edit-${name}" name="${name}" value="${text}"${suggestion} autocomplete="off"></td>${amounts}</tr>`;
   };
   const lines = [
@@ -366,11 +368,24 @@ function editsForm(
     html`<table><thead><tr><td></td><th scope="col">Your amount (kr)</th>${headings}</tr></thead><tbody>${lines}</tbody></table>`,
   );
   const fields = html`${table}<button>Save amounts</button>`;
-  const preview = scenarioPath(id, "/preview/edits");
-  const form = postForm(scenarioPath(id, "/edits"), csrf, revision, fields, "stacked", preview);
-  return html`<section><h2>Edit the budget</h2><p>An amount you fill in is kept. An empty field follows the suggestion, shown in grey. Suggestions are updated when you save.</p>${form}</section>
-${previewPanel(id)}`;
+  // Only results that are on the page can update in place, so without an evaluation there are no live updates.
+  const live = evaluation !== null;
+  const form = postForm(
+    scenarioPath(id, "/edits"),
+    csrf,
+    revision,
+    fields,
+    "stacked",
+    live ? scenarioPath(id, "/preview/edits") : null,
+    live ? baselineFingerprint(plan) : null,
+  );
+  const message = live ? html`<p data-live="message" role="status"></p>` : NOTHING;
+  return html`<section><h2>Edit the budget${live ? LIVE_MARK : NOTHING}</h2><p>An amount you fill in is kept. An empty field follows the suggestion, shown in grey. Nothing is saved until you choose Save amounts.</p>${form}${message}</section>`;
 }
+
+/** Repeats the message at the bottom of the window; hidden until the client script shows it. */
+const LIVE_BAR = html`
+<div class="live-bar" aria-hidden="true" hidden>${LIVE_MARK}<span data-live="bar-text"></span></div>`;
 
 function nameForms(
   csrf: string,
@@ -401,17 +416,18 @@ export function comparePage(
   let top = NOTHING;
   let edits = NOTHING;
   let rest = NOTHING;
+  let evaluation: ScenarioEvaluation | null = null;
   if (baseline.ok) {
     const plan = baseline.value;
     const evaluated = calculated(() =>
       evaluateScenario(deps.context, plan, scenario, deps.options),
     );
     if (evaluated.ok) {
-      top = html`${summaryBand(evaluated.value)}
-${budgetBars(evaluated.value)}`;
-      rest = details(evaluated.value);
+      evaluation = evaluated.value;
+      top = html`${summaryBand(evaluation)}
+${budgetBars(evaluation)}`;
+      rest = details(evaluation);
     } else top = problemLines([describePlannerProblem(evaluated.error)]);
-    const evaluation = evaluated.ok ? evaluated.value : null;
     edits = editsForm(csrf, record, scenario, plan, evaluation, typedIn("edits"));
   } else top = baselineProblem(baseline.error);
   const body = html`<p class="note">${DISCLAIMER}</p>
@@ -421,13 +437,13 @@ ${changeList(csrf, record, scenario, changed?.ok === true)}
 ${edits}
 ${rest}
 ${nameForms(csrf, record, scenario, typedIn)}
-<p><a href="/">All scenarios</a></p>`;
+<p><a href="/">All scenarios</a></p>${evaluation === null ? NOTHING : LIVE_BAR}`;
   return pageReply(
     refused === null ? 200 : 422,
     scenario.name,
     csrf,
     body,
     baselineEvent(baseline),
-    baseline.ok,
+    evaluation !== null,
   );
 }
