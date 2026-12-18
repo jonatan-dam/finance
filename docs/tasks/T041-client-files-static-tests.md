@@ -45,22 +45,17 @@ Whole task
       `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done (2026-12-18), ready for the plan gate. No test or code written.
-- **Done:** `docs/tasks/T041-plan.md`, 5 steps (commit "T041: hand-off plan").
-- **Next step:** the owner reads the plan. Then an ad-hoc session on this branch starts at plan step 1.
-  Do not continue with `pnpm task`: its implement phase would abort on the new test file
-  [V: `scripts/task.mjs`].
-- **Failing checks:** none known; `pnpm check` was not run, as only documents changed.
-- **Files changed:** `docs/tasks/T041-plan.md`, `docs/tasks/T041-client-files-static-tests.md`,
-  `docs/STATUS.md`.
-- **Open question for the gate:** C1 does not name the plan file. The plan counts it as one of the task's
-  own documents [U].
-- **Not verified:** `node --input-type=module --check` with the text on standard input (G4) [U]; the plan
-  has a fallback.
-
-How to run it: in an ad-hoc session (no role, outside `pnpm task`) on a task branch, then
-`/review-task T041` and `/security-pass T041`. Do not start it with `pnpm task next`; see the first
-decision.
+- **Phase and state:** implemented, `pnpm check` passes. Waits for review.
+- **Done:** plan steps 1 to 4: the new test file with G1 to G5, F1 to F3 (38 tests, all pass)
+  (commit "T041: static tests for generated client files and forbidden tokens").
+- **Next step:** `/review-task T041` and `/security-pass T041`. Plan step 5, the by-hand proof that G1
+  and F1 fail on a change in `client/`, was not done: this role may not write `client/` [U]. The owner or
+  a reviewer can try it and undo it.
+- **Failing checks:** none.
+- **Files changed:** `src/planner-web/planner-web.client-files.test.ts`,
+  `docs/tasks/T041-client-files-static-tests.md`, `docs/STATUS.md` (and `docs/tasks/T041-plan.md`, earlier).
+- Open: C1 does not name the plan file (see plan Risks) [U].
+- Note: `node --input-type=module --check` with standard input works for G4 on Node 26 [V: tests pass].
 
 ## Decisions and assumptions (with labels)
 - Route: the runner has no path for a task that only adds tests for existing code. The tests gate refuses

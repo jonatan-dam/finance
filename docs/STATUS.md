@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T041 (chore, risk security, static tests for W47/W48): **plan ready, waits at the plan gate**.
+T041 (chore, risk security, static tests for W47/W48): **tests written, `pnpm check` passes, waits for review**.
 T040 (loan schedule, dated extras and holidays) and T039 (planner page scripts and charts): **merged**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T040, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-2. T041: approve `docs/tasks/T041-plan.md`, then write the test file in an ad-hoc session, not `pnpm task`.
+2. T041: `/review-task T041` and `/security-pass T041`, then merge.
 3. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
