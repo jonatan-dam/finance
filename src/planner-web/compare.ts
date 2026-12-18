@@ -14,7 +14,7 @@ import {
   type ScenarioEvaluation,
   type Source,
 } from "../planner/index.js";
-import { budgetBars } from "./bars.js";
+import { badge, budgetBars, statusWord } from "./bars.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
@@ -78,7 +78,7 @@ const scrolling = (table: Html): Html => html`<div class="table-scroll">${table}
 const COMPARE_HEAD = html`<thead><tr><td></td><th scope="col">Baseline</th><th scope="col">Scenario</th><th scope="col">Difference</th></tr></thead>`;
 
 /** A closed section that opens without scripts. Never put a form or an error message inside. */
-const collapsible = (summary: string, content: Html): Html =>
+const collapsible = (summary: string | Html, content: Html): Html =>
   html`<details><summary>${summary}</summary>${content}</details>`;
 
 /** One of the full tables; its name is the section's `summary`, so the table itself has no caption. */
@@ -203,18 +203,18 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
       cell(`scenario.lending.${key}.${field}`, scenario?.[field]),
       EMPTY_CELL,
     ]);
-  const status = (side: string, check: LendingCheck | undefined): string =>
-    check === undefined ? "" : ` ${side}: ${check.status}.`;
+  const status = (side: string, check: LendingCheck | undefined): Html =>
+    check === undefined ? NOTHING : html` ${side}: ${badge(check.status)}.`;
   const name = subject === null ? rule : `${rule}: ${subject}`;
   const rows = [
-    textRow("Status", (check) => check.status),
+    textRow("Status", (check) => statusWord(check.status)),
     textRow("Reason", (check) => check.reason ?? ""),
     amountRow("Limit", "limit"),
     amountRow("Actual", "actual"),
     textRow("Sources", (check) => sourceList(check.sources)),
   ];
   return collapsible(
-    `${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
+    html`${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
     scrolling(
       html`<table><caption>Result of the check</caption>${COMPARE_HEAD}<tbody>${rows}</tbody></table>`,
     ),

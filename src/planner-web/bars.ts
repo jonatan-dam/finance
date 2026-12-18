@@ -3,7 +3,7 @@
 // attributes of the `svg` and are never shown as text.
 
 import { type Money, ZERO } from "../core/index.js";
-import type { Evaluation, ScenarioEvaluation } from "../planner/index.js";
+import type { CheckStatus, Evaluation, ScenarioEvaluation } from "../planner/index.js";
 import { formatKroner } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
 import { pairs } from "./sides.js";
@@ -51,6 +51,23 @@ function drawing(side: Side, x: Scale, amount: Money, limit: Money | null): Html
 /** One side of a row or a check: its text, and its drawing if there is one. */
 const sideBar = (side: Side, path: string, text: string, drawn: Html): Html =>
   html`<div data-bar="${side}.${path}">${SIDE_TEXT[side]}: ${text}${drawn}</div>`;
+
+// ---- Lending badges ----
+
+/** Every status has its own symbol and word, so `unknown` can never look like another one. */
+const STATUS: Readonly<Record<CheckStatus, { readonly symbol: string; readonly word: string }>> = {
+  pass: { symbol: "✓", word: "Pass" },
+  fail: { symbol: "✗", word: "Fail" },
+  unknown: { symbol: "?", word: "Unknown" },
+  "not-applicable": { symbol: "–", word: "Not applicable" },
+};
+
+/** The word the compare page shows for the planner's status. */
+export const statusWord = (status: CheckStatus): string => STATUS[status].word;
+
+/** A status as a badge: the word, with a symbol that screen readers skip. */
+export const badge = (status: CheckStatus): Html =>
+  html`<span class="badge badge-${status}"><span aria-hidden="true">${STATUS[status].symbol}</span> ${statusWord(status)}</span>`;
 
 // ---- Budget bars ----
 
