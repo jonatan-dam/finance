@@ -23,7 +23,36 @@ T038 notes that call this a follow-up.
 (filled at the spec gate)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, in progress. Round 1 of the interview was asked; no answer yet. Nothing is
+  written in any SPEC.
+- **Done:** read the loans and config SPECs, `src/loans/` code, the T034 and T037 tests and helpers.
+- **Next step:** start `/spec-task T040` again and ask the three questions below (offer the proposals as
+  defaults). Then write § Dated plan in the schedule from config in `src/loans/SPEC.md`, amend the T033,
+  T034, T035, T037 and T038 notes, and copy the criteria here.
+- **Failing checks:** none (no check was run; only documents changed).
+- **Files changed:** this file, `docs/STATUS.md`.
+
+SPEC-QUESTION 1, past holidays and the term. `scheduleInputFromConfig` counts every payment day passed
+against `term_months`, so under `extend` the extension is lost once a holiday is behind `asOf` [V:
+`src/loans/schedule-input.ts`, read 2026-12-18]. Synthetic example: 12 months from January, holiday March
+to May. On 1 June, 7 payments are left instead of 10; in January of the next year the result is
+`term-ended` with 3 payments left.
+- (a) Proposed: under `extend`, past payment days inside a configured holiday do not use up the term. This
+  amends the T033 "Remaining months" rule and the T038 "Meaning" note that only days after `asOf` count.
+  Past holidays must stay in config. `keep-end`, the `payment` form and loans without holidays do not change.
+- (b) Keep the rule, and document that the user of the app raises `term_months`.
+
+SPEC-QUESTION 2, row type.
+- (a) Proposed: `LoanSchedule.rows` is always `readonly PlannedScheduleRow[]`. The SPEC must then list each
+  approved test to amend: the `LoanSchedule` type test in `schedule-from-config.exports.test.ts`, whole-row
+  `toEqual` checks in `schedule-from-config.compose.test.ts` and `schedule-from-config.rate-changes.test.ts`,
+  and `composeReference` in `tests/helpers/schedule-from-config.ts`. Grep for the full list.
+- (b) Keep `rows` and add an optional second list.
+
+SPEC-QUESTION 3, entries without effect (dated on or before `asOf`, beyond the last row, or a holiday with
+no payment day).
+- (a) Proposed: not reported; the rows show what was applied.
+- (b) Add a list of unused entries, each with a reason.
 
 ## Decisions and assumptions (with labels)
 - Module `loans`, type feature, risk money: inferred from the title and the follow-up line in
@@ -50,3 +79,18 @@ For the spec phase to settle:
   amount, not the sum [V: `src/config/SPEC.md`, "No other rule"].
 - A first payment long after `asOf`: an extra dated between the two goes with row 1 under the date rule;
   confirm with an example [U].
+
+Spec phase (2026-12-18), spec-writer's proposals, put to the owner and not yet confirmed [U]:
+- An extra dated between `asOf` and a later first payment goes with row 1. The forecast then slightly
+  overstates interest.
+- Extras on one payment whose sum is above the safe-integer limit give the same rows as the exact sum: the
+  extra is capped at the remaining balance, so a sum limited to `Number.MAX_SAFE_INTEGER` is equivalent
+  [L, derived from the T037 cap rule]. Nothing is thrown for the sum.
+- Rows past the original term get their rate by the T035 row rate rules. `rowRatesFromSeries` works by
+  period boundaries, so a lookup limit of `maxRows` for both forms does not grow the work (K15) [L, from
+  `src/loans/row-rates.ts`].
+- Known limit to document: after a past extra under `keep-payment`, the next balance entry spreads the loan
+  over the full remaining term again, because config does not hold the kept payment. The user of the app can
+  set `monthly_payment_ore` (annuity) or lower `term_months`.
+- A holiday maps to rows k ≥ 1 whose payment day is in its range, and a range without such a row is dropped.
+  Config holidays do not overlap, so the row ranges are disjoint and in order [L].
