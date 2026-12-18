@@ -61,15 +61,17 @@ Whole task
       file and `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; ready for the plan gate. No test is written yet.
-- **Done:** `docs/tasks/T042-plan.md`, 7 steps (commit "T042: hand-off plan").
-- **Next step:** the owner reads the plan. Then do plan steps 1 to 7 in an ad-hoc session without a role on
-  this branch (not `pnpm task`: its implement phase aborts on new test files), then `/review-task T042` and
-  `/security-pass T042`.
-- **Failing checks:** none known; `pnpm check` was not run in this session, as only documents changed.
-- **Files changed:** `docs/tasks/T042-plan.md`, `docs/tasks/T042-preview-chart-property-tests.md`,
-  `docs/STATUS.md`.
-- Open for the plan gate, both [U]: the two readings marked "Plan:" under Decisions (P6 and P4).
+- **Phase and state:** implemented; `pnpm check` passes. Waits on review and the C2 by-hand check.
+- **Done:** "T042: client property tests (P1 to P6)", "T042: JSON route property tests (P7 to P10)".
+  Counts or fixed examples are in each test (C1).
+- **C2 (each property can fail):** not tried for P1 to P10. The role session may not edit source files
+  (guard), so no deliberate change was made. Plan step 7 is open: in an ad-hoc session apply the table's
+  changes one at a time and undo each.
+- **Next step:** ad-hoc session for C2, then `/review-task T042` and `/security-pass T042`.
+- **Failing checks:** none.
+- **Files changed:** `src/planner-web/planner-web.client-properties.test.ts`,
+  `src/planner-web/planner-web.preview-properties.test.ts`, this file, `docs/STATUS.md`.
+
 
 ## Decisions and assumptions (with labels)
 - Plan: P6 is tested one way. A request needs a value with a single leading `/`, but not every such value
@@ -92,3 +94,6 @@ Whole task
   range for chart values, so the rules are tested there too [U].
 - If an existing helper is not enough, the generator is written in the new test file; a change to a shared
   helper needs the owner's agreement [U].
+- P10 differs from the plan [U]: the comparison reuses the existing W53 check (each preview text against the
+  page) instead of a record equality; generated added changes cover six kinds, all ten kinds are fixed examples on baseline B.
+- P8 and P7 count runs per refusal reason or route with a lower limit of 3 runs, as some reasons are rare [U].
