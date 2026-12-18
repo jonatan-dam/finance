@@ -62,20 +62,22 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests (gate reopened by a dispute), done. Plan steps 1 to 4 are written. Steps 5, 6 and 7
-  (the client and the full check) are not started.
-- **Done** in this session (commit `T046: hand-off tests`): the dispute about P10 "edits" in
-  `planner-web.preview-properties.test.ts` was right, and the test is changed. Its helper took the texts in `live`
-  for `WireAmount`s, but the invariant (T039, T043) is only about `WireAmount`s.
-  - For `preview-edits`, P10 now leaves the key `live` out of the `WireAmount` check. For `preview-change` nothing
-    is left out, so a `live` there still fails (W94). P10 also checks that a result has amounts to check.
-  - No cover is lost: `planner-web.live-properties.test.ts` compares all of `live` with the page after saving.
-  - No other test changed.
-- **Next step:** owner: the tests gate. Then implement plan step 5 (shared client code), 6 and 7.
-- **Design for step 6, not written yet:** keep the server's own content and `live` in one "view" type (figure and
-  bar elements, text and placeholder per line, text and `edited` per cell). Build the whole view before the first
-  change to the page, then put it in with one function. The shape helpers in `client/render.ts` need an export.
-  Scripts that write files are refused by the guard: use the file tools, with few large edits.
+- **Phase and state:** implement, blocked by a test dispute about a time limit. Plan steps 1 to 6 are written, and
+  step 7 (the full check) is done apart from that test.
+- **Done** in this session: `T046: shared request code of the client (step 5)` and
+  `T046: live updates in the client (step 6)`.
+- TEST-DISPUTE: src/planner-web/planner-web.live-properties.test.ts > for any baseline, scenario and typed edits that the planner evaluates: what it checks is right and it passes alone, but it has no time limit of its own and goes over the default 5 s in the full parallel run, so `pnpm check` fails.
+  - Measured 2026-12-18: about 2.0 s alone. All 7 full runs with the default limit and worker count timed out. With
+    `--testTimeout=60000` it passed in the full run, at 5.1 s in the run that was read. With `--maxWorkers=8` all
+    6671 tests pass with the default limit.
+  - In a CPU profile of the same steps, most time is in the test's own helpers (fake DOM, page parsing, comparing
+    shapes). `client/live.ts` itself took about 15 ms of 1.6 s, without its calls into the fake DOM. So a change in
+    `src/` would not give a safe margin.
+  - Proposal: give the test its own limit (for example 30 s), and also the second test in that file, which takes
+    3.4 s alone. No check or number of runs needs to change.
+- **Next step:** tests phase: settle the dispute. Then implement: run `pnpm check` again. No code is left to write.
+- **For the review:** the client refuses an answer with other lines than the page has. A table cell that an answer
+  leaves out gets the server's own content. No test covers either case.
 - **Proof of the changed test file** (`pnpm test:prove`, 2026-12-18, since the last implement commit):
   Proof: 15 tests in 1 files pass on the existing code. Shown to fail: 0 on the stubs, 13 on 4 deliberate faults, 0 by the type check only. Not checked (names that existed before): 2.
 - **Proof of all tests of the task**, from the first tests phase (2026-12-18, not repeated):
@@ -89,13 +91,14 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Failing checks:** `pnpm test src/planner-web` (run 2026-12-18): 54 tests fail and 1299 pass. 52 are in
-  `planner-web.live-client.test.ts` and 2 in `planner-web.live-properties.test.ts`, which need the client (step 6).
-  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass. `pnpm check:fast` and `pnpm check` were not run.
-- **Files changed** in this session: `src/planner-web/planner-web.preview-properties.test.ts`, `docs/STATUS.md`,
-  this file. In the implement phase so far, in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`,
-  `compare.ts`, `pages.ts`, `html.ts`, `style.ts`, `preview.ts`, `preview-wire.ts`, `live.ts` (new),
-  `fingerprint.ts` (new).
+- **Failing checks** (2026-12-18): `pnpm check` stops at `pnpm test`: 1 test times out (the dispute), 6670 pass.
+  `pnpm test src/planner-web` alone: all 1355 pass. `typecheck`, `lint`, `test:tools`, `test:golden`,
+  `fixtures:check`, `secrets:scan` and `public:check` pass. `format:check` passes; it only prints "Permission denied"
+  for a sandbox placeholder. `check:fast` ran after the commit and found no changed files, so it tested nothing.
+- **Files changed** in this session, in `src/planner-web/`: `client/request.ts` (new), `client/live.ts` (new),
+  `client/index.ts`, `client/dom.ts`, `client/types.ts`, `client/render.ts`, `client-files.ts` (generated); and
+  `docs/STATUS.md`, this file. Earlier in the implement phase: `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`,
+  `pages.ts`, `html.ts`, `style.ts`, `preview.ts`, `preview-wire.ts`, `live.ts` (new), `fingerprint.ts` (new).
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
   the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
 - SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
@@ -152,3 +155,6 @@ Decided in the implementation [U: decision]:
 - The mark in the bar has its margin on the other side (`.live-bar .live-mark`), since text follows it there.
 - Deviation from the plan: the return type of `resultResponse` in `preview-wire.ts` is now only the `result`
   answer, so that `live` can be added with type checking. Its behaviour does not change.
+- Deviation from the plan: an answer's whole view is built first and put in with one function, instead of putting
+  the server's own content back before it. A cell that the answer leaves out still gets the server's own content.
+- Deviation from the plan: `client/render.ts` changes too. It exports four shape helpers that `client/live.ts` uses.
