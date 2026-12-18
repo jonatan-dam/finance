@@ -69,7 +69,7 @@ the spec gate. Examples E1–E18, table P and the table of approved tests to ame
       option pairs.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement (session 2), done. All plan steps are implemented.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan step 1, the last one left: `LoanSchedule.rows` is `readonly PlannedScheduleRow[]`, with its
   comment and the file header mentioning T040 (D14). Commit "T040: schedule rows from config are planned
   rows". No test, helper or fixture was changed.
