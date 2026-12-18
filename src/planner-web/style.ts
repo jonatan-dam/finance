@@ -1,24 +1,55 @@
-// The one stylesheet (SPEC § Routes, style). It loads nothing from anywhere else.
+// The one stylesheet (SPEC § Routes, style; § Scenario page, Layout). It loads nothing from anywhere else.
+// Every colour is one of the custom properties in `:root`, defined for light and for dark mode. `--limit` is
+// near the text colour, not red: the limit line is drawn over the bars and has to stand out from them.
 
-export const STYLESHEET = `:root { color-scheme: light dark; }
-body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0 auto; max-width: 64rem; padding: 1rem; }
+export const STYLESHEET = `:root {
+  color-scheme: light dark;
+  --background: #ffffff;
+  --text: #1c1c1c;
+  --muted: #666666;
+  --line: #bdbdbd;
+  --error: #b3261e;
+  --baseline: #8a8a8a;
+  --scenario: #3d74dc;
+  --limit: #1c1c1c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161616;
+    --text: #ececec;
+    --muted: #a6a6a6;
+    --line: #555555;
+    --error: #ff8a80;
+    --baseline: #7d7d7d;
+    --scenario: #4f83e6;
+    --limit: #ffffff;
+  }
+}
+body, input { background: var(--background); color: var(--text); }
+body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0 auto; max-width: 64rem; overflow-wrap: break-word; padding: 1rem; }
 header { align-items: center; display: flex; justify-content: space-between; }
 table { border-collapse: collapse; margin-block: 1rem; width: 100%; }
 caption { font-weight: bold; text-align: left; }
-th, td { border-bottom: 1px solid #8886; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
+th, td { border-bottom: 1px solid var(--line); padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; }
 td.amount { font-variant-numeric: tabular-nums; text-align: right; }
 form.inline { display: inline-block; margin-right: 0.5rem; }
 label { display: inline-block; }
 input, select, button { font: inherit; }
-.errors { border-left: 0.25rem solid #c33; padding-left: 1rem; }
+input::placeholder { color: var(--muted); opacity: 1; }
+summary { cursor: pointer; }
+.table-scroll, [data-preview-body] { overflow-x: auto; }
+.figures { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.figures h3, .figures p { margin: 0; }
+.figures .figure-amount { font-size: 1.5rem; }
+.errors { border-left: 0.25rem solid var(--error); padding-left: 1rem; }
 .note { font-style: italic; }
-.preview { border: 1px solid #8886; margin-block: 1rem; padding: 0 1rem; }
-.field-error { color: #c33; margin-left: 0.5rem; }
+.preview { border: 1px solid var(--line); margin-block: 1rem; padding: 0 1rem; }
+.field-error { color: var(--error); margin-left: 0.5rem; }
 svg { display: block; margin-block: 1rem; max-width: 100%; }
-.bar.baseline { fill: #8888; }
-.bar.scenario { fill: #36c; }
-.limit { stroke: #c33; stroke-width: 2; }
-.axis { stroke: #888; }
+.bar.baseline { fill: var(--baseline); }
+.bar.scenario { fill: var(--scenario); }
+.limit { stroke: var(--limit); stroke-width: 2; }
+.axis { stroke: var(--line); }
 svg text { fill: currentColor; font-size: 18px; }
 .deduction strong { margin-right: 0.5ch; }
 `;
