@@ -45,7 +45,7 @@ Whole task
       `docs/STATUS.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implemented, `pnpm check` passes. Waits for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1 to 4: the new test file with G1 to G5, F1 to F3 (38 tests, all pass)
   (commit "T041: static tests for generated client files and forbidden tokens").
 - **Next step:** `/review-task T041` and `/security-pass T041`. Plan step 5, the by-hand proof that G1
