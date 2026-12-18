@@ -61,7 +61,7 @@ Follow-up tasks (not created yet):
       `No change` and `Under 1 kr` included, and the bars are drawn from the exact `ore`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All five steps of `docs/tasks/T043-plan.md` are finished, with no
+- **Phase and state:** merge gate: status written as merged. (Earlier: implement, done.) All five steps of `docs/tasks/T043-plan.md` are finished, with no
   deviation from the plan. No approved test, fixture or file in `client/` changed.
 - **Done**, one commit for each of steps 1 to 4: "T043: planner differences for available and unallocated",
   "T043: whole-krone and signed difference formatters", "T043: signed differences and whole-krone overview
