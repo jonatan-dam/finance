@@ -62,22 +62,15 @@ Amended: W49, W56, W82 and W91, and the text above the edits form (T044). Tests 
 the tests phase.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, in progress. Plan step 1 is done, step 2 is half done, step 4 is written.
-  Steps 3, 5, 6 and 7 are not started. The session stopped at its turn budget, not at a problem.
-- **Done** in this session:
-  - `T046: live parts of the compare page as data, page unchanged` (step 1).
-  - `T046: baseline fingerprint, marks and stylesheet rules (part of step 2, step 4)`: `fingerprint.ts`;
-    `postForm` takes the fingerprint as its last argument; `LIVE_MARK` in `pages.ts`; the marks and `data-live`
-    of the summary band and the budget bars; the rules in `style.ts`.
-- **Next step:** finish step 2. All that is left of it is in `compare.ts`:
-  - `data-live-amount="<name>"` on the "In the scenario" cell; `LIVE_MARK` last in the `h2` "Edit the budget"
-    and in the `summary` of "Budget a month" (give `fullTable` a mark; `aria-label` keeps the plain name);
-  - only with an evaluation: `data-preview` and `baselineFingerprint(plan)` in `postForm`, the message
-    `<p data-live="message" role="status"></p>` after the form inside its section, the bar after the link
-    "All scenarios", and `script` in `pageReply`;
-  - the new text above the form (SPEC § Layout), and no `previewPanel`.
+- **Phase and state:** implement, blocked by the test dispute below. Plan steps 1 to 4 are written. Steps 5, 6 and
+  7 (the client and the full check) are not started.
 
-  Then step 3 (`sameEdits` and `wireLive` in `live.ts`, used only by `previewEdits`), then 5 to 7.
+TEST-DISPUTE: src/planner-web/planner-web.preview-properties.test.ts > P10 the preview equals the compare page after the same input is saved > edits: its helper `checkAmounts` walks the whole answer and requires every object with a `text` key to be a `WireAmount` (exactly `ore` and `text`). The approved SPEC (§ Live updates, Wire format; W94) adds `live` to this answer, and its `WireBar`, `WireLine` and `WireCell` have `text` without `ore`. The SPEC invariant (T039, amended by T043) is only about a `WireAmount`, so no implementation can meet both this test and W94. A possible change: leave `live` out of what `checkAmounts` walks in `previewThenSave`.
+
+- **Done** in this session:
+  - `T046: markup of the live updates on the compare page (rest of step 2)`.
+  - `T046: live in the preview-edits answer (step 3)`.
+- **Next step:** tests gate: settle the dispute. Then implement plan step 5 (shared client code), 6 and 7.
 - **Design for step 6, not written yet:** keep the server's own content and `live` in one "view" type (figure and
   bar elements, text and placeholder per line, text and `edited` per cell). Build the whole view before the first
   change to the page, then put it in with one function. The shape helpers in `client/render.ts` need an export.
@@ -93,11 +86,13 @@ the tests phase.
     `planner-web.layout.test.ts` (W72, W82), `planner-web.bars.test.ts` (W91),
     `planner-web.suggestions.test.ts` (the text above the form).
   - No stubs: the exports do not change. The test helpers have their own copy of the wire types.
-- **Failing checks:** `pnpm test src/planner-web`: 110 tests in the same 8 files fail and 1243 pass (run
-  2026-12-18; 111 and 1242 before this session). `pnpm typecheck` and `pnpm lint` pass. `pnpm check:fast` and
-  `pnpm check` were not run.
-- **Files changed:** in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`, `pages.ts`,
-  `html.ts`, `style.ts`, `live.ts` (new), `fingerprint.ts` (new); `docs/STATUS.md`, this file.
+- **Failing checks:** `pnpm test src/planner-web` (run 2026-12-18): 55 tests fail and 1298 pass. 52 are in
+  `planner-web.live-client.test.ts` and 2 in `planner-web.live-properties.test.ts`, which need the client (step 6).
+  1 is the disputed test, which passed before step 3. `pnpm typecheck` and `pnpm lint` pass.
+  `pnpm check:fast` and `pnpm check` were not run.
+- **Files changed** in this phase: in `src/planner-web/`: `wire.ts`, `bars.ts`, `summary.ts`, `compare.ts`,
+  `pages.ts`, `html.ts`, `style.ts`, `preview.ts`, `preview-wire.ts`, `live.ts` (new), `fingerprint.ts` (new);
+  `docs/STATUS.md`, this file.
 - SPEC-QUESTION: the message of a refused write already has `role="alert"`, while the SPEC calls the new message
   the page's only live region. The tests allow the alert and no other `role="status"` or `aria-live` [U].
 - SPEC-QUESTION: the "normal font size" of a mark is tested as `font-size: 1rem` [U].
@@ -152,3 +147,5 @@ Decided in the implementation [U: decision]:
 - If the planner gave no difference for a category, `budgetCells` leaves that cell out, and the page shows an empty
   cell as before. It is never shown as "No change".
 - The mark in the bar has its margin on the other side (`.live-bar .live-mark`), since text follows it there.
+- Deviation from the plan: the return type of `resultResponse` in `preview-wire.ts` is now only the `result`
+  answer, so that `live` can be added with type checking. Its behaviour does not change.
