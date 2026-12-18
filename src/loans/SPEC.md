@@ -9,6 +9,9 @@ rule 5, the composition, N6 and N8): draft, awaiting spec gate.
 Required `rateSteps` (T036: code type matches the SPEC type, R1–R7): approved (T036).
 Extra payments and payment holidays (T037: planned schedule functions, `SchedulePlan`, B1–B17):
 draft, awaiting spec gate.
+Dated plan in the schedule from config (T040: dated extras and holidays in `loanScheduleFromConfig`,
+D1–D18; amends the T033 remaining months, the T034–T036 `rows` type and the T035 composition): draft,
+awaiting spec gate.
 Payment detection and Year-end check: not specified.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -222,7 +225,8 @@ skips a month after the payout, the user sets `start_date` to the date of the fi
 **Remaining months** (`term` only): `passed` is the number of payment days from the first payment up to
 and including `asOf`; a payment on `asOf` itself counts as made. `remaining = term_months − passed`,
 never below 0. When `asOf` is before the first payment, also before `start_date`, `passed` is 0 and the
-full term remains.
+full term remains. *Amended by T040:* under `after_payment_holiday: "extend"`, payment days inside a
+configured payment holiday are not counted in `passed` (§ Dated plan in the schedule from config).
 - `remaining ≥ 1`: `terms.termMonths = remaining`.
 - `remaining = 0` and `balance > 0`: the error `term-ended`.
 - `remaining = 0` and `balance = 0`: `ok` with `termMonths` 1, so the schedule is empty (a paid-off loan).
@@ -293,7 +297,8 @@ export function loanScheduleFromConfig(
 ): MoneyResult<LoanSchedule, LoanScheduleError>;
 ```
 
-T035 adds the field `rateSteps` to `LoanSchedule` (§ Rate changes within a schedule).
+T035 adds the field `rateSteps` to `LoanSchedule` (§ Rate changes within a schedule). T040 makes `rows`
+`readonly PlannedScheduleRow[]` (§ Dated plan in the schedule from config).
 
 #### Rate rules (`resolveLoanRate`)
 
@@ -480,6 +485,9 @@ first day of a new period still uses the old rate.
 
 #### Composition rules, T035 (`loanScheduleFromConfig`)
 
+*Amended by T040:* steps 5 and 6 below are replaced by steps 5–7 of § Dated plan in the schedule from
+config, and `rows` are planned rows. Without dated entries the amounts and `rateSteps` are the same.
+
 | Step | Check or call | Failure |
 |---|---|---|
 | 1–3 | as in T034: `balance`, `resolveLoanRate` on `asOf`, `scheduleInputFromConfig` with row 1's rate | as in T034 |
@@ -549,8 +557,9 @@ RateStep[]` and drops the comment that explains why it was optional. No other so
 
 Specified in T037. Two new schedule functions take a *plan*: the rate changes of T035, planned extra
 principal payments and payment holidays, each by row number (no dates, no facts, no config). A caller
-such as the planner passes the plan. Dated entries in `loans[]` and their use in `loanScheduleFromConfig`
-are a follow-up task (Out of scope). Existing functions, `ScheduleRow` and `LoanSchedule` do not change.
+such as the planner passes the plan. Existing functions, `ScheduleRow` and `LoanSchedule` do not change in
+T037. Dated entries in `loans[]` are specified in T038 (`src/config/SPEC.md`), and their use in
+`loanScheduleFromConfig` in T040 (§ Dated plan in the schedule from config).
 
 ```ts
 import type { Money, MoneyResult, Rate } from "../core/index.js";
@@ -706,6 +715,129 @@ result is decided. The work must not grow with the length of a holiday beyond th
 `maxRows` when the schedule ends early. When `extras` is empty, the T017 early bound still decides the
 fixed payment: every regular row repays at most `P`, holiday rows repay nothing and the total repaid is at
 least `balance`. So `ceil(balance ÷ P) > maxRows` gives `payment-too-low` without iterating (B14).
+
+<a id="dated-plan-in-the-schedule-from-config"></a>
+
+### Dated plan in the schedule from config
+
+Specified in T040. `loanScheduleFromConfig` applies the dated extra payments and payment holidays of the
+configured loan (`src/config/SPEC.md` § Dated extra payments and payment holidays, T038). It maps each
+entry to schedule rows through the loan's payment days, builds a `SchedulePlan` (T037) together with the
+rate changes of T035, and calls the planned schedule function. `scheduleInputFromConfig` counts past
+payment holidays so that an extended loan keeps its extension.
+
+```ts
+import type { IsoDate, Money, MoneyResult, Rate } from "../core/index.js";
+import type { LoanConfig } from "../config/index.js";
+import type { FactIndex } from "../facts/index.js";
+
+/** (T034, T035, T036; T040: planned rows) A loan's schedule, with row 1's rate, the mapped input, the rate steps and the rows. */
+export type LoanSchedule = {
+  readonly rate: ResolvedRate;
+  readonly input: ScheduleInput;
+  readonly rateSteps: readonly RateStep[];
+  readonly rows: readonly PlannedScheduleRow[]; // T040: was readonly ScheduleRow[]
+};
+
+/** (T034; signature unchanged) Resolve the rate, map the loan and build its schedule, with the loan's dated extras and holidays applied. */
+export function loanScheduleFromConfig(
+  loan: LoanConfig,
+  balance: Money,
+  asOf: IsoDate,
+  facts: FactIndex,
+): MoneyResult<LoanSchedule, LoanScheduleError>;
+
+/** (T033; signature unchanged) Map a loan to a ScheduleInput; under "extend", past payment days in a configured holiday do not use up the term. */
+export function scheduleInputFromConfig(
+  loan: LoanConfig,
+  balance: Money,
+  annualRate: Rate,
+  asOf: IsoDate,
+): MoneyResult<ScheduleInput, ScheduleInputError>;
+```
+
+No name is added to or removed from `src/loans/index.ts`. `LoanScheduleError` and `ScheduleInputError`
+get no new kind. Every loan gives planned rows; for a loan without dated entries the three extra fields
+are 0, 0 and null.
+
+#### Remaining months with past holidays (`scheduleInputFromConfig`)
+
+Amends § Mapping rules, Remaining months, for the `term` form. A payment day `d` is *inside a holiday*
+when some entry of `payment_holidays` has `from ≤ d ≤ to` (both included), whatever its `kind`.
+
+| `after_payment_holiday` | `passed` |
+|---|---|
+| `"extend"` | the payment days from the first payment up to and including `asOf` that are **not** inside a holiday |
+| `"keep-end"` | all payment days from the first payment up to and including `asOf`, as in T033 |
+
+`remaining = term_months − passed`, never below 0, and the three outcomes that follow from it are as in
+T033. So a loan without holidays, and every loan under `"keep-end"`, gives the T033 result. Future
+holidays do not change `remaining`: they become holiday rows. The `payment` form reads neither option nor
+list. `extra_payments` and `after_extra_payment` never affect the mapping.
+
+The user of the app therefore keeps past holidays in config for as long as the loan runs. Removing a past
+holiday removes the extension.
+
+#### Date rules (`loanScheduleFromConfig`)
+
+Row k's *payment day* is as in § Row rate rules: the k-th planned payment day after `asOf`, for k ≥ 1. A
+holiday row is a row and has a payment day like any other. Dates are compared as calendar days.
+
+- **Extra**: an entry with `date ≤ asOf` is skipped (the balance already includes it). Any other entry
+  goes with the smallest k whose payment day is on or after `date`. An extra dated on a payment day goes
+  with that payment. An extra dated after `asOf` and before a later first payment goes with row 1.
+- **Several extras on one row** become one `ExtraPayment` with their sum. When the exact sum is above
+  `Number.MAX_SAFE_INTEGER`, the amount is `Number.MAX_SAFE_INTEGER`. The rows are the same as for the
+  exact sum, because an extra is capped at the remaining balance. The sum never throws.
+- **Holiday**: an entry covers every row k ≥ 1 whose payment day `d` has `from ≤ d ≤ to`. These rows are
+  consecutive and become one `PaymentHoliday` `{ fromRow, toRow, kind }`. An entry that covers no row is
+  dropped: it ended on or before `asOf`, or no payment day falls in its range. An entry that began on or
+  before `asOf` covers only its later payment days.
+- **Unreached rows**: an entry on rows beyond the last row built has no effect (T037).
+
+**Entries without effect are not reported.** The result has no list of skipped, dropped or unreached
+entries and does not contain the plan. The rows show what was applied (`extra`, `capitalised`,
+`holiday`).
+
+#### Composition rules, T040 (`loanScheduleFromConfig`)
+
+| Step | Check or call | Failure |
+|---|---|---|
+| 1–3 | as in T034: `balance`, `resolveLoanRate` on `asOf`, `scheduleInputFromConfig` (with the amended remaining months) | as in T034 |
+| 4 | `changes`, as in step 4 of T035, for every row that is built, also rows past `termMonths` that holidays add | never fails |
+| 5 | `plan = { changes, extras, holidays, afterExtra: loan.after_extra_payment, afterHoliday: loan.after_payment_holiday }`, with `extras` and `holidays` by the Date rules, in increasing row order | never fails |
+| 6 | `kind: "term"`: `plannedAmortisationSchedule(input.terms, plan, input.conventions)`; `kind: "payment"`: `plannedScheduleFromPayment(input.balance, input.annualRate, input.payment, input.feePerPayment, plan, input.conventions)` | `invalid-terms`, `payment-too-low` |
+| 7 | `rateSteps` from the rows built, as in T035 | never fails |
+
+On success the result is `{ rate, input, rateSteps, rows }`.
+
+- `input.terms.termMonths` is the remaining months before future holidays. A schedule under `"extend"` can
+  have more rows than that, up to `max_schedule_rows`; above it the result is `invalid-terms`
+  `termMonths` (T037 rule 6).
+- Rates and `rateSteps` follow the Row rate rules on every row, holiday rows included. A step can start on
+  a row past `termMonths` (E11, E12).
+- A `payment` input ignores both options, as in T037: an extra shortens the schedule, a holiday lengthens
+  it.
+- Step 6 never returns a field that starts with `changes`, `extras` or `holidays`, nor `afterExtra` or
+  `afterHoliday`: steps 4 and 5 only build valid plans.
+- **Thrown errors** are as in T034. Also, long full holidays that grow the balance above the safe range
+  throw `RangeError` (T037).
+- **Bounded work**: when the schedule ends early, the work does not grow with `max_schedule_rows`, with
+  the length of a holiday's date range or with how far in the future an entry is dated (D13).
+
+#### Known limits
+
+- After a past extra under `"keep-payment"`, config does not hold the payment that was kept. The next
+  balance entry spreads the balance over the full remaining term, so the payment becomes lower and the
+  term longer than the lender's. The user of the app can set `monthly_payment_ore` (annuity) or lower
+  `term_months`.
+- Under `"keep-end"`, when holidays cover the last payment days of the term, the planned schedule has one
+  more row that pays the whole balance (T037, H13). Once the last payment day of the term has passed, the
+  mapping gives `term-ended`, as in T033.
+- An extra counts after the payment of its row, so interest saved between its date and that payment day is
+  not counted. This overstates interest slightly, most when row 1 is long after `asOf`.
+- A configured past holiday that was never taken still extends the term under `"extend"`. The user of the
+  app removes it from config.
 
 ### Payment detection
 
@@ -957,6 +1089,67 @@ Amended in T017 (approved at the T017 spec gate and merged, PR #45):
       `termMonths` + 2, amounts 1 to 2 × principal + 1) and 0–3 holidays (1–6 rows each, from rows 1 to
       `termMonths` + 2, both kinds), under all four option pairs, with `maxRows` up to 1 200.
 
+### Dated plan in the schedule from config (T040)
+
+- [ ] D1 No dated entries: for V1–V12 and Z1, Z2, Z3, Z12, `loanScheduleFromConfig` gives the same `rate`,
+      `input`, `rateSteps` and rows as before T040, each row with `extra` 0, `capitalised` 0 and `holiday`
+      null. The result is the same under all four pairs of `after_extra_payment` and
+      `after_payment_holiday`. Failures Z4–Z11, Z13 and Z14 are unchanged.
+- [ ] D2 Extra to row: E1 gives the stated rows for each of its three lists: an extra on a payment day,
+      one the day after the previous payment day, and two that are added together. An extra dated
+      2030-06-21 in the same loan is on row 7 and on no other row.
+- [ ] D3 `after_extra_payment` is passed on: E1 and E2 (serial), E3 (annuity), both values.
+- [ ] D4 Skipped extras: E4 gives the rows without the entries dated before and on `asOf`. An extra dated
+      the day after `asOf` is on row 1. E5: an extra between `asOf` and a later first payment is on row 1.
+- [ ] D5 Sum above the safe range: E6 gives the stated rows and throws nothing.
+- [ ] D6 Holiday to rows: E7 gives the stated rows with `from` and `to` on payment days (both included).
+      The range 2030-01-21 to 2030-02-19, which contains no payment day, gives the rows without a holiday.
+- [ ] D7 `after_payment_holiday` is passed on: E8 gives the stated rows for both values. An extra whose row
+      is a holiday row is applied there (E9, E13).
+- [ ] D8 Short months: E10, with `payment_day` 31, puts the holiday on row 2 (2030-02-28) and the extra on
+      row 4 (2030-04-30).
+- [ ] D9 Rates past the original term: E11 and E12 give the stated interest and `rateSteps`, with a step on
+      a row after `termMonths`.
+- [ ] D10 Fixed payment: E13 gives the stated rows under all four option pairs.
+- [ ] D11 Past holidays: every row of table P gives the stated `termMonths` or `term-ended` from
+      `scheduleInputFromConfig`, for both kinds of holiday, and E14–E16 give the stated rows from
+      `loanScheduleFromConfig`. Under `"keep-end"`, and for the `payment` form, `scheduleInputFromConfig`
+      gives the same result with and without `payment_holidays`.
+- [ ] D12 Row cap and fixed payment that is too low: E17 gives the stated errors.
+- [ ] D13 Bounded work: E18 gives the stated rows within the default test timeout, with
+      `max_schedule_rows` 1 000 000 000.
+- [ ] D14 Type and composition: `LoanSchedule["rows"]` is exactly `readonly PlannedScheduleRow[]`. For
+      E1–E16, `rows` deep-equals the planned function that `input.kind` names, called with the plan of step
+      5. The result has exactly the keys `rate`, `input`, `rateSteps` and `rows`.
+- [ ] D15 Defaults: a loan parsed by `parseConfig` without the four T038 fields has `after_extra_payment`
+      equal to `DEFAULT_SCHEDULE_PLAN.afterExtra` and `after_payment_holiday` equal to
+      `DEFAULT_SCHEDULE_PLAN.afterHoliday`.
+- [ ] D16 Exports and imports: the runtime and type export lists of B16 and the import rules of N10 pass
+      unchanged. The rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal)
+      holds for the new code. `loanScheduleFromConfig` and `scheduleInputFromConfig` do not mutate the loan
+      or its lists, and accept the frozen lists that config returns.
+- [ ] D17 Approved tests: the tests phase changes only the approved tests in the table below, and only as
+      stated. If any other approved test fails, the tests phase stops and reports it.
+- [ ] D18 Property tests (fast-check) check every T040 invariant below over the loans, series and dates of
+      K18, with 0–4 extras and 0–4 holidays per loan that config accepts (dates from 24 months before
+      `asOf` to 24 months after the last payment day of the term, or after `asOf` for the `payment` form;
+      ranges of 1 day to 8 months, both kinds; amounts from 1 to 2 × balance + 1), under all four option
+      pairs.
+
+Approved tests to amend (D17). "Planned" means the expected `ScheduleRow` with `extra` 0, `capitalised` 0
+and `holiday` null added, for example with the helper `planned` in `tests/helpers/planned.ts`. No expected
+amount changes.
+
+| File | Test | Change |
+|---|---|---|
+| `schedule-from-config.exports.test.ts` | "LoanSchedule has the rate, the input, the rows and (T035) rateSteps" | `rows` is `readonly PlannedScheduleRow[]` in the `Omit` check; the `rateSteps` check is unchanged |
+| `schedule-from-config.compose.test.ts` | N6 rows check; Z1, Z2 and Z3 first-row checks; Z12 whole-result check | expected rows planned |
+| `schedule-from-config.rate-changes.test.ts` | whole-row checks of V1, V2, V5, V6, V7, V8, V9 and V10; the K14 rows check; V11 whole-result check | expected rows planned |
+| `schedule-from-config.rate-changes.properties.test.ts` | the expected result built from `singleRateScheduleOf` | expected rows planned |
+| `tests/helpers/schedule-from-config.ts` | `composeReference`, used by the N11 and K18 properties | follows the T040 composition; its row bound covers the rows that holidays add |
+
+Titles and comments of those tests that name the rate-change function may be updated to match.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -988,8 +1181,10 @@ Schedule input from config (T033), for every loan that config accepts and every 
 - For `balance` > 0, a later `asOf` never gives more remaining months (`term-ended` counts as 0). Moving
   `asOf` from one payment day to the next, from the first payment on, gives exactly one month less until
   0 is reached.
+- *Amended by T040:* under `"extend"`, moving to a payment day inside a configured holiday changes nothing.
 - Moving `asOf` to any day from a payment day up to the day before the next one changes nothing.
-- The result does not depend on `principal_ore`, `rate`, `id`, `nickname`, `kind` or `detection`.
+- The result does not depend on `principal_ore`, `rate`, `id`, `nickname`, `kind` or `detection`, nor on
+  `extra_payments` or `after_extra_payment` (T040).
 - For an `ok` `term` result with `termMonths` ≤ `maxRows`, `amortisationSchedule` gives `ok`. For a
   `payment` result, `scheduleFromPayment` gives `ok` or `payment-too-low`, never `invalid-terms`.
 - Pure and deterministic, and the inputs are not mutated.
@@ -1066,6 +1261,31 @@ Extra payments and payment holidays (T037), for the planned functions and every 
   term under `keep-term`: annuity 6 øre at 0 % over 4 months pays 2 on 3 rows, while an extra of 1 on
   row 1 recomputes the payment to 1 over the 3 rows left, giving 4 rows.)
 - Pure and deterministic; the plan, its arrays and the other inputs are not mutated.
+
+Dated plan in the schedule from config (T040), for every loan that config accepts, every facts index that
+facts accepts and every argument:
+- Composition: an `ok` result equals `{ rate, input, rateSteps, rows }` built by the steps of Composition
+  rules T040, with a reference that lists the rows' payment days one by one. A failure is exactly the first
+  failure of those steps.
+- Every T037 row invariant holds for `rows`, and each row's accrued interest (`interest + capitalised`)
+  uses the rate of the `rateSteps` step that covers it.
+- A row has `holiday` not null exactly when its payment day is inside a configured holiday, and then
+  `holiday` is that entry's `kind`. A row has `extra > 0` only when some extra goes with it.
+- Removing every extra dated on or before `asOf` changes nothing. So does removing every holiday without a
+  payment day in its range. Under `"keep-end"`, and for the `payment` form, so does removing every holiday
+  that ended on or before `asOf`.
+- Without dated entries, the rows are the T035 rows with the three new fields at 0, 0 and null, whatever
+  the two options are.
+- Remaining months (`term` form): `termMonths` is from 1 to `term_months`. For `balance` > 0, a later `asOf`
+  never gives more remaining months. Moving `asOf` from one payment day to the next, from the first payment
+  on, gives one month less until 0 is reached, or the same number when the next payment day is inside a
+  holiday under `"extend"`. This amends the T033 invariant; without holidays they are the same.
+- Rolling forward: for a serial loan with a config rate, `"keep-term"` and `"extend"`, take any row k of an
+  `ok` schedule except the last. The schedule from that row's `balanceAfter`, with `asOf` on row k's payment
+  day, has exactly the rows after row k, with `index` counted from 1.
+- No `invalid-terms` field starts with `changes`, `extras` or `holidays`, and none is `afterExtra` or
+  `afterHoliday`.
+- Pure and deterministic; the loan, its lists, the balance and the facts index are not mutated.
 
 ## Synthetic examples
 
@@ -1278,6 +1498,56 @@ H17, thrown `TypeError`, for both planned functions with otherwise valid input: 
 `extras` `null` (cast); `holidays` `"x"` (cast); `changes` `null` (cast); a change `annualRate` of `{}`
 cast to `Rate`.
 
+Dated plan in the schedule from config (T040). Loan C: Loan F with the config rate 12 % (serial,
+`term_months` 12, `start_date` 2030-01-01, `payment_day` 20, no fee), so its payment days are 2030-01-20
+to 2030-12-20. Loan AC(r, n): Loan A with config rate r and `term_months` n. Unless stated: balance
+1 200 000, `asOf` 2030-01-10 (row 1 is 2030-01-20, row 6 is 2030-06-20), options `"keep-term"` and
+`"extend"`, index FY. An extra is written `date: amount`, a holiday `from..to kind`. Rows are listed as in
+H1–H15.
+
+| # | Call | Expected |
+|---|---|---|
+| E1 | Loan C with extras `[2030-06-20: 300 000]`; `[2030-05-21: 300 000]`; `[2030-05-21: 100 000, 2030-06-20: 200 000]` | each: H5's rows (extra 300 000 on row 6; rows 7–12 principal 50 000) |
+| E2 | E1 with `after_extra_payment: "keep-payment"` | H6's rows (9 rows) |
+| E3 | Loan AC(0 %, 3), balance 1 200, extras `[2030-01-20: 400]`; then with `"keep-payment"` | H2's rows; H3's rows |
+| E4 | Loan C with extras `[2029-12-01: 100 000, 2030-01-10: 100 000]` and holiday `2029-11-01..2030-01-10 full`; then with extras `[2030-01-11: 300 000]` only | Loan C's rows without entries (12 rows, principal 100 000, interest 12 000 … 1 000); then row 1: 112 000 / 100 000 / 300 000 / 800 000 |
+| E5 | Loan C, as of 2029-06-15, extras `[2029-08-01: 300 000]`, `"keep-payment"` | `termMonths` 12; row 1 (2030-01-20): 112 000 / 100 000 / 300 000 / 800 000; rows 2–9 principal 100 000 each, interest 8 000, 7 000, …, 1 000. 9 rows |
+| E6 | Loan C, extras `[2030-05-25: 9007199254740991, 2030-06-10: 9007199254740991]` | rows 1–5 as Loan C without entries; row 6: 107 000 / 100 000 / 600 000 / 0. 6 rows, nothing thrown |
+| E7 | Loan C with fee 5 000, holiday `2030-01-20..2030-02-20 full` | H9's rows (14 rows) |
+| E8 | Loan AC(12 %, 2), balance 100 000, holiday `2030-01-01..2030-01-31 principal`; then with `"keep-end"` | H7's rows (3 rows); H8's rows (2 rows) |
+| E9 | Loan AC(0 %, 3), balance 1 200, holiday `2030-01-01..2030-01-31 full`, extras `[2030-01-15: 600]` | H15's rows (4 rows) |
+| E10 | Loan C with `payment_day` 31, holiday `2030-02-28..2030-02-28 principal`, extras `[2030-04-30: 300 000]`, `"keep-payment"` | row 1: 112 000 / 100 000 / 0 / 1 100 000. Row 2 (holiday principal): 11 000 / 0 / 0 / 1 100 000. Row 3: 111 000 / 100 000 / 0 / 1 000 000. Row 4: 110 000 / 100 000 / 300 000 / 600 000. Rows 5–10: principal 100 000, interest 6 000 … 1 000. 10 rows |
+| E11 | Loan F, holiday `2030-01-20..2030-03-20 principal` | `termMonths` 12; 15 rows. Rows 1–3 holiday, interest 4 000 each. Rows 4–15 principal 100 000, interest 4 000, 3 667, 3 333, 3 000, 3 333, 2 917, 2 500, 2 083, 1 667, 1 250, 833, 417. Steps `{1, p1, -}`, `{8, p2, -}`, `{14, p2, { reason: "no-period" }}` |
+| E12 | Loan F with prefix `example.step_rate` and `term_months` 4, holiday `2030-01-20..2030-06-20 principal` | `termMonths` 4; 10 rows. Rows 1–6 holiday, interest 4 000 each. Rows 7–10 principal 300 000, interest 4 000, 4 500, 3 000, 1 500. Steps `{1, sp1, -}`, `{5, sp1, { reason: "unknown-value", factId: "example.step_rate.p2" }}`, `{8, sp3, -}` |
+| E13 | Loan Q with config rate 12 %, balance 1 000 000, as of 2030-05-31, holiday `2030-07-01..2030-07-31 full`, extras `[2030-07-01: 100 000]` | row 1 (2030-06-15): 250 000 / 240 000 / 0 / 760 000. Row 2 (holiday full): payment 0, capitalised 7 600, extra 100 000, balanceAfter 667 600. Row 3: interest 6 676, principal 243 324, balanceAfter 424 276. Row 4: interest 4 243, principal 245 757, balanceAfter 178 519. Row 5: interest 1 785, principal 178 519, payment 180 304, balanceAfter 0. Fee 5 000 on all 5 rows. The same under all four option pairs |
+
+Past holidays. Loan CH: Loan C with holiday `2030-03-01..2030-05-31 principal`. Started on 2030-01-10, its
+schedule has 15 rows: 1–2 regular, 3–5 holiday, 6–15 regular.
+
+| # | Call | Expected under `"extend"` | Expected under `"keep-end"` |
+|---|---|---|---|
+| E14 | Loan CH, balance 1 000 000, as of 2030-06-01 | 10 rows; principal 100 000 each; interest 10 000, 9 000, …, 1 000 | 7 rows; principal 142 858, then 142 857 six times; row 1 interest 10 000, payment 152 858 |
+| E15 | Loan CH, balance 1 000 000, as of 2030-04-10 (inside the holiday) | `termMonths` 10; rows 1–2 holiday, interest 10 000 each; rows 3–12 principal 100 000, interest 10 000 … 1 000. 12 rows | `termMonths` 9; rows 1–2 as under `"extend"`; rows 3–9 principal 142 858, then 142 857 six times. 9 rows |
+| E16 | Loan CH, balance 300 000, as of 2031-01-10 | 3 rows; principal 100 000 each; interest 3 000, 2 000, 1 000 | `term-ended` |
+
+Table P: `scheduleInputFromConfig` for Loan CH, balance 100 000.
+
+| # | `asOf` | Payment days passed | Of these inside the holiday | Remaining, `"extend"` | Remaining, `"keep-end"` |
+|---|---|---|---|---|---|
+| P1 | 2030-01-10 | 0 | 0 | 12 | 12 |
+| P2 | 2030-03-19 | 2 | 0 | 10 | 10 |
+| P3 | 2030-03-20 | 3 | 1 | 10 | 9 |
+| P4 | 2030-05-20 | 5 | 3 | 10 | 7 |
+| P5 | 2030-06-20 | 6 | 3 | 9 | 6 |
+| P6 | 2030-12-20 | 12 | 3 | 3 | 0: `term-ended` |
+| P7 | 2031-03-19 | 14 | 3 | 1 | 0: `term-ended` |
+| P8 | 2031-03-20 | 15 | 3 | 0: `term-ended` | 0: `term-ended` |
+
+| # | Call | Expected |
+|---|---|---|
+| E17 | Loan C with `max_schedule_rows` 12 and holiday `2030-03-01..2030-03-31 principal`; then with `max_schedule_rows` 13. E13 with `max_schedule_rows` 4 | `invalid-terms` `termMonths`; `ok` with 13 rows; `payment-too-low` |
+| E18 | Loan C with `max_schedule_rows` 1 000 000 000, holiday `2031-01-01..9999-12-31 full` and extras `[9999-12-31: 100 000]` | Loan C's rows without entries (12 rows), within the default test timeout |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -1312,15 +1582,24 @@ and holidays would then be dated entries; an example with synthetic values:
 `"payment_holidays": [{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]`. These are not
 part of the schema until that task is specified.
 *T038 (draft):* these four fields are specified with these names and defaults in `src/config/SPEC.md`
-§ Dated extra payments and payment holidays, which also states how a date maps to a payment. Using them in
-`loanScheduleFromConfig` is a further loans task.
+§ Dated extra payments and payment holidays, which also states how a date maps to a payment.
+
+T040 adds no config option. `loanScheduleFromConfig` reads the four T038 fields (§ Dated plan in the
+schedule from config):
+
+| Name | Type | Default | Use in T040 | Example |
+|---|---|---|---|---|
+| `loans[].after_extra_payment` | `"keep-term"` \| `"keep-payment"` | `"keep-term"` | the plan's `afterExtra` | `"keep-payment"` |
+| `loans[].after_payment_holiday` | `"extend"` \| `"keep-end"` | `"extend"` | the plan's `afterHoliday`; under `"extend"`, past holidays do not use up the term | `"extend"` |
+| `loans[].extra_payments` | list of `{date, amount_ore}` | `[]` | the plan's `extras`; entries on or before the balance date are skipped | `[{ "date": "2030-03-20", "amount_ore": 500000 }]` |
+| `loans[].payment_holidays` | list of `{from, to, kind}` | `[]` | the plan's `holidays`, and the count of remaining months; past holidays stay in the list | `[{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]` |
 
 ## Out of scope
 
 Amortisation (T012). The first two items are wanted later; each needs its own follow-up task
 (rate changes within a schedule, formerly listed here, are specified by T035):
 - Extra or one-off principal payments and payment holidays within a schedule. *T037:* specified by row
-  number in § Extra payments and payment holidays; dated entries in config remain a follow-up task.
+  number in § Extra payments and payment holidays; dated entries in config: T038 and T040.
 - Dates on rows (due date from a start date and payment day) and daily interest by day count, e.g.
   actual/365 between payment dates. Both need core calendar dates (core § Dates, not specified yet);
   follow-up task after that.
@@ -1352,7 +1631,7 @@ Schedule from config (T034):
 - Flagging a fact whose `next_check` has passed: loans reads no clock; `pnpm facts:due` covers it.
 - Refusing a fact because of its label; the label is passed through for the caller to show.
 - Extra payments, payment holidays, row dates and day-count interest (follow-up tasks, see Amortisation;
-  extras and holidays by row number: T037, not yet used by `loanScheduleFromConfig`).
+  extras and holidays by row number: T037, used by `loanScheduleFromConfig` since T040).
 
 Rate changes within a schedule (T035):
 - Splitting one payment period between two rates (pro rata by days); each row uses one rate. Needs row
@@ -1376,8 +1655,8 @@ Required `rateSteps` (T036):
 
 Extra payments and payment holidays (T037):
 - Dated extras and holidays in `loans[]` config, mapping dates to rows through payment days, and their
-  use in `loanScheduleFromConfig` and `LoanSchedule` (follow-up task; it also amends `src/config/SPEC.md`).
-- Per-loan `afterExtra` and `afterHoliday` options in config (same follow-up).
+  use in `loanScheduleFromConfig` and `LoanSchedule` (specified later in T038 and T040).
+- Per-loan `afterExtra` and `afterHoliday` options in config (T038).
 - Interest that is deferred during a holiday and tracked apart from the balance (paid later, without
   interest on it). A `full` holiday always adds the interest to the balance.
 - A fee waived or changed on holiday rows; fees stay as in T012.
@@ -1387,6 +1666,15 @@ Extra payments and payment holidays (T037):
   extra payment.
 - Past extras and holidays: the manual balance already reflects them; a plan describes future rows only.
 - Negative amortisation on regular rows of a fixed payment (`payment-too-low`, as in T035).
+
+Dated plan in the schedule from config (T040):
+- Reporting entries that were skipped, dropped or not reached, and returning the plan (decided against at
+  the T040 interview).
+- A config field for the payment kept after a past extra under `"keep-payment"` (§ Known limits).
+- Checking that a past holiday was taken or a past extra was paid; the manual balance covers the past.
+- Dates on the returned rows, and interest by day count between an extra's date and its payment day.
+- Planner, planner-web or any other caller using the planned rows, and reading the balance from the store.
+- Any change to the planned schedule functions (T037), the config schema (T038) or `rateSteps`.
 
 ## Open questions
 
@@ -1450,6 +1738,14 @@ Extra payments and payment holidays (T037):
 - Whether an extra paid between two payment days is credited on the day it is paid, which saves
   interest for part of a period, or with the next payment [?]. T037 has no dates; an extra counts after
   its row's payment.
+
+Dated plan in the schedule from config (T040):
+- Whether a lender counts an agreed holiday month out of the term, as `"extend"` does for past and future
+  holidays [?]. Per-loan option; the user of the app sets it to match the lender.
+- Whether a page should warn about a dated entry that has no effect, for example a mistyped date [?]. Not
+  reported today; a later task can add it when a page shows the schedule.
+- How much the known limit for past extras under `"keep-payment"` moves the forecast in practice [?]. If it
+  matters, a follow-up task adds a config field for the kept payment.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
