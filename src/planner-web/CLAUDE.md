@@ -22,6 +22,8 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
 - A suggestion is an input's `placeholder`, never its `value` (T044): saving untouched fields locks nothing.
 - Each `data-value` path is on the compare page at most once; the summary band uses `data-summary` (T044).
 - Collapsible sections are plain `details`, with no form or error inside; a lending status is in its `summary`.
+- Server-drawn bars (T045): SVG with positions in per cent, no text inside; the meaning is page text next to it.
+  A badge always has its status as a word; `unknown` is never shown as another status.
 - `style.ts`: colours only as the custom properties of SPEC § Layout, each for light and dark mode (T044).
 - Logs hold only method, route name, status and event. Never a path, query, header, body, id, label, amount or token.
 - `startServer` makes no response of its own: every response, 413 and a missing Host included, comes from the handler.

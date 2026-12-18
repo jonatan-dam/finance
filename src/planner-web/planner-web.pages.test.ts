@@ -45,6 +45,8 @@ import {
   wholeKr,
 } from "../../tests/helpers/planner-web.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { STATUS_WORDS } from "../../tests/helpers/planner-web-layout.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   addFixedCost,
   baselineB,
@@ -384,7 +386,9 @@ describe("W18 lending checks and the interest deduction", () => {
     const root = await page(h, at(SCN), s);
     for (const check of lending) {
       const text = checkText(root, "scenario", check);
-      expect(text, check.rule).toMatch(new RegExp(`(?<![\\w-])${check.status}(?![\\w-])`));
+      // The word of § Bars and badges, not the planner's own (amended by T045).
+      const status = STATUS_WORDS[check.status];
+      expect(text, check.rule).toMatch(new RegExp(`(?<![\\w-])${status}(?![\\w-])`));
       if (check.reason !== null) expect(text, check.rule).toContain(check.reason);
       if (check.subject !== null) expect(text, check.rule).toContain(check.subject);
     }

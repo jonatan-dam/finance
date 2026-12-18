@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T044 (planner-web, feature, risk money: summary band, editable budget, collapsible tables): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T044, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T045 (planner-web, feature, risk money: scenario bars and lending check badges): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T045, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-   The T043 and T044 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
+   The T043 to T045 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T045 Planner page: scenario bars and lending check badges; then live updates in the new layout.
+3. Planner page: live updates in the new scenario layout (follow-up of T044 and T045).
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 
@@ -27,7 +27,7 @@ large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
-- T044: create the second follow-up task, live updates (title in the task file); the first is T045.
+- T045: create the follow-up task, live updates in the new layout (title in the task file).
 - Planner page design: results on the list page are in none of the parts [U].
 - Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).

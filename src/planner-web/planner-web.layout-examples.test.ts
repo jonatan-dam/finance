@@ -149,8 +149,9 @@ describe("examples of the scenario page layout (T044)", () => {
     const { root } = await shownPage({
       changes: [LOAN, addFixedCost(nok(20_000), "new-cost-1")],
     });
-    expect(summaryTexts(root)).toContain("stress-test. Baseline: pass. Scenario: fail.");
-    expect(summaryTexts(root)).toContain("loan-to-value: new-loan-1. Scenario: pass.");
+    // The words, without the badges' symbols (amended by T045).
+    expect(summaryTexts(root)).toContain("stress-test. Baseline: Pass. Scenario: Fail.");
+    expect(summaryTexts(root)).toContain("loan-to-value: new-loan-1. Scenario: Pass.");
     expect(elements(root, "details").filter((e) => e.attrs.has("open"))).toEqual([]);
   });
 });

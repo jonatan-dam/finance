@@ -1,6 +1,7 @@
 // A small strict reader for the app's one stylesheet, and the WCAG contrast ratio (T044). Test code only.
 // It reads plain rules, also inside one level of `@media`. Nested rules and other at-rules throw, so that
 // no declaration is missed without notice.
+import type { HtmlElement } from "./html.js";
 
 export type CssRule = {
   /** The condition of the `@media` around the rule, without spaces; null outside `@media`. */
@@ -62,6 +63,76 @@ export const valuesOf = (rules: readonly CssRule[], selector: string, property: 
   rules
     .filter((r) => r.selectors.includes(selector))
     .flatMap((r) => r.declarations.filter(([p]) => p === property).map(([, value]) => value));
+
+// ---- Which declarations apply to an element (T045) ----
+
+/** Whether a selector part without combinators, such as `svg`, `.badge` or `[data-bar]`, fits the element. */
+function fitsPart(element: HtmlElement, part: string): boolean {
+  const classes = (element.attrs.get("class") ?? "").split(/\s+/);
+  const simple =
+    part.match(/::?[\w-]+(?:\([^)]*\))?|\[[^\]]*\]|\.[\w-]+|#[\w-]+|^[\w-]+|\*/g) ?? [];
+  if (simple.join("") !== part) throw new Error(`css: cannot read the selector part "${part}"`);
+  const pseudo = simple.filter((s) => s.startsWith(":"));
+  const fits = simple
+    .filter((s) => !s.startsWith(":"))
+    .every((s) => {
+      if (s === "*") return true;
+      if (s.startsWith(".")) return classes.includes(s.slice(1));
+      if (s.startsWith("#")) return element.attrs.get("id") === s.slice(1);
+      if (!s.startsWith("[")) return element.tag === s;
+      const [, name = "", value] = /^\[([\w-]+)(?:="?([^"\]]*)"?)?\]$/.exec(s) ?? [];
+      if (name === "") throw new Error(`css: cannot read the selector part "${s}"`);
+      const has = element.attrs.get(name);
+      return has !== undefined && (value === undefined || has === value);
+    });
+  // A pseudo-element is not the element itself; a pseudo-class is only read when the answer depends on it.
+  if (!fits || pseudo.some((s) => s.startsWith("::"))) return false;
+  return pseudo.every((s) => {
+    if (s === ":root") return element.tag === "html";
+    const inner = /^:not\((.*)\)$/.exec(s)?.[1];
+    if (inner === undefined) throw new Error(`css: cannot read ${s} for <${element.tag}>`);
+    return !fitsPart(element, inner);
+  });
+}
+
+/** Whether a selector fits the element, with spaces (inside) and `>` (child) between its parts. */
+function fitsSelector(element: HtmlElement, selector: string): boolean {
+  const parts = selector.replace(/\s*>\s*/g, " > ").split(" ");
+  const last = parts.pop() ?? "";
+  if (!fitsPart(element, last)) return false;
+  if (parts.length === 0) return true;
+  const child = parts.at(-1) === ">";
+  const rest = (child ? parts.slice(0, -1) : parts).join(" ");
+  for (let e = element.parent; e !== null; e = child ? null : e.parent)
+    if (fitsSelector(e, rest)) return true;
+  return false;
+}
+
+/** The specificity of a selector as one number. */
+function specificity(selector: string): number {
+  const count = (pattern: RegExp): number => selector.match(pattern)?.length ?? 0;
+  const tags = count(/(?<![\w.#:[="-])[a-z][\w-]*/g);
+  return count(/#[\w-]+/g) * 10_000 + count(/\.[\w-]+|\[|(?<!:):(?!:|not)/g) * 100 + tags;
+}
+
+/**
+ * The declarations for `element` in the order in which they win, the last one strongest: the rules outside
+ * `@media` and those with exactly the condition `media`. Inheritance and `!important` are not read.
+ */
+export function declarationsFor(
+  rules: readonly CssRule[],
+  element: HtmlElement,
+  media: string | null = null,
+): CssRule["declarations"] {
+  return rules
+    .filter((rule) => rule.media === null || rule.media === media)
+    .flatMap(({ selectors, declarations }) => {
+      const fitting = selectors.filter((s) => fitsSelector(element, s)).map(specificity);
+      return fitting.length === 0 ? [] : [{ weight: Math.max(...fitting), declarations }];
+    })
+    .sort((a, b) => a.weight - b.weight)
+    .flatMap(({ declarations }) => declarations);
+}
 
 /** The CSS named colours. */
 const NAMED = new Set(

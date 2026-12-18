@@ -1,7 +1,8 @@
 // A small strict HTML reader for the planner-web page tests (T031). Test code only.
 // It reads what src/planner-web/SPEC.md § Pages promises: a <!doctype html> document with lower-case tag
 // and attribute names and attribute values in double quotes. It also wants an explicit end tag for every
-// element that is not void. Anything else throws, so text that breaks out of its place is noticed.
+// element that is not void; only an `svg` and the elements inside it may close themselves (T045). Anything
+// else throws, so text that breaks out of its place is noticed.
 
 export type HtmlElement = {
   readonly tag: string;
@@ -41,6 +42,10 @@ const TOKEN =
   /<!--[\s\S]*?-->|<\/([a-z][a-z0-9-]*)\s*>|<([a-z][a-z0-9-]*)((?:\s+[a-z][a-z0-9-]*(?:="[^"<>]*")?)*)\s*\/?>|[^<]+|</g;
 const DOCTYPE = "<!doctype html>";
 
+/** Whether `element` is an `svg` or inside one; there, `<line ... />` closes itself as in a browser. */
+const isInSvg = (element: HtmlElement): boolean =>
+  element.tag === "svg" || (element.parent !== null && isInSvg(element.parent));
+
 /** The `html` element of a page; throws when the markup is not well formed. */
 export function parsePage(html: string): HtmlElement {
   if (!html.startsWith(DOCTYPE)) throw new Error(`html: the page does not start with ${DOCTYPE}`);
@@ -67,7 +72,8 @@ export function parsePage(html: string): HtmlElement {
       }
       const element: HtmlElement = { tag: startTag, attrs, children: [], parent: current };
       current.children.push(element);
-      if (!VOID.has(startTag)) current = element;
+      const closed = VOID.has(startTag) || (whole.endsWith("/>") && isInSvg(element));
+      if (!closed) current = element;
     } else current.children.push(decode(whole));
   }
   if (current !== root) throw new Error(`html: <${current.tag}> is not closed`);

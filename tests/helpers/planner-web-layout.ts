@@ -145,7 +145,7 @@ export const bandOf = (root: HtmlElement): HtmlElement =>
   );
 
 /** The non-empty pieces of text below `element`, without those inside an element of `except`. */
-function texts(element: HtmlElement, except: readonly HtmlElement[]): string[] {
+export function texts(element: HtmlElement, except: readonly HtmlElement[]): string[] {
   return element.children.flatMap((c) => {
     if (typeof c === "string") return c.trim() === "" ? [] : [c.trim()];
     return except.includes(c) ? [] : texts(c, except);
@@ -291,18 +291,41 @@ export function expectedPlaceholders(ev: ScenarioEvaluation): Record<string, str
 
 export const FULL_TABLES = ["Budget a month", "Incomes a month", "Debts"] as const;
 
-/** The text of a `details` element's `summary`, which must be its first child element. */
-export function summaryText(details: HtmlElement): string {
+/** The text of an element without its `aria-hidden` elements, with each run of white space as one space. */
+export function exposedText(element: HtmlElement): string {
+  const read = (e: HtmlElement): string =>
+    e.children
+      .map((c) => {
+        if (typeof c === "string") return c;
+        return c.attrs.get("aria-hidden") === "true" ? "" : read(c);
+      })
+      .join("");
+  return read(element).replace(/\s+/g, " ").trim();
+}
+
+/** A `details` element's `summary`, which must be its first child element. */
+export function summaryOf(details: HtmlElement): HtmlElement {
   const [first] = childElements(details);
   if (first?.tag !== "summary") throw new Error("a details without a summary as its first element");
-  return trimmed(first);
+  return first;
 }
+
+/** The text of a `details` element's `summary`; since T045 without the symbols of the badges. */
+export const summaryText = (details: HtmlElement): string => exposedText(summaryOf(details));
 
 /** The `summary` texts of every `details` on the page, in order. */
 export const summaryTexts = (root: HtmlElement): string[] =>
   elements(root, "details").map(summaryText);
 
 type LendingCheck = Evaluation["lending"][number];
+
+/** The word the page shows for each of the planner's statuses (§ Bars and badges; T045). */
+export const STATUS_WORDS: Readonly<Record<LendingCheck["status"], string>> = {
+  pass: "Pass",
+  fail: "Fail",
+  unknown: "Unknown",
+  "not-applicable": "Not applicable",
+};
 
 /** One lending check of § Layout: its summary text and its two sides. */
 export type ExpectedCheck = {
@@ -321,8 +344,8 @@ export function expectedChecks(ev: ScenarioEvaluation): ExpectedCheck[] {
     const scenario = after.find((c) => nameOf(c) === name);
     const summary = [
       `${name}.`,
-      ...(baseline === undefined ? [] : [`Baseline: ${baseline.status}.`]),
-      ...(scenario === undefined ? [] : [`Scenario: ${scenario.status}.`]),
+      ...(baseline === undefined ? [] : [`Baseline: ${STATUS_WORDS[baseline.status]}.`]),
+      ...(scenario === undefined ? [] : [`Scenario: ${STATUS_WORDS[scenario.status]}.`]),
     ].join(" ");
     return { summary, baseline, scenario };
   });

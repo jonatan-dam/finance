@@ -238,15 +238,18 @@ describe("W1 src/planner-web has no rate, limit or tax literal and no floating-p
     }
   });
 
-  it("no floating-point helpers (amended by T039: Math.round for chart geometry only in client/ and client-files.ts)", () => {
+  it("no floating-point helpers (amended by T039 and T045: Math.round for chart geometry only, in client/, client-files.ts and once on the server)", () => {
+    const onServer: string[] = [];
     for (const { file, text } of moduleSources("planner-web")) {
       const code = stripComments(text);
       expect(code, file).not.toMatch(
         /\bparseFloat\b|\.toFixed\b|\.toPrecision\b|\btoLocaleString\b|\bIntl\b/,
       );
       if (!isClientFile(file) && file !== CLIENT_FILES_TS)
-        expect(code, file).not.toMatch(/\bMath\.round\b/);
+        onServer.push(...[...code.matchAll(/\bMath\.round\b/g)].map(() => file));
     }
+    // T045: the server draws bars on the scale of § Charts, so the one use is in that scale's formula.
+    expect(onServer.length, onServer.join(", ")).toBeLessThanOrEqual(1);
   });
 
   it("the protocol limits are named constants in limits.ts with the SPEC's values", () => {

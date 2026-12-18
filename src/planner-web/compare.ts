@@ -14,6 +14,7 @@ import {
   type ScenarioEvaluation,
   type Source,
 } from "../planner/index.js";
+import { badge, budgetBars, lendingBars, statusWord } from "./bars.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
@@ -31,6 +32,7 @@ import {
 } from "./pages.js";
 import { scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
+import { lendingKey, type Pair, pairs } from "./sides.js";
 import { baselineEvent, calculated, type PageState } from "./state.js";
 import { summaryBand } from "./summary.js";
 import type { PlannerWebDeps, RouteName, ScenarioRecord } from "./types.js";
@@ -76,7 +78,7 @@ const scrolling = (table: Html): Html => html`<div class="table-scroll">${table}
 const COMPARE_HEAD = html`<thead><tr><td></td><th scope="col">Baseline</th><th scope="col">Scenario</th><th scope="col">Difference</th></tr></thead>`;
 
 /** A closed section that opens without scripts. Never put a form or an error message inside. */
-const collapsible = (summary: string, content: Html): Html =>
+const collapsible = (summary: string | Html, content: Html): Html =>
   html`<details><summary>${summary}</summary>${content}</details>`;
 
 /** One of the full tables; its name is the section's `summary`, so the table itself has no caption. */
@@ -85,27 +87,6 @@ const fullTable = (name: string, rows: readonly Html[]): Html =>
     name,
     scrolling(html`<table aria-label="${name}">${COMPARE_HEAD}<tbody>${rows}</tbody></table>`),
   );
-
-export type Pair<T> = {
-  readonly key: string;
-  readonly baseline: T | undefined;
-  readonly scenario: T | undefined;
-};
-
-/** The items of both sides by key: those of the baseline in order, then those only the scenario has. */
-export function pairs<T>(
-  baseline: readonly T[],
-  scenario: readonly T[],
-  keyOf: (item: T) => string,
-): readonly Pair<T>[] {
-  const before = new Map(baseline.map((item) => [keyOf(item), item]));
-  const after = new Map(scenario.map((item) => [keyOf(item), item]));
-  return [...new Set([...before.keys(), ...after.keys()])].map((key) => ({
-    key,
-    baseline: before.get(key),
-    scenario: after.get(key),
-  }));
-}
 
 /** One row for each amount of each item. No item has a difference of its own in the planner's result. */
 function itemRows<K extends string, T extends Readonly<Record<K, Money | null>>>(
@@ -206,7 +187,8 @@ const sourceList = (sources: readonly Source[]): Html =>
   html`<ul>${sources.map(({ ref, label }) => html`<li>${ref} [${label}]</li>`)}</ul>`;
 
 /** A check on both sides. The summary names it with each side's status, so a failed check is always visible. */
-function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
+function lendingSection(pair: Pair<LendingCheck>): Html {
+  const { key, baseline, scenario } = pair;
   const subject = (scenario ?? baseline)?.subject ?? null;
   const rule = (scenario ?? baseline)?.rule ?? "";
   const textRow = (heading: string, text: (check: LendingCheck) => Html | string): Html =>
@@ -222,26 +204,24 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
       cell(`scenario.lending.${key}.${field}`, scenario?.[field]),
       EMPTY_CELL,
     ]);
-  const status = (side: string, check: LendingCheck | undefined): string =>
-    check === undefined ? "" : ` ${side}: ${check.status}.`;
+  const status = (side: string, check: LendingCheck | undefined): Html =>
+    check === undefined ? NOTHING : html` ${side}: ${badge(check.status)}.`;
   const name = subject === null ? rule : `${rule}: ${subject}`;
   const rows = [
-    textRow("Status", (check) => check.status),
+    textRow("Status", (check) => statusWord(check.status)),
     textRow("Reason", (check) => check.reason ?? ""),
     amountRow("Limit", "limit"),
     amountRow("Actual", "actual"),
     textRow("Sources", (check) => sourceList(check.sources)),
   ];
-  return collapsible(
-    `${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
+  const closed = collapsible(
+    html`${name}.${status("Baseline", baseline)}${status("Scenario", scenario)}`,
     scrolling(
       html`<table><caption>Result of the check</caption>${COMPARE_HEAD}<tbody>${rows}</tbody></table>`,
     ),
   );
+  return html`${closed}${lendingBars(pair)}`;
 }
-
-export const lendingKey = ({ rule, subject }: LendingCheck): string =>
-  subject === null ? rule : `${rule}.${subject}`;
 
 function deductionSection(estimate: DeductionEstimate): Html {
   const amount =
@@ -404,7 +384,8 @@ export function comparePage(
       evaluateScenario(deps.context, plan, scenario, deps.options),
     );
     if (evaluated.ok) {
-      top = summaryBand(evaluated.value);
+      top = html`${summaryBand(evaluated.value)}
+${budgetBars(evaluated.value)}`;
       rest = details(evaluated.value);
     } else top = problemLines([describePlannerProblem(evaluated.error)]);
     const evaluation = evaluated.ok ? evaluated.value : null;

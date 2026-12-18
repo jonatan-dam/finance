@@ -2,7 +2,9 @@
 // criteria W72 to W75, W78, W79, W82 and the page part of W80). The suggestions (W76, W77) are tested in
 // planner-web.suggestions.test.ts, the stylesheet (W80, W81) in planner-web.stylesheet.test.ts, and the
 // examples V1 to V3 and V8 to V11 in planner-web.layout-examples.test.ts. Expected amounts are the
-// planner's own results in the SPEC's display form, or written out from the SPEC's examples.
+// planner's own results in the SPEC's display form, or written out from the SPEC's examples. Amended by T045:
+// the budget bars in the order of the parts (W72), and the words for the statuses (W79). The bars and the
+// badges themselves are tested in planner-web.bars.test.ts.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -52,6 +54,7 @@ import {
   hasClass,
   headings,
   only,
+  STATUS_WORDS,
   secondFigureRow,
   shownPage,
   summaryElements,
@@ -185,6 +188,7 @@ const PARTS: readonly Part[] = [
   ["1 heading with the name", (e) => e.tag === "h1" && trimmed(e) === "Example"],
   ["1 disclaimer", (e) => trimmed(e) === DISCLAIMER],
   ["2 summary band", (e) => hasClass(e, "summary")],
+  ["2 budget bars", (e) => hasClass(e, "comparison")],
   ["3 Changes", isHeading("Changes")],
   ["3 links to the change forms", isLink(at(SCN, "/changes/new"))],
   ["4 Edit the budget", isHeading("Edit the budget")],
@@ -525,27 +529,27 @@ describe("W79 each lending check is collapsible, with its status in the summary"
       "pass, and a check that only the scenario has",
       { changes: [LOAN] },
       [
-        "stress-test. Baseline: pass. Scenario: pass.",
-        "debt-to-income. Baseline: pass. Scenario: pass.",
-        "loan-to-value: new-loan-1. Scenario: pass.",
+        "stress-test. Baseline: Pass. Scenario: Pass.",
+        "debt-to-income. Baseline: Pass. Scenario: Pass.",
+        "loan-to-value: new-loan-1. Scenario: Pass.",
       ],
     ],
     [
       "fail, on one side",
       { changes: [LOAN, addFixedCost(nok(20_000), "new-cost-1")] },
       [
-        "stress-test. Baseline: pass. Scenario: fail.",
-        "debt-to-income. Baseline: pass. Scenario: pass.",
-        "loan-to-value: new-loan-1. Scenario: pass.",
+        "stress-test. Baseline: Pass. Scenario: Fail.",
+        "debt-to-income. Baseline: Pass. Scenario: Pass.",
+        "loan-to-value: new-loan-1. Scenario: Pass.",
       ],
     ],
     [
       "unknown because of other debt, and not-applicable",
       { changes: [changeA({ id: "new-loan-1", propertyValue: null }), changeO()] },
       [
-        "stress-test. Baseline: pass. Scenario: unknown.",
-        "debt-to-income. Baseline: pass. Scenario: pass.",
-        "loan-to-value: new-loan-1. Scenario: not-applicable.",
+        "stress-test. Baseline: Pass. Scenario: Unknown.",
+        "debt-to-income. Baseline: Pass. Scenario: Pass.",
+        "loan-to-value: new-loan-1. Scenario: Not applicable.",
       ],
     ],
     [
@@ -555,9 +559,9 @@ describe("W79 each lending check is collapsible, with its status in the summary"
         context: { data: plannerData({ unknown: LENDING_FACTS }), withholdingRules: null },
       },
       [
-        "stress-test. Baseline: unknown. Scenario: unknown.",
-        "debt-to-income. Baseline: unknown. Scenario: unknown.",
-        "loan-to-value: new-loan-1. Scenario: unknown.",
+        "stress-test. Baseline: Unknown. Scenario: Unknown.",
+        "debt-to-income. Baseline: Unknown. Scenario: Unknown.",
+        "loan-to-value: new-loan-1. Scenario: Unknown.",
       ],
     ],
   ];
@@ -590,7 +594,7 @@ describe("W79 each lending check is collapsible, with its status in the summary"
         ];
         expect(rows, summary).toEqual([
           [[], ["Baseline"], ["Scenario"], ["Difference"]],
-          row("Status", (check) => [check.status]),
+          row("Status", (check) => [STATUS_WORDS[check.status]]),
           row("Reason", (check) => (check.reason === null ? [] : [check.reason])),
           row("Limit", (check) => [amount(check.limit)]),
           row("Actual", (check) => [amount(check.actual)]),
