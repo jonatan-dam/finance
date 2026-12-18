@@ -50,14 +50,13 @@ and V11 are amended there too)
       of `index.ts` do not change. Each `data-bar` value is on the page at most once.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T045-plan.md`, with 5 steps and no open questions. Commits: "T045: hand-off spec",
-  "T045: hand-off tests", "T045: hand-off plan".
-- **Next step:** the plan gate; then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test src/planner-web`: 167 tests in 8 files fail and 1079 pass, as intended until
-  T045 is implemented. `pnpm typecheck` passes. In the sandbox, `pnpm format:check` fails only with
-  "Permission denied" for the placeholder `.mcp.json`. The full `pnpm check` was not run.
-- **Files changed:** `docs/tasks/T045-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 5 steps of the plan, with no deviation.
+- **Done:** commits "T045: badge colours and bar sizes in the stylesheet", "T045: budget bars after the
+  summary band", "T045: status badges on the lending checks" and "T045: lending bars below each check".
+- **Next step:** the review of the branch. The pages were not looked at in a browser.
+- **Failing checks:** none. `pnpm check` passes, with all 1246 tests in `src/planner-web`.
+- **Files changed:** `src/planner-web/style.ts`, `src/planner-web/sides.ts` (new), `src/planner-web/bars.ts`
+  (new), `src/planner-web/compare.ts`, `src/planner-web/preview-wire.ts`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is the follow-up task named in T044 and in `src/planner-web/SPEC.md` § Out of scope
