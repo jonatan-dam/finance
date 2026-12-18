@@ -14,6 +14,7 @@ import {
   type ScenarioEvaluation,
   type Source,
 } from "../planner/index.js";
+import { budgetBars } from "./bars.js";
 import { CHANGE_FORMS, CHANGE_KINDS, type FieldText } from "./change-fields.js";
 import { describeChange, describePlannerProblem } from "./describe.js";
 import { formatAmount, formatKroner, formatMoney, formatMoneyDifference } from "./format.js";
@@ -31,6 +32,7 @@ import {
 } from "./pages.js";
 import { scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
+import { lendingKey, type Pair, pairs } from "./sides.js";
 import { baselineEvent, calculated, type PageState } from "./state.js";
 import { summaryBand } from "./summary.js";
 import type { PlannerWebDeps, RouteName, ScenarioRecord } from "./types.js";
@@ -85,27 +87,6 @@ const fullTable = (name: string, rows: readonly Html[]): Html =>
     name,
     scrolling(html`<table aria-label="${name}">${COMPARE_HEAD}<tbody>${rows}</tbody></table>`),
   );
-
-export type Pair<T> = {
-  readonly key: string;
-  readonly baseline: T | undefined;
-  readonly scenario: T | undefined;
-};
-
-/** The items of both sides by key: those of the baseline in order, then those only the scenario has. */
-export function pairs<T>(
-  baseline: readonly T[],
-  scenario: readonly T[],
-  keyOf: (item: T) => string,
-): readonly Pair<T>[] {
-  const before = new Map(baseline.map((item) => [keyOf(item), item]));
-  const after = new Map(scenario.map((item) => [keyOf(item), item]));
-  return [...new Set([...before.keys(), ...after.keys()])].map((key) => ({
-    key,
-    baseline: before.get(key),
-    scenario: after.get(key),
-  }));
-}
 
 /** One row for each amount of each item. No item has a difference of its own in the planner's result. */
 function itemRows<K extends string, T extends Readonly<Record<K, Money | null>>>(
@@ -239,9 +220,6 @@ function lendingSection({ key, baseline, scenario }: Pair<LendingCheck>): Html {
     ),
   );
 }
-
-export const lendingKey = ({ rule, subject }: LendingCheck): string =>
-  subject === null ? rule : `${rule}.${subject}`;
 
 function deductionSection(estimate: DeductionEstimate): Html {
   const amount =
@@ -404,7 +382,8 @@ export function comparePage(
       evaluateScenario(deps.context, plan, scenario, deps.options),
     );
     if (evaluated.ok) {
-      top = summaryBand(evaluated.value);
+      top = html`${summaryBand(evaluated.value)}
+${budgetBars(evaluated.value)}`;
       rest = details(evaluated.value);
     } else top = problemLines([describePlannerProblem(evaluated.error)]);
     const evaluation = evaluated.ok ? evaluated.value : null;

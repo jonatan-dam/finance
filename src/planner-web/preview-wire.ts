@@ -4,8 +4,9 @@
 
 import type { Money } from "../core/index.js";
 import type { LendingCheck, ScenarioEvaluation } from "../planner/index.js";
-import { kronerText, lendingKey, pairs } from "./compare.js";
+import { kronerText } from "./compare.js";
 import { formatKronerDifference } from "./format.js";
+import { lendingKey, pairs } from "./sides.js";
 import type { PreviewResponse, WireAmount, WireCheck, WireRow } from "./wire.js";
 
 const amount = (value: Money | null): WireAmount => ({ ore: value, text: kronerText(value) });
