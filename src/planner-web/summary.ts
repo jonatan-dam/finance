@@ -1,0 +1,67 @@
+// The summary band of the compare page (SPEC § Scenario page, Layout; T044). Every amount and difference is
+// the planner's own field, in whole kroner. Only the text of a difference depends on its sign.
+
+import { type Money, ZERO } from "../core/index.js";
+import type { ScenarioEvaluation } from "../planner/index.js";
+import { formatKroner, formatKronerDifference } from "./format.js";
+import { type Html, html } from "./html.js";
+
+/** An amount of the planner's result with its path, for `data-summary`. */
+type Field = readonly [path: string, amount: Money];
+
+function figure(heading: string, amount: Field, difference: Field, caption = "Difference"): Html {
+  return html`<div><h3>${heading}</h3><p class="figure-amount" data-summary="scenario.${amount[0]}">${formatKroner(amount[1])}</p><p>${caption} <span data-summary="difference.${difference[0]}">${formatKronerDifference(difference[1])}</span></p></div>`;
+}
+
+/**
+ * The second figure: money not allocated, or a shortfall. The exact øre decide which, never the rounded
+ * text. When one side has money left and the other a shortfall, neither field's own difference tells the
+ * whole change, so the figure shows the change in available money.
+ */
+function leftOrShort({ baseline, scenario, difference }: ScenarioEvaluation): Html {
+  const { unallocated, shortfall } = scenario.budget;
+  const short = shortfall !== ZERO;
+  const left = unallocated !== ZERO;
+  const wasShort = baseline.budget.shortfall !== ZERO;
+  const wasLeft = baseline.budget.unallocated !== ZERO;
+
+  // A shortfall that went away is still shown as one, at 0 kr, so that the improvement is visible.
+  const showShortfall = short || (wasShort && !left);
+  const heading = showShortfall ? "Shortfall" : "Not allocated";
+  const amount: Field = showShortfall
+    ? ["budget.shortfall", shortfall]
+    : ["budget.unallocated", unallocated];
+  if ((short && wasLeft) || (left && wasShort))
+    return figure(
+      heading,
+      amount,
+      ["available", difference.available],
+      "Change in available money",
+    );
+  return figure(
+    heading,
+    amount,
+    showShortfall ? ["shortfall", difference.shortfall] : ["unallocated", difference.unallocated],
+  );
+}
+
+/** The five main figures of a scenario, each with its difference from the baseline. */
+export function summaryBand(evaluation: ScenarioEvaluation): Html {
+  const { scenario, difference } = evaluation;
+  const total = (
+    heading: string,
+    field: "netIncome" | "fixedCostsTotal" | "debtCostsTotal",
+  ): Html => figure(heading, [field, scenario[field]], [field, difference[field]]);
+  const figures = [
+    figure(
+      "Available",
+      ["budget.available", scenario.budget.available],
+      ["available", difference.available],
+    ),
+    leftOrShort(evaluation),
+    total("Income after tax", "netIncome"),
+    total("Fixed costs", "fixedCostsTotal"),
+    total("Debt costs", "debtCostsTotal"),
+  ];
+  return html`<section class="summary"><h2>Summary</h2><p class="note">Amounts a month in the scenario. Differences are from the baseline.</p><div class="figures">${figures}</div></section>`;
+}
