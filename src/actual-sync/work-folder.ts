@@ -1,13 +1,18 @@
 // The private folder for the unencrypted budget copy of one run (SPEC.md § The client › Work folder; ADR 0016).
 // Failures are only ever a kind: no path and no system message leaves this file.
+import { randomBytes } from "node:crypto";
 import {
   accessSync,
   closeSync,
   constants,
   lstatSync,
+  mkdirSync,
   openSync,
+  readdirSync,
   realpathSync,
+  rmdirSync,
   statSync,
+  unlinkSync,
 } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -16,6 +21,9 @@ import type { WorkFolder, WorkFolderError, WorkFolderOptions, WorkFolderResult }
 /** Any access for the group or other users. */
 const ACCESS_FOR_OTHERS = 0o077;
 const LOCK_NAME = "actual-lock";
+const RUN_PREFIX = "actual-run-";
+/** The folders of runs. Nothing else in the work directory is ever deleted. */
+const RUN_NAME = /^actual-run-[0-9a-f]{32}$/;
 /** SQLite's result code for a lock that someone else has, and the bits of an extended code that hold it. */
 const SQLITE_BUSY = 5;
 const SQLITE_PRIMARY_CODE = 0xff;
@@ -111,6 +119,85 @@ function takeLock(workDir: string): WorkFolderResult<DatabaseSync> {
   return { ok: true, value: db };
 }
 
+// ---- Deleting ----
+
+/** Runs one step of a deletion. A failure is ignored here, so that the next item still gets its turn. */
+function tryTo(step: () => void): void {
+  try {
+    step();
+  } catch {
+    // What is left is found at the end, by `isGone`.
+  }
+}
+
+/**
+ * Deletes what is at `path`, as far as possible: only what cannot be deleted and the directories above it are
+ * left. Links are deleted, never followed, and permissions are never changed.
+ */
+function deleteTree(path: string): void {
+  tryTo(() => {
+    if (!lstatSync(path).isDirectory()) {
+      unlinkSync(path);
+      return;
+    }
+    tryTo(() => {
+      for (const name of readdirSync(path)) deleteTree(join(path, name));
+    });
+    // Also when it could not be listed: an empty directory can be deleted whatever its mode is.
+    rmdirSync(path);
+  });
+}
+
+function isGone(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
+}
+
+// ---- Leftovers and the new folder (rules 5 and 6) ----
+
+/** Deletes the folders of crashed runs. The error, or null when none is left. Needs the lock. */
+function deleteLeftovers(workDir: string): WorkFolderError | null {
+  let leftovers: string[];
+  try {
+    leftovers = readdirSync(workDir, { withFileTypes: true })
+      .filter((item) => item.isDirectory() && RUN_NAME.test(item.name))
+      .map((item) => join(workDir, item.name));
+  } catch {
+    return "work-folder";
+  }
+  for (const path of leftovers) deleteTree(path);
+  return leftovers.every(isGone) ? null : "cleanup-failed";
+}
+
+/** Creates the folder of this run and returns its path, or null when that fails. */
+function createRunFolder(workDir: string): string | null {
+  const path = join(workDir, `${RUN_PREFIX}${randomBytes(16).toString("hex")}`);
+  try {
+    mkdirSync(path, { mode: 0o700 });
+    return path;
+  } catch {
+    return null;
+  }
+}
+
+/** The open folder. Only the first `remove` touches the disk and the lock; later ones repeat its result. */
+function workFolder(path: string, lock: DatabaseSync): WorkFolder {
+  let removed: WorkFolderResult<null> | null = null;
+  return {
+    path,
+    remove: () => {
+      if (removed) return removed;
+      deleteTree(path);
+      removed = isGone(path) ? { ok: true, value: null } : failure("cleanup-failed");
+      release(lock);
+      return removed;
+    },
+  };
+}
+
 // ---- Opening ----
 
 /** Locks the work directory, deletes what crashed runs left, and creates an empty private folder. */
@@ -119,7 +206,11 @@ export function openWorkFolder(options: WorkFolderOptions): WorkFolderResult<Wor
   if (workDir === null) return failure("work-folder");
   const lock = takeLock(workDir);
   if (!lock.ok) return lock;
-  // The new folder follows in the next step of T052.
-  release(lock.value);
-  return failure("work-folder");
+  const error = deleteLeftovers(workDir);
+  const path = error === null ? createRunFolder(workDir) : null;
+  if (path === null) {
+    release(lock.value);
+    return failure(error ?? "work-folder");
+  }
+  return { ok: true, value: workFolder(path, lock.value) };
 }
