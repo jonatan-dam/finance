@@ -62,7 +62,7 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047, ame
       transfer that is also reconciled or split follows P6 (`locked`, then `split`).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all four plan steps finished without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** commits "T048: resolve push targets and add up the Actual balance",
   "T048: validate the input of a push plan" and "T048: plan the push of one account". No test, fixture or
   helper changed.
