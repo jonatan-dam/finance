@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T050, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync: the library client and work folder (spec, after the placeholder facts are checked; code with
+1. Actual sync: T051, the library client and work folder (spec; then code in its own task with
    `allow_deps: true`); the config mapping and run settings (and a check that two accounts do not share one
    Actual account); storing the `pushed` list with wiring of fetch, store and push.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
@@ -34,8 +34,8 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T049: six placeholder facts for the client spec: `actual.api.api_key_login`, `.sync_behaviour`, `.error_codes`,
-  `.console_output`, `.node_runtime`, `.rules_on_update` [?]; very long record ids as `imported_id` untested [?].
+- T049: the six placeholder facts for the client spec are checked [V]; very long record ids as `imported_id`
+  are still untested [?].
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
