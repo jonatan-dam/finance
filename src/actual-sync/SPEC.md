@@ -11,8 +11,8 @@ The module has two parts:
 
 - **Push** (T047, amended in T048): pure logic. From the stored records and what Actual holds now, it decides
   what to create, update, delete or leave alone.
-- **Connection** (T049): one run that opens the budget, reads, plans, writes, reads back and closes. The
-  client that wraps `@actual-app/api` is a follow-up task behind a small interface (ADR 0015).
+- **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
+  closes. The client that wraps `@actual-app/api` is a follow-up task behind a small interface (ADR 0015).
 
 ## Public API (TypeScript signatures)
 
@@ -369,11 +369,12 @@ export function runPush(
 
 #### Order of a run
 
-1. **Arguments.** `maxDeletes` must be a safe integer of 0 or more, and every `config.id` must be different.
-   Otherwise `runPush` rejects with `RangeError` before any client call.
+1. **Arguments.** `mode` must be exactly `"push"` or `"preview"`, `maxDeletes` must be a safe integer of 0 or
+   more, and every `config.id` must be different. Otherwise `runPush` rejects with `RangeError` before any
+   client call. The mode is checked at run time too, so that a mistyped value can never lead to a write.
 2. **Nothing to do.** When no account has `config.actual`, no client call is made. Every account gets the
    issue `unmapped`.
-3. **Open.** `open`, then `accounts`, then `resolvePushTargets`.
+3. **Open.** `open`, then `accounts`, then `resolvePushTargets`. Without any target, only `close` follows.
 4. **Each target, in input order:**
    1. `entries`, then `planPush`. A `PushError` gives `invalid`, and the run goes on with the next account.
    2. More deletes than `maxDeletes` gives `too-many-deletes`, in both modes. Exactly `maxDeletes` is allowed.
@@ -404,7 +405,8 @@ as possible. Only one client call runs at a time.
 
 - A client call that returns an error stops the run, and so does one that throws or rejects (`unexpected`).
   An exception from planning or adding up also gives `unexpected` (step `plan`, or `read-back` after a
-  sync). The text of an exception is never kept.
+  sync), and so does a `PushError` at the read-back, where the same records have already been planned once.
+  The text of an exception is never kept.
 - After a stop, only `close` is called. The account in progress and all later ones are `not-done`. Accounts
   that were already handled keep their outcome. If the run stops in `open` or `accounts`, accounts without
   `config.actual` still get `unmapped` and all others are `not-done`.
@@ -419,7 +421,8 @@ as possible. Only one client call runs at a time.
 - `log` is called once after each client call, `close` included, and never for planning. `count` is the
   length of the list for `accounts`, `entries`, `read-back` and `create`, 1 for a successful `update` or
   `remove`, and null otherwise.
-- An exception from `log` is ignored, and the run goes on.
+- An exception from `log` is ignored, and the run goes on. `log` must be synchronous: a promise that it
+  returns is not awaited, and its rejection is the caller's to handle.
 - `kept` and `pushed` hold record ids and are financial data (§Push, Privacy), and so are balances. They are
   in the result for the caller, never in a log entry.
 - `serverVersion` comes from the server. It is passed on only when it matches `^[0-9A-Za-z.+-]{1,32}$`, else
@@ -477,7 +480,7 @@ Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec tu
 - [ ] P12 `actualBalance` returns the sum of the cleared or reconciled entries and the sum of the others. A
       split entry counts once, and an empty list gives zero for both.
 - [ ] P13 The functions do no I/O and do not change their inputs. `index.ts` exports exactly the names in
-      §Push and, once T049 is implemented, §Connection. The boundary test sees no import outside the allowed
+      §Push and, once T050 is implemented, §Connection. The boundary test sees no import outside the allowed
       list in `CLAUDE.md`.
 - [ ] P14 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 - [ ] P15 A transfer entry that is neither reconciled nor split gives no operation and one `kept` item
@@ -485,7 +488,7 @@ Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec tu
       When only date or cleared differ, it is updated as usual. When nothing differs, it is not in `kept`. A
       transfer that is also reconciled or split follows P6 (`locked`, then `split`).
 
-### Connection (T049)
+### Connection (T049, amended in T050)
 
 Tests use a fake `ActualClient` that keeps synthetic entries in memory and records its calls.
 
@@ -498,7 +501,8 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 - [ ] C3 When no account has `config.actual`, also for an empty list of accounts, no client call is made and
       every account has the issue `unmapped`.
 - [ ] C4 Every input account appears exactly once in `issues` or `accounts`, each in input order. Issues do
-      not stop other accounts, and no call names an Actual account that is not a target.
+      not stop other accounts, and no call names an Actual account that is not a target. When accounts are
+      mapped but none is a target, the calls are `open`, `accounts` and `close`, and `stopped` is null.
 - [ ] C5 Preview calls only `open`, `accounts`, `entries` (once per target) and `close`. Each valid account
       within the delete limit is `planned`, with the counts and `kept` that a push would have had.
 - [ ] C6 An account whose data gives a `PushError` is `invalid` with that error. It gets no write or `sync`
@@ -509,7 +513,8 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 - [ ] C8 For each of `open`, `accounts`, `entries`, `create`, `update`, `remove`, `sync` and the read-back, an
       error result stops the run: `stopped` holds the step, the account (null for the first two) and the kind.
       No further call but `close` is made. The current and later accounts are `not-done`, and earlier
-      outcomes stay.
+      outcomes stay. After a stop in `open` or `accounts`, accounts without `config.actual` have the issue
+      `unmapped` and all others are `not-done`.
 - [ ] C9 A client call that throws or rejects gives `unexpected` and otherwise behaves as C8. An exception
       while planning or adding up, for example a balance outside the safe range, does the same.
 - [ ] C10 `close` is called exactly once after every `open`, also when `open` fails. If `close` fails or
@@ -527,9 +532,10 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 - [ ] C15 With distinctive markers in record ids, descriptions, entry ids, Actual account ids and exception
       texts, no marker appears in a log entry, `stopped`, `closeError` or `issues`. `serverVersion` is
       returned for `"26.12.0"`, and is null for text with a space or line break, for 33 characters and for "".
-- [ ] C16 `maxDeletes` −1, 1.5 and NaN, and two accounts with the same `config.id`, each reject with
-      `RangeError` and no client call. The message holds no id. No other input makes `runPush` reject, and no
-      input is changed.
+- [ ] C16 `maxDeletes` −1, 1.5 and NaN, a `mode` other than the two (for example `"Push"`, `""` or
+      undefined), and two accounts with the same `config.id`, each reject with `RangeError` and no client
+      call, also when no account is mapped. The message holds no id and not the given mode. No other input
+      of the declared types makes `runPush` reject, and no input is changed.
 - [ ] C17 Every Connection example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Invariants

@@ -1,4 +1,4 @@
-// Types of src/actual-sync (SPEC.md § Public API › Push, T047 and T048).
+// Types of src/actual-sync (SPEC.md § Public API › Push and › Connection, T047 to T050).
 import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Accounts ----
@@ -117,3 +117,132 @@ export type PushResult<T> =
 
 /** Balance of one Actual account. The bank's booked balance is comparable to `cleared`. */
 export type ActualBalance = { readonly cleared: Money; readonly uncleared: Money };
+
+// ---- The client (implemented by a follow-up task) ----
+
+/** Why a client call failed. The kind is all there is: no message, path, URL, key or id. */
+export type ActualClientErrorKind =
+  | "unreachable" // no contact with the server
+  | "timeout" // the call passed the time limit; its effect is unknown
+  | "unauthorized" // the API key was refused
+  | "budget-not-found"
+  | "password-required" // end-to-end encrypted budget, no password configured
+  | "wrong-password"
+  | "incompatible" // the library cannot open this budget file
+  | "invalid-response" // the answer does not have the expected form
+  | "busy" // another run is using the client or its work folder
+  | "work-folder" // the folder for the budget copy cannot be used
+  | "cleanup-failed" // the budget copy could not be deleted
+  | "failed"; // anything else
+
+export type ClientResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: ActualClientErrorKind };
+
+/** Access to one Actual budget, for one run. Failures are values. */
+export type ActualClient = {
+  /** Connects and opens the budget as the server has it now. `serverVersion` is null when it cannot be read. */
+  open(): Promise<ClientResult<{ readonly serverVersion: string | null }>>;
+  /** Every account in the budget, closed ones included. */
+  accounts(): Promise<ClientResult<readonly ActualAccount[]>>;
+  /** Every entry in one account, whatever its date. */
+  entries(actualAccountId: string): Promise<ClientResult<readonly ActualEntry[]>>;
+  /** Adds new entries, without matching them to existing ones. */
+  create(actualAccountId: string, creates: readonly EntryCreate[]): Promise<ClientResult<null>>;
+  /** Changes exactly the fields in `changes`. */
+  update(update: EntryUpdate): Promise<ClientResult<null>>;
+  /** Deletes one entry. */
+  remove(entry: EntryDelete): Promise<ClientResult<null>>;
+  /** Succeeds only when the server has every change made so far. */
+  sync(): Promise<ClientResult<null>>;
+  /** Disconnects and deletes the local budget copy. Safe after any failure, also of `open`. */
+  close(): Promise<ClientResult<null>>;
+};
+
+// ---- The run ----
+
+/** One configured account with its stored data. */
+export type PushRunAccount = {
+  readonly config: PushAccountConfig;
+  readonly records: readonly PushRecord[];
+  /** The list saved after the last push to the same Actual account; empty for a new mapping. */
+  readonly pushed: readonly string[];
+};
+
+export type PushRunOptions = {
+  /** "preview" connects, reads and plans, but changes nothing. */
+  readonly mode: "push" | "preview";
+  /** Config `actual.max_deletes_per_account`. */
+  readonly maxDeletes: number;
+};
+
+export type PushCounts = {
+  readonly creates: number;
+  readonly updates: number;
+  readonly deletes: number;
+};
+
+/** The outcome for one account that exists and is open in Actual, or that was not reached. */
+export type PushAccountOutcome =
+  /** Everything is on the server. The caller saves `pushed`. */
+  | {
+      readonly accountId: string;
+      readonly status: "done";
+      readonly counts: PushCounts;
+      readonly kept: readonly KeptEntry[];
+      readonly pushed: readonly string[];
+      readonly balance: ActualBalance;
+      /** Operations that a new plan would still hold, for example because an Actual rule changed an entry. */
+      readonly differences: number;
+    }
+  /** Preview only: what a push would do. */
+  | {
+      readonly accountId: string;
+      readonly status: "planned";
+      readonly counts: PushCounts;
+      readonly kept: readonly KeptEntry[];
+    }
+  /** The stored data gave no plan. Nothing was written in this account. */
+  | { readonly accountId: string; readonly status: "invalid"; readonly error: PushError }
+  /** The plan has more deletes than `maxDeletes`. Nothing was written in this account. */
+  | { readonly accountId: string; readonly status: "too-many-deletes"; readonly counts: PushCounts }
+  /** The run stopped before this account was done. It may be partly written; the next run completes it. */
+  | { readonly accountId: string; readonly status: "not-done" };
+
+export type PushStep =
+  | "open"
+  | "accounts"
+  | "entries"
+  | "plan"
+  | "create"
+  | "update"
+  | "remove"
+  | "sync"
+  | "read-back"
+  | "close";
+
+export type PushRun = {
+  /** Null when unknown, or when it is not a plain version string. */
+  readonly serverVersion: string | null;
+  /** Why the run stopped early; null when every account was handled. */
+  readonly stopped: {
+    readonly step: PushStep;
+    readonly accountId: string | null;
+    readonly error: ActualClientErrorKind | "unexpected";
+  } | null;
+  /** Set when closing failed. An unencrypted budget copy may then still be on disk. */
+  readonly closeError: ActualClientErrorKind | "unexpected" | null;
+  /** Accounts that are not mapped to an open Actual account, in input order. */
+  readonly issues: readonly PushAccountIssue[];
+  /** All other accounts, in input order. */
+  readonly accounts: readonly PushAccountOutcome[];
+};
+
+/** One log line per client call. It holds nothing but these fields. */
+export type PushLogEntry = {
+  readonly step: PushStep;
+  readonly accountId: string | null;
+  /** Number of accounts or entries read or sent; null when it does not apply or the call failed. */
+  readonly count: number | null;
+  readonly error: ActualClientErrorKind | "unexpected" | null;
+};
