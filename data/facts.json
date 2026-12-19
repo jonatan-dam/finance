@@ -782,59 +782,79 @@
     },
     {
       "id": "actual.api.read_write_methods",
-      "value": "unknown",
+      "value": "getAccounts(), getTransactions(accountId, startDate, endDate), addTransactions(accountId, transactions, { learnCategories, runTransfers }), updateTransaction(id, fields), deleteTransaction(id); both dates are inclusive and a missing one is not filtered on; a split comes back as one entry with subtransactions; reconciled entries are returned and not protected",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "The methods of @actual-app/api to read accounts and transactions and to add, update and delete a transaction: their names, parameters and returned fields; whether a date range is required and how every transaction is read; how split entries, transfers and reconciled entries are returned; which fields an update may hold (T053)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: packages/api/methods.ts, with loot-core server/api.ts, server/api-models.ts, server/aql/schema/index.ts, server/aql/schema/executors.ts, server/aql/schema-helpers.ts, server/transactions/index.ts and shared/transactions.ts",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/api/methods.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T053, checked 2026-12-20 against release 26.12.0 by reading the source and docs, not by running it. [V] getAccounts returns id, name, offbudget, closed, balance_current and account_group_id; closed accounts are included, deleted ones are not. [V] The type of getTransactions asks for both dates as strings, but the handler applies each filter only when it has a value. [L] Leaving the dates out therefore reads every transaction of the account; aqlQuery with q is the typed alternative. [V] Transaction fields: id, is_parent, is_child, parent_id, account, category, amount (integer), payee, notes, date (YYYY-MM-DD), imported_id, error, imported_payee, starting_balance_flag, transfer_id, sort_order, cleared, reconciled, tombstone, schedule, raw_synced_data, and subtransactions on a split parent. [V] Deleted entries, and entries without a date or account, are left out. Default order: newest date first. [V] A transfer is an ordinary entry in each account, and transfer_id holds the id of the other side; the docs say not to change it. [V] No check on reconciled was found in the update and delete code, so the caller must leave those entries alone. [V] addTransactions: cleared defaults to true, and both options default to false; the handler returns 'ok', although the docs say it returns the new ids, so read the entries back to get them. [V] updateTransaction takes any part of the transaction fields and merges it into the stored entry; a field that does not exist, a date in the wrong format or before 1995, and an amount that is not a whole number are errors in the conversion code. It returns the updated entries, and an empty list for an unknown id; deleteTransaction does the same with the deleted ones. [V] Changing the amount of a split parent leaves its parts unchanged and sets an error on it when the sum differs; deleting a parent deletes its parts. Transfers and rules: actual.api.transfer_side_effects and actual.api.rules_on_update."
     },
     {
       "id": "actual.api.dependencies",
-      "value": "unknown",
+      "value": "Five direct dependencies (@actual-app/core, @actual-app/crdt, better-sqlite3, compare-versions, uuid) and 29 indirect ones; no install script found; native code only in better-sqlite3, prebuilt for Linux (glibc and musl), macOS and Windows on x64 and arm64; the Node.js build bundles everything except better-sqlite3",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "All direct and indirect dependencies of @actual-app/api in the release to be used: which have install scripts or native code, for which platforms prebuilt binaries exist, and whether the library starts worker threads or other processes or reads files outside its own package and dataDir (T053)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: packages/api/package.json and vite.config.mts, with packages/loot-core and packages/crdt package.json; npm registry metadata of the dependencies; better-sqlite3 v13.0.3 source (lib/binding.js, build.yml)",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/api/package.json",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before adding or upgrading @actual-app/api or better-sqlite3; otherwise every three months",
+      "notes": "Placeholder from T053, checked 2026-12-20 against release 26.12.0 by reading package files and source, not by installing it. Indirect: mitt, fflate, xml2js (sax, xmlbuilder), date-fns, csv-parse, csv-stringify, lru-cache, absurd-sql (safari-14-idb-fix), es-toolkit, handlebars (minimist, wordwrap, neo-async, source-map, optional uglify-js), hyperformula (chevrotain, regexp-to-ast, tiny-emitter), @rschedule/core, @rschedule/standard-date-adapter, @jlongster/sql.js, @sqlite.org/sqlite-wasm, @bufbuild/protobuf, murmurhash and node-addon-api. [V] No preinstall, install or postinstall script in the npm metadata read. [L] The same for date-fns, whose npm metadata could not be read in full; its repository at v4.4.0 has no scripts. Most version ranges are open, so check the lockfile again when the dependency is added. [V] The bundle leaves only better-sqlite3 outside, so at run time that is the only other package loaded; the rest are still installed. [V] better-sqlite3 loads prebuilds/<platform>.node from its own package and has no download step; the list of files in the published package was not read, only the release workflow that fills it and the loader. [V] Files: the library reads migrations and default-db.sqlite next to its own code; it keeps global-store.json and the budgets in dataDir, and its temporary files next to the file being written. With a config passed to init it does not read its environment variables. [?] No worker thread and no other process was found in the files read (API entry point, init, file access, storage, SQLite, encryption), but the finished bundle and the dependencies' code were not read, so test it under the permission model."
     },
     {
       "id": "node.permission_model",
-      "value": "unknown",
+      "value": "Stable, but no security guarantee against malicious code; a directory that exists at startup is granted with everything in it; a '*' grants every path with that beginning and the rest of the path is ignored; symbolic links are followed out of the granted paths; --allow-net permits all network access and --allow-addons all native add-ons; the message channel to the parent needs no permission",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Node.js permission model in the version pinned in package.json engines: stability; how --allow-fs-read and --allow-fs-write treat a directory, a '*' in a path and symbolic links; what --allow-net and --allow-addons permit; whether the message channel to the parent process works under it; the documented limitations (T053)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Node.js v26.13.1 documentation: Permissions (doc/api/permissions.md) and Command-line API (doc/api/cli.md), with the source of the same release (src/permission, pipe_wrap.cc, stream_wrap.cc, node_process_methods.cc, node_binding.cc)",
+        "url": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md",
+        "publisher": "OpenJS Foundation (Node.js project)",
+        "published": "2026-11-10"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading Node.js; otherwise every three months",
+      "notes": "Placeholder from T053, checked 2026-12-20 against Node.js 26.13.1 by reading documentation and source, not by running it; published = release date of 26.13.1 (the page is undated). Newer 26.x releases allowed by package.json engines (26.15.1 on 2026-12-17) were not read. [V] The model is 'Stability: 2 - Stable'; the flags --allow-net and --allow-addons are 1.1, active development. [V] A directory that does not exist at startup is granted only as that exact path, so create it first or add '/*'. Paths are made absolute but symbolic links in them are not resolved. The docs say that granted paths must hold no relative symbolic links. [V] The entry file can be read without a grant. [V] --allow-net is a yes/no switch that ignores the host, so it cannot be limited to one server. Without the matching flags, starting a process, worker threads, native add-ons, WASI, FFI and the inspector are refused. [L] Native code in an allowed add-on is not checked at all. [V] Opening standard input, output, error or the message channel skips the network check, and file descriptors that are already open bypass the model; a run with messages was not part of this check. [V] process.kill and process._debugProcess are not checked: the process can signal other processes of the same user, and SIGUSR1 makes a Node.js process open its inspector, which can run any code there. [L] Together with --allow-net this lets a compromised library take over the app's own process; starting the app with --disable-sigusr1 (no longer experimental since v24.8.0) closes the inspector way, and a separate user closes both."
     },
     {
       "id": "node.system_ca",
-      "value": "unknown",
+      "value": "On Linux it adds the system's certificate authorities to the bundled ones, read from /etc/ssl/cert.pem and the files in /etc/ssl/certs unless SSL_CERT_FILE or SSL_CERT_DIR is set; it applies to every TLS client without its own ca option, the global fetch included; it needs no environment variable",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Node.js flag --use-system-ca in the version pinned in package.json engines: whether it adds the operating system's certificate authorities to the default ones on Linux, where it reads them, whether it covers the global fetch, and whether it works with the permission model and an empty environment (T053)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Node.js v26.13.1 documentation: Command-line API (--use-system-ca) and TLS, with the source of the same release (src/crypto/crypto_context.cc, lib/internal/tls/secure-context.js, deps/undici/src/lib/core/connect.js, deps/openssl/openssl_common.gypi)",
+        "url": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/cli.md",
+        "publisher": "OpenJS Foundation (Node.js project)",
+        "published": "2026-11-10"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading Node.js; otherwise every three months",
+      "notes": "Placeholder from T053, checked 2026-12-20 against Node.js 26.13.1 by reading documentation and source, not by running it; published = release date of 26.13.1 (the pages are undated). Newer 26.x releases were not read. [V] Added in v23.8.0; on Linux since v23.9.0. No stability marker was seen in the section. [V] The two paths are the defaults of the OpenSSL that Node.js ships with; [L] a Node.js package built by a distribution against its own OpenSSL can use other paths. [V] In the directory, files and symbolic links to files are loaded and subdirectories are skipped. A missing file or a file that cannot be read is skipped without a message, so a missing system store is noticed only when a connection fails. [V] fetch (undici) passes no ca to tls.connect by default, and TLS without ca uses the root store that these certificates are added to; the docs read do not mention fetch. [L] It works under the permission model without read access to /etc/ssl: the certificates are loaded by native code, in which no permission check was found. [L] It works with an empty environment, because the variables only replace the default paths. A real connection with both limits was not tested."
     },
     {
       "id": "sqlite.lock_release",

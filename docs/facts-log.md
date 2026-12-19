@@ -919,3 +919,63 @@ installed or run. next_check for both: 2027-03-19.
   id);"; fs/locks.c: "POSIX locks belonging to this task are deleted at this time."
   Not reached: the Linux man page on man7.org (no permission to fetch it in this session). No text about
   empty database files was found, so that part stays [L].
+
+## 2026-12-20 — reverify due (T053 placeholders)
+Checked 2026-12-20 by a reverify-facts session with web access. Files were read through a fetch tool that
+gives short quotes and summaries, so statements that something is absent rest on its summary. Nothing was
+installed or run. next_check for all four: 2027-03-20.
+- actual.api.read_write_methods: "unknown"/? -> five methods with parameters, returned fields and behaviour for
+  splits, transfers and reconciled entries/V, status current.
+  Source: https://github.com/actualbudget/actual/tree/v26.12.0 (Actual Budget, 2026-12-01).
+  packages/api/methods.ts: "return send('api/transactions-get', { accountId, startDate, endDate });";
+  "fields: Partial<TransactionEntity>,"; "runTransfers = false,"; "export { q } from './app/query';". Under
+  packages/loot-core/src/: server/api.ts: "startDate && { date: { $gte: startDate } },"; ".options({ splits:
+  'grouped' })"; "return 'ok' as const;"; "const { diff } = updateTransaction(transactions, { ...existing,
+  ...fields });". server/aql/schema/executors.ts: "subtransactions: childs.map(mapper),"; "all split
+  transactions will still be returned regardless". server/aql/schema/index.ts: "transfer_id: f('id'),";
+  "reconciled: f('boolean', { default: false }),". server/aql/schema-helpers.ts: "Can't convert to integer: ".
+  server/transactions/index.ts and app.ts: no check on reconciled. Docs at the tag
+  (packages/docs/docs/api/reference.md): "between the specified dates (inclusive)".
+  Conflict: the docs say "Returns an array of ids of the newly created transactions.", but the handler of
+  addTransactions returns 'ok'. The code was followed.
+- actual.api.dependencies: "unknown"/? -> 5 direct and 29 indirect dependencies, no install script found, native
+  code only in better-sqlite3 with prebuilt binaries/V, status current. Worker threads and other processes:
+  none found, not every file read [?].
+  Source: packages/api/package.json and vite.config.mts at v26.12.0 (2026-12-01): "noExternal: true", "external:
+  ['better-sqlite3']"; packages/loot-core and packages/crdt package.json for their dependencies.
+  https://registry.npmjs.org/ (undated), metadata of every package: no preinstall, install or postinstall;
+  mostly the newest release, and hyperformula 3.5.0, chevrotain 6.5.0, regexp-to-ast 0.4.0 and
+  safari-14-idb-fix 1.0.6 because of their ranges. date-fns: metadata not readable in full, package.json of the
+  repository at v4.4.0 instead [L]. https://github.com/WiseLibs/better-sqlite3 at v13.0.3, lib/binding.js:
+  "const PREBUILD_PLATFORMS = ['linux', 'darwin', 'win32'];", "const PREBUILD_ARCHS = ['x64', 'arm64'];";
+  .github/workflows/build.yml builds eight targets, linuxmusl included, and publishes them in prebuilds/.
+  loot-core platform/server/fs/index.api.ts: "path.join(__dirname, 'migrations')", "path.join(__dirname,
+  'default-db.sqlite')"; asyncStorage/index.electron.ts: "join(lootFs.getDataDir(), 'global-store.json')".
+  Not reached: the file list of the published better-sqlite3 package on unpkg.com (no permission to fetch it in
+  this session).
+- node.permission_model: "unknown"/? -> stable, no guarantee against malicious code; rules for directories, '*',
+  symbolic links, network, add-ons and the message channel/V, status current.
+  Source: https://github.com/nodejs/node/tree/v26.13.1 (Node.js; release dated 2026-11-10 in
+  https://nodejs.org/dist/index.json). doc/api/permissions.md: "Stability: 2 - Stable"; "It does not provide
+  security guarantees in the presence of malicious code."; "After passing a wildcard character (`*`) all
+  subsequent characters will be ignored."; "if `/home/test/files` exists, it will be treated as
+  `/home/test/files/*`."; "Symbolic links will be followed even to locations outside of the set of paths that
+  access has been granted to."; about process._debugProcess: "is not gated by the `kInspector` scope or any
+  other Permission Model scope." src/permission/boolean_permission.h: the network permission is "bool flag_ =
+  false;" and ignores the host. src/pipe_wrap.cc: "if (!IsProcessStdioOrIPCChannel(env, fd)) {";
+  src/stream_wrap.cc: "return fd >= 0 && (fd <= 2 || fd == env->ipc_channel_fd());".
+  src/node_process_methods.cc: "int r = kill(pid, SIGUSR1);", and no permission check in Kill or DebugProcess.
+  doc/api/cli.md, --disable-sigusr1: "Disable the ability of starting a debugging session by sending a
+  `SIGUSR1` signal to the process."
+- node.system_ca: "unknown"/? -> adds the system's authorities to the bundled ones on Linux, read from
+  /etc/ssl/cert.pem and /etc/ssl/certs, also for fetch/V, status current. With the permission model and an
+  empty environment: [L], not run.
+  Source: the same release. doc/api/cli.md: "Node.js uses the trusted CA certificates present in the system
+  store along with"; "On other systems, Node.js loads certificates from the default certificate file" "(typically
+  `/etc/ssl/cert.pem`) and default certificate directory (typically `/etc/ssl/certs`)". doc/api/tls.md: "When
+  --use-system-ca is enabled, this would also include certificates from the system's trusted store."
+  src/crypto/crypto_context.cc, NewRootCertStore: "if (use_system_ca) {" after the loop over
+  GetBundledRootCertificates(); "uv_fs_stat(nullptr, &stats_req, file_path.c_str(), nullptr);"; no permission
+  check in the loading code. deps/openssl/openssl_common.gypi: OPENSSLDIR "/etc/ssl" on Linux.
+  lib/internal/tls/secure-context.js: "context.addRootCerts();" without ca.
+  deps/undici/src/lib/core/connect.js: no ca set in the tls.connect call.
