@@ -773,3 +773,51 @@ vote took place on 2026-12-14, were not used for any value or label.
     personfradrag 2026 shows "114 540 kroner", minstefradrag 2026 "46 %" and "95 700 kr", both 2026
     values). https://www.skatteetaten.no/satser/reisefradrag/?year=2027 returned HTTP 404.
   - Not re-checked: commuting (three values), ips_max, union_fees_max (still unknown/?).
+
+## 2026-12-19 — reverify due
+Checked 2026-12-19 by a reverify-facts session with web access. The live API docs are undated, so the
+facts rest on the source and docs at tag v26.12.0 of https://github.com/actualbudget/actual (Actual
+Budget; release post https://actualbudget.org/blog/release-26.12.0 dated 2026-12-01; npm `latest` of
+@actual-app/api is "26.12.0"). Code was read through a fetch tool that gives short quotes and
+summaries; nothing was run. Paths below are under packages/loot-core/src/server/ unless stated.
+next_check for all five: 2027-03-19.
+- actual.api.imported_id: "unknown"/? -> can be chosen, stored and returned unchanged, no limit found/V,
+  status current.
+  Source: aql/schema-helpers.ts, aql/schema/index.ts, accounts/sync.ts (2026-12-01). Quotes: schema
+  "imported_id: f('string')," and "imported_id: 'financial_id',"; string conversion falls to "default:"
+  "return value;"; addTransactions inserts "...trans,". Docs
+  (https://actualbudget.org/docs/api/reference, undated): "A unique id usually given by the bank, if
+  importing. Use this to avoid duplicate transactions." No documented maximum length was found.
+- actual.api.import_matching: "unknown"/? -> importTransactions matches by imported_id, then by amount
+  within 7 days; addTransactions does not match; rules run in both/V, status current.
+  Source: accounts/sync.ts (2026-12-01). Quotes: "WHERE imported_id = ? AND account = ?";
+  "strictIdChecking = true,"; "(imported_id IS NULL OR ? IS NULL)"; "AND date >= ? AND date <= ? AND
+  amount = ?"; "monthUtils.subDays(trans.date, 7)"; "// matching: it just find the first transaction that
+  hasn't been"; in addTransactions "const trans = await runRules(originalTrans, accountsMap);".
+  accounts/app.ts passes only isPreview, defaultCleared, reimportDeleted and payeeNameNormalization.
+  Docs at the tag (packages/docs/docs/api/reference.md): "This method does **not** avoid duplicates.";
+  "if `false`, they will be skipped (defaults to `true` for backward compatibility)".
+  Conflict: the docs say "Use `addTransactions` instead for adding raw transactions without
+  post-processing.", but the code runs rules there. The code was followed.
+- actual.api.transfer_side_effects: "unknown"/? -> update changes the other side's amount, notes and
+  payee but not date or cleared; delete removes it unless it is part of a split/V, status current.
+  Source: transactions/transfer.ts (2026-12-01). Quotes: "amount: -transaction.amount,"; "await
+  db.deleteTransaction({ id: transaction.transfer_id });"; "If it's a child transaction, we don't delete
+  it because that would invalidate the whole split transaction." transactions/app.ts and
+  transactions/index.ts: "runTransfers = true,". The docs do not describe this.
+- actual.api.local_budget_copy: "unknown"/? -> unencrypted copy on disk under dataDir, kept after
+  shutdown/V, status current.
+  Source: cloud-storage.ts (2026-12-01). Quotes: "buffer = await encryption.decrypt(buffer,
+  fileData.encryptMeta);"; "await fs.writeFile(fs.join(budgetDir, 'db.sqlite'), dbContent);". Docs at the
+  tag: "Budget data will be cached locally here, in subdirectories for each file."; "`dataDir` defaults to
+  the current working directory in Node.js"; getting-started/sync.md: "Data on your local device is still
+  unencrypted." budgetfiles/app.ts: closing a budget removes no files. In-memory use: nothing found.
+- actual.api.version_compatibility: "unknown"/? -> no version comparison on connecting; the budget file's
+  migrations are checked/V, status current. Whether the releases must match, and whether syncing works in
+  every combination, stays unknown.
+  Source: migrate/migrations.ts (2026-12-01). Quotes: "A database containing unknown applied ids from that
+  era was touched by a newer release" "— and is still safe to open."; "if (unknownIds.some(id => id <=
+  ADDITIVE_ONLY_CUTOFF)) {". Docs at the tag, `out-of-sync-migrations`: "The budget file is damaged or from
+  a version too old to open. Files from a newer Actual open fine." main.ts, get-server-version:
+  "version = info.build.version;". Search extracts from other projects reported this error with API
+  releases older than the app; not a primary source, so only [U] in notes.

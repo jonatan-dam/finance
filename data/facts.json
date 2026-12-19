@@ -554,73 +554,98 @@
     },
     {
       "id": "actual.api.imported_id",
-      "value": "unknown",
+      "value": "A new transaction can carry a chosen imported_id; the client stores and returns the string unchanged, with no length or character limit in the code or docs read",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Whether a transaction created through @actual-app/api can carry a chosen imported_id, whether reads return it unchanged, and any length or character limit (T047)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: aql/schema-helpers.ts (with aql/schema/index.ts and accounts/sync.ts)",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/aql/schema-helpers.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T047, checked 2026-12-19 against release 26.12.0 by reading the source, not by running it. [V] imported_id is a documented transaction field and a plain string in the schema; string values pass through input and output conversion unchanged, and addTransactions inserts the given fields. [V] addTransactions does not make imported_id unique: the same value can be added twice. [?] No documented maximum length was found, and no long value was tested, also not through sync to the server."
     },
     {
       "id": "actual.api.import_matching",
-      "value": "unknown",
+      "value": "importTransactions matches duplicates by imported_id, then by same amount within 7 days among entries without an imported_id; addTransactions does no matching; rules run in both",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "How importTransactions and addTransactions differ: duplicate matching by imported_id or by amount and date, whether that can be turned off, whether deleted entries are imported again, and whether payee rules run (T047)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: accounts/sync.ts (matchTransactions, reconcileTransactions, addTransactions)",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/accounts/sync.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T047, checked 2026-12-19 against release 26.12.0 by reading the source, not by running it. [V] importTransactions can merge an incoming entry into a hand-typed one: if its imported_id finds no match, an entry in the same account with the same amount, within 7 days and without an imported_id can match, whatever its payee, and then gets the incoming imported_id. The API's import handler passes no option that turns this off. [V] reimportDeleted defaults to true (deleted entries are imported again); false skips them. [V] addTransactions does not avoid duplicates, and runTransfers and learnCategories default to false. [V] The code runs rules in addTransactions too, although the docs describe it as adding raw transactions without post-processing; confirm with a test install."
     },
     {
       "id": "actual.api.transfer_side_effects",
-      "value": "unknown",
+      "value": "Updating one side of a transfer also sets the other side's amount (negated), notes and payee, but not its date or cleared status; deleting one side deletes the other, unless the other is part of a split",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "What updating or deleting one side of a transfer through @actual-app/api does to the entry in the other account (T047)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: transactions/transfer.ts (updateTransfer, removeTransfer)",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/transactions/transfer.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T047, checked 2026-12-19 against release 26.12.0 by reading the source, not by running it; the docs do not describe this. [V] API updates and deletes go through the batch update, where transfer handling is on by default, and the API methods offer no option to turn it off. [V] The other side's account and schedule are also set. [V] If the other side is part of a split, deleting keeps it but clears its payee and transfer link. [V] Changing the payee of a transfer to an ordinary payee removes the other side in the same way; changing an ordinary entry's payee to a transfer payee creates a new entry in the other account, without looking for an existing one."
     },
     {
       "id": "actual.api.local_budget_copy",
-      "value": "unknown",
+      "value": "Keeps an unencrypted copy of the budget on disk under dataDir (default in Node.js: the current working directory), also when end-to-end encryption is on; shutdown does not delete it",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Whether @actual-app/api keeps a copy of the budget on disk, where, whether it is encrypted, and whether it can be held in memory or safely deleted after use (T047)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: cloud-storage.ts (download, importBuffer), with the API docs of the same release",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/cloud-storage.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T047, checked 2026-12-19 against release 26.12.0 by reading the source and docs, not by running it. [V] Each budget gets a subdirectory with db.sqlite and metadata.json; an encrypted download is decrypted before it is written. The sync docs say local data is unencrypted and recommend full disk encryption. [V] downloadBudget uses the local copy if there is one and otherwise downloads the budget. [L] The copy can therefore be deleted after shutdown if everything was synced; shutdown ignores a failed sync, so call sync first and check that it succeeds. The API exports no method that deletes a local budget. [?] No in-memory option for Node.js was found in the docs or code read."
     },
     {
       "id": "actual.api.version_compatibility",
-      "value": "unknown",
+      "value": "Release 26.12.0 does not compare its version with the server's when connecting; it checks the budget file's migrations instead and refuses an incompatible file with out-of-sync-migrations; getServerVersion reads the server's version",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Whether @actual-app/api must match the server's release, what happens when it does not, and how to read the server's version (T047)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: migrate/migrations.ts (checkDatabaseValidity), with server/main.ts and the API docs of the same release",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/migrate/migrations.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api or the Actual server; otherwise every three months",
+      "notes": "Placeholder from T047, checked 2026-12-19 against release 26.12.0 by reading the source and docs, not by running it. [V] A file already changed by a newer Actual still opens if it contains every migration this release knows and its unknown migrations are newer than a fixed cutoff; the docs say 'Files from a newer Actual open fine.' [U] Older API releases may be stricter: projects outside Actual report out-of-sync-migrations when the API was older than the app that had changed the budget. [?] Whether the API must match the server's release is not stated in the docs read, and whether syncing works in every combination of releases was not established. getServerVersion returns the version from the server's /info, or an error."
     },
     {
       "id": "tax.withholding.months",
