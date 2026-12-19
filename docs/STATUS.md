@@ -13,9 +13,9 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T051, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync: implement the work folder (T051 spec; feature, risk security, no new dependency; check fact
-   `sqlite.lock_release` first). Then the library client in its own process (spec, then code with
-   `allow_deps: true`; check fact `actual.api.redirects` first); the config mapping and run settings (and a
+1. T052, Actual sync: implement the work folder (T051 spec; feature, risk security, no new dependency).
+   Then the library client in its own process (spec, then code with `allow_deps: true`; fact
+   `actual.api.redirects` [V]: the API key follows a redirect); the config mapping and run settings (and a
    check that two accounts do not share one Actual account); storing the `pushed` list with wiring of fetch,
    store and push, and stop signals.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
@@ -36,8 +36,6 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T051: `pnpm task facts sqlite.lock_release` before the work folder is implemented, and
-  `actual.api.redirects` before the library client's spec [?].
 - T049: very long record ids as `imported_id` are still untested [?].
 
 ## Assumptions to watch
