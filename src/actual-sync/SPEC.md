@@ -480,31 +480,51 @@ Both functions are synchronous, never throw for input of the declared types, and
 3. **Access.** Neither the group nor other users have any access (`mode & 0o077` is 0). Otherwise
    `work-folder`. Up to this point nothing on disk has been changed.
 4. **Lock.** The lock file is `actual-lock` in the work directory. If it is missing, it is created empty, with
-   mode 0600. Anything there but a regular file gives `work-folder`. The run opens it with `node:sqlite` and
-   starts an exclusive transaction without waiting. When another holder has the lock, also in the same
-   process, the result is `busy`. Any other failure gives `work-folder`. Nothing is ever written in the file,
-   and it is never deleted.
+   mode 0600. If it turns up between the check and the creation, because another run starts at the same moment,
+   it is checked again and used like any existing lock file. Anything there but a regular file gives
+   `work-folder`. The run opens it with `node:sqlite` and starts an exclusive transaction without waiting. When
+   another run has the lock or is taking it, also in the same process, the result is `busy`. Any other failure
+   gives `work-folder`. Nothing is ever written in the file, and it is never deleted.
 5. **Leftovers.** Every directory directly in the work directory whose name matches
-   `^actual-run-[0-9a-f]{32}$` is deleted with its contents. If any cannot be deleted, the others still are, and
-   the result is `cleanup-failed`. If the work directory cannot be listed, it is `work-folder`. Everything else is
-   left alone: other names, and files or symbolic links with such a name. A symbolic link inside a leftover is
-   deleted, never followed.
+   `^actual-run-[0-9a-f]{32}$` is deleted with its contents ("Deleting" below). If any cannot be deleted, the
+   others still are, and the result is `cleanup-failed`. If the work directory cannot be listed, it is
+   `work-folder`. Everything else is left alone: other names, and files or symbolic links with such a name.
 6. **New folder.** A new directory `actual-run-` plus 32 random hex digits, with mode 0700. If it cannot be
    created, the result is `work-folder`.
 
 An error in step 5 or 6 releases the lock.
 
-While the lock is held, the process must not open the lock file in any other way. On Linux, closing it would
-also drop the SQLite lock [L]. So an existing lock file is inspected without opening it, and a missing one is
-created with a call that fails if the file exists.
+**Simultaneous starts.** When several runs start at the same moment, at most one opens a folder. SQLite can refuse
+all of them [L]; each then gives `busy`, and the next scheduled run continues.
 
-**Removing.** `remove` deletes the folder with the same rule for symbolic links. A folder that is already gone
-counts as deleted. Then it releases the lock, also when the deletion failed (`cleanup-failed`). A later call
-returns the same result again without touching the disk. After a failure, the next run tries again (step 5) and
-stops with `cleanup-failed` until it succeeds.
+**Keeping the lock.** The lock holds until `remove` is called or the process ends, also when the caller no longer
+has a reference to the `WorkFolder`. The module therefore keeps its own reference to the database connection, because
+Node.js may close a connection that nothing refers to [L]. A caller that forgets `remove` thus gets `busy` later in the
+same process, and the next process deletes the folder.
+
+While the lock is held, the process must not open the lock file in any other way. On Linux, closing it would
+also drop the SQLite lock [V] (fact `sqlite.lock_release`). So an existing lock file is inspected without opening
+it, and a missing one is created with a call that fails if the file exists. A second copy of SQLite in the same
+process, such as the one in `better-sqlite3`, does not see the lock and can drop it too [V] (same fact). It must
+never open the lock file.
+
+**Removing.** `remove` deletes the folder ("Deleting" below). Then it releases the lock, also when the deletion failed
+(`cleanup-failed`). A later call returns the same result again without touching the disk. After a failure, the
+next run tries again (step 5) and stops with `cleanup-failed` until it succeeds.
+
+**Deleting**, for leftovers and for `remove`:
+
+- The deletion goes on after an item that cannot be deleted. In the end only such items and the directories above
+  them are left, so that as little of the budget copy as possible stays on disk.
+- It succeeds only when nothing is left at the folder's path. An item that is already gone counts as deleted.
+- A symbolic link is deleted, never followed. For `remove` this also holds for a link at the folder's own path.
+- Permissions are never changed to make a deletion possible.
 
 **Limits.** Deleting does not overwrite the data, which is one more reason for a memory-backed directory. The
-work directory must be on a local file system, because locks on network file systems are unreliable [L].
+work directory must be on a local file system, because SQLite advises against network file systems, where locks
+can fail [V] (fact `sqlite.lock_release`). Nothing else may delete the lock file during a run, for example a
+service that cleans up old files: a second run would then create a new one and not see the first run. The app
+does not protect itself against another program of the same user that changes the work directory during a deletion.
 
 #### Requirements for the library client
 
@@ -627,14 +647,15 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
       of the declared types makes `runPush` reject, and no input is changed.
 - [ ] C17 Every Connection example below passes as a test; every fixture carries `"_synthetic": true`.
 
-### The client: work folder (T051)
+### The client: work folder (T051, amended in T052)
 
 Tests use real temporary directories, run as an ordinary user (not root), and contain invented files only.
 "Nothing changed" means that the names, contents and modes in the work directory are the same as before.
 
 - [ ] K1 `index.ts` also exports `openWorkFolder` and the types `WorkFolder`, `WorkFolderError`,
-      `WorkFolderOptions` and `WorkFolderResult`, and nothing else new. One source file holds the work folder. It
-      may import `node:fs`, `node:path`, `node:crypto` and `node:sqlite`; the rules of C1 stand for all others.
+      `WorkFolderOptions` and `WorkFolderResult`, and nothing else new. The work folder is in one source file,
+      `work-folder.ts`. Only that file may import `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, and only
+      these. It too imports no package and uses no network, timer, clock or console. C1 stands for all others.
 - [ ] K2 For an empty work directory with mode 0700, the result is a new, empty directory directly in it, with
       mode 0700, a name that matches `^actual-run-[0-9a-f]{32}$` and its absolute path in `path`. The work
       directory then also holds `actual-lock`, an empty regular file with mode 0600, and nothing else. A run
@@ -659,20 +680,31 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
       name does match.
 - [ ] K9 With two leftovers, of which one cannot be deleted because it holds a directory without write access
       with a file in it, the result is `cleanup-failed`. The other leftover is gone, no new folder exists and the
-      lock is free. After access is restored, the next call succeeds and the leftover is gone.
+      lock is free. Of the first one, only that directory, its file and the directories above it are left: items
+      beside it are gone, whether their names sort before or after it. No mode of what is left has changed. After
+      access is restored, the next call succeeds and the leftover is gone.
 - [ ] K10 When `actual-lock` is a directory, a symbolic link (to an empty file, or to nothing), a named pipe or a
       text file that is not a database, the result is `work-folder`. It comes without waiting, the item and the
       link's target are unchanged, and no leftover is deleted.
 - [ ] K11 `remove` deletes the folder with nested content and gives `ok`, and only `actual-lock` is left of what
-      the app created. It also gives `ok` when the folder was already gone. A second call gives `ok` and changes
+      the app created. It also gives `ok` when the folder was already gone. When the folder holds a symbolic link,
+      or was replaced by one, the link is deleted and its target is unchanged. A second call gives `ok` and changes
       nothing, also when a new folder has been opened or one was made at the old path.
-- [ ] K12 When the folder cannot be deleted, `remove` gives `cleanup-failed` and frees the lock. A second call
-      gives the same, also after access has been restored. `openWorkFolder` gives `cleanup-failed` as long as the
-      folder cannot be deleted, and succeeds once it can.
+- [ ] K12 When an item in the folder cannot be deleted, `remove` gives `cleanup-failed` and frees the lock. Only
+      that item and the directories above it are left, as in K9. A second call gives the same, also after access
+      has been restored. `openWorkFolder` gives `cleanup-failed` as long as the folder cannot be deleted, and
+      succeeds once it can.
 - [ ] K13 Both functions return their result directly, not as a promise. `remove`, called in a process's `exit`
       handler, deletes the folder. With a distinctive marker in all paths and file contents, no failing result
       holds more than `ok` and `error`, and no marker appears on the standard output or the standard error.
 - [ ] K14 Every Work folder example below passes as a test.
+- [ ] K15 In a process that keeps only `path` and no reference to the `WorkFolder`, a forced garbage collection
+      does not release the lock: another `openWorkFolder` still gives `busy`, in the same process and in another
+      one, and the folder keeps its files. After that process has ended, opening succeeds and the folder is gone.
+- [ ] K16 When several processes open the same work directory at the same moment, without a lock file at the start,
+      each gets `ok` or `busy`, never another error. While one has its folder open, no other gets `ok`. After all
+      have ended, opening succeeds. When the lock file turns up between the check and the creation, the result is
+      `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
 ## Invariants
 
@@ -783,6 +815,7 @@ Work folder examples. `W` is an existing directory with mode 0700 outside the re
 | Z5 second run | after Z1 | open again | `busy` | `actual-lock`, `N` |
 | Z6 missing | `W` does not exist | open | `work-folder` | `W` still does not exist |
 | Z7 readable by others | empty, mode 0755 | open | `work-folder` | empty, mode 0755 |
+| Z8 stuck item | `actual-lock`, `A/a.txt`, `A/stuck/data.txt`, `A/z.txt`, `B/data.txt`; `A/stuck` has mode 0500 | open | `cleanup-failed` | `actual-lock`, `A/stuck/data.txt`; `A/stuck` still has mode 0500 |
 
 ## Config options
 
@@ -806,7 +839,6 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: implement the work folder. It needs no new dependency.
 - Follow-up task: Actual sync: library client in its own process (spec). It covers §Requirements for the library
   client; the code then gets a task of its own, with the new dependency.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
@@ -831,9 +863,13 @@ None of the open points blocks Push or the run in §Connection.
 
 For the work folder:
 
-- Whether the SQLite lock is released however the process ends, holds between two connections in one process, and
-  is dropped when the process closes the file another way [?] (fact `sqlite.lock_release`). The rules assume
-  yes three times [L]; K6 and K7 test the first two.
+- On Linux the SQLite lock is released when the process ends, also when it is killed, and it keeps out a second
+  connection in the same process. Closing the file another way in that process drops it [V] (fact
+  `sqlite.lock_release`, checked 2026-12-19 by reading documentation and source, not by running it). That this
+  also holds for an empty file, which the lock file is, and for other kernel releases than the one read, is [L].
+  K6 and K7 test it in practice.
+- Whether Node.js closes an SQLite connection that nothing refers to any more [L]. K15 tests that the lock holds
+  in any case.
 - A process for the library that outlives a crashed app for a moment could still write while the next run
   deletes its folder. The deletion then works or gives `cleanup-failed` [L].
 
