@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T046 (planner-web, feature, risk money: live updates in the new scenario layout): **merged**.
+T047 (actual-sync, spec-only, risk money: push logic): **spec written, waits for the spec gate**. ADR 0014 proposed.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T046, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T047 Actual sync: push transactions and balances (spec phase; the SPEC is a draft).
+1. Actual sync, after the T047 gate: implement the push logic; new tasks for the server connection (spec) and the config account mapping.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
@@ -36,11 +36,11 @@ large `busyTimeoutMs`.
 - T014: one test helper line changed despite PL preamble (D14).
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005/T021: fact `enable_banking.access_limit_unit` [?].
+- T005/T021: fact `enable_banking.access_limit_unit` [?]. T047: five `actual.api.*` facts [?], listed in its
+  task file; needed before the connection spec.
 
 ## Assumptions to watch
-- 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
-  reported for 2026-12-14 [U].
+- 2027 tax values in `data/tax/2027.json`: proposal [V], budget-deal changes [L]; vote reported for 2026-12-14 [U].
 - Trekktabell 2027 was published on 2026-12-07 [V] (fact `tax.trekktabell.2027_available`); further
   rate updates after the budget vote are possible.
 - Reuse terms of Skatteetaten's text withholding tables are unknown [?]; never committed.
