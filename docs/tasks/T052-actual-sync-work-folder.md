@@ -81,16 +81,33 @@ changed" means that the names, contents and modes in the work directory are the 
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Work folder of the SPEC amended: simultaneous starts, keeping the lock, deleting as much as possible.
-  K1, K9, K11 and K12 changed, K15, K16 and example Z8 added. Labels of the lock fact updated, ADR 0016 accepted
-  (commit "T052: hand-off spec").
-- **Next step:** `pnpm task approve T052 spec` or `pnpm task reject T052 spec "<reason>"`. Then the tests phase,
-  which starts with the notes "For the tests phase" below and the boundary test named there.
-- **Failing checks:** none in what was run: `pnpm test`, `public:check` and `secrets:scan` pass. The full
-  `pnpm check` was not run.
-- **Files changed:** `src/actual-sync/SPEC.md`, `src/actual-sync/CLAUDE.md`,
-  `docs/adr/0016-actual-process-and-work-lock.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** interface stubs and tests for K1 to K16, Z1 to Z8 and both work folder invariants (commit
+  "T052: hand-off tests"). In `src/actual-sync/`:
+  - `push.boundaries.test.ts` (amended): K1, P13, C1: the exported names; built-ins only in `work-folder.ts`, and
+    only the four; no network, timer, clock or console in any file.
+  - `work-folder.types.test.ts`: K1: the types and the signature.
+  - `work-folder.open.test.ts`: K2, K3, K4, K5, and a work directory that can only partly be used (rules 4 to 6).
+  - `work-folder.lock.test.ts`: K6, K7, K10, K15, the first part of K16, and a lock file that cannot be written.
+  - `work-folder.race.test.ts`: the second part of K16, with a wrapped `node:fs`.
+  - `work-folder.delete.test.ts`: K8, K9, K11, K12.
+  - `work-folder.output.test.ts`: K13.
+  - `work-folder.examples.test.ts`: K14: Z1 to Z8 from `fixtures/actual-sync/work-folder-examples.json`.
+  - `work-folder.properties.test.ts`: the two invariants, the second one in two processes.
+  - Helpers: `tests/helpers/work-folder.ts`, and `tests/helpers/work-folder-child.ts` for the other processes.
+- Proof: 104 tests in 9 files pass with the throwaway implementation. Shown to fail: 91 on the stubs, 4 on 48
+  deliberate faults, 3 by the type check only. Not checked (names that existed before): 6. The tests noticed every
+  one of the 48 faults. The work folder tests also passed 40 times in a row, five runs at a time.
+- **Next step:** `pnpm task approve T052 tests` or `pnpm task reject T052 tests "<reason>"`. Then the plan phase.
+- **Failing checks:** `pnpm test`: 91 tests of this task fail on the stubs, as intended; all others pass. Type
+  check, lint, `fixtures:check`, `secrets:scan` and `public:check` pass. `pnpm check` was not run as one command.
+- **Files changed:** `src/actual-sync/index.ts`, `src/actual-sync/types.ts`, the test files and helpers above,
+  `fixtures/actual-sync/work-folder-examples.json`, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: what is the result when the lock file exists but cannot be written? SQLite then opens it for
+  reading only and reports no error, but gives no exclusive lock. The test asks only that two runs never both get
+  a folder, and that a refusal is `work-folder` or `busy`.
+- SPEC-QUESTION: is a lock file of exactly one byte "a text file that is not a database" (K10)? SQLite treats it as
+  empty and locks it. K10 is tested with longer texts only.
 
 ## Decisions and assumptions (with labels)
 Assumptions made when the task was created:
@@ -125,6 +142,20 @@ Settled by the spec-writer, for the owner to check at the gate:
 - The source file is named `work-folder.ts`, so that the boundary test can allow the built-ins there only. [L]
 - The label of the lock fact in the SPEC and ADR 0016 follows `data/facts.json` [V]. What its notes give as [L]
   (an empty file, other kernel releases) stays [L]. ADR 0016 is marked as accepted.
+
+Seen in the tests phase by running `node:sqlite` on the Node.js version in use; matters for the implementation:
+- An exclusive transaction on an empty file creates `actual-lock-journal` beside it by default. K2 and Z1 allow
+  nothing but the lock file and the new folder. [L]
+- An exclusive transaction on an empty file does hold off a second connection, in the same process and in another
+  one. Loading the module prints no warning. [L]
+
+Settled by the test-writer, for the owner to check at the gate:
+- K13 is tested more strictly than its marker: nothing at all is printed, as § Work folder says. [L]
+- An empty directory whose own mode gives no access can still be deleted, so it must not give `cleanup-failed`
+  (§ Deleting: only items that cannot be deleted are left). [L]
+- With `/` as the repository, every work directory is refused, because all are below it (rule 2). [L]
+- Not tested: that `remove` deletes the folder before it releases the lock. No test can see this reliably. [L]
+- The tests for other processes depend on `/` paths, modes and signals as on Linux, and refuse to run as root. [L]
 
 For the tests phase:
 - K6, K7, K13, K15 and K16 need child processes; K15 needs one with garbage collection exposed. Existing tests of

@@ -1,0 +1,108 @@
+{
+  "_synthetic": true,
+  "description": "Synthetic examples Z1 to Z8 of src/actual-sync/SPEC.md (work folder). Invented files only. `before` is the work directory W before the call; null when it does not exist. `after` is W after the call, with the same keys. \".\" is W itself, a directory is its mode, a file is its mode and its text, and N stands for the new folder. `first` are the calls made before: open, and then the files that are put in N.",
+  "source": "src/actual-sync/SPEC.md, Synthetic examples, Work folder examples",
+  "examples": [
+    {
+      "id": "Z1",
+      "title": "first run",
+      "before": { ".": "0700" },
+      "call": "open",
+      "result": "ok",
+      "after": { ".": "0700", "actual-lock": ["0600", ""], "N": "0700" }
+    },
+    {
+      "id": "Z2",
+      "title": "normal end",
+      "before": { ".": "0700" },
+      "first": { "budget/data.txt": "invented" },
+      "call": "remove",
+      "result": "ok",
+      "after": { ".": "0700", "actual-lock": ["0600", ""] }
+    },
+    {
+      "id": "Z3",
+      "title": "after a crash",
+      "before": {
+        ".": "0700",
+        "actual-lock": ["0600", ""],
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "0700",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/budget": "0700",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/budget/data.txt": ["0600", "invented"],
+        "actual-run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "0700"
+      },
+      "call": "open",
+      "result": "ok",
+      "after": { ".": "0700", "actual-lock": ["0600", ""], "N": "0700" }
+    },
+    {
+      "id": "Z4",
+      "title": "other files",
+      "before": {
+        ".": "0700",
+        "actual-run-old": "0700",
+        "actual-run-old/data.txt": ["0600", "invented"],
+        "notes.txt": ["0644", "invented"]
+      },
+      "call": "open",
+      "result": "ok",
+      "after": {
+        ".": "0700",
+        "actual-lock": ["0600", ""],
+        "actual-run-old": "0700",
+        "actual-run-old/data.txt": ["0600", "invented"],
+        "notes.txt": ["0644", "invented"],
+        "N": "0700"
+      }
+    },
+    {
+      "id": "Z5",
+      "title": "second run",
+      "before": { ".": "0700" },
+      "first": {},
+      "call": "open",
+      "result": "busy",
+      "after": { ".": "0700", "actual-lock": ["0600", ""], "N": "0700" }
+    },
+    {
+      "id": "Z6",
+      "title": "missing",
+      "before": null,
+      "call": "open",
+      "result": "work-folder",
+      "after": null
+    },
+    {
+      "id": "Z7",
+      "title": "readable by others",
+      "before": { ".": "0755" },
+      "call": "open",
+      "result": "work-folder",
+      "after": { ".": "0755" }
+    },
+    {
+      "id": "Z8",
+      "title": "stuck item",
+      "before": {
+        ".": "0700",
+        "actual-lock": ["0600", ""],
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "0700",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/a.txt": ["0600", "invented"],
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stuck": "0500",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stuck/data.txt": ["0600", "invented"],
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/z.txt": ["0600", "invented"],
+        "actual-run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": "0700",
+        "actual-run-bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/data.txt": ["0600", "invented"]
+      },
+      "call": "open",
+      "result": "cleanup-failed",
+      "after": {
+        ".": "0700",
+        "actual-lock": ["0600", ""],
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": "0700",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stuck": "0500",
+        "actual-run-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/stuck/data.txt": ["0600", "invented"]
+      }
+    }
+  ]
+}
