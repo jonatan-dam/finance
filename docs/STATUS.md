@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T049 (actual-sync, spec only, risk security: the push run and server connection): **merged**. ADR 0015 proposed.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T049, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014 accepted; 0009 accepted (T022).
+T050 (actual-sync, risk money: implement the push run): spec phase done, waiting for the spec gate.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T049, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 

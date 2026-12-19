@@ -1,6 +1,6 @@
 # ADR 0015: Actual is reached through a small client, and its budget copy lives for one run
 
-- Status: proposed (T049 spec gate)
+- Status: accepted (2026-12-19, owner), with the rule for accounts without changes added in the T050 spec phase
 - Date: 2026-12-19
 
 ## Context
@@ -21,7 +21,8 @@ is not known yet [?]. The most likely threat is a compromised dependency (resear
 - This amends ADR 0003: the client file may create and delete that folder, and the library may write in it.
   No other disk access is allowed in `src/actual-sync`.
 - A failed server call stops the run, with no retry. Recovery is the next run, which reads Actual again
-  (ADR 0014). An account counts as done only after a successful sync and a read-back.
+  (ADR 0014). An account that was written to counts as done only after a successful sync and a read-back. One
+  without changes is done after the first read.
 - Different versions do not stop a push. The server's version is reported, and a budget file that does not
   open stops the run before anything is written.
 - End-to-end encrypted budgets are supported through an optional secret reference in the config.
