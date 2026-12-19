@@ -6,22 +6,22 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T047 (actual-sync, spec-only, risk money: push logic): **merged**. ADR 0014 proposed.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T047, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T048 (actual-sync, feature, risk money: push logic as pure functions): **merged**. ADR 0014 accepted.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T048, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T048 Actual sync: implement the push logic (pure functions, no new dependency). New tasks after it: the
-   server connection (spec; its implementation needs `allow_deps: true` for `@actual-app/api`), and the
-   config mapping of accounts to Actual with a start date.
+1. Actual sync, next tasks: the server connection (spec first; its implementation needs `allow_deps: true`
+   for `@actual-app/api` and must amend `push.boundaries.test.ts`), the config mapping of accounts to Actual
+   with a start date (and a check that two accounts do not share one Actual account), and storing the
+   `pushed` list with wiring of fetch, store and push.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
-Parked: a warning about unsaved amounts on the scenario page; three SPEC-QUESTION lines of T046 [U].
-Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
-   ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
+Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U].
+Also open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that the drift and token tests fail on a change in `client/` was not done [U].
 Loans follow-ups: row dates and day-count interest; a page warning for dated entries without effect (T040).
 Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a large `busyTimeoutMs`.
@@ -36,8 +36,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T047: five `actual.api.*` facts are [?] (imported_id, import_matching, transfer_side_effects,
-  local_budget_copy, version_compatibility); check before the connection spec.
+- T048: whether very long record ids work as Actual `imported_id` [?]; check before the connection spec.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is

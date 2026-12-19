@@ -1,0 +1,372 @@
+{
+  "_synthetic": true,
+  "description": "Synthetic examples X1 to X19 of src/actual-sync/SPEC.md (Push). Invented ids and amounts, in øre. Under plans, error and balance, a record or entry holds only the fields that differ from the shared one.",
+  "source": "src/actual-sync/SPEC.md, Synthetic examples",
+  "shared": {
+    "target": {
+      "accountId": "acc-001",
+      "actualAccountId": "act-001",
+      "startDate": "2026-03-01"
+    },
+    "record": {
+      "id": "r1",
+      "accountId": "acc-001",
+      "status": "pending",
+      "amount": -12000,
+      "bookingDate": null,
+      "transactionDate": "2026-03-10",
+      "description": "GROCERY 1"
+    },
+    "entry": {
+      "actualId": "e1",
+      "importedId": "r1",
+      "amount": -12000,
+      "date": "2026-03-10",
+      "cleared": false,
+      "reconciled": false,
+      "split": false,
+      "transfer": false
+    }
+  },
+  "plans": [
+    {
+      "id": "X1",
+      "title": "new pending",
+      "record": { "status": "pending" },
+      "entries": [],
+      "pushed": [],
+      "expected": {
+        "creates": [
+          {
+            "importedId": "r1",
+            "date": "2026-03-10",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": false
+          }
+        ],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X2",
+      "title": "new booked",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [],
+      "pushed": [],
+      "expected": {
+        "creates": [
+          {
+            "importedId": "r1",
+            "date": "2026-03-12",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": true
+          }
+        ],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X3",
+      "title": "booking",
+      "record": { "status": "booked", "bookingDate": "2026-03-12", "amount": -12550 },
+      "entries": [{ "date": "2026-03-10", "amount": -12000, "cleared": false }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [
+          {
+            "actualId": "e1",
+            "importedId": "r1",
+            "changes": { "date": "2026-03-12", "amount": -12550, "cleared": true }
+          }
+        ],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X4",
+      "title": "unchanged",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [{ "date": "2026-03-12", "cleared": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X5",
+      "title": "vanished",
+      "record": { "status": "vanished" },
+      "entries": [{ "date": "2026-03-10", "cleared": false }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [{ "actualId": "e1", "importedId": "r1" }],
+        "kept": [],
+        "pushedAfter": []
+      }
+    },
+    {
+      "id": "X6",
+      "title": "comes back (after X5)",
+      "record": { "status": "pending" },
+      "entries": [],
+      "pushed": [],
+      "expected": {
+        "creates": [
+          {
+            "importedId": "r1",
+            "date": "2026-03-10",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": false
+          }
+        ],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X7",
+      "title": "locked",
+      "record": { "status": "booked", "bookingDate": "2026-03-12", "amount": -12550 },
+      "entries": [{ "date": "2026-03-12", "amount": -12000, "cleared": true, "reconciled": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "locked" }],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X8",
+      "title": "split",
+      "record": { "status": "vanished" },
+      "entries": [{ "date": "2026-03-10", "cleared": false, "split": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "split" }],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X9",
+      "title": "user deleted",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "deleted" }],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X10",
+      "title": "interrupted, the pushed list was not saved",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [{ "date": "2026-03-12", "cleared": true }],
+      "pushed": [],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X11",
+      "title": "hand-typed entry that looks the same",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [
+        { "actualId": "hand-1", "importedId": null, "date": "2026-03-12", "cleared": true }
+      ],
+      "pushed": [],
+      "expected": {
+        "creates": [
+          {
+            "importedId": "r1",
+            "date": "2026-03-12",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": true
+          }
+        ],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X12",
+      "title": "start date, pending before it",
+      "record": { "status": "pending", "transactionDate": "2026-02-27" },
+      "entries": [],
+      "pushed": [],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": []
+      }
+    },
+    {
+      "id": "X12",
+      "title": "start date, booked after it",
+      "record": {
+        "status": "booked",
+        "transactionDate": "2026-02-27",
+        "bookingDate": "2026-03-02"
+      },
+      "entries": [],
+      "pushed": [],
+      "expected": {
+        "creates": [
+          {
+            "importedId": "r1",
+            "date": "2026-03-02",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": true
+          }
+        ],
+        "updates": [],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X13",
+      "title": "duplicate",
+      "record": { "status": "vanished" },
+      "entries": [{ "actualId": "e1" }, { "actualId": "e2" }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "duplicate" }],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X17",
+      "title": "transfer booked",
+      "record": { "status": "booked", "bookingDate": "2026-03-12" },
+      "entries": [{ "date": "2026-03-10", "cleared": false, "transfer": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [
+          {
+            "actualId": "e1",
+            "importedId": "r1",
+            "changes": { "date": "2026-03-12", "cleared": true }
+          }
+        ],
+        "deletes": [],
+        "kept": [],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X18",
+      "title": "transfer, new amount",
+      "record": { "status": "booked", "bookingDate": "2026-03-12", "amount": -12550 },
+      "entries": [{ "date": "2026-03-10", "amount": -12000, "cleared": false, "transfer": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "transfer" }],
+        "pushedAfter": ["r1"]
+      }
+    },
+    {
+      "id": "X19",
+      "title": "transfer vanished",
+      "record": { "status": "vanished" },
+      "entries": [{ "date": "2026-03-10", "cleared": false, "transfer": true }],
+      "pushed": ["r1"],
+      "expected": {
+        "creates": [],
+        "updates": [],
+        "deletes": [],
+        "kept": [{ "importedId": "r1", "reason": "transfer" }],
+        "pushedAfter": ["r1"]
+      }
+    }
+  ],
+  "error": {
+    "id": "X14",
+    "record": { "status": "booked", "bookingDate": null },
+    "expected": { "kind": "missing-booking-date", "index": 0 }
+  },
+  "accounts": {
+    "id": "X15",
+    "configured": [
+      { "id": "acc-001", "actual": { "account_id": "act-001", "start_date": "2026-03-01" } },
+      { "id": "acc-002" },
+      { "id": "acc-003", "actual": { "account_id": "act-003", "start_date": "2026-03-01" } },
+      { "id": "acc-004", "actual": { "account_id": "act-004", "start_date": "2026-03-01" } }
+    ],
+    "actual": [
+      { "actualAccountId": "act-001", "closed": false },
+      { "actualAccountId": "act-003", "closed": true }
+    ],
+    "expected": {
+      "targets": [
+        { "accountId": "acc-001", "actualAccountId": "act-001", "startDate": "2026-03-01" }
+      ],
+      "issues": [
+        { "accountId": "acc-002", "reason": "unmapped" },
+        { "accountId": "acc-003", "reason": "closed" },
+        { "accountId": "acc-004", "reason": "not-found" }
+      ]
+    }
+  },
+  "balance": {
+    "id": "X16",
+    "entries": [
+      {
+        "actualId": "start-1",
+        "importedId": null,
+        "amount": 1000000,
+        "date": "2026-02-28",
+        "cleared": true
+      },
+      { "actualId": "e1", "amount": -12000, "cleared": true, "reconciled": true },
+      { "actualId": "e2", "importedId": "r2", "amount": -5000, "cleared": false }
+    ],
+    "expected": { "cleared": 988000, "uncleared": -5000 }
+  }
+}
