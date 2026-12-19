@@ -11,7 +11,8 @@ The module has two parts:
 
 - **Push** (T047, amended in T048): pure logic. From the stored records and what Actual holds now, it decides
   what to create, update, delete or leave alone.
-- **Connection** (follow-up spec task): everything that talks to the Actual server.
+- **Connection** (T049): one run that opens the budget, reads, plans, writes, reads back and closes. The
+  client that wraps `@actual-app/api` is a follow-up task behind a small interface (ADR 0015).
 
 ## Public API (TypeScript signatures)
 
@@ -219,7 +220,8 @@ amount is equal, for example when a pending transfer is booked.
   start date is created there. The old entries stay where they are. `planPush` cannot check this; the task
   that stores the list implements it.
 - The caller saves `pushedAfter` only after all operations have succeeded. If a push stops halfway, the
-  next one reads Actual again and plans only what is missing.
+  next one reads Actual again and plans only what is missing. With `runPush` (§Connection), the list to save
+  is `pushed` of a `done` account.
 - A user who deletes an entry between an interrupted push and the next one gets it back once, because the
   list was not saved. This is accepted: a missing purchase is worse than one to delete again.
 
@@ -236,10 +238,210 @@ Record ids can contain amounts, dates and description text (`src/ingest/SPEC.md`
 `importedId`s and plans are financial data: they are never logged or put in an error message. Counts,
 configured account ids, `reason` values and error kinds may be logged.
 
+<a id="connection"></a>
+
 ### Connection
 
-TBD (follow-up spec task). It covers the API calls, the API key, reading accounts and entries, the order in
-which a plan is carried out, errors, logging, the local budget copy and version differences.
+One run reads Actual, plans each account with §Push, carries out the plans and reads the result back. It
+talks to Actual only through `ActualClient`, a small interface that tests replace with a fake. The client
+that implements it with `@actual-app/api` is a follow-up task; "The client" below lists what it must do.
+
+```ts
+// ---- The client (implemented by a follow-up task) ----
+
+/** Why a client call failed. The kind is all there is: no message, path, URL, key or id. */
+export type ActualClientErrorKind =
+  | "unreachable" // no contact with the server
+  | "timeout" // the call passed the time limit; its effect is unknown
+  | "unauthorized" // the API key was refused
+  | "budget-not-found"
+  | "password-required" // end-to-end encrypted budget, no password configured
+  | "wrong-password"
+  | "incompatible" // the library cannot open this budget file
+  | "invalid-response" // the answer does not have the expected form
+  | "busy" // another run is using the client or its work folder
+  | "work-folder" // the folder for the budget copy cannot be used
+  | "cleanup-failed" // the budget copy could not be deleted
+  | "failed"; // anything else
+
+export type ClientResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: ActualClientErrorKind };
+
+/** Access to one Actual budget, for one run. Failures are values. */
+export type ActualClient = {
+  /** Connects and opens the budget as the server has it now. `serverVersion` is null when it cannot be read. */
+  open(): Promise<ClientResult<{ readonly serverVersion: string | null }>>;
+  /** Every account in the budget, closed ones included. */
+  accounts(): Promise<ClientResult<readonly ActualAccount[]>>;
+  /** Every entry in one account, whatever its date. */
+  entries(actualAccountId: string): Promise<ClientResult<readonly ActualEntry[]>>;
+  /** Adds new entries, without matching them to existing ones. */
+  create(actualAccountId: string, creates: readonly EntryCreate[]): Promise<ClientResult<null>>;
+  /** Changes exactly the fields in `changes`. */
+  update(update: EntryUpdate): Promise<ClientResult<null>>;
+  /** Deletes one entry. */
+  remove(entry: EntryDelete): Promise<ClientResult<null>>;
+  /** Succeeds only when the server has every change made so far. */
+  sync(): Promise<ClientResult<null>>;
+  /** Disconnects and deletes the local budget copy. Safe after any failure, also of `open`. */
+  close(): Promise<ClientResult<null>>;
+};
+
+// ---- The run ----
+
+/** One configured account with its stored data. */
+export type PushRunAccount = {
+  readonly config: PushAccountConfig;
+  readonly records: readonly PushRecord[];
+  /** The list saved after the last push to the same Actual account; empty for a new mapping. */
+  readonly pushed: readonly string[];
+};
+
+export type PushRunOptions = {
+  /** "preview" connects, reads and plans, but changes nothing. */
+  readonly mode: "push" | "preview";
+  /** Config `actual.max_deletes_per_account`. */
+  readonly maxDeletes: number;
+};
+
+export type PushCounts = { readonly creates: number; readonly updates: number; readonly deletes: number };
+
+/** The outcome for one account that exists and is open in Actual, or that was not reached. */
+export type PushAccountOutcome =
+  /** Everything is on the server. The caller saves `pushed`. */
+  | {
+      readonly accountId: string;
+      readonly status: "done";
+      readonly counts: PushCounts;
+      readonly kept: readonly KeptEntry[];
+      readonly pushed: readonly string[];
+      readonly balance: ActualBalance;
+      /** Operations that a new plan would still hold, for example because an Actual rule changed an entry. */
+      readonly differences: number;
+    }
+  /** Preview only: what a push would do. */
+  | { readonly accountId: string; readonly status: "planned"; readonly counts: PushCounts; readonly kept: readonly KeptEntry[] }
+  /** The stored data gave no plan. Nothing was written in this account. */
+  | { readonly accountId: string; readonly status: "invalid"; readonly error: PushError }
+  /** The plan has more deletes than `maxDeletes`. Nothing was written in this account. */
+  | { readonly accountId: string; readonly status: "too-many-deletes"; readonly counts: PushCounts }
+  /** The run stopped before this account was done. It may be partly written; the next run completes it. */
+  | { readonly accountId: string; readonly status: "not-done" };
+
+export type PushStep =
+  | "open" | "accounts" | "entries" | "plan" | "create" | "update" | "remove" | "sync" | "read-back" | "close";
+
+export type PushRun = {
+  /** Null when unknown, or when it is not a plain version string. */
+  readonly serverVersion: string | null;
+  /** Why the run stopped early; null when every account was handled. */
+  readonly stopped: {
+    readonly step: PushStep;
+    readonly accountId: string | null;
+    readonly error: ActualClientErrorKind | "unexpected";
+  } | null;
+  /** Set when closing failed. An unencrypted budget copy may then still be on disk. */
+  readonly closeError: ActualClientErrorKind | "unexpected" | null;
+  /** Accounts that are not mapped to an open Actual account, in input order. */
+  readonly issues: readonly PushAccountIssue[];
+  /** All other accounts, in input order. */
+  readonly accounts: readonly PushAccountOutcome[];
+};
+
+/** One log line per client call. It holds nothing but these fields. */
+export type PushLogEntry = {
+  readonly step: PushStep;
+  readonly accountId: string | null;
+  /** Number of accounts or entries read or sent; null when it does not apply or the call failed. */
+  readonly count: number | null;
+  readonly error: ActualClientErrorKind | "unexpected" | null;
+};
+
+/** Pushes or previews the given accounts, one at a time. Rejects only with RangeError, for a wrong argument. */
+export function runPush(
+  client: ActualClient,
+  accounts: readonly PushRunAccount[],
+  options: PushRunOptions,
+  log?: (entry: PushLogEntry) => void,
+): Promise<PushRun>;
+```
+
+#### Order of a run
+
+1. **Arguments.** `maxDeletes` must be a safe integer of 0 or more, and every `config.id` must be different.
+   Otherwise `runPush` rejects with `RangeError` before any client call.
+2. **Nothing to do.** When no account has `config.actual`, no client call is made. Every account gets the
+   issue `unmapped`.
+3. **Open.** `open`, then `accounts`, then `resolvePushTargets`.
+4. **Each target, in input order:**
+   1. `entries`, then `planPush`. A `PushError` gives `invalid`, and the run goes on with the next account.
+   2. More deletes than `maxDeletes` gives `too-many-deletes`, in both modes. Exactly `maxDeletes` is allowed.
+      The run goes on with the next account. This repeats on every run until the user raises the limit or
+      deletes the entries in Actual.
+   3. In preview mode the outcome is `planned`, and nothing below is done.
+   4. If the plan has no operations, the account is `done`, with the balance from the entries already read.
+   5. `create` with the whole `creates` list in one call, then `update` one by one, then `remove` one by one,
+      each in plan order. Empty lists give no call. Creates go first, because a missing purchase is worse
+      than one too many.
+   6. `sync`, then `entries` once more (step `read-back`). The account is now `done`.
+5. **Close.** `close` is called exactly once whenever `open` was called, whatever happened in between.
+
+Each account is read right before it is written, so that an entry the user has just locked is seen as late
+as possible. Only one client call runs at a time.
+
+#### What a finished account returns
+
+- `pushed` is the plan's `pushedAfter`, without created ids that have no entry at read-back. Otherwise the
+  next run would take such an entry for one the user had deleted, and the purchase would stay missing.
+- `balance` is `actualBalance` of the entries read last.
+- `differences` is the number of creates, updates and deletes that `planPush` gives for the entries read
+  last and the returned `pushed`. It is normally 0. A user's Actual rule that changes the amount, date or
+  cleared status of a new entry makes it higher. The app does not try again in the same run.
+- `counts` and `kept` come from the plan.
+
+#### Failures
+
+- A client call that returns an error stops the run, and so does one that throws or rejects (`unexpected`).
+  An exception from planning or adding up also gives `unexpected` (step `plan`, or `read-back` after a
+  sync). The text of an exception is never kept.
+- After a stop, only `close` is called. The account in progress and all later ones are `not-done`. Accounts
+  that were already handled keep their outcome. If the run stops in `open` or `accounts`, accounts without
+  `config.actual` still get `unmapped` and all others are `not-done`.
+- Nothing is retried. The next scheduled run reads Actual again and plans what is missing (§Push, "Repeated
+  and interrupted pushes"). A failed call may still have had an effect, and `close` may still send partial
+  changes to the server; both are covered by that rule.
+- A failed `close` sets `closeError` and changes no outcome. It is a security finding, because a budget copy
+  may be left on disk. The caller must report it.
+
+#### Logging and privacy
+
+- `log` is called once after each client call, `close` included, and never for planning. `count` is the
+  length of the list for `accounts`, `entries`, `read-back` and `create`, 1 for a successful `update` or
+  `remove`, and null otherwise.
+- An exception from `log` is ignored, and the run goes on.
+- `kept` and `pushed` hold record ids and are financial data (§Push, Privacy), and so are balances. They are
+  in the result for the caller, never in a log entry.
+- `serverVersion` comes from the server. It is passed on only when it matches `^[0-9A-Za-z.+-]{1,32}$`, else
+  it is null.
+
+#### The client
+
+Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec turns them into criteria.
+
+- **Budget copy.** The library keeps an unencrypted copy of the budget on disk [V] (fact
+  `actual.api.local_budget_copy`). Each run uses a new private folder inside `actual.work_dir` and deletes it
+  in `close`. `open` first removes folders that a crash left behind, but never one that is in use (`busy`).
+- **Encrypted budgets.** Supported when `actual.encryption_password_ref` is set, else `password-required`.
+- **Versions.** The client never compares versions. A budget that does not open gives `incompatible`, before
+  anything is written. The server's version is returned so that a difference can be shown.
+- **Time limit.** Every call, `close` included, ends within `actual.step_timeout_ms` with `timeout`. Work
+  that continues in the library after that must not outlive `close` or leave a budget copy behind.
+- **Mapping.** Creation uses a method that does not match existing entries [V] (fact
+  `actual.api.import_matching`). A split entry is given once. An amount that is not a safe integer, or an
+  invalid date, gives `invalid-response`.
+- **Secrets.** The API key and the password are passed in as values and go only to the configured server.
+  Library messages are never passed on or printed, because they can hold paths, ids or budget data.
 
 ## Acceptance criteria
 
@@ -275,12 +477,60 @@ which a plan is carried out, errors, logging, the local budget copy and version 
 - [ ] P12 `actualBalance` returns the sum of the cleared or reconciled entries and the sum of the others. A
       split entry counts once, and an empty list gives zero for both.
 - [ ] P13 The functions do no I/O and do not change their inputs. `index.ts` exports exactly the names in
-      §Push, and the boundary test sees no import outside the allowed list in `CLAUDE.md`.
+      §Push and, once T049 is implemented, §Connection. The boundary test sees no import outside the allowed
+      list in `CLAUDE.md`.
 - [ ] P14 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 - [ ] P15 A transfer entry that is neither reconciled nor split gives no operation and one `kept` item
       `transfer` when its record is `vanished` or has another amount, also when date or cleared differ too.
       When only date or cleared differ, it is updated as usual. When nothing differs, it is not in `kept`. A
       transfer that is also reconciled or split follows P6 (`locked`, then `split`).
+
+### Connection (T049)
+
+Tests use a fake `ActualClient` that keeps synthetic entries in memory and records its calls.
+
+- [ ] C1 `index.ts` exports exactly the names in §Push and §Connection; the only new runtime export is
+      `runPush`. No source file of the module imports a package or a `node:` built-in, or uses the network,
+      disk, a timer, a clock or the console. (The client task widens this for its own file.)
+- [ ] C2 A push of one account with creates, updates and deletes calls, in this order: `open`, `accounts`,
+      `entries`, one `create` with the plan's whole list, each `update`, each `remove`, `sync`, `entries`,
+      `close`. An empty list gives no call. A second account starts only after the first one's read-back.
+- [ ] C3 When no account has `config.actual`, also for an empty list of accounts, no client call is made and
+      every account has the issue `unmapped`.
+- [ ] C4 Every input account appears exactly once in `issues` or `accounts`, each in input order. Issues do
+      not stop other accounts, and no call names an Actual account that is not a target.
+- [ ] C5 Preview calls only `open`, `accounts`, `entries` (once per target) and `close`. Each valid account
+      within the delete limit is `planned`, with the counts and `kept` that a push would have had.
+- [ ] C6 An account whose data gives a `PushError` is `invalid` with that error. It gets no write or `sync`
+      call, and the other accounts are handled as usual.
+- [ ] C7 With `maxDeletes` 2, a plan with 2 deletes is carried out. One with 3 gives `too-many-deletes` with
+      the plan's counts and no write or `sync` call, in both modes, and the next account is handled. With 0,
+      any delete gives it.
+- [ ] C8 For each of `open`, `accounts`, `entries`, `create`, `update`, `remove`, `sync` and the read-back, an
+      error result stops the run: `stopped` holds the step, the account (null for the first two) and the kind.
+      No further call but `close` is made. The current and later accounts are `not-done`, and earlier
+      outcomes stay.
+- [ ] C9 A client call that throws or rejects gives `unexpected` and otherwise behaves as C8. An exception
+      while planning or adding up, for example a balance outside the safe range, does the same.
+- [ ] C10 `close` is called exactly once after every `open`, also when `open` fails. If `close` fails or
+      throws, `closeError` is set, and `stopped` and all outcomes are the same as with a working `close`.
+- [ ] C11 A `done` account has the plan's `counts` and `kept`, and the balance of the entries from the
+      read-back. When the read-back matches the plan, `pushed` is the plan's `pushedAfter` and `differences`
+      is 0.
+- [ ] C12 When a created entry is missing at read-back, its id is not in `pushed`, `differences` counts it, and
+      the next run creates it. When a rule in the fake changes the amount of a created entry, its id is in
+      `pushed` and `differences` is 1.
+- [ ] C13 A target with an empty plan is `done` after one `entries` call, with no write or `sync` call. Its
+      balance comes from that read and `differences` is 0.
+- [ ] C14 `log` gets one entry per client call, in call order, with the step, account, count and error from
+      §Logging and privacy, and no other key. An exception from `log` does not change the result.
+- [ ] C15 With distinctive markers in record ids, descriptions, entry ids, Actual account ids and exception
+      texts, no marker appears in a log entry, `stopped`, `closeError` or `issues`. `serverVersion` is
+      returned for `"26.12.0"`, and is null for text with a space or line break, for 33 characters and for "".
+- [ ] C16 `maxDeletes` −1, 1.5 and NaN, and two accounts with the same `config.id`, each reject with
+      `RangeError` and no client call. The message holds no id. No other input makes `runPush` reject, and no
+      input is changed.
+- [ ] C17 Every Connection example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Invariants
 
@@ -299,6 +549,17 @@ of entries in a test helper, where each create gets a new `actualId` and is not 
 - A record that is missing from `records` never causes a delete.
 - After carrying out a plan, every entry with a given record's id that is not in `kept` has the record's
   date, amount and cleared status.
+
+Property tests for Connection, with the in-memory fake:
+
+- Interrupted: let any one call fail, either before or after it has taken effect. Save `pushed` only for `done`
+  accounts and run again without failures. The entries are then the same as after one undisturbed run (apart
+  from `actualId`), and no record's id is on more than one entry unless it already was before the first run.
+- Idempotent: after a run where every account is `done` with `differences` 0, the same run with the returned
+  `pushed` lists makes no write or `sync` call.
+- A preview never changes the fake's entries. Its counts equal those of a push made right after it.
+- At most one client call is in progress at any time, and none follows `close`.
+- Entries that are reconciled, split or not the app's own are the same before and after any run.
 
 General:
 
@@ -342,6 +603,26 @@ Issues: `acc-002` `unmapped`, `acc-003` `closed`, `acc-004` `not-found`.
 X16, balance. Entries: +1000000 cleared (starting balance), −12000 reconciled, −5000 uncleared. Result:
 `cleared` 988000, `uncleared` −5000.
 
+Connection examples. `acc-001` is mapped to `act-001` and `acc-002` to `act-002`, both open in Actual, with
+`startDate` 2026-03-01. Mode is push and `maxDeletes` 10, unless stated. `r1` is the booked record from the
+shared setup, with `pushed` empty. `act-001` holds one starting balance of +1000000, cleared, with `importedId`
+null.
+
+| # | Situation | Calls after `accounts` | Result |
+|---|---|---|---|
+| Y1 first push | `acc-001` with `r1` | `entries`, `create` (1 entry), `sync`, `entries`, `close` | `done`, counts 1/0/0, `pushed` `[r1]`, balance 988000 cleared and 0 uncleared, `differences` 0 |
+| Y2 repeated | Y1 again with `pushed` `[r1]` | `entries`, `close` | `done`, counts 0/0/0, same `pushed` and balance |
+| Y3 preview | as Y1, mode preview | `entries`, `close` | `planned`, counts 1/0/0, `kept` empty |
+| Y4 sync fails | as Y1 with `acc-002` after it; `sync` gives `unreachable` | `entries`, `create`, `sync`, `close` | `stopped` at `sync`, `acc-001`, `unreachable`; both accounts `not-done` |
+| Y5 after Y4 | `acc-001` alone; the entry did reach the server; `pushed` is still empty | `entries`, `close` | `done`, counts 0/0/0, `pushed` `[r1]` |
+| Y6 bad data | `acc-001` has a booked record without a booking date; `acc-002` has no records or entries | `entries` for each, `close` | `acc-001` `invalid` with `missing-booking-date`, index 0; `acc-002` `done` with balance 0 and 0 |
+| Y7 delete limit | `maxDeletes` 1; two vanished records with uncleared entries | `entries`, `close` | `too-many-deletes`, counts 0/0/2 |
+| Y8 rule | as Y1; a rule in the fake marks new entries uncleared | as Y1 | `done`, `pushed` `[r1]`, balance 1000000 cleared and −12000 uncleared, `differences` 1 |
+| Y9 wrong key | `open` gives `unauthorized` | only `open`, `close` | `stopped` at `open`, account null; all mapped accounts `not-done` |
+| Y10 clean-up fails | as Y1; `close` gives `cleanup-failed` | as Y1 | as Y1, with `closeError` `cleanup-failed` |
+
+Counts are creates/updates/deletes.
+
 ## Config options
 
 New instance-config fields. A follow-up config task adds them to the `src/config` schema. Owner values live
@@ -352,6 +633,10 @@ in the private instance config; the values below are synthetic.
 | `accounts[].actual` | object | absent (the account is not pushed) | Maps the account to an account in Actual | see below |
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it | `"2026-03-01"` |
+| `actual.max_deletes_per_account` | integer ≥ 0 | required | Most entries that one run may delete in one account; with more, nothing is written there | `10` |
+| `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It is unencrypted, so a memory-backed directory is recommended | `"/run/example-app/actual"` |
+| `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | The password of a budget with end-to-end encryption | `"secret:actual-encryption-password"` |
+| `actual.step_timeout_ms` | integer ≥ 1 | required | Time limit for one client call, a full budget download included | `60000` |
 
 The config task also adds the check that each `account_id` is used once. `resolvePushTargets` does not
 check it.
@@ -360,12 +645,15 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: connection to the Actual server (spec). See §Connection.
-- Follow-up task: Config: map accounts to Actual with a start date.
-- Storing the `pushed` list, records and balances (store), and wiring fetch → store → push.
+- Follow-up task: Actual sync: library client and work folder (spec). It implements `ActualClient` with
+  `@actual-app/api`; see §Connection, "The client".
+- Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
+- Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
+  resolving the secrets, the schedule and a command for the preview.
+- Retrying within a run, and continuing with other accounts after a failed client call.
 - Comparing balances and matching transfers (reconcile). Both sides of a transfer between own accounts are
   pushed as two ordinary entries.
-- Sending the `kept` list, deletes and account issues anywhere (alerts). `kept` repeats on every push while
+- Sending the `kept` list, deletes, account issues, a stopped run or a `closeError` anywhere (alerts). `kept` repeats on every push while
   the difference exists, so limiting repeated messages belongs there.
 - Creating accounts, categories, rules or balances in Actual, and reading categories back.
 - Matching hand-typed entries to records, and removing entries when `start_date` moves to a later day.
@@ -374,22 +662,39 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 ## Open questions
 
 The facts below were checked on 2026-12-19 by reading the source of one Actual release, not by running it.
-None of the open points blocks Push; the connection spec settles them.
+None of the open points blocks Push or the run in §Connection. The client task needs them settled:
+
+- How the API key is given to the library [?] (fact `actual.api.api_key_login`).
+- Whether changes are sent to the server by themselves before `sync`, and how a failed sync shows [?] (fact
+  `actual.api.sync_behaviour`). A run is correct either way.
+- Which errors the library gives for a refused key, an unknown budget, a missing or wrong password and an
+  unreachable server [?] (fact `actual.api.error_codes`). Where they cannot be told apart, the kind is `failed`.
+- Whether the library prints to the console, and how to turn that off [?] (fact `actual.api.console_output`).
+- Whether the library runs on the Node.js version in `package.json`, and whether it needs native code or
+  install scripts [?] (fact `actual.api.node_runtime`).
+- Whether a library call can be stopped after a time limit, or needs its own process for that [?].
+
+Other points:
 
 - A new entry can carry a chosen `imported_id`, which is returned unchanged [V]; Actual does not make it
   unique [V] (fact `actual.api.imported_id`). No length limit was found, but long ids are untested [?]. If
-  they do not fit, the connection spec has to choose a shorter form.
+  they do not fit, the client task has to choose a shorter form, which also changes §Push.
 - `importTransactions` can merge a new entry into a hand-typed one, which would break P10;
   `addTransactions` does no matching [V] (fact `actual.api.import_matching`).
 - The user's Actual rules run when an entry is created [V] (same fact). If a rule changes the amount, date
-  or cleared status, the next push puts it back (P4). Whether rules also run on an update is unknown [?].
+  or cleared status, the next push puts it back (P4). Whether rules also run on an update is unknown [?] (fact
+  `actual.api.rules_on_update`). If they do, such an entry differs after every push; `differences` shows it.
+- A rule that turns a new entry into a transfer can add an entry to an account whose balance was already read
+  back in the same run. The next run then reads the new balance [L].
+- The user can change Actual while a run is in progress. An entry locked after it was read could still be
+  changed once [L]. The time between reading and writing one account is short.
 - When the user turns an entry into a transfer, Actual creates a new entry in the other account without
   looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
   the transfer counts twice there until the user removes one; reconcile would report it [L].
 - `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
-  ADR 0003 lets only `src/store` write to disk, so the connection spec must settle this.
-- Whether the API package must match the server's release is unknown [?] (fact
-  `actual.api.version_compatibility`).
+  ADR 0015 settles where it may live and when it is deleted.
+- The API does not compare its version with the server's, but refuses an incompatible budget file [V] (fact
+  `actual.api.version_compatibility`). Whether syncing works in every combination of releases is unknown [?].
 - A split entry is never changed, so an item that the user splits while it is pending stays uncleared after
   booking. It stays in `kept` until the user corrects it [L]. The same holds for a transfer whose amount changes.
 - A bank that gives a booking date before the purchase date could move an existing entry to before

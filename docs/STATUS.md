@@ -6,17 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T048 (actual-sync, feature, risk money: push logic as pure functions): **merged**. ADR 0014 accepted.
+T049 (actual-sync, spec only, risk security: the push run): **spec written, waiting for the spec gate**. ADR 0015 proposed.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T048, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync: T049, the server connection (spec). After it: its implementation (needs `allow_deps: true`
-   for `@actual-app/api` and must amend `push.boundaries.test.ts`), the config mapping of accounts to Actual
-   with a start date (and a check that two accounts do not share one Actual account), and storing the
-   `pushed` list with wiring of fetch, store and push.
+1. Actual sync, after T049: implement the push run (no new dependency; amends `push.boundaries.test.ts`); the
+   library client and work folder (spec, then code with `allow_deps: true`); the config mapping and run
+   settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with
+   wiring of fetch, store and push.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
@@ -36,7 +36,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T048: whether very long record ids work as Actual `imported_id` [?]; check before the connection spec.
+- T049: six `actual.api.*` facts [?] (list in the task file) and very long record ids [?]; before the client spec.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
