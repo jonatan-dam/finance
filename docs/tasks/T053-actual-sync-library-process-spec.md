@@ -74,7 +74,7 @@ Not in this task:
       in memory; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. It waits for approval at the spec gate.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** the interview was answered. The SPEC has a new § Library process (API, rules, criteria L1 to L15,
   invariants, examples V1 to V5), § Requirements for the library calls for the follow-up, the error kind `redirected`
   and updated open questions. ADR 0017 is proposed. Four placeholder facts were added.

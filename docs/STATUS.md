@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T053 (actual-sync, risk security: the Actual library's own process, spec only): **spec done, waits for approval**.
-Approving it accepts ADR 0017 (proposed). T052: merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T052, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016 accepted; 0009 accepted (T022).
+T053 (actual-sync, risk security: the Actual library's own process, spec only): **merged**. ADR 0017 accepted. T052: merged.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T053, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, after the T053 spec: implement the library process (no new dependency); then the calls to the library
-   (spec, then code with `allow_deps: true`); the config fields for the work directory, the account mapping and run
+1. Actual sync, after the T053 spec: implement the library process (no new dependency; first check facts
+   `node.permission_model` and `node.system_ca` [?]); then the calls to the library (spec after checking
+   `actual.api.read_write_methods` and `actual.api.dependencies` [?], then code with `allow_deps: true`); the config fields for the work directory, the account mapping and run
    settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring of
    fetch, store and push, and stop signals.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
