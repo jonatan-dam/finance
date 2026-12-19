@@ -20,14 +20,11 @@ charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fi
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
-Parked: a warning about unsaved amounts on the scenario page; three SPEC-QUESTION lines of T046 [U].
-Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
-   ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
+Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U].
+Also open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that the drift and token tests fail on a change in `client/` was not done [U].
 Loans follow-ups: row dates and day-count interest; a page warning for dated entries without effect (T040).
 Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a large `busyTimeoutMs`.
-T048 open: whether very long record ids work as Actual `imported_id` [?]; the date check is duplicated in
-the module (moving it to core is a separate task).
 
 ## Waiting on the owner
 
@@ -39,8 +36,7 @@ the module (moving it to core is a separate task).
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T047: `actual.api.*` facts were checked on 2026-12-19 [V]; the long-id question above stays open before
-  the connection spec.
+- T048: whether very long record ids work as Actual `imported_id` [?]; check before the connection spec.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
