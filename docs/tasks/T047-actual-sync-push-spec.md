@@ -54,7 +54,7 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047); aw
 - [ ] P14 Every synthetic example in the SPEC passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Push of the SPEC, ADR 0014 (proposed), module rules, five placeholder facts (commit
   "T047: hand-off spec"); criteria, decisions and status (commit "T047: hand-off spec, task file and status").
 - **Next step:** `pnpm task approve T047 spec` or `pnpm task reject T047 spec "<reason>"`. Then create the two
