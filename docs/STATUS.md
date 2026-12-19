@@ -11,15 +11,15 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T046, runner
 
 ## Next 3 tasks
 
-1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-   The T043 to T046 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
-2. Planner page: manual browser check of scripts and charts.
-   Open [U]: wording of the deduction line label and the table first column header (T039).
-3. Possible follow-up of T046: a warning about unsaved amounts when leaving the scenario page.
-   Three SPEC-QUESTION lines of T046 (live region role, mark font size, invalid `live`) are open [U].
+First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
+charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
+1. Actual sync: push transactions and balances (spec phase; the SPEC is a draft).
+2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
+3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
+
+Parked: a warning about unsaved amounts on the scenario page; three SPEC-QUESTION lines of T046 [U].
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
-
 T041 open: the by-hand proof that the drift and token tests fail on a change in `client/` was not done [U].
 Loans follow-ups: row dates and day-count interest (after core dates); a page warning for dated entries
 without effect, and a config field for the payment kept after a past extra, if needed (T040).
@@ -51,8 +51,10 @@ large `busyTimeoutMs`.
 
 | Date | Trigger | Facts |
 |---|---|---|
+| 2026-12-21 | Budget vote: check whether the 2027 tax values were adopted | `tax.2027.vote_date`, `data/tax/2027.json` |
+| 2026-12-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
 | Weekly in December (next 2026-12-23) | Trekktabell 2027 rate updates | `tax.trekktabell.2027_available` |
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
