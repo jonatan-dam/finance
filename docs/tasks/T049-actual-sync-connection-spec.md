@@ -69,7 +69,7 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 - [ ] C17 Every Connection example in the SPEC passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** § Connection of the SPEC (C1 to C17, invariants, examples Y1 to Y10, config options), ADR 0015
   (proposed), module rules and six placeholder facts (commit "T049: hand-off spec").
 - **Next step:** `pnpm task approve T049 spec` or `pnpm task reject T049 spec "<reason>"`. Then create the
