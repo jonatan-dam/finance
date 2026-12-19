@@ -1,4 +1,4 @@
-// Types of src/actual-sync (SPEC.md § Public API › Push and › Connection, T047 to T050).
+// Types of src/actual-sync (SPEC.md § Public API › Push, › Connection and › The client, T047 to T052).
 import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Accounts ----
@@ -157,6 +157,33 @@ export type ActualClient = {
   sync(): Promise<ClientResult<null>>;
   /** Disconnects and deletes the local budget copy. Safe after any failure, also of `open`. */
   close(): Promise<ClientResult<null>>;
+};
+
+// ---- The client: work folder ----
+
+/** Why the work folder cannot be used. The kind is all there is: no path and no system message. */
+export type WorkFolderError = Extract<
+  ActualClientErrorKind,
+  "work-folder" | "busy" | "cleanup-failed"
+>;
+
+export type WorkFolderResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: WorkFolderError };
+
+export type WorkFolderOptions = {
+  /** Config `actual.work_dir`. */
+  readonly workDir: string;
+  /** Absolute path of this repository; a work directory inside it is refused. */
+  readonly repoDir: string;
+};
+
+/** The private folder of one run. The work directory stays locked until `remove`. */
+export type WorkFolder = {
+  /** Absolute path, with symbolic links resolved. */
+  readonly path: string;
+  /** Deletes the folder with everything in it and releases the lock. Safe to call again. */
+  remove(): WorkFolderResult<null>;
 };
 
 // ---- The run ----

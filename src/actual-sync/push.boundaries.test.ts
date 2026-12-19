@@ -1,7 +1,8 @@
-// T048 and T050 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public API › Push and
-// › Connection; acceptance criteria P13 and C1; src/actual-sync/CLAUDE.md § Imports). The static checks
-// read every source file of the module, so they cover `runPush` (C1) too. `@actual-app/api` is not allowed
-// here yet; the task that writes the client widens these checks for its own file.
+// T048, T050 and T052 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public API ›
+// Push, › Connection and › The client; acceptance criteria P13, C1 and K1; src/actual-sync/CLAUDE.md
+// § Imports). The static checks read every source file of the module, so they cover `runPush` (C1) too. Only
+// work-folder.ts may use four built-ins (K1). `@actual-app/api` is not allowed here yet; the task that
+// writes the library client widens these checks for its own file.
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -55,10 +56,11 @@ function exportedNames(file: string): string[] {
   return symbol ? checker.getExportsOfModule(symbol).map((s) => s.name) : [];
 }
 
-describe("P13, C1 src/actual-sync/index.ts exports exactly the names in § Push and § Connection", () => {
-  it("the runtime exports are the four functions, and no date helper", () => {
+describe("P13, C1, K1 src/actual-sync/index.ts exports exactly the names in § Push, § Connection and § Work folder", () => {
+  it("the runtime exports are the five functions, and nothing else", () => {
     expect(Object.keys(push).sort()).toEqual([
       "actualBalance",
+      "openWorkFolder",
       "planPush",
       "resolvePushTargets",
       "runPush",
@@ -66,7 +68,7 @@ describe("P13, C1 src/actual-sync/index.ts exports exactly the names in § Push 
     for (const value of Object.values(push)) expect(typeof value).toBe("function");
   });
 
-  it("with the types, the exports are the four functions and the twenty-four SPEC types", () => {
+  it("with the types, the exports are the five functions and the twenty-eight SPEC types", () => {
     expect(exportedNames("src/actual-sync/index.ts").sort()).toEqual([
       "ActualAccount",
       "ActualBalance",
@@ -92,7 +94,12 @@ describe("P13, C1 src/actual-sync/index.ts exports exactly the names in § Push 
       "PushRunOptions",
       "PushStep",
       "PushTarget",
+      "WorkFolder",
+      "WorkFolderError",
+      "WorkFolderOptions",
+      "WorkFolderResult",
       "actualBalance",
+      "openWorkFolder",
       "planPush",
       "resolvePushTargets",
       "runPush",
@@ -104,6 +111,10 @@ describe("P13, C1 src/actual-sync/index.ts exports exactly the names in § Push 
 const isAllowed = (spec: string) =>
   /^\.\/[A-Za-z0-9._-]+\.js$/.test(spec) || /^\.\.\/(core|config|store)\/index\.js$/.test(spec);
 
+/** The only file that may touch the disk, and the built-ins that it may import (K1). */
+const WORK_FOLDER = "src/actual-sync/work-folder.ts";
+const WORK_FOLDER_BUILTINS = ["node:crypto", "node:fs", "node:path", "node:sqlite"];
+
 /** Files whose code (comments removed) matches the pattern. */
 const filesWith = (pattern: RegExp) =>
   moduleSources("actual-sync")
@@ -111,12 +122,14 @@ const filesWith = (pattern: RegExp) =>
     .map(({ file }) => file);
 
 describe("P13 every source file of src/actual-sync", () => {
-  it("imports only the module's own files and the core, config and store indexes; no package or node: built-in", () => {
+  it("imports only the module's own files and the core, config and store indexes; no package, and no node: built-in outside work-folder.ts", () => {
     const imports = moduleSources("actual-sync").flatMap(({ file, text }) =>
       importSpecifiers(text).map((spec) => ({ file, spec })),
     );
     expect(imports.length, "the source files were found").toBeGreaterThan(0);
-    expect(imports.filter(({ spec }) => !isAllowed(spec))).toEqual([]);
+    const forWorkFolder = ({ file, spec }: { file: string; spec: string }) =>
+      file === WORK_FOLDER && WORK_FOLDER_BUILTINS.includes(spec);
+    expect(imports.filter((i) => !isAllowed(i.spec) && !forWorkFolder(i))).toEqual([]);
   });
 
   it("has no computed import or require", () => {
@@ -129,7 +142,8 @@ describe("P13 every source file of src/actual-sync", () => {
     expect(filesWith(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/)).toEqual([]);
     expect(filesWith(/\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b/)).toEqual([]);
     expect(filesWith(/\bDate\.now\b|\bnew Date\s*\(\s*\)|\bperformance\.now\b/)).toEqual([]);
-    expect(filesWith(/\bMath\.random\b|\bcrypto\b/)).toEqual([]);
+    expect(filesWith(/\bMath\.random\b/)).toEqual([]);
+    expect(filesWith(/\bcrypto\b/).filter((file) => file !== WORK_FOLDER)).toEqual([]);
     expect(filesWith(/\bconsole\b/)).toEqual([]);
   });
 
@@ -139,6 +153,16 @@ describe("P13 every source file of src/actual-sync", () => {
 
   it("uses no floating-point helpers on money", () => {
     expect(filesWith(/\bparseFloat\b|\.toFixed\b|\.toPrecision\b/)).toEqual([]);
+  });
+});
+
+describe("K1 the work folder", () => {
+  it("is in one source file, work-folder.ts, and only that file imports built-ins", () => {
+    const using = moduleSources("actual-sync").filter(({ text }) =>
+      importSpecifiers(text).some((spec) => spec.startsWith("node:")),
+    );
+    expect(using.map(({ file }) => file)).toEqual([WORK_FOLDER]);
+    expect(filesWith(/\bfunction openWorkFolder\b|\bopenWorkFolder\s*=/)).toEqual([WORK_FOLDER]);
   });
 });
 
