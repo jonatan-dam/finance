@@ -9,7 +9,7 @@ scoped to one budget, and reads Actual's balances back for reconcile. It never w
 
 The module has two parts:
 
-- **Push** (T047, this spec): pure logic. From the stored records and what Actual holds now, it decides
+- **Push** (T047, amended in T048): pure logic. From the stored records and what Actual holds now, it decides
   what to create, update, delete or leave alone.
 - **Connection** (follow-up spec task): everything that talks to the Actual server.
 
@@ -80,6 +80,8 @@ export type ActualEntry = {
   /** True when the user has reconciled (locked) the entry in Actual. */
   readonly reconciled: boolean;
   readonly split: boolean;
+  /** True when the entry is one side of a transfer between two accounts in Actual. */
+  readonly transfer: boolean;
 };
 
 // ---- Plan ----
@@ -107,7 +109,7 @@ export type EntryDelete = { readonly actualId: string; readonly importedId: stri
 /** A difference that push leaves for the user. */
 export type KeptEntry = {
   readonly importedId: string;
-  readonly reason: "duplicate" | "locked" | "split" | "deleted";
+  readonly reason: "duplicate" | "locked" | "split" | "transfer" | "deleted";
 };
 
 /** What to do in one Actual account. Every list is sorted by `importedId`. */
@@ -132,7 +134,7 @@ export type PushResult<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly error: PushError };
 
-/** Plans one account. `entries` is every entry in the Actual account; `pushed` is the last saved list. Pure. */
+/** Plans one account. `entries` is every entry in the Actual account; `pushed` is the last list saved for this target. Pure. */
 export function planPush(
   target: PushTarget,
   records: readonly PushRecord[],
@@ -184,10 +186,12 @@ own entry, and the user deletes the extra one.
    rule that applies decides:
    1. **Several entries.** None is touched. Keep with reason `duplicate`.
    2. **One entry, `vanished` record.** If the entry is reconciled, keep with reason `locked`. Else, if it is
-      split, keep with reason `split`. Else delete it, even when the user has given it a category.
+      split, keep with reason `split`. Else, if it is a transfer, keep with reason `transfer`. Else delete
+      it, even when the user has given it a category.
    3. **One entry, pending or booked record.** If date, amount and cleared all equal the record's values, do
       nothing. Else, if it is reconciled, keep with reason `locked`. Else, if it is split, keep with reason
-      `split`. Else update the fields that differ.
+      `split`. Else, if it is a transfer and the amount differs, keep with reason `transfer` and change
+      nothing, not even a date or cleared status that also differs. Else update the fields that differ.
    4. **No entry, `vanished` record.** Do nothing.
    5. **No entry, date before `startDate`.** Do nothing. The start date only stops creation: an entry that
       already exists is still updated or deleted.
@@ -198,10 +202,22 @@ own entry, and the user deletes the extra one.
    record id that has an entry, and every created id. It leaves out the ids that rule 2.2 deletes and
    rule 2.4 finds. So an item that vanishes and comes back is created again, without its old category.
 
+#### Transfers
+
+The user can link an entry to another account in Actual as a transfer. Deleting one side then normally
+deletes the other, and updating one side sets the other side's amount, but not its date or cleared status
+[V] (fact `actual.api.transfer_side_effects`). The other side can be locked, or belong to another record.
+So push never deletes a transfer or changes its amount. It still updates a date or cleared status when the
+amount is equal, for example when a pending transfer is booked.
+
 #### Repeated and interrupted pushes
 
 - Actual itself is the main record of what has been pushed, because it is read before each plan. The
   `pushed` list only tells "never pushed" from "deleted by the user".
+- A `pushed` list belongs to one target: one `accountId` together with one `actualAccountId`. When an
+  account is mapped to another Actual account, the caller starts with an empty list, so everything from the
+  start date is created there. The old entries stay where they are. `planPush` cannot check this; the task
+  that stores the list implements it.
 - The caller saves `pushedAfter` only after all operations have succeeded. If a push stops halfway, the
   next one reads Actual again and plans only what is missing.
 - A user who deletes an entry between an interrupted push and the next one gets it back once, because the
@@ -227,7 +243,7 @@ which a plan is carried out, errors, logging, the local budget copy and version 
 
 ## Acceptance criteria
 
-### Push (T047)
+### Push (T047, amended in T048)
 
 - [ ] P1 `resolvePushTargets` returns a target for each account whose `actual.account_id` is an open Actual
       account, with `start_date` copied. It returns an issue `unmapped`, `not-found` or `closed` for every
@@ -239,10 +255,10 @@ which a plan is carried out, errors, logging, the local budget copy and version 
       no other keys.
 - [ ] P3 When a pending record with an entry becomes booked, the plan has one update of that entry and no
       create. `changes` holds exactly the fields among date, amount and cleared that differ.
-- [ ] P4 An entry that the user has re-dated, re-priced or marked cleared or uncleared, and that is neither
-      reconciled nor split, is updated back to the record's values.
-- [ ] P5 A `vanished` record with one entry that is neither reconciled nor split gives one delete, and its
-      id is not in `pushedAfter`. If the same record is later `pending` or `booked`, it is created again.
+- [ ] P4 An entry that the user has re-dated, re-priced or marked cleared or uncleared, and that is not
+      reconciled, split or a transfer, is updated back to the record's values (transfers: P15).
+- [ ] P5 A `vanished` record with one entry that is not reconciled, split or a transfer gives one delete, and
+      its id is not in `pushedAfter`. If the same record is later `pending` or `booked`, it is created again.
 - [ ] P6 A reconciled or split entry that differs from its record, or whose record is `vanished`, gives no
       operation and one `kept` item, `locked` or `split` (`locked` when both apply). When nothing differs,
       it is not in `kept`.
@@ -261,11 +277,15 @@ which a plan is carried out, errors, logging, the local budget copy and version 
 - [ ] P13 The functions do no I/O and do not change their inputs. `index.ts` exports exactly the names in
       §Push, and the boundary test sees no import outside the allowed list in `CLAUDE.md`.
 - [ ] P14 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
+- [ ] P15 A transfer entry that is neither reconciled nor split gives no operation and one `kept` item
+      `transfer` when its record is `vanished` or has another amount, also when date or cleared differ too.
+      When only date or cleared differ, it is updated as usual. When nothing differs, it is not in `kept`. A
+      transfer that is also reconciled or split follows P6 (`locked`, then `split`).
 
 ## Invariants
 
 Property tests for Push. "Carrying out" a plan means applying its creates, updates and deletes to the list
-of entries in a test helper, where each create gets a new `actualId` and is neither reconciled nor split.
+of entries in a test helper, where each create gets a new `actualId` and is not reconciled, split or a transfer.
 
 - Idempotent: after carrying out a plan, planning again with `pushedAfter` gives no creates, updates or
   deletes, and the same `kept` and `pushedAfter`.
@@ -275,6 +295,7 @@ of entries in a test helper, where each create gets a new `actualId` and is neit
 - The plan does not depend on the order of `records`, `entries` or `pushed`.
 - Each record id is in at most one of `creates`, `updates`, `deletes` and `kept`.
 - No update or delete names an entry that is reconciled, split or not the app's own.
+- No delete and no update with an amount names a transfer.
 - A record that is missing from `records` never causes a delete.
 - After carrying out a plan, every entry with a given record's id that is not in `kept` has the record's
   date, amount and cleared status.
@@ -292,7 +313,7 @@ General:
 Every example and fixture carries `"_synthetic": true`. Shared setup, unless stated: target `acc-001` →
 `act-001`, `startDate` `2026-03-01`. Record `r1` has `transactionDate` 2026-03-10, amount −12000 and
 description "GROCERY 1". When booked, its `bookingDate` is 2026-03-12. `e1` is the entry with `importedId`
-`r1`, neither reconciled nor split. Short ids stand in for the real record ids. Amounts are in øre.
+`r1`, not reconciled, split or a transfer unless stated. Short ids stand in for the real record ids. Amounts are in øre.
 
 | # | Record | Entries in Actual | `pushed` | Expected plan |
 |---|---|---|---|---|
@@ -310,6 +331,9 @@ description "GROCERY 1". When booked, its `bookingDate` is 2026-03-12. `e1` is t
 | X12 start date | `r1` pending, `transactionDate` 2026-02-27 | none | none | empty plan; booked 2026-03-02 instead: create 03-02, cleared |
 | X13 duplicate | `r1` vanished | two with `importedId` `r1` | `[r1]` | kept `r1` `duplicate` |
 | X14 error | `r1` booked, `bookingDate` null | none | none | `missing-booking-date`, index 0 |
+| X17 transfer booked | `r1` booked | `e1` 03-10, −12000, uncleared, transfer | `[r1]` | update `e1`: date 03-12, cleared true |
+| X18 transfer, new amount | `r1` booked, amount −12550 | `e1` 03-10, −12000, uncleared, transfer | `[r1]` | no operations; kept `r1` `transfer` |
+| X19 transfer vanished | `r1` vanished | `e1` 03-10, −12000, uncleared, transfer | `[r1]` | no operations; kept `r1` `transfer`; `pushedAfter` `[r1]` |
 
 X15, accounts. Configured: `acc-001` → `act-001`, `acc-002` without `actual`, `acc-003` → `act-003`,
 `acc-004` → `act-004`. Actual has `act-001` (open) and `act-003` (closed). Result: one target, `acc-001`.
@@ -329,6 +353,9 @@ in the private instance config; the values below are synthetic.
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it | `"2026-03-01"` |
 
+The config task also adds the check that each `account_id` is used once. `resolvePushTargets` does not
+check it.
+
 Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api_key_ref`.
 
 ## Out of scope
@@ -346,20 +373,24 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Open questions
 
-- Can a new entry carry a chosen `imported_id`, is it returned unchanged when read, and is there a length
-  limit? Record ids can be long [?]: fact `actual.api.imported_id`. If ids do not fit, the connection spec
-  has to choose a shorter form.
-- Which call creates entries without Actual's own duplicate matching, and do the user's payee rules still
-  run [?]: fact `actual.api.import_matching`. Matching must not merge an entry into a hand-typed one (P10).
-- If the user turns an entry into a transfer, what happens to the other side when the entry is updated or
-  deleted [?]: fact `actual.api.transfer_side_effects`. When both accounts are pushed, this can also count
-  a transfer twice, which reconcile would report.
-- Does `@actual-app/api` keep a copy of the budget on disk, and is it encrypted [?]: fact
-  `actual.api.local_budget_copy`. ADR 0003 lets only `src/store` write to disk, so the connection spec must
-  settle this.
-- Behaviour when the server and the API package are on different releases (roughly monthly [V]) [?]: fact
-  `actual.api.version_compatibility`.
+The facts below were checked on 2026-12-19 by reading the source of one Actual release, not by running it.
+None of the open points blocks Push; the connection spec settles them.
+
+- A new entry can carry a chosen `imported_id`, which is returned unchanged [V]; Actual does not make it
+  unique [V] (fact `actual.api.imported_id`). No length limit was found, but long ids are untested [?]. If
+  they do not fit, the connection spec has to choose a shorter form.
+- `importTransactions` can merge a new entry into a hand-typed one, which would break P10;
+  `addTransactions` does no matching [V] (fact `actual.api.import_matching`).
+- The user's Actual rules run when an entry is created [V] (same fact). If a rule changes the amount, date
+  or cleared status, the next push puts it back (P4). Whether rules also run on an update is unknown [?].
+- When the user turns an entry into a transfer, Actual creates a new entry in the other account without
+  looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
+  the transfer counts twice there until the user removes one; reconcile would report it [L].
+- `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
+  ADR 0003 lets only `src/store` write to disk, so the connection spec must settle this.
+- Whether the API package must match the server's release is unknown [?] (fact
+  `actual.api.version_compatibility`).
 - A split entry is never changed, so an item that the user splits while it is pending stays uncleared after
-  booking. It stays in `kept` until the user corrects it [L].
+  booking. It stays in `kept` until the user corrects it [L]. The same holds for a transfer whose amount changes.
 - A bank that gives a booking date before the purchase date could move an existing entry to before
   `start_date`, where it is also part of the starting balance [U]. Reconcile would show the difference.

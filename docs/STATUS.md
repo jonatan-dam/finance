@@ -6,8 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T047 (actual-sync, spec-only, risk money: push logic): **merged**. ADR 0014 proposed.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T047, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T048 (actual-sync, feature, risk money: push logic): **spec written**, waiting for the spec gate.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T047, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
@@ -36,8 +36,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T047: five `actual.api.*` facts are [?] (imported_id, import_matching, transfer_side_effects,
-  local_budget_copy, version_compatibility); check before the connection spec.
+- T048: `pnpm task approve T048 spec` (or reject). The `actual.api.*` facts are now [V] from source, not run.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is

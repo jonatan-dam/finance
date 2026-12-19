@@ -8,6 +8,7 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 - Planning is pure (SPEC §Push, ADR 0014); only the connection part talks to the server.
 - The app owns amount, date and cleared status. Payee is set on creation only; category and notes never.
 - Entries that are reconciled, split or not the app's own are never changed or deleted.
+- A transfer is never deleted and its amount never changed, because that also changes the other account.
 - Never writes a balance, an opening balance or an adjustment entry.
 - Record ids and `importedId`s can hold amounts and text: never in logs or error messages.
 - Strings are compared in code-unit order (`<`), never with `localeCompare`.
