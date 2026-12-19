@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T052, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, next steps after the work folder: the library client in its own process (spec, then code with
+1. Actual sync, next steps after the work folder: the library client in its own process (T053 spec, then code with
    `allow_deps: true`; fact `actual.api.redirects` [V]: the API key follows a redirect); the config fields for the
    work directory, the account mapping and run settings (and a check that two accounts do not share one Actual
    account); storing the `pushed` list with wiring of fetch, store and push, and stop signals.
