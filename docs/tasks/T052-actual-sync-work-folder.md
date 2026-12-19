@@ -81,9 +81,10 @@ changed" means that the names, contents and modes in the work directory are the 
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** interface stubs and tests for K1 to K16, Z1 to Z8 and both work folder invariants (commit
-  "T052: hand-off tests"). In `src/actual-sync/`:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate. It has two open questions for the owner.
+- **Done in the plan phase:** `docs/tasks/T052-plan.md`, 5 steps (commit "T052: hand-off plan"). No code was changed.
+- **Done in the tests phase** (gate approved 2026-12-19): interface stubs and tests for K1 to K16, Z1 to Z8 and
+  both work folder invariants (commit "T052: hand-off tests"). In `src/actual-sync/`:
   - `push.boundaries.test.ts` (amended): K1, P13, C1: the exported names; built-ins only in `work-folder.ts`, and
     only the four; no network, timer, clock or console in any file.
   - `work-folder.types.test.ts`: K1: the types and the signature.
@@ -98,11 +99,11 @@ changed" means that the names, contents and modes in the work directory are the 
 - Proof: 104 tests in 9 files pass with the throwaway implementation. Shown to fail: 91 on the stubs, 4 on 48
   deliberate faults, 3 by the type check only. Not checked (names that existed before): 6. The tests noticed every
   one of the 48 faults. The work folder tests also passed 40 times in a row, five runs at a time.
-- **Next step:** `pnpm task approve T052 tests` or `pnpm task reject T052 tests "<reason>"`. Then the plan phase.
-- **Failing checks:** `pnpm test`: 91 tests of this task fail on the stubs, as intended; all others pass. Type
-  check, lint, `fixtures:check`, `secrets:scan` and `public:check` pass. `pnpm check` was not run as one command.
-- **Files changed:** `src/actual-sync/index.ts`, `src/actual-sync/types.ts`, the test files and helpers above,
-  `fixtures/actual-sync/work-folder-examples.json`, `docs/STATUS.md`, this file.
+- **Next step:** read "Open questions" in the plan, then `pnpm task approve T052 plan` (accepts both
+  recommendations) or `pnpm task reject T052 plan "<reason>"`. Then the implement phase starts at step 1.
+- **Failing checks:** `pnpm test src/actual-sync`: 91 of 449 tests fail on the stub, as intended. Type check and
+  lint pass. `pnpm check` was not run in the plan phase.
+- **Files changed in the plan phase:** `docs/tasks/T052-plan.md`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: what is the result when the lock file exists but cannot be written? SQLite then opens it for
   reading only and reports no error, but gives no exclusive lock. The test asks only that two runs never both get
   a folder, and that a refusal is `work-folder` or `busy`.
@@ -156,6 +157,12 @@ Settled by the test-writer, for the owner to check at the gate:
 - With `/` as the repository, every work directory is refused, because all are below it (rule 2). [L]
 - Not tested: that `remove` deletes the folder before it releases the lock. No test can see this reliably. [L]
 - The tests for other processes depend on `/` paths, modes and signals as on Linux, and refuse to run as root. [L]
+
+Settled by the planner, for the owner to check at the gate:
+- Recommended answers to the two SPEC-QUESTION lines: a lock file that cannot be read and written, or that is not
+  empty, gives `work-folder`. The second is slightly stricter than the SPEC. [L]
+- The journal is kept off the disk with SQLite's in-memory journal mode. Not run in the plan phase, because the
+  planner may write no files, not even temporary ones; the approved tests show it. [L]
 
 For the tests phase:
 - K6, K7, K13, K15 and K16 need child processes; K15 needs one with garbage collection exposed. Existing tests of
