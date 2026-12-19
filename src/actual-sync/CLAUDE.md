@@ -6,9 +6,12 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 ## Invariants
 - Idempotent: re-pushing the same transactions never duplicates them in Actual.
 - Planning is pure (SPEC §Push, ADR 0014). The run (SPEC §Connection, ADR 0015) talks to Actual only through
-  the injected `ActualClient`; only the client file may import `@actual-app/api` or touch the disk.
+  the injected `ActualClient`. Only the process that the client starts loads `@actual-app/api`, and only
+  the client's files touch the disk, inside the work directory (SPEC §The client, ADR 0016).
 - A run always closes the client. A failed client call stops it; nothing is retried.
 - The budget copy on disk is unencrypted and lives for one run only.
+- Delete only directories with the app's own name pattern, only while holding the lock, and never follow a
+  symbolic link. Never open the lock file except through `node:sqlite`.
 - The app owns amount, date and cleared status. Payee is set on creation only; category and notes never.
 - Entries that are reconciled, split or not the app's own are never changed or deleted.
 - A transfer is never deleted and its amount never changed, because that also changes the other account.
@@ -22,7 +25,8 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
-- May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`.
+- May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`. The work folder's file also
+  imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`.
 - Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `alerts`; never another module's internal files.
 - Network I/O to the Actual server only, through `@actual-app/api` (I/O boundary: ADR 0003).
 

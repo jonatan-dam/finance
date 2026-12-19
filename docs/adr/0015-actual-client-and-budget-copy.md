@@ -1,6 +1,7 @@
 # ADR 0015: Actual is reached through a small client, and its budget copy lives for one run
 
-- Status: accepted (2026-12-19, owner), with the rule for accounts without changes added in the T050 spec phase
+- Status: accepted (2026-12-19, owner), with the rule for accounts without changes added in the T050 spec phase.
+  ADR 0016 adds the library's own process and the lock on the work directory
 - Date: 2026-12-19
 
 ## Context

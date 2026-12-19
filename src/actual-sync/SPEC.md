@@ -7,12 +7,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Pushes clean transactions to a self-hosted Actual Budget through `@actual-app/api`, using an API key
 scoped to one budget, and reads Actual's balances back for reconcile. It never writes a balance.
 
-The module has two parts:
+The module has three parts:
 
 - **Push** (T047, amended in T048): pure logic. From the stored records and what Actual holds now, it decides
   what to create, update, delete or leave alone.
 - **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
-  closes. The client that wraps `@actual-app/api` is a follow-up task behind a small interface (ADR 0015).
+  closes. It reaches Actual through a small interface (ADR 0015).
+- **The client** (T051 for the work folder; the rest is a follow-up spec task): the implementation of that
+  interface with `@actual-app/api`, and the private folder for its budget copy (ADR 0016).
 
 ## Public API (TypeScript signatures)
 
@@ -243,11 +245,11 @@ configured account ids, `reason` values and error kinds may be logged.
 ### Connection
 
 One run reads Actual, plans each account with §Push, carries out the plans and reads the result back. It
-talks to Actual only through `ActualClient`, a small interface that tests replace with a fake. The client
-that implements it with `@actual-app/api` is a follow-up task; "The client" below lists what it must do.
+talks to Actual only through `ActualClient`, a small interface that tests replace with a fake. §The client
+describes the implementation with `@actual-app/api`.
 
 ```ts
-// ---- The client (implemented by a follow-up task) ----
+// ---- The client (see §The client) ----
 
 /** Why a client call failed. The kind is all there is: no message, path, URL, key or id. */
 export type ActualClientErrorKind =
@@ -428,23 +430,109 @@ as possible. Only one client call runs at a time.
 - `serverVersion` comes from the server. It is passed on only when it matches `^[0-9A-Za-z.+-]{1,32}$`, else
   it is null.
 
-#### The client
+<a id="the-client"></a>
 
-Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec turns them into criteria.
+### The client
 
+The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016). It has two parts:
+
+- **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
+- **Library client** (follow-up spec task): the calls to the library. Its requirements are listed below.
+
+#### Work folder
+
+```ts
+/** Why the work folder cannot be used. The kind is all there is: no path and no system message. */
+export type WorkFolderError = Extract<ActualClientErrorKind, "work-folder" | "busy" | "cleanup-failed">;
+
+export type WorkFolderResult<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: WorkFolderError };
+
+export type WorkFolderOptions = {
+  /** Config `actual.work_dir`. */
+  readonly workDir: string;
+  /** Absolute path of this repository; a work directory inside it is refused. */
+  readonly repoDir: string;
+};
+
+/** The private folder of one run. The work directory stays locked until `remove`. */
+export type WorkFolder = {
+  /** Absolute path, with symbolic links resolved. */
+  readonly path: string;
+  /** Deletes the folder with everything in it and releases the lock. Safe to call again. */
+  remove(): WorkFolderResult<null>;
+};
+
+/** Locks the work directory, deletes what crashed runs left, and creates an empty private folder. */
+export function openWorkFolder(options: WorkFolderOptions): WorkFolderResult<WorkFolder>;
+```
+
+Both functions are synchronous, never throw for input of the declared types, and never print anything.
+
+**Opening**, in this order. The first rule that fails gives the result.
+
+1. **Paths.** `workDir` and `repoDir` are absolute, and `workDir` has no `..` segment. Both exist, and
+   `workDir` is a directory. Otherwise `work-folder`. A symbolic link to a directory is followed, as for the
+   secrets directory. From here on only the resolved path is used.
+2. **Repository.** The work directory is not the repository's directory and not below it, compared on
+   resolved paths and by whole path segments. Otherwise `work-folder`.
+3. **Access.** Neither the group nor other users have any access (`mode & 0o077` is 0). Otherwise
+   `work-folder`. Up to this point nothing on disk has been changed.
+4. **Lock.** The lock file is `actual-lock` in the work directory. If it is missing, it is created empty, with
+   mode 0600. Anything there but a regular file gives `work-folder`. The run opens it with `node:sqlite` and
+   starts an exclusive transaction without waiting. When another holder has the lock, also in the same
+   process, the result is `busy`. Any other failure gives `work-folder`. Nothing is ever written in the file,
+   and it is never deleted.
+5. **Leftovers.** Every directory directly in the work directory whose name matches
+   `^actual-run-[0-9a-f]{32}$` is deleted with its contents. If any cannot be deleted, the others still are, and
+   the result is `cleanup-failed`. If the work directory cannot be listed, it is `work-folder`. Everything else is
+   left alone: other names, and files or symbolic links with such a name. A symbolic link inside a leftover is
+   deleted, never followed.
+6. **New folder.** A new directory `actual-run-` plus 32 random hex digits, with mode 0700. If it cannot be
+   created, the result is `work-folder`.
+
+An error in step 5 or 6 releases the lock.
+
+While the lock is held, the process must not open the lock file in any other way. On Linux, closing it would
+also drop the SQLite lock [L]. So an existing lock file is inspected without opening it, and a missing one is
+created with a call that fails if the file exists.
+
+**Removing.** `remove` deletes the folder with the same rule for symbolic links. A folder that is already gone
+counts as deleted. Then it releases the lock, also when the deletion failed (`cleanup-failed`). A later call
+returns the same result again without touching the disk. After a failure, the next run tries again (step 5) and
+stops with `cleanup-failed` until it succeeds.
+
+**Limits.** Deleting does not overwrite the data, which is one more reason for a memory-backed directory. The
+work directory must be on a local file system, because locks on network file systems are unreliable [L].
+
+#### Requirements for the library client
+
+Decided in T049 and T051. The follow-up spec turns them into criteria.
+
+- **Own process.** `open` first opens the work folder and then starts one child process, the only place that
+  loads the library. The process gets its values as messages, never as arguments or environment variables, and
+  inherits no secret. Its output is discarded, because the library always prints warnings and errors, which can
+  hold budget data [V] (fact `actual.api.console_output`). It ends by itself when the app's process is gone.
 - **Budget copy.** The library keeps an unencrypted copy of the budget on disk [V] (fact
-  `actual.api.local_budget_copy`). Each run uses a new private folder inside `actual.work_dir` and deletes it
-  in `close`. `open` first removes folders that a crash left behind, but never one that is in use (`busy`).
+  `actual.api.local_budget_copy`). It is kept only in the work folder. `close` ends the process, waits until it is
+  gone, and then removes the folder.
+- **Time limit.** Every call, `close` included, ends within `actual.step_timeout_ms`. A call that passes it
+  gives `timeout`, and the process is ended.
+- **Stop signal.** `close` may be called at any time, also during another call, and more than once. A command
+  that receives a stop signal can so delete the budget copy before it exits.
+- **Login.** The API key goes to `init` as `sessionToken`, without `password` [V] (fact
+  `actual.api.api_key_login`). The key and the encryption password go only to the configured server.
 - **Encrypted budgets.** Supported when `actual.encryption_password_ref` is set, else `password-required`.
 - **Versions.** The client never compares versions. A budget that does not open gives `incompatible`, before
   anything is written. The server's version is returned so that a difference can be shown.
-- **Time limit.** Every call, `close` included, ends within `actual.step_timeout_ms` with `timeout`. Work
-  that continues in the library after that must not outlive `close` or leave a budget copy behind.
+- **Sync.** The library also sends changes by itself, and a failure of that does not reach the caller. Only
+  `sync()` reports one [V] (fact `actual.api.sync_behaviour`). So only a successful `sync()` counts.
+- **Errors.** Library codes become error kinds [V] (fact `actual.api.error_codes`). What cannot be told apart is
+  `failed`. Library messages are never passed on.
 - **Mapping.** Creation uses a method that does not match existing entries [V] (fact
   `actual.api.import_matching`). A split entry is given once. An amount that is not a safe integer, or an
   invalid date, gives `invalid-response`.
-- **Secrets.** The API key and the password are passed in as values and go only to the configured server.
-  Library messages are never passed on or printed, because they can hold paths, ids or budget data.
 
 ## Acceptance criteria
 
@@ -480,8 +568,8 @@ Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec tu
 - [ ] P12 `actualBalance` returns the sum of the cleared or reconciled entries and the sum of the others. A
       split entry counts once, and an empty list gives zero for both.
 - [ ] P13 The functions do no I/O and do not change their inputs. `index.ts` exports exactly the names in
-      §Push and, once T050 is implemented, §Connection. The boundary test sees no import outside the allowed
-      list in `CLAUDE.md`.
+      §Push, §Connection and, once the work folder is implemented, §Work folder (K1). The boundary test sees no
+      import outside the allowed list in `CLAUDE.md`.
 - [ ] P14 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 - [ ] P15 A transfer entry that is neither reconciled nor split gives no operation and one `kept` item
       `transfer` when its record is `vanished` or has another amount, also when date or cleared differ too.
@@ -492,9 +580,10 @@ Requirements for the follow-up task, decided in T049 (ADR 0015). Its own spec tu
 
 Tests use a fake `ActualClient` that keeps synthetic entries in memory and records its calls.
 
-- [ ] C1 `index.ts` exports exactly the names in §Push and §Connection; the only new runtime export is
-      `runPush`. No source file of the module imports a package or a `node:` built-in, or uses the network,
-      disk, a timer, a clock or the console. (The client task widens this for its own file.)
+- [ ] C1 `index.ts` exports exactly the names in §Push and §Connection, with `runPush` as the only runtime
+      export of §Connection. No source file of the module imports a package or a `node:` built-in, or uses the
+      network, disk, a timer, a clock or the console. (K1 widens both points for the work folder, and the
+      library client will do so for its own files.)
 - [ ] C2 A push of one account with creates, updates and deletes calls, in this order: `open`, `accounts`,
       `entries`, one `create` with the plan's whole list, each `update`, each `remove`, `sync`, `entries`,
       `close`. An empty list gives no call. A second account starts only after the first one's read-back.
@@ -538,6 +627,53 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
       of the declared types makes `runPush` reject, and no input is changed.
 - [ ] C17 Every Connection example below passes as a test; every fixture carries `"_synthetic": true`.
 
+### The client: work folder (T051)
+
+Tests use real temporary directories, run as an ordinary user (not root), and contain invented files only.
+"Nothing changed" means that the names, contents and modes in the work directory are the same as before.
+
+- [ ] K1 `index.ts` also exports `openWorkFolder` and the types `WorkFolder`, `WorkFolderError`,
+      `WorkFolderOptions` and `WorkFolderResult`, and nothing else new. One source file holds the work folder. It
+      may import `node:fs`, `node:path`, `node:crypto` and `node:sqlite`; the rules of C1 stand for all others.
+- [ ] K2 For an empty work directory with mode 0700, the result is a new, empty directory directly in it, with
+      mode 0700, a name that matches `^actual-run-[0-9a-f]{32}$` and its absolute path in `path`. The work
+      directory then also holds `actual-lock`, an empty regular file with mode 0600, and nothing else. A run
+      after `remove` gets another name.
+- [ ] K3 Each of these gives `work-folder`, and nothing is created or changed: `workDir` `""`, relative, with a
+      `..` segment, with a NUL character, missing, a regular file, or a symbolic link to nothing; `repoDir`
+      relative or missing.
+- [ ] K4 A work directory that is the repository's directory, or below it, gives `work-folder` with nothing
+      changed, also when it is reached through a symbolic link. One next to it, whose name only starts with the
+      repository's name, is accepted. A symbolic link to a valid directory is accepted, and `path` is then below
+      the resolved directory.
+- [ ] K5 With the modes 0701, 0704, 0710, 0740, 0750, 0755, 0770 and 0777, the result is `work-folder` with
+      nothing changed. The app never changes the mode of the work directory.
+- [ ] K6 While a folder is open, another `openWorkFolder` gives `busy`, both in the same process and in another
+      one. It changes nothing, and the first folder keeps its files. After it, the lock still holds against a
+      third attempt from another process. After `remove` of the first folder, opening succeeds.
+- [ ] K7 When a process with an open folder that holds files is killed with SIGKILL, the next `openWorkFolder`
+      succeeds, and the old folder is gone.
+- [ ] K8 Several leftover folders with nested files and directories are all deleted. A symbolic link inside one,
+      to a file or directory elsewhere, does not change its target. Untouched are: names that nearly match (31 or
+      33 digits, an upper-case digit, another prefix), and a regular file or a symbolic link to a directory whose
+      name does match.
+- [ ] K9 With two leftovers, of which one cannot be deleted because it holds a directory without write access
+      with a file in it, the result is `cleanup-failed`. The other leftover is gone, no new folder exists and the
+      lock is free. After access is restored, the next call succeeds and the leftover is gone.
+- [ ] K10 When `actual-lock` is a directory, a symbolic link (to an empty file, or to nothing), a named pipe or a
+      text file that is not a database, the result is `work-folder`. It comes without waiting, the item and the
+      link's target are unchanged, and no leftover is deleted.
+- [ ] K11 `remove` deletes the folder with nested content and gives `ok`, and only `actual-lock` is left of what
+      the app created. It also gives `ok` when the folder was already gone. A second call gives `ok` and changes
+      nothing, also when a new folder has been opened or one was made at the old path.
+- [ ] K12 When the folder cannot be deleted, `remove` gives `cleanup-failed` and frees the lock. A second call
+      gives the same, also after access has been restored. `openWorkFolder` gives `cleanup-failed` as long as the
+      folder cannot be deleted, and succeeds once it can.
+- [ ] K13 Both functions return their result directly, not as a promise. `remove`, called in a process's `exit`
+      handler, deletes the folder. With a distinctive marker in all paths and file contents, no failing result
+      holds more than `ok` and `error`, and no marker appears on the standard output or the standard error.
+- [ ] K14 Every Work folder example below passes as a test.
+
 ## Invariants
 
 Property tests for Push. "Carrying out" a plan means applying its creates, updates and deletes to the list
@@ -566,6 +702,12 @@ Property tests for Connection, with the in-memory fake:
 - A preview never changes the fake's entries. Its counts equal those of a push made right after it.
 - At most one client call is in progress at any time, and none follows `close`.
 - Entries that are reconciled, split or not the app's own are the same before and after any run.
+
+Property tests for the work folder, with generated content of the work directory:
+
+- After a successful open, the only directory with the app's name pattern is the new one, and everything that is
+  not a leftover is unchanged.
+- For any sequence of opening, removing and leaving folders open, at most one folder is open at a time.
 
 General:
 
@@ -629,6 +771,19 @@ null.
 
 Counts are creates/updates/deletes.
 
+Work folder examples. `W` is an existing directory with mode 0700 outside the repository, unless stated. `A` and
+`B` stand for `actual-run-` with 32 times the digit `a` or `b`. `N` is the new folder.
+
+| # | Before | Call | Result | In `W` afterwards |
+|---|---|---|---|---|
+| Z1 first run | empty | open | ok, `N` | `actual-lock`, `N` |
+| Z2 normal end | after Z1, with `N/budget/data.txt` | `remove` | ok | `actual-lock` |
+| Z3 after a crash | `actual-lock`, `A/budget/data.txt`, `B` | open | ok, `N` | `actual-lock`, `N` |
+| Z4 other files | `notes.txt`, `actual-run-old/data.txt` | open | ok, `N` | both unchanged, `actual-lock`, `N` |
+| Z5 second run | after Z1 | open again | `busy` | `actual-lock`, `N` |
+| Z6 missing | `W` does not exist | open | `work-folder` | `W` still does not exist |
+| Z7 readable by others | empty, mode 0755 | open | `work-folder` | empty, mode 0755 |
+
 ## Config options
 
 New instance-config fields. A follow-up config task adds them to the `src/config` schema. Owner values live
@@ -640,7 +795,7 @@ in the private instance config; the values below are synthetic.
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it | `"2026-03-01"` |
 | `actual.max_deletes_per_account` | integer ≥ 0 | required | Most entries that one run may delete in one account; with more, nothing is written there | `10` |
-| `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It is unencrypted, so a memory-backed directory is recommended | `"/run/example-app/actual"` |
+| `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It must exist on a local file system, with access for the app's user only (mode 0700). The copy is unencrypted, so a memory-backed directory is recommended; the service setup creates it at every start | `"/run/example-app/actual"` |
 | `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | The password of a budget with end-to-end encryption | `"secret:actual-encryption-password"` |
 | `actual.step_timeout_ms` | integer ≥ 1 | required | Time limit for one client call, a full budget download included | `60000` |
 
@@ -651,11 +806,15 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: library client and work folder (spec). It implements `ActualClient` with
-  `@actual-app/api`; see §Connection, "The client".
+- Follow-up task: Actual sync: implement the work folder. It needs no new dependency.
+- Follow-up task: Actual sync: library client in its own process (spec). It covers §Requirements for the library
+  client; the code then gets a task of its own, with the new dependency.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
-  resolving the secrets, the schedule and a command for the preview.
+  resolving the secrets, the schedule, a command for the preview, and a handler that calls `close` when the
+  command gets a stop signal (SIGINT, SIGTERM or SIGHUP) and exits after it.
+- Creating the work directory or changing its permissions, checking that it is memory-backed, and overwriting
+  deleted data. Checks of access lists (ACLs), of parent directories and for a run as root.
 - Retrying within a run, and continuing with other accounts after a failed client call.
 - Comparing balances and matching transfers (reconcile). Both sides of a transfer between own accounts are
   pushed as two ordinary entries.
@@ -668,17 +827,25 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 ## Open questions
 
 The facts below were checked on 2026-12-19 by reading the source of one Actual release, not by running it.
-None of the open points blocks Push or the run in §Connection. The client task needs them settled:
+None of the open points blocks Push or the run in §Connection.
 
-- How the API key is given to the library [?] (fact `actual.api.api_key_login`).
-- Whether changes are sent to the server by themselves before `sync`, and how a failed sync shows [?] (fact
-  `actual.api.sync_behaviour`). A run is correct either way.
-- Which errors the library gives for a refused key, an unknown budget, a missing or wrong password and an
-  unreachable server [?] (fact `actual.api.error_codes`). Where they cannot be told apart, the kind is `failed`.
-- Whether the library prints to the console, and how to turn that off [?] (fact `actual.api.console_output`).
-- Whether the library runs on the Node.js version in `package.json`, and whether it needs native code or
-  install scripts [?] (fact `actual.api.node_runtime`).
-- Whether a library call can be stopped after a time limit, or needs its own process for that [?].
+For the work folder:
+
+- Whether the SQLite lock is released however the process ends, holds between two connections in one process, and
+  is dropped when the process closes the file another way [?] (fact `sqlite.lock_release`). The rules assume
+  yes three times [L]; K6 and K7 test the first two.
+- A process for the library that outlives a crashed app for a moment could still write while the next run
+  deletes its folder. The deletion then works or gives `cleanup-failed` [L].
+
+For the library client, to settle in its own spec:
+
+- Whether the library follows redirects and could send the API key to another host [?] (fact
+  `actual.api.redirects`).
+- The library requires Node.js 22 or newer and needs native code through `better-sqlite3`, without an install
+  script of its own [V] (fact `actual.api.node_runtime`). It has not been run on the version in `package.json`,
+  and not all indirect dependencies were checked [?].
+- Whether the library works under Node's permission model, which could limit its process to the work folder [?].
+- How a server certificate from a private authority is accepted, when the process inherits no environment [?].
 
 Other points:
 
@@ -688,8 +855,8 @@ Other points:
 - `importTransactions` can merge a new entry into a hand-typed one, which would break P10;
   `addTransactions` does no matching [V] (fact `actual.api.import_matching`).
 - The user's Actual rules run when an entry is created [V] (same fact). If a rule changes the amount, date
-  or cleared status, the next push puts it back (P4). Whether rules also run on an update is unknown [?] (fact
-  `actual.api.rules_on_update`). If they do, such an entry differs after every push; `differences` shows it.
+  or cleared status, the next push puts it back (P4). Rules do not run on an update [V] (fact
+  `actual.api.rules_on_update`), so it then stays that way.
 - A rule that turns a new entry into a transfer can add an entry to an account whose balance was already read
   back in the same run. The next run then reads the new balance [L].
 - The user can change Actual while a run is in progress. An entry locked after it was read could still be
@@ -698,7 +865,7 @@ Other points:
   looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
   the transfer counts twice there until the user removes one; reconcile would report it [L].
 - `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
-  ADR 0015 settles where it may live and when it is deleted.
+  ADR 0015, ADR 0016 and §Work folder settle where it may live and when it is deleted.
 - The API does not compare its version with the server's, but refuses an incompatible budget file [V] (fact
   `actual.api.version_compatibility`). Whether syncing works in every combination of releases is unknown [?].
 - A split entry is never changed, so an item that the user splits while it is pending stays uncleared after

@@ -762,6 +762,34 @@
       "notes": "Placeholder from T049, checked 2026-12-19 against release 26.12.0 by reading the source, not by running it; the docs do not describe this. [V] updateTransaction writes the given fields directly to the database. [V] The only automatic change to the updated entry seen before that write is that the category is cleared, for a split parent or an off-budget account when the update includes the account. [V] Rules do run on the new entry in the other account when an update turns an entry into a transfer, and can set its notes, cleared status and schedule. [V] Rules run when an entry is created (actual.api.import_matching)."
     },
     {
+      "id": "actual.api.redirects",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-19",
+      "trigger": null,
+      "notes": "Whether @actual-app/api follows HTTP redirects from the server, and whether it then sends the API key to another host; also whether it contacts any host other than the configured server (T051)."
+    },
+    {
+      "id": "sqlite.lock_release",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-19",
+      "trigger": null,
+      "notes": "SQLite on Linux: whether the lock of BEGIN EXCLUSIVE on an empty database file is released when the process ends in any way, whether two connections in one process exclude each other, whether opening and closing the same file outside SQLite in the same process drops the lock, and what the documentation says about network file systems (T051)."
+    },
+    {
       "id": "tax.withholding.months",
       "value": "10.5",
       "unit": "months",
