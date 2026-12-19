@@ -5,7 +5,10 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 
 ## Invariants
 - Idempotent: re-pushing the same transactions never duplicates them in Actual.
-- Planning is pure (SPEC §Push, ADR 0014); only the connection part talks to the server.
+- Planning is pure (SPEC §Push, ADR 0014). The run (SPEC §Connection, ADR 0015) talks to Actual only through
+  the injected `ActualClient`; only the client file may import `@actual-app/api` or touch the disk.
+- A run always closes the client. A failed client call stops it; nothing is retried.
+- The budget copy on disk is unencrypted and lives for one run only.
 - The app owns amount, date and cleared status. Payee is set on creation only; category and notes never.
 - Entries that are reconciled, split or not the app's own are never changed or deleted.
 - A transfer is never deleted and its amount never changed, because that also changes the other account.
