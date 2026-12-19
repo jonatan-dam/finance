@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T048, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, next tasks: the server connection (spec first; its implementation needs `allow_deps: true`
+1. Actual sync: T049, the server connection (spec). After it: its implementation (needs `allow_deps: true`
    for `@actual-app/api` and must amend `push.boundaries.test.ts`), the config mapping of accounts to Actual
    with a start date (and a check that two accounts do not share one Actual account), and storing the
    `pushed` list with wiring of fetch, store and push.
