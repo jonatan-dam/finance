@@ -62,9 +62,10 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047, ame
       transfer that is also reconciled or split follows P6 (`locked`, then `split`).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done in the plan phase:** `docs/tasks/T048-plan.md`, four steps, no open questions (commit "T048: hand-off
-  plan"). No code or test changed.
+- **Phase and state:** implement phase done; all four plan steps finished without deviations.
+- **Done in the implement phase:** commits "T048: resolve push targets and add up the Actual balance",
+  "T048: validate the input of a push plan" and "T048: plan the push of one account". No test, fixture or
+  helper changed.
 - **Done in the tests phase:** interface stubs, synthetic fixture, test helper and eight test files (commit
   "T048: hand-off tests"):
   - `push.examples.test.ts`: P14, examples X1 to X19 from `fixtures/actual-sync/push-examples.json`.
@@ -78,12 +79,10 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047, ame
   - `push.types.test.ts`: P13 (types and signatures as in the SPEC, by the type checker).
 - Proof: 160 tests in 8 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 7 on
   76 deliberate faults, 6 by the type check only. Not checked (names that existed before): 0.
-- **Next step:** after the plan gate, the implement phase starts with step 1 of the plan (`accounts.ts` and
-  `balance.ts`).
-- **Failing checks:** by design, `pnpm test src/actual-sync` has 147 failing and 13 passing tests until the
-  functions are implemented (run again in the plan phase). `pnpm typecheck` passes. The other checks were not
-  run in the plan phase.
-- **Files changed in the plan phase:** `docs/tasks/T048-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the code review and the security review of the task branch.
+- **Failing checks:** none. `pnpm check` passes, including all 160 tests in `src/actual-sync`.
+- **Files changed in the implement phase:** `src/actual-sync/accounts.ts`, `balance.ts`, `dates.ts`,
+  `validate.ts`, `plan.ts` and `index.ts` in the same folder, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The behaviour was specified in T047 as P1 to P14 and X1 to X16. The spec phase confirmed them and changed
