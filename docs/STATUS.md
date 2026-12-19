@@ -6,15 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T050 (actual-sync, risk money: implement the push run): implement phase done, ready for review.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T049, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015 accepted; 0009 accepted (T022).
+T050 (actual-sync, risk money: implement the push run): **merged**. T049 (spec): merged. ADR 0015 accepted.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T050, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T050 Actual sync: implement the push run (no new dependency; review left);
-   then the library client and work folder (spec, after the placeholder facts are checked; code with
+1. Actual sync: the library client and work folder (spec, after the placeholder facts are checked; code with
    `allow_deps: true`); the config mapping and run settings (and a check that two accounts do not share one
    Actual account); storing the `pushed` list with wiring of fetch, store and push.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).

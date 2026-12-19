@@ -75,7 +75,7 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
       `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all four plan steps are finished.
+- **Phase and state:** merge gate: status written as merged.
 - **Done (implement phase):** "T050: arguments, client calls, opening and closing of a run" (steps 1 and 2) and
   "T050: plan, write and read back each account" (step 3). Step 4 was the read-through and `pnpm check`.
   No test, fixture or helper was changed.
