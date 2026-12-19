@@ -1,10 +1,16 @@
 # src/actual-sync
 
-Purpose: Pushes clean transactions and balances to a self-hosted Actual Budget through `@actual-app/api`, using an API key scoped to one budget.
+Purpose: Pushes clean transactions to a self-hosted Actual Budget through `@actual-app/api`, using an API key scoped to one budget, and reads balances back.
 Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is imported from outside).
 
 ## Invariants
 - Idempotent: re-pushing the same transactions never duplicates them in Actual.
+- Planning is pure (SPEC §Push, ADR 0014); only the connection part talks to the server.
+- The app owns amount, date and cleared status. Payee is set on creation only; category and notes never.
+- Entries that are reconciled, split or not the app's own are never changed or deleted.
+- Never writes a balance, an opening balance or an adjustment entry.
+- Record ids and `importedId`s can hold amounts and text: never in logs or error messages.
+- Strings are compared in code-unit order (`<`), never with `localeCompare`.
 - The API key is scoped to one budget [V] and never logged.
 - Loan accounts are off-budget; transfers to them need a category [L].
 - Money is integer øre; never a float for money.
