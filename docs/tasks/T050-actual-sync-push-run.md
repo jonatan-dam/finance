@@ -75,11 +75,12 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
       `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T050-plan.md` is ready for the plan gate (4 steps, no open
-  questions).
-- **Done:** the plan (commit "T050: hand-off plan"). Before it, in the tests phase (commit "T050: hand-off
-  tests"): interface stubs, an in-memory fake client, and tests for C1 to C17 and the Connection invariants.
-  All in `src/actual-sync/` unless stated:
+- **Phase and state:** implement phase done; all four plan steps are finished.
+- **Done (implement phase):** "T050: arguments, client calls, opening and closing of a run" (steps 1 and 2) and
+  "T050: plan, write and read back each account" (step 3). Step 4 was the read-through and `pnpm check`.
+  No test, fixture or helper was changed.
+- **Tests (approved at the tests gate):** C1 to C17 and the Connection invariants, in `src/actual-sync/` unless
+  stated:
   - `push.boundaries.test.ts` (amended): C1, P13: the exported names; its static checks of imports, network,
     disk, timers, clock and console read every source file, so they cover the run too.
   - `run.types.test.ts`: C1: the Connection types and the signature of `runPush`.
@@ -94,11 +95,10 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
   - `tests/helpers/actual-run.ts`: the fake client and the builders.
 - **Proof (tests phase):** 205 tests in 9 files pass with the throwaway implementation. Shown to fail: 189 on
   the stubs, 2 on 42 deliberate faults, 6 by the type check only. Not checked (names that existed before): 8.
-- **Next step:** after the plan gate, the implement phase starts with step 1 of the plan: `run.ts` with the
-  argument checks, and `runPush` in `index.ts` as a re-export.
-- **Failing checks:** `pnpm test`: the 189 tests that need `runPush` fail on the stub, as intended; the other
-  6837 pass. Type check, lint and `format:check` pass.
-- **Files changed (plan phase):** `docs/tasks/T050-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** review of the branch against the SPEC and the plan.
+- **Failing checks:** none. `pnpm check` passes, with all 355 tests in `src/actual-sync`.
+- **Files changed (implement phase):** `src/actual-sync/run.ts`, `src/actual-sync/run-account.ts`,
+  `src/actual-sync/client-calls.ts`, `src/actual-sync/index.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 Settled in the spec phase (2026-12-19, owner decisions from the interview):
@@ -128,6 +128,10 @@ Settled by the planner:
   object cannot turn a preview into a push. [L]
 - An exception while the accounts from the client are matched to the config stops the run at step `accounts`
   with `unexpected`. The SPEC names no step for it; `close` still follows. [L]
+
+Settled by the implementer:
+- Plan steps 1 and 2 are one commit, because both build the frame of `run.ts`. The behaviour follows the plan
+  without deviations. [L]
 
 Assumptions made when the task was created:
 - Risk is `money`: the run creates, changes and deletes entries with amounts and returns balances. The API
