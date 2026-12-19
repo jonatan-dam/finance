@@ -2,6 +2,7 @@
 // injected client.
 import { resolvePushTargets } from "./accounts.js";
 import { attempt, type CallClient, clientCaller, type Stopped } from "./client-calls.js";
+import { runAccount } from "./run-account.js";
 import type {
   ActualClient,
   PushAccountIssue,
@@ -48,6 +49,7 @@ async function handleAccounts(
   client: ActualClient,
   call: CallClient,
   accounts: readonly PushRunAccount[],
+  options: PushRunOptions,
 ): Promise<Pick<PushRun, "stopped" | "issues" | "accounts">> {
   const found = await call(
     "accounts",
@@ -66,10 +68,23 @@ async function handleAccounts(
   if (!resolved.ok) return { stopped: resolved.stopped, ...withoutTargets(accounts) };
 
   const { targets, issues } = resolved.value;
-  const stopped: Stopped | null = null;
-  const outcomes = targets.map(
-    ({ accountId }): PushAccountOutcome => ({ accountId, status: "not-done" }),
-  );
+  const targetsById = new Map(targets.map((t) => [t.accountId, t]));
+  const outcomes: PushAccountOutcome[] = [];
+  let stopped: Stopped | null = null;
+  for (const account of accounts) {
+    const accountId = account.config.id;
+    const target = targetsById.get(accountId);
+    if (target === undefined) continue; // already in `issues`
+    if (stopped === null) {
+      const handled = await runAccount(client, call, target, account, options);
+      if (handled.ok) {
+        outcomes.push(handled.value);
+        continue;
+      }
+      stopped = handled.stopped;
+    }
+    outcomes.push({ accountId, status: "not-done" });
+  }
   return { stopped, issues, accounts: outcomes };
 }
 
@@ -102,7 +117,7 @@ export async function runPush(
     () => null,
   );
   const handled = opened.ok
-    ? await handleAccounts(client, call, accounts)
+    ? await handleAccounts(client, call, accounts, { mode, maxDeletes })
     : { stopped: opened.stopped, ...withoutTargets(accounts) };
   const closed = await call(
     "close",
