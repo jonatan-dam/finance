@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T052 (actual-sync, risk security: implement the work folder): **plan phase done, waits for the plan gate**.
+T052 (actual-sync, risk security: implement the work folder): **implement phase done, `pnpm check` passes; next is the review**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T051, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T052, Actual sync: implement the work folder (implement phase after the plan gate; the plan has two open questions).
+1. T052, Actual sync: implement the work folder (code review and security pass, then merge).
    Then the library client in its own process (spec, then code with `allow_deps: true`; fact
    `actual.api.redirects` [V]: the API key follows a redirect); the config mapping and run settings (and a
    check that two accounts do not share one Actual account); storing the `pushed` list with wiring of fetch,

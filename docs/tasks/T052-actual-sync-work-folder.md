@@ -81,8 +81,10 @@ changed" means that the names, contents and modes in the work directory are the 
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate. It has two open questions for the owner.
-- **Done in the plan phase:** `docs/tasks/T052-plan.md`, 5 steps (commit "T052: hand-off plan"). No code was changed.
+- **Phase and state:** implement phase done; all 5 plan steps are finished, without deviations.
+- **Done in the implement phase:** `openWorkFolder` in `work-folder.ts`, re-exported by `index.ts`. Commits: "T052: check
+  the work directory's paths and access", "T052: lock the work directory" and "T052: delete leftovers, create and
+  remove the run folder". All 449 tests of the module pass; the work folder tests (93) passed 10 times in a row.
 - **Done in the tests phase** (gate approved 2026-12-19): interface stubs and tests for K1 to K16, Z1 to Z8 and
   both work folder invariants (commit "T052: hand-off tests"). In `src/actual-sync/`:
   - `push.boundaries.test.ts` (amended): K1, P13, C1: the exported names; built-ins only in `work-folder.ts`, and
@@ -99,16 +101,10 @@ changed" means that the names, contents and modes in the work directory are the 
 - Proof: 104 tests in 9 files pass with the throwaway implementation. Shown to fail: 91 on the stubs, 4 on 48
   deliberate faults, 3 by the type check only. Not checked (names that existed before): 6. The tests noticed every
   one of the 48 faults. The work folder tests also passed 40 times in a row, five runs at a time.
-- **Next step:** read "Open questions" in the plan, then `pnpm task approve T052 plan` (accepts both
-  recommendations) or `pnpm task reject T052 plan "<reason>"`. Then the implement phase starts at step 1.
-- **Failing checks:** `pnpm test src/actual-sync`: 91 of 449 tests fail on the stub, as intended. Type check and
-  lint pass. `pnpm check` was not run in the plan phase.
-- **Files changed in the plan phase:** `docs/tasks/T052-plan.md`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: what is the result when the lock file exists but cannot be written? SQLite then opens it for
-  reading only and reports no error, but gives no exclusive lock. The test asks only that two runs never both get
-  a folder, and that a refusal is `work-folder` or `busy`.
-- SPEC-QUESTION: is a lock file of exactly one byte "a text file that is not a database" (K10)? SQLite treats it as
-  empty and locks it. K10 is tested with longer texts only.
+- **Next step:** the code review and the security pass of the branch.
+- **Failing checks:** none; `pnpm check` passes.
+- **Files changed in the implement phase:** `src/actual-sync/work-folder.ts` (new), `src/actual-sync/index.ts`,
+  `docs/STATUS.md`, this file. No test, fixture or helper was changed.
 
 ## Decisions and assumptions (with labels)
 Assumptions made when the task was created:
@@ -163,6 +159,12 @@ Settled by the planner, for the owner to check at the gate:
   empty, gives `work-folder`. The second is slightly stricter than the SPEC. [L]
 - The journal is kept off the disk with SQLite's in-memory journal mode. Not run in the plan phase, because the
   planner may write no files, not even temporary ones; the approved tests show it. [L]
+
+Settled in the implement phase:
+- Both recommendations of the plan are implemented as written: a lock file that cannot be read and written, or that
+  is not empty, gives `work-folder`. The SPEC text does not say so explicitly yet. [L]
+- The in-memory journal mode does keep `actual-lock-journal` off the disk: the tests of K2 and Z1 pass on the
+  Node.js version in use. [L]
 
 For the tests phase:
 - K6, K7, K13, K15 and K16 need child processes; K15 needs one with garbage collection exposed. Existing tests of
