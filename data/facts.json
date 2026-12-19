@@ -763,31 +763,41 @@
     },
     {
       "id": "actual.api.redirects",
-      "value": "unknown",
+      "value": "Follows redirects (up to 20), also to another host or from https to http, and then still sends the API key, because the X-ACTUAL-TOKEN header is not removed",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "Whether @actual-app/api follows HTTP redirects from the server, and whether it then sends the API key to another host; also whether it contacts any host other than the configured server (T051)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: server/post.ts, with cloud-storage.ts, sync/index.ts and platform/server/fetch/index.api.ts; Node.js v26.13.1 source: undici fetch/index.js and fetch/request.js",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/post.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading @actual-app/api or Node.js; otherwise every three months",
+      "notes": "Placeholder from T051, checked 2026-12-19 against Actual 26.12.0 and Node.js 26.13.1 (2026-11-11) by reading the source, not by running it. [V] The API build uses Node's global fetch and sets no redirect option in the files read, and fetch follows by default. [?] Whether init has an option for this was not checked separately; none was seen. [V] On a redirect to another origin, Node removes only the authorization, proxy-authorization, cookie and host headers. Another origin also means another port or scheme on the same host. [V] A 301, 302 or 303 answer to a POST is followed as a GET without the body. [L] A 307 or 308 repeats the POST with its body, so sync data, and the key where it is sent in the body (the encryption password check), would reach the other host too. [L] The library copies globalThis.fetch when it is loaded, so a process that replaces it first with a version that refuses redirects would prevent this; not tested. [V] No fixed host was found in the files read (post, cloud-storage, server-config, main, api, sync, auth, accounts, encryption, budgetfiles, schedules, update): addresses are built from the configured server URL. [?] The other files and the dependencies were not read, so contact with another host is not fully excluded."
     },
     {
       "id": "sqlite.lock_release",
-      "value": "unknown",
+      "value": "On Linux the lock is released when the process ends, also when it is killed; two connections in one process exclude each other; closing the file outside SQLite in the same process drops the lock; SQLite advises against network file systems",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-19",
-      "trigger": null,
-      "notes": "SQLite on Linux: whether the lock of BEGIN EXCLUSIVE on an empty database file is released when the process ends in any way, whether two connections in one process exclude each other, whether opening and closing the same file outside SQLite in the same process drops the lock, and what the documentation says about network file systems (T051)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SQLite: How To Corrupt An SQLite Database File (2.1 to 2.3), with Atomic Commit In SQLite, File Locking And Concurrency, the SQLite 3.54.1 source (os_unix.c, pager.c) and the Linux v6.6 source",
+        "url": "https://www.sqlite.org/howtocorrupt.html",
+        "publisher": "SQLite",
+        "published": "2026-04-13"
+      },
+      "checked_on": "2026-12-19",
+      "next_check": "2027-03-19",
+      "trigger": "Before upgrading Node.js (it bundles SQLite); otherwise every three months",
+      "notes": "Placeholder from T051, checked 2026-12-19 by reading documentation and source, not by running it. Node.js 26.13.1 bundles SQLite 3.54.1. [V] SQLite uses POSIX advisory locks (fcntl F_SETLK) on Unix. Its documentation says only that the lock 'usually' vanishes when the process exits; the Linux v6.6 source shows it: process exit, also after a fatal signal, closes the process's files, and closing a file removes the process's POSIX locks on it. [L] Other kernel releases do the same; the rare kernel-fault path that skips the normal exit was not studied. [V] Outside WAL mode, BEGIN EXCLUSIVE takes the exclusive lock at once. [L] This also holds for an empty file, which is not in WAL mode; no text about empty files was found. [V] SQLite tracks locks per file within a process and returns SQLITE_BUSY to a second connection. This works only within one copy of SQLite: a second copy in the same process, such as the one in better-sqlite3, does not see the first one's locks, and closing the file there can drop them. [V] SQLite calls POSIX locking buggy or missing on many NFS implementations. The Linux man page (fcntl locks) could not be read in this session."
     },
     {
       "id": "tax.withholding.months",

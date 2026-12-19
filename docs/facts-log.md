@@ -877,3 +877,45 @@ six: 2027-03-19.
   handlers['transactions-batch-update'](diff))['updated'];"; no mention of runRules in either file.
   server/transactions/transfer.ts, addTransfer only: "const { notes, cleared, schedule } = await
   runRules(transferTransaction);".
+
+## 2026-12-19 — reverify due (T051 placeholders)
+Checked 2026-12-19 by a reverify-facts session with web access. Files were read through a fetch tool that
+gives short quotes and summaries, so statements that something is absent rest on its summary. Nothing was
+installed or run. next_check for both: 2027-03-19.
+- actual.api.redirects: "unknown"/? -> follows redirects, also to another host, and keeps sending the API
+  key/V, status current.
+  Source: https://github.com/actualbudget/actual/tree/v26.12.0 (Actual Budget, 2026-12-01), under
+  packages/loot-core/src/. platform/server/fetch/index.api.ts: "export const fetch = globalThis.fetch;"
+  (packages/api/vite.config.mts: "conditions: ['api'],"). server/post.ts and server/cloud-storage.ts: no
+  `redirect` option in any fetch call. Key header in cloud-storage.ts and sync/index.ts:
+  "'X-ACTUAL-TOKEN': userToken"; encryption/app.ts sends the token in the POST body instead.
+  Source: https://github.com/nodejs/node/tree/v26.13.1/deps/undici/src/lib/web/fetch (Node.js, release
+  dated 2026-11-11). request.js: "redirect: init.redirect ?? 'follow',". index.js, httpRedirectFetch:
+  "if (request.redirectCount === 20) {"; "if (!sameOrigin(requestCurrentURL(request), locationURL)) {"
+  followed by deletes of 'authorization', 'proxy-authorization', 'cookie' and 'host' only; for 301 and 302
+  after a POST "request.method = 'GET'" and "request.body = null". The scheme check only requires HTTP(S).
+  Other hosts: none hard-coded in the thirteen server files read; server-config.ts builds every address from
+  the configured URL. The remaining files and the dependencies were not read [?].
+  Not reached: https://fetch.spec.whatwg.org/ (no permission to fetch it in this session); the Node.js
+  source was used, which is what the library runs on.
+- sqlite.lock_release: "unknown"/? -> released when the process ends; excludes a second connection in the
+  same process; dropped by a close outside SQLite; network file systems advised against/V, status current.
+  Source: https://www.sqlite.org/howtocorrupt.html (SQLite, 2026-04-13). Quotes: "the close() system call
+  will cancel all POSIX advisory locks on the same file for all threads and all file descriptors in the
+  process."; "This is especially true of network filesystems and NFS in particular."; "if multiple copies of
+  SQLite are linked into the same application, then there will be multiple instances of this global list."
+  https://www.sqlite.org/atomiccommit.html (2026-04-21): "It is usually also the case that the lock will
+  vanish if the process that created the lock exits." https://www.sqlite.org/lockingv3.html (2025-05-31):
+  "SQLite uses POSIX advisory locks to implement locking on Unix."; "Your best defense is to not use SQLite
+  for files on a network filesystem." https://www.sqlite.org/lang_transaction.html (2026-02-18): "EXCLUSIVE
+  is similar to IMMEDIATE in that a write transaction is started immediately."
+  SQLite source at tag version-3.54.1, the version in Node.js 26.13.1 (deps/sqlite/sqlite3.h: "3.54.1",
+  source id dated 2026-10-16): src/os_unix.c, unixLock: "If some thread using this PID has a lock via a
+  different unixFile* handle that precludes the requested lock, return BUSY."; src/pager.c,
+  sqlite3PagerBegin: "If exFlag is true, then acquire at least an EXCLUSIVE lock."
+  Process end, because SQLite says only "usually": https://github.com/torvalds/linux/tree/v6.6 (undated
+  files): kernel/exit.c, do_exit: "exit_files(tsk);", also reached by fatal signals through do_group_exit;
+  fs/file.c, close_files: "filp_close(file, files);"; fs/open.c, filp_flush: "locks_remove_posix(filp,
+  id);"; fs/locks.c: "POSIX locks belonging to this task are deleted at this time."
+  Not reached: the Linux man page on man7.org (no permission to fetch it in this session). No text about
+  empty database files was found, so that part stays [L].
