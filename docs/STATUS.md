@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T049, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync: implement the push run (no new dependency; its tests phase amends `push.boundaries.test.ts`);
+1. T050 Actual sync: implement the push run (no new dependency; its tests phase amends `push.boundaries.test.ts`);
    then the library client and work folder (spec, after the placeholder facts are checked; code with
    `allow_deps: true`); the config mapping and run settings (and a check that two accounts do not share one
    Actual account); storing the `pushed` list with wiring of fetch, store and push.
