@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T046, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync: push transactions and balances (spec phase; the SPEC is a draft).
+1. T047 Actual sync: push transactions and balances (spec phase; the SPEC is a draft).
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
