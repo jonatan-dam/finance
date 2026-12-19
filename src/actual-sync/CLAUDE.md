@@ -8,6 +8,10 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 - Planning is pure (SPEC §Push, ADR 0014). The run (SPEC §Connection, ADR 0015) talks to Actual only through
   the injected `ActualClient`. Only the process that the client starts loads `@actual-app/api`, and only
   the client's files touch the disk, inside the work directory (SPEC §The client, ADR 0016).
+- The library's process gets its values only as messages, has an empty environment, and runs under Node's permission
+  model (SPEC §Library process, ADR 0017). Never loosen its limits without asking the owner.
+- Every message from that process is checked before use. The work folder is removed only after the process is gone.
+- The API key goes only to the configured server; every redirect is refused. Certificate checks are never turned off.
 - A run always closes the client. A failed client call stops it; nothing is retried.
 - The budget copy on disk is unencrypted and lives for one run only.
 - Delete only directories with the app's own name pattern, only while holding the lock, and never follow a
@@ -26,7 +30,8 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`. Only `work-folder.ts`
-  also imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`.
+  also imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, and only `library-process.ts` imports
+  `node:child_process`.
 - Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `alerts`; never another module's internal files.
 - Network I/O to the Actual server only, through `@actual-app/api` (I/O boundary: ADR 0003).
 

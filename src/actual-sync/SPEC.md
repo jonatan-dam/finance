@@ -13,8 +13,9 @@ The module has three parts:
   what to create, update, delete or leave alone.
 - **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
   closes. It reaches Actual through a small interface (ADR 0015).
-- **The client** (T051 for the work folder; the rest is a follow-up spec task): the implementation of that
-  interface with `@actual-app/api`, and the private folder for its budget copy (ADR 0016).
+- **The client** (T051 for the work folder, T053 for the library's process; the calls to the library are a follow-up
+  spec task): the implementation of that interface with `@actual-app/api`, and the private folder for its budget
+  copy (ADR 0016, ADR 0017).
 
 ## Public API (TypeScript signatures)
 
@@ -254,6 +255,7 @@ describes the implementation with `@actual-app/api`.
 /** Why a client call failed. The kind is all there is: no message, path, URL, key or id. */
 export type ActualClientErrorKind =
   | "unreachable" // no contact with the server
+  | "redirected" // the server answered with a redirect, which is never followed (T053)
   | "timeout" // the call passed the time limit; its effect is unknown
   | "unauthorized" // the API key was refused
   | "budget-not-found"
@@ -434,10 +436,13 @@ as possible. Only one client call runs at a time.
 
 ### The client
 
-The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016). It has two parts:
+The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016, ADR 0017). It has three parts:
 
 - **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
-- **Library client** (follow-up spec task): the calls to the library. Its requirements are listed below.
+- **Library process** (T053): the child process that will load the library, the messages to and from it, the time
+  limits and `close`. Specified here. It is built and tested with stand-in programs, without the library.
+- **Library calls** (follow-up spec task): the program that loads the library and what each call does there. Its
+  requirements are listed below.
 
 #### Work folder
 
@@ -526,23 +531,185 @@ can fail [V] (fact `sqlite.lock_release`). Nothing else may delete the lock file
 service that cleans up old files: a second run would then create a new one and not see the first run. The app
 does not protect itself against another program of the same user that changes the work directory during a deletion.
 
-#### Requirements for the library client
+#### Library process
 
-Decided in T049 and T051. The follow-up spec turns them into criteria.
+None of this is exported from `index.ts` yet. The follow-up task writes the real program and exports a function
+`createActualClient(options)` that starts it. Until then only tests use these files.
 
-- **Own process.** `open` first opens the work folder and then starts one child process, the only place that
-  loads the library. The process gets its values as messages, never as arguments or environment variables, and
-  inherits no secret. Its output is discarded, because the library always prints warnings and errors, which can
-  hold budget data [V] (fact `actual.api.console_output`). It ends by itself when the app's process is gone.
-- **Budget copy.** The library keeps an unencrypted copy of the budget on disk [V] (fact
-  `actual.api.local_budget_copy`). It is kept only in the work folder. `close` ends the process, waits until it is
-  gone, and then removes the folder.
-- **Time limit.** Every call, `close` included, ends within `actual.step_timeout_ms`. A call that passes it
-  gives `timeout`, and the process is ended.
-- **Stop signal.** `close` may be called at any time, also during another call, and more than once. A command
-  that receives a stop signal can so delete the budget copy before it exits.
+```ts
+// ---- library-client.ts: the client in the app's process ----
+
+export type ActualClientOptions = {
+  /** Config `actual.server_url`. */
+  readonly serverUrl: string;
+  /** The value behind `actual.budget_ref`. */
+  readonly budgetId: string;
+  /** The value behind `actual.api_key_ref`. */
+  readonly apiKey: string;
+  /** The value behind `actual.encryption_password_ref`; null when that is not configured. */
+  readonly encryptionPassword: string | null;
+  /** Config `actual.work_dir`. */
+  readonly workDir: string;
+  /** Absolute path of this repository. */
+  readonly repoDir: string;
+  /** Config `actual.step_timeout_ms`. */
+  readonly stepTimeoutMs: number;
+};
+
+/** A client for one run. Nothing is opened or started before `open`. Throws RangeError for a wrong time limit. */
+export function createLibraryClient(options: ActualClientOptions, start: StartLibrary): ActualClient;
+
+// ---- library-process.ts: starting and ending the process ----
+
+/** One started process. */
+export type LibraryProcess = {
+  /** Sends one message. Never throws; a message to a process that is gone is dropped. */
+  send(message: ToLibrary): void;
+  /** Ends the process at once with SIGKILL. Safe to call again. */
+  kill(): void;
+  /** Resolves when the process is gone or could not be started. Never rejects. */
+  readonly gone: Promise<void>;
+};
+
+/** Starts the process for a work folder. `onMessage` gets every message from it, unchecked. Never throws. */
+export type StartLibrary = (folder: string, onMessage: (message: unknown) => void) => LibraryProcess;
+
+/** The program to run, and the only files and directories, next to the work folder, that it may read. */
+export type LibraryProgram = { readonly entry: string; readonly readable: readonly string[] };
+
+export function libraryStarter(program: LibraryProgram): StartLibrary;
+
+// ---- library-messages.ts: the messages, types and checks only ----
+
+export type LibraryStart = {
+  readonly serverUrl: string;
+  readonly budgetId: string;
+  readonly apiKey: string;
+  readonly encryptionPassword: string | null;
+  /** The work folder. */
+  readonly dataDir: string;
+};
+
+/** One call. `id` is 1 for the first message and goes up by 1. */
+export type ToLibrary = { readonly id: number } & (
+  | { readonly call: "open"; readonly start: LibraryStart }
+  | { readonly call: "accounts" }
+  | { readonly call: "entries"; readonly actualAccountId: string }
+  | { readonly call: "create"; readonly actualAccountId: string; readonly creates: readonly EntryCreate[] }
+  | { readonly call: "update"; readonly update: EntryUpdate }
+  | { readonly call: "remove"; readonly entry: EntryDelete }
+  | { readonly call: "sync" }
+);
+
+/** The kinds that the program may report. The app itself decides the other four. */
+export type LibraryErrorKind = Exclude<ActualClientErrorKind, "timeout" | "busy" | "work-folder" | "cleanup-failed">;
+
+/** The one answer to the call with the same `id`. */
+export type FromLibrary = {
+  readonly id: number;
+  readonly result:
+    | { readonly ok: true; readonly value: unknown }
+    | { readonly ok: false; readonly error: LibraryErrorKind };
+};
+
+// ---- library-serve.ts: the program's side ----
+
+/** What the program does for each call. The follow-up task writes it with the library; tests use stand-ins. */
+export type LibraryCalls = Omit<ActualClient, "open" | "close"> & {
+  open(start: LibraryStart): ReturnType<ActualClient["open"]>;
+};
+
+/** Answers the app's messages with `calls`, and ends the process when the app's process is gone. */
+export function serveLibrary(calls: LibraryCalls): void;
+```
+
+**Opening.** `open` opens the work folder with `openWorkFolder`. An error from it is the result of `open`, and no
+process is started. Otherwise it starts one process and sends the `open` message.
+
+**Calls.** Each call sends one message and waits for its answer. The client then gives the answer's value or error
+kind. After an error from `accounts`, `entries`, `create`, `update`, `remove` or `sync`, the next call works as usual.
+
+**Calls out of order** give `failed`, send no message and do not disturb a call in progress: any call but `close`
+before `open` has succeeded or after it has failed, a second `open`, a call during another one, and any call but
+`close` after `close` or after the process has been ended.
+
+**Time limit.** Each call has `stepTimeoutMs` from the moment it is made; for `open` that includes the start of the
+process. When it passes, the result is `timeout` and the process is ended. Opening and removing the work folder are
+synchronous and cannot be interrupted, so they can make a call longer. `stepTimeoutMs` must be an integer from 1 to
+2147483647, the longest delay that a Node.js timer keeps [L].
+
+**When the process ends by itself**, or could not be started, the call in progress gives `failed` at once.
+
+**Checking answers.** The process runs code that the app does not trust, so every message is checked. A message is
+wrong when it is not exactly a `FromLibrary` with the `id` of the call in progress, has an error kind outside
+`LibraryErrorKind`, or has a value of the wrong form:
+
+| Call | Form of the value |
+|---|---|
+| `open` | `serverVersion`, a string or null |
+| `accounts` | a list of `ActualAccount`; every `actualAccountId` is different and not empty |
+| `entries` | a list of `ActualEntry`; every `actualId` is different and not empty, `amount` is a safe integer, `date` is a valid date (§Push, Values) |
+| the others | null |
+
+Objects have exactly the keys of their type. A wrong message ends the process. The call in progress gives
+`invalid-response`; without one, the next call gives `failed`. Messages from a process that the client has ended are
+ignored. Messages are sent as JSON, and an object or socket handle that comes with a message is never used.
+
+**Closing.** `close` works at any time and never calls the library's own shutdown, because that syncs first and hides a
+failure [V] (fact `actual.api.sync_behaviour`).
+
+1. A call in progress gives `failed` at once, and no more messages are sent.
+2. The process is ended with SIGKILL.
+3. When it is gone, the work folder is removed. The result is that of `remove`.
+4. If the process is not gone within the time limit, the result is `timeout`. The folder and its lock stay until the
+   process is gone, and the folder is then still removed. Until that, another run gives `busy`.
+
+Without an open work folder, `close` does nothing and gives `ok`. A later `close` gives the same result as the first,
+at the same time as it or later, and does nothing more. After `close`, the client keeps no timer or channel open that
+would stop the app's process from ending.
+
+**What the process gets.** It is started with the Node.js program that runs the app and these limits:
+
+- *Values* come only in messages. The API key and the encryption password are in the `open` message and nowhere else:
+  not in arguments, environment variables, files, or later messages.
+- *Environment*: empty, apart from what Node.js adds for the message channel. Node.js options of the app's process
+  are not passed on.
+- *Working directory*: the work folder, because the library puts its budget copy in the working directory when no
+  other is given [V] (fact `actual.api.local_budget_copy`).
+- *Output*: the standard input, output and error lead nowhere, because the library always prints warnings and errors,
+  which can hold budget data [V] (fact `actual.api.console_output`).
+- *Permissions*: Node's permission model is on (`--permission`). The process reads only `readable` and the work folder,
+  writes only in the work folder, and cannot start a process or a worker thread. Network access and native add-ons are
+  allowed, because the library needs them.
+- *Certificates*: `--use-system-ca`, so the operating system's certificate authorities are trusted too. No option or
+  variable turns certificate checks off.
+
+**The program's side.** `serveLibrary` gives each message to the function with the same name and answers once. A
+function that throws or rejects gives `failed`; its text is never sent. When the message channel closes, the process
+ends at once, also during a call.
+
+**Limits.** Node's permission model is no complete barrier: native add-ons can get around it, and network access is
+not limited to one server [L]. A process that is busy in synchronous code does not notice that the app's process was
+killed, until that code ends [L]. Its folder is then deleted by the next run, or gives `cleanup-failed` there.
+
+#### Requirements for the library calls
+
+Decided in T049, T051 and T053. The follow-up spec turns them into criteria.
+
 - **Login.** The API key goes to `init` as `sessionToken`, without `password` [V] (fact
   `actual.api.api_key_login`). The key and the encryption password go only to the configured server.
+- **Redirects.** The library follows redirects to any host and still sends the API key [V] (fact
+  `actual.api.redirects`). The program therefore replaces the global `fetch` before it loads the library. The
+  replacement refuses any address outside the configured server's origin and every redirect, also one within that
+  origin. A refused redirect gives `redirected`. That the library uses the replacement is [L]; a test must show it. If
+  it does not, the implementation stops and asks.
+- **Permissions.** The library works within the limits of §Library process. If it does not, the implementation stops
+  and asks the owner.
+- **Budget copy.** The library keeps an unencrypted copy of the budget on disk [V] (fact
+  `actual.api.local_budget_copy`). It is kept only in `dataDir`.
+- **Tests.** Mapping and error kinds are tested with a stand-in library. A few tests run the real library against a
+  small server on localhost: a refused key, a redirect, and no contact. Before first use, one check by hand with an
+  invented budget covers a full push, long `imported_id`s and encryption. Actual's server package is not a dependency.
 - **Encrypted budgets.** Supported when `actual.encryption_password_ref` is set, else `password-required`.
 - **Versions.** The client never compares versions. A budget that does not open gives `incompatible`, before
   anything is written. The server's version is returned so that a difference can be shown.
@@ -602,8 +769,8 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 
 - [ ] C1 `index.ts` exports exactly the names in §Push and §Connection, with `runPush` as the only runtime
       export of §Connection. No source file of the module imports a package or a `node:` built-in, or uses the
-      network, disk, a timer, a clock or the console. (K1 widens both points for the work folder, and the
-      library client will do so for its own files.)
+      network, disk, a timer, a clock or the console. (K1 widens both points for the work folder, and L1 the second
+      one for the files of the library process.)
 - [ ] C2 A push of one account with creates, updates and deletes calls, in this order: `open`, `accounts`,
       `entries`, one `create` with the plan's whole list, each `update`, each `remove`, `sync`, `entries`,
       `close`. An empty list gives no call. A second account starts only after the first one's read-back.
@@ -655,7 +822,8 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
 - [ ] K1 `index.ts` also exports `openWorkFolder` and the types `WorkFolder`, `WorkFolderError`,
       `WorkFolderOptions` and `WorkFolderResult`, and nothing else new. The work folder is in one source file,
       `work-folder.ts`. Only that file may import `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, and only
-      these. It too imports no package and uses no network, timer, clock or console. C1 stands for all others.
+      these. It too imports no package and uses no network, timer, clock or console. C1 stands for all others,
+      apart from L1.
 - [ ] K2 For an empty work directory with mode 0700, the result is a new, empty directory directly in it, with
       mode 0700, a name that matches `^actual-run-[0-9a-f]{32}$` and its absolute path in `path`. The work
       directory then also holds `actual-lock`, an empty regular file with mode 0600, and nothing else. A run
@@ -706,6 +874,62 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
       have ended, opening succeeds. When the lock file turns up between the check and the creation, the result is
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
+### The client: library process (T053)
+
+Tests use real temporary work directories. "A stand-in" is a small program that calls `serveLibrary` with invented
+data, or that misbehaves on purpose, started by `libraryStarter`. "A fake process" is a `StartLibrary` in memory,
+with fake timers. No test uses the library, the internet or a real key.
+
+- [ ] L1 `index.ts` exports no new name, and `ActualClientErrorKind` also has `redirected`. The code is in the four
+      files named in §Library process. Among the module's source files, only `library-process.ts` imports
+      `node:child_process`, and that is its only built-in; the other three import no built-in. Only
+      `library-client.ts` uses a timer, and only `library-process.ts` and `library-serve.ts` use the global `process`.
+      No file imports a package or uses the network, a clock or the console.
+- [ ] L2 `createLibraryClient` opens and starts nothing. `open` then opens the work folder, starts exactly one process
+      with that folder and sends one `open` message, with the options and the folder as `dataDir`. When the work folder
+      gives `work-folder`, `busy` or `cleanup-failed`, `open` gives the same kind and no process is started.
+      `stepTimeoutMs` 0, −1, 1.5, NaN and 2147483648 throw `RangeError`, with no option value in the message.
+- [ ] L3 With a stand-in, each of the seven calls reaches the function with the same name, with equal arguments, and
+      gives its value. Every kind in `LibraryErrorKind` is passed on for each call. After such an error from a call
+      other than `open`, the next call works.
+- [ ] L4 Each of these messages during a call gives `invalid-response` and ends the process, and every later call but
+      `close` gives `failed`: not an object, a missing or extra key, another `id`, an unknown error kind or one of
+      `timeout`, `busy`, `work-folder` and `cleanup-failed`, and for each call a value that breaks one rule of the
+      table in "Checking answers". The same holds for an amount of 1.5 or 2^53, and the date `2026-02-30`. A message
+      while no call is in progress ends the process, and the next call gives `failed`.
+- [ ] L5 For each of the seven calls, a process that does not answer gives `timeout` when the limit has passed and not
+      before, and is ended. An answer just before the limit is used; one after it is ignored. With real processes this
+      also holds for a stand-in in an endless synchronous loop. Every later call but `close` gives `failed`.
+- [ ] L6 When the process ends during a call (a normal exit, an exception, SIGKILL), the call gives `failed` without
+      waiting for the limit. So does `open` when the program file does not exist or the process cannot be started.
+      When it ends between two calls, the next one gives `failed`. `close` then still removes the folder.
+- [ ] L7 Every case in "Calls out of order" gives `failed` and sends no message. A call in progress at that moment
+      still gives its own answer.
+- [ ] L8 `close` ends the process, removes the folder only after the process is gone, and gives the result of
+      `remove`: `ok`, or `cleanup-failed` when an item cannot be deleted. This holds after a successful run, a failed
+      `open`, a `timeout` and a wrong message, and for a stand-in that keeps writing files in the folder and ignores
+      SIGTERM. Only `actual-lock` is then left in the work directory, and the process no longer exists.
+- [ ] L9 `close` during any other call gives that call `failed` first and then ends as in L8. Two calls of `close`
+      give the same result, and the process is ended and the folder removed once. Before `open`, or when the work
+      folder could not be opened, `close` gives `ok` and changes nothing, and `open` after it gives `failed`.
+- [ ] L10 With a fake process that does not go away, `close` gives `timeout` at the limit. The folder is still there
+      and `openWorkFolder` gives `busy`. When the process goes away later, the folder is removed and the lock is free.
+- [ ] L11 A stand-in reports what it was given. Its arguments, Node.js options and environment hold no API key,
+      password, budget id or server address, also when the app's own environment has distinctive markers and
+      `NODE_OPTIONS`, `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_EXTRA_CA_CERTS` are set there. Its working directory is
+      the work folder. Only the `open` message holds the key or the password.
+- [ ] L12 A stand-in can read and write in the work folder, read a file in `readable` and load the module's own
+      files. It is refused: reading a file elsewhere, such as one next to the work folder; writing anywhere else,
+      also in `readable`; starting a process; and starting a worker thread. `--use-system-ca` is among its options.
+- [ ] L13 A stand-in that prints markers on both outputs, throws errors with markers, and rejects with them, leaves no
+      marker in the app's output or in any result. A failing result holds only `ok` and `error`. Inspecting the client
+      object shows no option value.
+- [ ] L14 When the app's process is killed with SIGKILL, an idle stand-in and one that waits in a call both end by
+      themselves, and the next `openWorkFolder` succeeds and leaves only its own folder. A program that has closed its
+      client ends by itself, with nothing left that keeps it running.
+- [ ] L15 The Library process examples below pass as tests, with `runPush` and a stand-in that keeps synthetic entries
+      in memory; every fixture carries `"_synthetic": true`.
+
 ## Invariants
 
 Property tests for Push. "Carrying out" a plan means applying its creates, updates and deletes to the list
@@ -740,6 +964,16 @@ Property tests for the work folder, with generated content of the work directory
 - After a successful open, the only directory with the app's name pattern is the new one, and everything that is
   not a leftover is unchanged.
 - For any sequence of opening, removing and leaving folders open, at most one folder is open at a time.
+
+Property tests for the library process, with a fake process and any sequence of client calls, answers, wrong
+messages, silence and exits:
+
+- Every call gives exactly one result, never rejects, and does so no later than its time limit (the fake clock).
+- At most one message is waiting for an answer, ids go up by 1 from 1, and no message follows `close`, a `timeout` or
+  a wrong message.
+- The folder is never removed while the process exists. Once `close` has been called and the process is gone, the
+  folder is gone too.
+- The API key and the encryption password are in no message but the first.
 
 General:
 
@@ -817,6 +1051,23 @@ Work folder examples. `W` is an existing directory with mode 0700 outside the re
 | Z7 readable by others | empty, mode 0755 | open | `work-folder` | empty, mode 0755 |
 | Z8 stuck item | `actual-lock`, `A/a.txt`, `A/stuck/data.txt`, `A/z.txt`, `B/data.txt`; `A/stuck` has mode 0500 | open | `cleanup-failed` | `actual-lock`, `A/stuck/data.txt`; `A/stuck` still has mode 0500 |
 
+Library process examples. The options are `serverUrl` `"https://actual.example"`, `budgetId` `"synthetic-budget"`,
+`apiKey` `"synthetic-key"`, `encryptionPassword` null and an empty work directory `W`. `stepTimeoutMs` is 10000, and
+500 in V3. The stand-in holds the accounts and entries of the Connection examples. After every example, `W` holds only
+`actual-lock`.
+
+| # | Situation | Result |
+|---|---|---|
+| V1 full run | `runPush` as Y1, then Y2 with a new client and a stand-in that has kept the entries | as Y1 and Y2, `stopped` and `closeError` null |
+| V2 redirect | the stand-in answers `open` with `redirected` | `stopped` at `open`, account null, `redirected`; `closeError` null |
+| V3 silence | as Y1; the stand-in never answers `sync` | `stopped` at `sync`, `acc-001`, `timeout`; `closeError` null |
+| V4 crash | as Y1; the stand-in ends itself during `create` | `stopped` at `create`, `acc-001`, `failed`; `closeError` null |
+| V5 wrong answer | as Y1; the stand-in gives an entry the amount 0.5 | `stopped` at `entries`, `acc-001`, `invalid-response`; `closeError` null |
+
+Messages of V1, the first two: `{"id": 1, "call": "open", "start": {…}}`, answered with
+`{"id": 1, "result": {"ok": true, "value": {"serverVersion": "26.12.0"}}}`, and `{"id": 2, "call": "accounts"}`,
+answered with `{"id": 2, "result": {"ok": true, "value": [{"actualAccountId": "act-001", "closed": false}, …]}}`.
+
 ## Config options
 
 New instance-config fields. A follow-up config task adds them to the `src/config` schema. Owner values live
@@ -830,7 +1081,7 @@ in the private instance config; the values below are synthetic.
 | `actual.max_deletes_per_account` | integer ≥ 0 | required | Most entries that one run may delete in one account; with more, nothing is written there | `10` |
 | `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It must exist on a local file system, with access for the app's user only (mode 0700). The copy is unencrypted, so a memory-backed directory is recommended; the service setup creates it at every start | `"/run/example-app/actual"` |
 | `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | The password of a budget with end-to-end encryption | `"secret:actual-encryption-password"` |
-| `actual.step_timeout_ms` | integer ≥ 1 | required | Time limit for one client call, a full budget download included | `60000` |
+| `actual.step_timeout_ms` | integer from 1 to 2147483647 | required | Time limit for one client call, a full budget download included | `60000` |
 
 The config task also adds the check that each `account_id` is used once. `resolvePushTargets` does not
 check it.
@@ -839,8 +1090,11 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: library client in its own process (spec). It covers §Requirements for the library
-  client; the code then gets a task of its own, with the new dependency.
+- Follow-up task: Actual sync: implement the library process. It needs no new dependency.
+- Follow-up task: Actual sync: calls to the library (spec). It covers §Requirements for the library calls; the code
+  then gets a task of its own, with the new dependency and the export of `createActualClient`.
+- A limit on the size or number of messages from the process. A compromised library could use much memory in the app.
+- Limiting the process's network access to one server outside the program, for example with a firewall.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
   resolving the secrets, the schedule, a command for the preview, and a handler that calls `close` when the
@@ -873,15 +1127,29 @@ For the work folder:
 - A process for the library that outlives a crashed app for a moment could still write while the next run
   deletes its folder. The deletion then works or gives `cleanup-failed` [L].
 
-For the library client, to settle in its own spec:
+For the library process. Some of this was tried on Node.js 26.13.1 with invented values, without the library:
 
-- Whether the library follows redirects and could send the API key to another host [?] (fact
-  `actual.api.redirects`).
+- How the permission flags treat a directory, a `*` in a path and symbolic links, and whether the message channel
+  works with them [?] (fact `node.permission_model`). Tried: with `--permission`, `--allow-net` and `--allow-addons`,
+  reading a file, starting a process and starting a worker thread were refused, and `fetch` worked. Limits on writing
+  were not tried. L12 tests all of it.
+- Whether `--use-system-ca` works with the permission model, an empty environment and the global `fetch` [?] (fact
+  `node.system_ca`). L12 tests only that the flag is set; the follow-up tests a connection.
+- Whether the process ends when the app's process is killed [L]. Only a normal disconnect was tried; L14 tests it.
+
+For the library calls, to settle in their own spec:
+
+- The library follows redirects and sends the API key to other hosts too [V] (fact `actual.api.redirects`). Whether
+  it uses a `fetch` that was replaced before it is loaded is [L]. Tried without the library: a replacement that
+  refuses other origins and redirects kept the second server from getting any request.
+- Names, parameters and returned fields of the library's methods for accounts and transactions [?] (fact
+  `actual.api.read_write_methods`).
+- The library's other dependencies, and whether it starts worker threads or reads files elsewhere [?] (fact
+  `actual.api.dependencies`).
 - The library requires Node.js 22 or newer and needs native code through `better-sqlite3`, without an install
   script of its own [V] (fact `actual.api.node_runtime`). It has not been run on the version in `package.json`,
   and not all indirect dependencies were checked [?].
-- Whether the library works under Node's permission model, which could limit its process to the work folder [?].
-- How a server certificate from a private authority is accepted, when the process inherits no environment [?].
+- Whether the library works under Node's permission model with the limits of §Library process [?].
 
 Other points:
 
