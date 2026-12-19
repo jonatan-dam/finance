@@ -55,6 +55,10 @@ summary { cursor: pointer; }
 .badge-unknown { border-style: dashed; color: var(--unknown); }
 .badge-not-applicable { color: var(--muted); }
 .comparison h3 { margin-block: 1rem 0.25rem; }
+html { scroll-padding-bottom: 6rem; }
+.live-bar { background: var(--background); border-top: 1px solid var(--line); bottom: 0; padding: 0.5rem 0; position: sticky; }
+.live-mark { font-size: 1rem; font-weight: normal; margin-left: 0.5rem; }
+.live-bar .live-mark { margin-left: 0; margin-right: 0.5rem; }
 svg { display: block; margin-block: 1rem; max-width: 100%; }
 .bar.baseline { fill: var(--baseline); }
 .bar.scenario { fill: var(--scenario); }

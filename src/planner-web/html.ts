@@ -47,7 +47,7 @@ const CLIENT_SCRIPT = html`
 
 /**
  * A complete page. With `csrf`, the token of the session, it has the logout form. With `script`, a page
- * with a preview panel, it loads the app's own client script once in `head`.
+ * with a preview panel or live updates, it loads the app's own client script once in `head`.
  */
 export function document(title: string, csrf: string | null, body: Html, script = false): string {
   const logout =

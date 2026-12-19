@@ -6,16 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T045 (planner-web, feature, risk money: scenario bars and lending check badges): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T045, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T046 (planner-web, feature, risk money: live updates in the new scenario layout): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T046, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 1. View the pages in a browser for the first time with `pnpm finance:demo` (synthetic data only).
-   The T043 to T045 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
+   The T043 to T046 pages were not looked at in a browser [U]: also check dark mode and a narrow window.
 2. Planner page: manual browser check of scripts and charts.
    Open [U]: wording of the deduction line label and the table first column header (T039).
-3. T046: Planner page: live updates in the new scenario layout (follow-up of T044 and T045).
+3. Possible follow-up of T046: a warning about unsaved amounts when leaving the scenario page.
+   Three SPEC-QUESTION lines of T046 (live region role, mark font size, invalid `live`) are open [U].
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 

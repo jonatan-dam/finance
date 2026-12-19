@@ -101,7 +101,7 @@ describe("W76 an input has a suggestion exactly when its line is not edited", ()
     const { root } = await shownPage({ changes: [LOAN] });
     const lines = textLines(root);
     const at = lines.indexOf(
-      "An amount you fill in is kept. An empty field follows the suggestion, shown in grey. Suggestions are updated when you save.",
+      "An amount you fill in is kept. An empty field follows the suggestion, shown in grey. Nothing is saved until you choose Save amounts.",
     );
     expect(at).toBeGreaterThan(lines.indexOf("Edit the budget"));
     expect(at).toBeLessThan(lines.indexOf("Your amount (kr)"));

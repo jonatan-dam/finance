@@ -25,13 +25,20 @@ export type AllowedAttribute =
   | "width"
   | "height"
   | "data-key"
-  | "data-side";
+  | "data-side"
+  // For the live updates (T046).
+  | "aria-hidden"
+  | "placeholder"
+  | "data-bar"
+  | "data-summary"
+  | "data-edited";
 
 export type Attributes = Partial<Readonly<Record<AllowedAttribute, string | number>>>;
 
 /** The HTML elements the client builds. */
 export type HtmlTag =
   | "div"
+  | "h3"
   | "p"
   | "span"
   | "strong"

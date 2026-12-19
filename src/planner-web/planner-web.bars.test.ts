@@ -50,7 +50,6 @@ import {
   byClass,
   childElements,
   expectedChecks,
-  hasClass,
   headings,
   only,
   type Shown,
@@ -698,11 +697,7 @@ describe("W91 the rest of the page and the preview are as before", () => {
       "not-applicable",
       "fail",
     ]);
-    const panel = only(
-      elements(root, "section").filter((e) => hasClass(e, "preview")),
-      "preview panel",
-    );
-    expect(barElements(panel)).toEqual([]);
-    expect(byClass(panel, "badge")).toEqual([]);
+    // Since T046 the compare page has no preview panel that could hold bars or badges.
+    expect(elements(root).filter((e) => e.attrs.get("id") === "preview")).toEqual([]);
   });
 });

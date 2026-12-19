@@ -18,6 +18,8 @@ export interface ElementLike {
   textContent: string | null;
   readonly parentElement: ElementLike | null;
   readonly nextElementSibling: ElementLike | null;
+  /** The child elements, without text. */
+  readonly children: ArrayLike<ElementLike>;
   getAttribute(name: string): string | null;
   hasAttribute(name: string): boolean;
   setAttribute(name: string, value: string): void;

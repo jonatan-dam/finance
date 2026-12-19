@@ -193,7 +193,6 @@ const PARTS: readonly Part[] = [
   ["3 links to the change forms", isLink(at(SCN, "/changes/new"))],
   ["4 Edit the budget", isHeading("Edit the budget")],
   ["4 edits form", isForm("/edits")],
-  ["4 preview panel", (e) => e.attrs.get("id") === "preview"],
   ["5 Full tables", isHeading("Full tables")],
   ["5 tables", (e) => e.tag === "details" && summaryText(e) === "Budget a month"],
   ["6 Lending checks", isHeading("Lending checks")],
@@ -633,7 +632,7 @@ describe("W80 every table on the compare page is in its own div.table-scroll", (
 
 // ---- W82 ----
 
-describe("W82 the forms, the script element, the preview panel and the CSP are as before", () => {
+describe("W82 (amended by T046) the forms and the CSP are as before; the script element only with an evaluation, and no preview panel", () => {
   const LOGOUT = ["/logout", ["csrf"]];
   const CHANGES = [
     [at(SCN, "/changes/0/move"), ["csrf", "direction", "revision"]],
@@ -651,24 +650,14 @@ describe("W82 the forms, the script element, the preview panel and the CSP are a
     ["type", "module"],
     ["src", "/client/planner.js"],
   ];
-  /** The preview panel: its attributes, its texts and its empty body. */
-  const PANEL = [
-    [
-      ["id", "preview"],
-      ["class", "preview"],
-      ["data-preview-source", at(SCN, "/evaluation")],
-      ["hidden", ""],
-    ],
-    ["Preview", DISCLAIMER],
-    [["data-preview-body"]],
-  ];
-  const STATES: readonly (readonly [string, readonly Change[], boolean])[] = [
-    ["with an evaluation", [LOAN, addFixedCost(nok(30_000), "new-cost-1")], true],
-    ["with a planner error", [LOAN, setRate("debt-999", "5")], true],
-    ["with a baseline error", [LOAN, setRate("debt-001", "5")], false],
+  /** Name, changes, whether the baseline is loaded, and whether the planner gives an evaluation. */
+  const STATES: readonly (readonly [string, readonly Change[], boolean, boolean])[] = [
+    ["with an evaluation", [LOAN, addFixedCost(nok(30_000), "new-cost-1")], true, true],
+    ["with a planner error", [LOAN, setRate("debt-999", "5")], true, false],
+    ["with a baseline error", [LOAN, setRate("debt-001", "5")], false, false],
   ];
 
-  it.each(STATES)("%s", async (_name, changes, loaded) => {
+  it.each(STATES)("%s", async (_name, changes, loaded, evaluated) => {
     const { h, s } = await signedIn();
     seed(h, { changes });
     if (!loaded) baselineFails(h, "missing");
@@ -687,16 +676,10 @@ describe("W82 the forms, the script element, the preview panel and the CSP are a
       elements(root)
         .filter((e) => e.attrs.has("data-preview"))
         .map((e) => [e.attrs.get("action"), e.attrs.get("data-preview")]),
-    ).toEqual(loaded ? [[at(SCN, "/edits"), at(SCN, "/preview/edits")]] : []);
+    ).toEqual(evaluated ? [[at(SCN, "/edits"), at(SCN, "/preview/edits")]] : []);
 
-    expect(elements(root, "script").map((e) => [...e.attrs])).toEqual(loaded ? [SCRIPT] : []);
-    const panels = elements(root, "section").filter((e) => e.attrs.get("id") === "preview");
-    const shown = panels.map((panel) => [
-      [...panel.attrs],
-      textLines(panel),
-      elements(panel, "div").map((e) => [...e.attrs.keys()]),
-    ]);
-    expect(shown).toEqual(loaded ? [PANEL] : []);
+    expect(elements(root, "script").map((e) => [...e.attrs])).toEqual(evaluated ? [SCRIPT] : []);
+    expect(elements(root).filter((e) => e.attrs.get("id") === "preview")).toEqual([]);
   });
 
   it("the links to the 10 change forms are still there with an evaluation", async () => {

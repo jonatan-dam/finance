@@ -19,12 +19,12 @@ const FIGURE_HEADER = "Figure";
 
 type Json = Readonly<Record<string, unknown>>;
 
-const isObject = (v: unknown): v is Json =>
+export const isObject = (v: unknown): v is Json =>
   typeof v === "object" && v !== null && !Array.isArray(v);
-const isString = (v: unknown): v is string => typeof v === "string";
-const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
+export const isString = (v: unknown): v is string => typeof v === "string";
+export const isBoolean = (v: unknown): v is boolean => typeof v === "boolean";
 const isOre = (v: unknown): v is number | null => v === null || Number.isSafeInteger(v);
-const isArrayOf = <T>(v: unknown, item: (x: unknown) => x is T): v is readonly T[] =>
+export const isArrayOf = <T>(v: unknown, item: (x: unknown) => x is T): v is readonly T[] =>
   Array.isArray(v) && v.every(item);
 
 const isAmount = (v: unknown): v is WireAmount => isObject(v) && isOre(v.ore) && isString(v.text);

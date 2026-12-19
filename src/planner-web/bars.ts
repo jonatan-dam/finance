@@ -11,9 +11,11 @@ import type {
 } from "../planner/index.js";
 import { formatKroner } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
+import { LIVE_MARK } from "./pages.js";
 import { type Pair, pairs } from "./sides.js";
+import type { WireBar, WireLive } from "./wire.js";
 
-type Side = "baseline" | "scenario";
+type Side = WireBar["side"];
 const SIDES: readonly Side[] = ["baseline", "scenario"];
 const SIDE_TEXT: Readonly<Record<Side, string>> = { baseline: "Baseline", scenario: "Scenario" };
 
@@ -38,24 +40,44 @@ function scale(amounts: readonly Money[]): Scale {
 const percent = (units: number): string => `${String(units / UNITS_PER_PERCENT)}%`;
 
 /** A line over the full height of the drawing. */
-function verticalLine(name: "axis" | "limit", units: number): Html {
-  const at = percent(units);
-  return html`<line class="${name}" x1="${at}" x2="${at}" y1="0%" y2="100%"/>`;
-}
+const verticalLine = (name: "axis" | "limit", at: string): Html =>
+  html`<line class="${name}" x1="${at}" x2="${at}" y1="0%" y2="100%"/>`;
 
-/** A bar from 0 to `amount`, with a line at `limit` on top if there is one. */
-function drawing(side: Side, x: Scale, amount: Money, limit: Money | null): Html {
+/** Where a bar from 0 to an amount stands, as texts for the attributes. */
+type Position = Pick<WireBar, "axis" | "x" | "width">;
+
+function position(x: Scale, amount: Money): Position {
   const zero = x(ZERO);
   const end = x(amount);
-  // The bar is lower than the lines, so that a line at its end can be seen.
-  const bar = html`<rect class="bar ${side}" x="${percent(Math.min(zero, end))}" width="${percent(Math.abs(end - zero))}" y="15%" height="70%"/>`;
-  const limitLine = limit === null ? NOTHING : verticalLine("limit", x(limit));
-  return html`<svg aria-hidden="true">${verticalLine("axis", zero)}${bar}${limitLine}</svg>`;
+  return {
+    axis: percent(zero),
+    x: percent(Math.min(zero, end)),
+    width: percent(Math.abs(end - zero)),
+  };
 }
 
+/**
+ * A bar at its position, with a line at `limit` on top if there is one. The client draws the budget bars
+ * again with the same markup (client/live.ts).
+ */
+function drawing(side: Side, { axis, x, width }: Position, limit: string | null): Html {
+  // The bar is lower than the lines, so that a line at its end can be seen.
+  const bar = html`<rect class="bar ${side}" x="${x}" width="${width}" y="15%" height="70%"/>`;
+  const limitLine = limit === null ? NOTHING : verticalLine("limit", limit);
+  return html`<svg aria-hidden="true">${verticalLine("axis", axis)}${bar}${limitLine}</svg>`;
+}
+
+/** The `data-bar` value and the whole text of one side of a row or a check. */
+type SideTexts = Pick<WireBar, "path" | "text">;
+
+const sideTexts = (side: Side, path: string, text: string): SideTexts => ({
+  path: `${side}.${path}`,
+  text: `${SIDE_TEXT[side]}: ${text}`,
+});
+
 /** One side of a row or a check: its text, and its drawing if there is one. */
-const sideBar = (side: Side, path: string, text: string, drawn: Html): Html =>
-  html`<div data-bar="${side}.${path}">${SIDE_TEXT[side]}: ${text}${drawn}</div>`;
+const sideBar = ({ path, text }: SideTexts, drawn: Html): Html =>
+  html`<div data-bar="${path}">${text}${drawn}</div>`;
 
 // ---- Lending badges ----
 
@@ -112,8 +134,11 @@ export function lendingBars(pair: Pair<LendingCheck>): readonly Html[] {
     const { rule, actual, limit } = check;
     const path = `lending.${pair.key}`;
     return actual === null || limit === null
-      ? sideBar(side, path, withoutAmounts(check), NOTHING)
-      : sideBar(side, path, withAmounts(rule, actual, limit), drawing(side, x, actual, limit));
+      ? sideBar(sideTexts(side, path, withoutAmounts(check)), NOTHING)
+      : sideBar(
+          sideTexts(side, path, withAmounts(rule, actual, limit)),
+          drawing(side, position(x, actual), percent(x(limit))),
+        );
   });
 }
 
@@ -159,18 +184,25 @@ function budgetRows({ baseline, scenario }: ScenarioEvaluation): readonly Budget
   ];
 }
 
-/** The section "Baseline and scenario": a bar for each side of each row, all on one scale. */
-export function budgetBars(evaluation: ScenarioEvaluation): Html {
+/** The rows with the texts and the position of each side's bar, all on one scale. */
+export function budgetBarRows(evaluation: ScenarioEvaluation): WireLive["bars"] {
   const rows = budgetRows(evaluation);
   const x = scale(rows.flatMap((row) => SIDES.flatMap((side) => row[side] ?? [])));
-  const shown = rows.map((row) => {
-    const bars = SIDES.map((side) => {
+  return rows.map((row) => ({
+    heading: row.heading,
+    sides: SIDES.flatMap((side): readonly WireBar[] => {
       const amount = row[side];
-      return amount === undefined
-        ? NOTHING
-        : sideBar(side, row.path, formatKroner(amount), drawing(side, x, amount, null));
-    });
-    return html`<h3>${row.heading}</h3>${bars}`;
-  });
-  return html`<section class="comparison"><h2>Baseline and scenario</h2><p class="note">Amounts a month. All bars have the same scale.</p>${shown}</section>`;
+      if (amount === undefined) return [];
+      return [{ side, ...sideTexts(side, row.path, formatKroner(amount)), ...position(x, amount) }];
+    }),
+  }));
+}
+
+/** The section "Baseline and scenario": a bar for each side of each row. */
+export function budgetBars(evaluation: ScenarioEvaluation): Html {
+  const rows = budgetBarRows(evaluation).map(
+    ({ heading, sides }) =>
+      html`<h3>${heading}</h3>${sides.map((bar) => sideBar(bar, drawing(bar.side, bar, null)))}`,
+  );
+  return html`<section class="comparison"><h2>Baseline and scenario${LIVE_MARK}</h2><p class="note">Amounts a month. All bars have the same scale.</p><div data-live="bars">${rows}</div></section>`;
 }

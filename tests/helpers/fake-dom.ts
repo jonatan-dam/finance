@@ -23,6 +23,10 @@ export class FakeText {
   constructor(data: string) {
     this.data = data;
   }
+
+  get textContent(): string {
+    return this.data;
+  }
 }
 
 export type FakeNode = FakeElement | FakeText;
@@ -32,6 +36,8 @@ export type DomRecord = {
   readonly set: { readonly element: FakeElement; readonly name: string; readonly value: string }[];
   readonly removed: { readonly element: FakeElement; readonly name: string }[];
   readonly created: { readonly namespace: string; readonly name: string }[];
+  /** Elements taken out of their place: removed, replaced or moved (T046). */
+  readonly detached: FakeElement[];
 };
 
 export class FakeElement {
@@ -83,6 +89,48 @@ export class FakeElement {
   get nextElementSibling(): FakeElement | null {
     const siblings = this.parent?.children ?? [];
     return siblings[siblings.indexOf(this) + 1] ?? null;
+  }
+
+  get childNodes(): FakeNode[] {
+    return [...this.nodes];
+  }
+
+  get firstElementChild(): FakeElement | null {
+    return this.children[0] ?? null;
+  }
+
+  get lastElementChild(): FakeElement | null {
+    return this.children.at(-1) ?? null;
+  }
+
+  get previousElementSibling(): FakeElement | null {
+    const siblings = this.parent?.children ?? [];
+    return siblings[siblings.indexOf(this) - 1] ?? null;
+  }
+
+  contains(other: FakeElement | null): boolean {
+    for (let e = other; e !== null; e = e.parent) if (e === this) return true;
+    return false;
+  }
+
+  closest(selectors: string): FakeElement | null {
+    const list = parseSelectorList(selectors);
+    const fits = (e: FakeElement): boolean => list.some((s) => matches(e, s));
+    if (fits(this)) return this;
+    for (let e = this.parent; e !== null; e = e.parent) if (fits(e)) return e;
+    return null;
+  }
+
+  /** A copy without listeners, as in a browser. Its attributes do not count as set by the client. */
+  cloneNode(deep = false): FakeElement {
+    const attrs = Object.fromEntries(this.attrs);
+    const copy = new FakeElement(this.#record, this.namespace, this.localName, attrs);
+    if (deep)
+      for (const node of this.nodes) {
+        const child = node instanceof FakeText ? new FakeText(node.data) : node.cloneNode(true);
+        copy.#adopt(child, copy.nodes.length);
+      }
+    return copy;
   }
 
   getAttribute(name: string): string | null {
@@ -143,9 +191,23 @@ export class FakeElement {
     }
   }
 
+  before(...nodes: FakeElement[]): void {
+    const parent = this.parent;
+    if (parent === null) throw new Error("fake DOM: before() on an element without a parent");
+    const moving = nodes.filter((node) => node !== this);
+    for (const node of moving) node.remove();
+    for (const node of moving) parent.#adopt(node, parent.nodes.indexOf(this));
+  }
+
+  replaceWith(...nodes: FakeElement[]): void {
+    this.before(...nodes);
+    if (!nodes.includes(this)) this.remove();
+  }
+
   remove(): void {
     const parent = this.parent;
     if (parent === null) return;
+    this.#record.detached.push(this);
     parent.nodes.splice(parent.nodes.indexOf(this), 1);
     this.parent = null;
   }
@@ -160,7 +222,10 @@ export class FakeElement {
   }
 
   #detachAll(): void {
-    for (const node of this.nodes) node.parent = null;
+    for (const node of this.nodes) {
+      if (node instanceof FakeElement) this.#record.detached.push(node);
+      node.parent = null;
+    }
     this.nodes.length = 0;
   }
 
@@ -259,7 +324,7 @@ function matches(e: FakeElement, steps: readonly Step[]): boolean {
 export type Tree = readonly [string, Readonly<Record<string, string>>, ...(Tree | string)[]];
 
 export class FakeDocument {
-  readonly record: DomRecord = { set: [], removed: [], created: [] };
+  readonly record: DomRecord = { set: [], removed: [], created: [], detached: [] };
   readonly documentElement: FakeElement;
 
   constructor(tree: Tree) {
@@ -268,12 +333,13 @@ export class FakeDocument {
   }
 
   /** Builds elements without recording them as the client's work. */
-  build([name, attrs, ...children]: Tree): FakeElement {
-    const element = new FakeElement(this.record, HTML_NS, name, attrs);
+  build([name, attrs, ...children]: Tree, inside: string = HTML_NS): FakeElement {
+    const namespace = name === "svg" ? SVG_NS : inside;
+    const element = new FakeElement(this.record, namespace, name, attrs);
     for (const child of children)
       if (typeof child === "string")
         element.nodes.push(Object.assign(new FakeText(child), { parent: element }));
-      else element.append(this.build(child));
+      else element.append(this.build(child, namespace));
     return element;
   }
 

@@ -741,6 +741,8 @@ export type PreviewResponse =
       readonly lending: { readonly baseline: readonly WireCheck[]; readonly scenario: readonly WireCheck[] };
       /** The yearly interest-deduction estimate; null when the planner says unknown. */
       readonly deduction: WireAmount | null;
+      /** T046: there exactly in a `preview-edits` result (§ Scenario page, Live updates). */
+      readonly live?: WireLive;
     }
   /** The planner rejected the scenario; the same lines as the compare page shows. */
   | { readonly kind: "planner-error"; readonly revision: number; readonly lines: readonly string[] }
@@ -837,10 +839,11 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
   `<script type="module" src="/client/planner.js"></script>`. No other page has one. The panel is
   `<section id="preview" class="preview" data-preview-source="/scenarios/<id>/evaluation" hidden>`,
   with the heading "Preview", the disclaimer, and an empty `<div data-preview-body>`. It appears:
-  - on the compare page when the scenario is readable and the baseline is loaded, next to the edits
-    form. That form gets `data-preview="/scenarios/<id>/preview/edits"`;
   - on the change-form page when the change form is shown. That form gets
     `data-preview="/scenarios/<id>/preview/changes"`.
+
+  The compare page had a panel too until T046. It now has the script element without a panel, under the
+  conditions of § Scenario page, Live updates.
 - **Signatures** (the plan names the files in `client/`. The shapes of `DocumentLike` and the fake DOM
   are the plan's):
 
@@ -859,7 +862,7 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
     /** The form's fields, form-encoded in document order (`new URLSearchParams(new FormData(form))`). */
     readonly formBody: (form: FormLike) => string;
   };
-  /** Wires the preview panel on the current page; does nothing on a page without one. */
+  /** Wires the preview panel or the live updates (T046) of the current page; does nothing without either. */
   export function startPlannerClient(env: ClientEnv): void;
   /** Wait after the last input before a preview request. */
   export const PREVIEW_DELAY_MS = 300;
@@ -867,8 +870,9 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
   export const CHART_UNITS = 1000;
   ```
 
-- **Behaviour of `startPlannerClient`**:
-  1. It finds `#preview` and stops if there is none. It reads paths only from `data-preview-source` and
+- **Behaviour of `startPlannerClient`** on a page with a panel (for the compare page, see § Scenario page,
+  Live updates):
+  1. It finds `#preview`. If there is none, it goes on with the live updates, or stops on a page without them. It reads paths only from `data-preview-source` and
      `data-preview`, and only paths that start with a single `/`. It never requests any other URL.
   2. It removes `hidden`, sends `GET` to the source path and shows the answer.
   3. On every `input` and `change` event in the `data-preview` form, it waits `PREVIEW_DELAY_MS` after
@@ -892,10 +896,12 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
 - **DOM rules**: it builds elements with `createElement` and `createElementNS` (the SVG namespace),
   and sets text with `textContent` only. It sets attributes only from this list: `class`, `id`, `role`,
   `aria-label`, `aria-labelledby`, `hidden`, `viewBox`, `x`, `y`, `x1`, `x2`, `y1`, `y2`, `width`,
-  `height`, `data-key`, `data-side`. It never sets a `style`, an `on…` attribute or property, or an
-  `href` or `src`.
+  `height`, `data-key`, `data-side`, and since T046 for the live updates `aria-hidden`, `placeholder`,
+  `data-bar`, `data-summary` and `data-edited`. It never sets a `style`, an `on…` attribute or property, or
+  an `href` or `src`.
 - **Text**: every text the script shows is either a string from a response, or one of the fixed
-  English messages and headings in this section. It never formats a number itself.
+  English messages and headings in this section or in § Scenario page, Live updates. It never formats a
+  number itself.
 
 #### Charts
 
@@ -929,12 +935,11 @@ These are interface timings and geometry, not financial values [V: decision, T03
 
 <a id="scenario-page"></a>
 
-### Scenario page (T043, T044, T045)
+### Scenario page (T043, T044, T045, T046)
 
 The scenario page is the compare page. Its redesign comes in four tasks [V: decision, owner, T043 and
-T044]. T043 changed how amounts are shown. T044 added the layout (§ Layout below). T045 adds the bars and
-the lending badges (§ Bars and badges below). The live updates in the new layout are a follow-up task
-(§ Out of scope).
+T044]. T043 changed how amounts are shown. T044 added the layout (§ Layout below). T045 added the bars and
+the lending badges (§ Bars and badges below). T046 adds the live updates (§ Live updates below).
 
 **Where each form is used** [V: decision, owner, T043 spec]:
 
@@ -949,6 +954,7 @@ the lending badges (§ Bars and badges below). The live updates in the new layou
 | Compare page: texts of the bars (T045) | `formatKroner` | none |
 | Compare page: interest deduction | `formatKroner` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
+| Compare page: live updates, through `WireLive` (T046) | that of the element it replaces | that of the element it replaces |
 
 "Differences" are the fields of the planner's `Difference` only. A negative amount that is not a
 difference, such as a negative `available`, has `-` but never `+`.
@@ -986,7 +992,7 @@ Every figure is a field the planner already gives.
 2. the **summary band** and then the **budget bars** (T045), or in their place the baseline error or the
    planner error;
 3. "Changes", with the links to the change forms;
-4. "Edit the budget", then the preview panel;
+4. "Edit the budget" (with the preview panel after it until T046);
 5. "Full tables";
 6. "Lending checks";
 7. "Interest deduction";
@@ -1034,7 +1040,8 @@ when there is an evaluation and the line's `edited` is false. Otherwise it has n
 - A suggestion is never the input's `value`. An empty field is posted as empty and stays unlocked.
 - The columns "In the scenario" and "Past average" stay, so the amount is also there as normal text.
 - The text above the form is "An amount you fill in is kept. An empty field follows the suggestion, shown
-  in grey. Suggestions are updated when you save."
+  in grey. Nothing is saved until you choose Save amounts." (amended by T046, so that it is true with and
+  without scripts).
 
 **Collapsible sections** are `details` elements with a `summary`, and work without scripts. None has the
 `open` attribute, so all start closed on every page load, also after a save [V: decision, owner, T044].
@@ -1073,7 +1080,7 @@ The server draws the bars and badges from the same evaluation as the rest of the
 scripts. They show the stored scenario, also after a refused write, as the summary band does. T045 adds no
 route, exported name, script, planner field or config option: `src/planner`, `client/`, `client-files.ts`,
 the wire format and the CSP stay as they are. The preview panel keeps its own two charts, and the planner's
-own status words, until the live-updates task [V: decision, owner, T045].
+own status words [V: decision, owner, T045]. Since T046 only the change-form page has that panel.
 
 **Budget bars** [V: decision, owner, T045]: `<section class="comparison">` right after the summary band, with
 the heading "Baseline and scenario" and the note "Amounts a month. All bars have the same scale." It is there
@@ -1147,6 +1154,161 @@ text is `<Baseline|Scenario>: ` and then:
 **Stylesheet**: the server's `svg` elements have `width: 100%` and `overflow: visible`, so that a limit line at
 the edge is not cut. At 360 CSS pixels the page still does not scroll sideways. The client's charts keep
 their rules.
+
+#### Live updates (T046)
+
+While the user of the app types in the edits form, the results that an edit can change update where they
+stand and are marked "Not saved yet". The compare page has no preview panel any more. Nothing is written
+until the form is saved, and without scripts the page and its forms work as before [V: decision, owner,
+T046].
+
+**What an edit can change.** A budget edit changes only the scenario's savings, categories, `unallocated`
+and `shortfall`, and their differences [V: `src/planner/evaluate.ts`, `budget.ts` and `lending.ts`, read
+2026-12-18]. Available money, incomes, fixed costs, debts, the lending checks (they use past averages) and
+the interest deduction stay the same. So exactly these four **live parts** update, and the rest of the page
+is right for saved and unsaved amounts alike [V: decision, owner, T046]:
+
+| Live part | What changes | Where the mark stands |
+|---|---|---|
+| Summary band | the second figure | in the heading "Summary" |
+| Budget bars | all rows: texts, bars, and which rows there are | in the heading "Baseline and scenario" |
+| Edits form | each input's `placeholder`, and the column "In the scenario" | in the heading "Edit the budget" |
+| Table "Budget a month" | the `data-value` elements of `WireLive.table`, and their "edited" notes | in the `summary` |
+
+**Markup from the server.** All of this is there exactly when the page has an evaluation. Otherwise the page
+has no live updates and no script element, also where an edit could solve a planner error: the results then
+come after saving [U: decision].
+- The one script element of § Client scripts, in `<head>`.
+- The edits form has `data-preview="/scenarios/<id>/preview/edits"` and `data-baseline="<fingerprint>"`.
+- The second figure's `div` has `data-live="figure"`. The rows of the budget bars stand in one
+  `<div data-live="bars">`. Each "In the scenario" cell has `data-live-amount="<name>"`, with the name of the
+  input in its row.
+- A mark is a `<span class="live-mark" data-live="mark" hidden></span>`, the last thing inside its heading or
+  `summary`, so that it adds no line above the fields. The heading's own text does not change.
+- The message is `<p data-live="message" role="status"></p>`, empty, after the form's fields and inside the
+  section "Edit the budget". It is the page's only live region, so screen readers hear one text per update.
+- The bar is the last element of the page's content: `<div class="live-bar" aria-hidden="true" hidden>` with a
+  mark and an empty `<span data-live="bar-text"></span>`. It has no link, button or field. It only repeats the
+  message, so screen readers skip it.
+
+**Baseline fingerprint.** The baseline file is read for every request, so an answer can come from another
+baseline than the page. The fingerprint is the SHA-256, as 64 lower-case hex digits, of the parsed baseline
+plan in one fixed written form (chosen in the plan). Equal plans give equal fingerprints. A change to any
+value, id, label or order gives another one. The facts and the planner's options are fixed while the server
+runs, so they are not part of it. The fingerprint is never logged.
+
+**Wire format**, in `wire.ts`. `preview-edits` adds `live` to its `result`; `evaluation` and `preview-change`
+never have it. All other fields and all statuses of the JSON routes stay as they are.
+
+```ts
+/** What an edit can change on the compare page, as that page would show it after saving the edits. */
+export type WireLive = {
+  /** The fingerprint of the baseline used, to compare with the form's `data-baseline`. */
+  readonly baseline: string;
+  /** True when the typed edits are the stored edits: the same locked lines with exactly the same øre. */
+  readonly saved: boolean;
+  /** The summary band's second figure. */
+  readonly figure: {
+    readonly heading: string;
+    /** `data-summary` of the amount, and its text. */
+    readonly amountPath: string;
+    readonly amount: string;
+    readonly caption: string;
+    /** `data-summary` of the difference, and its text. */
+    readonly differencePath: string;
+    readonly difference: string;
+  };
+  /** The rows of the budget bars that are shown, in order. */
+  readonly bars: readonly { readonly heading: string; readonly sides: readonly WireBar[] }[];
+  /** One per line of the edits form, in order. */
+  readonly lines: readonly WireLine[];
+  /** The cells of "Budget a month" that an edit can change. */
+  readonly table: readonly WireCell[];
+};
+
+/** One side of a row of the budget bars. The positions are per cent texts such as "37.7%", for geometry only. */
+export type WireBar = {
+  readonly side: "baseline" | "scenario";
+  /** The `data-bar` value. */
+  readonly path: string;
+  /** The whole text, for example "Scenario: 4 000 kr". */
+  readonly text: string;
+  readonly axis: string;
+  readonly x: string;
+  readonly width: string;
+};
+
+/** A line of the edits form. */
+export type WireLine = {
+  /** The input's name: "savings" or "category.<id>". */
+  readonly name: string;
+  /** The text for "In the scenario"; also the `placeholder` when `edited` is false. */
+  readonly text: string;
+  readonly edited: boolean;
+};
+
+/** A cell of "Budget a month". */
+export type WireCell = {
+  /** The `data-value`. */
+  readonly path: string;
+  readonly text: string;
+  /** Whether the cell has `data-edited` and the "edited" note. */
+  readonly edited: boolean;
+};
+```
+
+`table` has, in the order of the page: `scenario.` and `difference.` of `savings`, of each category, of
+`unallocated` and of `shortfall`, with the `data-value` paths the page uses. The page and the answer get
+these texts and positions from the same server code, so there is one place for each rule. The client does no
+arithmetic and compares no amounts: `saved` is the server's answer.
+
+**States.** The page is always in one of these:
+
+| State | Results in the live parts | Marks | Bar | Message |
+|---|---|---|---|---|
+| saved | the server's own | hidden | hidden | empty until another state has been shown, then "Same as the saved amounts." |
+| updating | as they were | "Updating…" | shown, its text as it was | as it was |
+| unsaved | those of `live` | "Not saved yet" | shown, `<heading>: <amount>` of `live.figure` | "Not saved yet. " and the bar's text |
+| no new results | the server's own | "Saved amounts" | shown, the reason below | "The results are for the saved amounts. " and the reason |
+
+| Answer | State and reason |
+|---|---|
+| `result`, `live.baseline` equal to `data-baseline`, `live.saved` true | saved |
+| `result`, `live.baseline` equal to `data-baseline`, `live.saved` false | unsaved |
+| `result`, another `live.baseline` | no new results: "The baseline has changed. Save the amounts or reload the page." |
+| `field-errors` | no new results: "Fix the marked fields." |
+| `planner-error` | no new results: "The typed amounts give no result: " and the lines, joined by "; " |
+| `baseline-error` | no new results: "The baseline cannot be read now." |
+| `refused` `conflict` | no new results: "This scenario was changed elsewhere. Reload the page." |
+| `refused` `session` | no new results: "The session has ended. Open the access link again." |
+| any other `refused`, not JSON, a failed request, a `result` without a valid `live`, or one that names an element the page does not have | no new results: "Live results are not available now." |
+
+**Behaviour of the client** on a page without `#preview` and with a `form[data-preview][data-baseline]`:
+1. It keeps the server's own content of the live parts, so that it can put the saved results back without a
+   request.
+2. When it starts, it sends one `POST` with the form's fields, and shows no mark until the answer comes. So
+   text that a refused write or the browser left in the form does not stay next to saved results without a
+   message.
+3. An `input` or `change` event in the form changes the page to "updating" at once, and `PREVIEW_DELAY_MS`
+   after the last such event it sends a `POST` as in § Client scripts (same body, header and options). An
+   event after which the fields are the same as after the event before it (or as at the start) does nothing.
+   So leaving a field does not start an update.
+4. It shows an answer only when no field has changed since that request was sent, and no later request was
+   sent. It ignores every other answer. The next change after a failure tries again.
+5. It shows an answer in one step: all four parts, marks, bar and message together, never some of them.
+6. For `field-errors`, each message stands in a `<span class="field-error">` right after the input of that
+   `name`, for every field in the answer, also one that was not touched since the page loaded: an empty field
+   is valid here, so an error is always about text in the field. The next answer that is shown removes them.
+7. It never changes an input's value, never replaces or moves an input, and never opens or closes a
+   `details`. So the cursor stays in its field and opened sections stay open.
+8. It never submits a form, never writes to browser storage and never leaves the page. Saving is the form's
+   own button, as before.
+
+**Stylesheet**: `.live-bar` has `position: sticky` and `bottom: 0`, `--background` as its background and a
+`--line` border at the top. It takes its own space at the end of the page, so it never covers the last
+content. `html` has a `scroll-padding-bottom`, so that the bar does not cover a field that gets the focus.
+`.live-mark` has normal font size and weight, also inside a heading. A hidden mark or bar is not shown. There
+is no new colour, and the mark's words, not a colour, carry the meaning.
 
 ## Acceptance criteria
 
@@ -1355,11 +1517,12 @@ Script files and build
       `http://www.w3.org/2000/svg`, in `client/dom.ts` only.
 
 Pages
-- [ ] W49 The compare page (with a readable scenario and a loaded baseline) and the change-form page
-      (when it shows a form) each have the script element once, in `<head>`, and the panel with
-      `hidden` and its `data-preview-source`. Their forms have the stated `data-preview`. The list page,
-      the confirmation page, 401 and error pages, a compare page with a baseline error or for an
-      unreadable scenario, and a change-form page without a form have neither.
+- [ ] W49 (amended by T046) The compare page (with an evaluation) and the change-form page (when it shows
+      a form) each have the script element once, in `<head>`, and their forms have the stated
+      `data-preview`. Only the change-form page has the panel, with `hidden` and its
+      `data-preview-source`. The list page, the confirmation page, 401 and error pages, a compare page
+      with a baseline error, with a planner error or for an unreadable scenario, and a change-form page
+      without a form have neither script nor panel.
 
 JSON routes
 - [ ] W50 For each JSON route, the answer is JSON with the stated status and `refused` reason in each
@@ -1383,7 +1546,8 @@ JSON routes
       event. Values injected into the path, headers, body, baseline and scenarios never appear in it.
 
 Client
-- [ ] W56 Without `#preview`, the client sends no request. With it, the client removes `hidden` and
+- [ ] W56 (amended by T046) Without `#preview` and without the live updates' form, the client sends no
+      request. With `#preview`, the client removes `hidden` and
       sends one GET to `data-preview-source`. A source or `data-preview` value that does not start with
       a single `/` (`//x.example`, `http://x.example`, `x`) gives no request.
 - [ ] W57 Input events at 0, 100 and 200 ms give exactly one POST, at 500 ms, to the form's
@@ -1483,9 +1647,9 @@ Stylesheet
       those values.
 
 Unchanged
-- [ ] W82 The compare page has the same forms as before, with the same actions and field names, the same
-      one script element and the same preview panel. `CLIENT_FILES`, the CSP and the exports of
-      `index.ts` do not change.
+- [ ] W82 (amended by T046) The compare page has the same forms as before, with the same actions and field
+      names. The CSP and the exports of `index.ts` do not change. The script element, the preview panel and
+      `CLIENT_FILES` are as § Live updates says.
 
 ### Bars and badges (T045)
 
@@ -1520,9 +1684,58 @@ Drawing
       `overflow: visible`.
 
 Unchanged
-- [ ] W91 The `data-value` and `data-summary` elements and their texts, the forms, the script element, the
-      preview panel, `CLIENT_FILES`, the wire format with the planner's status words, the CSP and the exports
-      of `index.ts` do not change. Each `data-bar` value is on the page at most once.
+- [ ] W91 (amended by T046) The `data-value` and `data-summary` elements and their texts, the forms, the
+      planner's status words in the wire format, the CSP and the exports of `index.ts` do not change. Each
+      `data-bar` value is on the page at most once.
+
+### Live updates (T046)
+
+"The page after saving" is the compare page the server sends after `edits` is posted with the same fields.
+Client tests use a fake DOM made from a page of the handler, and answers of the handler. Two parts of a page
+are "equal" when their elements, attributes and texts are, with white space ignored.
+
+Page and answers
+- [ ] W92 With an evaluation, also after a refused write (422), the compare page has the markup of § Live
+      updates, Markup from the server, each element as often as stated, with every mark and the bar
+      `hidden` and the message and the bar's text empty. Without an evaluation it has none of it and no
+      script element. The page has no `#preview` in either case.
+- [ ] W93 `data-baseline` is 64 lower-case hex digits. It is the same for two requests with equal baselines
+      and for two scenarios, and differs after a change to one amount, label or id, or to the order of the
+      categories. It is in no log entry.
+- [ ] W94 A `preview-edits` result has `live`, and `evaluation` and `preview-change` results do not. The
+      texts, paths, positions, headings, order and `edited` values in `live` are those of the live parts of
+      the page after saving, and `live.baseline` is its `data-baseline` (examples T1 to T3).
+- [ ] W95 `live.saved` is true exactly when saving the same fields would leave the stored edits unchanged: the
+      same amount written in another way gives true, and a suggestion typed as an amount, or a locked line
+      that was emptied, gives false (examples T4 to T6).
+- [ ] W96 Outside the live parts, the edits form's input values and the revision fields, the page before and
+      the page after saving any valid edits are equal, lending checks and deduction included.
+
+Client
+- [ ] W97 When it starts, the client sends exactly one POST, with the form's fields and the options of W57,
+      and no GET. Until the answer comes, no mark, bar or message is shown. With an answer `saved`, the page
+      stays equal to what the server sent.
+- [ ] W98 The first event that changes a field shows "updating" at once. One POST follows 300 ms after the
+      last such event. An event that changes no field since the one before sends nothing and shows nothing.
+      An answer that arrives after a later change or a later request is ignored (example T7).
+- [ ] W99 After an unsaved answer, the four live parts equal those of the page after saving, apart from marks
+      and input values, also when the rows "Not allocated" or "Shortfall" come or go. Marks, bar and message
+      have the stated texts.
+- [ ] W100 After a `saved` answer, and after each answer in the table of § Live updates that gives no new
+      results, the live parts equal those the server sent, also after unsaved results were shown. Marks, bar
+      and message have the stated texts, a changed baseline and an answer that does not fit the page included.
+      Each field error stands after its input, and the next shown answer removes it (examples T6, T8, T9).
+- [ ] W101 In every state, the inputs are the same elements with the values the user typed, each `details`
+      has its `open` as the user left it, and everything outside the live parts, marks, bar, message and
+      field messages is as the server sent it. Every text the client sets is from the answer or a fixed text
+      of § Live updates, and every attribute it sets is in the list of § Client scripts.
+
+Stylesheet and the other pages
+- [ ] W102 The stylesheet has the stated rules for `.live-bar`, `.live-mark` and `html`, and no rule gives a
+      mark or the bar a `display` that would show it while it has `hidden`.
+- [ ] W103 The change-form page has the same markup as before, and the client's behaviour there is unchanged
+      (W56 to W61). Every form still works by a plain form post (W62), and no request of the live updates
+      writes (W51).
 
 ## Invariants
 
@@ -1555,6 +1768,14 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   larger value never gives a bar that ends further left, and two equal values give equal bars.
 - (T045) For any evaluation, a lending check on one side has a bar exactly when its planner `limit` and
   `actual` are not null. A status `unknown` never gets the badge or the word of another status.
+- (T046) For any baseline, scenario and typed edits that the planner evaluates: after a live update, the live
+  parts equal those of the page after saving the same edits.
+- (T046) For any sequence of field changes, answers and failures, in any order: unsaved results are on the
+  page only with a mark "Not saved yet" or "Updating…", and "Not saved yet" is shown only when the results
+  are those of the fields as they are now. The four live parts always come from one answer or all from the
+  server's page, never mixed.
+- (T046) For any such sequence that ends with an answer that gives the state "saved" or "no new results", the
+  live parts equal those the server sent.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -1736,6 +1957,30 @@ The spaces inside the amounts of the texts are U+00A0.
 | U9 | B with no borrowers; no changes (planner E20) | Debt to income: two badges Not applicable, texts `Baseline: no amounts, no borrower is entered` and the same for `Scenario` |
 | U10 | X17's scenario (planner error) | No `data-bar`, no badge and no `svg` in the server's page |
 
+Live updates (T046). The scenario after X8 (baseline B and change A) unless stated; amounts typed are whole
+NOK unless they have decimals, and fields not named are empty. Bars are widths, baseline then scenario. The
+spaces inside the amounts are U+00A0.
+
+| # | Typed | Expected |
+|---|---|---|
+| T1 | food `10000` | `saved` false. Second figure: Not allocated `0 kr`, `No change`. Lines: savings `4 000 kr`, food `10 000 kr` edited, transport and other `5 500 kr`. Table: `scenario.budget.categories.cat-food.amount` `10 000,00 kr` edited, `difference.categories.cat-food.amount` `-3 800,00 kr`, `difference.categories.cat-transport.amount` `+900,00 kr`. Largest amount 13 800: food `100%`, `72.5%`; transport `33.3%`, `39.9%`. Message `Not saved yet. Not allocated: 0 kr` |
+| T2 | food `30000` | Second figure: Shortfall `9 000 kr`, `+9 000 kr`, caption "Difference". Transport and other `0 kr`. Largest amount 30 000: fixed costs `40%`, `40%`; debt costs `3.3%`, `10%`; savings `13.3%`, `13.3%`; food `46%`, `100%`; transport `15.3%`, `0%`. A new last row "Shortfall" `0%`, `30%`. Message `Not saved yet. Shortfall: 9 000 kr` |
+| T3 | savings `4000`, food `12000`, transport `4000`, other `4000` | Every line is edited. Second figure: Not allocated `1 000 kr`, `+1 000 kr`. A new last row "Not allocated" and no row "Shortfall" |
+| T4 | stored food edit 10 000,50; typed `10000.5` | `saved` true: no mark |
+| T5 | stored food edit 10 000,50; typed nothing | `saved` false. Food `12 600 kr`, not edited, with that placeholder |
+| T6 | food `12600`, the same as its suggestion; then nothing | First `saved` false: the amounts are the same, and food is edited. Then `saved` true, the server's content again, message `Same as the saved amounts.` |
+| T7 | changes at 1 000, 1 100 and 1 200 ms; a `change` event without a new value at 1 250 ms; a change at 1 600 ms; the answer to the first POST at 1 650 ms | "Updating…" from 1 000 ms. POSTs at 1 500 and 1 900 ms. The first answer is ignored, and the mark stays "Updating…" until the second |
+| T8 | T1, then food `x` | The saved results again, marks "Saved amounts", the form's rule text after the food input, message `The results are for the saved amounts. Fix the marked fields.` |
+| T9 | savings and food both `90071992547409,91` | `planner-error`: message `The results are for the saved amounts. The typed amounts give no result: Amounts are too large to calculate` |
+| T10 | T1, after the baseline's fixed cost changed since the page was loaded | The saved results, message `The results are for the saved amounts. The baseline has changed. Save the amounts or reload the page.` |
+
+Manual check for T046 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
+full width, in light and dark mode: while typing, the field being typed in does not jump, also when a row of
+the bars comes or goes above it; the bar at the bottom covers neither that field nor the end of the page;
+opened sections stay open; reloading the page with typed text left in the form never shows it next to saved
+results without a message; the console shows no CSP or Trusted Types errors. With scripts turned off, no mark,
+bar or panel is seen, and saving works.
+
 Manual check for T045 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
 full width, in light and dark mode, with and without scripts: bars, limit lines and badges are easy to see
 and tell apart, a limit line at either edge is visible, and the page does not scroll sideways.
@@ -1769,7 +2014,8 @@ private instance config. The values below are synthetic.
 
 T039 adds no config option. The preview is always on, and the forms work the same without scripts.
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
-start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none.
+start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
+none: live updates are always on where scripts run.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -1781,12 +2027,13 @@ the port is part of the private instance setup (ADR 0010).
 - Comparing several scenarios with each other, export and printing.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
   pages without scripts (added in T045 as bars); saving from the script (autosave); updating the compare page's own tables in
-  place; previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
+  place (added in T046 for the results an edit can change); previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
   stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
   `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
-- Follow-up task: Planner page: live updates in the new scenario layout. Until then the preview panel stays
-  with its own charts, and the band, the suggestions, the bars and the badges change only when the page
-  loads.
+- T046: redrawing the parts an edit cannot change (available money, incomes, fixed and debt costs, debts,
+  lending checks, deduction); live updates on a page without an evaluation; saving from the bar or by itself;
+  a warning about unsaved amounts when the user leaves the page or uses another form on it (possible
+  follow-up task) [V: decision, owner, T046]; any change to the change forms and their preview panel.
 - T045: bars for income, available money, single incomes and debts, and past averages; differences in the
   bars; new names for the rules and subjects of the checks; badges in the preview panel.
 - T044: remembering which sections are open, a switch for light and dark mode, stacked table rows on narrow
@@ -1842,6 +2089,13 @@ the port is part of the private instance setup (ADR 0010).
   shortfall in the preview [U: decision]. The table on the compare page shows its øre.
 - T043: the badge for the lending status `unknown` is settled in § Bars and badges (T045), and the "not
   allocated or shortfall" figure in § Layout (T044).
+- T046: whether browsers put typed text back into the form before or after the script starts when the page
+  is reloaded [U]. If after, that text stays without a message until the next change. The inputs have
+  `autocomplete="off"`, which should prevent it [L]. The manual check covers this, so it does not block.
+- T046: whether every current browser keeps the scroll position steady when a row of the bars comes or goes
+  above the form [L]. The manual check covers this.
+- T046: the wording of the marks and messages, and "Same as the saved amounts." when the typed amounts are the
+  stored ones again [U: decision].
 - T045: whether screen readers read a `summary` with badges, and the texts of the bars, in a useful way [U].
   They are normal page text, so this does not block the task.
 - T045: whether every current browser draws `svg` lines and bars with positions in per cent and no

@@ -7,17 +7,19 @@ import {
   parseScenario,
   type Plan,
   type Scenario,
+  type ScenarioEvaluation,
   serialiseScenario,
 } from "../planner/index.js";
 import { FieldReader, isChangeKind, readChange, readPositiveInteger } from "./change-fields.js";
 import { describeBaselineProblem, describePlannerProblem } from "./describe.js";
+import { sameEdits, wireLive } from "./live.js";
 import type { Reply } from "./pages.js";
 import { resultResponse } from "./preview-wire.js";
 import type { FieldError } from "./rules.js";
 import { listed, readEdits, type Visit } from "./scenarios.js";
 import { calculated, loadState, type BaselineProblem } from "./state.js";
 import type { LogEvent, PlannerWebDeps, RepositoryError, RouteName } from "./types.js";
-import type { PreviewResponse, RefusedReason, WireFieldError } from "./wire.js";
+import type { PreviewResponse, RefusedReason, WireFieldError, WireLive } from "./wire.js";
 
 const JSON_TYPE = { "content-type": "application/json; charset=utf-8" };
 
@@ -130,16 +132,23 @@ async function find(visit: Visit, withRevision: boolean): Promise<Step<Found>> {
   return go({ revision: record.revision, scenario });
 }
 
-/** The planner's answer for `scenario`: a result, or the compare page's planner line. */
-function evaluate(deps: PlannerWebDeps, revision: number, plan: Plan, scenario: Scenario): Reply {
+/** The planner's answer for `scenario`: a result, with `live` if asked for, or the compare page's planner line. */
+function evaluate(
+  deps: PlannerWebDeps,
+  revision: number,
+  plan: Plan,
+  scenario: Scenario,
+  live?: (evaluation: ScenarioEvaluation) => WireLive,
+): Reply {
   const evaluated = calculated(() => evaluateScenario(deps.context, plan, scenario, deps.options));
-  return evaluated.ok
-    ? jsonReply(200, resultResponse(revision, evaluated.value))
-    : jsonReply(200, {
-        kind: "planner-error",
-        revision,
-        lines: [describePlannerProblem(evaluated.error)],
-      });
+  if (!evaluated.ok)
+    return jsonReply(200, {
+      kind: "planner-error",
+      revision,
+      lines: [describePlannerProblem(evaluated.error)],
+    });
+  const result = resultResponse(revision, evaluated.value);
+  return jsonReply(200, live === undefined ? result : { ...result, live: live(evaluated.value) });
 }
 
 // ---- Routes ----
@@ -163,7 +172,11 @@ async function previewEdits(visit: Visit): Promise<Reply> {
   const edits = readEdits(read, baseline.value);
   if (read.errors.length > 0) return fieldErrors(read.errors);
   const next = readBack({ ...scenario, edits });
-  return next.ok ? evaluate(visit.deps, revision, baseline.value, next.value) : next.reply;
+  if (!next.ok) return next.reply;
+  const saved = sameEdits(scenario.edits, next.value.edits);
+  return evaluate(visit.deps, revision, baseline.value, next.value, (evaluated) =>
+    wireLive(baseline.value, evaluated, saved),
+  );
 }
 
 async function previewChange(visit: Visit): Promise<Reply> {
