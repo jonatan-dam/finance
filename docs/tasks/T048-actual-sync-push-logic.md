@@ -62,14 +62,26 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047, ame
       transfer that is also reconciled or split follows P6 (`locked`, then `split`).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
-- **Done:** § Push amended (transfers, scope of the `pushed` list, checked facts), ADR 0014 accepted, module
-  rules, criteria P1 to P15 copied here (commit "T048: hand-off spec").
-- **Next step:** `pnpm task approve T048 spec` or `pnpm task reject T048 spec "<reason>"`; then the next
-  phase, starting from P1 to P15, the invariants and X1 to X19 in the SPEC.
-- **Failing checks:** none (`pnpm test`, `public:check`, `secrets:scan`; the full `pnpm check` was not run).
-- **Files changed:** `src/actual-sync/SPEC.md`, `src/actual-sync/CLAUDE.md`,
-  `docs/adr/0014-actual-push-ownership.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Done:** interface stubs, synthetic fixture, test helper and eight test files (commit "T048: hand-off tests"):
+  - `push.examples.test.ts`: P14, examples X1 to X19 from `fixtures/actual-sync/push-examples.json`.
+  - `push.accounts.test.ts`: P1 (`resolvePushTargets`) and P12 (`actualBalance`).
+  - `push.create-update.test.ts`: P2, P3, P4, P5, P9.
+  - `push.kept.test.ts`: P6, P7, P8, P10, P15, and the order of every list in the plan.
+  - `push.validation.test.ts`: P11.
+  - `push.properties.test.ts`: every Push invariant of § Invariants, rule 3 (`pushedAfter`), and P13 (inputs
+    unchanged) for `planPush`.
+  - `push.boundaries.test.ts`: P13 (exact exports, allowed imports, no I/O, inputs unchanged).
+  - `push.types.test.ts`: P13 (types and signatures as in the SPEC, by the type checker).
+- Proof: 160 tests in 8 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 7 on
+  76 deliberate faults, 6 by the type check only. Not checked (names that existed before): 0.
+- **Next step:** the owner reviews the tests: `pnpm task approve T048 tests` or
+  `pnpm task reject T048 tests "<reason>"`; then the plan phase.
+- **Failing checks:** by design, 147 of the new tests fail until the functions are implemented. `typecheck`,
+  `lint`, `fixtures:check`, `public:check` and `secrets:scan` pass. `format:check` reports no formatting
+  problem, only that it cannot read a placeholder file of the session's sandbox. Full `pnpm check` not run.
+- **Files changed:** `src/actual-sync/index.ts`, `src/actual-sync/types.ts`, `src/actual-sync/push.*.test.ts`,
+  `tests/helpers/actual-sync.ts`, `fixtures/actual-sync/push-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The behaviour was specified in T047 as P1 to P14 and X1 to X16. The spec phase confirmed them and changed
@@ -89,3 +101,8 @@ Copied from `src/actual-sync/SPEC.md` § Acceptance criteria › Push (T047, ame
 - The `actual.api.*` facts were checked on 2026-12-19 [V]. Still unknown: whether very long record ids work
   as `imported_id`. If not, the connection spec chooses a shorter form, which could change the id form used
   here. [?]
+- The import test follows `CLAUDE.md` § Imports plus `allow_deps: false`: it allows no package, so also not
+  `@actual-app/api`, and no `node:` built-in in any file of the module. The task that writes the connection
+  has to amend `push.boundaries.test.ts` in its own tests phase. [L]
+- Left untested because the SPEC does not settle it: which error comes first when several apply (stated as
+  not specified), the `index` when one id occurs three times, and dates of entries that are not valid. [L]
