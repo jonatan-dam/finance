@@ -6,14 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T046 (planner-web, feature, risk money: live updates in the new scenario layout): **merged**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T046, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
+T047 (actual-sync, spec-only, risk money: push logic): **merged**. ADR 0014 proposed.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T047, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T047 Actual sync: push transactions and balances (spec phase; the SPEC is a draft).
+1. Actual sync: implement the push logic (needs `allow_deps: true` for `@actual-app/api`). New spec tasks:
+   the server connection, and the config mapping of accounts to Actual with a start date.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
@@ -21,15 +22,12 @@ Parked: a warning about unsaved amounts on the scenario page; three SPEC-QUESTIO
 Also open from T020: whether the aggregator accepts an `http://localhost` redirect or a query string [U].
    ASCII hosts that the parser rewrites (numeric IPv4 shorthand) are left open in the config SPEC [?].
 T041 open: the by-hand proof that the drift and token tests fail on a change in `client/` was not done [U].
-Loans follow-ups: row dates and day-count interest (after core dates); a page warning for dated entries
-without effect, and a config field for the payment kept after a past extra, if needed (T040).
-Store follow-ups: FIFO at the baseline path blocks the open (SPEC change); SQLite may clamp a very
-large `busyTimeoutMs`.
+Loans follow-ups: row dates and day-count interest; a page warning for dated entries without effect (T040).
+Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a large `busyTimeoutMs`.
 
 ## Waiting on the owner
 
 - Planner page design: results on the list page are in none of the parts [U].
-- Serial loans with only `monthly_payment_ore` no longer load (T033, intended).
 - T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
@@ -37,6 +35,8 @@ large `busyTimeoutMs`.
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
+- T047: five `actual.api.*` facts are [?] (imported_id, import_matching, transfer_side_effects,
+  local_budget_copy, version_compatibility); check before the connection spec.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is
