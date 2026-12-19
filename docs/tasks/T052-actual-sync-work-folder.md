@@ -81,7 +81,7 @@ changed" means that the names, contents and modes in the work directory are the 
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 plan steps are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged.
 - **Done in the implement phase:** `openWorkFolder` in `work-folder.ts`, re-exported by `index.ts`. Commits: "T052: check
   the work directory's paths and access", "T052: lock the work directory" and "T052: delete leftovers, create and
   remove the run folder". All 449 tests of the module pass; the work folder tests (93) passed 10 times in a row.
