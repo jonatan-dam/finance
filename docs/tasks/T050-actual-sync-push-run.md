@@ -75,9 +75,11 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
       `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the tests gate.
-- **Done:** interface stubs (types and `runPush`), an in-memory fake client, and tests for C1 to C17 and the
-  Connection invariants (commit "T050: hand-off tests"). All in `src/actual-sync/` unless stated:
+- **Phase and state:** plan phase done; `docs/tasks/T050-plan.md` is ready for the plan gate (4 steps, no open
+  questions).
+- **Done:** the plan (commit "T050: hand-off plan"). Before it, in the tests phase (commit "T050: hand-off
+  tests"): interface stubs, an in-memory fake client, and tests for C1 to C17 and the Connection invariants.
+  All in `src/actual-sync/` unless stated:
   - `push.boundaries.test.ts` (amended): C1, P13: the exported names; its static checks of imports, network,
     disk, timers, clock and console read every source file, so they cover the run too.
   - `run.types.test.ts`: C1: the Connection types and the signature of `runPush`.
@@ -90,15 +92,13 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
   - `run.examples.test.ts`: C17: Y1 to Y10 from `fixtures/actual-sync/run-examples.json`.
   - `run.properties.test.ts`: the five Connection invariants, and C4/C8 for mixed input.
   - `tests/helpers/actual-run.ts`: the fake client and the builders.
-- **Proof:** 205 tests in 9 files pass with the throwaway implementation. Shown to fail: 189 on the stubs,
-  2 on 42 deliberate faults, 6 by the type check only. Not checked (names that existed before): 8.
-- **Next step:** `pnpm task approve T050 tests` or `pnpm task reject T050 tests "<reason>"`. The plan and
-  implement phases follow; the stub of `runPush` in `index.ts` becomes a re-export.
-- **Failing checks:** `pnpm test`: the 189 new tests that need `runPush` fail on the stub, as intended.
-  Type check, lint, `fixtures:check`, `secrets:scan` and `public:check` pass.
-- **Files changed:** `src/actual-sync/index.ts`, `src/actual-sync/types.ts`,
-  `src/actual-sync/push.boundaries.test.ts`, `src/actual-sync/run.*.test.ts` (8 files),
-  `tests/helpers/actual-run.ts`, `fixtures/actual-sync/run-examples.json`, `docs/STATUS.md`, this file.
+- **Proof (tests phase):** 205 tests in 9 files pass with the throwaway implementation. Shown to fail: 189 on
+  the stubs, 2 on 42 deliberate faults, 6 by the type check only. Not checked (names that existed before): 8.
+- **Next step:** after the plan gate, the implement phase starts with step 1 of the plan: `run.ts` with the
+  argument checks, and `runPush` in `index.ts` as a re-export.
+- **Failing checks:** `pnpm test`: the 189 tests that need `runPush` fail on the stub, as intended; the other
+  6837 pass. Type check, lint and `format:check` pass.
+- **Files changed (plan phase):** `docs/tasks/T050-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 Settled in the spec phase (2026-12-19, owner decisions from the interview):
@@ -122,6 +122,12 @@ Settled by the test-writer, for the owner to check at the gate:
   invariants run both with changes sent by `sync` only and with changes sent at once. [L]
 - C16 is also tested with `maxDeletes` Infinity and one above the largest safe integer, and with the modes
   null and `"push "`. These follow from § Order of a run, step 1. [L]
+
+Settled by the planner:
+- `mode` and `maxDeletes` are read once, before the first client call, so that a later change of the options
+  object cannot turn a preview into a push. [L]
+- An exception while the accounts from the client are matched to the config stops the run at step `accounts`
+  with `unexpected`. The SPEC names no step for it; `close` still follows. [L]
 
 Assumptions made when the task was created:
 - Risk is `money`: the run creates, changes and deletes entries with amounts and returns balances. The API
