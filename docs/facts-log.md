@@ -821,3 +821,59 @@ next_check for all five: 2027-03-19.
   a version too old to open. Files from a newer Actual open fine." main.ts, get-server-version:
   "version = info.build.version;". Search extracts from other projects reported this error with API
   releases older than the app; not a primary source, so only [U] in notes.
+
+## 2026-12-19 — reverify due (T049 placeholders)
+Checked 2026-12-19 by a reverify-facts session with web access. The facts rest on the source and docs at
+tag v26.12.0 of https://github.com/actualbudget/actual (Actual Budget; release post
+https://actualbudget.org/blog/release-26.12.0 dated "December 1, 2026"). Files were read through a fetch
+tool that gives short quotes and summaries, so statements that something is absent rest on its summary.
+Nothing was installed or run. Paths are under packages/loot-core/src/ unless stated. next_check for all
+six: 2027-03-19.
+- actual.api.api_key_login: "unknown"/? -> passed to init as sessionToken; budget keys added in 26.12.0/V,
+  status current.
+  Source: packages/docs/docs/api/index.md (2026-12-01). Quotes: "Pass the key as `sessionToken` when
+  connecting:"; "you can generate budget-scoped API keys rather than providing your password." Release post:
+  "Add server support for creating and revoking API keys for individual budgets" (#9343). server/main.ts:
+  "if ('sessionToken' in config && config.sessionToken) {". packages/sync-server/src/app-sync.ts accepts
+  keys on five routes (list, info, download, sync, user-get-key) and checks `apiKeyFileIds`; upload,
+  reset, rename and delete use the session check. app-api-keys.ts: only permission "bank-sync-global"; no
+  expiry field. accounts/password.js: "DELETE FROM api_keys WHERE user_id IN (SELECT id FROM users WHERE
+  user_name = '')". Upload problem [L], put together from several files: budgetfiles/app.ts "await
+  cloudStorage.possiblyUpload();", util/validate-user.ts 'token-not-found', cloud-storage.ts "await
+  asyncStorage.removeItem('user-token');" and "lastUploaded: monthUtils.currentDay(),".
+- actual.api.sync_behaviour: "unknown"/? -> automatic sync about 1 second after a write; sync() rejects on
+  failure; shutdown syncs and ignores a failure/V, status current.
+  Source: server/sync/index.ts (2026-12-01). Quotes: "const FULL_SYNC_DELAY = 1000;"; "syncTimeout =
+  setTimeout(fullSync, FULL_SYNC_DELAY);"; "return { error: { message: e.message, reason: e.reason, meta:
+  e.meta } };". server/api.ts, api/sync: "throw withErrorCode(new Error(getSyncError(result.error.reason,
+  id, result.error.meta)),". packages/api/index.ts, shutdown: "await internal.send('sync');" inside a try
+  whose catch only says "// most likely that no budget is loaded, so the sync failed".
+- actual.api.error_codes: "unknown"/? -> rejected Error, usually with a code; codes listed in the value/V,
+  status current.
+  Source: packages/docs/docs/api/index.md (2026-12-01). Quotes: "The session token given to init is
+  invalid or has expired." (token-expired); "The budget file is end-to-end encrypted, and no encryption
+  password was given." (missing-key); "The budget file could not be decrypted — the encryption password is
+  wrong." (decrypt-failure); "Other errors may only carry a message, so always keep a fallback."
+  server/api.ts, api/download-budget: network-failure, budget-not-found and missing-key. shared/errors.ts:
+  "Budget "${id}" not found." server/sync/index.ts builds invalid-schema errors with sql and params.
+- actual.api.console_output: "unknown"/? -> prints by default, can hold budget data; verbose: false stops
+  info, log and debug but not warnings and errors/V, status current.
+  Source: platform/server/log/index.ts (2026-12-01). Quotes: "let verboseMode = true;"; "if (verboseMode)
+  {"; warn and error have no such check. server/main.ts: "setVerboseMode(config.verbose)", before storage
+  and login. server/sync/index.ts: "logger.info(JSON.stringify(messages))". server/post.ts logs the URL,
+  request data and response of a failed call. Not every file was read.
+- actual.api.node_runtime: "unknown"/? -> Node.js 22 or newer; native code through better-sqlite3, prebuilt,
+  no install script/V, status current.
+  Source: packages/api/package.json (2026-12-01). Quotes: "engines": { "node": ">=22" };
+  "better-sqlite3": "^13.0.3". packages/api/validateNodeVersion.ts: "if (!satisfies(nodeVersion,
+  minimumNodeVersion)) {". https://registry.npmjs.org/better-sqlite3/13.0.3 (undated): "gypfile":false, no
+  install script. https://github.com/WiseLibs/better-sqlite3 at v13.0.3: package.json lists "prebuilds/**"
+  in files; release notes of v13.0.0 (21 July, no year shown): prebuilt binaries ship with the package.
+  hyperformula and @jlongster/sql.js (npm `latest`) and absurd-sql 0.0.54 also show no install script; the
+  remaining dependencies were not checked.
+- actual.api.rules_on_update: "unknown"/? -> rules do not run on an API update/V, status current.
+  Source: server/transactions/index.ts (2026-12-01). Quotes: "await db.updateTransaction(t);"; "t.category =
+  null;". server/api.ts, api/transaction-update: "return (await
+  handlers['transactions-batch-update'](diff))['updated'];"; no mention of runRules in either file.
+  server/transactions/transfer.ts, addTransfer only: "const { notes, cleared, schedule } = await
+  runRules(transferTransaction);".
