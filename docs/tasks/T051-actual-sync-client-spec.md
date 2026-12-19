@@ -71,7 +71,7 @@ the names, contents and modes in the work directory are the same as before.
 - [ ] K14 Every Work folder example below passes as a test.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting at the spec gate.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** § The client of the SPEC (work folder: K1 to K14, two invariants, examples Z1 to Z7; requirements for
   the library client), updated open questions, P13 and C1, ADR 0016 (proposed), module rules and two placeholder
   facts (commit "T051: hand-off spec").
