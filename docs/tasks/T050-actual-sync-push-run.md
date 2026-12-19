@@ -75,15 +75,30 @@ spec gate. Tests use a fake `ActualClient` that keeps synthetic entries in memor
       `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
-- **Done:** § Connection checked against the existing push code and amended (C4, C8, C16, § Order of a run,
-  § Failures, § Logging and privacy); ADR 0015 accepted (commit "T050: hand-off spec").
-- **Next step:** `pnpm task approve T050 spec` or `pnpm task reject T050 spec "<reason>"`. The tests phase then
-  writes the fake client and C1 to C17 with the Connection invariants, and amends the export list in
-  `push.boundaries.test.ts`.
-- **Failing checks:** none known; no checks were run, because only documents changed.
-- **Files changed:** `src/actual-sync/SPEC.md`, `docs/adr/0015-actual-client-and-budget-copy.md`,
-  `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Done:** interface stubs (types and `runPush`), an in-memory fake client, and tests for C1 to C17 and the
+  Connection invariants (commit "T050: hand-off tests"). All in `src/actual-sync/` unless stated:
+  - `push.boundaries.test.ts` (amended): C1, P13: the exported names; its static checks of imports, network,
+    disk, timers, clock and console read every source file, so they cover the run too.
+  - `run.types.test.ts`: C1: the Connection types and the signature of `runPush`.
+  - `run.calls.test.ts`: C2 to C7 and C13: the calls and their order, issues, preview, invalid data, the
+    delete limit, an empty plan.
+  - `run.failures.test.ts`: C8, C9, C10: an error, a throw or a rejection in each step; `close`.
+  - `run.outcome.test.ts`: C11, C12: counts, kept, pushed, balance and differences.
+  - `run.log.test.ts`: C14, C15: log lines, privacy markers, `serverVersion`.
+  - `run.arguments.test.ts`: C16: `RangeError`, unusual but allowed input, inputs unchanged.
+  - `run.examples.test.ts`: C17: Y1 to Y10 from `fixtures/actual-sync/run-examples.json`.
+  - `run.properties.test.ts`: the five Connection invariants, and C4/C8 for mixed input.
+  - `tests/helpers/actual-run.ts`: the fake client and the builders.
+- **Proof:** 205 tests in 9 files pass with the throwaway implementation. Shown to fail: 189 on the stubs,
+  2 on 42 deliberate faults, 6 by the type check only. Not checked (names that existed before): 8.
+- **Next step:** `pnpm task approve T050 tests` or `pnpm task reject T050 tests "<reason>"`. The plan and
+  implement phases follow; the stub of `runPush` in `index.ts` becomes a re-export.
+- **Failing checks:** `pnpm test`: the 189 new tests that need `runPush` fail on the stub, as intended.
+  Type check, lint, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/actual-sync/index.ts`, `src/actual-sync/types.ts`,
+  `src/actual-sync/push.boundaries.test.ts`, `src/actual-sync/run.*.test.ts` (8 files),
+  `tests/helpers/actual-run.ts`, `fixtures/actual-sync/run-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 Settled in the spec phase (2026-12-19, owner decisions from the interview):
@@ -99,6 +114,14 @@ Settled by the spec-writer, for the owner to check at the gate:
 - A `PushError` at the read-back gives `unexpected`. It can only happen when the caller changes the records
   during the run. [L]
 - `log` is synchronous; a promise that it returns is not awaited. [L]
+
+Settled by the test-writer, for the owner to check at the gate:
+- The test for a `PushError` at the read-back changes the records during the run. It accepts `unexpected` at
+  `read-back`, and also `done` from an implementation that works on its own copy of the records. [L]
+- The fake keeps an opened copy next to the server's budget, so a run that forgets `sync` is noticed. The
+  invariants run both with changes sent by `sync` only and with changes sent at once. [L]
+- C16 is also tested with `maxDeletes` Infinity and one above the largest safe integer, and with the modes
+  null and `"push "`. These follow from § Order of a run, step 1. [L]
 
 Assumptions made when the task was created:
 - Risk is `money`: the run creates, changes and deletes entries with amounts and returns balances. The API

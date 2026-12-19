@@ -1,7 +1,7 @@
-// T048 Actual push: exports, imports and purity (src/actual-sync/SPEC.md § Public API › Push;
-// acceptance criterion P13; src/actual-sync/CLAUDE.md § Imports). The static checks read every source
-// file of the module. The task adds no dependency, so `@actual-app/api` is not allowed here yet; the
-// task that writes the connection to the server changes these checks.
+// T048 and T050 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public API › Push and
+// › Connection; acceptance criteria P13 and C1; src/actual-sync/CLAUDE.md § Imports). The static checks
+// read every source file of the module, so they cover `runPush` (C1) too. `@actual-app/api` is not allowed
+// here yet; the task that writes the client widens these checks for its own file.
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -55,31 +55,47 @@ function exportedNames(file: string): string[] {
   return symbol ? checker.getExportsOfModule(symbol).map((s) => s.name) : [];
 }
 
-describe("P13 src/actual-sync/index.ts exports exactly the names in § Push", () => {
-  it("the runtime exports are the three functions, and no date helper", () => {
-    expect(Object.keys(push).sort()).toEqual(["actualBalance", "planPush", "resolvePushTargets"]);
+describe("P13, C1 src/actual-sync/index.ts exports exactly the names in § Push and § Connection", () => {
+  it("the runtime exports are the four functions, and no date helper", () => {
+    expect(Object.keys(push).sort()).toEqual([
+      "actualBalance",
+      "planPush",
+      "resolvePushTargets",
+      "runPush",
+    ]);
     for (const value of Object.values(push)) expect(typeof value).toBe("function");
   });
 
-  it("with the types, the exports are the three functions and the fourteen SPEC types", () => {
+  it("with the types, the exports are the four functions and the twenty-four SPEC types", () => {
     expect(exportedNames("src/actual-sync/index.ts").sort()).toEqual([
       "ActualAccount",
       "ActualBalance",
+      "ActualClient",
+      "ActualClientErrorKind",
       "ActualEntry",
+      "ClientResult",
       "EntryCreate",
       "EntryDelete",
       "EntryUpdate",
       "KeptEntry",
       "PushAccountConfig",
       "PushAccountIssue",
+      "PushAccountOutcome",
+      "PushCounts",
       "PushError",
+      "PushLogEntry",
       "PushPlan",
       "PushRecord",
       "PushResult",
+      "PushRun",
+      "PushRunAccount",
+      "PushRunOptions",
+      "PushStep",
       "PushTarget",
       "actualBalance",
       "planPush",
       "resolvePushTargets",
+      "runPush",
     ]);
   }, 30_000);
 });

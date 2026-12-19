@@ -1,0 +1,288 @@
+{
+  "_synthetic": true,
+  "description": "Synthetic examples Y1 to Y10 of src/actual-sync/SPEC.md (Connection). Invented ids and amounts, in øre. Account n is acc-00n, mapped to act-00n from 2026-03-01. A record holds only the fields that differ from the booked record r1, and an entry only those that differ from the entry e1 (the shared record and entry of push-examples.json); the entry \"start\" is the starting balance of +1000000. Calls are texts as made by callText in tests/helpers/actual-run.ts.",
+  "source": "src/actual-sync/SPEC.md, Synthetic examples, Connection examples",
+  "runs": [
+    {
+      "id": "Y1",
+      "title": "first push",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": [] }],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "calls": [
+        "open",
+        "accounts",
+        "entries act-001",
+        "create act-001 r1",
+        "sync",
+        "entries act-001",
+        "close"
+      ],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 1, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y2",
+      "title": "repeated",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": ["r1"] }],
+      "entries": {
+        "act-001": ["start", { "date": "2026-03-12", "cleared": true }],
+        "act-002": []
+      },
+      "calls": ["open", "accounts", "entries act-001", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 0, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y3",
+      "title": "preview",
+      "mode": "preview",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": [] }],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "calls": ["open", "accounts", "entries act-001", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "planned",
+            "counts": { "creates": 1, "updates": 0, "deletes": 0 },
+            "kept": []
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y4",
+      "title": "sync fails",
+      "accounts": [
+        { "n": 1, "records": [{}], "pushed": [] },
+        { "n": 2, "records": [], "pushed": [] }
+      ],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "fault": { "at": "sync", "how": "unreachable" },
+      "calls": ["open", "accounts", "entries act-001", "create act-001 r1", "sync", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": { "step": "sync", "accountId": "acc-001", "error": "unreachable" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          { "accountId": "acc-001", "status": "not-done" },
+          { "accountId": "acc-002", "status": "not-done" }
+        ]
+      }
+    },
+    {
+      "id": "Y5",
+      "title": "after Y4",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": [] }],
+      "entries": {
+        "act-001": ["start", { "date": "2026-03-12", "cleared": true }],
+        "act-002": []
+      },
+      "calls": ["open", "accounts", "entries act-001", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 0, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y6",
+      "title": "bad data",
+      "accounts": [
+        { "n": 1, "records": [{ "bookingDate": null }], "pushed": [] },
+        { "n": 2, "records": [], "pushed": [] }
+      ],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "calls": ["open", "accounts", "entries act-001", "entries act-002", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "invalid",
+            "error": { "kind": "missing-booking-date", "index": 0 }
+          },
+          {
+            "accountId": "acc-002",
+            "status": "done",
+            "counts": { "creates": 0, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": [],
+            "balance": { "cleared": 0, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y7",
+      "title": "delete limit",
+      "maxDeletes": 1,
+      "accounts": [
+        {
+          "n": 1,
+          "records": [
+            { "id": "r1", "status": "vanished", "bookingDate": null },
+            { "id": "r2", "status": "vanished", "bookingDate": null }
+          ],
+          "pushed": ["r1", "r2"]
+        }
+      ],
+      "entries": {
+        "act-001": ["start", { "importedId": "r1" }, { "actualId": "e2", "importedId": "r2" }],
+        "act-002": []
+      },
+      "calls": ["open", "accounts", "entries act-001", "close"],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "too-many-deletes",
+            "counts": { "creates": 0, "updates": 0, "deletes": 2 }
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y8",
+      "title": "a rule marks new entries uncleared",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": [] }],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "ruleSets": { "cleared": false },
+      "calls": [
+        "open",
+        "accounts",
+        "entries act-001",
+        "create act-001 r1",
+        "sync",
+        "entries act-001",
+        "close"
+      ],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 1, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 1000000, "uncleared": -12000 },
+            "differences": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "Y9",
+      "title": "wrong key",
+      "accounts": [
+        { "n": 1, "records": [{}], "pushed": [] },
+        { "n": 2, "records": [], "pushed": [] }
+      ],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "fault": { "at": "open", "how": "unauthorized" },
+      "calls": ["open", "close"],
+      "expected": {
+        "serverVersion": null,
+        "stopped": { "step": "open", "accountId": null, "error": "unauthorized" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          { "accountId": "acc-001", "status": "not-done" },
+          { "accountId": "acc-002", "status": "not-done" }
+        ]
+      }
+    },
+    {
+      "id": "Y10",
+      "title": "clean-up fails",
+      "accounts": [{ "n": 1, "records": [{}], "pushed": [] }],
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "fault": { "at": "close", "how": "cleanup-failed" },
+      "calls": [
+        "open",
+        "accounts",
+        "entries act-001",
+        "create act-001 r1",
+        "sync",
+        "entries act-001",
+        "close"
+      ],
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": "cleanup-failed",
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 1, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    }
+  ]
+}
