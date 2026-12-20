@@ -80,30 +80,14 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library proc
       message holds no path.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** tests for L1 to L16, the library process invariants and V1 to V6. Commit: "T054: tests for the library
-  process". `types.ts` has the new kind `redirected`. Test files in `src/actual-sync/`:
-  - `library.types.test.ts`: L1, the types and signatures in the four files.
-  - `push.boundaries.test.ts` (changed): L1, files, imports, timers and the global `process`.
-  - `run.types.test.ts`, `run.failures.test.ts` (changed): L1, the kind `redirected`.
-  - `library.open.test.ts`: L2 and L16.
-  - `library.answers.test.ts`: L4.
-  - `library.calls.test.ts`: L3 (messages), L5, L6 and L7, with a process in memory and fake timers.
-  - `library.close.test.ts`: L8, L9 and L10, with a process in memory and fake timers.
-  - `library.process.test.ts`: L3, L5, L6 and L8 with real processes.
-  - `library.limits.test.ts`: L11 and L12.
-  - `library.output.test.ts`: L13 and L14.
-  - `library.properties.test.ts`: the library process invariants.
-  - `library.examples.test.ts`: L15, examples V1 to V6.
-- Proof: 316 tests in 13 files pass with the throwaway implementation. Shown to fail: 251 on the stubs, 19 on 24
-  deliberate faults, 38 by the type check only. Not checked (names that existed before): 8.
-- **Next step:** the owner approves or rejects the tests. Then the plan and implement phases add the four
-  `library-*.ts` files.
-- **Failing checks:** `pnpm test`: about 250 tests in `src/actual-sync` fail until the four files exist, as intended.
-  Types, lint, fixtures, secrets and public:check pass. The full `pnpm check` was not run.
-- **Files changed:** the test files above, `src/actual-sync/types.ts`, `tests/helpers/library.ts`,
-  `tests/helpers/library-types.ts`, `tests/helpers/library-stand-in.ts`, `tests/helpers/library-app.ts`,
-  `fixtures/actual-sync/library-examples.json`, this file and `docs/STATUS.md`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate, with one open question for the owner.
+- **Done:** `docs/tasks/T054-plan.md`, with 6 steps for the four new files. Commit: "T054: hand-off plan".
+  The plan names the approved test files for each criterion (commit "T054: tests for the library process").
+- **Next step:** the owner answers the open question in the plan (broken data on the message channel) and approves or
+  rejects the plan. Then the implement phase starts with step 1, `library-messages.ts`.
+- **Failing checks:** `pnpm test`: about 250 tests in `src/actual-sync` fail until the four files exist, as intended
+  (count from the tests phase). No checks were run in the plan phase.
+- **Files changed:** `docs/tasks/T054-plan.md`, this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec interview (2026-12-20):
@@ -126,6 +110,14 @@ Settled by the test-writer, for the owner to check at the gate:
 - The SPEC does not say whether a failed `open` ends the process before `close`. The tests accept both. [L]
 - V3 starts a real process within 500 ms, as the SPEC says. On a very slow machine that could be too short. [U]
 - The tests read `/proc`, so they need Linux, as earlier tests do. [L]
+
+Settled by the planner, for the owner to check at the gate:
+- A failed `open` ends the process at once, not only at `close`; the folder stays until `close`. [L]
+- Amounts are checked with `isMoney`, which also refuses −0. [L]
+- `kill` also closes the message channel and unreferences the process, so that a process that does not go away cannot
+  keep the app running. `close` still waits for it, up to the time limit. [L]
+- Some details of Node.js (the coverage variable, broken data on the message channel) were not tried, because the guard
+  refused the scripts. The implement phase checks them by hand. [L]
 
 Assumptions made when the task was created:
 - Risk is `security`: the task covers the API key, the encryption password, a child process and its rights, and the
