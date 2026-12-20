@@ -10,6 +10,9 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
   the client's files touch the disk, inside the work directory (SPEC §The client, ADR 0016).
 - The library's process gets its values only as messages, has an empty environment, and runs under Node's permission
   model (SPEC §Library process, ADR 0017). Never loosen its limits without asking the owner.
+- No path with a `*` is given to the permission model: it would open every path with the same beginning [V].
+- The command that starts a push runs Node.js with `--disable-sigusr1`; otherwise the library's process could open the
+  app's inspector.
 - Every message from that process is checked before use. The work folder is removed only after the process is gone.
 - The API key goes only to the configured server; every redirect is refused. Certificate checks are never turned off.
 - A run always closes the client. A failed client call stops it; nothing is retried.
