@@ -80,14 +80,16 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library proc
       message holds no path.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate, with one open question for the owner.
-- **Done:** `docs/tasks/T054-plan.md`, with 6 steps for the four new files. Commit: "T054: hand-off plan".
-  The plan names the approved test files for each criterion (commit "T054: tests for the library process").
-- **Next step:** the owner answers the open question in the plan (broken data on the message channel) and approves or
-  rejects the plan. Then the implement phase starts with step 1, `library-messages.ts`.
-- **Failing checks:** `pnpm test`: about 250 tests in `src/actual-sync` fail until the four files exist, as intended
-  (count from the tests phase). No checks were run in the plan phase.
-- **Files changed:** `docs/tasks/T054-plan.md`, this file and `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 6 steps of the plan are finished.
+- **Done:** the four new files. Commits: "T054: messages of the library process and their checks", "T054: the
+  program's side of the library process", "T054: start and end the library process with limits", "T054: client with
+  time limits and close". The tests of `src/actual-sync` passed in four runs in a row.
+- **Checked by hand** on Node.js 26.13.1, with small scripts and invented text (results under Decisions): the coverage
+  variable, and broken data on the message channel.
+- **Next step:** code review and security review of the branch.
+- **Failing checks:** none (`pnpm check` passes).
+- **Files changed:** `src/actual-sync/library-messages.ts`, `src/actual-sync/library-serve.ts`,
+  `src/actual-sync/library-process.ts`, `src/actual-sync/library-client.ts`, this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec interview (2026-12-20):
@@ -118,6 +120,14 @@ Settled by the planner, for the owner to check at the gate:
   keep the app running. `close` still waits for it, up to the time limit. [L]
 - Some details of Node.js (the coverage variable, broken data on the message channel) were not tried, because the guard
   refused the scripts. The implement phase checks them by hand. [L]
+
+Found in the implement phase, by trying it on Node.js 26.13.1 (not from a primary source):
+- Node.js passes `NODE_V8_COVERAGE` from the app's environment on to a child process with an empty environment. An own
+  key with the value undefined prevents it, and `library-process.ts` has that key. No test covers it. [L]
+- Text that is not JSON on the message channel gives an uncaught exception in the app, and the error message holds that
+  text. `close` is then not called, so the budget copy stays until the next run. Implemented as planned; the follow-up
+  spec task for the library calls should add this to Limits or choose another channel. [L]
+- The plan was followed without deviations. [V]
 
 Assumptions made when the task was created:
 - Risk is `security`: the task covers the API key, the encryption password, a child process and its rights, and the
