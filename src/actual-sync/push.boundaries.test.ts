@@ -1,8 +1,9 @@
-// T048, T050 and T052 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public API ›
-// Push, › Connection and › The client; acceptance criteria P13, C1 and K1; src/actual-sync/CLAUDE.md
+// T048, T050, T052 and T054 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public API ›
+// Push, › Connection and › The client; acceptance criteria P13, C1, K1 and L1; src/actual-sync/CLAUDE.md
 // § Imports). The static checks read every source file of the module, so they cover `runPush` (C1) too. Only
-// work-folder.ts may use four built-ins (K1). `@actual-app/api` is not allowed here yet; the task that
-// writes the library client widens these checks for its own file.
+// work-folder.ts may use four built-ins (K1), and only the files of the library process may start a process,
+// use a timer or use the global `process` (L1). `@actual-app/api` is not allowed here yet; the task that
+// writes the program with the library widens these checks for its own file.
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -115,6 +116,14 @@ const isAllowed = (spec: string) =>
 const WORK_FOLDER = "src/actual-sync/work-folder.ts";
 const WORK_FOLDER_BUILTINS = ["node:crypto", "node:fs", "node:path", "node:sqlite"];
 
+/** The four files of the library process (L1). Only library-process.ts starts a process. */
+const LIBRARY_CLIENT = "src/actual-sync/library-client.ts";
+const LIBRARY_MESSAGES = "src/actual-sync/library-messages.ts";
+const LIBRARY_PROCESS = "src/actual-sync/library-process.ts";
+const LIBRARY_SERVE = "src/actual-sync/library-serve.ts";
+const LIBRARY_FILES = [LIBRARY_CLIENT, LIBRARY_MESSAGES, LIBRARY_PROCESS, LIBRARY_SERVE];
+const CHILD_PROCESS = "node:child_process";
+
 /** Files whose code (comments removed) matches the pattern. */
 const filesWith = (pattern: RegExp) =>
   moduleSources("actual-sync")
@@ -122,14 +131,18 @@ const filesWith = (pattern: RegExp) =>
     .map(({ file }) => file);
 
 describe("P13 every source file of src/actual-sync", () => {
-  it("imports only the module's own files and the core, config and store indexes; no package, and no node: built-in outside work-folder.ts", () => {
+  it("imports only the module's own files and the core, config and store indexes; no package, and no node: built-in outside work-folder.ts and library-process.ts", () => {
     const imports = moduleSources("actual-sync").flatMap(({ file, text }) =>
       importSpecifiers(text).map((spec) => ({ file, spec })),
     );
     expect(imports.length, "the source files were found").toBeGreaterThan(0);
     const forWorkFolder = ({ file, spec }: { file: string; spec: string }) =>
       file === WORK_FOLDER && WORK_FOLDER_BUILTINS.includes(spec);
-    expect(imports.filter((i) => !isAllowed(i.spec) && !forWorkFolder(i))).toEqual([]);
+    const forProcess = ({ file, spec }: { file: string; spec: string }) =>
+      file === LIBRARY_PROCESS && spec === CHILD_PROCESS;
+    expect(
+      imports.filter((i) => !isAllowed(i.spec) && !forWorkFolder(i) && !forProcess(i)),
+    ).toEqual([]);
   });
 
   it("has no computed import or require", () => {
@@ -137,10 +150,13 @@ describe("P13 every source file of src/actual-sync", () => {
     expect(files.map(({ file }) => file)).toEqual([]);
   });
 
-  it("uses no process, network, timer, clock, randomness or console", () => {
-    expect(filesWith(/\bprocess\b|\bglobalThis\b/)).toEqual([]);
+  it("uses no process, network, timer, clock, randomness or console, apart from the library process (L1)", () => {
+    expect(filesWith(/\bglobalThis\b/)).toEqual([]);
+    // In the files of the library process, "process" is also a part of file names; see L1 below.
+    expect(filesWith(/\bprocess\b/).filter((file) => !LIBRARY_FILES.includes(file))).toEqual([]);
     expect(filesWith(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/)).toEqual([]);
-    expect(filesWith(/\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b/)).toEqual([]);
+    const timers = filesWith(/\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b|\bAbortSignal\b/);
+    expect(timers.filter((file) => file !== LIBRARY_CLIENT)).toEqual([]);
     expect(filesWith(/\bDate\.now\b|\bnew Date\s*\(\s*\)|\bperformance\.now\b/)).toEqual([]);
     expect(filesWith(/\bMath\.random\b/)).toEqual([]);
     expect(filesWith(/\bcrypto\b/).filter((file) => file !== WORK_FOLDER)).toEqual([]);
@@ -157,13 +173,72 @@ describe("P13 every source file of src/actual-sync", () => {
 });
 
 describe("K1 the work folder", () => {
-  it("is in one source file, work-folder.ts, and only that file imports built-ins", () => {
+  it("is in one source file, work-folder.ts, and only that file imports built-ins other than node:child_process", () => {
     const using = moduleSources("actual-sync").filter(({ text }) =>
-      importSpecifiers(text).some((spec) => spec.startsWith("node:")),
+      importSpecifiers(text).some((spec) => spec.startsWith("node:") && spec !== CHILD_PROCESS),
     );
     expect(using.map(({ file }) => file)).toEqual([WORK_FOLDER]);
     expect(filesWith(/\bfunction openWorkFolder\b|\bopenWorkFolder\s*=/)).toEqual([WORK_FOLDER]);
   });
+});
+
+/** Files of the module that use one of Node.js's global names, as the type checker sees it. */
+function filesUsingGlobal(names: readonly string[]): string[] {
+  const files = moduleSources("actual-sync").map(({ file }) => file);
+  const program = ts.createProgram(files.map(repoPath), {
+    target: ts.ScriptTarget.ES2024,
+    module: ts.ModuleKind.NodeNext,
+    moduleResolution: ts.ModuleResolutionKind.NodeNext,
+    types: ["node"],
+    typeRoots: [repoPath("node_modules/@types")],
+    skipLibCheck: true,
+  });
+  const checker = program.getTypeChecker();
+  // A variable or a property of the module's own can have the same name.
+  const isGlobal = (node: ts.Identifier) =>
+    checker
+      .getSymbolAtLocation(node)
+      ?.declarations?.some((d) => d.getSourceFile().isDeclarationFile) ?? false;
+  const uses = (node: ts.Node): boolean =>
+    (ts.isIdentifier(node) && names.includes(node.text) && isGlobal(node)) ||
+    (ts.forEachChild(node, uses) ?? false);
+  return files.filter((file) => {
+    const source = program.getSourceFile(repoPath(file));
+    if (!source) throw new Error(`not compiled: ${file}`);
+    return uses(source);
+  });
+}
+
+describe("L1 the library process", () => {
+  it("is in the four files that the SPEC names, each with its own function", () => {
+    const files = moduleSources("actual-sync").map(({ file }) => file);
+    expect(files.filter((file) => file.includes("/library")).sort()).toEqual(LIBRARY_FILES);
+    const defining = (name: string) =>
+      filesWith(new RegExp(String.raw`\bfunction ${name}\b|\bconst ${name}\b`));
+    expect(defining("createLibraryClient")).toEqual([LIBRARY_CLIENT]);
+    expect(defining("libraryStarter")).toEqual([LIBRARY_PROCESS]);
+    expect(defining("serveLibrary")).toEqual([LIBRARY_SERVE]);
+  });
+
+  it("only library-process.ts imports node:child_process, its only built-in; the other three import none", () => {
+    const builtins = moduleSources("actual-sync").flatMap(({ file, text }) =>
+      importSpecifiers(text)
+        .filter((spec) => spec.startsWith("node:"))
+        .map((spec) => `${file} ${spec}`),
+    );
+    expect(builtins.filter((use) => !use.startsWith(WORK_FOLDER))).toEqual([
+      `${LIBRARY_PROCESS} ${CHILD_PROCESS}`,
+    ]);
+  });
+
+  it("only library-client.ts uses a timer", () => {
+    const timers = filesUsingGlobal(["setTimeout", "setInterval", "setImmediate"]);
+    expect(timers).toEqual([LIBRARY_CLIENT]);
+  }, 30_000);
+
+  it("only library-process.ts and library-serve.ts use the global process", () => {
+    expect(filesUsingGlobal(["process"]).sort()).toEqual([LIBRARY_PROCESS, LIBRARY_SERVE]);
+  }, 30_000);
 });
 
 describe("P13 the functions do no I/O and do not change their inputs (run time)", () => {
