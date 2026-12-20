@@ -5,8 +5,7 @@ import type { IsoDate } from "../../core/index.js";
 // ---- Results and errors ----
 
 export type EbResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: EbError };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: EbError };
 
 /** Every failure is data. No variant carries a response body, token, session id, code, state or uid. */
 export type EbError =

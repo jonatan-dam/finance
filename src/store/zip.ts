@@ -18,13 +18,7 @@ export const METHOD_STORED = 0;
 export const METHOD_DEFLATE = 8;
 
 export type BadZipReason =
-  | "no-end-record"
-  | "entry-count"
-  | "entry-name"
-  | "method"
-  | "encrypted"
-  | "zip64"
-  | "inflate";
+  "no-end-record" | "entry-count" | "entry-name" | "method" | "encrypted" | "zip64" | "inflate";
 
 export type ZipEntry = {
   readonly method: typeof METHOD_STORED | typeof METHOD_DEFLATE;

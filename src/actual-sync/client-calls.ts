@@ -8,8 +8,7 @@ export type Stopped = NonNullable<PushRun["stopped"]>;
 
 /** The value of one step, or why the run has to stop. */
 export type Attempt<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly stopped: Stopped };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly stopped: Stopped };
 
 /** Makes one client call and writes its log line. `count` gives the number for the log, from the answer. */
 export type CallClient = <T>(

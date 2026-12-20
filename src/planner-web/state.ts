@@ -8,8 +8,7 @@ import { fail, ok } from "./rules.js";
 import type { BaselineIssue, BaselineReadError, LogEvent, PlannerWebDeps } from "./types.js";
 
 export type BaselineProblem =
-  | BaselineReadError
-  | { readonly kind: "invalid"; readonly issues: readonly BaselineIssue[] };
+  BaselineReadError | { readonly kind: "invalid"; readonly issues: readonly BaselineIssue[] };
 export type BaselineState = MoneyResult<Plan, BaselineProblem>;
 
 /** A planner error, or a result outside the safe range. */

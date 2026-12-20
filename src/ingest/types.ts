@@ -110,5 +110,4 @@ export type IngestError =
     };
 
 export type IngestResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: IngestError };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: IngestError };

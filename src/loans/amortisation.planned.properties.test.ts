@@ -59,8 +59,7 @@ import {
 } from "../../tests/helpers/planned.js";
 
 type Result =
-  | { ok: true; value: readonly PlannedScheduleRow[] }
-  | { ok: false; error: LoanTermsError };
+  { ok: true; value: readonly PlannedScheduleRow[] } | { ok: false; error: LoanTermsError };
 
 // ---- Arbitraries ----
 

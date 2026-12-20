@@ -28,8 +28,7 @@ import {
 } from "./index.js";
 
 type Lookup =
-  | { ok: true; value: Withholding | MonthWithholding }
-  | { ok: false; error: WithholdingError };
+  { ok: true; value: Withholding | MonthWithholding } | { ok: false; error: WithholdingError };
 
 /** Gross values (øre) probing the example table: every basis, ±1 øre around it, 0, and above the top. */
 const PROBES = [

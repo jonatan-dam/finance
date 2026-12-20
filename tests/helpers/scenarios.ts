@@ -323,8 +323,7 @@ export function allFiles(dir: string): { path: string; bytes: Buffer }[] {
 // ---- Results and errors (S37) ----
 
 type Result<T, E> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 export function okOf<T, E>(r: Result<T, E>): T {
   if (!r.ok) throw new Error(`expected ok: true, got ${JSON.stringify(r.error)}`);

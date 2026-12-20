@@ -46,8 +46,7 @@ export type Fact = {
 // ---- Loading ----
 
 export type FactsResult<T, E = FactsLoadError> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 /** One problem; `path` is "" for file-level problems, else e.g. "facts[3].applies_to". */
 export type FactsIssue = {
