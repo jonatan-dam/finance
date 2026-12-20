@@ -2,7 +2,7 @@
 
 - Status: accepted (with the T053 spec, owner), with the rules for a `*` in a path and for SIGUSR1 added in the T054
   spec phase, and the message channel, the replaced `fetch` and the tests with the real library in the T055 spec
-  phase.
+  phase, and the reason for the maximum length in the T056 spec phase.
 - Date: 2026-12-19, amended 2026-12-20
 
 ## Context
@@ -25,9 +25,10 @@ authority.
   module itself does not check it.
 - `close` ends the process at once with SIGKILL and does not call the library's shutdown. Only a successful `sync`
   counts, and the next run adds what is missing (ADR 0014).
-- The two processes talk over two plain pipes, with one JSON message per line and a fixed maximum length. Node's
-  built-in message channel is not used, because broken data in it throws in the app, and the budget copy then stays on
-  disk until the next run [L].
+- The two processes talk over two plain pipes, with one JSON message per line and a fixed maximum length. The
+  length is low enough that a hostile line does not use up the app's memory, which would end the app before `close`
+  [L]. Node's built-in message channel is not used, because broken data in it throws in the app, and the budget copy
+  then stays on disk until the next run [L].
 - Every redirect is refused, also one within the same server. The user sees it as the error kind `redirected`. The
   program replaces the global `fetch` before it loads the library; the replacement also refuses every other origin.
 - The process may read the module's own directory and `node_modules`, and nothing else of the repository.
@@ -55,6 +56,6 @@ authority.
 - `data/facts.json` `actual.api.redirects`, `actual.api.sync_behaviour` and `actual.api.node_runtime` [V, checked
   2026-12-19 by reading source, not by running the library].
 - `data/facts.json` `node.permission_model` and `node.system_ca` [V, checked 2026-12-20 by reading documentation and
-  source]. Some behaviour was tried on Node.js 26.13.1 in the spec phases of T053 to T055 and in the implement phase of
+  source]. Some behaviour was tried on Node.js 26.13.1 in the spec phases of T053 to T056 and in the implement phase of
   T054, without the library [L].
-- `src/actual-sync/SPEC.md` §The client (T053, amended in T054 and T055), 2026-12-20; ADR 0014, ADR 0015 and ADR 0016.
+- `src/actual-sync/SPEC.md` §The client (T053, amended in T054 to T056), 2026-12-20; ADR 0014, ADR 0015 and ADR 0016.

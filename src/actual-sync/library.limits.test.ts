@@ -58,9 +58,7 @@ describe("L11 what the process is given", () => {
       const report = await reportOf(app.client);
       expect(report.cwd).toBe(runFolder(place));
       expect(report.execPath).toBe(realpathSync(process.execPath));
-      expect(Object.keys(report.env).filter((name) => !name.startsWith("NODE_CHANNEL_"))).toEqual(
-        [],
-      );
+      expect(report.env).toEqual({});
       expect(JSON.stringify(report)).not.toMatch(/mark-/i);
       expect(report.execArgv.join(" ")).not.toMatch(/--title|--expose-gc|--stack-trace-limit/);
 
@@ -69,7 +67,7 @@ describe("L11 what the process is given", () => {
         readFileSync(`/proc/${String(report.pid)}/${what}`, "utf8")
           .split("\0")
           .filter((text) => text !== "");
-      expect(seen("environ").filter((text) => !text.startsWith("NODE_CHANNEL_"))).toEqual([]);
+      expect(seen("environ")).toEqual([]);
       expect(seen("cmdline").join(" ")).not.toMatch(/mark-/i);
 
       // Nothing turns certificate checks off.

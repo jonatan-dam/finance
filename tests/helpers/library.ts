@@ -48,6 +48,7 @@ declare global {
 // The files are not part of the module's public API, and do not exist before the implementation.
 const APP_FILES = import.meta.glob([
   "../../src/actual-sync/library-client.ts",
+  "../../src/actual-sync/library-messages.ts",
   "../../src/actual-sync/library-process.ts",
 ]);
 
@@ -60,6 +61,7 @@ async function load(name: string): Promise<Record<string, unknown>> {
 
 const clientFile = await load("library-client");
 const processFile = await load("library-process");
+const messagesFile = await load("library-messages");
 
 function required(found: unknown, name: string): unknown {
   if (typeof found !== "function") throw new Error(`src/actual-sync has no ${name} yet`);
@@ -75,6 +77,9 @@ export const libraryStarter: LibraryStarter = (program) => {
   const starter = required(processFile["libraryStarter"], "libraryStarter");
   return (starter as LibraryStarter)(program);
 };
+
+/** The app's `MAX_MESSAGE_LENGTH`; undefined before the implementation. */
+export const appMaxLength = (): unknown => messagesFile["MAX_MESSAGE_LENGTH"];
 
 // ---- Options and values ----
 
@@ -380,6 +385,17 @@ runStandIn(${JSON.stringify(config)}, serveLibrary);\n`,
   return { entry, readable: [join(place.root, "program"), ...CODE] };
 }
 
+/** The program of library-raw.ts, which talks over the two pipes by itself. */
+export function rawProgram(place: Place): LibraryProgram {
+  const entry = writeProgram(
+    place,
+    "program",
+    `const { runRawProgram } = await import(${urlOf("tests/helpers/library-raw.ts")});
+runRawProgram();\n`,
+  );
+  return { entry, readable: [join(place.root, "program"), ...CODE] };
+}
+
 /** More than any call needs, and more than any test may take: nothing in a test should wait for it. */
 export const NO_LIMIT_MS = 600_000;
 
@@ -474,12 +490,20 @@ const apps = new Set<ChildProcess>();
 const orphans = new Set<number>();
 export const endAfterTest = (pid: number) => orphans.add(pid);
 
-/** Starts an app process with a client and a stand-in, with its own environment and Node.js options. */
+/**
+ * Starts an app process with a client and a stand-in, with its own environment and Node.js options. With
+ * `program`, the client starts that instead of the stand-in.
+ */
 export async function startApp(
   place: Place,
   config: StandIn = {},
-  given: { readonly env?: Record<string, string>; readonly nodeOptions?: readonly string[] } = {},
+  given: {
+    readonly env?: Record<string, string>;
+    readonly nodeOptions?: readonly string[];
+    readonly program?: LibraryProgram;
+  } = {},
 ): Promise<App> {
+  const program = given.program ?? standIn(place, config);
   const options = clientOptions(place, { stepTimeoutMs: NO_LIMIT_MS });
   const main = writeProgram(
     place,
@@ -487,7 +511,7 @@ export async function startApp(
     `const { runApp } = await import(${urlOf("tests/helpers/library-app.ts")});
 const { createLibraryClient } = await import(${urlOf("src/actual-sync/library-client.ts")});
 const { libraryStarter } = await import(${urlOf("src/actual-sync/library-process.ts")});
-runApp(${JSON.stringify({ options, program: standIn(place, config) })}, createLibraryClient, libraryStarter);\n`,
+runApp(${JSON.stringify({ options, program })}, createLibraryClient, libraryStarter);\n`,
   );
   const child = spawn(process.execPath, [...(given.nodeOptions ?? []), main], {
     env: given.env ?? {},
