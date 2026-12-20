@@ -49,22 +49,26 @@ of the library process must also hold with the new channel.
       `ok` and removes the folder.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate, with two small questions for the owner.
-- **Done:** `docs/tasks/T056-plan.md`, with 5 steps. Commit: "T056: hand-off plan". The approved tests are from the
-  commit "T056: hand-off tests": `library.channel.test.ts` (M1, M3), `library.channel-broken.test.ts` (M2, M4, M5),
-  `push.boundaries.test.ts` (M1, static) and `library.limits.test.ts` (L11), all in `src/actual-sync/`.
-- **Next step:** the owner decides at the plan gate. Then the implement phase starts with step 1 of the plan.
-- **Failing checks:** until the implementation, `pnpm check` and `pnpm check:fast` fail on the new tests, as intended.
-  No checks were run in this phase, because only documents changed.
-- **Files changed:** `docs/tasks/T056-plan.md` (new), `docs/tasks/T056-actual-sync-message-channel.md`,
-  `docs/STATUS.md`.
-
-SPEC-QUESTION: May the app report wrong UTF-8 bytes before their line has ended? "A last line without its line feed is
-dropped" suggests no, "too long" is reported early. The tests accept both. The plan recommends yes.
-SPEC-QUESTION: Is a line that begins with a UTF-8 byte order mark broken? The tests do not cover it. The plan recommends
-yes.
+- **Phase and state:** implement phase done; all 5 plan steps are finished.
+- **Done:** M1 to M5 are implemented, and L1 to L16 hold with the new channel. Commits: "T056: maximum length of a
+  message" and "T056: message channel over two pipes, with a strict line reader". No test was changed.
+- **Next step:** the review and the security pass. Points without a test, for the reviewers: the memory use of a long line
+  that is sent one byte at a time, and the byte order mark.
+- **Failing checks:** none. `pnpm check` passes. `library.channel.test.ts`, `library.channel-broken.test.ts` and
+  `library.close.test.ts` also passed three more times in a row.
+- **Files changed:** `src/actual-sync/library-messages.ts`, `src/actual-sync/library-serve.ts`,
+  `src/actual-sync/library-process.ts`, `docs/tasks/T056-actual-sync-message-channel.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+Decided in the implement phase, as the approved plan recommends:
+- Wrong UTF-8 bytes are reported at once, before their line has ended. [L]
+- A line that begins with a UTF-8 byte order mark is broken. [L]
+- No deviation from the plan in the code. Steps 3 and 4 are one commit together with step 2, because the two ends only
+  work together.
+
+Tried in the implement phase, inline on Node.js 26.13.1 with invented values: an app with 0 to 12 free file descriptors
+started a process whose program does not exist. Nothing was thrown, and `gone` resolved each time. [L]
+
 Decided by the owner in the interview (2026-12-20):
 - `MAX_MESSAGE_LENGTH` becomes 16777216 characters instead of 67108864, because reading a hostile line of the old length
   can end the app for lack of memory. This caps one account at about 50,000 entries [L]. M5 tests it.
