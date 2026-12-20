@@ -13,8 +13,8 @@ The module has three parts:
   what to create, update, delete or leave alone.
 - **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
   closes. It reaches Actual through a small interface (ADR 0015).
-- **The client** (T051 for the work folder; T053, amended in T054 to T056, for the library's process; T055 for the
-  calls to the library): the implementation of that interface with `@actual-app/api`, and the private folder for its
+- **The client** (T051 for the work folder; T053, amended in T054 to T056, for the library's process; T055, amended in
+  T057, for the calls to the library): the implementation of that interface with `@actual-app/api`, and the private folder for its
   budget copy (ADR 0016, ADR 0017).
 
 ## Public API (TypeScript signatures)
@@ -441,8 +441,8 @@ The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016,
 - **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
 - **Library process** (T053, amended in T054 to T056): the child process that loads the library, the messages to
   and from it, the time limits and `close`. It is built and tested with stand-in programs, without the library.
-- **Library calls** (T055): the program that loads the library, what each call does there, and the function
-  `createActualClient` that the app uses.
+- **Library calls** (T055, amended in T057): the program that loads the library, what each call does there, and the
+  function `createActualClient` that the app uses. It is built in two tasks (§Library calls).
 
 #### Work folder
 
@@ -753,6 +753,13 @@ A process that is busy in synchronous code does not notice that the app's proces
 
 #### Library calls
 
+This is built in two tasks, each tested and merged on its own:
+
+1. T057: `library-fetch.ts` and `library-calls.ts`, tested with a stand-in library and servers on localhost. It adds no
+   dependency and exports nothing from `index.ts`. Until the second task, only tests use these files.
+2. The follow-up task: `library-main.ts`, `create-client.ts`, the export of `createActualClient`, the dependency on
+   `@actual-app/api`, and every test with the real library.
+
 ```ts
 // ---- create-client.ts: exported from index.ts, together with the type ActualClientOptions ----
 
@@ -783,6 +790,10 @@ export type ActualLibrary = {
     readonly verbose: false;
   }): Promise<unknown>;
   downloadBudget(budgetId: string, options?: { readonly password: string }): Promise<unknown>;
+  /** The budgets in `dataDir` and on the server. */
+  getBudgets(): Promise<unknown>;
+  /** Opens a budget in `dataDir`. `localId` is the library's own id for it, not the budget id of the options. */
+  loadBudget(localId: string): Promise<unknown>;
   sync(): Promise<unknown>;
   getServerVersion(): Promise<unknown>;
   getAccounts(): Promise<unknown>;
@@ -812,8 +823,9 @@ export type LoadedLibrary = { readonly library: ActualLibrary; readonly refused:
 export function libraryCalls(load: (start: LibraryStart) => Promise<LoadedLibrary>): LibraryCalls;
 ```
 
-Method names, parameters and returned fields are [V] (facts `actual.api.read_write_methods`,
-`actual.api.api_key_login` and `actual.api.import_matching`), apart from the points under §Open questions.
+Method names, parameters and returned fields are [V] (facts `actual.api.read_write_methods`, `actual.api.open_methods`,
+`actual.api.payee_name`, `actual.api.api_key_login` and `actual.api.import_matching`), apart from the points under
+§Open questions.
 
 **The program.** `library-main.ts` calls `serveLibrary` with `libraryCalls`. Its `load` first replaces the global
 `fetch` with the one from `guardFetch`, and only then loads `@actual-app/api`, because the library probably keeps the
@@ -838,14 +850,22 @@ Refusing means that the promise is rejected with a `TypeError` with a fixed text
 
 **Opening.** `open` does these steps in order. The first one that fails gives the result, and no later step is done.
 
-1. Load the library. A failure gives `failed`.
+1. Load the library. A failure gives `failed`, whatever its `code`.
 2. `init` with `serverUrl` as `serverURL`, the API key as `sessionToken`, `dataDir` and `verbose: false`. There is no
    `password` here.
 3. `downloadBudget` with the budget id. When an encryption password is configured, it goes along as `password`;
-   otherwise there is no second argument. An encrypted budget then gives `password-required`.
-4. `sync`. The downloaded file can be older than the changes on the server [L]. Without this step, entries from an
-   earlier push could be missing, and the run would create them again.
-5. `getServerVersion`. `serverVersion` is the version when the answer has one as a string. Otherwise, also when this
+   otherwise there is no second argument. An encrypted budget then gives `password-required`. A password for a budget
+   without encryption is ignored [V] (fact `actual.api.open_methods`).
+4. `getBudgets`, to find the library's own id of the downloaded budget: the `id` of the one item whose `groupId` is the
+   budget id and whose `id` is a non-empty string [?] (fact `actual.api.budget_list`). Other items are skipped. An
+   answer that is not a list, an item that is not an object, and no or more than one such item give `invalid-response`.
+5. `loadBudget` with that id. `downloadBudget` does not check whether the downloaded file could be opened [V], and
+   probably succeeds without an open budget when it could not [L]. `loadBudget` does fail then, with the reason [V] (same
+   fact): a file that does not fit the library's version gives `incompatible`.
+6. `sync`. `downloadBudget` already syncs [V] (same fact), so this is a second time, on purpose: it succeeds only when a
+   budget is open and in step with the server. Without that, entries from an earlier push could be missing, and the run
+   would create them again.
+7. `getServerVersion`. `serverVersion` is the `version` in the answer when that is a string. Otherwise, also when this
    step fails, it is null and `open` still succeeds. Versions are never compared.
 
 **Reading.** `accounts` and `entries` pass the library's values on as they are, without converting or filling in any.
@@ -869,7 +889,8 @@ kept, and the parts of a split are not read.
 - `create` calls `addTransactions` once, with the whole list in the same order, and with `learnCategories` and
   `runTransfers` false. This method does not match new entries to existing ones [V] (fact
   `actual.api.import_matching`). Each item has exactly the fields of `NewTransaction`. An empty list gives `ok` without
-  a call to the library.
+  a call to the library. The library trims `payee_name` and uses an existing payee with the same name in any case, which
+  keeps its own spelling [V] (fact `actual.api.payee_name`). The app passes the text on as it is and never compares it.
 - `update` calls `updateTransaction` with `actualId` and exactly the fields in `changes`. `remove` calls
   `deleteTransaction` with `actualId`.
 - The returned values are not used. If the entry is gone, for example because the user has just deleted it, the call
@@ -907,7 +928,7 @@ hand, before first use: a local test server, an invented budget and an API key f
 package does not become a dependency. The check covers:
 
 - a preview, a push with creates, updates and deletes, and a second push that changes nothing, also seen in Actual's
-  own app;
+  own app. This is also the first successful `open` with the real library, which no automated test covers;
 - very long record ids that come back unchanged after a sync to the server;
 - an encrypted budget with the right, a wrong and no password, and a budget without encryption with a password set;
 - a server certificate from a private authority that only the operating system trusts.
@@ -946,7 +967,7 @@ package does not become a dependency. The check covers:
 - [ ] P12 `actualBalance` returns the sum of the cleared or reconciled entries and the sum of the others. A
       split entry counts once, and an empty list gives zero for both.
 - [ ] P13 The functions do no I/O and do not change their inputs. `index.ts` exports exactly the names in
-      §Push, §Connection and, once implemented, §Work folder (K1) and §Library calls (B1). The boundary test sees no
+      §Push, §Connection and, once implemented, §Work folder (K1) and §Library calls (B15). The boundary test sees no
       import outside the allowed list in `CLAUDE.md`.
 - [ ] P14 Every synthetic example below passes as a test; every fixture carries `"_synthetic": true`.
 - [ ] P15 A transfer entry that is neither reconciled nor split gives no operation and one `kept` item
@@ -960,7 +981,7 @@ Tests use a fake `ActualClient` that keeps synthetic entries in memory and recor
 
 - [ ] C1 `index.ts` exports exactly the names in §Push and §Connection, with `runPush` as the only runtime
       export of §Connection. No source file of the module imports a package or a `node:` built-in, or uses the
-      network, disk, a timer, a clock or the console. (K1 and B1 widen both points for the work folder and the library
+      network, disk, a timer, a clock or the console. (K1 and B15 widen both points for the work folder and the library
       calls, and L1 and M1 the second one for the files of the library process.)
 - [ ] C2 A push of one account with creates, updates and deletes calls, in this order: `open`, `accounts`,
       `entries`, one `create` with the plan's whole list, each `update`, each `remove`, `sync`, `entries`,
@@ -1014,7 +1035,7 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
       `WorkFolderOptions` and `WorkFolderResult`, and nothing else new. The work folder is in one source file,
       `work-folder.ts`. Only that file may import `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, and only
       these. It too imports no package and uses no network, timer, clock or console. C1 stands for all others,
-      apart from L1, M1 and B1.
+      apart from L1, M1 and B15.
 - [ ] K2 For an empty work directory with mode 0700, the result is a new, empty directory directly in it, with
       mode 0700, a name that matches `^actual-run-[0-9a-f]{32}$` and its absolute path in `path`. The work
       directory then also holds `actual-lock`, an empty regular file with mode 0600, and nothing else. A run
@@ -1071,7 +1092,7 @@ Tests use real temporary work directories. "A stand-in" is a small program that 
 data, or that misbehaves on purpose, started by `libraryStarter`. "A fake process" is a `StartLibrary` in memory,
 with fake timers. No test uses the library, the internet or a real key.
 
-- [ ] L1 `index.ts` exports no new name, and `ActualClientErrorKind` also has `redirected`. The code is in the four
+- [ ] L1 `index.ts` exports no new name (B15 widens this), and `ActualClientErrorKind` also has `redirected`. The code is in the four
       files named in §Library process. Among the module's source files, only `library-process.ts` imports
       `node:child_process`, and that is its only built-in; the other three import no built-in (M1 adds one). Only
       `library-client.ts` uses a timer, and only `library-process.ts` and `library-serve.ts` use the global `process`.
@@ -1152,17 +1173,17 @@ Tests as for the library process. L1 to L16 also hold with the new channel.
       is valid JSON and holds only nested empty lists gives `invalid-response`. The app keeps running, and `close` gives
       `ok` and removes the folder.
 
-### The client: library calls (T055)
+### The client: library calls (T055, amended in T057)
 
 "The stand-in library" is an `ActualLibrary` in memory with invented data, which records its calls. Tests of reading and
-writing go through the app's check of the answers. The only tests with the real library are B10 and B11. No test uses
-the internet, a real key or Actual's server package.
+writing go through the app's check of the answers. No test uses the internet, a real key or Actual's server package.
 
-- [ ] B1 `index.ts` also exports `createActualClient` and the type `ActualClientOptions`, and nothing else new. The code
-      is in the four files named in §Library calls. Only `library-main.ts` names `@actual-app/api`, no file imports
-      `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
-      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `readable` is exactly the
-      two directories in "What the program may read", and every symbolic link in them leads to a place in them.
+T057 implements B1 to B9, B12 and B13, without the real library. L1 to L16 and M1 to M5 still hold.
+
+- [ ] B1 The code of T057 is in `library-fetch.ts` and `library-calls.ts`. They export exactly the names in §Library
+      calls, and `index.ts` exports no new name. They import no package and no built-in, and use no timer, clock,
+      console, disk or global `process`. `library-fetch.ts` calls only the `realFetch` that it is given, and
+      `library-calls.ts` uses no network itself.
 - [ ] B2 With a server on localhost, `guardFetch` passes a request to the server's origin on with the same method,
       headers and body, and gives its answer back, also for statuses 200, 304, 400 and 500. A request to another host,
       port or scheme, or to a `data:` address, is refused before anything is sent. All this holds for an address given
@@ -1171,12 +1192,18 @@ the internet, a real key or Actual's server package.
       and also when the caller sets `redirect: "follow"`. The target gets no request. A refusal is a `TypeError` whose
       text holds no marker from the address or headers. `refused` gives null, `"redirect"` or `"address"`, and keeps the
       first one.
-- [ ] B4 `open` calls, in this order: `load`, `init`, `downloadBudget`, `sync` and `getServerVersion`, each once and with
-      exactly the arguments in "Opening", with and without an encryption password. `serverVersion` is the text that the
-      library gives. It is null, and `open` still succeeds, when `getServerVersion` throws, rejects, or gives an error,
+- [ ] B4 `open` calls, in this order: `load`, `init`, `downloadBudget`, `getBudgets`, `loadBudget`, `sync` and
+      `getServerVersion`, each once and with exactly the arguments in "Opening", with and without an encryption password.
+      `loadBudget` gets the `id` of the item with the right `groupId`, also when the list has other budgets before and
+      after it, and an item with the same `groupId` but no `id`. `serverVersion` is the `version` that the library gives.
+      It is null, and `open` still succeeds, when `getServerVersion` throws, rejects, or gives `{error: "no-server"}`,
       null or a version that is not a string.
-- [ ] B5 When `load`, `init`, `downloadBudget` or `sync` fails during `open`, the result is the kind of that error, and no
-      later step is called.
+- [ ] B5 When `init`, `downloadBudget`, `getBudgets`, `loadBudget` or `sync` fails during `open`, the result is the kind of
+      that error, and no later step is called. `loadBudget` with the code `out-of-sync-migrations` gives `incompatible`,
+      also when `downloadBudget` has succeeded. When `load` fails, the result is `failed`, also with a `code` in the table.
+      These answers of `getBudgets` give `invalid-response` and no later step: null, an object, a list with null in it, an
+      empty list, a list with only other budgets, one where the `id` is missing, `""` or a number, and one with two
+      matching items.
 - [ ] B6 For each of the seven calls, every `code` in the table gives its kind, also when the library throws instead of
       rejecting. An unknown code, a code that is not a string, an error without a code, and a rejection with undefined,
       null or a text give `failed`. With markers in the message, the code and other fields of the error, no marker is in
@@ -1191,22 +1218,39 @@ the internet, a real key or Actual's server package.
       without one of the fields `id`, `closed`, `amount`, `date`, `cleared`, `reconciled` or `is_parent`, one of these
       with a wrong type (for example `cleared` 1), an amount of 0.5 or NaN, the date `2026-02-30`, an `imported_id` that
       is a number, a `transfer_id` that is `""` or a number, and an item with `is_child` true.
-- [ ] B10 The real library runs through `createActualClient`, within all limits of §Library process, against small
-      servers on localhost. A server that refuses the key gives `unauthorized`. One that redirects every request gives
-      `redirected`, and the second server gets no request at all. A closed port gives `unreachable`. After `close`, only
-      `actual-lock` is left in the work directory. The first two also show that the library uses the replaced `fetch`
-      and that its native code loads.
-- [ ] B11 The real library runs within the same limits on an invented budget that a test program creates in the work
-      folder, without a server. `libraryCalls` creates entries with and without a payee, reads them back with the same
-      date, amount, cleared status and `imported_id`, changes each of the three fields alone and together, and deletes
-      one. It reads a closed account, a split, a transfer and a reconciled entry as in "Reading". An `imported_id` of
-      2000 characters with quotes, line feeds and letters outside ASCII comes back unchanged. Entries dated
-      2005-01-03 and 2035-01-03 are read too. Creating an entry equal to a hand-typed one gives two entries.
 - [ ] B12 `create` calls `addTransactions` once, with the options in "Writing" and items with exactly the fields of
       `NewTransaction`; `payee_name` is absent when `payeeName` is null. An empty list gives `ok` without a call.
       `update` sends exactly the fields in `changes`, and `remove` only the id. Each gives null, whatever the library
       returns, also an empty list. `sync` gives `ok` only after the library's `sync` has succeeded.
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
+
+The follow-up task implements B10, B11, B14 and B15. These are the only tests with the real library. If one of them
+cannot be built or fails because of the library, the implementation stops and asks.
+
+- [ ] B10 The real library runs through `createActualClient`, within all limits of §Library process, against small
+      servers on localhost. A server that refuses the key, with status 401 and the body
+      `{"status": "error", "reason": "unauthorized"}`, gives `unauthorized`. One that redirects every request gives
+      `redirected`, and the second server gets no request at all. A closed port gives `unreachable`. After `close`, only
+      `actual-lock` is left in the work directory. The first two also show that the library uses the replaced `fetch`
+      and that its native code loads.
+- [ ] B11 The real library runs within the same limits on an invented budget that a test program creates in the work
+      folder, without a server. In the library that `libraryCalls` gets, only `init`, `downloadBudget`, `getBudgets` and
+      `sync` are replaced, because they need a server. `open` gives `ok`, and loading the budget that is already open
+      changes nothing in what is read. `libraryCalls` creates entries with and without a payee, reads them back with the
+      same date, amount, cleared status and `imported_id`, changes each of the three fields alone and together, and
+      deletes one. It reads a closed account, a split, a transfer and a reconciled entry as in "Reading". An `imported_id`
+      of 2000 characters with quotes, line feeds and letters outside ASCII comes back unchanged. Entries dated
+      2005-01-03 and 2035-01-03 are read too. Creating an entry equal to a hand-typed one gives two entries.
+- [ ] B14 The real library runs through `createActualClient`, within the same limits, against a server on localhost that
+      accepts the key, lists one invented budget and hands out its file. A test program has made that file with the
+      library, without a server. When its list of migrations does not fit the library, for example because of an unknown
+      one that is older than the library's cutoff, `open` gives `incompatible`. The same file without that change does not
+      give `incompatible` or `invalid-response`. After `close`, only `actual-lock` is left in the work directory.
+- [ ] B15 `index.ts` also exports `createActualClient` and the type `ActualClientOptions`, and nothing else new. The code
+      is in the four files named in §Library calls. Only `library-main.ts` names `@actual-app/api`, no file imports
+      `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
+      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `readable` is exactly the
+      two directories in "What the program may read", and every symbolic link in them leads to a place in them.
 
 ## Invariants
 
@@ -1262,6 +1306,7 @@ Property tests for the library calls, with the stand-in library and a recorded `
 - For any list of transactions from the library, `entries` gives either as many entries, with the same ids and amounts
   in the same order, or `invalid-response`. No value is corrected.
 - For any error that the library throws, a result holds only `ok` and a `LibraryErrorKind`.
+- Whatever the library answers or throws, `open` gives `ok` only after `loadBudget` and then `sync` have succeeded.
 - After `create` with any list, the stand-in library has been given the same ids, dates, amounts and cleared statuses.
 
 General:
@@ -1362,10 +1407,11 @@ Each is one line.
 Library calls examples. The options are those of the Library process examples, and `dataDir` is the work folder. `t1` is
 the library's transaction with `id` `"e-1"`, `account` `"act-001"`, `date` `"2026-03-12"`, `amount` −12000,
 `imported_id` `"r1"`, `cleared` true, `reconciled` false, `is_parent` false, `is_child` false and `transfer_id` null.
+`getBudgets` gives `[{id: "local-1", groupId: "synthetic-budget"}, {groupId: "synthetic-budget"}]`.
 
 | # | Call and situation | Calls to the library | Result |
 |---|---|---|---|
-| W1 open | `open`, no password | `init({serverURL: "https://actual.example", sessionToken: "synthetic-key", dataDir, verbose: false})`, `downloadBudget("synthetic-budget")`, `sync()`, `getServerVersion()` gives 26.12.0 | `serverVersion` `"26.12.0"` |
+| W1 open | `open`, no password | `init({serverURL: "https://actual.example", sessionToken: "synthetic-key", dataDir, verbose: false})`, `downloadBudget("synthetic-budget")`, `getBudgets()`, `loadBudget("local-1")`, `sync()`, `getServerVersion()` gives `{version: "26.12.0"}` | `serverVersion` `"26.12.0"` |
 | W2 encrypted | `open` with the password `"synthetic-password"` | as W1, but `downloadBudget("synthetic-budget", {password: "synthetic-password"})` | as W1 |
 | W3 no password | `open`; `downloadBudget` rejects with code `missing-key` | `init`, `downloadBudget` | `password-required` |
 | W4 accounts | `accounts`; the library gives `act-001`, open, and `act-003`, closed, each with a name and a balance | `getAccounts()` | `[{actualAccountId: "act-001", closed: false}, {actualAccountId: "act-003", closed: true}]` |
@@ -1377,6 +1423,8 @@ the library's transaction with `id` `"e-1"`, `account` `"act-001"`, `date` `"202
 | W10 remove | `remove` of `e-1` | `deleteTransaction("e-1")` | null |
 | W11 sync fails | `sync`; the library rejects with code `network-failure` | `sync()` | `unreachable` |
 | W12 redirect | as W11, after the replaced `fetch` has refused a redirect | `sync()` | `redirected` |
+| W13 incompatible | `open`; `downloadBudget` succeeds, `loadBudget` rejects with code `out-of-sync-migrations` | `init`, `downloadBudget`, `getBudgets`, `loadBudget` as in W1 | `incompatible` |
+| W14 budget not listed | `open`; `getBudgets` gives `[{id: "local-2", groupId: "other-budget"}]` | `init`, `downloadBudget`, `getBudgets` as in W1 | `invalid-response` |
 
 ## Config options
 
@@ -1400,8 +1448,10 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: implement the library calls. It implements §Library calls (B1 to B13) after the message
-  channel (M1 to M5), and adds `@actual-app/api` (`allow_deps: true`).
+- Follow-up task: Actual sync: client with the real library. It implements the second part of §Library calls (B10, B11,
+  B14 and B15) after T057, and adds `@actual-app/api` (`allow_deps: true`).
+- An automated test of a successful `open` with the real library, because it needs a server that answers a sync. The
+  check by hand covers it.
 - Limiting the process's network access to one server outside the program, for example with a firewall.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
@@ -1466,21 +1516,24 @@ also tried on Node.js 26.13.1 with invented values, without the library:
 
 For the library calls. The library is not installed, so these points were not tried:
 
-- `init`, `downloadBudget` and `getServerVersion` in detail: the name of the password option, what happens with a password
-  for a budget without encryption, the form of the version answer, whether the download already syncs, and which
-  requests `init` sends with what answer for a refused key [?] (fact `actual.api.open_methods`). B4 and B10 depend on
-  it; check it before the tests are written.
-- How `addTransactions` treats `payee_name`: whether it finds an existing payee by name, and whether it changes the
-  text [?] (fact `actual.api.payee_name`). If it does not accept the field, §Writing needs another way.
-- Whether the library can create a budget without a server, for B11 [?] (fact `actual.api.offline_budget`). If not, B11
-  is dropped and its points move to the check by hand, with a change to this SPEC.
+- The form of the list that `getBudgets` gives: whether the downloaded budget has an `id` and a `groupId` equal to the
+  budget id, whether the server's copy of the same budget is a second item without `id`, and what `loadBudget` does with
+  a budget that is already open [?] (fact `actual.api.budget_list`). "Opening", B4, B5 and the examples depend on it;
+  check it before the tests are written. If the form is different, this SPEC is changed first.
+- That `downloadBudget` succeeds although the file could not be opened is [L]; that `loadBudget` then gives the reason is
+  [V] from the source (fact `actual.api.open_methods`). If `downloadBudget` failed without a `code` instead, `open` would
+  give `failed`. B14 tests it.
+- Whether a small server on localhost can hand out an invented budget file that the library accepts, for B14 [U]. If
+  not, the implementation stops and asks.
+- The library can create a budget without a server, for B11 [V] (fact `actual.api.offline_budget`). How the test makes a
+  transfer and a reconciled entry there is [L].
 - Whether the library uses a `fetch` that was replaced before it is loaded [L]. B10 tests it. If it does not, the
   implementation stops and asks.
 - Whether the library works under Node's permission model with the limits of §Library process, also without worker
   threads [?], and on the Node.js version in `package.json` [?] (facts `actual.api.dependencies` and
   `actual.api.node_runtime`). B10 and B11 test it. If it does not, the implementation stops and asks.
 - In the current `node_modules`, no symbolic link leads out of it, and a package loads with read access to only
-  `src/actual-sync` and `node_modules`. Both were tried with an installed package; B1 and B10 test it for the library.
+  `src/actual-sync` and `node_modules`. Both were tried with an installed package; B15 and B10 test it for the library.
 - That `getTransactions` without dates gives every transaction is [L] (fact `actual.api.read_write_methods`). B11 tests
   it with old and future dates.
 
