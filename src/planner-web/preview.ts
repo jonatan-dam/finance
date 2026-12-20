@@ -47,8 +47,7 @@ export function refusedReply(
 
 /** A step that goes on with a value, or the reply that ends the request. */
 type Step<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reply: Reply };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reply: Reply };
 const go = <T>(value: T): Step<T> => ({ ok: true, value });
 const stop = <T>(reply: Reply): Step<T> => ({ ok: false, reply });
 

@@ -16,8 +16,7 @@ export type RoundingMode =
 
 /** Success or a typed failure; used for data-dependent failures only. */
 export type MoneyResult<T, E> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: E };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
 
 /** Why a decimal string was not accepted as Money. */
 export type MoneyParseError = {
@@ -33,8 +32,7 @@ export type RateParseError = {
 
 /** Why a credit could not be applied. */
 export type CreditError =
-  | { readonly kind: "over-credit"; readonly excess: Money }
-  | { readonly kind: "negative-amount" };
+  { readonly kind: "over-credit"; readonly excess: Money } | { readonly kind: "negative-amount" };
 
 /** Why debit/credit columns could not be combined. */
 export type DebitCreditError = { readonly kind: "negative-amount" };

@@ -16,8 +16,7 @@ import type {
 
 /** Either the account is finished without a write, or there is a plan to carry out. */
 type Planned =
-  | { readonly outcome: PushAccountOutcome }
-  | { readonly outcome: null; readonly plan: PushPlan };
+  { readonly outcome: PushAccountOutcome } | { readonly outcome: null; readonly plan: PushPlan };
 
 const countsOf = (plan: PushPlan): PushCounts => ({
   creates: plan.creates.length,

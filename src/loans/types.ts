@@ -34,8 +34,7 @@ export type LoanConventions = {
 
 /** Why no schedule could be built. `field` names the first invalid input (see Rules). */
 export type LoanTermsError =
-  | { readonly kind: "invalid-terms"; readonly field: string }
-  | { readonly kind: "payment-too-low" };
+  { readonly kind: "invalid-terms"; readonly field: string } | { readonly kind: "payment-too-low" };
 
 /** What to pass to the schedule functions: `term` → `amortisationSchedule`, `payment` → `scheduleFromPayment`. */
 export type ScheduleInput =

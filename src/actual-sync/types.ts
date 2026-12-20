@@ -110,8 +110,7 @@ export type PushError =
     };
 
 export type PushResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: PushError };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: PushError };
 
 // ---- Balance ----
 

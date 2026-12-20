@@ -86,8 +86,7 @@ export type TablesError =
 
 /** Result of the table functions. */
 export type TablesResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly error: TablesError };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: TablesError };
 
 // ---- Scenarios (T015): src/store/SPEC.md § Scenarios ----
 // Port types, structurally identical to src/planner-web/SPEC.md § Local server (store may not import
