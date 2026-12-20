@@ -49,15 +49,28 @@ of the library process must also hold with the new channel.
       `ok` and removes the folder.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the owner at the spec gate.
-- **Done:** the interview was answered. "Message channel" in the SPEC has a lower maximum length and rules for wrong
-  UTF-8 and for a pipe that ends or fails. M1, M2 and M4 are more exact, and M5 is new. ADR 0017 gives the reason for the
-  maximum length. Commit: "T056: hand-off spec".
-- **Next step:** the owner approves or rejects the spec. Then the tests phase writes tests for M1 to M5 and amends the
-  import rules in `push.boundaries.test.ts`.
-- **Failing checks:** none known. Only `pnpm public:check` was run, because no code changed.
-- **Files changed:** `src/actual-sync/SPEC.md`, `docs/adr/0017-actual-process-limits.md`,
+- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
+- **Done:** tests for M1 to M5. Commit: "T056: hand-off tests".
+  - `src/actual-sync/library.channel.test.ts` (new): M1 at run time (`process.send`, open descriptors, the value of
+    `MAX_MESSAGE_LENGTH`), M3, and the invariant about any bytes cut into any pieces.
+  - `src/actual-sync/library.channel-broken.test.ts` (new): M2, M4 and M5, with the app in a process of its own.
+  - `src/actual-sync/push.boundaries.test.ts` (amended): the static part of M1; P13, K1 and L1 now allow `node:net` in
+    `library-serve.ts` only.
+  - `src/actual-sync/library.limits.test.ts` (amended): L11 now asks for a completely empty environment. It used to
+    ignore the variables of Node's built-in channel.
+  - Proof: 65 tests in 4 files pass with the throwaway implementation. Shown to fail: 42 on the stubs, 4 on 15
+    deliberate faults, 0 by the type check only. Not checked (names that existed before): 19.
+- **Next step:** the owner approves or rejects the tests. Then the plan phase. No stubs were needed, because the public
+  API in `index.ts` and `types.ts` does not change.
+- **Failing checks:** until the implementation, `pnpm check` and `pnpm check:fast` fail on the new tests, as intended.
+  `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass.
+- **Files changed:** the four test files above, `tests/helpers/library.ts`, `tests/helpers/library-stand-in.ts`,
+  `tests/helpers/library-raw.ts` (new), `tests/helpers/library-channel.ts` (new),
   `docs/tasks/T056-actual-sync-message-channel.md`, `docs/STATUS.md`.
+
+SPEC-QUESTION: May the app report wrong UTF-8 bytes before their line has ended? "A last line without its line feed is
+dropped" suggests no, "too long" is reported early. The tests accept both.
+SPEC-QUESTION: Is a line that begins with a UTF-8 byte order mark broken? The tests do not cover it.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the interview (2026-12-20):
@@ -76,6 +89,13 @@ Settled by the spec-writer, for the owner to check at the gate:
 Tried in this phase on Node.js 26.13.1, inline, with invented text and without the library: the memory use at both
 lengths, wrong UTF-8 bytes (replaced silently by default), a closed descriptor 3, a closed standard input, and an app
 killed during a call. Results are in the SPEC's § Open questions. [L]
+
+Decided by the test-writer, for the owner to check at the gate:
+- The tests of the app's side use a stand-in that reads and writes the two pipes by itself, without `serveLibrary`, so a
+  mistake that both sides share is noticed. [L]
+- "Nested empty lists" in M5 is tested in two shapes: one inside the other, and next to each other in one list. [L]
+- "Used only for descriptor 3" in M1 is checked by the open descriptors of a stand-in and by a search in
+  `library-serve.ts` for names that make a connection or a server. [L]
 
 Assumptions made when the task was created:
 - Risk is `security`: the channel carries the API key, the encryption password and budget data, and the app reads data

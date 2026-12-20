@@ -58,6 +58,8 @@ export type Report = {
   readonly execArgv: readonly string[];
   readonly env: Readonly<Record<string, string>>;
   readonly cwd: string;
+  /** The type of `process.send`, which only exists with Node's built-in message channel. */
+  readonly send: string;
 };
 
 const PROBE = "probe:";
@@ -116,7 +118,8 @@ async function attempt(probe: Exclude<Probe, { try: "report" }>): Promise<void> 
 async function outcomeOf(probe: Probe): Promise<string> {
   if (probe.try === "report") {
     const { pid, argv, execPath, execArgv, env } = process;
-    return JSON.stringify({ pid, argv, execPath, execArgv, env, cwd: process.cwd() });
+    const send = typeof process.send;
+    return JSON.stringify({ pid, argv, execPath, execArgv, env, cwd: process.cwd(), send });
   }
   try {
     await attempt(probe);
