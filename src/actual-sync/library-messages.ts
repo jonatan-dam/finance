@@ -15,6 +15,9 @@ import type {
 
 // ---- Messages ----
 
+/** The longest line that the app accepts from the process, in UTF-16 code units, without the line feed. */
+export const MAX_MESSAGE_LENGTH = 16_777_216;
+
 export type LibraryStart = {
   readonly serverUrl: string;
   readonly budgetId: string;
