@@ -49,28 +49,20 @@ of the library process must also hold with the new channel.
       `ok` and removes the folder.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the owner at the tests gate.
-- **Done:** tests for M1 to M5. Commit: "T056: hand-off tests".
-  - `src/actual-sync/library.channel.test.ts` (new): M1 at run time (`process.send`, open descriptors, the value of
-    `MAX_MESSAGE_LENGTH`), M3, and the invariant about any bytes cut into any pieces.
-  - `src/actual-sync/library.channel-broken.test.ts` (new): M2, M4 and M5, with the app in a process of its own.
-  - `src/actual-sync/push.boundaries.test.ts` (amended): the static part of M1; P13, K1 and L1 now allow `node:net` in
-    `library-serve.ts` only.
-  - `src/actual-sync/library.limits.test.ts` (amended): L11 now asks for a completely empty environment. It used to
-    ignore the variables of Node's built-in channel.
-  - Proof: 65 tests in 4 files pass with the throwaway implementation. Shown to fail: 42 on the stubs, 4 on 15
-    deliberate faults, 0 by the type check only. Not checked (names that existed before): 19.
-- **Next step:** the owner approves or rejects the tests. Then the plan phase. No stubs were needed, because the public
-  API in `index.ts` and `types.ts` does not change.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate, with two small questions for the owner.
+- **Done:** `docs/tasks/T056-plan.md`, with 5 steps. Commit: "T056: hand-off plan". The approved tests are from the
+  commit "T056: hand-off tests": `library.channel.test.ts` (M1, M3), `library.channel-broken.test.ts` (M2, M4, M5),
+  `push.boundaries.test.ts` (M1, static) and `library.limits.test.ts` (L11), all in `src/actual-sync/`.
+- **Next step:** the owner decides at the plan gate. Then the implement phase starts with step 1 of the plan.
 - **Failing checks:** until the implementation, `pnpm check` and `pnpm check:fast` fail on the new tests, as intended.
-  `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass.
-- **Files changed:** the four test files above, `tests/helpers/library.ts`, `tests/helpers/library-stand-in.ts`,
-  `tests/helpers/library-raw.ts` (new), `tests/helpers/library-channel.ts` (new),
-  `docs/tasks/T056-actual-sync-message-channel.md`, `docs/STATUS.md`.
+  No checks were run in this phase, because only documents changed.
+- **Files changed:** `docs/tasks/T056-plan.md` (new), `docs/tasks/T056-actual-sync-message-channel.md`,
+  `docs/STATUS.md`.
 
 SPEC-QUESTION: May the app report wrong UTF-8 bytes before their line has ended? "A last line without its line feed is
-dropped" suggests no, "too long" is reported early. The tests accept both.
-SPEC-QUESTION: Is a line that begins with a UTF-8 byte order mark broken? The tests do not cover it.
+dropped" suggests no, "too long" is reported early. The tests accept both. The plan recommends yes.
+SPEC-QUESTION: Is a line that begins with a UTF-8 byte order mark broken? The tests do not cover it. The plan recommends
+yes.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the interview (2026-12-20):
@@ -96,6 +88,13 @@ Decided by the test-writer, for the owner to check at the gate:
 - "Nested empty lists" in M5 is tested in two shapes: one inside the other, and next to each other in one list. [L]
 - "Used only for descriptor 3" in M1 is checked by the open descriptors of a stand-in and by a search in
   `library-serve.ts` for names that make a connection or a server. [L]
+
+Decided by the planner, for the owner to check at the gate:
+- The app keeps a line as bytes in a growing buffer, not as text. Text that arrives one byte at a time took about 33
+  bytes of heap for each piece (measured inline), which could use up the memory before a line is too long. [L]
+- `library-client.ts` does not change. When a pipe closes, `library-process.ts` ends the process itself, and the client
+  sees that the process is gone. [L]
+- After a broken line the app reads nothing more from that process. [L]
 
 Assumptions made when the task was created:
 - Risk is `security`: the channel carries the API key, the encryption password and budget data, and the app reads data
