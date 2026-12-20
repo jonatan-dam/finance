@@ -819,6 +819,48 @@
       "notes": "Placeholder from T053, checked 2026-12-20 against release 26.12.0 by reading package files and source, not by installing it. Indirect: mitt, fflate, xml2js (sax, xmlbuilder), date-fns, csv-parse, csv-stringify, lru-cache, absurd-sql (safari-14-idb-fix), es-toolkit, handlebars (minimist, wordwrap, neo-async, source-map, optional uglify-js), hyperformula (chevrotain, regexp-to-ast, tiny-emitter), @rschedule/core, @rschedule/standard-date-adapter, @jlongster/sql.js, @sqlite.org/sqlite-wasm, @bufbuild/protobuf, murmurhash and node-addon-api. [V] No preinstall, install or postinstall script in the npm metadata read. [L] The same for date-fns, whose npm metadata could not be read in full; its repository at v4.4.0 has no scripts. Most version ranges are open, so check the lockfile again when the dependency is added. [V] The bundle leaves only better-sqlite3 outside, so at run time that is the only other package loaded; the rest are still installed. [V] better-sqlite3 loads prebuilds/<platform>.node from its own package and has no download step; the list of files in the published package was not read, only the release workflow that fills it and the loader. [V] Files: the library reads migrations and default-db.sqlite next to its own code; it keeps global-store.json and the budgets in dataDir, and its temporary files next to the file being written. With a config passed to init it does not read its environment variables. [?] No worker thread and no other process was found in the files read (API entry point, init, file access, storage, SQLite, encryption), but the finished bundle and the dependencies' code were not read, so test it under the permission model."
     },
     {
+      "id": "actual.api.open_methods",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-20",
+      "trigger": null,
+      "notes": "How @actual-app/api opens a budget: the parameters of downloadBudget, with the name of the password option and what a password does for a budget without end-to-end encryption; whether downloadBudget also syncs after the download; the exact form of what getServerVersion returns, also for an error; which requests init sends with a sessionToken, and which status and body of the server make it report a refused key (T055)."
+    },
+    {
+      "id": "actual.api.payee_name",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-20",
+      "trigger": null,
+      "notes": "Whether addTransactions of @actual-app/api accepts payee_name: whether it finds an existing payee by name or creates a new one, whether it trims the text or changes its case, what it does with an empty or very long name, and what happens when the field is missing (T055)."
+    },
+    {
+      "id": "actual.api.offline_budget",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-20",
+      "trigger": null,
+      "notes": "Whether @actual-app/api can create and open a budget in dataDir without any server, for automated tests: which methods do it (for example init without serverURL, and runImport), whether accounts, transactions, splits, transfers and reconciled entries can then be created and read, and what sync does there (T055)."
+    },
+    {
       "id": "node.permission_model",
       "value": "Stable, but no security guarantee against malicious code; a directory that exists at startup is granted with everything in it; a '*' grants every path with that beginning and the rest of the path is ignored; symbolic links are followed out of the granted paths; --allow-net permits all network access and --allow-addons all native add-ons; the message channel to the parent needs no permission",
       "unit": "text",

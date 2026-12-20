@@ -13,8 +13,11 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 - No path with a `*` is given to the permission model: it would open every path with the same beginning [V].
 - The command that starts a push runs Node.js with `--disable-sigusr1`; otherwise the library's process could open the
   app's inspector.
-- Every message from that process is checked before use. The work folder is removed only after the process is gone.
+- Every message from that process is checked before use. Nothing that it sends may throw in the app (SPEC "Message
+  channel"). The work folder is removed only after the process is gone.
 - The API key goes only to the configured server; every redirect is refused. Certificate checks are never turned off.
+- Only `library-main.ts` loads `@actual-app/api`, and only after it has replaced the global `fetch` (SPEC §Library
+  calls). Nothing of a library error but its `code` is read. Values from the library are never corrected or filled in.
 - A run always closes the client. A failed client call stops it; nothing is retried.
 - The budget copy on disk is unencrypted and lives for one run only.
 - Delete only directories with the app's own name pattern, only while holding the lock, and never follow a
@@ -33,8 +36,9 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`. Only `work-folder.ts`
-  also imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, and only `library-process.ts` imports
-  `node:child_process`.
+  also imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, only `library-process.ts` imports
+  `node:child_process`, and only `library-serve.ts` imports `node:net` (for the message channel). `create-client.ts` and
+  `library-main.ts` may import `node:path`, `node:url` and `node:module`.
 - Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `alerts`; never another module's internal files.
 - Network I/O to the Actual server only, through `@actual-app/api` (I/O boundary: ADR 0003).
 
