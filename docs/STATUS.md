@@ -6,17 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T055 (actual-sync, risk security: message channel and library calls, spec only): **merged**. T054: merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T055, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
+T056 (actual-sync, risk security: message channel over pipes): **merged**. T055: merged.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T056, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T056, Actual sync: message channel over pipes (T055 spec; feature, risk security, no new dependency).
-   Then, in this order: implement the library calls (`allow_deps: true`, after the three facts below); the config fields for the work directory, the account mapping and
+1. Actual sync, in this order: implement the library calls (`allow_deps: true`, after the three facts below); the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
+   T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 

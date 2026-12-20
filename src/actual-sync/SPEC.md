@@ -13,7 +13,7 @@ The module has three parts:
   what to create, update, delete or leave alone.
 - **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
   closes. It reaches Actual through a small interface (ADR 0015).
-- **The client** (T051 for the work folder; T053, amended in T054 and T055, for the library's process; T055 for the
+- **The client** (T051 for the work folder; T053, amended in T054 to T056, for the library's process; T055 for the
   calls to the library): the implementation of that interface with `@actual-app/api`, and the private folder for its
   budget copy (ADR 0016, ADR 0017).
 
@@ -439,7 +439,7 @@ as possible. Only one client call runs at a time.
 The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016, ADR 0017). It has three parts:
 
 - **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
-- **Library process** (T053, amended in T054 and T055): the child process that loads the library, the messages to
+- **Library process** (T053, amended in T054 to T056): the child process that loads the library, the messages to
   and from it, the time limits and `close`. It is built and tested with stand-in programs, without the library.
 - **Library calls** (T055): the program that loads the library, what each call does there, and the function
   `createActualClient` that the app uses.
@@ -589,7 +589,7 @@ export function libraryStarter(program: LibraryProgram): StartLibrary;
 // ---- library-messages.ts: the messages, types and checks only ----
 
 /** The longest line that the app accepts from the process, in UTF-16 code units, without the line feed. */
-export const MAX_MESSAGE_LENGTH = 67_108_864;
+export const MAX_MESSAGE_LENGTH = 16_777_216;
 
 export type LibraryStart = {
   readonly serverUrl: string;
@@ -652,19 +652,29 @@ synchronous and cannot be interrupted, so they can make a call longer. `stepTime
 **When the process ends by itself**, or could not be started, the call in progress gives `failed` at once. An answer
 that the process sent just before it ended may be lost; the call then gives `failed` too.
 
-**Message channel** (T055). The two processes talk over two plain pipes. The app writes to the program's standard
-input, and the program writes its answers to file descriptor 3. Node's built-in message channel is not used: broken
-data in it throws an uncaught exception in the app, with the data in the error text, and `close` is then never
-called [L].
+**Message channel** (T055, amended in T056). The two processes talk over two plain pipes. The app writes to the
+program's standard input, and the program writes its answers to file descriptor 3. Node's built-in message channel is
+not used: broken data in it throws an uncaught exception in the app, with the data in the error text, and `close` is
+then never called [L].
 
 - One message is one line: JSON in UTF-8 and then a line feed. JSON writes a line feed inside a text as `\n`, so a
   line feed always ends a message.
 - The app puts the lines together from the pieces that arrive, whatever their size.
-- A line is *broken* when it is not JSON, which includes an empty line, or when it is longer than
-  `MAX_MESSAGE_LENGTH`. A line that is too long is broken as soon as the limit is passed, without waiting for its end,
-  and the rest of it is not kept. `onMessage` gets `undefined` for a broken line. That is never a right message, so
+- A line is *broken* when it is not valid UTF-8, when it is not JSON, which includes an empty line, or when it is
+  longer than `MAX_MESSAGE_LENGTH`. Wrong bytes are never replaced, because that could change an id unnoticed. A line
+  that is too long is broken as soon as the limit is passed, without waiting for its end, and the rest of it is not
+  kept. `onMessage` gets `undefined` for a broken line. That is never a right message, so
   the rules in "Checking answers" apply.
+- When the pipe with the answers ends, or a pipe fails, the app ends the process at once, because it can no longer
+  answer. Whole lines that arrived before that are used first. A last line without its line feed is dropped. The call
+  in progress, or else the next one, gives `failed`, as when the process ends by itself.
+- A process that closes its standard input is only noticed when the app sends the next message and that fails.
 - Nothing that arrives on the pipe, and no failure of a pipe, throws in the app.
+
+`MAX_MESSAGE_LENGTH` is a technical limit and not a config option. It is low enough that reading one hostile line does
+not use up the app's memory: that would end the app without `close`, and the budget copy would stay on disk. It leaves
+room for about 50,000 entries in one account, at about 320 characters each [L]. The entries of a larger account give
+`invalid-response`. The app's own messages have no maximum length.
 
 **Checking answers.** The process runs code that the app does not trust, so every message is checked. A message is
 wrong when it is not exactly a `FromLibrary` with the `id` of the call in progress, has an error kind outside
@@ -703,8 +713,9 @@ would stop the app's process from ending.
 - *Working directory*: the work folder, because the library puts its budget copy in the working directory when no
   other is given [V] (fact `actual.api.local_budget_copy`).
 - *Output*: the standard output and the standard error lead nowhere, because the library always prints warnings and
-  errors, which can hold budget data [V] (fact `actual.api.console_output`). The only other open files are the two
-  pipes of the message channel.
+  errors, which can hold budget data [V] (fact `actual.api.console_output`). The only other files that the app
+  opens for it are the two pipes of the message channel. It can also inherit open files from the program that started
+  the app (§ Open questions).
 - *Permissions*: Node's permission model is on (`--permission`). The process reads only `readable` and the work folder,
   writes only in the work folder, and cannot start a process or a worker thread. Network access and native add-ons are
   allowed, because the library needs them.
@@ -1054,7 +1065,7 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
       have ended, opening succeeds. When the lock file turns up between the check and the creation, the result is
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
-### The client: library process (T053, amended in T054 and T055)
+### The client: library process (T053, amended in T054 to T056)
 
 Tests use real temporary work directories. "A stand-in" is a small program that calls `serveLibrary` with invented
 data, or that misbehaves on purpose, started by `libraryStarter`. "A fake process" is a `StartLibrary` in memory,
@@ -1115,24 +1126,31 @@ with fake timers. No test uses the library, the internet or a real key.
       `RangeError` for an `entry`, and for any one path in `readable`, that is empty, relative or contains a `*`. The
       message holds no path.
 
-### The client: message channel (T055)
+### The client: message channel (T055, amended in T056)
 
 Tests as for the library process. L1 to L16 also hold with the new channel.
 
-- [ ] M1 The process has no built-in message channel: in a stand-in, `process.send` is undefined. Its only open pipes to
-      the app are its standard input and file descriptor 3. `library-serve.ts` imports `node:net`, used only for that
-      descriptor, and no other built-in. No file and no exported name is added, apart from `MAX_MESSAGE_LENGTH` in
-      `library-messages.ts`.
+- [ ] M1 The process has no built-in message channel: in a stand-in, `process.send` is undefined, and of its open file
+      descriptors only 0 (the standard input) and 3 are sockets or pipes to the app. `library-serve.ts` imports
+      `node:net`, used only for descriptor 3, and no other built-in. No file and no exported name is added, apart from
+      `MAX_MESSAGE_LENGTH` in `library-messages.ts`, which is 16777216.
 - [ ] M2 Each of these lines from a real stand-in during a call gives `invalid-response` and ends the process, and
-      `close` then gives `ok` and removes the folder: a text that is not JSON, an empty line, half a message, and a line
-      that is too long and never ends. Between two calls, such a line ends the process, and the next call gives `failed`.
-      The app has no uncaught exception or unhandled rejection, and a marker in the line is in no output or result.
+      `close` then gives `ok` and removes the folder: a text that is not JSON, an empty line, half a message, a right
+      answer with a byte in a text that is not valid UTF-8, and a line that is too long and never ends. Between two
+      calls, such a line ends the process, and the next call gives `failed`. The app has no uncaught exception or
+      unhandled rejection, and a marker in the line is in no output or result.
 - [ ] M3 An answer arrives unchanged when it is sent in pieces of any size, also when a piece ends inside a character,
       and when its texts hold line feeds, quotes, U+2028 and characters outside the basic plane. An answer of exactly
       `MAX_MESSAGE_LENGTH` is used; one that is one longer is broken. A right answer without its line feed gives
       `timeout` at the limit. Two lines at once during a call: the first is the answer, the second ends the process.
-- [ ] M4 When the process closes file descriptor 3 or its standard input but keeps running, the call in progress or the
-      next call gives `timeout` or `failed`, nothing is thrown, and `close` works as in L8.
+- [ ] M4 When a stand-in closes file descriptor 3 but keeps running, the app ends it, and the call in progress gives
+      `failed` without waiting for the limit; between two calls, the next call gives `failed`. An answer that was sent
+      whole just before the closing is used, and one without its line feed is not. When a stand-in closes its standard
+      input but keeps running, it can still answer the call in progress; the next call gives `failed` without waiting
+      for the limit, and the process is ended. In all these cases nothing is thrown, and `close` works as in L8.
+- [ ] M5 In an app with a heap limit of 1024 MB (`--max-old-space-size`), a line of exactly `MAX_MESSAGE_LENGTH` that
+      is valid JSON and holds only nested empty lists gives `invalid-response`. The app keeps running, and `close` gives
+      `ok` and removes the folder.
 
 ### The client: library calls (T055)
 
@@ -1382,10 +1400,8 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: message channel over pipes. It implements "Message channel" (M1 to M4, with the changed L1
-  and L11), without a new dependency.
 - Follow-up task: Actual sync: implement the library calls. It implements §Library calls (B1 to B13) after the message
-  channel, and adds `@actual-app/api` (`allow_deps: true`).
+  channel (M1 to M5), and adds `@actual-app/api` (`allow_deps: true`).
 - Limiting the process's network access to one server outside the program, for example with a firewall.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
@@ -1438,6 +1454,15 @@ also tried on Node.js 26.13.1 with invented values, without the library:
   standard input and file descriptor 3, one of 5 million characters, and a broken line that the app caught. A process
   that waited on its standard input ended when the app's process was killed. It was not tried during a call; L14 tests
   that. Whether `node:net` is the best way to write to the descriptor is for the plan [U].
+- Also tried, for T056: one line of 67108864 characters with nested empty lists ended a Node.js process with a heap of
+  1024 MB, which cannot be caught; one of 16777216 characters was read, with about 500 MB in use. This was the reading of
+  the JSON alone; M5 tests the whole way. The app saw at once that descriptor 3 was closed, and a closed standard input
+  at the next message. A process in a call, but not in synchronous code, ended when the app's process was killed. How
+  much memory a run has where the app is installed is not known [?]; with a much smaller heap, M5 says nothing.
+- The process can inherit open file descriptors from the program that starts the app, and the library could use them.
+  Tried: an open pipe or socket with a high number, passed on by the program that started the tests, was also open in
+  the process [L]. Whether this happens where the app is installed is not known [?]. The task for the push command
+  decides how to prevent it.
 
 For the library calls. The library is not installed, so these points were not tried:
 

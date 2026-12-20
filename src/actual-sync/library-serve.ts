@@ -1,6 +1,7 @@
 // The program's side of the library process (SPEC.md § The client › Library process, "The program's side";
 // ADR 0017). It runs in the process that library-process.ts starts. The text of an exception is never sent,
 // because it can hold paths, ids or budget data.
+import { Socket } from "node:net";
 import type { LibraryStart, ToLibrary } from "./library-messages.js";
 import type { ActualClient, ClientResult } from "./types.js";
 
@@ -30,14 +31,10 @@ function perform(calls: LibraryCalls, message: ToLibrary): Promise<ClientResult<
   }
 }
 
-/** Sends an answer. The app checks its form. Throws when the result cannot be written as JSON. */
-function send(id: number, result: ClientResult<unknown>): void {
-  process.send?.({ id, result }, undefined, undefined, () => {
-    // It fails only when the app is gone; `disconnect` then ends this process.
-  });
-}
+/** Sends one answer as a line. The app checks its form. Throws when it cannot be written as JSON. */
+type Send = (id: number, result: ClientResult<unknown>) => void;
 
-async function answer(calls: LibraryCalls, message: ToLibrary): Promise<void> {
+async function answer(calls: LibraryCalls, message: ToLibrary, send: Send): Promise<void> {
   try {
     send(message.id, await perform(calls, message));
   } catch {
@@ -47,11 +44,27 @@ async function answer(calls: LibraryCalls, message: ToLibrary): Promise<void> {
 
 /** Answers the app's messages with `calls`, and ends the process when the app's process is gone. */
 export function serveLibrary(calls: LibraryCalls): void {
-  process.on("disconnect", () => process.exit());
-  // The app can be gone before this program got here; `disconnect` does not come then.
-  if (!process.connected) process.exit();
-  process.on("message", (message) => {
-    // The app's own code sends nothing but these messages.
-    void answer(calls, message as ToLibrary);
+  const endProcess = () => process.exit();
+
+  const answers = new Socket({ fd: 3, readable: false, writable: true });
+  answers.on("error", endProcess);
+  const send: Send = (id, result) => {
+    answers.write(`${JSON.stringify({ id, result })}\n`);
+  };
+
+  /** The line that has not ended yet. It can be very long, so only new pieces are searched for a line feed. */
+  let line = "";
+  process.stdin.setEncoding("utf8");
+  process.stdin.on("data", (piece: string) => {
+    const [first = "", ...others] = piece.split("\n");
+    line += first;
+    for (const next of others) {
+      // The app's own code sends nothing but these messages.
+      void answer(calls, JSON.parse(line) as ToLibrary, send);
+      line = next;
+    }
   });
+  // The app has closed the pipe or is gone. An app that was killed can also show as an error.
+  process.stdin.on("end", endProcess);
+  process.stdin.on("error", endProcess);
 }

@@ -1,8 +1,8 @@
-// Starting and ending the process that runs the library (SPEC.md § The client › Library process, "What the
-// process gets" and "Paths"; ADR 0017). The limits below protect the API key and the budget: never loosen one
+// Starting and ending the process that runs the library, and the app's end of the two pipes to it (SPEC.md § The
+// client › Library process, "Message channel", "What the process gets" and "Paths"; ADR 0017). The limits below protect the API key and the budget: never loosen one
 // without asking the owner.
 import { type ChildProcess, spawn } from "node:child_process";
-import type { ToLibrary } from "./library-messages.js";
+import { MAX_MESSAGE_LENGTH, type ToLibrary } from "./library-messages.js";
 
 /** One started process. */
 export type LibraryProcess = {
@@ -14,7 +14,10 @@ export type LibraryProcess = {
   readonly gone: Promise<void>;
 };
 
-/** Starts the process for a work folder. `onMessage` gets every message from it, unchecked. Never throws. */
+/**
+ * Starts the process for a work folder. `onMessage` gets every message from it, unchecked, and `undefined` for a
+ * broken line. Never throws.
+ */
 export type StartLibrary = (
   folder: string,
   onMessage: (message: unknown) => void,
@@ -27,7 +30,7 @@ export type StartLibrary = (
 export type LibraryProgram = { readonly entry: string; readonly readable: readonly string[] };
 
 const doNothing = () => {
-  // Sending fails only when the process is gone, and `gone` tells that.
+  // For a failure that another event also tells, and for a process that is not there.
 };
 
 /** For a process that could not even be tried to start. */
@@ -56,9 +59,93 @@ function startChild(entry: string, readable: readonly string[], folder: string):
     cwd: folder,
     // Empty. Node.js would copy this one variable from the app's environment if the key were not there.
     env: { NODE_V8_COVERAGE: undefined },
-    // The library prints budget data, so its output leads nowhere.
-    stdio: ["ignore", "ignore", "ignore", "ipc"],
+    // The messages go to the standard input, and the answers come from descriptor 3. The library prints budget
+    // data, so its output leads nowhere.
+    stdio: ["pipe", "ignore", "ignore", "pipe"],
   });
+}
+
+const LINE_FEED = 0x0a;
+
+/**
+ * Puts the lines from the process together and gives `onMessage` each one, read as JSON, or `undefined` for the
+ * first broken one. Nothing is read after that, or after `stop`. Never throws by itself.
+ */
+function lineReader(onMessage: (message: unknown) => void) {
+  // Wrong bytes throw, and a byte order mark is not dropped, so nothing is changed unnoticed.
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+  // The line is kept as bytes: text put together from many small pieces can take many times its size in memory.
+  let line = Buffer.alloc(0);
+  let used = 0;
+  let length = 0; // of the line so far, in UTF-16 code units
+  let stopped = false;
+
+  function startLine(): void {
+    line = Buffer.alloc(0);
+    used = 0;
+    length = 0;
+  }
+
+  function stop(): void {
+    stopped = true;
+    startLine();
+  }
+
+  /** Adds a piece to the line. Gives false when the line is broken. */
+  function keep(piece: Buffer, isEnd: boolean): boolean {
+    try {
+      // At the end of the line, half a character throws too.
+      length += decoder.decode(piece, { stream: !isEnd }).length;
+    } catch {
+      return false;
+    }
+    if (length > MAX_MESSAGE_LENGTH) return false;
+    const needed = used + piece.length;
+    if (needed > line.length) {
+      const larger = Buffer.alloc(Math.max(needed, 2 * line.length));
+      larger.set(line.subarray(0, used));
+      line = larger;
+    }
+    line.set(piece, used);
+    used = needed;
+    return true;
+  }
+
+  /** The text of the whole line. Lets go of its bytes, so that they take no memory while the text is read. */
+  function takeText(): string {
+    const text = decoder.decode(line.subarray(0, used));
+    startLine();
+    return text;
+  }
+
+  /** The message in the line that ends with this piece; undefined when the line is broken. */
+  function endLine(piece: Buffer): unknown {
+    if (!keep(piece, true)) return undefined;
+    try {
+      return JSON.parse(takeText());
+    } catch {
+      return undefined;
+    }
+  }
+
+  function read(piece: Buffer): void {
+    let start = 0;
+    while (!stopped) {
+      const end = piece.indexOf(LINE_FEED, start);
+      if (end < 0) {
+        if (keep(piece.subarray(start), false)) return;
+        stop();
+        onMessage(undefined);
+        return;
+      }
+      const message = endLine(piece.subarray(start, end));
+      start = end + 1;
+      if (message === undefined) stop();
+      onMessage(message); // can call `stop`
+    }
+  }
+
+  return { read, stop };
 }
 
 /** Gives the function that starts `program`. Starts nothing itself. Throws RangeError for a wrong path. */
@@ -82,31 +169,40 @@ export function libraryStarter(program: LibraryProgram): StartLibrary {
       child.on("exit", () => {
         resolve();
       });
-      // Also comes when sending or ending fails. Only without a pid was the process never started.
+      // Also comes when ending fails. Only without a pid was the process never started.
       child.on("error", () => {
         if (child.pid === undefined) resolve();
       });
     });
 
-    child.on("message", (message, handle) => {
-      // Never used; an open one would keep the app running.
-      if (handle) {
-        if ("destroy" in handle) handle.destroy();
-        else handle.close();
-      }
-      onMessage(message);
-    });
+    // Without a free file descriptor, Node.js gives a child without any pipe, and `error` comes later.
+    if (!child.stdin) return { send: doNothing, kill: doNothing, gone };
+    const messages = child.stdin;
+    const answers = child.stdio[3] as NonNullable<ChildProcess["stdout"]>;
+    const reader = lineReader(onMessage);
+
+    const kill = () => {
+      reader.stop();
+      child.kill("SIGKILL");
+      // From here on, neither the pipes nor a process that does not go away keeps the app running.
+      messages.destroy();
+      answers.destroy();
+      child.unref();
+    };
+
+    answers.on("data", reader.read);
+    for (const pipe of [messages, answers]) {
+      // An error without a listener would throw in the app. `close` comes after it, and also after the end.
+      pipe.on("error", doNothing);
+      // The process can no longer answer, or gets no more messages.
+      pipe.on("close", kill);
+    }
 
     return {
       send: (message) => {
-        if (child.connected) child.send(message, doNothing);
+        if (!messages.destroyed) messages.write(`${JSON.stringify(message)}\n`);
       },
-      kill: () => {
-        child.kill("SIGKILL");
-        // From here on, neither the channel nor a process that does not go away keeps the app running.
-        if (child.connected) child.disconnect();
-        child.unref();
-      },
+      kill,
       gone,
     };
   };
