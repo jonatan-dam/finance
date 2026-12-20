@@ -73,34 +73,24 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library call
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate. One fact that the SPEC wants checked first is
-  still unknown (see the SPEC-QUESTION line).
-- **Done:** `docs/tasks/T057-plan.md`, five steps and two new files. Commit: "T057: hand-off plan". Before that, tests for
-  B1 to B9, B12, B13 and the five invariants of the library calls. Commit: "T057: hand-off tests".
-  - `library-fetch.test.ts`: B2, B3, and B1 (only the given `realFetch` is called). Servers on localhost.
-  - `library-calls.open.test.ts`: B4, B5.
-  - `library-calls.errors.test.ts`: B6, B7.
-  - `library-calls.read.test.ts`: B8, B9.
-  - `library-calls.write.test.ts`: B12.
-  - `library-calls.examples.test.ts`: B13, W1 to W14 from `fixtures/actual-sync/library-calls-examples.json`.
-  - `library-calls.properties.test.ts`: the property tests of § Invariants for the library calls.
-  - `library.types.test.ts` (amended): B1, the types equal those of the SPEC.
-  - `push.boundaries.test.ts` (amended): B1, exported names, imports and globals of the two files.
-- Proof: 265 tests in 9 files pass with the throwaway implementation. Shown to fail: 244 on the stubs, 1 on 34
-  deliberate faults, 0 by the type check only. Not checked (names that existed before): 20.
-- **Next step:** before the plan is approved, check the fact `actual.api.budget_list`
-  (`pnpm task facts actual.api.budget_list`). If the form differs, change the SPEC, then the tests for B4, B5, W1,
-  W13 and W14 with `BUDGETS` in `tests/helpers/library-calls.ts`, then the plan. Otherwise the implement phase, from
-  step 1 of the plan. The follow-up task "Actual sync: client with the real library" (`allow_deps: true`) must still be
-  created.
-- **Failing checks:** `pnpm test`, as reported by the tests phase and not run again: the 244 new tests fail until
-  `library-fetch.ts` and `library-calls.ts` exist; all others pass. The type check passes.
-- **Files changed:** `docs/tasks/T057-plan.md`, this file and `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all five steps of the plan. The code follows the SPEC as it stands, also
+  where the form of the budget list is still unknown (see the first SPEC-QUESTION line).
+- **Done:** the two new files. Commits: "T057: guarded fetch that refuses redirects and other servers" and "T057: the
+  seven library calls". No approved test, fixture or dependency was changed.
+- **Next step:** the review and the security review. No test covers these four points, so the reviewers should look at
+  them: `blob:` addresses and `"opaqueredirect"` in `library-fetch.ts`, that both files import only types, and a call
+  before a successful `open`. Then `pnpm task facts actual.api.budget_list`, at the latest before the follow-up task
+  "Actual sync: client with the real library" (`allow_deps: true`), which must still be created. If the form differs,
+  change the SPEC, then the tests for B4, B5, W1, W13 and W14, then `localIdOf` in `library-calls.ts`.
+- **Failing checks:** none; `pnpm check` passes.
+- **Files changed:** `src/actual-sync/library-fetch.ts`, `src/actual-sync/library-calls.ts`, this file and
+  `docs/STATUS.md`.
 
 SPEC-QUESTION: § Open questions says to check the form of the `getBudgets` list before the tests are written, but the
 fact `actual.api.budget_list` is still unknown [?]. The tests follow the SPEC as it stands. Is the form right?
 SPEC-QUESTION: After a refused redirect, does an answer with a wrong form (the library did not throw) give
-`invalid-response` ("Errors") or `redirected` (B7, "a call that fails")? No test covers it.
+`invalid-response` ("Errors") or `redirected` (B7, "a call that fails")? No test covers it. The code gives
+`invalid-response`, as the plan recommends.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase (2026-12-20):

@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T057 (actual-sync, risk security: guarded fetch and library calls with a stand-in library): **plan written, waits at the plan gate**. T056: merged.
+T057 (actual-sync, risk security: guarded fetch and library calls with a stand-in library): **implemented, `pnpm check` passes, waits for the reviews**. T056: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T056, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -27,7 +27,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T057, before the plan is approved: `pnpm task facts actual.api.budget_list` [?]; the SPEC, some tests and the plan depend on it. Two open questions in the plan.
+- T057: `pnpm task facts actual.api.budget_list` [?], at the latest before the task with the real library; the SPEC, some tests and the code depend on it. Two SPEC-QUESTION lines in the task file.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
