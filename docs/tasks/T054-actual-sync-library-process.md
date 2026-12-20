@@ -80,7 +80,7 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library proc
       message holds no path.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the four new files. Commits: "T054: messages of the library process and their checks", "T054: the
   program's side of the library process", "T054: start and end the library process with limits", "T054: client with
   time limits and close". The tests of `src/actual-sync` passed in four runs in a row.
