@@ -6,17 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T054 (actual-sync, risk security: implement the library process): **merged**. T053: merged.
+T055 (actual-sync, risk security: message channel and library calls, spec only): **spec written, waits for the spec gate**. T054: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T054, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. T055, Actual sync: calls to the library (spec only, risk security; also for broken data on the message channel
-   [L]; the four facts from T053 are checked [V]). Then its code with `allow_deps: true`; the config fields for the work directory, the account
-   mapping and run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list
-   with wiring of fetch, store and push, stop signals, and a push command that runs with `--disable-sigusr1` (ADR 0017).
+1. After T055, Actual sync in this order: message channel over pipes (no new dependency); implement the library calls
+   (`allow_deps: true`, after the three facts below); the config fields for the work directory, the account mapping and
+   run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
+   of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
@@ -35,7 +35,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T005/T021: fact `enable_banking.access_limit_unit` [?].
-- T049: very long record ids as `imported_id` are untested [?].
+- T055: facts `actual.api.open_methods`, `actual.api.payee_name`, `actual.api.offline_budget` [?], before the library calls.
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` are a proposal [V] with budget-deal changes [L]; the vote is

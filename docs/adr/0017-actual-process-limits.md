@@ -1,7 +1,8 @@
 # ADR 0017: The Actual library's process has limited rights, refuses redirects and is ended without a shutdown
 
 - Status: accepted (with the T053 spec, owner), with the rules for a `*` in a path and for SIGUSR1 added in the T054
-  spec phase.
+  spec phase, and the message channel, the replaced `fetch` and the tests with the real library in the T055 spec
+  phase.
 - Date: 2026-12-19, amended 2026-12-20
 
 ## Context
@@ -24,12 +25,20 @@ authority.
   module itself does not check it.
 - `close` ends the process at once with SIGKILL and does not call the library's shutdown. Only a successful `sync`
   counts, and the next run adds what is missing (ADR 0014).
-- Every redirect is refused, also one within the same server. The user sees it as the error kind `redirected`.
+- The two processes talk over two plain pipes, with one JSON message per line and a fixed maximum length. Node's
+  built-in message channel is not used, because broken data in it throws in the app, and the budget copy then stays on
+  disk until the next run [L].
+- Every redirect is refused, also one within the same server. The user sees it as the error kind `redirected`. The
+  program replaces the global `fetch` before it loads the library; the replacement also refuses every other origin.
+- The process may read the module's own directory and `node_modules`, and nothing else of the repository.
+- After the download, `open` also syncs, so that a run never plans with an old copy and creates entries twice.
 - The process also trusts the certificate authorities in the operating system's store. Certificate checks can never
   be turned off, and there is no config option for them.
 - The process part is built and tested first, with stand-in programs. The calls to the library follow in a separate
-  task. They are tested with a stand-in library and a small localhost server, plus one manual check with an invented
-  budget before first use. Actual's server package does not become a dependency.
+  task. They are tested with a stand-in library, and with the real library against a small localhost server and, if it
+  can create one, on an invented budget without a server. One manual check with an invented budget and a local test
+  server belongs to the task that adds the push command, before first use. Actual's server package does not become a
+  dependency.
 
 ## Consequences
 
@@ -46,5 +55,6 @@ authority.
 - `data/facts.json` `actual.api.redirects`, `actual.api.sync_behaviour` and `actual.api.node_runtime` [V, checked
   2026-12-19 by reading source, not by running the library].
 - `data/facts.json` `node.permission_model` and `node.system_ca` [V, checked 2026-12-20 by reading documentation and
-  source]. Some behaviour was tried on Node.js 26.13.1 in the T053 and T054 spec phases, without the library [L].
-- `src/actual-sync/SPEC.md` §The client (T053, amended in T054), 2026-12-20; ADR 0014, ADR 0015 and ADR 0016.
+  source]. Some behaviour was tried on Node.js 26.13.1 in the spec phases of T053 to T055 and in the implement phase of
+  T054, without the library [L].
+- `src/actual-sync/SPEC.md` §The client (T053, amended in T054 and T055), 2026-12-20; ADR 0014, ADR 0015 and ADR 0016.
