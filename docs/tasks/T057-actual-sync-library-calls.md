@@ -73,8 +73,7 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library call
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all five steps of the plan. The code follows the SPEC as it stands, also
-  where the form of the budget list is still unknown (see the first SPEC-QUESTION line).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the two new files. Commits: "T057: guarded fetch that refuses redirects and other servers" and "T057: the
   seven library calls". No approved test, fixture or dependency was changed.
 - **Next step:** the review and the security review. No test covers these four points, so the reviewers should look at
