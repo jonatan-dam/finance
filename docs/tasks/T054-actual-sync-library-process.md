@@ -80,15 +80,30 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library proc
       message holds no path.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the interview was answered. § Library process has rules for a `*` in a path, for wrong program paths, for a
-  lost last answer and for the inspector risk, with criterion L16 and example V6. L1 to L15 are unchanged. ADR 0017 is
-  marked accepted and amended. Open questions now use the checked facts. Commit: "T054: hand-off spec".
-- **Next step:** the owner approves or rejects the spec. Then the tests phase writes tests for L1 to L16, the library
-  process invariants and V1 to V6, starting from "Tried in the spec phase" below.
-- **Failing checks:** none. Run: `pnpm public:check` and `push.boundaries.test.ts`. The full `pnpm check` was not run.
-- **Files changed:** `src/actual-sync/SPEC.md`, `src/actual-sync/CLAUDE.md`, `docs/adr/0017-actual-process-limits.md`,
-  `docs/tasks/T054-actual-sync-library-process.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** tests for L1 to L16, the library process invariants and V1 to V6. Commit: "T054: tests for the library
+  process". `types.ts` has the new kind `redirected`. Test files in `src/actual-sync/`:
+  - `library.types.test.ts`: L1, the types and signatures in the four files.
+  - `push.boundaries.test.ts` (changed): L1, files, imports, timers and the global `process`.
+  - `run.types.test.ts`, `run.failures.test.ts` (changed): L1, the kind `redirected`.
+  - `library.open.test.ts`: L2 and L16.
+  - `library.answers.test.ts`: L4.
+  - `library.calls.test.ts`: L3 (messages), L5, L6 and L7, with a process in memory and fake timers.
+  - `library.close.test.ts`: L8, L9 and L10, with a process in memory and fake timers.
+  - `library.process.test.ts`: L3, L5, L6 and L8 with real processes.
+  - `library.limits.test.ts`: L11 and L12.
+  - `library.output.test.ts`: L13 and L14.
+  - `library.properties.test.ts`: the library process invariants.
+  - `library.examples.test.ts`: L15, examples V1 to V6.
+- Proof: 316 tests in 13 files pass with the throwaway implementation. Shown to fail: 251 on the stubs, 19 on 24
+  deliberate faults, 38 by the type check only. Not checked (names that existed before): 8.
+- **Next step:** the owner approves or rejects the tests. Then the plan and implement phases add the four
+  `library-*.ts` files.
+- **Failing checks:** `pnpm test`: about 250 tests in `src/actual-sync` fail until the four files exist, as intended.
+  Types, lint, fixtures, secrets and public:check pass. The full `pnpm check` was not run.
+- **Files changed:** the test files above, `src/actual-sync/types.ts`, `tests/helpers/library.ts`,
+  `tests/helpers/library-types.ts`, `tests/helpers/library-stand-in.ts`, `tests/helpers/library-app.ts`,
+  `fixtures/actual-sync/library-examples.json`, this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec interview (2026-12-20):
@@ -104,6 +119,13 @@ Settled by the spec-writer, for the owner to check at the gate:
 - An answer that the process sent just before it ended may be lost; the call then gives `failed`. [U]
 - When the folder of a path with a `*` is removed again, the result is `work-folder` whatever `remove` gives, because
   the folder is still empty. [U]
+
+Settled by the test-writer, for the owner to check at the gate:
+- The four files are not stubbed, because this role may only write `index.ts` and `types.ts`. The tests load them by
+  name, so the type check passes before they exist, and compare their types with a copy of the SPEC's. [V]
+- The SPEC does not say whether a failed `open` ends the process before `close`. The tests accept both. [L]
+- V3 starts a real process within 500 ms, as the SPEC says. On a very slow machine that could be too short. [U]
+- The tests read `/proc`, so they need Linux, as earlier tests do. [L]
 
 Assumptions made when the task was created:
 - Risk is `security`: the task covers the API key, the encryption password, a child process and its rights, and the
