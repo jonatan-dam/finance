@@ -73,17 +73,34 @@ From `src/actual-sync/SPEC.md` § Acceptance criteria, "The client: library call
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** the interview was answered. § Library calls now has seven steps in "Opening" (with `getBudgets` and
-  `loadBudget`), is split over two tasks, and has new or changed criteria B1, B4, B5, B10, B11, B14 and B15, examples W1,
-  W13 and W14, one invariant and updated open questions. One placeholder fact was added. Commit: "T057: hand-off spec".
-- **Next step:** check the fact `actual.api.budget_list` (`pnpm task facts actual.api.budget_list`), because "Opening",
-  B4, B5 and W1 depend on the form of that list. If it differs, change the SPEC before approval. Then the owner approves
-  the spec, and the tests phase writes B1 to B9, B12 and B13. Create the follow-up task "Actual sync: client with the
-  real library" (`allow_deps: true`).
-- **Failing checks:** none. Run: `pnpm test` and `pnpm public:check`. The full `pnpm check` was not run.
-- **Files changed:** `src/actual-sync/SPEC.md`, `data/facts.json`, `docs/tasks/T057-actual-sync-library-calls.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits at the tests gate. One fact that the SPEC wants checked first is still
+  unknown (see the SPEC-QUESTION line).
+- **Done:** tests for B1 to B9, B12, B13 and the five invariants of the library calls. Commit: "T057: hand-off tests".
+  - `library-fetch.test.ts`: B2, B3, and B1 (only the given `realFetch` is called). Servers on localhost.
+  - `library-calls.open.test.ts`: B4, B5.
+  - `library-calls.errors.test.ts`: B6, B7.
+  - `library-calls.read.test.ts`: B8, B9.
+  - `library-calls.write.test.ts`: B12.
+  - `library-calls.examples.test.ts`: B13, W1 to W14 from `fixtures/actual-sync/library-calls-examples.json`.
+  - `library-calls.properties.test.ts`: the property tests of § Invariants for the library calls.
+  - `library.types.test.ts` (amended): B1, the types equal those of the SPEC.
+  - `push.boundaries.test.ts` (amended): B1, exported names, imports and globals of the two files.
+- Proof: 265 tests in 9 files pass with the throwaway implementation. Shown to fail: 244 on the stubs, 1 on 34
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 20.
+- **Next step:** before the tests are approved, check the fact `actual.api.budget_list`
+  (`pnpm task facts actual.api.budget_list`). If the form differs, change the SPEC, and then the tests for B4, B5, W1,
+  W13 and W14 with `BUDGETS` in `tests/helpers/library-calls.ts`. Then the plan phase. The follow-up task "Actual sync:
+  client with the real library" (`allow_deps: true`) must still be created.
+- **Failing checks:** `pnpm test`: the 244 new tests fail until `library-fetch.ts` and `library-calls.ts` exist; all 7413
+  others pass. Type check, lint, format, fixtures, secrets and public checks pass.
+- **Files changed:** the nine test files above in `src/actual-sync/`, `tests/helpers/library-calls.ts`,
+  `tests/helpers/fetch-server.ts`, `tests/helpers/library-types.ts`,
+  `fixtures/actual-sync/library-calls-examples.json`, this file and `docs/STATUS.md`.
+
+SPEC-QUESTION: § Open questions says to check the form of the `getBudgets` list before the tests are written, but the
+fact `actual.api.budget_list` is still unknown [?]. The tests follow the SPEC as it stands. Is the form right?
+SPEC-QUESTION: After a refused redirect, does an answer with a wrong form (the library did not throw) give
+`invalid-response` ("Errors") or `redirected` (B7, "a call that fails")? No test covers it.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase (2026-12-20):
@@ -102,8 +119,14 @@ Settled by the spec-writer, for the owner to check at the gate:
 - The old B1 is now B15. The new B1 covers only the two files of this task.
 - No automated test covers a successful `open` with the real library; the check by hand does. [U]
 
-For the test phase: the tests for C1, K1, L1 and M1 in `push.boundaries.test.ts` may list the module's files, so the two
-new files can need an amendment there. [L]
+Settled by the test-writer, for the owner to check at the gate:
+- No stubs: the two new files are not exported from `index.ts`, so the tests load them by name and fail until they exist.
+- Approved checks in `push.boundaries.test.ts` were widened for the two new files only: L1 and M1 accept them, and P13
+  accepts `globalThis` and a method named `fetch` in `library-fetch.ts`, because the SPEC's signature needs the first.
+  B1 has stricter checks: `globalThis` only in `typeof globalThis.fetch`, and no use of the global `fetch` as a value.
+- An error with a known `code` counts also when it is not an `Error` object. [L]
+- The text of a refusal is the same for every refused redirect, and for every refused address; the two may differ.
+- `imported_id` `""` is passed on as `""`, because values are never converted.
 
 Assumptions made when the task was created (the dependency points now belong to the follow-up task):
 - Risk is `security`: the code handles the API key, the encryption password and network access, and adds a dependency
