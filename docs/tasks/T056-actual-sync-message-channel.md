@@ -69,6 +69,14 @@ Decided in the implement phase, as the approved plan recommends:
 Tried in the implement phase, inline on Node.js 26.13.1 with invented values: an app with 0 to 12 free file descriptors
 started a process whose program does not exist. Nothing was thrown, and `gone` resolved each time. [L]
 
+Changed after approval by the owner (2026-12-20), after the CI check of the pull request failed:
+- The test for M1 in `library.channel.test.ts` no longer counts a descriptor that the app has open under the same number
+  with the same target. Such a descriptor was inherited from the program that started the app. An inherited pipe or
+  socket with a high number gave the same failure locally [L]; the number in the CI log was not read [U].
+  The test would not notice a descriptor that the app itself passes on under the same number.
+- Open, not for this task: the library process can inherit descriptors from the program that starts the app. Look at
+  this in the task for the push command.
+
 Decided by the owner in the interview (2026-12-20):
 - `MAX_MESSAGE_LENGTH` becomes 16777216 characters instead of 67108864, because reading a hostile line of the old length
   can end the app for lack of memory. This caps one account at about 50,000 entries [L]. M5 tests it.

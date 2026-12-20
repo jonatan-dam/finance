@@ -55,10 +55,14 @@ describe("M1 what the process has open", () => {
       const { pid, send: typeOfSend } = await reportOf(client);
       expect(typeOfSend).toBe("undefined");
       // Both ends of a pipe have the same name. The ends of a socket do not, so every socket counts. A pipe that
-      // only the process itself has is Node.js's own.
-      const ofApp = new Set(openFiles(process.pid).values());
+      // only the process itself has is Node.js's own. What the app has open under the same number was inherited
+      // from the program that started the app, such as a CI runner, and is no way to the app.
+      const appFiles = openFiles(process.pid);
+      const ofApp = new Set(appFiles.values());
       const toApp = [...openFiles(pid)].filter(
-        ([, what]) => what.startsWith("socket:") || (what.startsWith("pipe:") && ofApp.has(what)),
+        ([fd, what]) =>
+          appFiles.get(fd) !== what &&
+          (what.startsWith("socket:") || (what.startsWith("pipe:") && ofApp.has(what))),
       );
       expect(toApp.map(([fd]) => fd).sort()).toEqual([0, 3]);
     },
