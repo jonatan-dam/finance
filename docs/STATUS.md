@@ -13,8 +13,8 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T054, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. The calls to the library (spec, also for broken data on the message channel [L]; then code with
-   `allow_deps: true`; the four facts from T053 are checked [V]); the config fields for the work directory, the account
+1. T055, Actual sync: calls to the library (spec only, risk security; also for broken data on the message channel
+   [L]; the four facts from T053 are checked [V]). Then its code with `allow_deps: true`; the config fields for the work directory, the account
    mapping and run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list
    with wiring of fetch, store and push, stop signals, and a push command that runs with `--disable-sigusr1` (ADR 0017).
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
