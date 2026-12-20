@@ -92,7 +92,7 @@ amended for the channel.
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the owner's decision at the spec gate.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** the interview was answered. The SPEC has a new "Message channel" in § Library process (M1 to M4, with L1 and
   L11 amended), § Library calls instead of the list of requirements (API, rules, B1 to B13), invariants, examples W1 to
   W12 and updated open questions. ADR 0017 is amended. Three placeholder facts were added. Commit: "T055: hand-off spec".
