@@ -1,5 +1,5 @@
 // T050 Actual connection: the types and signatures of src/actual-sync/SPEC.md § Public API › Connection
-// (acceptance criterion C1). The checks are made by the type checker (`pnpm typecheck`), so they pass
+// (acceptance criteria C1 and, for `redirected`, L1). The checks are made by the type checker (`pnpm typecheck`), so they pass
 // against the interface stubs too and guard the implementation. Which names are exported is checked in
 // push.boundaries.test.ts.
 import { describe, expect, it } from "vitest";
@@ -34,10 +34,11 @@ type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 
 describe("C1 the Connection types are exactly those of the SPEC (checked by the type checker)", () => {
-  it("ActualClientErrorKind, ClientResult and PushStep", () => {
+  it("ActualClientErrorKind (with redirected, L1), ClientResult and PushStep", () => {
     const kind: Equal<
       ActualClientErrorKind,
       | "unreachable"
+      | "redirected"
       | "timeout"
       | "unauthorized"
       | "budget-not-found"

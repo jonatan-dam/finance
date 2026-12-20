@@ -123,6 +123,7 @@ export type ActualBalance = { readonly cleared: Money; readonly uncleared: Money
 /** Why a client call failed. The kind is all there is: no message, path, URL, key or id. */
 export type ActualClientErrorKind =
   | "unreachable" // no contact with the server
+  | "redirected" // the server answered with a redirect, which is never followed (T053)
   | "timeout" // the call passed the time limit; its effect is unknown
   | "unauthorized" // the API key was refused
   | "budget-not-found"

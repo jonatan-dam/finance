@@ -123,6 +123,7 @@ describe("C8 a client call that returns an error stops the run", () => {
   it("every error kind is passed on unchanged", async () => {
     const kinds: readonly ActualClientErrorKind[] = [
       "unreachable",
+      "redirected",
       "timeout",
       "unauthorized",
       "budget-not-found",

@@ -1,7 +1,8 @@
 # ADR 0017: The Actual library's process has limited rights, refuses redirects and is ended without a shutdown
 
-- Status: proposed (2026-12-19). Approving the T053 spec accepts it.
-- Date: 2026-12-19
+- Status: accepted (with the T053 spec, owner), with the rules for a `*` in a path and for SIGUSR1 added in the T054
+  spec phase.
+- Date: 2026-12-19, amended 2026-12-20
 
 ## Context
 
@@ -16,6 +17,11 @@ authority.
 - The process runs under Node's permission model. It reads only the program files and the run's folder, writes only
   in that folder, and starts no process or worker thread. If the library does not work under these limits, the
   implementation stops and asks; the limits are not loosened silently.
+- No path with a `*` is given to the permission model, because it would open every path with the same beginning [V].
+  Such a work directory is refused; such a program path is a programming error.
+- The process can signal the app's own process, and SIGUSR1 opens the inspector there [V]. The command that starts a
+  push therefore runs Node.js with `--disable-sigusr1`. The task that adds the command does this and tests it; the
+  module itself does not check it.
 - `close` ends the process at once with SIGKILL and does not call the library's shutdown. Only a successful `sync`
   counts, and the next run adds what is missing (ADR 0014).
 - Every redirect is refused, also one within the same server. The user sees it as the error kind `redirected`.
@@ -28,7 +34,8 @@ authority.
 ## Consequences
 
 - A compromised dependency can reach much less, but this is no complete barrier: native add-ons, which the library
-  needs, can get around the permission model, and the network is not limited to one server [L].
+  needs, can get around the permission model [L], the network is not limited to one server [V], and the process can
+  still stop other processes of the same user [V]. A separate user for the library is not planned.
 - Changes that were not synced when a run stops can be missing in Actual until the next run.
 - A server address that only works through a redirect, for example from http to https, has to be corrected in the
   config.
@@ -38,6 +45,6 @@ authority.
 
 - `data/facts.json` `actual.api.redirects`, `actual.api.sync_behaviour` and `actual.api.node_runtime` [V, checked
   2026-12-19 by reading source, not by running the library].
-- `data/facts.json` `node.permission_model` and `node.system_ca` [?], not checked yet. Some behaviour was tried on
-  Node.js 26.13.1 in the T053 spec phase, without the library [L].
-- `src/actual-sync/SPEC.md` §The client (T053), 2026-12-19; ADR 0014, ADR 0015 and ADR 0016.
+- `data/facts.json` `node.permission_model` and `node.system_ca` [V, checked 2026-12-20 by reading documentation and
+  source]. Some behaviour was tried on Node.js 26.13.1 in the T053 and T054 spec phases, without the library [L].
+- `src/actual-sync/SPEC.md` §The client (T053, amended in T054), 2026-12-20; ADR 0014, ADR 0015 and ADR 0016.

@@ -1,0 +1,150 @@
+{
+  "_synthetic": true,
+  "description": "Synthetic examples V1 to V6 of src/actual-sync/SPEC.md (Library process). Invented ids, values and amounts, in øre. Every example runs account acc-001, mapped to act-001 from 2026-03-01, with the booked record r1 of push-examples.json. In entries, \"start\" is the starting balance of +1000000, and an object holds the fields that differ from the entry e1 of push-examples.json. A step is what the stand-in does in a call instead of its normal work, as in tests/helpers/library-stand-in.ts.",
+  "source": "src/actual-sync/SPEC.md, Synthetic examples, Library process examples",
+  "options": {
+    "serverUrl": "https://actual.example",
+    "budgetId": "synthetic-budget",
+    "apiKey": "synthetic-key",
+    "encryptionPassword": null,
+    "stepTimeoutMs": 10000
+  },
+  "firstMessages": {
+    "toLibrary": [
+      {
+        "id": 1,
+        "call": "open",
+        "start": {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": null,
+          "dataDir": "(the work folder)"
+        }
+      },
+      { "id": 2, "call": "accounts" }
+    ],
+    "fromLibrary": [
+      { "id": 1, "result": { "ok": true, "value": { "serverVersion": "26.12.0" } } },
+      {
+        "id": 2,
+        "result": {
+          "ok": true,
+          "value": [
+            { "actualAccountId": "act-001", "closed": false },
+            { "actualAccountId": "act-002", "closed": false }
+          ]
+        }
+      }
+    ]
+  },
+  "examples": [
+    {
+      "id": "V1",
+      "title": "full run",
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "steps": {},
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 1, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      },
+      "expectedAgain": {
+        "serverVersion": "26.12.0",
+        "stopped": null,
+        "closeError": null,
+        "issues": [],
+        "accounts": [
+          {
+            "accountId": "acc-001",
+            "status": "done",
+            "counts": { "creates": 0, "updates": 0, "deletes": 0 },
+            "kept": [],
+            "pushed": ["r1"],
+            "balance": { "cleared": 988000, "uncleared": 0 },
+            "differences": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "V2",
+      "title": "redirect",
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "steps": { "open": [{ "do": "give", "result": { "ok": false, "error": "redirected" } }] },
+      "expected": {
+        "serverVersion": null,
+        "stopped": { "step": "open", "accountId": null, "error": "redirected" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [{ "accountId": "acc-001", "status": "not-done" }]
+      }
+    },
+    {
+      "id": "V3",
+      "title": "silence",
+      "stepTimeoutMs": 500,
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "steps": { "sync": [{ "do": "wait" }] },
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": { "step": "sync", "accountId": "acc-001", "error": "timeout" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [{ "accountId": "acc-001", "status": "not-done" }]
+      }
+    },
+    {
+      "id": "V4",
+      "title": "crash",
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "steps": { "create": [{ "do": "exit" }] },
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": { "step": "create", "accountId": "acc-001", "error": "failed" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [{ "accountId": "acc-001", "status": "not-done" }]
+      }
+    },
+    {
+      "id": "V5",
+      "title": "wrong answer",
+      "entries": { "act-001": ["start", { "importedId": null, "amount": 0.5 }], "act-002": [] },
+      "steps": {},
+      "expected": {
+        "serverVersion": "26.12.0",
+        "stopped": { "step": "entries", "accountId": "acc-001", "error": "invalid-response" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [{ "accountId": "acc-001", "status": "not-done" }]
+      }
+    },
+    {
+      "id": "V6",
+      "title": "star in the path",
+      "workDirName": "work*dir",
+      "entries": { "act-001": ["start"], "act-002": [] },
+      "steps": {},
+      "expected": {
+        "serverVersion": null,
+        "stopped": { "step": "open", "accountId": null, "error": "work-folder" },
+        "closeError": null,
+        "issues": [],
+        "accounts": [{ "accountId": "acc-001", "status": "not-done" }]
+      }
+    }
+  ]
+}

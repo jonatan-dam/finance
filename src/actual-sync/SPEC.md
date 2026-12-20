@@ -13,9 +13,9 @@ The module has three parts:
   what to create, update, delete or leave alone.
 - **Connection** (T049, amended in T050): one run that opens the budget, reads, plans, writes, reads back and
   closes. It reaches Actual through a small interface (ADR 0015).
-- **The client** (T051 for the work folder, T053 for the library's process; the calls to the library are a follow-up
-  spec task): the implementation of that interface with `@actual-app/api`, and the private folder for its budget
-  copy (ADR 0016, ADR 0017).
+- **The client** (T051 for the work folder; T053, amended in T054, for the library's process; the calls to the
+  library are a follow-up spec task): the implementation of that interface with `@actual-app/api`, and the private
+  folder for its budget copy (ADR 0016, ADR 0017).
 
 ## Public API (TypeScript signatures)
 
@@ -439,8 +439,9 @@ as possible. Only one client call runs at a time.
 The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016, ADR 0017). It has three parts:
 
 - **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
-- **Library process** (T053): the child process that will load the library, the messages to and from it, the time
-  limits and `close`. Specified here. It is built and tested with stand-in programs, without the library.
+- **Library process** (T053, amended in T054): the child process that will load the library, the messages to and
+  from it, the time limits and `close`. Specified here. It is built and tested with stand-in programs, without the
+  library.
 - **Library calls** (follow-up spec task): the program that loads the library and what each call does there. Its
   requirements are listed below.
 
@@ -574,9 +575,13 @@ export type LibraryProcess = {
 /** Starts the process for a work folder. `onMessage` gets every message from it, unchecked. Never throws. */
 export type StartLibrary = (folder: string, onMessage: (message: unknown) => void) => LibraryProcess;
 
-/** The program to run, and the only files and directories, next to the work folder, that it may read. */
+/**
+ * The program to run, and the only files and directories, next to the work folder, that it may read. Every path is
+ * absolute and has no `*`.
+ */
 export type LibraryProgram = { readonly entry: string; readonly readable: readonly string[] };
 
+/** Gives the function that starts `program`. Starts nothing itself. Throws RangeError for a wrong path. */
 export function libraryStarter(program: LibraryProgram): StartLibrary;
 
 // ---- library-messages.ts: the messages, types and checks only ----
@@ -624,7 +629,8 @@ export function serveLibrary(calls: LibraryCalls): void;
 ```
 
 **Opening.** `open` opens the work folder with `openWorkFolder`. An error from it is the result of `open`, and no
-process is started. Otherwise it starts one process and sends the `open` message.
+process is started. If the folder's path contains a `*`, the folder is removed again, no process is started, and the
+result is `work-folder` ("Paths" below). Otherwise it starts one process and sends the `open` message.
 
 **Calls.** Each call sends one message and waits for its answer. The client then gives the answer's value or error
 kind. After an error from `accounts`, `entries`, `create`, `update`, `remove` or `sync`, the next call works as usual.
@@ -638,7 +644,8 @@ process. When it passes, the result is `timeout` and the process is ended. Openi
 synchronous and cannot be interrupted, so they can make a call longer. `stepTimeoutMs` must be an integer from 1 to
 2147483647, the longest delay that a Node.js timer keeps [L].
 
-**When the process ends by itself**, or could not be started, the call in progress gives `failed` at once.
+**When the process ends by itself**, or could not be started, the call in progress gives `failed` at once. An answer
+that the process sent just before it ended may be lost; the call then gives `failed` too.
 
 **Checking answers.** The process runs code that the app does not trust, so every message is checked. A message is
 wrong when it is not exactly a `FromLibrary` with the `id` of the call in progress, has an error kind outside
@@ -684,13 +691,32 @@ would stop the app's process from ending.
 - *Certificates*: `--use-system-ca`, so the operating system's certificate authorities are trusted too. No option or
   variable turns certificate checks off.
 
+**Paths.** In a path given to the permission model, a `*` grants every path with the same beginning, and the rest of
+the path is ignored [V] (fact `node.permission_model`). So no path with a `*` is ever given to it:
+
+- *Work folder*: `open` refuses it ("Opening" above). The path is checked with symbolic links resolved, so a link
+  without a `*` to a directory with one is refused, and a link with a `*` to a directory without one is fine.
+- *Program*: `libraryStarter` throws `RangeError` when `entry` or a path in `readable` contains a `*` or is not
+  absolute. These paths come from the app's code, so this is a programming error. The message holds no path.
+
 **The program's side.** `serveLibrary` gives each message to the function with the same name and answers once. A
 function that throws or rejects gives `failed`; its text is never sent. When the message channel closes, the process
 ends at once, also during a call.
 
-**Limits.** Node's permission model is no complete barrier: native add-ons can get around it, and network access is
-not limited to one server [L]. A process that is busy in synchronous code does not notice that the app's process was
-killed, until that code ends [L]. Its folder is then deleted by the next run, or gives `cleanup-failed` there.
+**Limits.** These limits are no complete barrier against a compromised library:
+
+- Native add-ons can get around the permission model [L], and network access is not limited to one server [V].
+- Symbolic links in `readable` are followed, also to files outside it [V].
+- The process can send signals to other processes of the same user, the app's own included [V]. SIGUSR1 makes a
+  Node.js process open its inspector, which can run any code in it [V]. With network access, a compromised library
+  could take over the app that way [L]. Starting the app with `--disable-sigusr1` closes this way [L]. This module does
+  not check it, so the command that starts a push must use it (§Out of scope). Other signals can still stop the app;
+  only a separate user for the library would prevent that [L].
+
+The source for these three is the fact `node.permission_model`.
+
+A process that is busy in synchronous code does not notice that the app's process was killed, until that code ends
+[L]. Its folder is then deleted by the next run, or gives `cleanup-failed` there.
 
 #### Requirements for the library calls
 
@@ -704,7 +730,7 @@ Decided in T049, T051 and T053. The follow-up spec turns them into criteria.
   origin. A refused redirect gives `redirected`. That the library uses the replacement is [L]; a test must show it. If
   it does not, the implementation stops and asks.
 - **Permissions.** The library works within the limits of §Library process. If it does not, the implementation stops
-  and asks the owner.
+  and asks the owner. `readable` holds no symbolic link that leads out of it.
 - **Budget copy.** The library keeps an unencrypted copy of the budget on disk [V] (fact
   `actual.api.local_budget_copy`). It is kept only in `dataDir`.
 - **Tests.** Mapping and error kinds are tested with a stand-in library. A few tests run the real library against a
@@ -874,7 +900,7 @@ Tests use real temporary directories, run as an ordinary user (not root), and co
       have ended, opening succeeds. When the lock file turns up between the check and the creation, the result is
       `ok` if the lock is free, `busy` if it is held, and `work-folder` if the item is not a regular file.
 
-### The client: library process (T053)
+### The client: library process (T053, amended in T054)
 
 Tests use real temporary work directories. "A stand-in" is a small program that calls `serveLibrary` with invented
 data, or that misbehaves on purpose, started by `libraryStarter`. "A fake process" is a `StartLibrary` in memory,
@@ -929,6 +955,11 @@ with fake timers. No test uses the library, the internet or a real key.
       client ends by itself, with nothing left that keeps it running.
 - [ ] L15 The Library process examples below pass as tests, with `runPush` and a stand-in that keeps synthetic entries
       in memory; every fixture carries `"_synthetic": true`.
+- [ ] L16 When the real path of the work directory contains a `*`, also when `workDir` is a symbolic link without one,
+      `open` gives `work-folder`, no process is started, only `actual-lock` is left in the work directory, the lock is
+      free, and `close` gives `ok`. A link with a `*` to a directory without one works. `libraryStarter` throws
+      `RangeError` for an `entry`, and for any one path in `readable`, that is empty, relative or contains a `*`. The
+      message holds no path.
 
 ## Invariants
 
@@ -1063,6 +1094,7 @@ Library process examples. The options are `serverUrl` `"https://actual.example"`
 | V3 silence | as Y1; the stand-in never answers `sync` | `stopped` at `sync`, `acc-001`, `timeout`; `closeError` null |
 | V4 crash | as Y1; the stand-in ends itself during `create` | `stopped` at `create`, `acc-001`, `failed`; `closeError` null |
 | V5 wrong answer | as Y1; the stand-in gives an entry the amount 0.5 | `stopped` at `entries`, `acc-001`, `invalid-response`; `closeError` null |
+| V6 star in the path | as Y1; `W` is a directory named `work*dir` | `stopped` at `open`, account null, `work-folder`; `closeError` null |
 
 Messages of V1, the first two: `{"id": 1, "call": "open", "start": {…}}`, answered with
 `{"id": 1, "result": {"ok": true, "value": {"serverVersion": "26.12.0"}}}`, and `{"id": 2, "call": "accounts"}`,
@@ -1079,7 +1111,7 @@ in the private instance config; the values below are synthetic.
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it | `"2026-03-01"` |
 | `actual.max_deletes_per_account` | integer ≥ 0 | required | Most entries that one run may delete in one account; with more, nothing is written there | `10` |
-| `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It must exist on a local file system, with access for the app's user only (mode 0700). The copy is unencrypted, so a memory-backed directory is recommended; the service setup creates it at every start | `"/run/example-app/actual"` |
+| `actual.work_dir` | absolute path, outside this repository | required | Directory for the budget copy that exists during a run. It must exist on a local file system, with access for the app's user only (mode 0700), and its real path must not contain a `*`. The copy is unencrypted, so a memory-backed directory is recommended; the service setup creates it at every start | `"/run/example-app/actual"` |
 | `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | The password of a budget with end-to-end encryption | `"secret:actual-encryption-password"` |
 | `actual.step_timeout_ms` | integer from 1 to 2147483647 | required | Time limit for one client call, a full budget download included | `60000` |
 
@@ -1090,7 +1122,6 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: implement the library process. It needs no new dependency.
 - Follow-up task: Actual sync: calls to the library (spec). It covers §Requirements for the library calls; the code
   then gets a task of its own, with the new dependency and the export of `createActualClient`.
 - A limit on the size or number of messages from the process. A compromised library could use much memory in the app.
@@ -1098,7 +1129,9 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
   resolving the secrets, the schedule, a command for the preview, and a handler that calls `close` when the
-  command gets a stop signal (SIGINT, SIGTERM or SIGHUP) and exits after it.
+  command gets a stop signal (SIGINT, SIGTERM or SIGHUP) and exits after it. The command must start Node.js with
+  `--disable-sigusr1`, and a test must show that SIGUSR1 does not open its inspector (§Library process, Limits).
+- Running the library as a separate user of the operating system.
 - Creating the work directory or changing its permissions, checking that it is memory-backed, and overwriting
   deleted data. Checks of access lists (ACLs), of parent directories and for a run as root.
 - Retrying within a run, and continuing with other accounts after a failed client call.
@@ -1127,14 +1160,18 @@ For the work folder:
 - A process for the library that outlives a crashed app for a moment could still write while the next run
   deletes its folder. The deletion then works or gives `cleanup-failed` [L].
 
-For the library process. Some of this was tried on Node.js 26.13.1 with invented values, without the library:
+For the library process. Both facts were checked on 2026-12-20 by reading documentation and source. Some of this was
+also tried on Node.js 26.13.1 with invented values, without the library:
 
-- How the permission flags treat a directory, a `*` in a path and symbolic links, and whether the message channel
-  works with them [?] (fact `node.permission_model`). Tried: with `--permission`, `--allow-net` and `--allow-addons`,
-  reading a file, starting a process and starting a worker thread were refused, and `fetch` worked. Limits on writing
-  were not tried. L12 tests all of it.
-- Whether `--use-system-ca` works with the permission model, an empty environment and the global `fetch` [?] (fact
-  `node.system_ca`). L12 tests only that the flag is set; the follow-up tests a connection.
+- How the permission flags treat a directory, a `*` in a path and symbolic links, and that the message channel needs
+  no permission [V] (fact `node.permission_model`). Tried: with an empty environment, messages worked both ways,
+  reading outside a granted directory, starting a process and starting a worker thread were refused, and a `*` opened
+  a second directory with the same beginning. Limits on writing were not tried; L12 tests them.
+- A process with these limits opened the inspector of the process that started it, by sending SIGUSR1. With
+  `--disable-sigusr1` on the latter, it did not. Both were tried.
+- `--use-system-ca` needs no environment variable and also applies to the global `fetch` [V]; that it works under the
+  permission model is [L] (fact `node.system_ca`). L12 tests only that the flag is set; the follow-up tests a
+  connection.
 - Whether the process ends when the app's process is killed [L]. Only a normal disconnect was tried; L14 tests it.
 
 For the library calls, to settle in their own spec:
@@ -1142,10 +1179,11 @@ For the library calls, to settle in their own spec:
 - The library follows redirects and sends the API key to other hosts too [V] (fact `actual.api.redirects`). Whether
   it uses a `fetch` that was replaced before it is loaded is [L]. Tried without the library: a replacement that
   refuses other origins and redirects kept the second server from getting any request.
-- Names, parameters and returned fields of the library's methods for accounts and transactions [?] (fact
+- Names, parameters and returned fields of the library's methods for accounts and transactions [V] (fact
   `actual.api.read_write_methods`).
-- The library's other dependencies, and whether it starts worker threads or reads files elsewhere [?] (fact
-  `actual.api.dependencies`).
+- The library's other dependencies, and the files that it reads next to its own code [V]. Whether it starts worker
+  threads [?]: none was found, but the finished bundle was not read (fact `actual.api.dependencies`).
+- Whether the way pnpm links packages puts symbolic links in `readable` that lead out of it [?].
 - The library requires Node.js 22 or newer and needs native code through `better-sqlite3`, without an install
   script of its own [V] (fact `actual.api.node_runtime`). It has not been run on the version in `package.json`,
   and not all indirect dependencies were checked [?].
