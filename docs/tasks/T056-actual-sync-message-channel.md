@@ -49,7 +49,7 @@ of the library process must also hold with the new channel.
       `ok` and removes the folder.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 plan steps are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** M1 to M5 are implemented, and L1 to L16 hold with the new channel. Commits: "T056: maximum length of a
   message" and "T056: message channel over two pipes, with a strict line reader". No test was changed.
 - **Next step:** the review and the security pass. Points without a test, for the reviewers: the memory use of a long line
