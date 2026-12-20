@@ -838,6 +838,20 @@
       "notes": "Placeholder from T055, checked 2026-12-20 against release 26.12.0 by reading the source, not by running it. [V] init reads only the body of the validate answer, not the HTTP status. The server answers an unknown API key with 401 and { status: 'error', reason: 'unauthorized' }, without details. Any other reason, a body that is not JSON, or no contact gives network-failure. The header is X-ACTUAL-TOKEN. [V] A comment in api/download-budget says that no sync is needed after the download, but the download handler that it calls loads the budget and then syncs, and a sync error makes downloadBudget reject. A budget that is already in dataDir is loaded and synced instead of downloaded. [V] downloadBudget does not check the result of loading the budget, neither in the download handler nor in the last step. [L] So for a file that cannot be opened (for example out-of-sync-migrations) downloadBudget resolves with no budget open, and a following sync() rejects with an error without a code; loadBudget(id), with the id from getBudgets(), does reject with the code. Not run, so test it. [V] The result of getServerVersion is an object, not a string, and these errors do not make it reject; it does GET /info and does not check the status. [V] Requests of a first downloadBudget: GET /sync/list-user-files, GET /sync/download-user-file and GET /sync/get-user-file-info at the same time, POST /sync/sync, and before the download POST /sync/user-get-key for an encrypted budget."
     },
     {
+      "id": "actual.api.budget_list",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-20",
+      "trigger": null,
+      "notes": "What getBudgets() of @actual-app/api returns after downloadBudget in an empty dataDir: the fields of a budget on disk and of one on the server, whether both are listed for the same budget, whether the one on disk has an id for loadBudget and a groupId equal to the sync id given to downloadBudget, and whether the one on the server has an id; which requests it sends and what it does when the server cannot be reached; what loadBudget(id) does when that budget is already open (nothing, or close and open again), and whether it syncs (T057)."
+    },
+    {
       "id": "actual.api.payee_name",
       "value": "addTransactions accepts payee_name: it uses an existing payee with the same name, ignoring case, or creates one; it trims the text and keeps its case; an empty, blank or missing name gives no payee; no length limit was found",
       "unit": "text",

@@ -1,0 +1,435 @@
+{
+  "_synthetic": true,
+  "description": "Synthetic examples W1 to W14 of src/actual-sync/SPEC.md (Library calls). Invented ids, values and amounts, in øre. args are the arguments of the client's call. library says what methods of the stand-in library do instead of their normal work: give a value, or reject with an error that has this code. calls are the calls to the library in order, each as the method and its arguments. result is what the app gets.",
+  "source": "src/actual-sync/SPEC.md, Synthetic examples, Library calls examples",
+  "examples": [
+    {
+      "id": "W1",
+      "title": "open",
+      "call": "open",
+      "args": [
+        {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": null,
+          "dataDir": "/synthetic/work-folder"
+        }
+      ],
+      "library": {
+        "getBudgets": {
+          "gives": [
+            { "id": "local-1", "groupId": "synthetic-budget" },
+            { "groupId": "synthetic-budget" }
+          ]
+        },
+        "getServerVersion": { "gives": { "version": "26.12.0" } }
+      },
+      "calls": [
+        [
+          "init",
+          {
+            "serverURL": "https://actual.example",
+            "sessionToken": "synthetic-key",
+            "dataDir": "/synthetic/work-folder",
+            "verbose": false
+          }
+        ],
+        ["downloadBudget", "synthetic-budget"],
+        ["getBudgets"],
+        ["loadBudget", "local-1"],
+        ["sync"],
+        ["getServerVersion"]
+      ],
+      "result": { "ok": true, "value": { "serverVersion": "26.12.0" } }
+    },
+    {
+      "id": "W2",
+      "title": "encrypted",
+      "call": "open",
+      "args": [
+        {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": "synthetic-password",
+          "dataDir": "/synthetic/work-folder"
+        }
+      ],
+      "library": {
+        "getBudgets": {
+          "gives": [
+            { "id": "local-1", "groupId": "synthetic-budget" },
+            { "groupId": "synthetic-budget" }
+          ]
+        },
+        "getServerVersion": { "gives": { "version": "26.12.0" } }
+      },
+      "calls": [
+        [
+          "init",
+          {
+            "serverURL": "https://actual.example",
+            "sessionToken": "synthetic-key",
+            "dataDir": "/synthetic/work-folder",
+            "verbose": false
+          }
+        ],
+        ["downloadBudget", "synthetic-budget", { "password": "synthetic-password" }],
+        ["getBudgets"],
+        ["loadBudget", "local-1"],
+        ["sync"],
+        ["getServerVersion"]
+      ],
+      "result": { "ok": true, "value": { "serverVersion": "26.12.0" } }
+    },
+    {
+      "id": "W3",
+      "title": "no password",
+      "call": "open",
+      "args": [
+        {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": null,
+          "dataDir": "/synthetic/work-folder"
+        }
+      ],
+      "library": { "downloadBudget": { "rejects": "missing-key" } },
+      "calls": [
+        [
+          "init",
+          {
+            "serverURL": "https://actual.example",
+            "sessionToken": "synthetic-key",
+            "dataDir": "/synthetic/work-folder",
+            "verbose": false
+          }
+        ],
+        ["downloadBudget", "synthetic-budget"]
+      ],
+      "result": { "ok": false, "error": "password-required" }
+    },
+    {
+      "id": "W4",
+      "title": "accounts",
+      "call": "accounts",
+      "args": [],
+      "library": {
+        "getAccounts": {
+          "gives": [
+            { "id": "act-001", "name": "Invented 1", "closed": false, "balance_current": 100000 },
+            { "id": "act-003", "name": "Invented 3", "closed": true, "balance_current": 0 }
+          ]
+        }
+      },
+      "calls": [["getAccounts"]],
+      "result": {
+        "ok": true,
+        "value": [
+          { "actualAccountId": "act-001", "closed": false },
+          { "actualAccountId": "act-003", "closed": true }
+        ]
+      }
+    },
+    {
+      "id": "W5",
+      "title": "entry",
+      "call": "entries",
+      "args": ["act-001"],
+      "library": {
+        "getTransactions": {
+          "gives": [
+            {
+              "id": "e-1",
+              "account": "act-001",
+              "date": "2026-03-12",
+              "amount": -12000,
+              "imported_id": "r1",
+              "cleared": true,
+              "reconciled": false,
+              "is_parent": false,
+              "is_child": false,
+              "transfer_id": null
+            }
+          ]
+        }
+      },
+      "calls": [["getTransactions", "act-001"]],
+      "result": {
+        "ok": true,
+        "value": [
+          {
+            "actualId": "e-1",
+            "importedId": "r1",
+            "amount": -12000,
+            "date": "2026-03-12",
+            "cleared": true,
+            "reconciled": false,
+            "split": false,
+            "transfer": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "W6",
+      "title": "split and transfer",
+      "call": "entries",
+      "args": ["act-001"],
+      "library": {
+        "getTransactions": {
+          "gives": [
+            {
+              "id": "e-1",
+              "account": "act-001",
+              "date": "2026-03-12",
+              "amount": -12000,
+              "imported_id": "r1",
+              "cleared": true,
+              "reconciled": false,
+              "is_parent": true,
+              "is_child": false,
+              "transfer_id": null,
+              "subtransactions": [
+                {
+                  "id": "e-1a",
+                  "account": "act-001",
+                  "date": "2026-03-12",
+                  "amount": -7000,
+                  "imported_id": null,
+                  "cleared": true,
+                  "reconciled": false,
+                  "is_parent": false,
+                  "is_child": true,
+                  "transfer_id": null
+                },
+                {
+                  "id": "e-1b",
+                  "account": "act-001",
+                  "date": "2026-03-12",
+                  "amount": -5000,
+                  "imported_id": null,
+                  "cleared": true,
+                  "reconciled": false,
+                  "is_parent": false,
+                  "is_child": true,
+                  "transfer_id": null
+                }
+              ]
+            },
+            {
+              "id": "e-2",
+              "account": "act-001",
+              "date": "2026-03-12",
+              "amount": -12000,
+              "imported_id": null,
+              "cleared": true,
+              "reconciled": false,
+              "is_parent": false,
+              "is_child": false,
+              "transfer_id": "e-9"
+            }
+          ]
+        }
+      },
+      "calls": [["getTransactions", "act-001"]],
+      "result": {
+        "ok": true,
+        "value": [
+          {
+            "actualId": "e-1",
+            "importedId": "r1",
+            "amount": -12000,
+            "date": "2026-03-12",
+            "cleared": true,
+            "reconciled": false,
+            "split": true,
+            "transfer": false
+          },
+          {
+            "actualId": "e-2",
+            "importedId": null,
+            "amount": -12000,
+            "date": "2026-03-12",
+            "cleared": true,
+            "reconciled": false,
+            "split": false,
+            "transfer": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "W7",
+      "title": "bad amount",
+      "call": "entries",
+      "args": ["act-001"],
+      "library": {
+        "getTransactions": {
+          "gives": [
+            {
+              "id": "e-1",
+              "account": "act-001",
+              "date": "2026-03-12",
+              "amount": -120.5,
+              "imported_id": "r1",
+              "cleared": true,
+              "reconciled": false,
+              "is_parent": false,
+              "is_child": false,
+              "transfer_id": null
+            }
+          ]
+        }
+      },
+      "calls": [["getTransactions", "act-001"]],
+      "result": { "ok": false, "error": "invalid-response" }
+    },
+    {
+      "id": "W8",
+      "title": "create",
+      "call": "create",
+      "args": [
+        "act-001",
+        [
+          {
+            "importedId": "r1",
+            "date": "2026-03-12",
+            "amount": -12000,
+            "payeeName": "GROCERY 1",
+            "cleared": true
+          },
+          {
+            "importedId": "r2",
+            "date": "2026-03-13",
+            "amount": -5000,
+            "payeeName": null,
+            "cleared": false
+          }
+        ]
+      ],
+      "calls": [
+        [
+          "addTransactions",
+          "act-001",
+          [
+            {
+              "date": "2026-03-12",
+              "amount": -12000,
+              "cleared": true,
+              "imported_id": "r1",
+              "payee_name": "GROCERY 1"
+            },
+            { "date": "2026-03-13", "amount": -5000, "cleared": false, "imported_id": "r2" }
+          ],
+          { "learnCategories": false, "runTransfers": false }
+        ]
+      ],
+      "result": { "ok": true, "value": null }
+    },
+    {
+      "id": "W9",
+      "title": "update",
+      "call": "update",
+      "args": [
+        {
+          "actualId": "e-1",
+          "importedId": "r1",
+          "changes": { "date": "2026-03-12", "amount": -12550, "cleared": true }
+        }
+      ],
+      "calls": [
+        ["updateTransaction", "e-1", { "date": "2026-03-12", "amount": -12550, "cleared": true }]
+      ],
+      "result": { "ok": true, "value": null }
+    },
+    {
+      "id": "W10",
+      "title": "remove",
+      "call": "remove",
+      "args": [{ "actualId": "e-1", "importedId": "r1" }],
+      "calls": [["deleteTransaction", "e-1"]],
+      "result": { "ok": true, "value": null }
+    },
+    {
+      "id": "W11",
+      "title": "sync fails",
+      "call": "sync",
+      "args": [],
+      "library": { "sync": { "rejects": "network-failure" } },
+      "calls": [["sync"]],
+      "result": { "ok": false, "error": "unreachable" }
+    },
+    {
+      "id": "W12",
+      "title": "redirect",
+      "call": "sync",
+      "args": [],
+      "library": { "sync": { "rejects": "network-failure" } },
+      "refused": "redirect",
+      "calls": [["sync"]],
+      "result": { "ok": false, "error": "redirected" }
+    },
+    {
+      "id": "W13",
+      "title": "incompatible",
+      "call": "open",
+      "args": [
+        {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": null,
+          "dataDir": "/synthetic/work-folder"
+        }
+      ],
+      "library": { "loadBudget": { "rejects": "out-of-sync-migrations" } },
+      "calls": [
+        [
+          "init",
+          {
+            "serverURL": "https://actual.example",
+            "sessionToken": "synthetic-key",
+            "dataDir": "/synthetic/work-folder",
+            "verbose": false
+          }
+        ],
+        ["downloadBudget", "synthetic-budget"],
+        ["getBudgets"],
+        ["loadBudget", "local-1"]
+      ],
+      "result": { "ok": false, "error": "incompatible" }
+    },
+    {
+      "id": "W14",
+      "title": "budget not listed",
+      "call": "open",
+      "args": [
+        {
+          "serverUrl": "https://actual.example",
+          "budgetId": "synthetic-budget",
+          "apiKey": "synthetic-key",
+          "encryptionPassword": null,
+          "dataDir": "/synthetic/work-folder"
+        }
+      ],
+      "library": { "getBudgets": { "gives": [{ "id": "local-2", "groupId": "other-budget" }] } },
+      "calls": [
+        [
+          "init",
+          {
+            "serverURL": "https://actual.example",
+            "sessionToken": "synthetic-key",
+            "dataDir": "/synthetic/work-folder",
+            "verbose": false
+          }
+        ],
+        ["downloadBudget", "synthetic-budget"],
+        ["getBudgets"]
+      ],
+      "result": { "ok": false, "error": "invalid-response" }
+    }
+  ]
+}

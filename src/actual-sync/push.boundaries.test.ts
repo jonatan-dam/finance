@@ -1,9 +1,9 @@
-// T048, T050, T052, T054 and T056 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md § Public
-// API › Push, › Connection and › The client; acceptance criteria P13, C1, K1, L1 and M1;
+// T048, T050, T052, T054, T056 and T057 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md
+// § Public API › Push, › Connection and › The client; acceptance criteria P13, C1, K1, L1, M1 and B1;
 // src/actual-sync/CLAUDE.md § Imports). The static checks read every source file of the module, so they cover
 // `runPush` (C1) too. Only work-folder.ts may use four built-ins (K1), only the files of the library process
 // may start a process, use a timer or use the global `process` (L1), and only library-serve.ts may use
-// `node:net` (M1). `@actual-app/api` is not allowed here yet; the task that writes the program with the
+// `node:net` (M1). The two files of the library calls use none of these (B1). `@actual-app/api` is not allowed here yet; the task that writes the program with the
 // library widens these checks for its own file.
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -123,6 +123,10 @@ const LIBRARY_MESSAGES = "src/actual-sync/library-messages.ts";
 const LIBRARY_PROCESS = "src/actual-sync/library-process.ts";
 const LIBRARY_SERVE = "src/actual-sync/library-serve.ts";
 const LIBRARY_FILES = [LIBRARY_CLIENT, LIBRARY_MESSAGES, LIBRARY_PROCESS, LIBRARY_SERVE];
+/** The two files of the library calls that T057 adds (B1). They have stricter checks of their own, below. */
+const LIBRARY_CALLS = "src/actual-sync/library-calls.ts";
+const LIBRARY_FETCH = "src/actual-sync/library-fetch.ts";
+const CALL_FILES = [LIBRARY_CALLS, LIBRARY_FETCH];
 const CHILD_PROCESS = "node:child_process";
 /** Only library-serve.ts imports it, for file descriptor 3 (M1). */
 const NET = "node:net";
@@ -155,10 +159,13 @@ describe("P13 every source file of src/actual-sync", () => {
   });
 
   it("uses no process, network, timer, clock, randomness or console, apart from the library process (L1)", () => {
-    expect(filesWith(/\bglobalThis\b/)).toEqual([]);
+    // library-fetch.ts needs it for the type of `fetch`, and may have a method of that name; see B1 below.
+    const notFetch = (file: string) => file !== LIBRARY_FETCH;
+    expect(filesWith(/\bglobalThis\b/).filter(notFetch)).toEqual([]);
     // In the files of the library process, "process" is also a part of file names; see L1 below.
     expect(filesWith(/\bprocess\b/).filter((file) => !LIBRARY_FILES.includes(file))).toEqual([]);
-    expect(filesWith(/\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b/)).toEqual([]);
+    expect(filesWith(/\bfetch\s*\(/).filter(notFetch)).toEqual([]);
+    expect(filesWith(/\bXMLHttpRequest\b|\bWebSocket\b/)).toEqual([]);
     const timers = filesWith(/\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b|\bAbortSignal\b/);
     expect(timers.filter((file) => file !== LIBRARY_CLIENT)).toEqual([]);
     expect(filesWith(/\bDate\.now\b|\bnew Date\s*\(\s*\)|\bperformance\.now\b/)).toEqual([]);
@@ -188,8 +195,11 @@ describe("K1 the work folder", () => {
   });
 });
 
-/** Files of the module that use one of Node.js's global names, as the type checker sees it. */
-function filesUsingGlobal(names: readonly string[]): string[] {
+/**
+ * Files of the module that use one of Node.js's global names, as the type checker sees it. With `inTypes`
+ * false, a name that only stands in a type does not count.
+ */
+function filesUsingGlobal(names: readonly string[], inTypes = true): string[] {
   const files = moduleSources("actual-sync").map(({ file }) => file);
   const program = ts.createProgram(files.map(repoPath), {
     target: ts.ScriptTarget.ES2024,
@@ -206,8 +216,9 @@ function filesUsingGlobal(names: readonly string[]): string[] {
       .getSymbolAtLocation(node)
       ?.declarations?.some((d) => d.getSourceFile().isDeclarationFile) ?? false;
   const uses = (node: ts.Node): boolean =>
-    (ts.isIdentifier(node) && names.includes(node.text) && isGlobal(node)) ||
-    (ts.forEachChild(node, uses) ?? false);
+    (inTypes || !ts.isTypeNode(node)) &&
+    ((ts.isIdentifier(node) && names.includes(node.text) && isGlobal(node)) ||
+      (ts.forEachChild(node, uses) ?? false));
   return files.filter((file) => {
     const source = program.getSourceFile(repoPath(file));
     if (!source) throw new Error(`not compiled: ${file}`);
@@ -218,7 +229,10 @@ function filesUsingGlobal(names: readonly string[]): string[] {
 describe("L1 the library process", () => {
   it("is in the four files that the SPEC names, each with its own function", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
-    expect(files.filter((file) => file.includes("/library")).sort()).toEqual(LIBRARY_FILES);
+    const ofProcess = files.filter(
+      (file) => file.includes("/library") && !CALL_FILES.includes(file),
+    );
+    expect(ofProcess.sort()).toEqual(LIBRARY_FILES);
     const defining = (name: string) =>
       filesWith(new RegExp(String.raw`\bfunction ${name}\b|\bconst ${name}\b`));
     expect(defining("createLibraryClient")).toEqual([LIBRARY_CLIENT]);
@@ -289,7 +303,8 @@ const LIBRARY_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 describe("M1 the message channel", () => {
   it("adds no file and no exported name, apart from MAX_MESSAGE_LENGTH in library-messages.ts", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
-    expect(files.filter((file) => !SOURCE_FILES.includes(file))).toEqual([]);
+    const known = [...SOURCE_FILES, ...CALL_FILES]; // the last two came later, with T057
+    expect(files.filter((file) => !known.includes(file))).toEqual([]);
     const added = LIBRARY_FILES.flatMap((file) =>
       exportedNames(file)
         .filter((name) => !LIBRARY_EXPORTS[file]?.includes(name))
@@ -303,6 +318,50 @@ describe("M1 the message channel", () => {
     const code = stripComments(serve?.text ?? "");
     expect(importSpecifiers(code)).toContain(NET);
     expect(code).not.toMatch(/\b(?:connect|createConnection|createServer|Server|listen)\b/);
+  });
+});
+
+describe("B1 the library calls", () => {
+  /** The code of a file, without comments. Fails the test when the file does not exist. */
+  const codeOf = (path: string) => {
+    const found = moduleSources("actual-sync").find(({ file }) => file === path);
+    if (!found) expect.fail(`there is no ${path}`);
+    return stripComments(found.text);
+  };
+
+  it("library-fetch.ts and library-calls.ts export exactly the names in § Library calls", () => {
+    expect(exportedNames(LIBRARY_FETCH).sort()).toEqual(["GuardedFetch", "guardFetch"]);
+    expect(exportedNames(LIBRARY_CALLS).sort()).toEqual([
+      "ActualLibrary",
+      "LoadedLibrary",
+      "NewTransaction",
+      "libraryCalls",
+    ]);
+  }, 30_000);
+
+  it("they import no package and no built-in", () => {
+    for (const file of CALL_FILES)
+      expect(
+        importSpecifiers(codeOf(file)).filter((spec) => !isAllowed(spec)),
+        file,
+      ).toEqual([]);
+  });
+
+  it("they use no timer, clock, console, disk or global process, and no network of their own", () => {
+    for (const file of CALL_FILES) expect(codeOf(file), file).not.toBe("");
+    const forbidden = [
+      ...["setTimeout", "setInterval", "setImmediate", "AbortSignal", "Date", "performance"],
+      ...["console", "process", "require", "module", "global", "crypto", "navigator"],
+      ...["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "Worker", "BroadcastChannel"],
+    ];
+    const using = filesUsingGlobal(forbidden, false);
+    expect(using.filter((file) => CALL_FILES.includes(file))).toEqual([]);
+  }, 30_000);
+
+  it("globalThis stands only in the type of fetch, in library-fetch.ts", () => {
+    const code = codeOf(LIBRARY_FETCH);
+    expect(code.replaceAll(/\btypeof globalThis\.fetch\b/g, "")).not.toMatch(/\bglobalThis\b/);
+    expect(codeOf(LIBRARY_CALLS)).not.toMatch(/\bglobalThis\b/);
   });
 });
 
