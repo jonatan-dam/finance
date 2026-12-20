@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T056, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, in this order: implement the library calls (`allow_deps: true`, after the three facts below); the config fields for the work directory, the account mapping and
+1. Actual sync, in this order: T057, implement the library calls (`allow_deps: true`; task added, spec phase next); the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
    T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
@@ -30,8 +30,6 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
-- T055: facts `actual.api.open_methods`, `actual.api.payee_name`, `actual.api.offline_budget` are [?]; check each
-  before the library-calls task: `pnpm task facts <fact-id>`.
 - T014: one test helper line changed despite PL preamble (D14).
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
