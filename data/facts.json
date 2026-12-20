@@ -820,45 +820,60 @@
     },
     {
       "id": "actual.api.open_methods",
-      "value": "unknown",
+      "value": "downloadBudget(syncId, { password }) ignores the password for a budget without end-to-end encryption, and also syncs after the download; getServerVersion() gives { version } or { error: 'no-server' or 'network-failure' }; with a sessionToken, init sends one request, GET /account/validate, and gives token-expired when the body has status 'error' and reason 'unauthorized' or 'token-expired'",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-20",
-      "trigger": null,
-      "notes": "How @actual-app/api opens a budget: the parameters of downloadBudget, with the name of the password option and what a password does for a budget without end-to-end encryption; whether downloadBudget also syncs after the download; the exact form of what getServerVersion returns, also for an error; which requests init sends with a sessionToken, and which status and body of the server make it report a refused key (T055)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: loot-core server/api.ts, with packages/api/methods.ts, server/main.ts, server/auth/app.ts, server/budgetfiles/app.ts, server/post.ts, and sync-server app-account.js and util/validate-budget-session.ts",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/api.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading @actual-app/api or the Actual server; otherwise every three months",
+      "notes": "Placeholder from T055, checked 2026-12-20 against release 26.12.0 by reading the source, not by running it. [V] init reads only the body of the validate answer, not the HTTP status. The server answers an unknown API key with 401 and { status: 'error', reason: 'unauthorized' }, without details. Any other reason, a body that is not JSON, or no contact gives network-failure. The header is X-ACTUAL-TOKEN. [V] A comment in api/download-budget says that no sync is needed after the download, but the download handler that it calls loads the budget and then syncs, and a sync error makes downloadBudget reject. A budget that is already in dataDir is loaded and synced instead of downloaded. [V] downloadBudget does not check the result of loading the budget, neither in the download handler nor in the last step. [L] So for a file that cannot be opened (for example out-of-sync-migrations) downloadBudget resolves with no budget open, and a following sync() rejects with an error without a code; loadBudget(id), with the id from getBudgets(), does reject with the code. Not run, so test it. [V] The result of getServerVersion is an object, not a string, and these errors do not make it reject; it does GET /info and does not check the status. [V] Requests of a first downloadBudget: GET /sync/list-user-files, GET /sync/download-user-file and GET /sync/get-user-file-info at the same time, POST /sync/sync, and before the download POST /sync/user-get-key for an encrypted budget."
     },
     {
       "id": "actual.api.payee_name",
-      "value": "unknown",
+      "value": "addTransactions accepts payee_name: it uses an existing payee with the same name, ignoring case, or creates one; it trims the text and keeps its case; an empty, blank or missing name gives no payee; no length limit was found",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-20",
-      "trigger": null,
-      "notes": "Whether addTransactions of @actual-app/api accepts payee_name: whether it finds an existing payee by name or creates a new one, whether it trims the text or changes its case, what it does with an empty or very long name, and what happens when the field is missing (T055)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: accounts/sync.ts (normalizeTransactions, resolvePayee, addTransactions), with server/db/index.ts, server/models.ts, platform/server/sqlite/index.electron.ts and types/models/import-transaction.ts",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/accounts/sync.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T055, checked 2026-12-20 against release 26.12.0 by reading the source, not by running it. [V] Unlike importTransactions, whose default is title case, addTransactions always keeps the name as given apart from trimming. [V] Both names are compared after JavaScript's toLowerCase, so letters outside ASCII match too; deleted payees are not matched, and when several match, which one is used is not defined. The existing payee keeps its own spelling. [V] Two new entries in one call with the same new name share one new payee. [V] A payee id in payee wins over payee_name. [V] The trimmed name is also stored in imported_payee, unless the caller gives one. [V] The user's rules run afterwards and can change the payee; a new payee that no entry uses in the end is not created. [V] No length check was seen in the files read; very long names were not tried [?]. [L] A transfer payee is not found by name, because it is stored with an empty name."
     },
     {
       "id": "actual.api.offline_budget",
-      "value": "unknown",
+      "value": "Possible: init without serverURL, then runImport(name, func) creates a budget in dataDir and leaves it open; getBudgets() and loadBudget(id) open it again later; accounts and transactions are written and read locally; sync() rejects there, with an error without a code",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-20",
-      "trigger": null,
-      "notes": "Whether @actual-app/api can create and open a budget in dataDir without any server, for automated tests: which methods do it (for example init without serverURL, and runImport), whether accounts, transactions, splits, transfers and reconciled entries can then be created and read, and what sync does there (T055)."
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Actual source v26.12.0: loot-core server/api.ts (api/start-import, api/finish-import, api/sync), with server/main.ts, server/budgetfiles/app.ts, server/sync/index.ts, server/cloud-storage.ts, server/accounts/app.ts and the API docs of the same release",
+        "url": "https://github.com/actualbudget/actual/blob/v26.12.0/packages/loot-core/src/server/api.ts",
+        "publisher": "Actual Budget",
+        "published": "2026-12-01"
+      },
+      "checked_on": "2026-12-20",
+      "next_check": "2027-03-20",
+      "trigger": "Before upgrading @actual-app/api; otherwise every three months",
+      "notes": "Placeholder from T055, checked 2026-12-20 against release 26.12.0 by reading the source and docs, not by running it. [V] The docs say that without serverURL 'no network connections will be made'. They describe runImport only as a way to write an importer; that it needs no server is from the code. [V] runImport always creates a new budget, with an id made from the name plus a random part, removes the default expense categories, and deletes the budget again if func throws. Its upload at the end fails without a server, and that only gives a warning on the console. [V] Without a server, loading a budget sets the sync mode to offline, and shutdown ignores a failed sync. [V] sync() first turns syncing on and then fails because there is no server. [L] After that, each write also tries a background sync that fails, so do not call sync() in such a test. [L] downloadBudget cannot open such a budget: it has no sync id, and without a server the list of budgets cannot be fetched (network-failure). Use loadBudget. [V] createAccount takes closed: true and makes the payee for transfers to that account; subtransactions makes a split. [L] A transfer: addTransactions with runTransfers: true and, as payee, the id of the other account's transfer payee (transfer_acct in getPayees). [L] A reconciled entry: updateTransaction(id, { reconciled: true }), because the type for new transactions has no such field. The combinations were not run, so the test must show them."
     },
     {
       "id": "node.permission_model",

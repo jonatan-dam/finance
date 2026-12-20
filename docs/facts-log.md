@@ -979,3 +979,42 @@ installed or run. next_check for all four: 2027-03-20.
   check in the loading code. deps/openssl/openssl_common.gypi: OPENSSLDIR "/etc/ssl" on Linux.
   lib/internal/tls/secure-context.js: "context.addRootCerts();" without ca.
   deps/undici/src/lib/core/connect.js: no ca set in the tls.connect call.
+
+## 2026-12-20 — reverify due (T055 placeholders)
+Checked 2026-12-20 by a reverify-facts session with web access. Source for all three:
+https://github.com/actualbudget/actual/tree/v26.12.0 (Actual Budget, 2026-12-01; still the newest release on the
+releases page). Files were read through a fetch tool that gives short quotes and summaries, so statements that
+something is absent rest on its summary. Nothing was installed or run. Paths are under packages/loot-core/src/
+unless stated. next_check for all three: 2027-03-20.
+- actual.api.open_methods: "unknown"/? -> parameters, password, sync after the download, form of the version answer,
+  request and refusal in init/V, status current.
+  packages/api/methods.ts: "{ password }: { password?: string } = {},". server/api.ts, api/download-budget: "if
+  (activeFile.encryptKeyId) {" around every use of the password. server/budgetfiles/app.ts, downloadBudget: "await
+  loadBudget({ id });", "result = await syncBudget();". server/main.ts: "return { error: 'no-server' };", "{ error:
+  'network-failure' }", "if (!user || user.tokenExpired === true) {" (token-expired), "if (user.offline === true) {"
+  (network-failure). server/auth/app.ts: GET SIGNUP_SERVER + '/validate' with "'X-ACTUAL-TOKEN': userToken".
+  server/post.ts, get: "return fetch(url, opts).then(res => res.text());", so no status check.
+  packages/sync-server/src/util/validate-budget-session.ts: "res.status(401).send({ status: 'error', reason:
+  'unauthorized' });".
+  Conflict: the comment "no need to perform a sync as the file will already be up-to-date" in api/download-budget; the
+  handler that it calls does sync. The code was followed.
+  Found on the way: the result of loading is not checked in downloadBudget ("await handlers['load-budget']({ id:
+  result.id });"), so a file that cannot be opened probably gives no error there [L]. This limits what
+  actual.api.version_compatibility and actual.api.error_codes say about out-of-sync-migrations; those two were not due
+  and were not changed.
+- actual.api.payee_name: "unknown"/? -> accepted; finds by name without regard to case, or creates; trims, keeps the
+  case; empty or missing gives no payee/V, status current.
+  server/accounts/sync.ts: "const trimmed = payee_name.trim();"; "if (trimmed === '') { payee_name = null; }"; "case
+  'original': return payeeName;"; "{ payeeNameNormalization: 'original' },"; "if (trans.payee == null && payeeName)
+  {"; "payee = payee || (await db.getPayeeByName(payeeName));". server/db/index.ts: "SELECT * FROM payees WHERE
+  UNICODE_LOWER(name) = ? AND tombstone = 0". platform/server/sqlite/index.electron.ts: "arg?.toLowerCase(),".
+  types/models/import-transaction.ts: "If this matches an already existing payee, that payee will be used."
+  server/models.ts: only a missing name is refused, no length check.
+- actual.api.offline_budget: "unknown"/? -> possible with init without serverURL and runImport; sync() rejects/V, status
+  current. Not run; how to make a transfer and a reconciled entry is [L].
+  packages/docs/docs/api/index.md: "If no `serverURL` is provided, no network connections will be made,"; "In this
+  mode, a new file is always created". server/api.ts: "await handlers['create-budget']({ budgetName, avoidUpload:
+  true });"; "await handlers['load-budget']({ id });"; "logger.warn('cloudStorage.upload failed during finish-import',
+  err);". server/main.ts, without serverURL: "setServer(null);", "setSyncingMode('offline');" on load-budget.
+  server/budgetfiles/app.ts, syncBudget: "setSyncingMode('enabled');". server/sync/index.ts:
+  "getServer().SYNC_SERVER + '/sync',", with no check for a missing server.
