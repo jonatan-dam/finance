@@ -713,8 +713,9 @@ would stop the app's process from ending.
 - *Working directory*: the work folder, because the library puts its budget copy in the working directory when no
   other is given [V] (fact `actual.api.local_budget_copy`).
 - *Output*: the standard output and the standard error lead nowhere, because the library always prints warnings and
-  errors, which can hold budget data [V] (fact `actual.api.console_output`). The only other open files are the two
-  pipes of the message channel.
+  errors, which can hold budget data [V] (fact `actual.api.console_output`). The only other files that the app
+  opens for it are the two pipes of the message channel. It can also inherit open files from the program that started
+  the app (§ Open questions).
 - *Permissions*: Node's permission model is on (`--permission`). The process reads only `readable` and the work folder,
   writes only in the work folder, and cannot start a process or a worker thread. Network access and native add-ons are
   allowed, because the library needs them.
@@ -1458,6 +1459,10 @@ also tried on Node.js 26.13.1 with invented values, without the library:
   the JSON alone; M5 tests the whole way. The app saw at once that descriptor 3 was closed, and a closed standard input
   at the next message. A process in a call, but not in synchronous code, ended when the app's process was killed. How
   much memory a run has where the app is installed is not known [?]; with a much smaller heap, M5 says nothing.
+- The process can inherit open file descriptors from the program that starts the app, and the library could use them.
+  Tried: an open pipe or socket with a high number, passed on by the program that started the tests, was also open in
+  the process [L]. Whether this happens where the app is installed is not known [?]. The task for the push command
+  decides how to prevent it.
 
 For the library calls. The library is not installed, so these points were not tried:
 

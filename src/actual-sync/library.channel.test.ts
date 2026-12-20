@@ -51,17 +51,18 @@ describe("M1 what the process has open", () => {
   it(
     "process.send is undefined, and only descriptors 0 and 3 are sockets or pipes to the app",
     async () => {
+      const before = openFiles(process.pid);
       const client = await openReal(makePlace());
       const { pid, send: typeOfSend } = await reportOf(client);
       expect(typeOfSend).toBe("undefined");
       // Both ends of a pipe have the same name. The ends of a socket do not, so every socket counts. A pipe that
-      // only the process itself has is Node.js's own. What the app has open under the same number was inherited
-      // from the program that started the app, such as a CI runner, and is no way to the app.
-      const appFiles = openFiles(process.pid);
-      const ofApp = new Set(appFiles.values());
+      // only the process itself has is Node.js's own. What the app had open under the same number before it
+      // started the process can come from the program that started the app, such as a CI runner, and is not
+      // counted. Descriptors 0 to 3 are set by the app, so they always count.
+      const ofApp = new Set(openFiles(process.pid).values());
       const toApp = [...openFiles(pid)].filter(
         ([fd, what]) =>
-          appFiles.get(fd) !== what &&
+          (fd <= 3 || before.get(fd) !== what) &&
           (what.startsWith("socket:") || (what.startsWith("pipe:") && ofApp.has(what))),
       );
       expect(toApp.map(([fd]) => fd).sort()).toEqual([0, 3]);

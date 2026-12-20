@@ -51,7 +51,8 @@ of the library process must also hold with the new channel.
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** merge gate: status written as merged
 - **Done:** M1 to M5 are implemented, and L1 to L16 hold with the new channel. Commits: "T056: maximum length of a
-  message" and "T056: message channel over two pipes, with a strict line reader". No test was changed.
+  message" and "T056: message channel over two pipes, with a strict line reader". No test was changed in the
+  implement phase; one was changed later (see Decisions).
 - **Next step:** the review and the security pass. Points without a test, for the reviewers: the memory use of a long line
   that is sent one byte at a time, and the byte order mark.
 - **Failing checks:** none. `pnpm check` passes. `library.channel.test.ts`, `library.channel-broken.test.ts` and
@@ -70,12 +71,13 @@ Tried in the implement phase, inline on Node.js 26.13.1 with invented values: an
 started a process whose program does not exist. Nothing was thrown, and `gone` resolved each time. [L]
 
 Changed after approval by the owner (2026-12-20), after the CI check of the pull request failed:
-- The test for M1 in `library.channel.test.ts` no longer counts a descriptor that the app has open under the same number
-  with the same target. Such a descriptor was inherited from the program that started the app. An inherited pipe or
+- The test for M1 in `library.channel.test.ts` no longer counts a descriptor above 3 that the app had open under the same
+  number with the same target before it started the process. Such a descriptor can come from the program that started the
+  app. Descriptors 0 to 3 always count (narrowed after review round 1). An inherited pipe or
   socket with a high number gave the same failure locally [L]; the number in the CI log was not read [U].
-  The test would not notice a descriptor that the app itself passes on under the same number.
+  The test would not notice a descriptor that the app itself opened before that and passes on under the same number.
 - Open, not for this task: the library process can inherit descriptors from the program that starts the app. Look at
-  this in the task for the push command.
+  this in the task for the push command. It is also in the SPEC's § Open questions and in `docs/STATUS.md`.
 
 Decided by the owner in the interview (2026-12-20):
 - `MAX_MESSAGE_LENGTH` becomes 16777216 characters instead of 67108864, because reading a hostile line of the old length

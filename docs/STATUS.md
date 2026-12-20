@@ -16,7 +16,7 @@ charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fi
 1. Actual sync, in this order: implement the library calls (`allow_deps: true`, after the three facts below); the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
-   T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark.
+   T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
