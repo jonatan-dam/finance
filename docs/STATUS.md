@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Actual sync: push command entry with `--disable-sigusr1` (ADR 0017), stop signals, the install requirement on
+1. T062 (spec phase): Actual sync: push command entry with `--disable-sigusr1` (ADR 0017), stop signals, the install requirement on
    inherited open descriptors, tests for the two T056 points (memory use of a long line sent one byte at a time;
    the byte order mark) and the check by hand on a local test server with synthetic data, before first use.
 2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
@@ -27,8 +27,6 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- Create the T061 follow-up task:
-  `pnpm task new "Actual sync: push command entry with signal handling and the check by hand"`.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T057: two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
