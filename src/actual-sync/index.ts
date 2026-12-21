@@ -32,6 +32,9 @@ export type {
   WorkFolderResult,
 } from "./types.js";
 
+export type { ActualClientOptions } from "./library-client.js";
+
+export { createActualClient } from "./create-client.js";
 export { resolvePushTargets } from "./accounts.js";
 export { actualBalance } from "./balance.js";
 export { planPush } from "./plan.js";

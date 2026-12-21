@@ -914,6 +914,25 @@
       "notes": "Placeholder from T053, checked 2026-12-20 against Node.js 26.13.1 by reading documentation and source, not by running it; published = release date of 26.13.1 (the page is undated). Newer 26.x releases allowed by package.json engines (26.15.1 on 2026-12-17) were not read. [V] The model is 'Stability: 2 - Stable'; the flags --allow-net and --allow-addons are 1.1, active development. [V] A directory that does not exist at startup is granted only as that exact path, so create it first or add '/*'. Paths are made absolute but symbolic links in them are not resolved. The docs say that granted paths must hold no relative symbolic links. [V] The entry file can be read without a grant. [V] --allow-net is a yes/no switch that ignores the host, so it cannot be limited to one server. Without the matching flags, starting a process, worker threads, native add-ons, WASI, FFI and the inspector are refused. [L] Native code in an allowed add-on is not checked at all. [V] Opening standard input, output, error or the message channel skips the network check, and file descriptors that are already open bypass the model; a run with messages was not part of this check. [V] process.kill and process._debugProcess are not checked: the process can signal other processes of the same user, and SIGUSR1 makes a Node.js process open its inspector, which can run any code there. [L] Together with --allow-net this lets a compromised library take over the app's own process; starting the app with --disable-sigusr1 (no longer experimental since v24.8.0) closes the inspector way, and a separate user closes both."
     },
     {
+      "id": "node.permission_fsync",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": {
+        "title": "Node.js documentation: Permissions (doc/api/permissions.md)",
+        "url": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md",
+        "publisher": "OpenJS Foundation (Node.js project)",
+        "published": null
+      },
+      "checked_on": null,
+      "next_check": "2026-12-21",
+      "trigger": "Before upgrading Node.js",
+      "notes": "Placeholder from T058 (ADR 0018). Question: does the Node.js permission model refuse fsync, fdatasync and writeFile with flush: true for every path, and in which releases? Tried on Node.js 26.13.1 on 2026-12-21: refused with ERR_ACCESS_DENIED [L]; the documentation was not read."
+    },
+    {
       "id": "node.system_ca",
       "value": "On Linux it adds the system's certificate authorities to the bundled ones, read from /etc/ssl/cert.pem and the files in /etc/ssl/certs unless SSL_CERT_FILE or SSL_CERT_DIR is set; it applies to every TLS client without its own ca option, the global fetch included; it needs no environment variable",
       "unit": "text",
