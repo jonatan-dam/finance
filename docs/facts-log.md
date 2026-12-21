@@ -1088,3 +1088,29 @@ refused, so neither was read.
   id.", "name: prefs.budgetName || '(no name)',". server/cloud-storage.ts: "if (!userToken) { return null; }",
   "const id = localId || uuidv4();", "const budgetDir = fs.getBudgetDir(id);", "meta = { ...meta, id, cloudFileId:
   fileData.fileId,". [L]: that getBudgetDir names the directory with the id was not read.
+
+## 2026-12-21 — reverify due (node.permission_fsync)
+Checked 2026-12-21 by a reverify-facts session with web access. Due: node.permission_fsync. GitHub and nodejs.org
+were read through a fetch tool that gives short quotes and summaries; nothing was run.
+- node.permission_fsync: "unknown"/? -> refused for every path (fsync and fdatasync in callback, sync and FileHandle
+  forms; fs.promises.writeFile with flush: true through FileHandle.sync; FileHandle forms since 26.9.0)/V, status
+  current; next_check 2027-03-21.
+  Source: https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md (OpenJS Foundation, undated page;
+  release 26.13.1 of 2026-11-10). Quote (File System Permissions): "When the permission model is enabled these
+  operations are disabled and throw `ERR_ACCESS_DENIED`, regardless of how the descriptor was obtained." "This applies
+  both to the top-level `node:fs` functions and to the equivalent `FileHandle` methods, and currently includes
+  `fsync`/`fdatasync`, `fchmod`, `fchown`, and `futimes` (and their synchronous variants)."
+  Source: https://raw.githubusercontent.com/nodejs/node/v26.13.1/lib/internal/fs/promises.js (also v26.15.1). Quotes:
+  "throw new ERR_ACCESS_DENIED('fsync API is disabled when Permission Model is enabled.');" and, in writeFile,
+  "writeOp = handleFdSync(writeOp, fd);"; handleFdSync calls handle.sync(), and sync() is "fsCall(fsync, this)".
+  The permission check is not in the promises fsync of v26.0.0, v26.8.0 and v26.8.1, and is in v26.9.0, v26.10.0,
+  v26.11.0 and v26.12.0.
+  Source: https://nodejs.org/en/blog/release/v26.9.0 (Node.js, 2026-09-16). Quote: "**permission**: block FileHandle
+  fsync and fdatasync (Rafael Gonzaga) [#65431]". https://github.com/nodejs/node/pull/65431 merged 2026-08-27.
+  Source for the callback and sync forms: https://raw.githubusercontent.com/nodejs/node/v26.0.0/lib/fs.js. Quote:
+  "throw new ERR_ACCESS_DENIED('fsync API is disabled when Permission Model is enabled.');" (fsyncSync). Added by
+  https://github.com/nodejs/node/commit/ebbf942a83 "lib: disable futimes when permission model is enabled"
+  (CVE-2025-55132), shipped in the security releases of 2026-01-13
+  (https://nodejs.org/en/blog/vulnerability/december-2025-security-releases: 20.20.0, 22.22.0, 24.13.0, 25.3.0).
+  Not read: the backports to the 20.x, 24.x and 25.x lines, which 24.x release blocks the FileHandle forms, and
+  whether the 26.9.0 audit-mode change affects this check.
