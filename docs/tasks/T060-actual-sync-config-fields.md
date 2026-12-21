@@ -92,19 +92,17 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
       from `/`, `.`, `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; waiting at the plan gate (`pnpm task approve T060 plan`).
-- **Done:** `docs/tasks/T060-plan.md` (commit "T060: hand-off plan"): 6 steps (required `ActualConfig`
-  fields in `types.ts`; schema fields with fixed messages; the `work_dir` rule as one refine; the repeated
-  `account_id` rule in `rules.ts`; `config/example.json` with the four fields and mappings on two of three
-  accounts; full check). Open questions: none. No code, test or SPEC changed in this phase.
-  - Earlier (tests phase): tests for AS1–AS12, stubs in `types.ts` and `index.ts`, fixture changes (commits
-    "T060: hand-off tests"). `config/example.json` is left to the implementer (outside the test-writer's
-    paths); the two AS1 example tests fail until then.
-- **Next step:** after the plan gate, the implement phase follows `docs/tasks/T060-plan.md` step 1.
-- **Failing checks:** `pnpm test`: 872 tests in 38 files fail (2026-12-21), all because the fixture has keys
-  the schema does not know yet ("unknown key"); expected before implementation. Typecheck and lint pass.
-- **Files changed:** `docs/tasks/T060-plan.md`, `docs/tasks/T060-actual-sync-config-fields.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** implement done; ready for review.
+- **Done:** all 6 plan steps, no approved test changed. Commits: "T060: require the new Actual fields and
+  add their schema, work_dir rule included" (steps 1–3), "T060: reject two accounts mapped to the same
+  Actual account" (step 4), "T060: add the Actual sync fields to the example config" (step 5).
+- **Next step:** review and security pass of the branch, then the PR.
+- **Failing checks:** inside the AI sandbox only, `pnpm test` fails 9 tests in
+  `src/actual-sync/create-client.offline-budget.test.ts` (B11) and `create-client.download.test.ts` (B14).
+  STATUS already lists these as sandbox-only, and they failed the same way without this change. Typecheck,
+  lint, format, all config tests, test:tools, golden, fixtures, secrets and public checks pass (2026-12-21).
+- **Files changed:** `src/config/types.ts`, `src/config/schema.ts`, `src/config/rules.ts`,
+  `config/example.json`, `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T011, T014, T033, T038); the field list comes from
@@ -143,3 +141,7 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
   invariants 1 and 2 as "ok exactly when" the SPEC rules hold, because the SPEC allows every other value.
   For 1–4 generated accounts both loans detect payments from `acc-001`, so the rest of the config stays
   valid.
+- Implement phase (2026-12-21): no deviation from the plan. The control-character check is a code-unit
+  loop with named range bounds, so no lint disable is needed [V] (lint passes). `z.int()` rejects
+  9007199254740992 without an extra `.max` [V] (AS5 passes). In `config/example.json`, `acc-001` and
+  `acc-003` are mapped and `acc-002` is not [U: decision].
