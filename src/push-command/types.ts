@@ -13,7 +13,7 @@ export type PushCommandIo = {
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals, the log of client calls and problems of the run. */
   readonly err: (line: string) => void;
-  /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the follow-up's entry file wires it. */
+  /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the entry file wires it. */
   readonly stopped: Promise<void>;
   /** Makes the client for one run; the entry file passes `createActualClient`, tests a fake. */
   readonly createClient: (options: ActualClientOptions) => ActualClient;
