@@ -7,7 +7,6 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 T060 (config fields for Actual sync): spec phase in progress; interview round 1 asked, not yet answered.
-T059 (chore, explicit time limits on slow property tests): **merged**. T058 (actual-sync client with the real library): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T059, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
