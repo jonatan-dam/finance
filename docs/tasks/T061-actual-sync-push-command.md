@@ -105,8 +105,11 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. All test files and stubs are written; `pnpm typecheck`, lint and
-  `pnpm fixtures:check` pass, and `pnpm test:prove` prints the Proof line below.
+- **Phase and state:** plan, done. `docs/tasks/T061-plan.md` (7 steps: store 1–2, push command 3–7) is ready for
+  the plan gate. Tests phase before it: done (proven).
+- Plan notes: the key check runs before migration 2, so the frozen S11 and S13 tests hold (see the SPEC-QUESTION on
+  S13). `runMigration1` must write version 1, not the supported version. The stop listener is registered once at the
+  start; a client guard records `open` and `close` so that close always follows open.
 - Proof: 280 tests in 13 files pass with the throwaway implementation. Shown to fail: 230 on the stubs, 8 on 8
   deliberate faults, 2 by the type check only. Not checked (names that existed before): 40.
 - **Test files:**
@@ -127,18 +130,21 @@ instance config or a real key.
 - **Stubs:** `src/push-command/index.ts`, `src/push-command/types.ts`; `src/store/types.ts` and `index.ts` export
   `PushedListRepository`. `Store.pushedLists` is optional in the stub only, so the existing `openStore` still type
   checks; the implementer makes it required.
-- **Next step:** the owner reviews the tests at the tests gate (`pnpm task approve T061 tests`); then the plan phase.
+- **Next step:** the owner reviews `docs/tasks/T061-plan.md` at the plan gate; then the implement phase follows the
+  plan from step 1.
 - PC1, package.json half: no test, because no fault in `src/` can break one. The dependencies stay pinned by B15; "no
   new script" is left to the review.
 - SPEC-QUESTION: S13 (unchanged) says a version-1 store without the key-check row is not changed by `openStore`, and
   S11 says a wrong key leaves the file unchanged. § Scenarios › Open runs migrations (step 4) before the key check
   (step 5), which would write migration 2 first. Should the key check come before migration 2 (or the migration be
-  rolled back when the key check fails)? The tests keep S13 as it is.
+  rolled back when the key check fails)? The tests keep S13 as it is. The plan runs the key check first; a SPEC
+  edit to the Open order would make the text match.
 - SPEC-QUESTION: C10 does not say which record `acc-002` has. The calls (`entries` twice) need a record that gives no
   operation; the test uses a `vanished` record without an entry.
-- **Done:** commit "T061: hand-off tests" (partial); then the proof in a second tests session.
+- **Done:** tests phase: commits "T061: hand-off tests". Plan phase: commit "T061: hand-off plan".
 - **Failing checks:** none on the committed tree; the new tests fail on the stubs as intended.
-- **Files changed:** src/store/types.ts, src/store/index.ts, src/store/pushed-lists.test.ts,
+- **Files changed (plan phase):** docs/tasks/T061-plan.md, docs/tasks/T061-actual-sync-push-command.md, docs/STATUS.md
+- **Files changed (tests phase):** src/store/types.ts, src/store/index.ts, src/store/pushed-lists.test.ts,
   src/store/pushed-lists.properties.test.ts, src/store/scenarios.open.test.ts, src/store/scenarios.repository.test.ts,
   src/push-command/index.ts, src/push-command/types.ts, src/push-command/push-command.*.test.ts (9 files),
   tests/helpers/pushed-lists.ts, tests/helpers/push-command.ts, fixtures/push-command/records-f.json
@@ -177,3 +183,9 @@ instance config or a real key.
 - Fact `actual.api.budget_list` is [L] (checked 2026-12-21), not [?] as noted when the task was created. The
   follow-up's check by hand runs it; T061 does not depend on it [V: `data/facts.json`].
 - No new public fact is needed for T061.
+- Plan phase: the key check of an existing store runs before migration 2, as the frozen S11 and S13 tests require
+  [V: `src/store/scenarios.open.test.ts`]; the SPEC's Open order is the open SPEC-QUESTION.
+- Plan phase: the command's own close on a signal is logged as a `call close` line and skipped when close was already
+  called; its failure is only logged, and `closeError` comes from `runPush` [U: decision].
+- Plan phase: store constants of the command are 1 000 ms busy timeout and 262 144 scenario bytes, the same as
+  planner-web (technical constants, not rates or limits) [U: decision].

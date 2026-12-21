@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **tests phase, done** (proven; tests gate next).
+T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **plan phase, done** (plan gate next).
 T060 (config fields for Actual sync): merged. T059 (chore, explicit time limits on slow property tests): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T060, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T061 tests, plan and implement phases (store migration 2 for pushed lists; records from a synthetic file until
+1. T061 implement phase (store migration 2 for pushed lists; records from a synthetic file until
    ingest stores records). Then its follow-up: push command entry with `--disable-sigusr1` (ADR 0017), signals,
    the install requirement on inherited descriptors, the two T056 points and the check by hand.
 2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
@@ -28,7 +28,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T061: tests gate (`pnpm task approve T061 tests`; two SPEC-QUESTION lines in the task file), then create the follow-up task
+- T061: plan gate (`docs/tasks/T061-plan.md`; two SPEC-QUESTION lines in the task file), then create the follow-up task
   `pnpm task new "Actual sync: push command entry with signal handling and the check by hand"`. `store` is on the
   ultrareview list; T061 changes it.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
