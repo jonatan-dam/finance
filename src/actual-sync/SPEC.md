@@ -1570,6 +1570,10 @@ in the private instance config; the values below are synthetic.
 The config task also adds the check that each `account_id` is used once. `resolvePushTargets` does not
 check it.
 
+T060 specifies these fields in `src/config/SPEC.md` § Actual sync options. At load, config checks only the
+`work_dir` string (absolute, no `..` segment, no `*`, no whitespace or control character); being outside the
+repository, mode 0700 and the real path stay run-time checks of §Work folder and §Library process.
+
 Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api_key_ref`.
 
 ## Out of scope

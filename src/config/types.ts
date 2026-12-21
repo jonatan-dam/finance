@@ -160,7 +160,12 @@ export type AccountConfig = {
   readonly nickname: string;
   readonly kind: "checking" | "savings" | "credit_card" | "other";
   readonly on_budget: boolean;
+  /** The account's place in Actual; absent when the account is not pushed (T060). */
+  readonly actual?: AccountActualConfig;
 };
+
+/** Where an account goes in Actual: the id of an account the user created there, and the first day pushed (T060). */
+export type AccountActualConfig = { readonly account_id: string; readonly start_date: IsoDate };
 
 export type LoanRate =
   | { readonly source: "fact"; readonly fact_prefix: string }
@@ -242,6 +247,14 @@ export type ActualConfig = {
   readonly server_url: string;
   readonly budget_ref: SecretRef;
   readonly api_key_ref: SecretRef;
+  /** Most entries one run may delete in one account; a safe integer ≥ 0 (T060). */
+  readonly max_deletes_per_account: number;
+  /** Absolute path of the directory for the budget copy of a run, returned as written (T060). */
+  readonly work_dir: string;
+  /** Reference to the password of a budget with end-to-end encryption; absent when the input has none (T060). */
+  readonly encryption_password_ref?: SecretRef;
+  /** Time limit for one client call in milliseconds; an integer from 1 to 2147483647 (T060). */
+  readonly step_timeout_ms: number;
 };
 export type StoreConfig = {
   readonly path_ref: SecretRef;

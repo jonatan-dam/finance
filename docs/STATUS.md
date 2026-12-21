@@ -6,17 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T059 (chore, explicit time limits on slow property tests): **merged**. T058 (actual-sync client with the real library): merged.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T059, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
+T060 (config fields for Actual sync): **merged**. T059 (chore, explicit time limits on slow property tests): merged.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T060, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Actual sync, in this order: T060, the config fields for the work directory, the account mapping and
-   run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
-   of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand
-   on a local test server.
+1. Actual sync: storing the `pushed` list with wiring of fetch, store and push, stop signals, a push command
+   with `--disable-sigusr1` (ADR 0017) and the check by hand on a local test server. The config fields
+   (work directory, account mapping, run settings) exist since T060.
    T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
    T057 points without a test, for the reviews of the follow-up: `blob:` addresses and `"opaqueredirect"` in `library-fetch.ts`; a call before a successful `open`.
 2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).

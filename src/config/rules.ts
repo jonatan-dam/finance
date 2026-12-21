@@ -136,6 +136,24 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
       );
     }
   }
+  // Each Actual account once (T060): exact compare of valid ids; the first use is not reported, and
+  // an empty or non-string id is left to the schema.
+  const actualIds = new Set<string>();
+  for (const [i, account] of items(input, "accounts")) {
+    const mapping = account.actual;
+    if (!isObj(mapping)) continue;
+    const id = mapping.account_id;
+    if (typeof id !== "string" || id === "") continue;
+    if (actualIds.has(id)) {
+      add(
+        "invalid-schema",
+        childPath(childPath(childPath("accounts", i), "actual"), "account_id"),
+        "each Actual account may be mapped by one account only",
+      );
+    }
+    actualIds.add(id);
+  }
+
   const accountIds = ids(input, "accounts");
   for (const [i, loan] of items(input, "loans")) {
     const base = childPath("loans", i);

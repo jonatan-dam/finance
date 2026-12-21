@@ -521,6 +521,90 @@ Payment days, the first payment and the payment on the balance date `asOf` are a
 - `after_extra_payment` and `after_payment_holiday` become the plan's `afterExtra` and `afterHoliday`. For
   an annuity with a fixed payment (`monthly_payment_ore`), they are validated and have no effect (T037).
 
+<a id="actual-sync-options"></a>
+
+### Actual sync options
+
+Specified in T060. These are the instance-config fields that `src/actual-sync/SPEC.md` § Config options
+defines: each account may be mapped to an account in Actual, and the `actual` section gets the run
+settings of a push. Config validates the fields and returns them. It does not resolve secrets, does not
+touch the file system for `work_dir`, and does not build `PushAccountConfig`, `RunOptions` or
+`ActualClientOptions`; the composition root (the follow-up push task) does that.
+
+```ts
+import type { IsoDate } from "../core/index.js";
+
+/** Where an account goes in Actual: the id of an account the user created there, and the first day pushed (T060). */
+export type AccountActualConfig = { readonly account_id: string; readonly start_date: IsoDate };
+
+/** (T002; T060 adds `actual`) A configured account. Fields not shown are unchanged. */
+export type AccountConfig = {
+  // ...every field of AccountConfig above, unchanged...
+  /** The account's place in Actual; absent when the account is not pushed (T060). */
+  readonly actual?: AccountActualConfig;
+};
+
+/** (T002, T020; T060 adds the last four fields) Settings for Actual Budget. Fields not shown are unchanged. */
+export type ActualConfig = {
+  // ...server_url, budget_ref and api_key_ref, unchanged...
+  /** Most entries one run may delete in one account; a safe integer ≥ 0 (T060). */
+  readonly max_deletes_per_account: number;
+  /** Absolute path of the directory for the budget copy of a run, returned as written (T060). */
+  readonly work_dir: string;
+  /** Reference to the password of a budget with end-to-end encryption; absent when the input has none (T060). */
+  readonly encryption_password_ref?: SecretRef;
+  /** Time limit for one client call in milliseconds; an integer from 1 to 2147483647 (T060). */
+  readonly step_timeout_ms: number;
+};
+```
+
+`src/config/index.ts` exports the type `AccountActualConfig`. No function is added or changed.
+`AccountConfig` stays assignable to `PushAccountConfig` of `src/actual-sync` (its type test checks that;
+config does not import actual-sync).
+
+#### Validation rules (T060)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are
+fixed and contain no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `accounts[i].actual` | optional; an object with exactly the keys `account_id` and `start_date`, both required. When absent, the returned account has no `actual` key | `accounts[i].actual`; a missing or unknown key at `accounts[i].actual.<key>` |
+| `accounts[i].actual.account_id` | a non-empty JSON string; no other format rule (any characters, any length) | `accounts[i].actual.account_id` |
+| `accounts[i].actual.start_date` | a date as in § Validation rules (`YYYY-MM-DD`, a valid calendar date) | `accounts[i].actual.start_date` |
+| `actual.max_deletes_per_account` | required; a safe JSON integer ≥ 0, no upper bound | `actual.max_deletes_per_account` |
+| `actual.work_dir` | required; see "Work directory" below | `actual.work_dir` |
+| `actual.encryption_password_ref` | optional; a `SecretRef`. When absent, the returned `actual` has no such key | `actual.encryption_password_ref` |
+| `actual.step_timeout_ms` | required; a JSON integer from 1 to 2147483647 | `actual.step_timeout_ms` |
+
+Fractions, strings, `null`, booleans and values out of range are rejected for both integers.
+
+**Each Actual account once.** Two accounts must not map to the same Actual account. The check compares the
+`account_id` strings exactly (code units, no trimming or case folding), and only those that are valid by
+the row above. The first account with an id is not reported. Every later account with the same id gives
+one issue at its own `accounts[i].actual.account_id`. The message names the rule and no id.
+
+**Work directory.** The value is a JSON string that meets all of these:
+- It is not empty and starts with `/`.
+- It has no `..` path segment (a part between two `/`, or after the last one, that is exactly `..`).
+  Segments `.` and `...`, a doubled `/` and a trailing `/` are allowed.
+- It has no `*` anywhere: the permission model of the library's process would read it as "every path
+  with this beginning" (`src/actual-sync/SPEC.md` § Library process).
+- It has no whitespace and no control character, as defined for `actual.server_url`: nothing that
+  JavaScript's `\s` matches, and nothing in U+0000–U+001F or U+007F–U+009F.
+
+Other characters, non-ASCII ones included, are allowed. The value is returned exactly as written. A value
+that breaks several of these rules gives exactly one issue, at `actual.work_dir`; a missing value or a
+non-string gives one too.
+
+**No other rule.** Config does not check that `work_dir` exists, is a directory, has mode 0700, is on a
+local or memory-backed file system, is outside the repository, or has a `*` in its real path: config reads
+no file but the config file, and `openWorkFolder` (T052) and the client (§ Library process) check these at
+run time. Config does not compare `start_date` with today (it reads no clock), with another account, or
+with a loan. There is no rule between `encryption_password_ref` and the other `*_ref` fields; it may name
+the same secret. An `account_id` is not compared with the app's own account ids. Whether the id exists in
+the budget, or the account there is closed, is found at run time (`resolvePushTargets`).
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1025,6 +1109,72 @@ an annuity with only `monthly_payment_ore`, `payment_day` 20 and 15). The fixtur
       options, 0–4 extras and 0–4 holidays per loan (valid and invalid dates, amounts and kinds, ordered
       and unordered lists), on both loans of the fixture.
 
+### Actual sync options (T060)
+
+Every case starts from `fixtures/config/valid.json` as the tests phase changes it (AS1): `actual` has
+`max_deletes_per_account` 10, `work_dir` `"/run/example-app/actual"` and `step_timeout_ms` 60000, and no
+`encryption_password_ref`; `accounts[0]` (`acc-001`) has `actual` `A` =
+`{"account_id": "synthetic-actual-account-1", "start_date": "2026-03-01"}`, and `accounts[1]` (`acc-002`)
+has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nickname": "spare", "kind":
+"savings", "on_budget": true}` appended to `accounts`.
+
+- [ ] AS1 Fixture and example. The tests phase adds the three required fields and `A`, as stated above, to
+      `fixtures/config/valid.json`. It adds `max_deletes_per_account`, `work_dir`,
+      `encryption_password_ref` and `step_timeout_ms` to `ACTUAL_FIELDS` in
+      `src/config/config.server-url-keys.properties.test.ts`, and changes no other approved test.
+      `config/example.json` carries all four new `actual` fields and an `actual` mapping on at least one
+      account but not on all, with synthetic values, and loads with `ok: true`. The approved config and
+      actual-sync tests then pass unchanged. If any other approved test fails, the phase stops and reports it.
+- [ ] AS2 Mapping accepted: the fixture loads, the returned `accounts[0].actual` deep-equals `A`, and the
+      returned `accounts[1]` has no `actual` key (`"actual" in account` is false). Each of these as
+      `accounts[0].actual.account_id` loads and is returned unchanged: `" "`, `"x"`, a string of 300 `a`,
+      `"Konto ø"` and `"acc-001"` (the app's own account id).
+- [ ] AS3 Mapping rejected, each a single change giving `invalid-schema` at the stated path:
+      `accounts[0].actual` `null`, `[]`, `"x"` and `1` at `accounts[0].actual`; `{}` at both
+      `accounts[0].actual.account_id` and `accounts[0].actual.start_date`; an extra key `note` at
+      `accounts[0].actual.note`; `account_id` `""`, `null`, `1` and removed at
+      `accounts[0].actual.account_id`; `start_date` `"2026-02-30"`, `"2026-3-1"`, `""`, `null`, `20260301`
+      and removed at `accounts[0].actual.start_date`.
+- [ ] AS4 Each Actual account once: `A` also on `accounts[1]` gives exactly one issue, at
+      `accounts[1].actual.account_id`. `A` on all three accounts (with a third account) gives exactly two
+      issues, at `accounts[1].actual.account_id` and `accounts[2].actual.account_id`, and none at
+      `accounts[0]`. Ids `"a"` and `"A"`, and `"a"` and `"a "`, on `accounts[0]` and `accounts[1]` load.
+      Two accounts with different ids and the same `start_date` load. `""` on `accounts[0]` and on
+      `accounts[1]` gives one issue at each of their `account_id` paths, and none for the repeat.
+- [ ] AS5 `actual.max_deletes_per_account` accepts `0`, `1` and `9007199254740991`, returned unchanged.
+      It rejects `-1`, `1.5`, `"10"`, `null`, `true`, `9007199254740992` and removed, at
+      `actual.max_deletes_per_account`.
+- [ ] AS6 `actual.step_timeout_ms` accepts `1`, `60000` and `2147483647`, returned unchanged. It rejects
+      `0`, `-1`, `1.5`, `"60000"`, `null`, `2147483648` and removed, at `actual.step_timeout_ms`.
+- [ ] AS7 `actual.work_dir` accepts, each returned exactly: `"/run/example-app/actual"`, `"/"`,
+      `"/a/./b"`, `"/a//b/"`, `"/a..b/c"`, `"/a/.../b"`, `"/a/b.."` and `"/data/ø"`.
+- [ ] AS8 `actual.work_dir` rejects each of these with exactly one issue, at `actual.work_dir`: `""`,
+      `"run/x"`, `"./x"`, `"/a/../b"`, `"/a/.."`, `"/.."`, `"/a/*"`, `"/a*b"`, `"/a b"`, `" /a"`,
+      `"/a\t"`, `"/a\n"`, `"/a\u0000"`, `"/a\u007f"`, `"/a\u0085"`, `"/a\u00a0"`, `"/a\u2028"`,
+      `"/a/../b c*"` (several rules broken), `null`, `1`, `["/a"]` and removed.
+- [ ] AS9 `actual.encryption_password_ref`: without it the returned `actual` has no such key;
+      `"secret:actual-encryption-password"` is returned unchanged; the same value as `api_key_ref` loads.
+      `""`, `"plain-password"`, `"secret:Upper"`, `null` and `1` are rejected at
+      `actual.encryption_password_ref`.
+- [ ] AS10 Together and without values: one config with `accounts[0].actual.start_date` `"2026-02-30"`,
+      `accounts[1].actual` `{"account_id": "synthetic-actual-account-1", "start_date": "2026-04-01"}`
+      (a repeat), `max_deletes_per_account` `-1`,
+      `step_timeout_ms` `0`, `work_dir` `"x"` and `encryption_password_ref` `"x"` gives at least those six
+      issues, at their paths. No issue `message` and no `formatConfigIssues` line contains a value from the
+      new fields, checked with `account_id` `"zz-distinct-actual-id-zz"` on two accounts, `start_date`
+      `"zz-distinct-date-zz"`, `work_dir` `"/zz-distinct-dir-zz/*"`, `encryption_password_ref`
+      `"zz-distinct-pass-zz"`, `max_deletes_per_account` `987654.5` and `step_timeout_ms` `987653.5`.
+- [ ] AS11 Types and freezing (type-level test, plus `Object.isFrozen`): `AccountActualConfig` is exported
+      from `src/config/index.ts` and is exactly `{ readonly account_id: string; readonly start_date:
+      IsoDate }`. `AccountConfig` has `readonly actual?: AccountActualConfig`. `ActualConfig` has
+      `max_deletes_per_account: number`, `work_dir: string` and `step_timeout_ms: number`, required and
+      readonly, and `encryption_password_ref?: SecretRef`, readonly. In a loaded config,
+      `accounts[0].actual` is frozen.
+- [ ] AS12 Property tests (fast-check) check every T060 invariant below. The generators cover 1–4
+      accounts (on `bank-a` and `bank-b`), each mapped or not, with ids drawn from a small set so that
+      repeats occur, valid and invalid `start_date` values, and `work_dir` strings built from `/`, `.`,
+      `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1148,6 +1298,24 @@ Property-test invariants (T038; generators as in DX15):
   `amortisation` or the form of the loan: changing any of those, while the loan stays valid by its own
   rules, does not add or remove an issue under `extra_payments`, `payment_holidays` or the two options.
 
+Property-test invariants (T060; generators as in AS12):
+- In every `ok` config, each account's `actual` is absent or has a non-empty `account_id` and a valid
+  `start_date`, and the `account_id` values of all mapped accounts are pairwise different.
+  `max_deletes_per_account` is a safe integer ≥ 0 and `step_timeout_ms` an integer from 1 to 2147483647.
+- For any string `s` set as `actual.work_dir` in a valid config: when the result is `ok`, `s` is not
+  empty, starts with `/`, has no `..` segment, no `*`, no whitespace and no control character, and the
+  returned `work_dir` is `s` exactly. When the result is not `ok`, there is exactly one issue, at
+  `actual.work_dir`.
+- Inserting any one of `*`, a space, a tab, `\n`, U+0000 or U+00A0 at any position of a valid `work_dir`,
+  or appending `/..`, makes the config invalid, with an issue at `actual.work_dir`.
+- For a list of accounts whose `account_id` values are all valid, the number of repeat issues equals the
+  number of mapped accounts minus the number of different ids. Each is at the `account_id` of an account
+  whose id an earlier account already has, and the first account with each id has no issue there.
+- Removing `actual` from any account, or removing `encryption_password_ref`, keeps a valid config valid and
+  changes nothing else in the returned config.
+- Validity does not depend on `start_date` values relative to each other, to a loan's dates or to the
+  app's account ids: changing a valid `start_date` to another valid date adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1238,6 +1406,16 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `loans[0].payment_holidays: [{"from": "2030-06-01", "to": "2030-06-01"}]` (no `kind`) | `invalid-schema` at `loans[0].payment_holidays[0].kind` |
 | `loans[0].after_payment_holiday: "shorten"` | `invalid-schema` at `loans[0].after_payment_holiday` |
 | an extra dated `2025-12-31` on a loan with `start_date` `2026-01-01` | `ok: true` (no cross-check) |
+| `accounts[0].actual: {"account_id": "synthetic-actual-account-1", "start_date": "2026-03-01"}` (T060) | `ok: true`, returned unchanged |
+| no `actual` on `accounts[1]` (T060) | `ok: true`; the returned account has no `actual` key |
+| `accounts[1].actual.account_id` equal to that of `accounts[0]` | `invalid-schema` at `accounts[1].actual.account_id` only |
+| `accounts[0].actual: {"account_id": "synthetic-actual-account-1"}` | `invalid-schema` at `accounts[0].actual.start_date` |
+| `actual.max_deletes_per_account: 0` | `ok: true` (no entry may be deleted) |
+| `actual.step_timeout_ms: 2147483648` | `invalid-schema` at `actual.step_timeout_ms` |
+| `actual.work_dir: "/run/example-app/actual"` | `ok: true`, returned unchanged |
+| `actual.work_dir: "/run/example-app/../actual"` | `invalid-schema` at `actual.work_dir` |
+| `actual.work_dir: "/run/example-app/act*"` | `invalid-schema` at `actual.work_dir` |
+| no `actual.encryption_password_ref` | `ok: true`; the returned `actual` has no such key |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1251,6 +1429,13 @@ Enable Banking example (synthetic, T011):
 `{"id": "bank-b", "adapter": "enable-banking", "institution": "Example Card Bank", "profile": "p1",
 "credentials_ref": "secret:enable-banking-app", "aspsp": {"name": "Example Bank", "country": "NO"}}`;
 profile `p1` carries `"balance_type": "ITAV"`. This loads with `ok: true`.
+
+Actual sync example (synthetic, T060):
+`"actual": {"server_url": "https://actual.example", "budget_ref": "secret:actual-budget-id",
+"api_key_ref": "secret:actual-api-key", "max_deletes_per_account": 10, "work_dir": "/run/example-app/actual",
+"encryption_password_ref": "secret:actual-encryption-password", "step_timeout_ms": 60000}`. Account:
+`{"id": "acc-001", ..., "actual": {"account_id": "synthetic-actual-account-1", "start_date": "2026-03-01"}}`;
+a second account without `actual` is not pushed. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -1341,6 +1526,13 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the session cookie, for HTTPS through a proxy (T014) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` | absolute path | absent | Private file for the access link, used when stdout is not a terminal (T032, `src/planner-web/SPEC.md` § Startup) | `"/run/example-app/access-link"` |
+| `accounts[].actual` | object | absent (the account is not pushed) | Maps the account to an account in Actual (T060, `src/actual-sync/SPEC.md` § Config options) | see below |
+| `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there (T060) | `"synthetic-actual-account-1"` |
+| `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it (T060) | `"2026-03-01"` |
+| `actual.max_deletes_per_account` | integer ≥ 0 | required | Most entries one run may delete in one account; with more, nothing is written there (T060) | `10` |
+| `actual.work_dir` | absolute path without `..`, `*`, whitespace or control characters | required | Directory for the budget copy that exists during a run. At run time it must exist on a local file system, outside this repository, with access for the app's user only (mode 0700); a memory-backed directory is recommended, because the copy is unencrypted (T060) | `"/run/example-app/actual"` |
+| `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | Reference to the password of a budget with end-to-end encryption (T060) | `"secret:actual-encryption-password"` |
+| `actual.step_timeout_ms` | integer 1–2147483647 | required | Time limit for one client call, a full budget download included (T060) | `60000` |
 
 ## Out of scope
 
@@ -1419,6 +1611,20 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Interest deferred apart from the balance, fees waived on holiday rows, and extras that reduce interest
     only (as in T037's Out of scope).
   - Recording extras or holidays that were actually paid or taken; the manual balance covers the past.
+- T060 leaves these out:
+  - Checks of `work_dir` on the file system at load (exists, mode, local or memory-backed, outside the
+    repository, `*` in the real path). `openWorkFolder` and the client do them at run time, and config reads
+    no file but the config file (decided at the T060 interview).
+  - Defaults for `max_deletes_per_account`, `work_dir` and `step_timeout_ms`, and an upper bound on
+    `max_deletes_per_account` (decided at the T060 interview).
+  - A format for `account_id` beyond a non-empty string, such as a UUID pattern or a length cap (decided at
+    the T060 interview).
+  - Checking an `account_id` against the budget, and comparing `start_date` with today, other accounts or
+    loans.
+  - Resolving `encryption_password_ref`, `budget_ref` and `api_key_ref`, and building the actual-sync
+    options from config (the follow-up push task).
+  - Storing the `pushed` list, wiring fetch, store and push, the stop-signal handler, the push command with
+    `--disable-sigusr1` and the check by hand (the follow-up push task).
 
 ## Open questions
 
@@ -1476,3 +1682,14 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Whether the planner page should report entries that the mapping skips (dated on or before the balance
   date, or beyond the last row) [?]. T040 decides that `loanScheduleFromConfig` does not report them; a
   page task can take it up again (T038).
+- The format of an account id in Actual [?]. Config accepts any non-empty string; an id that the budget
+  does not have is reported at run time as `not-found` by `resolvePushTargets` (T060).
+- Whether two app accounts should ever map to one Actual account, for example one bank account reached
+  through two routes [?]. T060 rejects it, because both would push the same records into one account; the
+  user maps only one of them (T060).
+- The upper bound 2147483647 of `step_timeout_ms` is the longest delay a Node.js timer keeps [L], the same
+  bound as `src/actual-sync/SPEC.md` § Library process. It is a runtime limit, not a financial value, so it
+  is not a fact. Config repeats it because it may not import actual-sync [U: decision] (T060).
+- `work_dir` allows non-ASCII characters and `\`, which the path rules of `openWorkFolder` accept [L]. If
+  the permission model of the library's process turns out to treat another character like `*`, config
+  should reject it too [?] (T060).
