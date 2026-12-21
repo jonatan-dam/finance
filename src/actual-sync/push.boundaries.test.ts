@@ -1,10 +1,12 @@
-// T048, T050, T052, T054, T056 and T057 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md
+// T048, T050, T052, T054, T056, T057 and T058 Actual sync: exports, imports and purity (src/actual-sync/SPEC.md
 // § Public API › Push, › Connection and › The client; acceptance criteria P13, C1, K1, L1, M1 and B1;
 // src/actual-sync/CLAUDE.md § Imports). The static checks read every source file of the module, so they cover
 // `runPush` (C1) too. Only work-folder.ts may use four built-ins (K1), only the files of the library process
 // may start a process, use a timer or use the global `process` (L1), and only library-serve.ts may use
-// `node:net` (M1). The two files of the library calls use none of these (B1). `@actual-app/api` is not allowed here yet; the task that writes the program with the
-// library widens these checks for its own file.
+// `node:net` (M1). The two files of the library calls use none of these (B1). T058 widens the checks for its two
+// files only: `create-client.ts` and `library-main.ts` may import `node:path`, `node:url` and `node:module`, and
+// only `library-main.ts` may import `@actual-app/api` and replace the global `fetch` (B15; the strict checks are in
+// create-client.boundaries.test.ts).
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -58,10 +60,11 @@ function exportedNames(file: string): string[] {
   return symbol ? checker.getExportsOfModule(symbol).map((s) => s.name) : [];
 }
 
-describe("P13, C1, K1 src/actual-sync/index.ts exports exactly the names in § Push, § Connection and § Work folder", () => {
-  it("the runtime exports are the five functions, and nothing else", () => {
+describe("P13, C1, K1, B15 src/actual-sync/index.ts exports exactly the names in § Push, § Connection, § Work folder and § Library calls", () => {
+  it("the runtime exports are the six functions, with createActualClient, and nothing else", () => {
     expect(Object.keys(push).sort()).toEqual([
       "actualBalance",
+      "createActualClient",
       "openWorkFolder",
       "planPush",
       "resolvePushTargets",
@@ -70,12 +73,13 @@ describe("P13, C1, K1 src/actual-sync/index.ts exports exactly the names in § P
     for (const value of Object.values(push)) expect(typeof value).toBe("function");
   });
 
-  it("with the types, the exports are the five functions and the twenty-eight SPEC types", () => {
+  it("with the types, the exports are the six functions and the twenty-nine SPEC types, with ActualClientOptions", () => {
     expect(exportedNames("src/actual-sync/index.ts").sort()).toEqual([
       "ActualAccount",
       "ActualBalance",
       "ActualClient",
       "ActualClientErrorKind",
+      "ActualClientOptions",
       "ActualEntry",
       "ClientResult",
       "EntryCreate",
@@ -101,6 +105,7 @@ describe("P13, C1, K1 src/actual-sync/index.ts exports exactly the names in § P
       "WorkFolderOptions",
       "WorkFolderResult",
       "actualBalance",
+      "createActualClient",
       "openWorkFolder",
       "planPush",
       "resolvePushTargets",
@@ -130,6 +135,16 @@ const CALL_FILES = [LIBRARY_CALLS, LIBRARY_FETCH];
 const CHILD_PROCESS = "node:child_process";
 /** Only library-serve.ts imports it, for file descriptor 3 (M1). */
 const NET = "node:net";
+/** The two files of T058 (B15), and the only built-ins that they may import. */
+const CREATE_CLIENT = "src/actual-sync/create-client.ts";
+const LIBRARY_MAIN = "src/actual-sync/library-main.ts";
+const T058_FILES = [CREATE_CLIENT, LIBRARY_MAIN];
+const T058_BUILTINS = ["node:module", "node:path", "node:url"];
+const LIBRARY_PACKAGE = "@actual-app/api";
+/** An import that § Imports allows T058: a built-in above in its two files, or the library in library-main.ts. */
+const forT058 = ({ file, spec }: { file: string; spec: string }) =>
+  (T058_FILES.includes(file) && T058_BUILTINS.includes(spec)) ||
+  (file === LIBRARY_MAIN && spec === LIBRARY_PACKAGE);
 
 /** Files whose code (comments removed) matches the pattern. */
 const filesWith = (pattern: RegExp) =>
@@ -149,7 +164,9 @@ describe("P13 every source file of src/actual-sync", () => {
       (file === LIBRARY_PROCESS && spec === CHILD_PROCESS) ||
       (file === LIBRARY_SERVE && spec === NET);
     expect(
-      imports.filter((i) => !isAllowed(i.spec) && !forWorkFolder(i) && !forProcess(i)),
+      imports.filter(
+        (i) => !isAllowed(i.spec) && !forWorkFolder(i) && !forProcess(i) && !forT058(i),
+      ),
     ).toEqual([]);
   });
 
@@ -160,10 +177,18 @@ describe("P13 every source file of src/actual-sync", () => {
 
   it("uses no process, network, timer, clock, randomness or console, apart from the library process (L1)", () => {
     // library-fetch.ts needs it for the type of `fetch`, and may have a method of that name; see B1 below.
-    const notFetch = (file: string) => file !== LIBRARY_FETCH;
+    // library-main.ts replaces the global `fetch` (§ Library calls, "The program").
+    const notFetch = (file: string) => file !== LIBRARY_FETCH && file !== LIBRARY_MAIN;
     expect(filesWith(/\bglobalThis\b/).filter(notFetch)).toEqual([]);
     // In the files of the library process, "process" is also a part of file names; see L1 below.
-    expect(filesWith(/\bprocess\b/).filter((file) => !LIBRARY_FILES.includes(file))).toEqual([]);
+    expect(filesWith(/\bprocess\b/).filter((file) => !LIBRARY_FILES.includes(file))).toEqual(
+      // create-client.ts names it only in the file name library-process.js (§ Library calls, "The client").
+      filesWith(/\bprocess\b/).includes(CREATE_CLIENT) ? [CREATE_CLIENT] : [],
+    );
+    const clientCode = stripComments(
+      moduleSources("actual-sync").find(({ file }) => file === CREATE_CLIENT)?.text ?? "",
+    );
+    expect(clientCode.replaceAll("./library-process.js", "")).not.toMatch(/\bprocess\b/);
     expect(filesWith(/\bfetch\s*\(/).filter(notFetch)).toEqual([]);
     expect(filesWith(/\bXMLHttpRequest\b|\bWebSocket\b/)).toEqual([]);
     const timers = filesWith(/\bsetTimeout\b|\bsetInterval\b|\bsetImmediate\b|\bAbortSignal\b/);
@@ -185,9 +210,14 @@ describe("P13 every source file of src/actual-sync", () => {
 
 describe("K1 the work folder", () => {
   it("is in one source file, work-folder.ts, and only that file imports built-ins other than node:child_process and node:net", () => {
-    const using = moduleSources("actual-sync").filter(({ text }) =>
+    // The built-ins that § Imports allows the two files of T058 do not count here (B15).
+    const using = moduleSources("actual-sync").filter(({ file, text }) =>
       importSpecifiers(text).some(
-        (spec) => spec.startsWith("node:") && spec !== CHILD_PROCESS && spec !== NET,
+        (spec) =>
+          spec.startsWith("node:") &&
+          spec !== CHILD_PROCESS &&
+          spec !== NET &&
+          !forT058({ file, spec }),
       ),
     );
     expect(using.map(({ file }) => file)).toEqual([WORK_FOLDER]);
@@ -230,7 +260,7 @@ describe("L1 the library process", () => {
   it("is in the four files that the SPEC names, each with its own function", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
     const ofProcess = files.filter(
-      (file) => file.includes("/library") && !CALL_FILES.includes(file),
+      (file) => file.includes("/library") && !CALL_FILES.includes(file) && file !== LIBRARY_MAIN,
     );
     expect(ofProcess.sort()).toEqual(LIBRARY_FILES);
     const defining = (name: string) =>
@@ -246,7 +276,9 @@ describe("L1 the library process", () => {
         .filter((spec) => spec.startsWith("node:"))
         .map((spec) => `${file} ${spec}`),
     );
-    expect(builtins.filter((use) => !use.startsWith(WORK_FOLDER)).sort()).toEqual([
+    // The two files of T058 have their own check (B15).
+    const ofT058 = (use: string) => T058_FILES.some((file) => use.startsWith(`${file} `));
+    expect(builtins.filter((use) => !use.startsWith(WORK_FOLDER) && !ofT058(use)).sort()).toEqual([
       `${LIBRARY_PROCESS} ${CHILD_PROCESS}`,
       `${LIBRARY_SERVE} ${NET}`,
     ]);
@@ -303,7 +335,8 @@ const LIBRARY_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 describe("M1 the message channel", () => {
   it("adds no file and no exported name, apart from MAX_MESSAGE_LENGTH in library-messages.ts", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
-    const known = [...SOURCE_FILES, ...CALL_FILES]; // the last two came later, with T057
+    // The call files came later, with T057, and the two files of T058 after them.
+    const known = [...SOURCE_FILES, ...CALL_FILES, ...T058_FILES];
     expect(files.filter((file) => !known.includes(file))).toEqual([]);
     const added = LIBRARY_FILES.flatMap((file) =>
       exportedNames(file)

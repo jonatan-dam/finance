@@ -32,6 +32,16 @@ export type {
   WorkFolderResult,
 } from "./types.js";
 
+import type { ActualClientOptions } from "./library-client.js";
+import type { ActualClient } from "./types.js";
+
+export type { ActualClientOptions } from "./library-client.js";
+
+/** The client for one run, with the real library (SPEC § Library calls, "The client"; T058). Stub. */
+export function createActualClient(options: ActualClientOptions): ActualClient {
+  throw new Error("not implemented", { cause: options.stepTimeoutMs });
+}
+
 export { resolvePushTargets } from "./accounts.js";
 export { actualBalance } from "./balance.js";
 export { planPush } from "./plan.js";
