@@ -65,7 +65,12 @@ const fixedPaymentArb = fc
     return { balance, bp, mode, maxRows, fee, payment: small ?? Math.max(1, aimed) };
   });
 
-describe("A15 serial invariants over generated terms (A2)", () => {
+// Measured locally on 2026-12-21: slowest loans property test 2.9 s in a full run; limit is at least 4 times that.
+const PROPERTY_TIMEOUT_MS = 15_000;
+
+describe("A15 serial invariants over generated terms (A2)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("rows follow the general invariants, number min(termMonths, principal), parts = allocate", () => {
     fc.assert(
       fc.property(principalArb, bpArb, termArb, modeArb, feeArb, (p, bp, n, mode, fee) => {
@@ -85,7 +90,9 @@ describe("A15 serial invariants over generated terms (A2)", () => {
   });
 });
 
-describe("A15 annuity invariants over generated terms (A3, A4)", () => {
+describe("A15 annuity invariants over generated terms (A3, A4)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("rows follow the general invariants, ≤ termMonths rows, level payments, falling interest", () => {
     fc.assert(
       fc.property(principalArb, bpArb, termArb, modeArb, feeArb, (p, bp, n, mode, fee) => {
@@ -126,7 +133,9 @@ describe("A15 annuity invariants over generated terms (A3, A4)", () => {
   });
 });
 
-describe("A15 fixed-payment invariants over generated inputs (A6, A8)", () => {
+describe("A15 fixed-payment invariants over generated inputs (A6, A8)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("the result equals the Rules' row loop: the same rows, or payment-too-low beyond maxRows", () => {
     fc.assert(
       fc.property(fixedPaymentArb, ({ balance, bp, mode, maxRows, fee, payment }) => {
@@ -170,7 +179,9 @@ describe("A15 fixed-payment invariants over generated inputs (A6, A8)", () => {
   });
 });
 
-describe("A15 the fee changes nothing but the fee column (A9), for every kind", () => {
+describe("A15 the fee changes nothing but the fee column (A9), for every kind", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("amortisationSchedule with fee f equals the schedule with fee 0 except fee = f on every row", () => {
     fc.assert(
       fc.property(
@@ -209,7 +220,9 @@ describe("A15 the fee changes nothing but the fee column (A9), for every kind", 
   });
 });
 
-describe("A15 pure and deterministic: same input, same rows; inputs are not mutated", () => {
+describe("A15 pure and deterministic: same input, same rows; inputs are not mutated", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("amortisationSchedule on frozen inputs, twice, gives equal results and leaves the inputs unchanged", () => {
     fc.assert(
       fc.property(
@@ -251,7 +264,9 @@ describe("A15 pure and deterministic: same input, same rows; inputs are not muta
   });
 });
 
-describe("A10 zero principal over generated valid terms gives ok with no rows", () => {
+describe("A10 zero principal over generated valid terms gives ok with no rows", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("both kinds and scheduleFromPayment", () => {
     fc.assert(
       fc.property(bpArb, termArb, modeArb, feeArb, kindArb, (bp, n, mode, fee, kind) => {

@@ -50,7 +50,12 @@ const editsStored = (h: Harness): BudgetEdits => {
   return { categories: {}, ...document.edits };
 };
 
-describe("(T046) after a live update the live parts equal those of the page after saving", () => {
+// Measured locally on 2026-12-21: slowest test 5.8 s in a full run; limit is at least 4 times that.
+const LIVE_PROPERTY_TIMEOUT_MS = 30_000;
+
+describe("(T046) after a live update the live parts equal those of the page after saving", {
+  timeout: LIVE_PROPERTY_TIMEOUT_MS,
+}, () => {
   it("for any baseline, scenario and typed edits that the planner evaluates", async () => {
     const seen = { saved: 0, unsaved: 0, rows: new Set<string>() };
     await fc.assert(
@@ -132,7 +137,9 @@ const actionArb: fc.Arbitrary<Action> = fc.oneof(
 
 const keyOf = (c: Live): string => JSON.stringify(lineInputs(c.doc).map((e) => e.value));
 
-describe("(T046) any sequence of changes, answers and failures, in any order", () => {
+describe("(T046) any sequence of changes, answers and failures, in any order", {
+  timeout: LIVE_PROPERTY_TIMEOUT_MS,
+}, () => {
   it("unsaved results always have a mark, the parts are never mixed, and the server's results come back", async () => {
     const seen = new Map<string | null, number>();
     /** The live parts of the page after saving, by the typed texts. */

@@ -309,7 +309,12 @@ const paymentCheck = (p: PaymentCase) => ({
 
 // ---- Properties ----
 
-describe("B17 the result follows the Plan rules (reference built row by row)", () => {
+// Measured locally on 2026-12-21: slowest loans property test 2.9 s in a full run; limit is at least 4 times that.
+const PROPERTY_TIMEOUT_MS = 15_000;
+
+describe("B17 the result follows the Plan rules (reference built row by row)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("plannedAmortisationSchedule equals the reference, for serial and annuity, under all four option pairs", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -327,7 +332,9 @@ describe("B17 the result follows the Plan rules (reference built row by row)", (
   });
 });
 
-describe("B17 an empty plan gives the T012 result and changes alone the T035 result, with extra 0, capitalised 0 and holiday null; extras and holidays beyond the last row change nothing", () => {
+describe("B17 an empty plan gives the T012 result and changes alone the T035 result, with extra 0, capitalised 0 and holiday null; extras and holidays beyond the last row change nothing", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   const asPlanned = (r: ReturnType<typeof amortisationSchedule>): Result =>
     r.ok ? { ok: true, value: r.value.map(planned) } : r;
 
@@ -421,7 +428,9 @@ describe("B17 an empty plan gives the T012 result and changes alone the T035 res
   });
 });
 
-describe("B17 row invariants: index 1…n, payment = interest + principal, interest + capitalised = accrued interest, balanceAfter chain, fee, row kinds, extra, only the last row at 0, repaid sum", () => {
+describe("B17 row invariants: index 1…n, payment = interest + principal, interest + capitalised = accrued interest, balanceAfter chain, fee, row kinds, extra, only the last row at 0, repaid sum", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("loan with a term", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -441,7 +450,9 @@ describe("B17 row invariants: index 1…n, payment = interest + principal, inter
   });
 });
 
-describe("B17 fixed payment: every regular row but the last pays payment, the last regular row at most payment; at most maxRows rows", () => {
+describe("B17 fixed payment: every regular row but the last pays payment, the last regular row at most payment; at most maxRows rows", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("holds for every ok result", () => {
     fc.assert(
       fc.property(paymentCaseArb, (p) => {
@@ -458,7 +469,9 @@ describe("B17 fixed payment: every regular row but the last pays payment, the la
   });
 });
 
-describe("B17 loan with a term: at most maxRows rows, never payment-too-low, at most termMonths regular rows; extend adds at most the holiday rows; keep-end ends by termMonths when no holiday reaches it", () => {
+describe("B17 loan with a term: at most maxRows rows, never payment-too-low, at most termMonths regular rows; extend adds at most the holiday rows; keep-end ends by termMonths when no holiday reaches it", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("holds for every result", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -482,7 +495,9 @@ describe("B17 loan with a term: at most maxRows rows, never payment-too-low, at 
   });
 });
 
-describe("B17 annuity with a term: between two recomputes (rule 1), every regular row but the schedule's last has the same payment", () => {
+describe("B17 annuity with a term: between two recomputes (rule 1), every regular row but the schedule's last has the same payment", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("holds for every ok annuity result", () => {
     fc.assert(
       fc.property(
@@ -503,7 +518,9 @@ describe("B17 annuity with a term: between two recomputes (rule 1), every regula
   });
 });
 
-describe("B17 serial: with no extras and no full holidays under extend, the regular rows' principal parts are allocate(B, termMonths) in order", () => {
+describe("B17 serial: with no extras and no full holidays under extend, the regular rows' principal parts are allocate(B, termMonths) in order", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("holds for every ok serial result", () => {
     fc.assert(
       fc.property(
@@ -525,7 +542,9 @@ describe("B17 serial: with no extras and no full holidays under extend, the regu
   });
 });
 
-describe("B17 fixed payment: adding an extra to an ok plan gives ok, at most as many rows, and no higher opening balance on any row", () => {
+describe("B17 fixed payment: adding an extra to an ok plan gives ok, at most as many rows, and no higher opening balance on any row", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("holds for every ok result", () => {
     fc.assert(
       fc.property(
@@ -555,7 +574,9 @@ describe("B17 fixed payment: adding an extra to an ok plan gives ok, at most as 
   });
 });
 
-describe("B17 pure and deterministic: the same input gives the same result; the plan, its arrays and the other inputs are not mutated", () => {
+describe("B17 pure and deterministic: the same input gives the same result; the plan, its arrays and the other inputs are not mutated", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("deeply frozen inputs, two calls, loan with a term", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
