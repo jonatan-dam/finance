@@ -276,6 +276,12 @@ const profile = z.strictObject({
   balance_type: nonEmpty("balance_type").exactOptional(),
 });
 
+/** Where an account goes in Actual (T060); a repeated account_id is checked in rules.ts. */
+const accountActual = z.strictObject(
+  { account_id: nonEmpty("account_id"), start_date: isoDate },
+  { error: "actual must be an object with account_id and start_date" },
+);
+
 const account = z.strictObject({
   id,
   bank: id,
@@ -284,6 +290,7 @@ const account = z.strictObject({
     error: "kind must be checking, savings, credit_card or other",
   }),
   on_budget: z.boolean({ error: "must be true or false" }),
+  actual: accountActual.exactOptional(),
 });
 
 const loanRate = z.discriminatedUnion(
@@ -424,6 +431,44 @@ const alerts = z.strictObject({
   tax_card_gap_ore: money,
 });
 
+/**
+ * Largest `actual.step_timeout_ms` (T060): the largest timer delay (`src/actual-sync/SPEC.md` § Library
+ * process). A SPEC range bound like MAX_TCP_PORT, not a rate, limit or tax value.
+ */
+const MAX_STEP_TIMEOUT_MS = 2147483647;
+
+/** An absolute POSIX path (starts with `/`) with no `..` segment (SPEC, T009). */
+function isAbsoluteNoDotDot(s: string): boolean {
+  return s.startsWith("/") && !s.split("/").includes("..");
+}
+
+/** Control-character ranges U+0000–U+001F and U+007F–U+009F (SPEC, as for server_url). */
+const LAST_C0_CONTROL = 0x1f;
+const FIRST_C1_RANGE = 0x7f;
+const LAST_C1_CONTROL = 0x9f;
+const WHITESPACE_PATTERN = /\s/;
+
+function hasControlChar(s: string): boolean {
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c <= LAST_C0_CONTROL || (c >= FIRST_C1_RANGE && c <= LAST_C1_CONTROL)) return true;
+  }
+  return false;
+}
+
+/**
+ * Work directory as written (SPEC, T060): absolute, no `..` segment, no `*` (the library process's
+ * permission model reads it as a prefix wildcard), no whitespace or control character.
+ */
+function isAllowedWorkDir(s: string): boolean {
+  return (
+    isAbsoluteNoDotDot(s) && !s.includes("*") && !WHITESPACE_PATTERN.test(s) && !hasControlChar(s)
+  );
+}
+
+const WORK_DIR_MESSAGE =
+  "work_dir must be an absolute path with no .. segment, no *, and no whitespace or control character";
+
 const actual = z.strictObject({
   server_url: z.string({ error: "server_url must be a URL" }).refine(isAllowedServerUrl, {
     error:
@@ -431,12 +476,17 @@ const actual = z.strictObject({
   }),
   budget_ref: secretRef,
   api_key_ref: secretRef,
+  max_deletes_per_account: int(0, undefined, "max_deletes_per_account must be a safe integer ≥ 0"),
+  work_dir: z
+    .string({ error: WORK_DIR_MESSAGE })
+    .refine(isAllowedWorkDir, { error: WORK_DIR_MESSAGE }),
+  encryption_password_ref: secretRef.exactOptional(),
+  step_timeout_ms: int(
+    1,
+    MAX_STEP_TIMEOUT_MS,
+    "step_timeout_ms must be an integer from 1 to 2147483647",
+  ),
 });
-
-/** An absolute POSIX path (starts with `/`) with no `..` segment (SPEC, T009). */
-function isAbsoluteNoDotDot(s: string): boolean {
-  return s.startsWith("/") && !s.split("/").includes("..");
-}
 
 const store = z.strictObject({
   path_ref: secretRef,

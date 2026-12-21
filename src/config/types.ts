@@ -247,16 +247,14 @@ export type ActualConfig = {
   readonly server_url: string;
   readonly budget_ref: SecretRef;
   readonly api_key_ref: SecretRef;
-  // T060 stub: max_deletes_per_account, work_dir and step_timeout_ms are optional only until the schema
-  // returns them; the SPEC makes them required (criterion AS11 fails until then).
   /** Most entries one run may delete in one account; a safe integer ≥ 0 (T060). */
-  readonly max_deletes_per_account?: number;
+  readonly max_deletes_per_account: number;
   /** Absolute path of the directory for the budget copy of a run, returned as written (T060). */
-  readonly work_dir?: string;
+  readonly work_dir: string;
   /** Reference to the password of a budget with end-to-end encryption; absent when the input has none (T060). */
   readonly encryption_password_ref?: SecretRef;
   /** Time limit for one client call in milliseconds; an integer from 1 to 2147483647 (T060). */
-  readonly step_timeout_ms?: number;
+  readonly step_timeout_ms: number;
 };
 export type StoreConfig = {
   readonly path_ref: SecretRef;
