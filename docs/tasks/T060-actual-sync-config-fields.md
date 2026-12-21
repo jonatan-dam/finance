@@ -25,38 +25,84 @@ Not in this task:
   the spec phase.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/config/SPEC.md` § Acceptance criteria › Actual sync options (T060); the SPEC is the source.
+
+Every case starts from `fixtures/config/valid.json` as the tests phase changes it (AS1): `actual` has
+`max_deletes_per_account` 10, `work_dir` `"/run/example-app/actual"` and `step_timeout_ms` 60000, and no
+`encryption_password_ref`; `accounts[0]` (`acc-001`) has `actual` `A` =
+`{"account_id": "synthetic-actual-account-1", "start_date": "2026-03-01"}`, and `accounts[1]` (`acc-002`)
+has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nickname": "spare", "kind":
+"savings", "on_budget": true}` appended to `accounts`.
+
+- [ ] AS1 Fixture and example. The tests phase adds the three required fields and `A`, as stated above, to
+      `fixtures/config/valid.json`. It adds `max_deletes_per_account`, `work_dir`,
+      `encryption_password_ref` and `step_timeout_ms` to `ACTUAL_FIELDS` in
+      `src/config/config.server-url-keys.properties.test.ts`, and changes no other approved test.
+      `config/example.json` carries all four new `actual` fields and an `actual` mapping on at least one
+      account but not on all, with synthetic values, and loads with `ok: true`. The approved config and
+      actual-sync tests then pass unchanged. If any other approved test fails, the phase stops and reports it.
+- [ ] AS2 Mapping accepted: the fixture loads, the returned `accounts[0].actual` deep-equals `A`, and the
+      returned `accounts[1]` has no `actual` key (`"actual" in account` is false). Each of these as
+      `accounts[0].actual.account_id` loads and is returned unchanged: `" "`, `"x"`, a string of 300 `a`,
+      `"Konto ø"` and `"acc-001"` (the app's own account id).
+- [ ] AS3 Mapping rejected, each a single change giving `invalid-schema` at the stated path:
+      `accounts[0].actual` `null`, `[]`, `"x"` and `1` at `accounts[0].actual`; `{}` at both
+      `accounts[0].actual.account_id` and `accounts[0].actual.start_date`; an extra key `note` at
+      `accounts[0].actual.note`; `account_id` `""`, `null`, `1` and removed at
+      `accounts[0].actual.account_id`; `start_date` `"2026-02-30"`, `"2026-3-1"`, `""`, `null`, `20260301`
+      and removed at `accounts[0].actual.start_date`.
+- [ ] AS4 Each Actual account once: `A` also on `accounts[1]` gives exactly one issue, at
+      `accounts[1].actual.account_id`. `A` on all three accounts (with a third account) gives exactly two
+      issues, at `accounts[1].actual.account_id` and `accounts[2].actual.account_id`, and none at
+      `accounts[0]`. Ids `"a"` and `"A"`, and `"a"` and `"a "`, on `accounts[0]` and `accounts[1]` load.
+      Two accounts with different ids and the same `start_date` load. `""` on `accounts[0]` and on
+      `accounts[1]` gives one issue at each of their `account_id` paths, and none for the repeat.
+- [ ] AS5 `actual.max_deletes_per_account` accepts `0`, `1` and `9007199254740991`, returned unchanged.
+      It rejects `-1`, `1.5`, `"10"`, `null`, `true`, `9007199254740992` and removed, at
+      `actual.max_deletes_per_account`.
+- [ ] AS6 `actual.step_timeout_ms` accepts `1`, `60000` and `2147483647`, returned unchanged. It rejects
+      `0`, `-1`, `1.5`, `"60000"`, `null`, `2147483648` and removed, at `actual.step_timeout_ms`.
+- [ ] AS7 `actual.work_dir` accepts, each returned exactly: `"/run/example-app/actual"`, `"/"`,
+      `"/a/./b"`, `"/a//b/"`, `"/a..b/c"`, `"/a/.../b"`, `"/a/b.."` and `"/data/ø"`.
+- [ ] AS8 `actual.work_dir` rejects each of these with exactly one issue, at `actual.work_dir`: `""`,
+      `"run/x"`, `"./x"`, `"/a/../b"`, `"/a/.."`, `"/.."`, `"/a/*"`, `"/a*b"`, `"/a b"`, `" /a"`,
+      `"/a\t"`, `"/a\n"`, `"/a\u0000"`, `"/a\u007f"`, `"/a\u0085"`, `"/a\u00a0"`, `"/a\u2028"`,
+      `"/a/../b c*"` (several rules broken), `null`, `1`, `["/a"]` and removed.
+- [ ] AS9 `actual.encryption_password_ref`: without it the returned `actual` has no such key;
+      `"secret:actual-encryption-password"` is returned unchanged; the same value as `api_key_ref` loads.
+      `""`, `"plain-password"`, `"secret:Upper"`, `null` and `1` are rejected at
+      `actual.encryption_password_ref`.
+- [ ] AS10 Together and without values: one config with `accounts[0].actual.start_date` `"2026-02-30"`,
+      `accounts[1].actual` `{"account_id": "synthetic-actual-account-1", "start_date": "2026-04-01"}`
+      (a repeat), `max_deletes_per_account` `-1`, `step_timeout_ms` `0`, `work_dir` `"x"` and
+      `encryption_password_ref` `"x"` gives at least those six issues, at their paths. No issue `message`
+      and no `formatConfigIssues` line contains a value from the new fields, checked with `account_id`
+      `"zz-distinct-actual-id-zz"` on two accounts, `start_date` `"zz-distinct-date-zz"`, `work_dir`
+      `"/zz-distinct-dir-zz/*"`, `encryption_password_ref` `"zz-distinct-pass-zz"`,
+      `max_deletes_per_account` `987654.5` and `step_timeout_ms` `987653.5`.
+- [ ] AS11 Types and freezing (type-level test, plus `Object.isFrozen`): `AccountActualConfig` is exported
+      from `src/config/index.ts` and is exactly `{ readonly account_id: string; readonly start_date:
+      IsoDate }`. `AccountConfig` has `readonly actual?: AccountActualConfig`. `ActualConfig` has
+      `max_deletes_per_account: number`, `work_dir: string` and `step_timeout_ms: number`, required and
+      readonly, and `encryption_password_ref?: SecretRef`, readonly. In a loaded config,
+      `accounts[0].actual` is frozen.
+- [ ] AS12 Property tests (fast-check) check every T060 invariant (`src/config/SPEC.md` § Invariants, T060).
+      The generators cover 1–4 accounts (on `bank-a` and `bank-b`), each mapped or not, with ids drawn from
+      a small set so that repeats occur, valid and invalid `start_date` values, and `work_dir` strings built
+      from `/`, `.`, `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, in progress. The session reached the context limit while waiting for the
-  owner's answers to interview round 1. Nothing is written in `src/config/SPEC.md` yet.
-- **Done:** read the task, `src/config/SPEC.md`, `src/config/CLAUDE.md`, `src/actual-sync/SPEC.md`
-  (§ Push types, § Work folder, § Library process options, § Config options, § Out of scope), the
-  actual `actual` sections of `config/example.json` and `fixtures/config/valid.json`. Asked round 1.
-- **Next step:** ask the owner the round 1 questions below again (or read the answers if given), then
-  write the new section at `#actual-sync-options` in `src/config/SPEC.md`: types in § Public API
-  (`AccountConfig.actual?`, the new `ActualConfig` fields, a type-level check that `AccountConfig` is
-  assignable to actual-sync's `PushAccountConfig`), validation rules, acceptance criteria (start from
-  `fixtures/config/valid.json`; the tests phase adds the three required fields to it and to
-  `config/example.json`, and maps at least one account), invariants, examples, Config options rows,
-  Out of scope, Open questions. Copy the criteria into this file.
-- **Round 1 questions (defaults in brackets):**
-  1. Are `max_deletes_per_account`, `work_dir` and `step_timeout_ms` required, as in the actual-sync
-     SPEC, or do some get defaults? [all three required]
-  2. Load-time checks on the `work_dir` string: the `store.tables_dir` rule (starts with `/`, no `..`
-     segment) plus no `*` and no whitespace or control character; or the `tables_dir` rule only; or
-     non-empty only. [`tables_dir` rule + no `*` + no whitespace or control character]
-  3. Format of `accounts[].actual.account_id`: non-empty string only; printable ASCII with a length
-     cap; or UUID only. [non-empty string only]
-  4. A repeated `account_id` (exact string compare): `invalid-schema` at each repeat's
-     `accounts[i].actual.account_id`; `invalid-reference` there; or one issue at `accounts`.
-     [`invalid-schema` at each repeat, first use not reported]
-  5. No upper bound on `max_deletes_per_account` beyond the safe-integer limit, no rule between
-     `encryption_password_ref` and other `*_ref` fields, no check of `start_date` against today.
-     [as stated]
-- **Failing checks:** none run (spec phase).
-- **Files changed:** `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
-- SPEC-QUESTION: round 1 of the interview is unanswered (questions above).
+- **Phase and state:** spec done; waiting at the spec gate for the owner's approval.
+- **Done:** the owner answered interview round 1 (all defaults). Wrote `src/config/SPEC.md` § Actual sync
+  options (types, validation rules), criteria AS1–AS12, T060 invariants, examples, Config options rows,
+  Out of scope and Open questions; added a pointer in `src/actual-sync/SPEC.md` § Config options; copied
+  the criteria here. Commit "T060: hand-off spec".
+- **Next step:** after `pnpm task approve T060 spec`, the tests phase writes the AS1–AS12 tests, changes
+  `fixtures/config/valid.json` and `config/example.json` as AS1 says, and adds the four names to
+  `ACTUAL_FIELDS` in `src/config/config.server-url-keys.properties.test.ts`.
+- **Failing checks:** none (`pnpm public:check` passes; no code changed).
+- **Files changed:** `src/config/SPEC.md`, `src/actual-sync/SPEC.md`,
+  `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T011, T014, T033, T038); the field list comes from
@@ -66,3 +112,21 @@ Not in this task:
 - `actual.server_url`, `actual.budget_ref` and `actual.api_key_ref` exist and stay unchanged [V] (same SPEC
   section).
 - No new dependency is needed [L].
+- Interview round 1 (2026-12-21), all defaults taken [U: decision]:
+  - `max_deletes_per_account`, `work_dir` and `step_timeout_ms` are required, with no defaults; no upper
+    bound on `max_deletes_per_account`; no rule between `encryption_password_ref` and other `*_ref` fields;
+    `start_date` is not compared with today.
+  - `work_dir` at load: the `store.tables_dir` rule plus no `*` and no whitespace or control character
+    (as defined for `actual.server_url`); one issue at `actual.work_dir`. File-system checks stay at run time.
+  - `account_id`: any non-empty string.
+  - A repeated `account_id` (exact compare of valid ids) is `invalid-schema` at each repeat's
+    `accounts[i].actual.account_id`; the first use is not reported.
+- The anchor stays `#actual-sync-options`; the section is `src/config/SPEC.md` § Actual sync options [V].
+- 12 acceptance criteria (AS1–AS12), so the task is not split [U: decision].
+- The tests phase may add the four new field names to `ACTUAL_FIELDS` in the approved T020 property test,
+  because otherwise its generator could pick a now-known key as "unknown" (AS1) [L].
+- The type check that `AccountConfig` is assignable to `PushAccountConfig` already exists in
+  `src/actual-sync/push.types.test.ts`; AS1 requires it to keep passing [V] (repository source, 2026-12-21).
+- `step_timeout_ms` upper bound 2147483647 repeats `src/actual-sync/SPEC.md` § Library process [L]; it is a
+  runtime limit, not a fact, so no placeholder fact is added [U: decision].
+- No new fact is needed; `data/facts.json` is unchanged [L].
