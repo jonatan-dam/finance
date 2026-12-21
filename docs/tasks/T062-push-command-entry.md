@@ -96,9 +96,10 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 | H10 work directory | | |
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T062-plan.md` with 5 steps, commit "T062: hand-off plan". Before that: commits "T062: hand-off
-  spec" and "T062: hand-off tests", with tests for PE1 to PE9, M6 and M7. Test files (frozen):
+- **Phase and state:** implement, done; ready for review. The check by hand (H1 to H10) is still open.
+- **Done:** all 5 steps of the plan, without deviations: commits "T062: add the entry file of the push command" and
+  "T062: add the finance:push script". The diff of `package.json` against `main` is that one line; the lockfile is
+  unchanged. All tests of PE1 to PE9, M6 and M7 pass; M6 and M7 needed no code. Test files (frozen):
   - `src/push-command/push-command.exports.test.ts` (changed): PE1 (`main.ts` exists, exports nothing, its imports,
     imported by no file); PC1 now leaves out `main.ts` only.
   - `src/push-command/push-command.entry-start.test.ts`: PE2, PE3, PE8, E1 to E4.
@@ -121,12 +122,14 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
   `process.exit`]. The clean-up and the output are done by then. The tests send the signals until the run folder is gone
   and want exit code 2; they accept both ways to end. To decide: accept this window (amend PE5 and E7), or end with
   `process.exit` once the output is written (amend step 6). H9 can show it too (Ctrl+C many times quickly). The plan
-  recommends the first and builds step 6 as it is; the approved tests accept both.
-- **Next step:** owner: the plan gate, with the question above. Then the implement phase, from step 1 of the plan:
-  `main.ts`, then the `package.json` script. The check by hand comes after that, before merge.
-- **Failing checks:** no check was run in the plan phase. From the tests phase: the 28 tests of `main.ts` in the four
-  `src/push-command` files fail until it exists (expected), and B11 and B14 fail in the AI sandbox only.
-- **Files changed:** docs/tasks/T062-plan.md, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
+  recommends the first, and `main.ts` follows it: step 6 as it is. The words of PE5 and E7 are not amended yet.
+- **Next step:** the review and the security pass. Then the user of the app does the check by hand on this branch, before
+  merge, and fills in the table above.
+- **Failing checks:** `pnpm test`: 9 of 8198 tests fail, all in B11 and B14 of `src/actual-sync`, which are known to fail
+  in the AI sandbox only; not run outside it in this session. So `pnpm check` stops at that part here. Its other parts
+  were run one by one and pass.
+- **Files changed:** src/push-command/main.ts, src/push-command/types.ts, package.json,
+  docs/tasks/T062-push-command-entry.md, docs/STATUS.md
 
 ## Decisions and assumptions (with labels)
 - The scope is the follow-up described in `src/push-command/SPEC.md` §Out of scope and `src/actual-sync/SPEC.md` §Out of
