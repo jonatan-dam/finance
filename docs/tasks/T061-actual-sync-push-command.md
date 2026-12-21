@@ -1,10 +1,10 @@
 ---
 id: T061
-title: "Actual sync: store the pushed list, connect fetch, store and push, add a push command"
-module: actual-sync
+title: "Actual sync: store the pushed list and wire the push run behind a command function"
+module: push-command
 type: feature
 risk: security
-spec: src/actual-sync/SPEC.md#push-command
+spec: src/push-command/SPEC.md#push-command
 allow_deps: false
 paths: []
 created: 2026-12-21
@@ -19,25 +19,135 @@ inherited open file descriptors away from the library process. The spec phase wr
 stops at the spec gate. The task ends with the check by hand against a local test Actual server with synthetic
 data, before first use (§Library calls).
 
+Narrowed in the spec phase (see Decisions): T061 is the store part (`src/store/SPEC.md` §Pushed lists) and the
+composition root `runPushCommand` in a new module `src/push-command` (`src/push-command/SPEC.md` §Push command), with
+records from a synthetic file. The entry file, signal wiring, `--disable-sigusr1`, inherited descriptors, the two T056
+points and the check by hand move to a follow-up task.
+
 Not in this task:
 - The schedule of runs and a preview command, unless the spec phase finds them needed for the push command.
 - Sending `kept`, deletes, account issues, a stopped run or a `closeError` anywhere (alerts).
 - Comparing balances and matching transfers (reconcile).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+
+From `src/store/SPEC.md` § Acceptance criteria, Pushed lists (T061). T061 amends S1, S9 and S12 and the Scenarios
+examples 1 and 13, because the schema version is now 2. The test-writer of T061 updates the tests of those criteria,
+and every test that sets a version above the supported one uses 3. The implementer changes no test.
+
+- [ ] PL1 `src/store/index.ts` also exports the type `PushedListRepository`, and an open store has `pushedLists`. S1
+      to S3 still hold with this addition.
+- [ ] PL2 A new store has `user_version` 2 and exactly the tables `store_meta`, `scenarios` and `pushed_lists`
+      (amends S9 and example 1). A version-1 store made by the test with the SQL of migration 1, its key check and one
+      scenario opens with `ok`, then has `user_version` 2 and the table `pushed_lists`, and the scenario reads back
+      unchanged. A database with `user_version` 3 gives `{ kind: "schema-too-new", found: 3, supported: 2 }`, and its
+      file bytes are unchanged (amends S12 and example 13). A version-1 store that already holds a table
+      `pushed_lists` gives `open-failed`, and its `user_version` stays 1.
+- [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
+      pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
+      saving one account leaves another account's list unchanged; a list is still there after closing and reopening
+      with the same key. Mutating a returned array, or the input array after `save` resolves, does not change what is
+      stored.
+- [ ] PL4 After saving a list whose ids and Actual account id hold distinctive markers, no file in the store
+      directory contains a marker as UTF-8, nor the key bytes. Two saves of the same list store different blobs. A
+      blob copied in the test to another account id, a blob with one flipped byte, and a document sealed by the test
+      that has an extra key, ids out of order, a repeated id or an empty `actualAccountId` each give `storage` from
+      `get`.
+- [ ] PL5 `get` and `save` reject with `RangeError`, and nothing is written, for: the account ids `""`, `"Acc-1"`,
+      `"-a"` and `"a b"`; an Actual account id `""` or a number; `ids` that are not an array, hold a number, are out of
+      order (`["r2", "r1"]`) or repeat an id (`["r1", "r1"]`). No thrown message holds a marker from an argument.
+      After `close()`, both give `storage`.
+- [ ] PL6 Every Pushed lists example below passes as a test; every fixture carries `"_synthetic": true` where it has
+      a place for it.
+
+From `src/push-command/SPEC.md` § Acceptance criteria, Push command (T061). Tests use temporary directories for the
+config, the secrets, the store and the records file, synthetic values only, and the in-memory fake `ActualClient` of
+`src/actual-sync`'s Connection tests, made through `createClient`. No test uses a real server, the real library, the
+instance config or a real key.
+
+- [ ] PC1 `src/push-command/index.ts` exports exactly `runPushCommand` and the type `PushCommandIo`. The module imports
+      only the five index files in §Imports and disk, no `node:` built-in and no package. `package.json` has no new
+      dependency and no new script, and the module has no entry file.
+- [ ] PC2 Each case of §Arguments that is refused gives 1 with the usage message, and a relative records path or one
+      with a `..` segment gives 1 with its message. `--preview --records F` and `--records F --preview` are accepted.
+      In each refused case `createClient` is not called, and no message holds a distinctive marker from the arguments.
+- [ ] PC3 Each rule of §Records file gives 1 with its message: a missing file, a symbolic link, a file of
+      `MAX_RECORDS_FILE_BYTES` + 1 bytes, `{`, a top-level list, an extra top-level key, `_synthetic` false or `"true"`,
+      a record without `description` or with an extra key, an `amount` of 0.5, a `status` of `"settled"`, an empty
+      `id`, and a record whose `accountId` is not configured. A file of exactly `MAX_RECORDS_FILE_BYTES` with a valid
+      form is accepted. A record with the date `2026-02-30`, and two records with the same id, are accepted here and
+      give `invalid` for their account.
+- [ ] PC4 With no mapped account the command prints `no account is mapped to Actual` and gives 0, also when
+      `FINANCE_SECRETS_DIR` is unset; `createClient` is not called and no store file is created. A config error, each
+      missing secret, a wrong store key and a failing `pushedLists.get` each give 1 with the message of §Messages, and
+      `createClient` is not called.
+- [ ] PC5 `createClient` gets exactly the options of §Order of a command, with and without
+      `encryption_password_ref`. `runPush` gets every configured account in config order, each with its records in
+      file order and its saved list (`[]` without `actual`), mode `"push"` or `"preview"` as in the arguments, and
+      `maxDeletes` from the config.
+- [ ] PC6 In mode push, each `done` account's `pushed` is saved under its configured Actual account id, and the lists
+      of every other account are unchanged. In mode preview nothing is saved and the fake gets no write or `sync`
+      call. A list saved for another Actual account id reads as `[]` and is replaced after a `done` run (C9). A second
+      command with the same file after C1 makes no `create`, `update`, `remove` or `sync` call and gives 0.
+- [ ] PC7 When `stopped` resolves during a client call, `close` is called before that call answers. Accounts that
+      were `done` before are saved, `stopped by a signal` is printed, and the result is 2 (C5). When `stopped` has
+      resolved before step 8, the result is 1, and `createClient` is not called.
+- [ ] PC8 Every line of `out` and `err` matches one of the forms of §Output and §Messages: the summary in config order
+      with kept counts per reason and file positions for `invalid`, and one `call` line per client call, `close`
+      included. With distinctive markers in record ids, descriptions, amounts, the Actual account ids, the budget id,
+      the API key, the password, the server address and every path, no line holds a marker.
+- [ ] PC9 The exit code follows §Exit codes for each of: all `done`; all `planned`; a stop at `sync`; a `closeError`;
+      `invalid`; `too-many-deletes`; an issue `not-found` and one `closed`, each alone; an issue `unmapped` beside a
+      `done` account (0); a failed save; a signal.
+- [ ] PC10 `runPushCommand` never rejects: when `createClient` throws, the result is 1; when a fake client call throws
+      or `out` and `err` throw on every line, the command still resolves with 0, 1 or 2. Whenever `open` was called,
+      `close` was called before the promise resolved.
+- [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits at the spec gate.
+- **Done:** new `src/push-command/SPEC.md` (§Push command) and `CLAUDE.md`; `src/store/SPEC.md` §Pushed lists
+  (migration 2, PL1–PL6, amendments to S9, S12 and examples 1 and 13); pointers in `src/actual-sync/SPEC.md` (Out of
+  scope, the descriptor open question); `src/store/CLAUDE.md` and `src/secret-refs/CLAUDE.md`. Acceptance criteria
+  copied above. Commit "T061: hand-off spec".
+- **Next step:** the owner approves (`pnpm task approve T061 spec`) and creates the follow-up task
+  (`pnpm task new "Actual sync: push command entry with signal handling and the check by hand"`); then the tests phase.
+- **Failing checks:** none (`pnpm public:check` passes).
+- **Files changed:** docs/tasks/T061-actual-sync-push-command.md, docs/STATUS.md, src/push-command/SPEC.md,
+  src/push-command/CLAUDE.md, src/store/SPEC.md, src/store/CLAUDE.md, src/actual-sync/SPEC.md,
+  src/secret-refs/CLAUDE.md
 
 ## Decisions and assumptions (with labels)
 - Type feature with a spec phase first, risk security, and the check by hand stays in this task: decided by the
-  owner when the task was created (2026-12-21).
-- The SPEC anchor `#push-command` is a placeholder; the spec phase names the section and updates `spec:` [U].
-- Whether the `pushed` list lives in the store module or in actual-sync, and whether it is encrypted like other
-  financial data, is for the spec phase [U].
-- Open points to settle in the spec phase, from docs/STATUS.md: inherited open file descriptors (SPEC § Open
-  questions); T056 points without a test (memory use of a long line sent one byte at a time; the byte order
-  mark); T057 points without a test (`blob:` addresses and `"opaqueredirect"` in `library-fetch.ts`; a call
-  before a successful `open`) [U].
-- `pnpm task facts actual.api.budget_list` is still [?] and waits on the owner; the check by hand depends on it [?].
+  owner when the task was created (2026-12-21). Changed in the spec phase: the check by hand moves to the follow-up
+  task below (owner, 2026-12-21).
+- Split in two, each tested and merged on its own [U: decision, owner, spec phase]. T061: the store part and the
+  composition root `runPushCommand`. Follow-up task: "Actual sync: push command entry with signal handling and the
+  check by hand" (entry file and script with `--disable-sigusr1` and its SIGUSR1 test, signals turned into `stopped`,
+  `createActualClient` passed in, the install requirement on inherited descriptors, tests for the two T056 points,
+  and the check by hand). T061 still has 17 criteria (PL1–PL6, PC1–PC11), because the store migration, the wiring
+  and the output each need their own checks. Splitting further would leave a store part that nothing uses.
+- Records come through the command from a file that must carry `"_synthetic": true`, because nothing stores records
+  yet (the store has no records table, and ingest's storing and the fetch are not specified). Fetch is not part of
+  T061. The ingest task that stores records plugs into the same place [U: decision, owner].
+- The composition root lives in a new module `src/push-command`, because only entry points may import `secret-refs`
+  (ADR 0012). actual-sync's import rules stay unchanged [U: decision, owner].
+- The `pushed` list lives in the store (the only module that writes to disk), encrypted like scenarios, because it
+  holds record ids. One row per configured account. A list saved for another Actual account reads as `[]` and is
+  replaced on the next save [U: decision, owner]. Migration 2 makes the schema version 2. This amends S1, S9, S12 and
+  the Scenarios examples 1 and 13, so the tests phase updates those tests.
+- `store` is on the ultrareview list (`.claude/roles.json`). The runner does not remind about it, because this task's
+  module is `push-command`, so the owner runs it before merging [U].
+- Preview is a flag of the same command (`--preview`) [U: decision, owner].
+- Exit codes 0 / 1 / 2 (§Exit codes) [U: decision, owner].
+- The output holds counts, kinds and reasons only, never balances or record data [U: decision, owner].
+- A records file with a record for an unconfigured account is refused (1). Accounts that are `done` are saved after a
+  stop signal. No mapped account gives 0 [U: decision, owner].
+- Inherited open file descriptors are not closed by the app. Starting the command without them becomes an install
+  requirement, written down and checked by hand in the follow-up [U: decision, owner]. Node.js cannot tell them from
+  its own descriptors [L].
+- The T057 points without a test are covered by B16 of T058 (blob addresses, `"opaqueredirect"`, a call before
+  `open`) [V: `src/actual-sync/SPEC.md` B16]. The two T056 points go to the follow-up [U: decision].
+- Fact `actual.api.budget_list` is [L] (checked 2026-12-21), not [?] as noted when the task was created. The
+  follow-up's check by hand runs it; T061 does not depend on it [V: `data/facts.json`].
+- No new public fact is needed for T061.

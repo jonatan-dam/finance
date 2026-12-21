@@ -220,8 +220,8 @@ amount is equal, for example when a pending transfer is booked.
   `pushed` list only tells "never pushed" from "deleted by the user".
 - A `pushed` list belongs to one target: one `accountId` together with one `actualAccountId`. When an
   account is mapped to another Actual account, the caller starts with an empty list, so everything from the
-  start date is created there. The old entries stay where they are. `planPush` cannot check this; the task
-  that stores the list implements it.
+  start date is created there. The old entries stay where they are. `planPush` cannot check this; the store
+  implements it (`src/store/SPEC.md` §Pushed lists, T061).
 - The caller saves `pushedAfter` only after all operations have succeeded. If a push stops halfway, the
   next one reads Actual again and plans only what is missing. With `runPush` (§Connection), the list to save
   is `pushed` of a `done` account.
@@ -1588,11 +1588,14 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
   removing `flush` from any file call but `fs.promises.writeFile` (ADR 0018).
 - Changing how `pnpm test:prove` copies `node_modules`: an owner chore outside the task roles.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
-- Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
-  resolving the secrets, the schedule, a command for the preview, and a handler that calls `close` when the
-  command gets a stop signal (SIGINT, SIGTERM or SIGHUP) and exits after it. The command must start Node.js with
-  `--disable-sigusr1`, and a test must show that SIGUSR1 does not open its inspector (§Library process, Limits). The
-  same task does the check by hand before first use (§Library calls).
+- Storing the `pushed` list and wiring the run: T061 (`src/store/SPEC.md` §Pushed lists and
+  `src/push-command/SPEC.md`). It resolves the secrets, has a preview flag, and calls `close` when `stopped`
+  resolves. Its records come from a synthetic file until ingest stores records.
+- Follow-up task of T061: the entry file of the push command. It starts Node.js with `--disable-sigusr1`, with a test
+  that SIGUSR1 does not open its inspector (§Library process, Limits), and turns SIGINT, SIGTERM and SIGHUP into
+  `stopped`. It also covers inherited open file descriptors (§Open questions), tests for the two T056 points without a
+  test, and the check by hand before first use (§Library calls).
+- Storing records and balances, the fetch and the schedule (ingest and store).
 - Running the library as a separate user of the operating system.
 - Creating the work directory or changing its permissions, checking that it is memory-backed, and overwriting
   deleted data. Checks of access lists (ACLs), of parent directories and for a run as root.
@@ -1645,8 +1648,11 @@ also tried on Node.js 26.13.1 with invented values, without the library:
   much memory a run has where the app is installed is not known [?]; with a much smaller heap, M5 says nothing.
 - The process can inherit open file descriptors from the program that starts the app, and the library could use them.
   Tried: an open pipe or socket with a high number, passed on by the program that started the tests, was also open in
-  the process [L]. Whether this happens where the app is installed is not known [?]. The task for the push command
-  decides how to prevent it.
+  the process [L]. Whether this happens where the app is installed is not known [?]. Decided in the T061 spec phase
+  [U: decision, owner]: the app does not close them. It must be started without inherited descriptors, for example by
+  a service manager that passes only the standard input, output and error. The follow-up task with the push command's
+  entry file writes this down and lists the library process's descriptors in the check by hand. Node.js cannot tell
+  inherited descriptors from its own, so closing them in the app was not chosen [L].
 
 For the library calls. These points were written before the library was installed; those tried since say so:
 
