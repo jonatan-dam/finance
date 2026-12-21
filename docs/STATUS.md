@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Actual sync: storing the `pushed` list with wiring of fetch, store and push, stop signals, a push command
+1. T061 Actual sync: storing the `pushed` list with wiring of fetch, store and push, stop signals, a push command
    with `--disable-sigusr1` (ADR 0017) and the check by hand on a local test server. The config fields
    (work directory, account mapping, run settings) exist since T060.
    T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
