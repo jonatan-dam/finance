@@ -28,7 +28,35 @@ Not in this task:
 (filled at the spec gate)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, in progress. The session reached the context limit while waiting for the
+  owner's answers to interview round 1. Nothing is written in `src/config/SPEC.md` yet.
+- **Done:** read the task, `src/config/SPEC.md`, `src/config/CLAUDE.md`, `src/actual-sync/SPEC.md`
+  (§ Push types, § Work folder, § Library process options, § Config options, § Out of scope), the
+  actual `actual` sections of `config/example.json` and `fixtures/config/valid.json`. Asked round 1.
+- **Next step:** ask the owner the round 1 questions below again (or read the answers if given), then
+  write the new section at `#actual-sync-options` in `src/config/SPEC.md`: types in § Public API
+  (`AccountConfig.actual?`, the new `ActualConfig` fields, a type-level check that `AccountConfig` is
+  assignable to actual-sync's `PushAccountConfig`), validation rules, acceptance criteria (start from
+  `fixtures/config/valid.json`; the tests phase adds the three required fields to it and to
+  `config/example.json`, and maps at least one account), invariants, examples, Config options rows,
+  Out of scope, Open questions. Copy the criteria into this file.
+- **Round 1 questions (defaults in brackets):**
+  1. Are `max_deletes_per_account`, `work_dir` and `step_timeout_ms` required, as in the actual-sync
+     SPEC, or do some get defaults? [all three required]
+  2. Load-time checks on the `work_dir` string: the `store.tables_dir` rule (starts with `/`, no `..`
+     segment) plus no `*` and no whitespace or control character; or the `tables_dir` rule only; or
+     non-empty only. [`tables_dir` rule + no `*` + no whitespace or control character]
+  3. Format of `accounts[].actual.account_id`: non-empty string only; printable ASCII with a length
+     cap; or UUID only. [non-empty string only]
+  4. A repeated `account_id` (exact string compare): `invalid-schema` at each repeat's
+     `accounts[i].actual.account_id`; `invalid-reference` there; or one issue at `accounts`.
+     [`invalid-schema` at each repeat, first use not reported]
+  5. No upper bound on `max_deletes_per_account` beyond the safe-integer limit, no rule between
+     `encryption_password_ref` and other `*_ref` fields, no check of `start_date` against today.
+     [as stated]
+- **Failing checks:** none run (spec phase).
+- **Files changed:** `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: round 1 of the interview is unanswered (questions above).
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T011, T014, T033, T038); the field list comes from
