@@ -441,7 +441,7 @@ The client implements `ActualClient` with `@actual-app/api` (ADR 0015, ADR 0016,
 - **Work folder** (T051): the private folder for the unencrypted budget copy. Specified here.
 - **Library process** (T053, amended in T054 to T056): the child process that loads the library, the messages to
   and from it, the time limits and `close`. It is built and tested with stand-in programs, without the library.
-- **Library calls** (T055, amended in T057): the program that loads the library, what each call does there, and the
+- **Library calls** (T055, amended in T057 and T058): the program that loads the library, what each call does there, and the
   function `createActualClient` that the app uses. It is built in two tasks (§Library calls).
 
 #### Work folder
@@ -757,14 +757,17 @@ This is built in two tasks, each tested and merged on its own:
 
 1. T057: `library-fetch.ts` and `library-calls.ts`, tested with a stand-in library and servers on localhost. It adds no
    dependency and exports nothing from `index.ts`. Until the second task, only tests use these files.
-2. The follow-up task: `library-main.ts`, `create-client.ts`, the export of `createActualClient`, the dependency on
-   `@actual-app/api`, and every test with the real library.
+2. T058: `library-main.ts`, `create-client.ts`, the export of `createActualClient`, the dependency on
+   `@actual-app/api`, every test with the real library, and tests for four points of T057 (B16).
 
 ```ts
-// ---- create-client.ts: exported from index.ts, together with the type ActualClientOptions ----
+// ---- create-client.ts: createActualClient is exported from index.ts, together with the type ActualClientOptions ----
 
 /** The client for one run, with the real library. Starts nothing before `open`. Throws RangeError like `createLibraryClient` and `libraryStarter`. */
 export function createActualClient(options: ActualClientOptions): ActualClient;
+
+/** The program that `createActualClient` starts. Derived from this file's own location only; not exported from index.ts. */
+export function actualLibraryProgram(): LibraryProgram;
 
 // ---- library-main.ts: the program. It exports nothing, and no other file of the app imports it. ----
 
@@ -837,6 +840,24 @@ repository, and nothing else. Both hold only public code. No symbolic link in th
 permission model follows links. If the library does not work within these limits, the implementation stops and asks the
 owner; no limit is loosened.
 
+**The client** (T058). `createActualClient(options)` is `createLibraryClient(options, libraryStarter(actualLibraryProgram()))`.
+`actualLibraryProgram` takes the directory of `create-client.ts` from its own module address (`import.meta.url`), not
+from `options.repoDir`, so a wrong `repoDir` in the config can never widen what the library may read. `repoDir` is used
+only by the work folder (§Work folder). The program is:
+
+- `entry`: `library-main.ts` in that directory;
+- `readable`: that directory, and `node_modules` two levels above it, in this order.
+
+Each path is absolute and normalised: no `.` or `..` segment and no trailing `/`. Symbolic links in them are not
+resolved, because `create-client.ts` may not use `node:fs`. When the repository's path contains a `*`, `libraryStarter`
+throws `RangeError` (§Library process, Paths), so `createActualClient` does too.
+
+**The dependency** (T058). `@actual-app/api` is added to `dependencies` at exactly version 26.12.0, the release that
+the facts on the library were read against [V] (fact `actual.release.latest`). No other direct dependency is added, and
+the supply-chain settings in `pnpm-workspace.yaml` are not changed: no package gets permission for an install script,
+and no age or trust rule gets an exception. If the install fails under those settings, the implementation stops and asks
+the owner. An upgrade of the library is its own task, which re-checks the facts first.
+
 **The replaced `fetch`.** The library follows redirects to any host and still sends the API key [V] (fact
 `actual.api.redirects`). So the replacement:
 
@@ -844,7 +865,11 @@ owner; no limit is loosened.
 - sends every other request on unchanged, but always with `redirect: "manual"`, also when the caller asks for something
   else;
 - refuses an answer with status 301, 302, 303, 307 or 308, also when it leads to the same origin. Its target gets no
-  request.
+  request. An answer whose `type` is `"opaqueredirect"` is refused in the same way, whatever its status.
+
+Origins are compared by scheme, host and port of the address itself, not by its `origin` property, because a `blob:`
+address has the origin of the address inside it [L]. So a `blob:` address is always refused as an address, also when the
+address inside it is the server's.
 
 Refusing means that the promise is rejected with a `TypeError` with a fixed text: no address, header or status.
 
@@ -857,8 +882,11 @@ Refusing means that the promise is rejected with a `TypeError` with a fixed text
    otherwise there is no second argument. An encrypted budget then gives `password-required`. A password for a budget
    without encryption is ignored [V] (fact `actual.api.open_methods`).
 4. `getBudgets`, to find the library's own id of the downloaded budget: the `id` of the one item whose `groupId` is the
-   budget id and whose `id` is a non-empty string [?] (fact `actual.api.budget_list`). Other items are skipped. An
+   budget id and whose `id` is a non-empty string [L] (fact `actual.api.budget_list`). Other items are skipped. An
    answer that is not a list, an item that is not an object, and no or more than one such item give `invalid-response`.
+   The library lists the budgets on disk first and then the server's files, without merging them, so the downloaded
+   budget is also listed a second time, as the server's item without `id` [L]. When the server's list cannot be fetched,
+   only the budgets on disk are listed and `getBudgets` does not reject [L] (same fact).
 5. `loadBudget` with that id. `downloadBudget` does not check whether the downloaded file could be opened [V], and
    probably succeeds without an open budget when it could not [L]. `loadBudget` does fail then, with the reason [V] (same
    fact): a file that does not fit the library's version gives `incompatible`.
@@ -867,6 +895,13 @@ Refusing means that the promise is rejected with a `TypeError` with a fixed text
    would create them again.
 7. `getServerVersion`. `serverVersion` is the `version` in the answer when that is a string. Otherwise, also when this
    step fails, it is null and `open` still succeeds. Versions are never compared.
+
+`loadBudget` with the id of a budget that is already open does nothing and does not sync [L] (fact
+`actual.api.budget_list`), so step 5 changes nothing after a download that opened the budget.
+
+**Before `open`.** Any call but `open`, made before `open` has succeeded, gives `failed` and calls nothing in the library.
+The same holds after `open` has failed. The client never sends such a call (§Library process, Calls out of order), so this
+only guards the program's own side.
 
 **Reading.** `accounts` and `entries` pass the library's values on as they are, without converting or filling in any.
 The app then checks them ("Checking answers"), so a missing field, an amount that is not a safe integer or a wrong
@@ -918,6 +953,9 @@ applies:
 3. Anything else: `failed`.
 
 Nothing else of an error is read, kept or sent. A call that succeeds stays successful, also after a refusal.
+
+These rules apply only when the library throws or rejects. An answer of the wrong form, without an error, gives
+`invalid-response` ("Opening", "Reading" and "Checking answers"), also after a refusal (T058).
 
 **Limits.** The replaced `fetch` protects against a mistake or a hostile redirect, not against a compromised library,
 which can reach the network in other ways. While the encryption password is checked, the library reports every failure
@@ -1173,7 +1211,7 @@ Tests as for the library process. L1 to L16 also hold with the new channel.
       is valid JSON and holds only nested empty lists gives `invalid-response`. The app keeps running, and `close` gives
       `ok` and removes the folder.
 
-### The client: library calls (T055, amended in T057)
+### The client: library calls (T055, amended in T057 and T058)
 
 "The stand-in library" is an `ActualLibrary` in memory with invented data, which records its calls. Tests of reading and
 writing go through the app's check of the answers. No test uses the internet, a real key or Actual's server package.
@@ -1224,8 +1262,13 @@ T057 implements B1 to B9, B12 and B13, without the real library. L1 to L16 and M
       returns, also an empty list. `sync` gives `ok` only after the library's `sync` has succeeded.
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
-The follow-up task implements B10, B11, B14 and B15. These are the only tests with the real library. If one of them
-cannot be built or fails because of the library, the implementation stops and asks.
+T058 implements B10, B11, B14, B15 and B16. B10, B11 and B14 are the only tests with the real library. If one of them
+cannot be built or fails because of the library, the implementation stops and asks. B1 to B9, B12, B13, L1 to L16 and
+M1 to M5 still hold. The tests with the real library run in `pnpm test`, `pnpm check` and CI, like every other test,
+each with its own generous time limit. Their work directories are temporary directories outside the repository. A test
+program for B11 or B14 is started with `libraryStarter`, with the `readable` of `actualLibraryProgram()` plus the test
+program's own directory and nothing else. Data that a test creates carries `"_synthetic": true` where it has a place
+for it.
 
 - [ ] B10 The real library runs through `createActualClient`, within all limits of §Library process, against small
       servers on localhost. A server that refuses the key, with status 401 and the body
@@ -1245,12 +1288,26 @@ cannot be built or fails because of the library, the implementation stops and as
       accepts the key, lists one invented budget and hands out its file. A test program has made that file with the
       library, without a server. When its list of migrations does not fit the library, for example because of an unknown
       one that is older than the library's cutoff, `open` gives `incompatible`. The same file without that change does not
-      give `incompatible` or `invalid-response`. After `close`, only `actual-lock` is left in the work directory.
+      give `incompatible` or `invalid-response`. After `close`, only `actual-lock` is left in the work directory. The
+      test's zip of the budget file is written by a test helper, uncompressed, with the checksum from `node:zlib`; no
+      package is added for it.
 - [ ] B15 `index.ts` also exports `createActualClient` and the type `ActualClientOptions`, and nothing else new. The code
-      is in the four files named in §Library calls. Only `library-main.ts` names `@actual-app/api`, no file imports
-      `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
-      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `readable` is exactly the
-      two directories in "What the program may read", and every symbolic link in them leads to a place in them.
+      is in the four files named in §Library calls; `create-client.ts` exports exactly `createActualClient` and
+      `actualLibraryProgram`, and `library-main.ts` exports nothing. Only `library-main.ts` names `@actual-app/api`, no
+      file imports `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
+      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `actualLibraryProgram()`
+      gives as `entry` the file `library-main.ts` of the module, and as `readable` exactly the module's directory and
+      the repository's `node_modules`, in this order, absolute and normalised as in "The client". Every symbolic link in
+      the two directories leads to a place in them. `package.json` has `@actual-app/api` at exactly `26.12.0` in
+      `dependencies` and no other new dependency. `pnpm-workspace.yaml` still has `minimumReleaseAge` of at least
+      10080, `minimumReleaseAgeStrict: true`, `strictDepBuilds: true` and `allowBuilds: {}`.
+- [ ] B16 With the stand-in library and a recorded `fetch`: a `blob:` address that holds the server's address, given as a
+      text, a `URL` and a `Request`, is refused as `"address"` before anything is sent. An answer whose `type` is
+      `"opaqueredirect"`, with status 0 and with status 200, is refused as `"redirect"`, also when the caller sets
+      `redirect: "follow"`. Each of `accounts`, `entries`, `create`, `update`, `remove` and `sync`, made before `open`
+      and after an `open` that failed, gives `failed` and calls nothing in the library. After a refused redirect, a
+      `getBudgets` answer that is not a list, an `accounts` answer of null and an `entries` answer with an amount of 0.5
+      each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Invariants
 
@@ -1425,6 +1482,9 @@ the library's transaction with `id` `"e-1"`, `account` `"act-001"`, `date` `"202
 | W12 redirect | as W11, after the replaced `fetch` has refused a redirect | `sync()` | `redirected` |
 | W13 incompatible | `open`; `downloadBudget` succeeds, `loadBudget` rejects with code `out-of-sync-migrations` | `init`, `downloadBudget`, `getBudgets`, `loadBudget` as in W1 | `incompatible` |
 | W14 budget not listed | `open`; `getBudgets` gives `[{id: "local-2", groupId: "other-budget"}]` | `init`, `downloadBudget`, `getBudgets` as in W1 | `invalid-response` |
+| W15 before open (T058) | `entries("act-001")`, no `open` before it | none | `failed` |
+| W16 wrong answer after a redirect (T058) | `accounts`, after the replaced `fetch` has refused a redirect; `getAccounts` resolves with null | `getAccounts()` | `invalid-response` |
+| W17 blob address (T058) | the replaced `fetch` for `"https://actual.example"` gets `"blob:https://actual.example/00000000-0000-4000-8000-000000000000"` | none; the recorded `fetch` is not called | rejected with a `TypeError`; `refused()` gives `"address"` |
 
 ## Config options
 
@@ -1448,8 +1508,9 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 
 ## Out of scope
 
-- Follow-up task: Actual sync: client with the real library. It implements the second part of §Library calls (B10, B11,
-  B14 and B15) after T057, and adds `@actual-app/api` (`allow_deps: true`).
+- Not in T058, but in the follow-up tasks listed here: the config fields below, storing the `pushed` list, the push
+  command and the check by hand.
+- Any dependency but `@actual-app/api` 26.12.0, also a zip package for the tests of B14.
 - An automated test of a successful `open` with the real library, because it needs a server that answers a sync. The
   check by hand covers it.
 - Limiting the process's network access to one server outside the program, for example with a firewall.
@@ -1516,10 +1577,19 @@ also tried on Node.js 26.13.1 with invented values, without the library:
 
 For the library calls. The library is not installed, so these points were not tried:
 
-- The form of the list that `getBudgets` gives: whether the downloaded budget has an `id` and a `groupId` equal to the
-  budget id, whether the server's copy of the same budget is a second item without `id`, and what `loadBudget` does with
-  a budget that is already open [?] (fact `actual.api.budget_list`). "Opening", B4, B5 and the examples depend on it;
-  check it before the tests are written. If the form is different, this SPEC is changed first.
+- The form of the list that `getBudgets` gives: the downloaded budget has an `id` and a `groupId` equal to the budget
+  id, the server's copy of the same budget is a second item without `id`, and `loadBudget` does nothing with a budget
+  that is already open [L] (fact `actual.api.budget_list`, checked 2026-12-21 by reading the source of 26.12.0, partly
+  summarised, not run). This is the form that "Opening", B4, B5 and the examples assume. B11 and B14 run it; if the real
+  form differs, the implementation stops and asks, and this SPEC is changed first.
+- After a refused redirect, an answer of the wrong form gives `invalid-response`, not `redirected` (decided by the owner
+  in the spec phase of T058; "Errors").
+- Whether the development sandbox of an AI session lets a test read the library's budget file (`db.sqlite`) in a
+  temporary directory [U]. If it does not, the tests of B11 and B14 cannot run there; the implementer stops and asks
+  instead of changing a test or a setting.
+- Whether Node.js, under the permission model, can load `library-main.ts` and the library with read access to only the
+  two directories in `readable`, for example without reading the repository's `package.json` [U]. B10 tests it.
+- Whether the library accepts an uncompressed zip of a budget file [U]. B14 tests it.
 - That `downloadBudget` succeeds although the file could not be opened is [L]; that `loadBudget` then gives the reason is
   [V] from the source (fact `actual.api.open_methods`). If `downloadBudget` failed without a `code` instead, `open` would
   give `failed`. B14 tests it.

@@ -6,19 +6,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T057 (actual-sync, risk security: guarded fetch and library calls with a stand-in library): **merged**. T056: merged.
+T058 (actual-sync, risk security: client with the real library): **spec written**, waits on the spec gate. T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, in this order: the client with the real library (T058, `allow_deps: true`; B10, B11, B14, B15; the export of `createActualClient`); the config fields for the work directory, the account mapping and
+1. Actual sync, in this order: the client with the real library (T058, `@actual-app/api` exactly 26.12.0; B10, B11, B14, B15, and B16 for the T057 points without a test); the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
-   T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
-   T057 points without a test, for the reviews of the follow-up: `blob:` addresses and `"opaqueredirect"` in `library-fetch.ts`; a call before a successful `open`.
-2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
+   T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).2. Ingest: scheduled fetch and storing import plans (spec phase; `planImport` exists, nothing calls it yet).
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
@@ -28,7 +26,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T057: `pnpm task facts actual.api.budget_list` [?], at the latest before the follow-up task with the real library; the SPEC, some tests and the code depend on it. Two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
+- T058: spec gate (`pnpm task approve T058 spec`). The T057 questions are settled: list form [L] (fact `actual.api.budget_list`), wrong answer after a refused redirect gives `invalid-response`.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
@@ -57,4 +55,4 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21

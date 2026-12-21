@@ -11,6 +11,8 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 - The library's process gets its values only as messages, has an empty environment, and runs under Node's permission
   model (SPEC §Library process, ADR 0017). Never loosen its limits without asking the owner.
 - No path with a `*` is given to the permission model: it would open every path with the same beginning [V].
+- What the library may read comes from the location of `create-client.ts`, never from config or `repoDir` (SPEC "The
+  client"). `@actual-app/api` stays at exactly the version in the SPEC; an upgrade is its own task.
 - The command that starts a push runs Node.js with `--disable-sigusr1`; otherwise the library's process could open the
   app's inspector.
 - Every message from that process is checked before use. Nothing that it sends may throw in the app (SPEC "Message
