@@ -2060,7 +2060,8 @@ the port is part of the private instance setup (ADR 0010).
 - The access link's destination is settled in T032: a terminal, or else a private file. A terminal whose
   output is recorded still keeps the link until it is used [U].
 - How `secret:<name>` references are resolved is settled in T032 (ADR 0012, `src/secret-refs`).
-- Whether `pnpm` passes `SIGTERM` on to the command and waits for it [U]. A service manager can run
+- `pnpm` passes `SIGTERM` on to the command and waits for it, but then ends by the signal, so the exit code
+  is lost [L, tried on 2026-12-21 with pnpm 12.24.0 and `finance:demo`]. A service manager can run
   `node src/planner-web/main.ts` directly instead. W36 tests the node command, so this does not block.
 - How long reading and parsing the full tables file takes at startup [U]. It is done only when
   `store.tables_dir` is set.

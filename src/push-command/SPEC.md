@@ -10,11 +10,11 @@ the saved `pushed` lists. It makes the client, runs `runPush` (`src/actual-sync/
 
 The command is built in two tasks, each tested and merged on its own:
 
-1. T061 (this SPEC): `runPushCommand`, with everything from the process injected, and the `pushed` lists in the store
-   (`src/store/SPEC.md` §Pushed lists). No entry file and no `package.json` script.
-2. Follow-up task (§Out of scope): the entry file that starts Node.js with `--disable-sigusr1` (ADR 0017), turns stop
-   signals into `stopped`, and passes `createActualClient`. That task also covers inherited open file descriptors and
-   the check by hand against a local test server (`src/actual-sync/SPEC.md` §Library calls).
+1. T061: `runPushCommand`, with everything from the process injected, and the `pushed` lists in the store
+   (`src/store/SPEC.md` §Pushed lists).
+2. T062: the entry file `main.ts` and the `package.json` script (§Entry file). They start Node.js with
+   `--disable-sigusr1` (ADR 0017), turn stop signals into `stopped`, and pass `createActualClient`. T062 also covers how
+   to start the command (§Starting the command) and the check by hand before first use (§Check by hand).
 
 Until ingest stores records, the only source of records is a file marked `"_synthetic": true` (§Records file). The
 command reads no bank and does no fetch.
@@ -42,7 +42,7 @@ export type PushCommandIo = {
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals, the log of client calls and problems of the run. */
   readonly err: (line: string) => void;
-  /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the follow-up's entry file wires it. */
+  /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the entry file wires it. */
   readonly stopped: Promise<void>;
   /** Makes the client for one run; the entry file passes `createActualClient`, tests a fake. */
   readonly createClient: (options: ActualClientOptions) => ActualClient;
@@ -218,6 +218,96 @@ Refusals, after `finance push: `. `<i>` is the position in `records`, from 0.
 `src/push-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store` and
 `src/actual-sync`. It imports no `node:` built-in and no package, and adds no dependency. It reaches the disk only
 through those modules: the config file, the secrets, the store and the records file (read with `createBaselineSource`).
+The one exception is the entry file `main.ts` (T062), which may also import `node:module` and `node:path` and is the
+only file of the module that uses the global `process` and `import.meta`.
+
+<a id="entry-file"></a>
+
+### Entry file
+
+`main.ts` is the program behind the command (T062). It exports nothing, and no other file imports it. It holds no logic
+of the push itself: everything else is `runPushCommand`.
+
+| Command | Runs |
+|---|---|
+| `pnpm finance:push [--preview] --records <path>` | `node --disable-sigusr1 src/push-command/main.ts`, with the same arguments |
+
+```ts
+// ---- main.ts: the program. It exports nothing. ----
+```
+
+It does these steps in order:
+
+1. **Check the start.** When `process.execArgv` does not hold `--disable-sigusr1`, it writes the line `finance push:
+   start Node.js with --disable-sigusr1` to stderr and ends with exit code 1. It has then read no argument, variable or
+   file, and has loaded no other file of the app. The flag in `NODE_OPTIONS` alone is refused too, because it is not in
+   `process.execArgv` [L, tried on Node.js 26.13.1 on 2026-12-21].
+2. **Output.** An error of the standard output or standard error, for example because the terminal or the reading program
+   is gone, is ignored. Without a listener it would end the process before `close`, and the unencrypted budget copy would
+   stay on disk [L, tried].
+3. **Signals.** The first SIGINT, SIGTERM or SIGHUP resolves `stopped`. The handlers stay until the process ends, so
+   every later one of these signals is ignored: the clean-up always finishes. This differs from the planner page, where
+   a second signal ends the process. Only SIGKILL ends the command at once.
+4. **Load** `src/push-command/index.ts` and `src/actual-sync/index.ts`. They are loaded only now, so a signal while they
+   load counts as a stop before the run. As in `src/planner-web/main.ts`, a relative `.js` specifier is retried as `.ts`.
+   When loading fails, it writes `finance push: unexpected error` and ends with exit code 1, without the error's text.
+5. **Run** `runPushCommand` with: `args` = the arguments after the program file; `env` = the process's environment;
+   `repoDir` = the repository's directory, from the location of `main.ts` and never from the working directory; `out` and
+   `err` = one line plus a line feed to stdout and stderr; `stopped`; and `createClient` = `createActualClient`.
+6. **End** with its result as the exit code. The process is not ended by force: it ends when nothing is left to do, so
+   all output is written.
+
+<a id="starting-the-command"></a>
+
+#### Starting the command
+
+Requirements for whoever starts the command. The app checks only the first one:
+
+- Node.js gets `--disable-sigusr1` on its command line. Other options that open the inspector, such as `--inspect`, are
+  not used, not even through `NODE_OPTIONS`.
+- The command gets no open file descriptor but the standard input, output and error. The library's process would inherit
+  any other one and could use it (`src/actual-sync/SPEC.md` §Open questions). A service manager that passes only these
+  three meets this; a shell or script that has opened other files may not. The app does not check or close them.
+- A service manager or script runs `node --disable-sigusr1 <repository>/src/push-command/main.ts` itself and does not go
+  through `pnpm`. After SIGTERM or SIGHUP, `pnpm` waits for the command but then ends by the signal, so exit code 2 is
+  lost [L, tried with pnpm 12.24.0 on 2026-12-21]. The `package.json` script is for use by hand in a terminal.
+- A service manager waits longer than `actual.step_timeout_ms` after its stop signal before it sends SIGKILL. After a
+  SIGKILL the unencrypted budget copy stays until the next run.
+
+Ctrl+C in a terminal, and some service managers, send the signal to the library's process too. That process then ends at
+once, and the call in progress can give `failed` before `stopped` resolves. The clean-up and exit code 2 are the same,
+but stderr can also have a `run stopped at` line.
+
+`--disable-sigusr1` protects only this process. Another Node.js process of the same user without it, such as the planner
+page, can still be taken over by a compromised library in the same way (§Out of scope).
+
+<a id="check-by-hand"></a>
+
+#### Check by hand
+
+The user of the app does this check once, on the finished branch and **before merge**. No AI session and no automated test
+does it. It uses a local test server with the same release as the library, an invented budget, an API key for that
+budget only, and synthetic records files. No real budget, bank data or production server is used.
+
+The result of each step (`ok`, or a generic description of the problem) and the date go in a table in the task file:
+never a host, address, id, key, path or real value. If a step fails, the task goes back to the phase that can fix it.
+
+| # | Step | Expected |
+|---|---|---|
+| H1 | `--preview` with three records: pending, booked, and one with an id of 2000 characters | exit 0; `planned, create 3`; nothing changed in Actual's own app |
+| H2 | The same without `--preview` | exit 0; `done, created 3`, `differences 0`; the three entries are in Actual's own app with the right date, amount and cleared status |
+| H3 | H2 again | exit 0; `created 0, updated 0, deleted 0`; so the long id came back unchanged from the server |
+| H4 | The file with another amount for the pending record, and the booked record unchanged | exit 0; `updated 1`; seen in Actual's own app |
+| H5 | The file with the pending record as `vanished` | exit 0; `deleted 1`; seen in Actual's own app |
+| H6 | An encrypted budget with the right password, a wrong one and none; and a budget without encryption with a password configured | exit 0; then `wrong-password` and `password-required` at `open`, with exit 2; then exit 0 |
+| H7 | A server certificate from a private authority that only the operating system trusts, then the same without that trust | exit 0; then a stop at `open` with exit 2 |
+| H8 | During a run, list the open file descriptors of the library's process, for example in `/proc/<pid>/fd` | the standard input, output and error, descriptor 3, and otherwise only files and handles that the process opened itself |
+| H9 | Ctrl+C during a run, once and many times quickly, both with `pnpm finance:push` and with `node` directly | the command ends by itself; with `node` the exit code is 2 |
+| H10 | After each step, look in the work directory | only `actual-lock` |
+
+H1 is also the first successful `open` with the real library and a server, and so the first run of the fact
+`actual.api.budget_list`. A good result does not change the label of a fact by itself. H8 answers the question about
+inherited descriptors only for the machine where it is done, so it is repeated where the app is installed.
 
 ## Acceptance criteria
 
@@ -229,7 +319,7 @@ uses a real server, the real library, the instance config or a real key.
 
 - [ ] PC1 `src/push-command/index.ts` exports exactly `runPushCommand` and the type `PushCommandIo`. The module imports
       only the five index files in §Imports and disk, no `node:` built-in and no package. `package.json` has no new
-      dependency and no new script, and the module has no entry file.
+      dependency. Amended by T062: the entry file `main.ts` and its script are the exception (PE1).
 - [ ] PC2 Each case of §Arguments that is refused gives 1 with the usage message, and a relative records path or one
       with a `..` segment gives 1 with its message. `--preview --records F` and `--records F --preview` are accepted.
       In each refused case `createClient` is not called, and no message holds a distinctive marker from the arguments.
@@ -266,6 +356,49 @@ uses a real server, the real library, the instance config or a real key.
       `close` was called before the promise resolved.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
+### Entry file (T062)
+
+Tests start `main.ts` as a child process with `--disable-sigusr1` unless stated, with temporary directories, synthetic
+values and small servers on localhost. No test uses Actual's server, a real key or the internet. "The refusing server"
+answers every request with status 401 and the body `{"status": "error", "reason": "unauthorized"}`. "The silent server"
+accepts requests and never answers. Tests with a server run the real library within its limits, as B10 of
+`src/actual-sync` does. PC2 to PC11 still hold.
+
+- [ ] PE1 (amends PC1) `src/push-command/main.ts` exists, exports nothing and is imported by no file. Besides the module's
+      own index file and the index file of `src/actual-sync`, it imports only `node:module` and `node:path`. Every other
+      file of the module still meets PC1: no built-in, no global `process`, no `import.meta`. `index.ts` exports no new
+      name. `package.json` has the script `finance:push` with exactly `node --disable-sigusr1 src/push-command/main.ts`
+      and no new dependency.
+- [ ] PE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS`, the command gives 1, an empty
+      stdout and on stderr only `finance push: start Node.js with --disable-sigusr1`. This also holds with a wrong
+      argument and without `FINANCE_CONFIG`, so the check comes first.
+- [ ] PE3 Started from another working directory: a config without a mapped account gives 0 and `no account is mapped to
+      Actual` on stdout; an unset `FINANCE_CONFIG` and an unknown argument each give 1 with the message of §Messages; and
+      a secrets directory inside the repository is refused with 1.
+- [ ] PE4 With the refusing server the command gives 2. Stderr has `finance push: run stopped at open, account -:
+      unauthorized`, stdout has `<id>: not done` for the mapped account, and only `actual-lock` is left in the work
+      directory. So the real client is used.
+- [ ] PE5 While the command waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent once, gives exit code 2
+      and `finance push: stopped by a signal`, well before the step timeout. Only `actual-lock` is then left in the work
+      directory, and the library's process is gone. The same holds when the three signals are sent again and again until
+      the command ends. When SIGINT goes to the whole process group, as Ctrl+C does, the exit code, the work directory
+      and the processes are the same.
+- [ ] PE6 While the command waits for the silent server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`,
+      the process listens on no port, and it goes on running until SIGTERM ends it as in PE5. The same check on a small
+      test program that runs without the flag does see an inspector, so the test can fail. Both use a free inspector
+      port, so that tests at the same time do not disturb each other.
+- [ ] PE7 When the reading ends of stdout and stderr are closed before the first line, the command with the refusing
+      server still gives 2, and only `actual-lock` is left in the work directory.
+- [ ] PE8 In a copy of the program files where a needed package cannot be found, the command gives 1 and on stderr only
+      `finance push: unexpected error`, with no path.
+- [ ] PE9 The Entry file examples below pass as tests; every fixture carries `"_synthetic": true` where it has a place
+      for it.
+
+T062 also adds M6 and M7 of `src/actual-sync/SPEC.md` (§The client: message channel).
+
+Not a test, but needed before merge: every step of §Check by hand is done by the user of the app, and its result is in
+the task file.
+
 ## Invariants
 
 Property tests with the fake client and generated records files, configs and fake answers:
@@ -280,6 +413,12 @@ Property tests with the fake client and generated records files, configs and fak
   without failures. The fake's entries are the same as after one undisturbed command (apart from `actualId`), and no
   record id is on more than one entry unless it already was.
 - No output line holds a marker from the records, the Actual account ids, the secrets or the paths.
+
+For the entry file (checked by PE2 to PE8, not by property tests, because every case starts a process):
+
+- The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
+- However the command ends by itself, no unencrypted budget copy is left in the work directory, unless stderr says that
+  `close` failed.
 
 ## Synthetic examples
 
@@ -304,9 +443,22 @@ a records file with one record, `r1` of `src/actual-sync`'s shared setup, booked
 | C10 invalid | `F` holds a record for `acc-002` at position 0 and `r2` for `acc-001`, booked without a booking date, at position 1 | `open`, `accounts`, `entries` twice, `close` | `acc-001: invalid, missing-booking-date, record 1`; `acc-002: done, …` | 2 |
 | C11 clean-up fails | as C1; `close` gives `cleanup-failed` | as C1 | as C1 | 2; stderr has `finance push: close failed: cleanup-failed; an unencrypted budget copy may be left in the work directory`; lists saved as in C1 |
 
+Entry file (T062). The same setup, but with the real client and `actual.server_url` at a server on localhost, a temporary
+work directory, `step_timeout_ms` 60000, and `main.ts` started with `--disable-sigusr1` unless stated. `F` as above.
+
+| # | Situation | stdout | stderr has | Exit |
+|---|---|---|---|---|
+| E1 no flag | `node src/push-command/main.ts --records F` | nothing | only `finance push: start Node.js with --disable-sigusr1` | 1 |
+| E2 flag in the environment | as E1, with `NODE_OPTIONS=--disable-sigusr1` | nothing | as E1 | 1 |
+| E3 no argument | no arguments | nothing | `finance push: usage: [--preview] --records <absolute path>` | 1 |
+| E4 nothing mapped | `--records F`, no account has `actual` | `no account is mapped to Actual` | nothing from the command | 0 |
+| E5 key refused | `--preview --records F`, the refusing server | `acc-001: not done`; `acc-002: not done`; `acc-003: not pushed, unmapped` | `finance push: run stopped at open, account -: unauthorized` | 2 |
+| E6 stopped | `--records F`, the silent server, SIGTERM during `open` | as E5 | `finance push: stopped by a signal` | 2 |
+| E7 stopped many times | as E6, with SIGINT every few milliseconds until the end | as E5 | as E6 | 2 |
+
 ## Config options
 
-No new config option. The command reads the existing fields `accounts[].actual`, `actual.server_url`,
+No new config option, also not in T062. The command reads the existing fields `accounts[].actual`, `actual.server_url`,
 `actual.budget_ref`, `actual.api_key_ref`, `actual.encryption_password_ref`, `actual.work_dir`,
 `actual.step_timeout_ms`, `actual.max_deletes_per_account` (`src/config/SPEC.md` § Actual sync options), and
 `store.path_ref` and `store.key_ref`.
@@ -323,14 +475,12 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
 
 ## Out of scope
 
-- Follow-up task: Actual sync: push command entry with signal handling and the check by hand. It adds the entry file and
-  the `package.json` script, which start Node.js with `--disable-sigusr1`, and a test that SIGUSR1 does not open the
-  inspector (ADR 0017). It turns SIGINT, SIGTERM and SIGHUP into `stopped` and passes `createActualClient`. It writes
-  down that the command must be started without inherited open file descriptors, for example from a service manager
-  that passes only the standard input, output and error, and has the check by hand list the descriptors of the
-  library's process. It adds tests for the two T056 points without a test: memory use of a long line sent one byte at a
-  time, and a line that starts with a byte order mark. And it does the check by hand of `src/actual-sync/SPEC.md`
-  §Library calls before first use.
+- Follow-up task: Planner page: start Node.js with `--disable-sigusr1`. The scripts `finance:web` and `finance:demo` run
+  without it. A compromised library that runs as the same user during a push could open the inspector of the planner
+  page, which holds the store key [L]. To be done before first use of the push command.
+- Checking for `--inspect` and similar options, or for a later option that turns `--disable-sigusr1` off again
+  (§Starting the command states the requirement).
+- A service file or other installation files, and a schedule.
 - Reading records from the store, the fetch and the schedule of runs: the ingest task that stores records. Whether the
   records file then stays as a test input is decided there [U].
 - Closing inherited file descriptors in the app or through a launcher (decided against in the T061 spec phase).
@@ -349,7 +499,17 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
   writes by the other [L]. Neither holds a write transaction for long.
 - After the store migrates to version 2, an older build of the app refuses it with `schema-too-new`. Going back to an
   older build therefore needs a backup of the store from before [L].
-- Whether the program that starts the app passes open file descriptors to it where the app is installed [?]. The
-  follow-up's check by hand answers it for the installation (`src/actual-sync/SPEC.md` §Open questions).
-- Fact `actual.api.budget_list` is [L] (checked 2026-12-21 by reading the source, not by running it). The follow-up's
-  check by hand runs it for the first time with a server. This task does not depend on it.
+- Whether the program that starts the app passes open file descriptors to it where the app is installed [?]. H8 of
+  §Check by hand answers it for one machine and is repeated for the installation (`src/actual-sync/SPEC.md` §Open
+  questions).
+- Fact `actual.api.budget_list` is [L] (checked 2026-12-21 by reading the source, not by running it). H1 runs it for the
+  first time with a server. If the real form differs, `open` gives `invalid-response`, and the SPEC of `src/actual-sync`
+  is changed first.
+- How `pnpm` treats signals [L, tried on 2026-12-21 with pnpm 12.24.0 and the planner demo, without a terminal]: it passes
+  SIGINT, SIGTERM and SIGHUP on once and waits for a command that takes 2 s to stop. After SIGINT it ends with the
+  command's exit code 0; a code other than 0 was not tried. After SIGTERM and SIGHUP it ends by the signal. SIGUSR1 ended
+  this `pnpm`, a native program, and the command with it, and opened no inspector there. Another `pnpm` that runs on
+  Node.js could open one [L]; that is one more reason to start `node` directly from a service.
+- Ctrl+C in a real terminal was not tried [U]. H9 does it.
+- Whether Node.js prints a warning of its own on stderr for a module that the app uses, in a later release [?]. None was
+  seen for `node:sqlite` on 26.13.1. Such a warning would not come from the command.

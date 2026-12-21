@@ -20,7 +20,14 @@ Read SPEC.md first. Public API: `src/push-command/index.ts` (nothing else is imp
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts`, `src/store/index.ts`,
   `src/actual-sync/index.ts`.
-- No `node:` built-in, no package. Disk only through those modules.
-- Nothing imports this module but its entry file (follow-up task) and its tests.
+- No `node:` built-in, no package. Disk only through those modules. Only the entry file `main.ts` may import `node:module`
+  and `node:path` and use the global `process` and `import.meta`.
+- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
+
+## Entry file `main.ts` (SPEC §Entry file)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Stop signal handlers stay until the end: a second signal never interrupts the clean-up of the budget copy.
+- A closed stdout or stderr never ends the process.
+- It holds no push logic. The check by hand (SPEC §Check by hand) is done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/push-command`

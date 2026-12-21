@@ -6,16 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **merged**.
+T062 (entry file of the push command, `src/push-command/SPEC.md` §Entry file): **spec written, waits at the spec gate**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T061, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T062 (spec phase): Actual sync: push command entry with `--disable-sigusr1` (ADR 0017), stop signals, the install requirement on
-   inherited open descriptors, tests for the two T056 points (memory use of a long line sent one byte at a time;
-   the byte order mark) and the check by hand on a local test server with synthetic data, before first use.
+1. T062 (tests phase after the gate): PE1 to PE9, M6 and M7. Before merge: the check by hand on a local test server.
+   Then a small task before first use: Planner page: start Node.js with `--disable-sigusr1`.
 2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
    yet). It replaces the push command's synthetic records file as the source of records.
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
@@ -27,6 +26,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
+- T062: the spec gate; later, before merge, the check by hand (H1 to H10; the results go in the task file).
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T057: two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).

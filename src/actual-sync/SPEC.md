@@ -660,8 +660,8 @@ then never called [L].
 - One message is one line: JSON in UTF-8 and then a line feed. JSON writes a line feed inside a text as `\n`, so a
   line feed always ends a message.
 - The app puts the lines together from the pieces that arrive, whatever their size.
-- A line is *broken* when it is not valid UTF-8, when it is not JSON, which includes an empty line, or when it is
-  longer than `MAX_MESSAGE_LENGTH`. Wrong bytes are never replaced, because that could change an id unnoticed. A line
+- A line is *broken* when it is not valid UTF-8, when it is not JSON, which includes an empty line and a line that starts
+  with a byte order mark, or when it is longer than `MAX_MESSAGE_LENGTH`. Wrong bytes are never replaced, because that could change an id unnoticed. A line
   that is too long is broken as soon as the limit is passed, without waiting for its end, and the rest of it is not
   kept. `onMessage` gets `undefined` for a broken line. That is never a right message, so
   the rules in "Checking answers" apply.
@@ -672,7 +672,8 @@ then never called [L].
 - Nothing that arrives on the pipe, and no failure of a pipe, throws in the app.
 
 `MAX_MESSAGE_LENGTH` is a technical limit and not a config option. It is low enough that reading one hostile line does
-not use up the app's memory: that would end the app without `close`, and the budget copy would stay on disk. It leaves
+not use up the app's memory, also when the line comes in very many small pieces: that would end the app without `close`,
+and the budget copy would stay on disk. It leaves
 room for about 50,000 entries in one account, at about 320 characters each [L]. The entries of a larger account give
 `invalid-response`. The app's own messages have no maximum length.
 
@@ -742,8 +743,9 @@ closed the pipe or is gone, the process ends at once, also during a call.
 - The process can send signals to other processes of the same user, the app's own included [V]. SIGUSR1 makes a
   Node.js process open its inspector, which can run any code in it [V]. With network access, a compromised library
   could take over the app that way [L]. Starting the app with `--disable-sigusr1` closes this way [L]. This module does
-  not check it, so the command that starts a push must use it (§Out of scope). Other signals can still stop the app;
-  only a separate user for the library would prevent that [L].
+  not check it; the push command refuses to start without it (`src/push-command/SPEC.md` §Entry file). It protects only
+  the process that has it, not other Node.js processes of the same user. Other signals can still stop the app; only a
+  separate user for the library would prevent that [L].
 
 The source for these three is the fact `node.permission_model`.
 
@@ -998,9 +1000,10 @@ These rules apply only when the library throws or rejects. An answer of the wron
 which can reach the network in other ways. While the encryption password is checked, the library reports every failure
 as `network`, so `unreachable` can then hide another cause [L].
 
-**Check by hand.** Automated tests never use a real server. The task that adds the push command includes one check by
-hand, before first use: a local test server, an invented budget and an API key for that budget only. Actual's server
-package does not become a dependency. The check covers:
+**Check by hand.** Automated tests never use a real server. T062, which adds the push command's entry file, includes one
+check by hand, before first use: a local test server, an invented budget and an API key for that budget only. Actual's
+server package does not become a dependency. The steps are in `src/push-command/SPEC.md` §Check by hand. The check
+covers:
 
 - a preview, a push with creates, updates and deletes, and a second push that changes nothing, also seen in Actual's
   own app. This is also the first successful `open` with the real library, which no automated test covers;
@@ -1247,6 +1250,14 @@ Tests as for the library process. L1 to L16 also hold with the new channel.
 - [ ] M5 In an app with a heap limit of 1024 MB (`--max-old-space-size`), a line of exactly `MAX_MESSAGE_LENGTH` that
       is valid JSON and holds only nested empty lists gives `invalid-response`. The app keeps running, and `close` gives
       `ok` and removes the folder.
+- [ ] M6 (T062) A right answer of exactly `MAX_MESSAGE_LENGTH`, with only ASCII characters, reaches `libraryStarter` in
+      pieces of one byte each. The process and its pipes are replaced in memory, because a real pipe joins small pieces.
+      Until the line feed arrives, the memory in use (`heapUsed` plus `arrayBuffers`) never grows by more than 128 MB,
+      and `onMessage` then gets the answer once, unchanged. With one more character in the line, `onMessage` gets
+      `undefined` once.
+- [ ] M7 (T062) A right answer after a byte order mark (the bytes EF BB BF), whole or cut inside the mark, gives
+      `invalid-response` during a call and ends the process. The character U+FEFF inside a text of a right answer arrives
+      unchanged, also as the first character of that text and at the start of a piece.
 
 ### The client: library calls (T055, amended in T057 and T058)
 
@@ -1591,10 +1602,8 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - Storing the `pushed` list and wiring the run: T061 (`src/store/SPEC.md` §Pushed lists and
   `src/push-command/SPEC.md`). It resolves the secrets, has a preview flag, and calls `close` when `stopped`
   resolves. Its records come from a synthetic file until ingest stores records.
-- Follow-up task of T061: the entry file of the push command. It starts Node.js with `--disable-sigusr1`, with a test
-  that SIGUSR1 does not open its inspector (§Library process, Limits), and turns SIGINT, SIGTERM and SIGHUP into
-  `stopped`. It also covers inherited open file descriptors (§Open questions), tests for the two T056 points without a
-  test, and the check by hand before first use (§Library calls).
+- The entry file of the push command, how it is started, and the steps of the check by hand: T062
+  (`src/push-command/SPEC.md` §Entry file). T062 also adds M6 and M7 here, for two T056 points without a test.
 - Storing records and balances, the fetch and the schedule (ingest and store).
 - Running the library as a separate user of the operating system.
 - Creating the work directory or changing its permissions, checking that it is memory-backed, and overwriting
@@ -1646,12 +1655,15 @@ also tried on Node.js 26.13.1 with invented values, without the library:
   the JSON alone; M5 tests the whole way. The app saw at once that descriptor 3 was closed, and a closed standard input
   at the next message. A process in a call, but not in synchronous code, ended when the app's process was killed. How
   much memory a run has where the app is installed is not known [?]; with a much smaller heap, M5 says nothing.
+- Tried for T062 on 2026-12-21, with the process replaced in memory: a line of 16777216 characters in pieces of one byte
+  took about 2.5 s and 26 MB more memory, and a line that starts with a byte order mark was broken [L]. So M6 and M7
+  should hold without a change to the code.
 - The process can inherit open file descriptors from the program that starts the app, and the library could use them.
   Tried: an open pipe or socket with a high number, passed on by the program that started the tests, was also open in
   the process [L]. Whether this happens where the app is installed is not known [?]. Decided in the T061 spec phase
   [U: decision, owner]: the app does not close them. It must be started without inherited descriptors, for example by
-  a service manager that passes only the standard input, output and error. The follow-up task with the push command's
-  entry file writes this down and lists the library process's descriptors in the check by hand. Node.js cannot tell
+  a service manager that passes only the standard input, output and error. `src/push-command/SPEC.md` §Starting the
+  command says so, and H8 there lists the library process's descriptors by hand. Node.js cannot tell
   inherited descriptors from its own, so closing them in the app was not chosen [L].
 
 For the library calls. These points were written before the library was installed; those tried since say so:
