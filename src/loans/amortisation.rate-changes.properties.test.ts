@@ -186,7 +186,12 @@ function expectRowInvariants(
   expect(principalSum, "principal sum").toBe(balance);
 }
 
-describe("K18 the result follows the Rate-change rules (reference built row by row)", () => {
+// Measured locally on 2026-12-21: slowest loans property test 2.9 s in a full run; limit is at least 4 times that.
+const PROPERTY_TIMEOUT_MS = 15_000;
+
+describe("K18 the result follows the Rate-change rules (reference built row by row)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("amortisationScheduleWithRateChanges equals the reference for serial and annuity", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -226,7 +231,9 @@ describe("K18 the result follows the Rate-change rules (reference built row by r
   });
 });
 
-describe("K18 no changes, changes to the value in force and changes beyond the last row change nothing", () => {
+describe("K18 no changes, changes to the value in force and changes beyond the last row change nothing", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("with [] both functions equal amortisationSchedule and scheduleFromPayment, failures included (maxRows 1–600)", () => {
     fc.assert(
       fc.property(termCaseArb, fc.integer({ min: 1, max: 600 }), (t, maxRows) => {
@@ -293,7 +300,9 @@ describe("K18 no changes, changes to the value in force and changes beyond the l
   });
 });
 
-describe("K18 row invariants (all T012 invariants except the equal payment)", () => {
+describe("K18 row invariants (all T012 invariants except the equal payment)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("every successful schedule of either function keeps the row invariants, with interest at the rate of the row", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -314,7 +323,9 @@ describe("K18 row invariants (all T012 invariants except the equal payment)", ()
   });
 });
 
-describe("K18 serial: principal parts are allocate(B, termMonths) and the row count does not depend on the changes", () => {
+describe("K18 serial: principal parts are allocate(B, termMonths) and the row count does not depend on the changes", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("serial schedules with changes", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -328,7 +339,9 @@ describe("K18 serial: principal parts are allocate(B, termMonths) and the row co
   });
 });
 
-describe("K18 annuity with a term: at most termMonths rows, never payment-too-low, equal payment within a run", () => {
+describe("K18 annuity with a term: at most termMonths rows, never payment-too-low, equal payment within a run", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("annuity schedules with changes", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {
@@ -357,7 +370,9 @@ describe("K18 annuity with a term: at most termMonths rows, never payment-too-lo
   });
 });
 
-describe("K18 fixed payment: every row but the last pays payment, the last ≤ it, at most maxRows rows", () => {
+describe("K18 fixed payment: every row but the last pays payment, the last ≤ it, at most maxRows rows", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("fixed-payment schedules with changes", () => {
     fc.assert(
       fc.property(paymentCaseArb, (p) => {
@@ -374,7 +389,9 @@ describe("K18 fixed payment: every row but the last pays payment, the last ≤ i
   });
 });
 
-describe("K18 pure and deterministic: the same input gives the same result; the changes and other inputs are not mutated", () => {
+describe("K18 pure and deterministic: the same input gives the same result; the changes and other inputs are not mutated", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("deeply frozen inputs, two calls", () => {
     fc.assert(
       fc.property(termCaseArb, (t) => {

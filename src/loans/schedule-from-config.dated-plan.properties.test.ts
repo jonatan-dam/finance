@@ -74,7 +74,10 @@ function forEveryOk(check: (value: LoanSchedule, c: DatedCase) => void): void {
   );
 }
 
-describe("D18: the generated cases cover the plan", () => {
+// Measured locally on 2026-12-21: slowest loans property test 2.9 s in a full run; limit is at least 4 times that.
+const PROPERTY_TIMEOUT_MS = 15_000;
+
+describe("D18: the generated cases cover the plan", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("among 200 cases, at least 10 have an ok schedule with each of: an extra, a principal holiday, a full holiday, a rate change", () => {
     const schedules = fc.sample(datedCaseArb, 200).flatMap((c) => {
       const result = run(c);
@@ -91,7 +94,7 @@ describe("D18: the generated cases cover the plan", () => {
   });
 });
 
-describe("D18: composition", () => {
+describe("D18: composition", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("the result equals the reference composition (steps 1–7, payment days one by one); a failure is its first failure", () => {
     fc.assert(
       fc.property(datedCaseArb, (c) => {
@@ -114,7 +117,7 @@ describe("D18: composition", () => {
   });
 });
 
-describe("D18: every T037 row invariant holds for rows", () => {
+describe("D18: every T037 row invariant holds for rows", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("index, amounts, interest at the rate of the covering rateSteps step, and the balance chain to 0", () => {
     forEveryOk((value, c) => {
       const { input, rateSteps } = value;
@@ -236,7 +239,7 @@ describe("D18: every T037 row invariant holds for rows", () => {
   });
 });
 
-describe("D18: dated entries on rows", () => {
+describe("D18: dated entries on rows", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("a row has a holiday exactly when its payment day is inside a configured holiday, with that entry's kind", () => {
     forEveryOk((value, c) => {
       const rows = rowsOf(value);
@@ -258,7 +261,9 @@ describe("D18: dated entries on rows", () => {
   });
 });
 
-describe("D18: entries that can be removed without a change", () => {
+describe("D18: entries that can be removed without a change", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("every extra dated on or before asOf", () => {
     fc.assert(
       fc.property(datedCaseArb, (c) => {
@@ -315,7 +320,9 @@ describe("D18: entries that can be removed without a change", () => {
   });
 });
 
-describe("D18: remaining months of the term form (scheduleInputFromConfig, balance > 0)", () => {
+describe("D18: remaining months of the term form (scheduleInputFromConfig, balance > 0)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   /** The remaining months, with "term-ended" as 0. */
   const months = (loan: LoanConfig, asOf: IsoDate): number => {
     const remaining = remainingMonths(loan, asOf);
@@ -372,7 +379,9 @@ describe("D18: remaining months of the term form (scheduleInputFromConfig, balan
   });
 });
 
-describe("D18: rolling forward (serial, config rate, keep-term and extend)", () => {
+describe("D18: rolling forward (serial, config rate, keep-term and extend)", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   it("the schedule from row k's balanceAfter, as of row k's payment day, has exactly the rows after row k, indexed from 1", () => {
     let compared = 0;
     fc.assert(
@@ -401,7 +410,7 @@ describe("D18: rolling forward (serial, config rate, keep-term and extend)", () 
   });
 });
 
-describe("D18: nothing thrown, pure and deterministic", () => {
+describe("D18: nothing thrown, pure and deterministic", { timeout: PROPERTY_TIMEOUT_MS }, () => {
   it("the same input gives the same result; a deeply frozen loan and the facts index are not changed; nothing is thrown", () => {
     fc.assert(
       fc.property(datedCaseArb, (c) => {
