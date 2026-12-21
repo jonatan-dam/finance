@@ -70,7 +70,25 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase, done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
+- **Phase and state:** implement phase, blocked by the dependency install (2026-12-21).
+  - The session's permission layer refused `pnpm add --save-exact @actual-app/api@26.12.0` (plan step 1), and every
+    variant of it. Not worked around: `package.json` and the lockfile were not edited by hand.
+  - Steps 2 to 4 are written: `src/actual-sync/create-client.ts`, `src/actual-sync/library-main.ts`, the
+    `index.ts` re-export. They are in the working tree and **not committed** (the two new files are untracked);
+    this hand-off is not committed either. The pre-commit type check runs on the whole tree and fails only on
+    "Cannot find module '@actual-app/api'" in `library-main.ts`, which the install fixes.
+  - `pnpm test -- src/actual-sync`: 7748 pass, 15 fail. The 15 are exactly the unproven tests (package.json, B10 x5,
+    B11 x7, B14 x2), all failing because the package is missing. Every B15 structure test, B16 and push.boundaries pass.
+    `pnpm lint` passes.
+- **Next step:** the owner installs the dependency (or allows the command), then a fresh implementer commits the
+  staged files ("T058: create-client.ts, library-main.ts and the index export") and goes on with plan step 1's
+  lockfile checks, step 5 (symbolic links in `node_modules`) and step 6 (B10, B11, B14).
+- **Failing checks:** `pnpm typecheck`: the package cannot be found. `pnpm test`: the 15 tests above.
+- **Files changed:** `src/actual-sync/create-client.ts`, `src/actual-sync/library-main.ts`, `src/actual-sync/index.ts`,
+  this file, `docs/STATUS.md`.
+
+Earlier (plan phase):
+- **Plan:** done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
   dependency, `create-client.ts`, `library-main.ts`, the `index.ts` export, B15/B16, the real library, and the full check.
 - **Done:** commit "T058: hand-off plan". The planner ran the module's tests on 2026-12-21: the B16 tests already pass
   on the merged code. The B15 structure tests, the `package.json` test and B10/B11/B14 fail as expected.
@@ -145,6 +163,11 @@ Settled by the spec-writer, for the owner to check at the gate:
 - Whether the development sandbox of an AI session lets tests read the budget file `db.sqlite` in a temporary
   directory is unknown [U]; if not, the implementer stops and asks.
 - If B10, B11, B14 or B15 cannot be built or fails because of the library, the implementation stops and asks (SPEC) [V].
+
+Implementer (2026-12-21):
+- `library-main.ts` takes its types from `import("./library-calls.js")` type expressions rather than an
+  `import type` line, so that its only static import stays `node:module` as the plan says [L]. `refused` is passed as
+  `() => guarded.refused()` to satisfy the lint rule on unbound methods; same behaviour [V].
 
 Planner (2026-12-21):
 - `library-main.ts` statically imports only `node:module`, registers the `.js`-to-`.ts` resolve hook, then loads the
