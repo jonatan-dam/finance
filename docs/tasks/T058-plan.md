@@ -1,134 +1,139 @@
 # Plan: T058 Actual sync: client with the real library
 
-Spec: `src/actual-sync/SPEC.md#library-calls` ("The program", "What the program may read", "The client", "The
-dependency"). Type feature, risk security, `allow_deps: true` (only `@actual-app/api` 26.12.0).
+Spec: `src/actual-sync/SPEC.md#library-calls` ("The program", "Writing files without fsync", B15, B17, examples
+W18 to W20, the invariant on `withoutFlush`). ADR 0018. Type feature, risk security, `allow_deps: true` (only
+`@actual-app/api` 26.12.0, already installed and committed).
 
-State at planning (2026-12-21, run by the planner): the B16 tests (`library-fetch.t058.test.ts`,
-`library-calls.t058.test.ts`) already pass on the merged T057 code. Every B15 test in `create-client.boundaries.test.ts`
-fails because `create-client.ts` and `library-main.ts` are missing and `index.ts` still holds the stub. The
-`package.json` test and the B10, B11 and B14 tests fail because the package is not installed.
+This is the second plan for T058, written after ADR 0018 and the third tests phase. The first plan's steps are done
+and committed: the dependency, `create-client.ts`, `library-main.ts`, the `index.ts` export (commit "T058: add
+@actual-app/api 26.12.0 and the client work in progress"). State at this planning (2026-12-21, from Progress):
+B10, B15 (old parts) and B16 pass. B11 (7) and B14 (2) fail at `open`, because Node's permission model refuses
+fsync and the library writes with `flush: true` [L, tried by the owner]. The 30 new B17/B15 tests fail because
+`library-write-file.ts` does not exist and `library-main.ts` does not call `removeFlush` yet.
 
 ## Steps (at most 7)
-1. Add the dependency: `package.json`, `pnpm-lock.yaml`. Done when `create-client.dependency.test.ts` passes and
-   `pnpm install --frozen-lockfile` succeeds with `pnpm-workspace.yaml` unchanged.
-   - Run `pnpm add --save-exact @actual-app/api@26.12.0`, so that it lands in `dependencies` and nowhere else.
-     The sandbox needs the npm registry host for this one command.
-   - Do not touch `pnpm-workspace.yaml`. If the install fails because of `minimumReleaseAge`, `trustPolicy`,
-     `strictDepBuilds`/`allowBuilds: {}` or `blockExoticSubdeps`, **stop and ask** (SPEC "The dependency"). Give
-     no package permission for an install script, and add no exception.
-   - Compare the new lockfile entries with the fact `actual.api.dependencies`: 5 direct and 29 indirect packages,
-     no install script, and the only native code is the prebuilt `better-sqlite3`. Note each difference in
-     Progress as [V] from the lockfile, dated. Do not change `data/facts.json` (no label upgrade without a primary source).
-   - Check that `node_modules/.pnpm/better-sqlite3@*/node_modules/better-sqlite3/prebuilds/` has the binary for
-     this platform. If it doesn't, stop and ask.
-2. `create-client.ts` (new): `src/actual-sync/create-client.ts`. Done when the "exports exactly", "entry",
-   "readable", "normalised" and "imports no package" tests of `create-client.boundaries.test.ts` pass.
-   - It imports only `dirname`/`join` from `node:path`, `fileURLToPath` from `node:url`, and `./library-client.js`
-     and `./library-process.js`. Nothing else, so there are no other built-ins and no package.
-   - `actualLibraryProgram()`: `dir = dirname(fileURLToPath(import.meta.url))`, `entry = join(dir, "library-main.ts")`,
-     `readable = [dir, join(dir, "..", "..", "node_modules")]`. `join` normalises. Nothing comes from `repoDir` or config.
-   - `createActualClient(options) = createLibraryClient(options, libraryStarter(actualLibraryProgram()))`, so it
-     throws `RangeError` exactly where those two do. No other export, no side effect at load, and no
-     identifier or text `process` outside the specifier `./library-process.js` (P13/L1 in `push.boundaries.test.ts`).
-3. `library-main.ts` (new): `src/actual-sync/library-main.ts`. Done when "library-main.ts exports nothing",
-   "imports the package", "imports no other built-in" and "imports no package but @actual-app/api" pass, and P13
-   ("no computed import") still passes.
-   - Its only static import is `registerHooks` from `node:module`. The hook retries a failed relative `.js`
-     specifier with `.ts`, as in `src/planner-web/main.ts`, because Node.js runs the `.ts` files as they are.
-   - After that it loads `./library-fetch.js`, `./library-calls.js` and `./library-serve.js` with `await import("…")`,
-     each a string literal. No computed import, and the word `createRequire` does not appear: `hasComputedImport`
-     flags it.
-   - It calls `serveLibrary(libraryCalls(load))`. `load(start)`:
-     `guarded = guardFetch(start.serverUrl, globalThis.fetch.bind(globalThis))`, then
-     `globalThis.fetch = guarded.fetch`, and **only then** `await import("@actual-app/api")` (literal). The library
-     is the module itself when its `init` is a function, otherwise `default`, as in the test helper's `loadApi`. It
-     is cast through `unknown` to `ActualLibrary`, and `refused` is `guarded.refused`. No `console`, no output, no export.
-4. Export from `index.ts`: `src/actual-sync/index.ts`. Done when "defined in create-client.ts and nowhere else",
-   "no source file imports library-main.ts" and "loading index.ts in Node.js loads create-client.ts, but neither
-   library-main.ts nor the package" pass, together with the index lists in `push.boundaries.test.ts`.
-   - Remove the stub function and its two `import type` lines. Add `export { createActualClient } from "./create-client.js";`.
-     Keep `export type { ActualClientOptions } from "./library-client.js";`. Export nothing else new.
-5. B15 and B16 green, the old points still hold. Done when `pnpm test -- src/actual-sync` passes, apart from the
-   real-library files covered in step 6.
-   - This includes the symbolic-link test on `src/actual-sync` and the installed `node_modules`. pnpm's links
-     should stay inside `node_modules/.pnpm` [L]. A link that leads out (for example into a global store) or leads
-     nowhere is a reason to **stop and ask**. Do not widen `readable`.
-   - B1 to B9, B12, B13, L1 to L16 and M1 to M5: the existing test files of the module must stay green, unedited.
-6. The real library: B10, B11, B14. Done when `create-client.real-library.test.ts`,
-   `create-client.offline-budget.test.ts` and `create-client.download.test.ts` pass.
-   - Run them one at a time with `pnpm test -- <file>`. If one fails because of the library or the limits of
-     §Library process, **stop and ask** (SPEC): package resolution under `--permission`, a native add-on refused,
-     a different budget layout or migration table than the test's [L] assumptions, and so on. Loosen no limit,
-     edit no approved test, and add nothing to `readable`. Record the failure text without paths or data in Progress.
-   - If B11 or B14 fail only because the AI sandbox denies reads of `*.sqlite` files [U], note it in Progress as
-     "not run in the sandbox". The owner then runs them outside the sandbox at the gate. No workaround.
-7. Full check and hand-off: `docs/STATUS.md`, the task's Progress. Done when `pnpm check` passes, or every
-   failure is recorded with its output.
-   - Run `pnpm test:prove` again. The 15 tests that were unproven at the tests gate must pass now.
+1. `library-write-file.ts` (new): `src/actual-sync/library-write-file.ts`. Done when
+   `pnpm exec vitest run src/actual-sync/library-write-file.test.ts` passes, together with the B15 tests
+   "library-write-file.ts exports exactly FilePromises, withoutFlush and removeFlush" and "imports nothing" in
+   `create-client.boundaries.test.ts`, and the B17 check in `push.boundaries.test.ts`.
+   - Copy the three signatures from the SPEC as they are: `FilePromises` with `writeFile` in method form,
+     `withoutFlush(writeFile)` and `removeFlush(fs: { readonly promises: FilePromises })`.
+   - `withoutFlush` gives back a plain arrow function `(file, data, ...rest) => …`, **not** `async`. An `async`
+     function would wrap the promise, and the tests check that the very same promise comes back (`toBe`).
+   - Change only the third argument, and only when it is there, is an object, is not `null` and
+     `Object.hasOwn(options, "flush")`. Then pass a new object: a spread copy of the options without `flush`
+     (for example `const kept = { ...options }; delete kept.flush` on a `Record<string, unknown>`, or a rest
+     pattern, whichever the lint rules accept). Every other argument goes through as it is, in the same number:
+     `writeFile(file, data, kept, ...rest.slice(1))`, otherwise `writeFile(file, data, ...rest)`. An inherited
+     `flush`, an options text, `undefined` and `null` pass through unchanged. Never write to the caller's object,
+     which may be frozen.
+   - `removeFlush(fs)`: `fs.promises.writeFile = withoutFlush(original)`, where `original` is the old
+     `fs.promises.writeFile`. If `@typescript-eslint/unbound-method` flags the method reference, use
+     `fs.promises.writeFile.bind(fs.promises)`, as `library-main.ts` does with `fetch`. Nothing else in `fs` or
+     `fs.promises` is touched.
+   - No import at all. No `globalThis`, `process`, `console`, timer, `Date`, `fetch` or `require`, not even in a
+     name (the B17 check in `push.boundaries.test.ts` searches for these words). Header comment: SPEC section and
+     ADR 0018, written generically.
+2. Call `removeFlush` in the program: `src/actual-sync/library-main.ts`. Done when both tests in
+   `library-write-file.limits.test.ts` pass (W20, and "library-main.ts calls removeFlush before it imports
+   @actual-app/api", which must give `budget-not-found`), and every test in `create-client.boundaries.test.ts`
+   passes.
+   - Add `import * as fs from "node:fs";` next to `node:module`. It is the only new built-in, and B15 and
+     § Imports allow it in this file only.
+   - After `registerHooks`, load the module with a literal dynamic import, like the other own files:
+     `const { removeFlush } = await import("./library-write-file.js");`. Keep it literal: P13 flags computed imports.
+   - In `load`, keep this order: `guardFetch`, then `globalThis.fetch = guarded.fetch`, then `removeFlush(fs)`, and
+     only then `await import("@actual-app/api")`. The stand-in package in the test copies
+     `fs.promises.writeFile` when it is loaded, so a call after the import fails the order test. `load` runs once
+     per process, at the start of `open`, so `writeFile` is replaced once.
+   - Update the header comment: the program replaces `fetch`, removes `flush` (ADR 0018), and only then loads the
+     library. No `process`, no `console`, no output, no export.
+3. Module tests in the sandbox: no new files. Done when every test in `src/actual-sync` passes except B11 and B14
+   (`create-client.offline-budget.test.ts`, `create-client.download.test.ts`).
+   - Run `pnpm exec vitest run src/actual-sync`. Progress records that `pnpm test -- <file>` runs the whole suite [L].
+   - This covers B10 (`create-client.real-library.test.ts`, still 5/5), B15 (`create-client.boundaries.test.ts`,
+     `create-client.dependency.test.ts`, `push.boundaries.test.ts`), B16 (`library-fetch.t058.test.ts`,
+     `library-calls.t058.test.ts`), B17, and B1 to B9, B12, B13, L1 to L16 and M1 to M5 in the existing files. No
+     test file is edited.
+4. B11 and B14 with the real library: no files. Done when the owner has run both files outside the sandbox and the
+   result is recorded in Progress.
+   - In the AI sandbox both fail, because it denies reads of `*.sqlite*` files [L]. Confirm that the failure text
+     is that EACCES and not something else. Then ask the owner to run
+     `pnpm exec vitest run src/actual-sync/create-client.offline-budget.test.ts src/actual-sync/create-client.download.test.ts`
+     outside the sandbox. Change no test, no setting and no limit for it (SPEC).
+   - If they still fail outside the sandbox, the cause is the library, and the implementer **stops and asks**
+     (SPEC). Examples: the library also writes another way (`writeFileSync` with `flush`, `FileHandle.sync`), or a
+     [L] assumption of the tests is wrong (budget layout, `__migrations__`, `messages_clock`, `serverVersion: null`,
+     an uncompressed zip). Record the failure text in Progress, without paths or data. Never widen `readable`,
+     patch the library or change other `fs` calls (CLAUDE.md invariant).
+5. Full check and hand-off: `docs/STATUS.md`, the task's Progress. Done when `pnpm check` passes, or every failure is
+   recorded with its output, and only B11/B14 (in the sandbox) are among them.
+   - Run `pnpm test:prove`. The B17 and new B15 tests must count as proven. B10, B11 and B14 may show as not
+     proven, because the proof copy links `node_modules` outside `readable`. The SPEC accepts this, and changing the
+     proof script is an owner chore outside this task.
 
 ## Files to touch
-- `package.json`: `@actual-app/api` at exactly `26.12.0` in `dependencies` (through `pnpm add --save-exact`).
-- `pnpm-lock.yaml`: the new packages (generated).
-- `src/actual-sync/create-client.ts`: new; `createActualClient`, `actualLibraryProgram`.
-- `src/actual-sync/library-main.ts`: new; the program (resolve hook, guarded `fetch`, then the library).
-- `src/actual-sync/index.ts`: stub replaced by the re-export from `create-client.ts`.
+- `src/actual-sync/library-write-file.ts`: new. `FilePromises`, `withoutFlush`, `removeFlush`, with no import.
+- `src/actual-sync/library-main.ts`: `node:fs` import, literal dynamic import of `./library-write-file.js`,
+  `removeFlush(fs)` between the `fetch` replacement and the library import, and the header comment.
 - `docs/STATUS.md`, `docs/tasks/T058-actual-sync-real-library-client.md` (Progress only).
-- Not touched: `pnpm-workspace.yaml`, `library-fetch.ts`, `library-calls.ts` (B16 already passes), every test file
-  and `tests/helpers/*`, SPEC, `data/`.
+- Not touched: `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `create-client.ts`, `index.ts`,
+  `library-fetch.ts`, `library-calls.ts`, every test file and `tests/helpers/*`, the SPEC, `CLAUDE.md`, `data/`.
 
 ## Acceptance criteria
 - [ ] B10 real library through `createActualClient` against localhost servers: `unauthorized`, `redirected` (second
-      server gets nothing), `unreachable`, only `actual-lock` left after `close`: met by steps 1–4 and 6. Checked by
+      server gets nothing), `unreachable`, only `actual-lock` left after `close`. Met by the first plan's code, kept
+      by step 2 (`removeFlush` runs before the import). Checked in step 3 by
       `src/actual-sync/create-client.real-library.test.ts`.
-- [ ] B11 invented budget without a server, only `init`/`downloadBudget`/`getBudgets`/`sync` replaced; reads,
-      writes, long `imported_id`, 2005/2035 dates, duplicate of a hand-typed entry: met by steps 1, 3 and 6. Checked by
-      `src/actual-sync/create-client.offline-budget.test.ts`.
-- [ ] B14 download from a localhost server, unknown old migration gives `incompatible`, the unchanged file gives
-      neither `incompatible` nor `invalid-response`, only `actual-lock` left: met by steps 1–4 and 6. Checked by
-      `src/actual-sync/create-client.download.test.ts`.
-- [ ] B15 exports, the four files, imports and built-ins, `actualLibraryProgram()` paths, symbolic links,
-      `package.json` and `pnpm-workspace.yaml`: met by steps 1–5. Checked by
-      `src/actual-sync/create-client.boundaries.test.ts`, `src/actual-sync/create-client.dependency.test.ts` and
-      `src/actual-sync/push.boundaries.test.ts`.
-- [ ] B16 `blob:` addresses, `"opaqueredirect"`, calls before or after a failed `open`, wrong form after a refusal,
-      W15 to W17: already met by the merged code, kept by step 5. Checked by
-      `src/actual-sync/library-fetch.t058.test.ts` and `src/actual-sync/library-calls.t058.test.ts`.
-- [ ] B1–B9, B12, B13, L1–L16, M1–M5 still hold: step 5. Checked by `pnpm test -- src/actual-sync`.
-- [ ] Real-library tests run in `pnpm test`/`pnpm check`/CI with their own time limit: step 7. Checked by
-      `pnpm check` (the tests already set `GENEROUS_MS`).
+- [ ] B11 invented budget without a server: reads, writes, long `imported_id`, dates in 2005 and 2035, a duplicate of
+      a hand-typed entry. Met by steps 1 and 2: the test program calls the app's `removeFlush`. Checked in step 4 by
+      `src/actual-sync/create-client.offline-budget.test.ts`, run by the owner outside the sandbox.
+- [ ] B14 download from a localhost server, an unknown old migration gives `incompatible`, the unchanged file gives
+      neither `incompatible` nor `invalid-response`, only `actual-lock` left. Met by steps 1 and 2. Checked in step 4
+      by `src/actual-sync/create-client.download.test.ts`, run by the owner outside the sandbox.
+- [ ] B15 the exports of `index.ts`; the five files and their exports; only `library-main.ts` names the package and
+      imports `library-write-file.ts`; built-ins (`library-main.ts` only `node:module` and `node:fs`);
+      `actualLibraryProgram()` paths; symbolic links; `package.json`; `pnpm-workspace.yaml`. Met by steps 1 and 2.
+      Checked by `src/actual-sync/create-client.boundaries.test.ts`, `src/actual-sync/create-client.dependency.test.ts`
+      and `src/actual-sync/push.boundaries.test.ts` (step 3).
+- [ ] B16 `blob:` addresses, `"opaqueredirect"`, calls before or after a failed `open`, a wrong form after a refusal,
+      W15 to W17. Already met by the merged code, kept in step 3. Checked by `src/actual-sync/library-fetch.t058.test.ts`
+      and `src/actual-sync/library-calls.t058.test.ts`.
+- [ ] B17 `withoutFlush` and `removeFlush` with a recorded `writeFile`, plus the invariant, W18 and W19. Met by
+      step 1. Checked by `src/actual-sync/library-write-file.test.ts`.
+- [ ] B17 under the limits: plain write ok, `flush: true` refused with `ERR_ACCESS_DENIED`, ok after `removeFlush`
+      (W20), and `library-main.ts` calls `removeFlush` before the import. Met by steps 1 and 2. Checked by
+      `src/actual-sync/library-write-file.limits.test.ts`.
+- [ ] B1 to B9, B12, B13, L1 to L16, M1 to M5 still hold. Step 3, checked by `pnpm exec vitest run src/actual-sync`.
+- [ ] The real-library tests and B17's limits test run in `pnpm test`, `pnpm check` and CI with their own time limit.
+      Step 5, checked by `pnpm check` (the tests already set `GENEROUS_MS`).
 
 ## Risks
-- Install refused by the supply-chain settings (`strictDepBuilds` with `allowBuilds: {}`, age, trust): stop and ask.
-  The fact `actual.api.node_runtime` says there is no install script in the four main packages [V], but not every
-  indirect one was checked [?] (fact `actual.api.dependencies`).
-- Resolving the bare specifier `@actual-app/api` from `src/actual-sync/library-main.ts` under `--permission`, when
-  only `src/actual-sync` and `node_modules` are readable: Node's resolver may need to look at `src/node_modules`
-  or the repository's `package.json`, outside `readable` [U]. The planner's guard did not allow an experiment in a
-  temporary directory. The test programs avoid this question because they import the resolved file address. If the
-  import is denied: stop and ask. Do not use `createRequire` (P13 forbids it), and do not widen `readable` (SPEC).
-- The `.js`-to-`.ts` resolve hook under `--permission`: the B11 and B14 test programs use the same hook under the
-  same limits, so both work or both fail together [L].
-- The package's exports may be CommonJS. The `init`-or-`default` choice covers both forms [L].
-- Symbolic links in `node_modules` that lead out of it or nowhere would fail B15. pnpm's default layout keeps them
-  inside `node_modules/.pnpm` [L]: stop and ask if not.
-- The [L] assumptions of the B11 and B14 tests (budget directory with `db.sqlite` and `metadata.json`, table
-  `__migrations__`, `messages_clock`, `serverVersion: null` offline, protobuf sync answer) are not run yet. A
-  mismatch is a failure "because of the library": stop and ask, and do not edit the tests.
-- The AI session's sandbox denies reading `*.sqlite` files, so B11 and B14 may not run there [U]: record it, and the
-  owner runs them outside the sandbox.
-- A prebuilt `better-sqlite3` binary for this platform and Node.js 26 is expected (N-API) [V] per fact
-  `actual.api.node_runtime`, but it was never run [?]. Without it, B10 cannot show that the native code loads: stop and ask.
-- Size: 7 steps. Steps 2 to 4 are small files. Most of the uncertainty is in steps 1 and 6, which only need running,
-  not writing. No split proposed.
+- `removeFlush(fs)` must type-check with the `node:fs` namespace and no cast. This relies on method bivariance: the
+  SPEC's `writeFile` in method form accepts Node's narrower `writeFile` parameters [L, not compiled by the planner].
+  The type test in `library-write-file.test.ts` shows it. If it fails with the SPEC's exact type, **stop and ask**:
+  the type is in the approved SPEC, so changing it is a SPEC change, and a cast is not allowed.
+- The library may take `writeFile` from the shared `fs.promises` object at call time, so that `removeFlush` reaches
+  it [L, dist code read, SPEC § Open questions]. If it copied the function when loaded, or writes another way
+  (`writeFileSync` with `flush`, `FileHandle.sync`), B11/B14 still fail outside the sandbox: stop and ask (step 4).
+- B11 and B14 cannot run in the AI sandbox (`*.sqlite*` reads denied) [L, tried 2026-12-21]. Only the owner's run
+  outside it settles them, and their other [L] test assumptions have never been run [?].
+- Lint on the copy without `flush` (`no-dynamic-delete`, unused variables in a rest pattern) and on the method
+  reference (`unbound-method`): pick a form the existing rules accept. Never add an `eslint-disable` that would hide a
+  real problem.
+- An `async` `withoutFlush` would quietly break the "same promise" tests: step 1 says plain function.
+- `pnpm test:prove` shows B10/B11/B14 as not proven (linked `node_modules`) [L]. The owner has accepted this [V, owner];
+  `readable` is not widened.
+- Size: 5 steps, two small files. No split.
 
 ## Open questions
-- For the owner to know before the implement phase (no decision needed unless it happens): the AI sandbox denies
-  reading `*.sqlite` files. B11 and B14 work on a `db.sqlite` in a temporary directory, so they may only be provable
-  when the owner runs `pnpm test` outside the sandbox [U].
-- If Node's permission model refuses the bare import of `@actual-app/api` from `library-main.ts` (Risks), every option
-  needs the owner: a SPEC change to `readable`, or another way to name the package. The implementer stops and asks
-  instead of choosing.
+- The owner should know before implementation (no decision needed unless it fails): step 4 needs the owner to run
+  the B11 and B14 test files outside the AI sandbox, because the sandbox denies reads of `*.sqlite*` files. Those two
+  criteria cannot be shown green inside an AI session.
+- If B11 or B14 still fail outside the sandbox, or the `node:fs` type check fails with the SPEC's `FilePromises`,
+  every fix needs the owner (a SPEC or ADR change). The implementer stops and asks instead of choosing.
 
 ## Check commands
-- `pnpm check:fast` after each step. `pnpm test -- <file>` for the files named in each step.
-- `pnpm test -- src/actual-sync` after step 5. `pnpm test:prove` and `pnpm check` before `/end-session`.
+- `pnpm check:fast` after each step. Single files: `pnpm exec vitest run <file>`.
+- `pnpm exec vitest run src/actual-sync` after step 2. `pnpm test:prove` and `pnpm check` before `/end-session`.
+- Owner, outside the sandbox: `pnpm exec vitest run src/actual-sync/create-client.offline-budget.test.ts src/actual-sync/create-client.download.test.ts`.

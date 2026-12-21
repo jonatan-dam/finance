@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T058 (actual-sync, risk security: client with the real library): **tests for B17 written, at the tests gate**: B10, B15, B16 pass on the existing code. B11/B14 (9 tests) fail because Node's permission model refuses fsync; the B17 tests (`withoutFlush`, `removeFlush`, W18–W20, the order in `library-main.ts`) and the widened B15 checks are proven with a throwaway overlay. Next: implement `library-write-file.ts` and the `removeFlush` call. T057: merged.
+T058 (actual-sync, risk security: client with the real library): **second plan written, at the plan gate** (5 steps: `library-write-file.ts`, the `removeFlush` call in `library-main.ts`, module tests, B11/B14 run by the owner outside the sandbox, full check). B10, B15, B16 pass on the existing code. B11/B14 (9 tests) fail because Node's permission model refuses fsync; the B17 tests are written and proven with a throwaway overlay. Next: plan gate, then implement. T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks

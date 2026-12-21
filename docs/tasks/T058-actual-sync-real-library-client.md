@@ -89,6 +89,20 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state (second plan phase, 2026-12-21):** done, ready for the plan gate. `docs/tasks/T058-plan.md`
+  rewritten for the work left after ADR 0018: 5 steps (`library-write-file.ts`; `removeFlush(fs)` in
+  `library-main.ts` between the `fetch` replacement and the library import; module tests in the sandbox; B11/B14 run
+  by the owner outside the sandbox; full check). No code, test or SPEC changed.
+- **Done:** commit "T058: hand-off plan" (the plan, this file, `docs/STATUS.md`).
+- **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
+- **Next step:** owner: plan gate (`pnpm task approve T058 plan`). Then implement; the owner runs B11 and B14
+  outside the sandbox (step 4).
+- **Failing checks:** unchanged from the third tests phase (30 B17/B15 tests until implemented; B11 x7, B14 x2).
+- Planner decisions: `withoutFlush` must be a plain (not `async`) function so that the same promise comes back [V,
+  tests use `toBe`]; `removeFlush(fs)` with `node:fs` and no cast relies on method bivariance of the SPEC type [L, not
+  compiled]; if it fails, stop and ask (SPEC change).
+
+Earlier (third tests phase):
 - **Phase and state (third tests phase, 2026-12-21):** done, ready for the tests gate. Tests for B17 and the
   ADR 0018 changes to B11, B14 and B15.
 - **Done:** commit "T058: hand-off tests" (the test files below, this file, `docs/STATUS.md`).
@@ -230,6 +244,13 @@ Earlier (plan phase):
 - **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+Planner (second plan phase, 2026-12-21):
+- `withoutFlush` is a plain, not `async`, function, so that the caller gets back the same promise [V, the tests use `toBe`].
+- `removeFlush(fs)` with `node:fs` and no cast relies on method bivariance of the SPEC's `FilePromises` [L, not
+  compiled]. If it fails, the implementer stops and asks (SPEC change).
+- `library-main.ts` imports `node:fs` statically and `./library-write-file.js` with a literal dynamic import after
+  the resolve hook. Both forms count as imports in the boundary tests [V, `tests/helpers/boundaries.ts`].
+
 Test-writer (third tests phase, 2026-12-21):
 - The code came first for B10 to B16, but `library-write-file.ts` and the `removeFlush` call in `library-main.ts` did
   not exist (the SPEC added them after ADR 0018). The proof lays a throwaway version of only those two parts over the
