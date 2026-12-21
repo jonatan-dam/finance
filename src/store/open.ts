@@ -10,12 +10,15 @@ import {
   checkNonNegativeSafeInteger,
   checkPositiveSafeInteger,
 } from "./args.js";
-import { createScenarioRepository, type StoreState } from "./scenarios.js";
+import type { StoreState } from "./calls.js";
+import { createPushedListRepository } from "./pushed-lists.js";
+import { createScenarioRepository } from "./scenarios.js";
 import {
   countTables,
   KEY_CHECK_NAME,
   readUserVersion,
   runMigration1,
+  runMigration2,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
@@ -92,8 +95,6 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     closeQuietly(db);
     return fail({ kind: "schema-too-new", found: version, supported: SUPPORTED_SCHEMA_VERSION });
   }
-  // Versions 1 … SUPPORTED_SCHEMA_VERSION: only migration 1 exists, so nothing is missing.
-
   let blob: unknown;
   try {
     const row = db.prepare("SELECT value FROM store_meta WHERE name = ?").get(KEY_CHECK_NAME);
@@ -112,9 +113,29 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     return fail({ kind: "wrong-key" });
   }
 
-  const state: StoreState = { db, scenarioKey: subkeys.scenario, maxScenarioBytes, closed: false };
+  // The missing migrations run only after the key check, so a store opened with a wrong key, or
+  // without a key-check row, is left unchanged (S11, S13).
+  try {
+    if (version < 2) runMigration2(db);
+    if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
+      closeQuietly(db);
+      return fail({ kind: "open-failed" });
+    }
+  } catch {
+    closeQuietly(db);
+    return fail({ kind: "open-failed" });
+  }
+
+  const state: StoreState = {
+    db,
+    scenarioKey: subkeys.scenario,
+    pushedListKey: subkeys.pushedList,
+    maxScenarioBytes,
+    closed: false,
+  };
   const store: Store = {
     scenarios: createScenarioRepository(state),
+    pushedLists: createPushedListRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

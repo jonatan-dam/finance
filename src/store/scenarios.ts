@@ -2,30 +2,19 @@
 // SQLite transaction; every database or crypto failure becomes `{ kind: "storage" }` with no
 // library message. Order inside a call: arguments (throw), serialisation (throw), size, database.
 import type { DatabaseSync } from "node:sqlite";
-import type { MoneyResult } from "../core/index.js";
 import { checkRevision, checkScenarioId, serialiseDocument } from "./args.js";
+import {
+  fail,
+  read as readIn,
+  StorageFailure,
+  write as writeIn,
+  type R,
+  type StoreState,
+} from "./calls.js";
 import { openBlob, scenarioAad, sealBlob } from "./seal.js";
-import type { RepositoryError, ScenarioRecord, ScenarioRepository } from "./types.js";
+import type { ScenarioRecord, ScenarioRepository } from "./types.js";
 
-/** Shared state of one open store; `closed` is set by `Store.close`. */
-export type StoreState = {
-  readonly db: DatabaseSync;
-  readonly scenarioKey: Buffer;
-  readonly maxScenarioBytes: number;
-  closed: boolean;
-};
-
-type R<T> = MoneyResult<T, RepositoryError>;
-
-type Failure = { readonly ok: false; readonly error: RepositoryError };
-
-/** A fresh error result on every call. */
-function fail(kind: RepositoryError["kind"]): Failure {
-  return { ok: false, error: { kind } };
-}
-
-/** Thrown inside a call to end it with `storage` (never leaves this file). */
-class StorageFailure extends Error {}
+export type { StoreState } from "./calls.js";
 
 function isRevision(n: unknown): n is number {
   return typeof n === "number" && Number.isSafeInteger(n) && n >= 1;
@@ -53,34 +42,8 @@ function serialiseWithin(document: unknown, max: number): string | null {
 }
 
 export function createScenarioRepository(state: StoreState): ScenarioRepository {
-  /** Runs `f` in a read; any error gives `storage`. */
-  function read<T>(f: (db: DatabaseSync) => R<T>): R<T> {
-    if (state.closed) return fail("storage");
-    try {
-      return f(state.db);
-    } catch {
-      return fail("storage");
-    }
-  }
-
-  /** Runs `f` inside `BEGIN IMMEDIATE … COMMIT`; an error result or a throw rolls back. */
-  function write<T>(f: (db: DatabaseSync) => R<T>): R<T> {
-    if (state.closed) return fail("storage");
-    const db = state.db;
-    try {
-      db.exec("BEGIN IMMEDIATE");
-      const result = f(db);
-      db.exec(result.ok ? "COMMIT" : "ROLLBACK");
-      return result;
-    } catch {
-      try {
-        if (db.isOpen && db.isTransaction) db.exec("ROLLBACK");
-      } catch {
-        // nothing more to undo; the call already fails with storage
-      }
-      return fail("storage");
-    }
-  }
+  const read = <T>(f: (db: DatabaseSync) => R<T>): R<T> => readIn(state, f);
+  const write = <T>(f: (db: DatabaseSync) => R<T>): R<T> => writeIn(state, f);
 
   function storedRevision(db: DatabaseSync, id: string): number | null {
     const row = db.prepare("SELECT revision FROM scenarios WHERE id = ?").get(id) as

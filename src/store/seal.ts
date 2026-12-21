@@ -16,23 +16,32 @@ export const KEY_BYTES = 32;
 const CIPHER = "aes-256-gcm";
 const INFO_KEY_CHECK = "finance-store/key-check/v1";
 const INFO_SCENARIO = "finance-store/scenario/v1";
+const INFO_PUSHED_LIST = "finance-store/pushed-list/v1";
 
 /** Plain text sealed under `store_meta` name `key-check`. */
 export const KEY_CHECK_PLAINTEXT = "finance-store key check v1";
 /** Associated data of the key-check blob. */
 export const KEY_CHECK_AAD = Buffer.from("key-check", "utf8");
 
-export type Subkeys = { readonly keyCheck: Buffer; readonly scenario: Buffer };
+export type Subkeys = {
+  readonly keyCheck: Buffer;
+  readonly scenario: Buffer;
+  readonly pushedList: Buffer;
+};
 
 function hkdf(key: Uint8Array, info: string): Buffer {
   return Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), info, KEY_BYTES));
 }
 
-/** Derives the two subkeys as fresh buffers; keeps no reference to `key`. */
+/** Derives the three subkeys as fresh buffers; keeps no reference to `key`. */
 export function deriveSubkeys(key: Uint8Array): Subkeys {
   const copy = Buffer.from(key);
   try {
-    return { keyCheck: hkdf(copy, INFO_KEY_CHECK), scenario: hkdf(copy, INFO_SCENARIO) };
+    return {
+      keyCheck: hkdf(copy, INFO_KEY_CHECK),
+      scenario: hkdf(copy, INFO_SCENARIO),
+      pushedList: hkdf(copy, INFO_PUSHED_LIST),
+    };
   } finally {
     copy.fill(0);
   }
@@ -41,6 +50,11 @@ export function deriveSubkeys(key: Uint8Array): Subkeys {
 /** Associated data of a scenario blob: `"scenario\0" + id + "\0" + revision`. */
 export function scenarioAad(id: string, revision: number): Buffer {
   return Buffer.from(`scenario\0${id}\0${String(revision)}`, "utf8");
+}
+
+/** Associated data of a pushed-list blob: `"pushed-list\0" + accountId` (T061). */
+export function pushedListAad(accountId: string): Buffer {
+  return Buffer.from(`pushed-list\0${accountId}`, "utf8");
 }
 
 /** `0x01 ‖ nonce ‖ ciphertext ‖ tag`. */

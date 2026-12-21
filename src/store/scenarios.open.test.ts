@@ -1,6 +1,7 @@
-// T015 scenarios: openStore, schema version 1 and the key check (src/store/SPEC.md § Acceptance
+// T015 scenarios: openStore, the schema version and the key check (src/store/SPEC.md § Acceptance
 // criteria › Scenarios, Schema and Encryption (T015) › Open, schema and encryption S9–S14, S18;
-// § Schema; § Scenarios › Rules › Open; § Synthetic examples › Scenarios rows 1, 12, 13). Database
+// § Schema; § Scenarios › Rules › Open; § Synthetic examples › Scenarios rows 1, 12, 13). S9 and S12
+// as amended in T061 (PL2): the schema version is now 2, with the table pushed_lists. Database
 // files are prepared and inspected through a raw node:sqlite connection of the test. Every returned
 // error is checked for exact fields and synthetic markers (S37); console is spied (S38).
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
@@ -53,7 +54,7 @@ function rawDatabase(path: string, sql: string): void {
   });
 }
 
-describe("S9 a new store: directory 0o700, file 0o600, user_version 1, tables and key check", () => {
+describe("S9 (amended in T061) a new store: directory 0o700, file 0o600, user_version 2, tables and key check", () => {
   it.skipIf(IS_WINDOWS)(
     "creates the missing directory and file with the SPEC modes (example 1)",
     async () => {
@@ -65,11 +66,11 @@ describe("S9 a new store: directory 0o700, file 0o600, user_version 1, tables an
     },
   );
 
-  it("user_version is 1; exactly the tables scenarios and store_meta; the key-check row exists", async () => {
+  it("user_version is 2; exactly the tables pushed_lists, scenarios and store_meta; the key-check row exists", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(1);
-    expect(tableNames(path)).toEqual(["scenarios", "store_meta"]);
+    expect(userVersion(path)).toBe(2);
+    expect(tableNames(path)).toEqual(["pushed_lists", "scenarios", "store_meta"]);
     const names = withRaw(
       path,
       (db) =>
@@ -82,12 +83,12 @@ describe("S9 a new store: directory 0o700, file 0o600, user_version 1, tables an
     expect(names).toEqual(["key-check"]);
   });
 
-  it("creates missing parent directories recursively", async () => {
+  it("creates missing parent directories recursively (user_version 2)", async () => {
     const dir = tempDir();
     const path = join(dir, "a", "b", "app.db");
     const store = await openOk(optionsFor(dir, { path }));
     store.close();
-    expect(userVersion(path)).toBe(1);
+    expect(userVersion(path)).toBe(2);
   });
 });
 
@@ -154,29 +155,29 @@ describe("S11 reopen: the same key gives the earlier scenarios, another key give
   });
 });
 
-describe("S12 a newer schema is refused: schema-too-new, nothing written", () => {
-  it("a store whose user_version the test set to 2 (example 13)", async () => {
+describe("S12 (amended in T061) a newer schema is refused: schema-too-new, nothing written", () => {
+  it("a store whose user_version the test set to 3 (example 13, amended in T061)", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 2");
+      db.exec("PRAGMA user_version = 3");
     });
     const sha = fileSha(path);
     const r = await openStore(optionsFor(dir));
-    expectError(r, { kind: "schema-too-new", found: 2, supported: 1 });
+    expectError(r, { kind: "schema-too-new", found: 3, supported: 2 });
     expect(fileSha(path)).toBe(sha);
-    expect(userVersion(path)).toBe(2);
+    expect(userVersion(path)).toBe(3);
   });
 
-  it("a raw database with user_version 2 and an unrelated table", async () => {
+  it("a raw database with user_version 3 and an unrelated table (amended in T061)", async () => {
     const dir = tempDir();
     const path = storePath(dir);
-    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 2;");
+    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 3;");
     const sha = fileSha(path);
     expect(await openErr(optionsFor(dir))).toStrictEqual({
       kind: "schema-too-new",
-      found: 2,
-      supported: 1,
+      found: 3,
+      supported: 2,
     });
     expect(fileSha(path)).toBe(sha);
   });

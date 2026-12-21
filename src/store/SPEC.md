@@ -19,7 +19,8 @@ Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with
 `node:sqlite` (`DatabaseSync`); no new dependency. Its schema version is `PRAGMA user_version`.
 Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
 `user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
-`src/store/schema.ts` (a format version, not a financial value).
+`src/store/schema.ts` (a format version, not a financial value). T061 adds migration 2 and makes it 2
+(§Pushed lists).
 
 Version 1 (migration 1):
 
@@ -425,6 +426,75 @@ export function createAccessLinkFile(options: { readonly path: string }): Access
    process does not delete another's link. A file-system error gives `io-failed`.
 5. The functions do not log. The link is a secret until it is used, so it appears in no error.
 
+<a id="pushed-lists"></a>
+
+### Pushed lists
+
+The `pushed` list of each configured account, which `src/actual-sync/SPEC.md` §Push, "Repeated and interrupted
+pushes", defines, stored encrypted (T061). It tells "never pushed" from "deleted by the user", so it holds record ids,
+which are financial data. Store may not import `actual-sync`, so the types use plain strings.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** The `pushed` list of each configured account. Each call is atomic; lists are encrypted at rest. */
+export type PushedListRepository = {
+  /** The ids saved for `accountId`; `[]` when none are saved, or when they were saved for another Actual account. */
+  get(accountId: string, actualAccountId: string): Promise<MoneyResult<readonly string[], RepositoryError>>;
+  /** Replaces whatever is saved for `accountId` with `ids`, saved for `actualAccountId`. */
+  save(accountId: string, actualAccountId: string, ids: readonly string[]): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+/** (T015; T061 adds `pushedLists`) An open store. Fields not shown are unchanged. */
+export type Store = {
+  // ...scenarios and close, unchanged...
+  readonly pushedLists: PushedListRepository;
+};
+```
+
+`src/store/index.ts` also exports the type `PushedListRepository`. No function is added.
+
+#### Rules
+
+**One list per account.** A list belongs to one target: one account id together with one Actual account id. There is
+at most one row per account id. `get` with another Actual account id than the saved one gives `[]`, and the next
+`save` replaces the row. So an account that is mapped to another Actual account starts with an empty list, as
+§Push requires. Mapping it back later starts empty again [U: decision, owner, T061 spec phase].
+
+**Schema** (migration 2, T061). `SUPPORTED_SCHEMA_VERSION` becomes 2.
+
+```sql
+CREATE TABLE pushed_lists (account_id TEXT PRIMARY KEY, document BLOB NOT NULL) WITHOUT ROWID;
+```
+
+The account id is a configured id, which may also be logged (`src/actual-sync/SPEC.md` §Push, Privacy), so it is stored
+in plain text. Everything else is in the sealed document. A store at version 1 is migrated when it is opened, by the
+rules of §Scenarios ("Open", step 4); its scenarios stay as they are.
+
+**Encryption.** As in §Encryption, with the subkey info `"finance-store/pushed-list/v1"` and the associated data
+`"pushed-list\0" + accountId`. The sealed text is `JSON.stringify({ actualAccountId, ids })`. A blob copied to another
+account id therefore fails to open.
+
+**Arguments** (programmer errors: the promise rejects with `RangeError`, nothing is read or written, and the message
+names the argument only):
+
+- `accountId` matches `^[a-z0-9][a-z0-9-]*$`, the rule for account ids in `src/config/SPEC.md` § Validation rules.
+- `actualAccountId` is a non-empty string.
+- `ids` (`save`) is an array of strings in strictly ascending code-unit order (`<`), so sorted and without repeats, as
+  `pushedAfter` is. The empty array is allowed.
+
+**Calls.** Each call is one SQLite transaction (`BEGIN IMMEDIATE` for `save`, a plain read for `get`).
+
+- `get`: no row gives `[]`. A row whose blob fails to open, or whose text is not exactly an object with the keys
+  `actualAccountId` (a non-empty string) and `ids` (an array of strings in strictly ascending order), gives `storage`.
+  A valid row with another `actualAccountId` gives `[]`; otherwise its `ids`, as a fresh array.
+- `save`: writes the row for `accountId`, replacing any row there, with a freshly sealed document. Other rows are not
+  touched.
+- `RepositoryError` kinds other than `storage` never occur here. Storage errors, and every call after `close()`, give
+  `storage` as in §Scenarios.
+- There is no size limit beyond SQLite's own (§Open questions).
+- The calls do not log. No id, Actual account id or document appears in an error.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -557,13 +627,15 @@ Arguments
 Open, schema and encryption
 - [ ] S9 Opening a path whose directory does not exist creates the directory with mode `0o700` and
       the file with mode `0o600`; `user_version` is 1, and the tables `store_meta` and `scenarios`
-      and the `key-check` row exist (POSIX only).
+      and the `key-check` row exist (POSIX only). Amended in T061 (PL2): `user_version` is 2, and the
+      table `pushed_lists` exists too.
 - [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
       their modes after open (POSIX only).
 - [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
       there. Reopening with another 32-byte key gives `wrong-key`, and the file bytes are unchanged.
 - [ ] S12 A database with `user_version` 2 gives `{ kind: "schema-too-new", found: 2, supported: 1 }`
-      and the file bytes are unchanged.
+      and the file bytes are unchanged. Amended in T061 (PL2): `user_version` 3 gives `found: 3,
+      supported: 2`.
 - [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
       version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
       changed.
@@ -646,13 +718,44 @@ Facts (data, T015)
 - [ ] AL7 A relative path, a path with `..`, and a link with another host, scheme, path or token length
       each throw `RangeError`. No thrown message and no error contains the path or the link.
 
+### Pushed lists (T061)
+
+Tests use temporary directories, synthetic ids and synthetic keys, as for T015. T061 amends S1, S9 and S12 and the
+Scenarios examples 1 and 13, because the schema version is now 2. The test-writer of T061 updates the tests of those
+criteria, and every test that sets a version above the supported one uses 3. The implementer changes no test.
+
+- [ ] PL1 `src/store/index.ts` also exports the type `PushedListRepository`, and an open store has `pushedLists`. S1
+      to S3 still hold with this addition.
+- [ ] PL2 A new store has `user_version` 2 and exactly the tables `store_meta`, `scenarios` and `pushed_lists`
+      (amends S9 and example 1). A version-1 store made by the test with the SQL of migration 1, its key check and one
+      scenario opens with `ok`, then has `user_version` 2 and the table `pushed_lists`, and the scenario reads back
+      unchanged. A database with `user_version` 3 gives `{ kind: "schema-too-new", found: 3, supported: 2 }`, and its
+      file bytes are unchanged (amends S12 and example 13). A version-1 store that already holds a table
+      `pushed_lists` gives `open-failed`, and its `user_version` stays 1.
+- [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
+      pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
+      saving one account leaves another account's list unchanged; a list is still there after closing and reopening
+      with the same key. Mutating a returned array, or the input array after `save` resolves, does not change what is
+      stored.
+- [ ] PL4 After saving a list whose ids and Actual account id hold distinctive markers, no file in the store
+      directory contains a marker as UTF-8, nor the key bytes. Two saves of the same list store different blobs. A
+      blob copied in the test to another account id, a blob with one flipped byte, and a document sealed by the test
+      that has an extra key, ids out of order, a repeated id or an empty `actualAccountId` each give `storage` from
+      `get`.
+- [ ] PL5 `get` and `save` reject with `RangeError`, and nothing is written, for: the account ids `""`, `"Acc-1"`,
+      `"-a"` and `"a b"`; an Actual account id `""` or a number; `ids` that are not an array, hold a number, are out of
+      order (`["r2", "r1"]`) or repeat an id (`["r1", "r1"]`). No thrown message holds a marker from an argument.
+      After `close()`, both give `storage`.
+- [ ] PL6 Every Pushed lists example below passes as a test; every fixture carries `"_synthetic": true` where it has
+      a place for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
   Exception (T009 decision): the withholding-table zip is public data, so it is stored as fetched,
   not encrypted. Its integrity rests on the pinned SHA-256 values, which are checked on every load.
   Scenario documents are sealed one by one with AES-256-GCM (§ Encryption, T015); ids and revisions
-  are plain text. The baseline file is the user's plain JSON file, which store only reads.
+  are plain text. Pushed lists are sealed the same way; only the account id is plain text (T061). The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
 - Tests use temporary databases with synthetic data only.
@@ -694,6 +797,15 @@ Access link file (property test, T032):
 - For any file content that is not exactly one access link and a `\n`, `write` and `remove` leave the
   file unchanged.
 
+Pushed lists (property tests, T061):
+- Model test: for any sequence of `get` and `save` calls with account ids and Actual account ids from a
+  small valid set and any valid id lists, every result equals that of an in-memory map from account id to
+  (Actual account id, ids), where `get` with another Actual account id gives `[]`. The same holds after
+  closing and reopening the store between any two calls.
+- A call that rejects never changes the stored rows, and `save` never changes another account's row.
+- For any list, the stored blob contains neither the JSON text, nor an id, nor the Actual account id, and
+  opening it with another key or for another account id fails.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. The zip `Z` is built in the test: one deflate
@@ -731,7 +843,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 
 | # | Call | Expected |
 |---|---|---|
-| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 |
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061) |
 | 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
 | 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
 | 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
@@ -743,7 +855,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
 | 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
-| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
 
 ### Baseline (T015)
@@ -773,6 +885,22 @@ row starts with a new object and the stated content at the path.
 | 3 | `{"_synthetic": true}` | `write(L1)` | `not-replaceable`; unchanged |
 | 4 | nothing | `write(L1)`, `remove()` | ok, ok; nothing |
 | 5 | `L2` and `\n` | `remove()` | ok; unchanged |
+
+### Pushed lists (T061)
+
+`O` as in the Scenarios examples. `p` is `store.pushedLists` of `openStore(O)`. Short ids stand in for record ids.
+
+| # | Call | Expected |
+|---|---|---|
+| P1 | `p.get("acc-001", "act-001")` on a new store | `{ ok: true, value: [] }` |
+| P2 | `p.save("acc-001", "act-001", ["r1", "r2"])`, then `p.get("acc-001", "act-001")` | `ok` with `null`; then `["r1", "r2"]` |
+| P3 | then `p.get("acc-001", "act-009")` | `[]` |
+| P4 | then `p.save("acc-001", "act-009", ["r3"])`, then `get` with `act-009` and with `act-001` | `["r3"]`; `[]` |
+| P5 | then `p.save("acc-002", "act-002", [])`, then `p.get("acc-001", "act-009")` | `["r3"]` |
+| P6 | `close()`, reopen with `O`, then `get("acc-001", "act-009")` | `["r3"]` |
+| P7 | `p.save("acc-001", "act-001", ["r2", "r1"])` | rejects with `RangeError`; the row is unchanged |
+| P8 | `p.get("Acc-1", "act-001")` | rejects with `RangeError` |
+| P9 | the test copies the blob of `acc-001` to a row `acc-003`, then `p.get("acc-003", "act-009")` | `{ ok: false, error: { kind: "storage" } }` |
 
 ## Config options
 
@@ -840,6 +968,13 @@ T015 (Scenarios, Schema, Encryption):
   directories of the baseline path.
 - Windows support for the mode and `O_NOFOLLOW` rules (the app runs on Linux).
 
+T061 (Pushed lists):
+- Tables for records, balances, tokens or loan entries; any migration other than 2.
+- Keeping several lists per account (one per Actual account); removing the lists of accounts that are
+  no longer configured; a size limit for a list.
+- Wiring: the push command (`src/push-command/SPEC.md`) resolves the references, opens the store and
+  calls `get` and `save`.
+
 ## Open questions
 
 - Encryption approach [U: decision, owner chose, T015]: field encryption with AES-256-GCM on `node:sqlite`
@@ -873,3 +1008,7 @@ T015 (Scenarios, Schema, Encryption):
 - Whether Skatteetaten redirects the download URL [?]. Same-host redirects are allowed, so a move to
   another host needs a facts update.
 - Whether the server sends `content-length` [?]. Without it, the streaming cap still applies.
+- A `pushed` list only grows, apart from the ids of deleted entries, and is sealed whole on every save
+  [L]. Ten years of a busy account stay far below SQLite's limits [L], so no size limit is set (T061).
+- A store at version 2 is refused by an older build of the app (`schema-too-new`). Going back to such
+  a build needs a backup from before the migration [L] (T061).

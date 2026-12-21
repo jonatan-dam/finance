@@ -71,7 +71,7 @@ describe("SR1 what src/secret-refs may use", () => {
 });
 
 describe("SR1 who uses src/secret-refs", () => {
-  it("among the non-test files in src, only src/planner-web/run.ts imports it", () => {
+  it("among the non-test files in src, only src/planner-web/run.ts and src/push-command/command.ts import it", () => {
     const importers = moduleSources(".")
       .map(({ file, text }) => ({ file: posix.normalize(file), text }))
       .filter(
@@ -79,6 +79,9 @@ describe("SR1 who uses src/secret-refs", () => {
           !file.startsWith("src/secret-refs/") &&
           importSpecifiers(text).some((spec) => spec.includes("secret-refs")),
       );
-    expect(importers.map(({ file }) => file)).toEqual(["src/planner-web/run.ts"]);
+    expect(importers.map(({ file }) => file).sort()).toEqual([
+      "src/planner-web/run.ts",
+      "src/push-command/command.ts",
+    ]);
   });
 });
