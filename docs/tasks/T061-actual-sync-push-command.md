@@ -105,7 +105,8 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- TEST-DISPUTE: src/secret-refs/secret-refs.boundaries.test.ts > SR1 who uses src/secret-refs > among the non-test
+- Resolved at the tests gate (2026-12-21: SR1 test and `src/secret-refs/SPEC.md` text now allow
+  `src/push-command/command.ts`). Former dispute: src/secret-refs/secret-refs.boundaries.test.ts > SR1 who uses src/secret-refs > among the non-test
   files in src, only src/planner-web/run.ts imports it: the test (and the SR1 text in `src/secret-refs/SPEC.md`) was
   not amended for T061. `src/push-command/SPEC.md` § Imports and disk says the module imports `src/secret-refs`, the
   task's Decisions put the composition root in `src/push-command` because only entry points may import secret-refs,
