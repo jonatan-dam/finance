@@ -105,9 +105,10 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, partial. All test files and stubs are written; type check, lint and
-  `pnpm fixtures:check` pass. `pnpm test:prove` has not been run yet, and `.scratch/broken.json` (faults) does not
-  exist yet.
+- **Phase and state:** tests, done. All test files and stubs are written; `pnpm typecheck`, lint and
+  `pnpm fixtures:check` pass, and `pnpm test:prove` prints the Proof line below.
+- Proof: 280 tests in 13 files pass with the throwaway implementation. Shown to fail: 230 on the stubs, 8 on 8
+  deliberate faults, 2 by the type check only. Not checked (names that existed before): 40.
 - **Test files:**
   - `src/store/pushed-lists.test.ts`: PL1 (type and `pushedLists`), PL2 (version 2, migration of a version-1 store made
     by the test, version 3 refused, an existing `pushed_lists` table gives `open-failed`), PL3, PL4, PL5, PL6 (P1–P9).
@@ -126,9 +127,7 @@ instance config or a real key.
 - **Stubs:** `src/push-command/index.ts`, `src/push-command/types.ts`; `src/store/types.ts` and `index.ts` export
   `PushedListRepository`. `Store.pushedLists` is optional in the stub only, so the existing `openStore` still type
   checks; the implementer makes it required.
-- **Next step:** in a tests session, write `.scratch/broken.json` with faults for the tests that pass on the stubs
-  (PC1 exports and imports of `index.ts` and `types.ts`; the PL1 and PC1 type tests need `"signal": "types"` faults),
-  run `pnpm test:prove` until it prints `Proof:`, add the Proof line here, then `/end-session`.
+- **Next step:** the owner reviews the tests at the tests gate (`pnpm task approve T061 tests`); then the plan phase.
 - PC1, package.json half: no test, because no fault in `src/` can break one. The dependencies stay pinned by B15; "no
   new script" is left to the review.
 - SPEC-QUESTION: S13 (unchanged) says a version-1 store without the key-check row is not changed by `openStore`, and
@@ -137,7 +136,7 @@ instance config or a real key.
   rolled back when the key check fails)? The tests keep S13 as it is.
 - SPEC-QUESTION: C10 does not say which record `acc-002` has. The calls (`entries` twice) need a record that gives no
   operation; the test uses a `vanished` record without an entry.
-- **Done:** commit "T061: hand-off tests" (partial).
+- **Done:** commit "T061: hand-off tests" (partial); then the proof in a second tests session.
 - **Failing checks:** none on the committed tree; the new tests fail on the stubs as intended.
 - **Files changed:** src/store/types.ts, src/store/index.ts, src/store/pushed-lists.test.ts,
   src/store/pushed-lists.properties.test.ts, src/store/scenarios.open.test.ts, src/store/scenarios.repository.test.ts,

@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **tests phase, partial** (proof next).
+T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **tests phase, done** (proven; tests gate next).
 T060 (config fields for Actual sync): merged. T059 (chore, explicit time limits on slow property tests): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T060, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
@@ -28,7 +28,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T061: spec gate (`pnpm task approve T061 spec`), then create the follow-up task
+- T061: tests gate (`pnpm task approve T061 tests`; two SPEC-QUESTION lines in the task file), then create the follow-up task
   `pnpm task new "Actual sync: push command entry with signal handling and the check by hand"`. `store` is on the
   ultrareview list; T061 changes it.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
