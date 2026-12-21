@@ -1018,3 +1018,73 @@ unless stated. next_check for all three: 2027-03-20.
   err);". server/main.ts, without serverURL: "setServer(null);", "setSyncingMode('offline');" on load-budget.
   server/budgetfiles/app.ts, syncBudget: "setSyncingMode('enabled');". server/sync/index.ts:
   "getServer().SYNC_SERVER + '/sync',", with no check for a missing server.
+
+## 2026-12-21 — reverify due
+Checked 2026-12-21 by a reverify-facts session with web access. Due: actual.api.budget_list, data/tax/2027.json,
+tax.2027.vote_date. Lovdata pages were read through a fetch tool that gives short quotes and summaries. Unreachable
+today: stortinget.no (Lovvedtak 20 (2026–2027)) and regjeringen.no (Skattesatser 2027); the fetch permission was
+refused, so neither was read.
+- tax.2027.vote_date: 2026-12-14/U -> 2026-12-14/V, status current; next_check null (past date).
+  Source: https://lovdata.no/dokument/STV/forskrift/2026-12-14-2922 (Stortinget via Lovdata, kunngjort 2026-12-18).
+  Quote: "Vedtatt av Stortinget 14. desember 2026 med hjemmel i Kongeriket Norges Grunnlov 17. mai 1814 § 75 bokstav a."
+- data/tax/2027.json: status proposal -> adopted, file label V, checked_on 2026-12-21, next_check 2027-01-04 (new
+  trigger: the 2027 lovsaker law on Lovdata). pending_changes removed because it is now in the leaves.
+  Source: https://lovdata.no/dokument/STV/forskrift/2026-12-14-2922 (Stortingets skattevedtak 2027, kunngjort
+  2026-12-18).
+  - personal_allowance: 120180/V -> 121155/V. Quote (§ 6-3): "Fradrag etter skatteloven § 15-4 er 121 155 kroner i
+    klasse 1."
+  - bracket_tax[3].rate: 16.8/L -> 16.9/V. Quote (§ 3-1): "16,9 pst. for den delen av inntekten som overstiger
+    1 019 300 kroner, og"
+  - bracket_tax[4].rate: 17.8/L -> 17.9/V. Quote (§ 3-1): "17,9 pst. for den delen av inntekten som overstiger
+    1 525 900 kroner."
+  - bracket_tax[0..2].rate: 1.7, 4.0, 13.7/L -> same/V. Quotes (§ 3-1): "for den delen av inntekten som overstiger
+    235 150 kroner", "... 331 050 kroner", "... 754 050 kroner", at 1,7, 4,0 and 13,7 pst. All five thresholds
+    confirmed, V.
+  - standard_deduction_wages.max: 99550/V confirmed. Quote (§ 6-1): "skal ikke settes høyere enn 99 550 kroner."
+  - ordinary_income.rate 22/V and rate_finnmark_nord_troms 18.5/V confirmed as sums: § 3-8 "skal være maksimum
+    13,40 pst." (kommune) and "skal være maksimum 2,85 pst." (fylke); § 3-2 "For personlig skattepliktig og dødsbo
+    ellers: 5,75 pst." and "... i Finnmark fylke eller kommunene Karlsøy … Storfjord i Troms fylke: 2,25 pst."
+  - national_insurance_wages.rate: 7.4/V -> 7.5/V.
+    Source: https://lovdata.no/dokument/STV/forskrift/2026-12-14-2923 (avgifter til folketrygden 2027, kunngjort
+    2026-12-18). Quote (§ 7): "Av lønnsinntekt og annen personinntekt som nevnt i folketrygdloven § 23-3 annet ledd
+    nr. 2, beregnes trygdeavgift med 7,5 pst."
+  - national_insurance_wages.floor 99650/L and cap_share_above_floor 25/L: kept L. Not in the 2027 vedtak.
+    Source: https://lovdata.no/lov/1997-02-28-19/§23-3 (Lovdata, last amended by lov 23 juni 2026 nr. 65). Quotes:
+    "Det skal ikke betales avgift når inntekten er inntil 99 650 kroner." "Avgiften må ikke utgjøre mer enn 25
+    prosent av den del av inntekten som overstiger 99 650 kroner." Skatteetaten's undated page
+    https://www.skatteetaten.no/satser/trygdeavgift/?year=2027 shows 7,5 %, "99 650 kr" and the 25 percent rule, but
+    it is undated.
+  - standard_deduction_wages.rate 46/L: kept L. Source: https://lovdata.no/lov/1999-03-26-14/§6-32 (last amended by
+    lov 23 juni 2026 nr. 66; lov 18 des 2026 nr. 87 changes only the fourth paragraph). Quote: "gis med 46 prosent
+    av summen av slik inntekt."
+  - finnmark_deduction: 45000/V -> 45000/L. Source: https://lovdata.no/lov/1999-03-26-14/§15-5 (last amended by lov
+    22 des 2025 nr. 119, for income year 2026). Quote: "Fradraget gis ved skatteberegningen med 45 000 kroner, men får
+    ikke virkning ved beregning av trygdeavgift og trinnskatt."
+  - commuting.non_deductible_first 12000/V -> 12000/L, commuting.max 120000/V -> 120000/L. Source:
+    https://lovdata.no/lov/1999-03-26-14/§6-44 (last amended by lov 22 des 2025 nr. 119). Quote: "Fradrag er
+    begrenset til den del av beløpet som overstiger 12 000 kroner" "og gis ikke for beløp som overstiger 120 000
+    kroner i året."
+  - commuting.rate_per_km: 1.90/V -> 1.90/L. The rate is set by the ministry in a regulation (§ 6-44); the 2027
+    satsforskrift (https://lovdata.no/dokument/SF/forskrift/2026-11-18-2405, kunngjort 2026-11-19) holds no rate for
+    travel between home and work, and the Regjeringen overview could not be fetched.
+  - ips_max: 25000/V -> 25000/L. Source: https://lovdata.no/lov/1999-03-26-14/§6-47 (last amended by lov 22 des
+    2025 nr. 119). Quote: "Samlet fradrag etter bokstav c og d kan ikke overstige 25 000 kroner per år."
+  - union_fees_max: unknown/? kept, status unknown. https://lovdata.no/lov/1999-03-26-14/§6-20 reads "Fradrag kan
+    samlet gis med inntil 8 700 kroner", last amended by lov 22 des 2025 nr. 119 (income year 2026); no 2027 amount found.
+  Why the L labels: the V labels came from the proposal. The amounts in skatteloven for 2026 were set by the
+  "lovsaker" law of 22 des 2025 nr. 119. The 2027 equivalent, Lovvedtak 20 (2026–2027), was voted on 2026-12-18 but is not on Lovdata. The Statsråd of
+  18 des 2026 (https://lovdata.no/artikkel/statsrad_18__desember_2026/5700) sanctioned only lov nr. 87
+  (Lovvedtak 9), which changes none of these amounts. The 2027 amounts could not be confirmed.
+  Not in the file: § 6-6 "Forsøksordning med arbeidsfradrag" (130 000 kroner, reduced by 40 percent of income above
+  358 800 kroner), and § 6-4 and § 6-5. No new key was added.
+- actual.api.budget_list: "unknown"/? -> list form, requests, failure, loadBudget on an open budget/L, status current;
+  next_check 2027-03-21.
+  Source: https://github.com/actualbudget/actual/tree/v26.12.0 (Actual Budget, 2026-12-01). Label L because the main
+  handler bodies were partly summarized by the fetch tool and nothing was run.
+  Quotes: server/api.ts: "const budgets = await handlers['get-budgets']();", "const files = (await
+  handlers['get-remote-files']()) || [];", "const file = files.find(f => f.groupId === syncId);", "if (currentId !==
+  id) {". server/api-models.ts: "return file as APIFileEntity;", "if (file.deleted) {", "cloudFileId: file.fileId,
+  state: 'remote', groupId: file.groupId,". server/budgetfiles/app.ts: "We treat the directory name as the canonical
+  id.", "name: prefs.budgetName || '(no name)',". server/cloud-storage.ts: "if (!userToken) { return null; }",
+  "const id = localId || uuidv4();", "const budgetDir = fs.getBudgetDir(id);", "meta = { ...meta, id, cloudFileId:
+  fileData.fileId,". [L]: that getBudgetDir names the directory with the id was not read.
