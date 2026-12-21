@@ -93,7 +93,8 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** tests done; waiting at the tests gate for the owner's approval.
-- **Done:** tests for AS1–AS12, interface stubs, fixture and example changes (commit "T060: hand-off tests").
+- **Done:** tests for AS1–AS12, interface stubs and fixture changes (two commits "T060: hand-off tests";
+  the second reverts `config/example.json` to `main`).
   - `src/config/config.actual-sync.test.ts`: AS1 (example carries the four fields and a mapping on some
     but not all accounts, and loads), AS2–AS10.
   - `src/config/config.actual-sync-types.test.ts`: AS11 (type-level checks, export, `Object.isFrozen`).
@@ -101,23 +102,25 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
     seed from `tests/helpers/money.ts`).
   - `src/config/config.server-url-keys.properties.test.ts`: AS1, the four new names added to
     `ACTUAL_FIELDS`; no other approved test changed.
-  - `fixtures/config/valid.json` (AS1 values and `A`), `config/example.json` (four new `actual` fields;
-    mappings on `acc-001` and `acc-003`, none on `acc-002`).
+  - `fixtures/config/valid.json` (AS1 values and `A`).
+  - `config/example.json` is not changed in this phase: it is outside the test-writer's paths (the runner
+    rejected the first attempt). The implementer adds the four `actual` fields and mappings on some but not
+    all accounts, with synthetic values; the two AS1 example tests fail until then.
   - Stubs: `src/config/types.ts` adds `AccountActualConfig`, `AccountConfig.actual?` and the four
     `ActualConfig` fields; `src/config/index.ts` exports `AccountActualConfig`. As in T038, the three
     fields the SPEC makes required are optional in the stub so the existing loader still type-checks;
     the implementer makes them required (AS11 fails until then).
-  - Proof: 116 tests in 4 files pass with the throwaway implementation. Shown to fail: 82 on the stubs, 28 on 24 deliberate faults, 2 by the type check only. Not checked (names that existed before): 4.
+  - Proof: 116 tests in 4 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 27 on 24 deliberate faults, 2 by the type check only. Not checked (names that existed before): 4.
 - **Next step:** after `pnpm task approve T060 tests`, the plan phase. Until then the approved config tests
-  that load the fixture or the example fail on the stubs, because the schema does not know the new keys
-  yet; the implementation makes them pass (AS1).
+  that load the fixture fail on the stubs, because the schema does not know the new keys yet; the
+  implementation makes them pass (AS1).
 - **Failing checks:** `pnpm test -- src/config`: the new tests and the fixture-based approved tests fail on
   the stubs (expected before implementation). `pnpm typecheck`, `pnpm fixtures:check` and lint pass.
   The real-library actual-sync tests (B10, B11, B14) failed only in a scratch copy of the tree; in the
   working tree B10 passes and they do not read config.
 - **Files changed:** `src/config/config.actual-sync.test.ts`, `src/config/config.actual-sync-types.test.ts`,
   `src/config/config.actual-sync.properties.test.ts`, `src/config/config.server-url-keys.properties.test.ts`,
-  `src/config/types.ts`, `src/config/index.ts`, `fixtures/config/valid.json`, `config/example.json`,
+  `src/config/types.ts`, `src/config/index.ts`, `fixtures/config/valid.json`,
   `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)

@@ -44,8 +44,7 @@
       "bank": "bank-a",
       "nickname": "everyday",
       "kind": "checking",
-      "on_budget": true,
-      "actual": { "account_id": "example-actual-account-everyday", "start_date": "2026-01-01" }
+      "on_budget": true
     },
     {
       "id": "acc-002",
@@ -59,8 +58,7 @@
       "bank": "bank-b",
       "nickname": "card",
       "kind": "credit_card",
-      "on_budget": true,
-      "actual": { "account_id": "example-actual-account-card", "start_date": "2026-01-01" }
+      "on_budget": true
     }
   ],
   "loans": [
@@ -148,11 +146,7 @@
   "actual": {
     "server_url": "https://actual.example",
     "budget_ref": "secret:actual-budget-id",
-    "api_key_ref": "secret:actual-api-key",
-    "max_deletes_per_account": 10,
-    "work_dir": "/run/example-app/actual",
-    "encryption_password_ref": "secret:actual-encryption-password",
-    "step_timeout_ms": 60000
+    "api_key_ref": "secret:actual-api-key"
   },
   "store": {
     "path_ref": "secret:store-path",
