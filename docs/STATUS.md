@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T058 (actual-sync, risk security: client with the real library): **implemented, waiting on the owner** (`library-write-file.ts` and the `removeFlush` call in `library-main.ts` committed). In the sandbox every check passes except B11/B14 (9 tests, `failed` at `open`; the cause is not confirmed in the sandbox [U]). Next: the owner runs the B11/B14 test files outside the sandbox (command in the task's Progress); if they pass, review; if not, stop and decide. T057: merged.
+T058 (actual-sync, risk security: client with the real library): **implemented, ready for review** (`library-write-file.ts` and the `removeFlush` call in `library-main.ts` committed). B11/B14 (9 tests) passed in the owner's run outside the AI sandbox on 2026-12-21; in the sandbox they fail at `open` (sandbox only). T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks

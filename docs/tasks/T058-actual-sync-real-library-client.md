@@ -89,8 +89,13 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state (second implement phase, 2026-12-21):** plan steps 1, 2, 3 and 5 done; blocked on step 4, which
-  only the owner can do: run B11 and B14 outside the AI sandbox.
+- **Owner run, plan step 4 (2026-12-21, outside the AI sandbox):**
+  `pnpm exec vitest run src/actual-sync/create-client.offline-budget.test.ts src/actual-sync/create-client.download.test.ts`
+  gave 2 files and 9 tests passed (B11 7/7, B14 2/2) [V, owner's terminal output]. So the 9 failures in the sandbox
+  come from the sandbox, not the code. Step 4 is done; the task is ready for review. The implement session does not
+  re-run these 9 and does not block on them again.
+- **Phase and state (second implement phase, 2026-12-21):** plan steps 1, 2, 3 and 5 done; step 4 done by the owner
+  (above).
 - **Done:** commits "T058: library-write-file.ts with withoutFlush and removeFlush" and "T058: library-main.ts removes
   flush before it loads the library". In the sandbox, every test in `src/actual-sync` passes except B11 (7) and
   B14 (2): B17 (unit tests and the limits test, W20, the order in `library-main.ts`), B15, B16, B10 (5/5) and all the
