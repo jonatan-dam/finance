@@ -1,12 +1,36 @@
 {
-  "_comment": "Tax rules for income year 2027, resident employee. NOT ADOPTED: values are the government proposal of 2026-10-07 [V as proposal]. pending_changes lists the budget agreement of 2026-11-25 [L], not confirmed as adopted on 2026-12-17 (Stortingets skattevedtak 2027 not found on Lovdata). On 2026-12-17 Skatteetaten's undated rate pages for 2027 showed trinnskatt 16.9 and 17.9 percent in trinn 4 and 5, and trygdeavgift 7.5 percent, which matches pending_changes. They do not say the values were adopted, so pending_changes is not applied. Leaves labelled L come from Skatteetaten's 2027 withholding code of 2026-11-10, before the budget agreement. checked_on stays 2026-12-05 because commuting, ips_max and union_fees_max were not re-checked. 'unknown' means no value was found. Not financial advice.",
+  "_comment": "Tax rules for income year 2027, resident employee. ADOPTED: Stortingets skattevedtak 2027 (FOR-2026-12-14-2922) and the vedtak on avgifter til folketrygden 2027 (FOR-2026-12-14-2923), both adopted 2026-12-14 and published on Lovdata 2026-12-18, read 2026-12-21. Leaves labelled V were read in those vedtak on 2026-12-21. The budget agreement of 2026-11-25 (former pending_changes: personal allowance 121155, trygdeavgift 7.5, trinn 4 and 5 +0.1) is now in the leaves. ordinary_income rates are the sum of the maximum municipal (13.40) and county (2.85) rates in § 3-8 and fellesskatt in § 3-2 (5.75, or 2.25 in Finnmark and the listed Troms municipalities). Leaves set in skatteloven or folketrygdloven (minstefradrag rate, trygdeavgift floor and cap, Finnmark deduction, commuting, IPS, union fees) are labelled L: on 2026-12-21 Lovdata showed the amounts in force for 2026, and the 2027 law changes (Lovvedtak 20 (2026–2027), Skatter og avgifter 2027 – lovsaker) were not yet on Lovdata, so the 2027 amounts could not be confirmed. 'unknown' means no value was found. Not financial advice.",
   "year": 2027,
-  "status": "proposal",
+  "status": "adopted",
   "label": "V",
-  "checked_on": "2026-12-05",
-  "next_check": "2026-12-21",
-  "trigger": "After the Storting vote (reported for 2026-12-14 [U]): replace with Stortingets skattevedtak 2027 from Lovdata",
+  "checked_on": "2026-12-21",
+  "next_check": "2027-01-04",
+  "trigger": "When the law from Lovvedtak 20 (2026–2027), Skatter og avgifter 2027 – lovsaker, is on Lovdata: re-check skatteloven §§ 6-20, 6-32, 6-44, 6-47, 15-5 and folketrygdloven § 23-3, and the commuting rate per km",
   "sources": [
+    {
+      "title": "Lovdata: Stortingsvedtak om skatt av inntekt og formue mv. for inntektsåret 2027 (Stortingets skattevedtak), FOR-2026-12-14-2922",
+      "url": "https://lovdata.no/dokument/STV/forskrift/2026-12-14-2922",
+      "publisher": "Stortinget",
+      "published": "2026-12-18"
+    },
+    {
+      "title": "Lovdata: Stortingsvedtak om fastsetting av avgifter mv. til folketrygden for 2027, FOR-2026-12-14-2923",
+      "url": "https://lovdata.no/dokument/STV/forskrift/2026-12-14-2923",
+      "publisher": "Stortinget",
+      "published": "2026-12-18"
+    },
+    {
+      "title": "Lovdata: skatteloven §§ 6-20, 6-32, 6-44, 6-47 and 15-5 as in force (last amended by lov 22 des 2025 nr. 119 and lov 23 juni 2026 nr. 66)",
+      "url": "https://lovdata.no/lov/1999-03-26-14",
+      "publisher": "Lovdata",
+      "published": "2026-06-23"
+    },
+    {
+      "title": "Lovdata: folketrygdloven § 23-3 as in force (last amended by lov 23 juni 2026 nr. 65)",
+      "url": "https://lovdata.no/lov/1997-02-28-19/§23-3",
+      "publisher": "Lovdata",
+      "published": "2026-06-23"
+    },
     {
       "title": "Regjeringen: skattesatser 2027 (budget proposal of 2026-10-07)",
       "url": "https://www.regjeringen.no/",
@@ -39,7 +63,7 @@
     }
   },
   "personal_allowance": {
-    "value": 120180,
+    "value": 121155,
     "unit": "NOK",
     "label": "V"
   },
@@ -47,7 +71,8 @@
     "rate": {
       "value": "46",
       "unit": "percent",
-      "label": "L"
+      "label": "L",
+      "note": "skatteloven § 6-32 bokstav a reads 46 prosent (2026-12-21); the 2027 lovsaker law was not yet on Lovdata"
     },
     "max": {
       "value": 99550,
@@ -57,19 +82,21 @@
   },
   "national_insurance_wages": {
     "rate": {
-      "value": "7.4",
+      "value": "7.5",
       "unit": "percent",
       "label": "V"
     },
     "floor": {
       "value": 99650,
       "unit": "NOK",
-      "label": "L"
+      "label": "L",
+      "note": "folketrygdloven § 23-3 as in force on 2026-12-21; not in the 2027 vedtak"
     },
     "cap_share_above_floor": {
       "value": "25",
       "unit": "percent",
-      "label": "L"
+      "label": "L",
+      "note": "folketrygdloven § 23-3 as in force on 2026-12-21; not in the 2027 vedtak"
     }
   },
   "bracket_tax": [
@@ -82,7 +109,7 @@
       "rate": {
         "value": "1.7",
         "unit": "percent",
-        "label": "L"
+        "label": "V"
       }
     },
     {
@@ -94,7 +121,7 @@
       "rate": {
         "value": "4.0",
         "unit": "percent",
-        "label": "L"
+        "label": "V"
       }
     },
     {
@@ -106,7 +133,7 @@
       "rate": {
         "value": "13.7",
         "unit": "percent",
-        "label": "L"
+        "label": "V"
       }
     },
     {
@@ -116,9 +143,9 @@
         "label": "V"
       },
       "rate": {
-        "value": "16.8",
+        "value": "16.9",
         "unit": "percent",
-        "label": "L"
+        "label": "V"
       }
     },
     {
@@ -128,71 +155,48 @@
         "label": "V"
       },
       "rate": {
-        "value": "17.8",
+        "value": "17.9",
         "unit": "percent",
-        "label": "L"
+        "label": "V"
       }
     }
   ],
   "finnmark_deduction": {
     "value": 45000,
     "unit": "NOK",
-    "label": "V"
+    "label": "L",
+    "note": "skatteloven § 15-5 nr. 2 reads 45 000 kroner as in force for 2026 (2026-12-21); 2027 lovsaker law not yet on Lovdata"
   },
   "union_fees_max": {
     "value": "unknown",
     "unit": "NOK",
-    "label": "?"
+    "label": "?",
+    "note": "skatteloven § 6-20 (3) reads 8 700 kroner as in force for 2026 (2026-12-21); the 2027 amount was not found"
   },
   "commuting": {
     "rate_per_km": {
       "value": "1.90",
       "unit": "NOK_per_km",
-      "label": "V"
+      "label": "L",
+      "note": "Proposal value; no source for the adopted 2027 rate per km could be read on 2026-12-21"
     },
     "non_deductible_first": {
       "value": 12000,
       "unit": "NOK",
-      "label": "V"
+      "label": "L",
+      "note": "skatteloven § 6-44 (1) as in force for 2026 (2026-12-21); 2027 lovsaker law not yet on Lovdata"
     },
     "max": {
       "value": 120000,
       "unit": "NOK",
-      "label": "V"
+      "label": "L",
+      "note": "skatteloven § 6-44 (1) as in force for 2026 (2026-12-21); 2027 lovsaker law not yet on Lovdata"
     }
   },
   "ips_max": {
     "value": 25000,
     "unit": "NOK",
-    "label": "V"
-  },
-  "pending_changes": {
     "label": "L",
-    "source": {
-      "title": "Stortinget: Innst. 2 S (2026–2027), budget agreement of 2026-11-25",
-      "url": "https://www.stortinget.no/",
-      "publisher": "Stortinget",
-      "published": "2026-11-25"
-    },
-    "changes": [
-      {
-        "path": "personal_allowance",
-        "value": 121155,
-        "unit": "NOK"
-      },
-      {
-        "path": "national_insurance_wages.rate",
-        "value": "7.5",
-        "unit": "percent"
-      },
-      {
-        "path": "bracket_tax[3].rate",
-        "change": "+0.1 percentage point"
-      },
-      {
-        "path": "bracket_tax[4].rate",
-        "change": "+0.1 percentage point"
-      }
-    ]
+    "note": "skatteloven § 6-47 bokstav d as in force for 2026 (2026-12-21); 2027 lovsaker law not yet on Lovdata"
   }
 }
