@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T058 (actual-sync, risk security: client with the real library): **blocked, back to spec phase**: B10, B15, B16 pass. B11/B14 (9 tests) fail everywhere: Node's permission model refuses fsync, which the library's file writes use. Fix decided in ADR 0018 (remove `flush` before the library loads; all limits stay): spec, then tests, then implement. T057: merged.
+T058 (actual-sync, risk security: client with the real library): **spec amended for ADR 0018, at the spec gate**: B10, B15, B16 pass. B11/B14 (9 tests) fail because Node's permission model refuses fsync. The SPEC now adds `library-write-file.ts` (`removeFlush`, all limits stay) and B17; next a tests phase, then implement. T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,7 +26,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T058: start the spec phase for ADR 0018 (it changes approved B11/B14 tests). Also decide on `pnpm test:prove`: its copy links `node_modules` outside `readable`, so B10 fails there only [L].
+- T058: spec gate (`pnpm task approve T058 spec`); `pnpm task facts node.permission_fsync`. Decided: `pnpm test:prove` may show B10/B11/B14 as not proven (linked `node_modules`); B11/B14 run outside the AI sandbox by the owner.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

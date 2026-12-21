@@ -10,9 +10,10 @@ paths: []
 created: 2026-12-21
 ---
 ## Goal
-Implement the second part of "Library calls" in `src/actual-sync/SPEC.md` (B10, B11, B14, B15 and B16): the program that
-loads `@actual-app/api` only after replacing the global `fetch` (`library-main.ts`), `create-client.ts`, and the export
-of `createActualClient` and `ActualClientOptions` from `index.ts`. The task adds `@actual-app/api` 26.12.0 as a
+Implement the second part of "Library calls" in `src/actual-sync/SPEC.md` (B10, B11, B14, B15, B16 and B17): the program
+that loads `@actual-app/api` only after replacing the global `fetch` and removing `flush` from `fs.promises.writeFile`
+(`library-main.ts`, `library-write-file.ts`, ADR 0018), `create-client.ts`, and the export of `createActualClient` and
+`ActualClientOptions` from `index.ts`. The task adds `@actual-app/api` 26.12.0 as a
 dependency and holds the only tests that run the real library, against small servers on localhost and invented budgets,
 within all limits of §Library process. It also adds tests for four points of T057 that had none (B16).
 
@@ -22,13 +23,20 @@ Not in this task:
   store and push together, and the check by hand on a local test server.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-T058 implements B10, B11, B14, B15 and B16. B10, B11 and B14 are the only tests with the real library. If one of them
-cannot be built or fails because of the library, the implementation stops and asks. B1 to B9, B12, B13, L1 to L16 and
-M1 to M5 still hold. The tests with the real library run in `pnpm test`, `pnpm check` and CI, like every other test,
-each with its own generous time limit. Their work directories are temporary directories outside the repository. A test
-program for B11 or B14 is started with `libraryStarter`, with the `readable` of `actualLibraryProgram()` plus the test
-program's own directory and nothing else. Data that a test creates carries `"_synthetic": true` where it has a place
-for it.
+T058 implements B10, B11, B14, B15, B16 and B17 (B17 and the changes to B11, B14 and B15 after ADR 0018). B10, B11 and
+B14 are the only tests with the real library. If one of them cannot be built or fails because of the library, the
+implementation stops and asks. B1 to B9, B12, B13, L1 to L16 and M1 to M5 still hold. The tests with the real library,
+and B17's test under the limits, run in `pnpm test`, `pnpm check` and CI, like every other test, each with its own
+generous time limit. Their work directories are temporary directories outside the repository. A test program for B11,
+B14 or B17 is started with `libraryStarter`, with the `readable` of `actualLibraryProgram()` plus the test program's own
+directory and nothing else. A test program for B11 or B14 calls `removeFlush` with `node:fs` before it loads the library,
+as `library-main.ts` does, and changes nothing else in `fs`. Data that a test creates carries `"_synthetic": true` where
+it has a place for it.
+
+Where these tests cannot run: the development sandbox of an AI session denies reading `*.sqlite` files, so B11 and B14
+fail there [L, tried 2026-12-21]. The implementer then asks the owner to run those test files outside the sandbox, and
+changes no test or setting for it. `pnpm test:prove` links `node_modules` in its copy to a path outside `readable`, so
+B10, B11 and B14 are expected to show as not proven there [L]; `readable` is never widened for it.
 
 - [ ] B10 The real library runs through `createActualClient`, within all limits of §Library process, against small
       servers on localhost. A server that refuses the key, with status 401 and the body
@@ -52,10 +60,12 @@ for it.
       test's zip of the budget file is written by a test helper, uncompressed, with the checksum from `node:zlib`; no
       package is added for it.
 - [ ] B15 `index.ts` also exports `createActualClient` and the type `ActualClientOptions`, and nothing else new. The code
-      is in the four files named in §Library calls; `create-client.ts` exports exactly `createActualClient` and
-      `actualLibraryProgram`, and `library-main.ts` exports nothing. Only `library-main.ts` names `@actual-app/api`, no
-      file imports `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
-      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `actualLibraryProgram()`
+      is in the five files named in §Library calls; `create-client.ts` exports exactly `createActualClient` and
+      `actualLibraryProgram`, `library-write-file.ts` exactly `FilePromises`, `withoutFlush` and `removeFlush`, and
+      `library-main.ts` exports nothing. Only `library-main.ts` names `@actual-app/api`, no file imports
+      `library-main.ts`, and loading `index.ts` loads neither. Only `library-main.ts` imports `library-write-file.ts`. Of
+      these files, only `create-client.ts` and `library-main.ts` import built-ins: `create-client.ts` only `node:path`,
+      `node:url` and `node:module`, and `library-main.ts` only `node:module` and `node:fs`. `actualLibraryProgram()`
       gives as `entry` the file `library-main.ts` of the module, and as `readable` exactly the module's directory and
       the repository's `node_modules`, in this order, absolute and normalised as in "The client". Every symbolic link in
       the two directories leads to a place in them. `package.json` has `@actual-app/api` at exactly `26.12.0` in
@@ -68,12 +78,34 @@ for it.
       and after an `open` that failed, gives `failed` and calls nothing in the library. After a refused redirect, a
       `getBudgets` answer that is not a list, an `accounts` answer of null and an `entries` answer with an amount of 0.5
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
+- [ ] B17 (after ADR 0018) With a recorded `writeFile`: `withoutFlush` passes on file, data and every other argument
+      unchanged, in the same number; leaves `flush` out when it is `true`, `false` or `undefined`, together with other
+      options such as `encoding`, `mode` and `signal`, which are kept; passes an options text and an object without
+      `flush` on as they are; never changes the caller's object; and gives back the same promise, also a rejected one.
+      `removeFlush` replaces only `fs.promises.writeFile`, on an object with other properties that stay the same. Under
+      the limits of §Library process and without the library, a test program shows in the work folder: plain
+      `fs.promises.writeFile` succeeds, with `flush: true` it is rejected with the code `ERR_ACCESS_DENIED`, and after
+      `removeFlush` the same call with `flush: true` succeeds and the file holds the data. `library-main.ts` calls
+      `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, blocked on a SPEC change (2026-12-21, ad-hoc session). The owner ran B11/B14
-  outside the AI sandbox: the same 9 tests fail. Cause found and fix decided: ADR 0018 (see Decisions). The task must go
-  back through a spec phase (§ Library calls, B15 file list, the new module) and a tests phase (B11/B14 test
-  programs import the module; a test that fsync is refused under the limits) before implement continues.
+- **Phase and state:** second spec phase done (2026-12-21), ready for the spec gate. SPEC amended per ADR 0018.
+- **Done (second spec phase):** commit "T058: hand-off spec". `src/actual-sync/SPEC.md`: Library process
+  (Permissions note), § Library calls (task list, `library-write-file.ts` signatures, "The program", new "Writing
+  files without fsync"), T058 criteria intro (B17, sandbox, `test:prove`), B15 (five files, `node:fs` for
+  `library-main.ts`), new B17, an invariant, examples W18–W20, Out of scope, Open questions. `src/actual-sync/CLAUDE.md`
+  invariants and §Imports. Placeholder fact `node.permission_fsync` in `data/facts.json`. Owner decisions in
+  "Decisions and assumptions".
+- **Next step:** owner: spec gate (`pnpm task approve T058 spec`); owner may run `pnpm task facts node.permission_fsync`.
+  Then a tests phase: B17 tests; B11/B14 test programs in `tests/helpers/actual-real.ts` call `removeFlush`;
+  `create-client.boundaries.test.ts` and `push.boundaries.test.ts` widen to the five files and `node:fs` for
+  `library-main.ts`. Then plan update and implement.
+- **Failing checks:** `pnpm test`: B11 x7 and B14 x2 until the fix is built (expected). `pnpm test:prove`: those plus B10
+  x5 (accepted in the SPEC).
+- **Files changed (second spec phase):** `src/actual-sync/SPEC.md`, `src/actual-sync/CLAUDE.md`, `data/facts.json`,
+  this file, `docs/STATUS.md`.
+
+Earlier (implement phase, blocked; ad-hoc session):
 - **Done (ad-hoc session):** owner runs of both files: 9 fail at `open` after about 9 s with `failed`. A by-hand
   script with the B14 library steps showed: under `--permission` (with an empty or a normal environment) the
   library's atomic write of `metadata.json` fails 21 times; without `--permission` it succeeds. A step-by-step run
@@ -101,11 +133,8 @@ for it.
     `node_modules` is a symbolic link to the repository's real one, so under `--permission` the library's files
     resolve outside `readable` [L] (read from the proof script, not tried). This comes from the proof harness, not
     from `src/`. `readable` was not widened.
-- **Failing checks:** `pnpm test`: B11 x7 and B14 x2, also outside the sandbox (fsync refused under the permission
-  model, ADR 0018). `pnpm test:prove`: those 9 plus B10 x5 (linked `node_modules` in the proof copy).
-- **Files changed:** this file, `docs/STATUS.md`, `docs/adr/0018-actual-library-no-fsync.md`.
-- SPEC-QUESTION: § Library calls and B15 must add the module that removes `flush` from `fs.promises.writeFile`
-  (ADR 0018); its name and file are for the spec phase.
+- Files changed then: this file, `docs/STATUS.md`, `docs/adr/0018-actual-library-no-fsync.md`. Its SPEC question (the
+  module's name and file) is answered: `library-write-file.ts`.
 
 Earlier (plan phase):
 - **Plan:** done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
@@ -178,7 +207,32 @@ Decided by the owner in the implement phase (2026-12-21), [ADR 0018](../adr/0018
   before the library loads. The B11/B14 test programs import the same module (a change to approved tests, owner
   approved in principle; done in a tests phase). Rejected: patching the dependency; turning off the permission model.
 
-Settled by the spec-writer, for the owner to check at the gate:
+Decided by the owner in the second spec phase (2026-12-21, after ADR 0018):
+- The fix is a pure module `library-write-file.ts` (`FilePromises`, `withoutFlush`, `removeFlush`) that imports
+  nothing. `library-main.ts` imports `node:fs` and calls `removeFlush` in `load`, after replacing `fetch` and before
+  importing the library. B15 and the module's §Imports (CLAUDE.md) widen for that only [V, owner].
+- Only `fs.promises.writeFile` changes; `flush` is dropped whatever its value, from a copy; nothing else in `fs` [V, owner].
+- New criterion B17: unit tests of `withoutFlush`/`removeFlush`, a test program under the limits (without the library)
+  showing that `flush: true` is refused and works after `removeFlush`, and the B11/B14 test programs call `removeFlush`
+  before loading the library. Runs in every `pnpm test` [V, owner].
+- `pnpm test:prove` may show B10, B11 and B14 as not proven (linked `node_modules`); `readable` is not widened, and
+  changing the proof script is an owner chore outside the task [V, owner].
+- Taken as the default (not asked separately): B11/B14 cannot run in the AI sandbox (`*.sqlite` reads denied); the
+  implementer asks the owner to run them outside it [L].
+
+Settled by the spec-writer in the second spec phase, for the owner to check at the gate:
+- Not split: 6 criteria (B10, B11, B14, B15, B16, B17). B17 is small and needed for B11/B14 to pass [L].
+- The tests phase changes approved tests: the B11/B14 test programs in `tests/helpers/actual-real.ts` (call
+  `removeFlush`), `create-client.boundaries.test.ts` (five files, `node:fs` for `library-main.ts`) and
+  `push.boundaries.test.ts` (`T058_BUILTINS` and the file list, as §Imports now allows). Owner approval at the tests gate.
+- Only an own property `flush` of the options object is removed; the library passes a literal object [L]. An inherited
+  `flush` is not handled [U].
+- `removeFlush(fs)` must type-check with `node:fs` without a cast; the exact TypeScript form of `FilePromises` is for the
+  plan [L].
+- New placeholder fact `node.permission_fsync` (label `?`): whether the Node.js documentation says fsync is refused
+  under the permission model, and for which releases.
+
+Settled by the spec-writer in the first spec phase, for the owner to check at the gate:
 - The first SPEC-QUESTION of T057 (form of the `getBudgets` list) is answered by the fact `actual.api.budget_list`,
   now [L] (checked 2026-12-21, by reading the source, not by running it). It matches the form the SPEC assumed; no
   change to "Opening", B4, B5 or the examples. B11 and B14 run it.

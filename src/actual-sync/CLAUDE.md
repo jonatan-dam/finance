@@ -9,7 +9,9 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
   the injected `ActualClient`. Only the process that the client starts loads `@actual-app/api`, and only
   the client's files touch the disk, inside the work directory (SPEC §The client, ADR 0016).
 - The library's process gets its values only as messages, has an empty environment, and runs under Node's permission
-  model (SPEC §Library process, ADR 0017). Never loosen its limits without asking the owner.
+  model (SPEC §Library process, ADR 0017). Never loosen its limits without asking the owner. The model refuses fsync, so
+  the program removes only `flush` from `fs.promises.writeFile` before the library loads (ADR 0018); never patch the
+  library or change other `fs` calls.
 - No path with a `*` is given to the permission model: it would open every path with the same beginning [V].
 - What the library may read comes from the location of `create-client.ts`, never from config or `repoDir` (SPEC "The
   client"). `@actual-app/api` stays at exactly the version in the SPEC; an upgrade is its own task.
@@ -39,8 +41,9 @@ Read SPEC.md first. Public API: `src/actual-sync/index.ts` (nothing else is impo
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`. Only `work-folder.ts`
   also imports `node:fs`, `node:path`, `node:crypto` and `node:sqlite`, only `library-process.ts` imports
-  `node:child_process`, and only `library-serve.ts` imports `node:net` (for the message channel). `create-client.ts` and
-  `library-main.ts` may import `node:path`, `node:url` and `node:module`.
+  `node:child_process`, and only `library-serve.ts` imports `node:net` (for the message channel). `create-client.ts` may
+  import `node:path`, `node:url` and `node:module`; `library-main.ts` may import `node:module` and `node:fs` (only to
+  hand it to `removeFlush`, ADR 0018). `library-write-file.ts` imports nothing, and only `library-main.ts` imports it.
 - Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `alerts`; never another module's internal files.
 - Network I/O to the Actual server only, through `@actual-app/api` (I/O boundary: ADR 0003).
 

@@ -718,7 +718,8 @@ would stop the app's process from ending.
   the app (§ Open questions).
 - *Permissions*: Node's permission model is on (`--permission`). The process reads only `readable` and the work folder,
   writes only in the work folder, and cannot start a process or a worker thread. Network access and native add-ons are
-  allowed, because the library needs them.
+  allowed, because the library needs them. The model also refuses every fsync, so the program writes its files without
+  one (§Library calls, "Writing files without fsync"; ADR 0018).
 - *Certificates*: `--use-system-ca`, so the operating system's certificate authorities are trusted too. No option or
   variable turns certificate checks off.
 
@@ -757,8 +758,9 @@ This is built in two tasks, each tested and merged on its own:
 
 1. T057: `library-fetch.ts` and `library-calls.ts`, tested with a stand-in library and servers on localhost. It adds no
    dependency and exports nothing from `index.ts`. Until the second task, only tests use these files.
-2. T058: `library-main.ts`, `create-client.ts`, the export of `createActualClient`, the dependency on
-   `@actual-app/api`, every test with the real library, and tests for four points of T057 (B16).
+2. T058: `library-main.ts`, `create-client.ts`, `library-write-file.ts` (amended after ADR 0018), the export of
+   `createActualClient`, the dependency on `@actual-app/api`, every test with the real library, and tests for four
+   points of T057 (B16).
 
 ```ts
 // ---- create-client.ts: createActualClient is exported from index.ts, together with the type ActualClientOptions ----
@@ -770,6 +772,19 @@ export function createActualClient(options: ActualClientOptions): ActualClient;
 export function actualLibraryProgram(): LibraryProgram;
 
 // ---- library-main.ts: the program. It exports nothing, and no other file of the app imports it. ----
+
+// ---- library-write-file.ts: writing files without fsync (ADR 0018). Not exported from index.ts. ----
+
+/** The part of `fs.promises` that the program changes. */
+export type FilePromises = {
+  writeFile(file: unknown, data: unknown, ...rest: unknown[]): Promise<unknown>;
+};
+
+/** A `writeFile` that calls `writeFile` with the same arguments, except that `flush` is left out of an options object. */
+export function withoutFlush(writeFile: FilePromises["writeFile"]): FilePromises["writeFile"];
+
+/** Replaces `fs.promises.writeFile` with `withoutFlush` of it. Changes nothing else. */
+export function removeFlush(fs: { readonly promises: FilePromises }): void;
 
 // ---- library-fetch.ts: the replacement for the global fetch ----
 
@@ -831,9 +846,31 @@ Method names, parameters and returned fields are [V] (facts `actual.api.read_wri
 §Open questions.
 
 **The program.** `library-main.ts` calls `serveLibrary` with `libraryCalls`. Its `load` first replaces the global
-`fetch` with the one from `guardFetch`, and only then loads `@actual-app/api`, because the library probably keeps the
-`fetch` that it finds when it is loaded [L]. No other file imports the package, and loading `index.ts` does not load
-it. The program prints nothing itself.
+`fetch` with the one from `guardFetch`, then calls `removeFlush` with `node:fs`, and only then loads `@actual-app/api`,
+because the library probably keeps the `fetch` that it finds when it is loaded [L]. No other file imports the package,
+and loading `index.ts` does not load it. The program prints nothing itself.
+
+**Writing files without fsync** (T058, amended after ADR 0018). Under Node's permission model every fsync is refused
+with the code `ERR_ACCESS_DENIED`, whatever paths are allowed [L, tried on Node.js 26.13.1 on 2026-12-21] (fact
+`node.permission_fsync`). The library saves its budget files with `fs.promises.writeFile(..., { flush: true })` [V, read
+in the dist code of 26.12.0], so without a change every save fails and `open` gives `failed` after about 9 s. No limit of
+§Library process is loosened and the library is not patched. Instead:
+
+- `withoutFlush(writeFile)` gives a function that calls `writeFile` once, with the same number of arguments in the same
+  order. When the third argument is an object (not null) with an own property `flush`, whatever its value, it is
+  replaced by a new object with the other own enumerable properties of it and without `flush`. The caller's object is
+  never changed. Every other argument, also an options text such as `"utf8"`, is passed on as it is. What `writeFile`
+  returns, its promise included, is returned unchanged, and a rejection reaches the caller unchanged.
+- `removeFlush(fs)` sets `fs.promises.writeFile` to `withoutFlush` of the `writeFile` that was there. No other property of
+  `fs` or `fs.promises` changes. The callback `writeFile`, `writeFileSync`, `appendFile` and `FileHandle.sync` are not
+  changed.
+- `library-write-file.ts` imports no package and no built-in, and uses no timer, clock, console, disk or global
+  `process`. `library-main.ts` gives it `node:fs`. `removeFlush(fs)` type-checks with the `node:fs` module as `fs`,
+  without a cast.
+
+Files in the work folder are then not flushed to disk. A power cut during a run can leave a broken budget copy, which is
+removed and downloaded again on the next run (ADR 0015) [L]. If the library starts to write another way, for example with
+`writeFileSync` and `flush` or with `FileHandle.sync`, B11 and B14 fail, and the implementation stops and asks.
 
 **What the program may read.** `readable` is the directory `src/actual-sync` and the directory `node_modules` of this
 repository, and nothing else. Both hold only public code. No symbolic link in them may lead out of them, because the
@@ -1262,13 +1299,20 @@ T057 implements B1 to B9, B12 and B13, without the real library. L1 to L16 and M
       returns, also an empty list. `sync` gives `ok` only after the library's `sync` has succeeded.
 - [ ] B13 Every Library calls example below passes as a test; every fixture carries `"_synthetic": true`.
 
-T058 implements B10, B11, B14, B15 and B16. B10, B11 and B14 are the only tests with the real library. If one of them
-cannot be built or fails because of the library, the implementation stops and asks. B1 to B9, B12, B13, L1 to L16 and
-M1 to M5 still hold. The tests with the real library run in `pnpm test`, `pnpm check` and CI, like every other test,
-each with its own generous time limit. Their work directories are temporary directories outside the repository. A test
-program for B11 or B14 is started with `libraryStarter`, with the `readable` of `actualLibraryProgram()` plus the test
-program's own directory and nothing else. Data that a test creates carries `"_synthetic": true` where it has a place
-for it.
+T058 implements B10, B11, B14, B15, B16 and B17 (B17 and the changes to B11, B14 and B15 after ADR 0018). B10, B11 and
+B14 are the only tests with the real library. If one of them cannot be built or fails because of the library, the
+implementation stops and asks. B1 to B9, B12, B13, L1 to L16 and M1 to M5 still hold. The tests with the real library,
+and B17's test under the limits, run in `pnpm test`, `pnpm check` and CI, like every other test, each with its own
+generous time limit. Their work directories are temporary directories outside the repository. A test program for B11,
+B14 or B17 is started with `libraryStarter`, with the `readable` of `actualLibraryProgram()` plus the test program's own
+directory and nothing else. A test program for B11 or B14 calls `removeFlush` with `node:fs` before it loads the library,
+as `library-main.ts` does, and changes nothing else in `fs`. Data that a test creates carries `"_synthetic": true` where
+it has a place for it.
+
+Where these tests cannot run: the development sandbox of an AI session denies reading `*.sqlite` files, so B11 and B14
+fail there [L, tried 2026-12-21]. The implementer then asks the owner to run those test files outside the sandbox, and
+changes no test or setting for it. `pnpm test:prove` links `node_modules` in its copy to a path outside `readable`, so
+B10, B11 and B14 are expected to show as not proven there [L]; `readable` is never widened for it.
 
 - [ ] B10 The real library runs through `createActualClient`, within all limits of §Library process, against small
       servers on localhost. A server that refuses the key, with status 401 and the body
@@ -1292,10 +1336,12 @@ for it.
       test's zip of the budget file is written by a test helper, uncompressed, with the checksum from `node:zlib`; no
       package is added for it.
 - [ ] B15 `index.ts` also exports `createActualClient` and the type `ActualClientOptions`, and nothing else new. The code
-      is in the four files named in §Library calls; `create-client.ts` exports exactly `createActualClient` and
-      `actualLibraryProgram`, and `library-main.ts` exports nothing. Only `library-main.ts` names `@actual-app/api`, no
-      file imports `library-main.ts`, and loading `index.ts` loads neither. Of these files, only `create-client.ts` and
-      `library-main.ts` import built-ins, and only `node:path`, `node:url` and `node:module`. `actualLibraryProgram()`
+      is in the five files named in §Library calls; `create-client.ts` exports exactly `createActualClient` and
+      `actualLibraryProgram`, `library-write-file.ts` exactly `FilePromises`, `withoutFlush` and `removeFlush`, and
+      `library-main.ts` exports nothing. Only `library-main.ts` names `@actual-app/api`, no file imports
+      `library-main.ts`, and loading `index.ts` loads neither. Only `library-main.ts` imports `library-write-file.ts`. Of
+      these files, only `create-client.ts` and `library-main.ts` import built-ins: `create-client.ts` only `node:path`,
+      `node:url` and `node:module`, and `library-main.ts` only `node:module` and `node:fs`. `actualLibraryProgram()`
       gives as `entry` the file `library-main.ts` of the module, and as `readable` exactly the module's directory and
       the repository's `node_modules`, in this order, absolute and normalised as in "The client". Every symbolic link in
       the two directories leads to a place in them. `package.json` has `@actual-app/api` at exactly `26.12.0` in
@@ -1308,6 +1354,15 @@ for it.
       and after an `open` that failed, gives `failed` and calls nothing in the library. After a refused redirect, a
       `getBudgets` answer that is not a list, an `accounts` answer of null and an `entries` answer with an amount of 0.5
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
+- [ ] B17 (after ADR 0018) With a recorded `writeFile`: `withoutFlush` passes on file, data and every other argument
+      unchanged, in the same number; leaves `flush` out when it is `true`, `false` or `undefined`, together with other
+      options such as `encoding`, `mode` and `signal`, which are kept; passes an options text and an object without
+      `flush` on as they are; never changes the caller's object; and gives back the same promise, also a rejected one.
+      `removeFlush` replaces only `fs.promises.writeFile`, on an object with other properties that stay the same. Under
+      the limits of §Library process and without the library, a test program shows in the work folder: plain
+      `fs.promises.writeFile` succeeds, with `flush: true` it is rejected with the code `ERR_ACCESS_DENIED`, and after
+      `removeFlush` the same call with `flush: true` succeeds and the file holds the data. `library-main.ts` calls
+      `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Invariants
 
@@ -1365,6 +1420,9 @@ Property tests for the library calls, with the stand-in library and a recorded `
 - For any error that the library throws, a result holds only `ok` and a `LibraryErrorKind`.
 - Whatever the library answers or throws, `open` gives `ok` only after `loadBudget` and then `sync` have succeeded.
 - After `create` with any list, the stand-in library has been given the same ids, dates, amounts and cleared statuses.
+- For any arguments, `withoutFlush` calls the recorded `writeFile` exactly once, with the same file, data and number of
+  arguments; an options object comes through equal to the input without `flush`, and the input is unchanged afterwards
+  (T058, ADR 0018).
 
 General:
 
@@ -1486,6 +1544,14 @@ the library's transaction with `id` `"e-1"`, `account` `"act-001"`, `date` `"202
 | W16 wrong answer after a redirect (T058) | `accounts`, after the replaced `fetch` has refused a redirect; `getAccounts` resolves with null | `getAccounts()` | `invalid-response` |
 | W17 blob address (T058) | the replaced `fetch` for `"https://actual.example"` gets `"blob:https://actual.example/00000000-0000-4000-8000-000000000000"` | none; the recorded `fetch` is not called | rejected with a `TypeError`; `refused()` gives `"address"` |
 
+Writing files without fsync (T058, ADR 0018). `W` is the work folder; the data is `{"_synthetic": true}`.
+
+| # | Call and situation | Calls to the recorded `writeFile` | Result |
+|---|---|---|---|
+| W18 flush removed | `withoutFlush(writeFile)("W/metadata.json", data, {encoding: "utf8", mode: 0o644, flush: true})` | `("W/metadata.json", data, {encoding: "utf8", mode: 0o644})` | the promise of the recorded call; the caller's object still has `flush: true` |
+| W19 options text | `withoutFlush(writeFile)("W/a.txt", data, "utf8")` | `("W/a.txt", data, "utf8")` | the promise of the recorded call |
+| W20 under the limits | a test program with the limits of §Library process writes `W/b.json`: plain, then with `flush: true`, then with `flush: true` after `removeFlush(fs)` | the real `fs.promises.writeFile` | ok; rejected with code `ERR_ACCESS_DENIED`; ok, and `W/b.json` holds the data |
+
 ## Config options
 
 New instance-config fields. A follow-up config task adds them to the `src/config` schema. Owner values live
@@ -1514,6 +1580,9 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - An automated test of a successful `open` with the real library, because it needs a server that answers a sync. The
   check by hand covers it.
 - Limiting the process's network access to one server outside the program, for example with a firewall.
+- Patching `@actual-app/api`, turning off the permission model or loosening any of its limits to let fsync through, and
+  removing `flush` from any file call but `fs.promises.writeFile` (ADR 0018).
+- Changing how `pnpm test:prove` copies `node_modules`: an owner chore outside the task roles.
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list, records and balances (store), and wiring fetch → store → push. That includes
   resolving the secrets, the schedule, a command for the preview, and a handler that calls `close` when the
@@ -1575,7 +1644,7 @@ also tried on Node.js 26.13.1 with invented values, without the library:
   the process [L]. Whether this happens where the app is installed is not known [?]. The task for the push command
   decides how to prevent it.
 
-For the library calls. The library is not installed, so these points were not tried:
+For the library calls. These points were written before the library was installed; those tried since say so:
 
 - The form of the list that `getBudgets` gives: the downloaded budget has an `id` and a `groupId` equal to the budget
   id, the server's copy of the same budget is a second item without `id`, and `loadBudget` does nothing with a budget
@@ -1584,11 +1653,15 @@ For the library calls. The library is not installed, so these points were not tr
   form differs, the implementation stops and asks, and this SPEC is changed first.
 - After a refused redirect, an answer of the wrong form gives `invalid-response`, not `redirected` (decided by the owner
   in the spec phase of T058; "Errors").
-- Whether the development sandbox of an AI session lets a test read the library's budget file (`db.sqlite`) in a
-  temporary directory [U]. If it does not, the tests of B11 and B14 cannot run there; the implementer stops and asks
-  instead of changing a test or a setting.
-- Whether Node.js, under the permission model, can load `library-main.ts` and the library with read access to only the
-  two directories in `readable`, for example without reading the repository's `package.json` [U]. B10 tests it.
+- The development sandbox of an AI session denies reading `*.sqlite` files, so B11 and B14 cannot run there [L, tried
+  2026-12-21]. The owner runs those files outside it; the implementer changes no test or setting for it.
+- Node.js, under the permission model, loads `library-main.ts` and the library with read access to only the two
+  directories in `readable`, and the library uses the replaced `fetch` [L, B10 passed on 2026-12-21].
+- Node.js refuses every fsync under the permission model [L, tried on Node.js 26.13.1 on 2026-12-21]; whether the
+  Node.js documentation says so, and for which releases, is unknown [?] (fact `node.permission_fsync`, a placeholder).
+  B17 shows it on the installed release.
+- That the library takes `writeFile` from the shared `fs.promises` object when it calls it, so that `removeFlush` reaches
+  it, is [L] from reading the dist code of 26.12.0. B11 and B14 test it.
 - Whether the library accepts an uncompressed zip of a budget file [U]. B14 tests it.
 - That `downloadBudget` succeeds although the file could not be opened is [L]; that `loadBudget` then gives the reason is
   [V] from the source (fact `actual.api.open_methods`). If `downloadBudget` failed without a `code` instead, `open` would
