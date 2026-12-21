@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T058 (actual-sync, risk security: client with the real library): **spec written**, waits on the spec gate. T057: merged.
+T058 (actual-sync, risk security: client with the real library): **tests phase**, partial: B10, B15, B16 written, B11 and B14 next. T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,7 +26,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T058: spec gate (`pnpm task approve T058 spec`). The T057 questions are settled: list form [L] (fact `actual.api.budget_list`), wrong answer after a refused redirect gives `invalid-response`.
+- T058 tests gate (later): the tests with the real library and the `package.json` check cannot be proven before the dependency is installed in the implement phase.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

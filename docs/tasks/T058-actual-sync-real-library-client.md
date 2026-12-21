@@ -70,15 +70,38 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits on the spec gate.
-- **Done:** SPEC §Library calls amended for T058: "The client" (`actualLibraryProgram`, paths from the file's own
-  location), "The dependency" (`@actual-app/api` exactly 26.12.0, no change to `pnpm-workspace.yaml`), `blob:` and
-  `"opaqueredirect"` in "The replaced `fetch`", "Before `open`", the wrong-form rule in "Errors", the list form as [L],
-  criteria B10, B11, B14, B15 amended and B16 new, examples W15 to W17, out of scope and open questions. Module
-  CLAUDE.md: one invariant. Commit: "T058: hand-off spec".
-- **Next step:** the owner approves or rejects the spec (`pnpm task approve T058 spec`); then the tests phase.
-- **Failing checks:** none; `pnpm public:check` passes.
-- **Files changed:** `src/actual-sync/SPEC.md`, `src/actual-sync/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests phase in progress (partial). B15, B16 and B10 written; B11 and B14 not yet.
+- **Done:** commits "T058: tests for B15 and B16, and the createActualClient stub" and "T058: tests for B10 and the
+  dependency part of B15". Test files:
+  - `src/actual-sync/library-fetch.t058.test.ts`: B16 `blob:` addresses (text, `URL`, `Request`), `"opaqueredirect"`
+    with status 0 and 200 and every `redirect` option; W17.
+  - `src/actual-sync/library-calls.t058.test.ts`: B16 calls before `open` and after six kinds of failed `open`; wrong
+    form after a refusal gives `invalid-response`; W15, W16.
+  - `src/actual-sync/create-client.boundaries.test.ts`: B15 the four files, exports of `create-client.ts` and
+    `library-main.ts`, only `library-main.ts` names the package, nothing imports it, loading `index.ts` (in Node.js)
+    loads neither, built-ins, `actualLibraryProgram()` paths, symbolic links in the readable directories.
+  - `src/actual-sync/create-client.dependency.test.ts`: B15 `package.json` and `pnpm-workspace.yaml`.
+  - `src/actual-sync/create-client.real-library.test.ts`: B10 (401 `unauthorized`, redirect to a second server and
+    to the same server, closed port, only `actual-lock` left after `close`).
+  - `src/actual-sync/push.boundaries.test.ts` (approved T048–T057 checks): widened only as § Imports allows the two
+    new files (built-ins `node:path`, `node:url`, `node:module`; `@actual-app/api` and the global `fetch` only in
+    `library-main.ts`; `create-client.ts` names `process` only in `./library-process.js`); index lists add
+    `createActualClient` and `ActualClientOptions`.
+  - Helper `tests/helpers/actual-real.ts` (loads `actualLibraryProgram`). Stub: `createActualClient` in `index.ts`.
+- Proof before the B10 and dependency files: `Proof: 109 tests in 4 files pass with the throwaway implementation.
+  Shown to fail: 16 on the stubs, 78 on 7 deliberate faults, 0 by the type check only. Not checked (names that
+  existed before): 15.`
+- **Next step:** write B11 (`create-client.offline-budget.test.ts`) and B14 (`create-client.download.test.ts`) with
+  their test programs, local server and stored zip writer in `tests/helpers/actual-real.ts` (facts
+  `actual.api.offline_budget`, `actual.api.budget_list`, `actual.api.open_methods`,
+  `actual.api.version_compatibility`); then run `pnpm test:prove` and end as blocked on the points below.
+- **Failing checks:** `pnpm test:prove` cannot pass for B10, B11, B14 and the `package.json` test: `@actual-app/api` is
+  not installed, and this role may not change `package.json` or install packages. The `pnpm-workspace.yaml` test
+  passes but no fault in `src/` can break it.
+- **Files changed:** the test files above, `tests/helpers/actual-real.ts`, `src/actual-sync/index.ts`, this file,
+  `docs/STATUS.md`.
+- SCOPE: the tests with the real library and the `package.json` check can only be proven after the dependency is
+  installed (implement phase); the owner decides at the tests gate whether they go through unproven.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase (2026-12-21):
