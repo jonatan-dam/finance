@@ -105,13 +105,25 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Implement phase (latest session): in progress.** Plan steps 1–6 are done and committed ("T061: store schema version
-  2 with migration 2 after the key check", "T061: pushed list repository in the store", "T061: push command
-  composition root runPushCommand"). Types, lint and format pass, and all 779 tests in `src/store` and
-  `src/push-command` pass. **Next step:** plan step 7. Run the full `pnpm check`, fix anything it finds (never the
-  approved tests), then `/end-session`. Failing checks: none known, but the full `pnpm check` has not run yet. Files
-  changed: src/store/{schema,seal,open,calls,pushed-lists,scenarios,types}.ts,
-  src/push-command/{limits,arguments,records,output,command,index}.ts. Two deviations from the plan are in Decisions.
+- TEST-DISPUTE: src/secret-refs/secret-refs.boundaries.test.ts > SR1 who uses src/secret-refs > among the non-test
+  files in src, only src/planner-web/run.ts imports it: the test (and the SR1 text in `src/secret-refs/SPEC.md`) was
+  not amended for T061. `src/push-command/SPEC.md` § Imports and disk says the module imports `src/secret-refs`, the
+  task's Decisions put the composition root in `src/push-command` because only entry points may import secret-refs,
+  and `src/secret-refs/CLAUDE.md` already lists `src/push-command` as an allowed importer. The expected list should be
+  `["src/planner-web/run.ts", "src/push-command/command.ts"]` (or allow any file under `src/push-command/`).
+  Full `pnpm check` on the implementation: SR1 is the only real failure. B11 and B14 fail inside the AI sandbox only
+  (known, see STATUS). Types, lint, format, test:tools (207), golden (11), fixtures, secrets scan and public check pass.
+- **Phase and state:** implement phase, blocked by the TEST-DISPUTE above (back to the tests gate). Plan steps 1–6
+  are done and committed; step 7 (full `pnpm check`) ran and fails only on SR1 (plus B11/B14, sandbox only).
+- **Done:** "T061: store schema version 2 with migration 2 after the key check", "T061: pushed list repository in the
+  store", "T061: push command composition root runPushCommand". This session: full `pnpm check` and the dispute.
+- **Next step:** the tests gate amends SR1 (test and `src/secret-refs/SPEC.md` text) to allow `src/push-command`; then
+  a fresh implement session reruns `pnpm check` and ends with `/end-session`. No code change is expected.
+- **Failing checks:** `pnpm check` > SR1 in `src/secret-refs/secret-refs.boundaries.test.ts` (disputed); B11, B14
+  fail inside the AI sandbox only.
+- **Files changed (implement phase):** src/store/{schema,seal,open,calls,pushed-lists,scenarios,types}.ts,
+  src/push-command/{limits,arguments,records,output,command,index}.ts, docs/tasks/T061-actual-sync-push-command.md,
+  docs/STATUS.md. Two deviations from the plan are in Decisions.
 - Earlier phases: plan, done. The plan is `docs/tasks/T061-plan.md` (7 steps). Tests phase: done (proven).
 - Plan notes: the key check runs before migration 2, so the frozen S11 and S13 tests hold (see the SPEC-QUESTION on
   S13). `runMigration1` must write version 1, not the supported version. The stop listener is registered once at the
@@ -136,8 +148,6 @@ instance config or a real key.
 - **Stubs:** `src/push-command/index.ts`, `src/push-command/types.ts`; `src/store/types.ts` and `index.ts` export
   `PushedListRepository`. `Store.pushedLists` is optional in the stub only, so the existing `openStore` still type
   checks; the implementer makes it required.
-- **Next step:** the owner reviews `docs/tasks/T061-plan.md` at the plan gate; then the implement phase follows the
-  plan from step 1.
 - PC1, package.json half: no test, because no fault in `src/` can break one. The dependencies stay pinned by B15; "no
   new script" is left to the review.
 - SPEC-QUESTION: S13 (unchanged) says a version-1 store without the key-check row is not changed by `openStore`, and
