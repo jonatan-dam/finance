@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010, T011, T014). Every value is invented.",
+  "_comment": "Synthetic valid instance config for the src/config tests (T002, T010, T011, T014, T060). Every value is invented.",
   "version": 1,
   "banks": [
     {
@@ -44,7 +44,8 @@
       "bank": "bank-a",
       "nickname": "everyday",
       "kind": "checking",
-      "on_budget": true
+      "on_budget": true,
+      "actual": { "account_id": "synthetic-actual-account-1", "start_date": "2026-03-01" }
     },
     {
       "id": "acc-002",
@@ -112,7 +113,10 @@
   "actual": {
     "server_url": "https://actual.example",
     "budget_ref": "secret:actual-budget",
-    "api_key_ref": "secret:actual-key"
+    "api_key_ref": "secret:actual-key",
+    "max_deletes_per_account": 10,
+    "work_dir": "/run/example-app/actual",
+    "step_timeout_ms": 60000
   },
   "store": {
     "path_ref": "secret:store-path",

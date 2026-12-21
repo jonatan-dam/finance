@@ -16,7 +16,16 @@ const FILE = "/synthetic/instance.json";
 const SERVER_URL = "actual.server_url";
 const PLACEHOLDER = "<unprintable key>";
 const PLAIN_KEY = /^[A-Za-z0-9_.-]{1,64}$/;
-const ACTUAL_FIELDS = new Set(["server_url", "budget_ref", "api_key_ref", "__proto__"]);
+const ACTUAL_FIELDS = new Set([
+  "server_url",
+  "budget_ref",
+  "api_key_ref",
+  "max_deletes_per_account",
+  "work_dir",
+  "encryption_password_ref",
+  "step_timeout_ms",
+  "__proto__",
+]);
 
 /** Valid server_url values from criterion U1. */
 const VALID_URLS = [

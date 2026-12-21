@@ -92,16 +92,32 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
       from `/`, `.`, `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; waiting at the spec gate for the owner's approval.
-- **Done:** the owner answered interview round 1 (all defaults). Wrote `src/config/SPEC.md` § Actual sync
-  options (types, validation rules), criteria AS1–AS12, T060 invariants, examples, Config options rows,
-  Out of scope and Open questions; added a pointer in `src/actual-sync/SPEC.md` § Config options; copied
-  the criteria here. Commit "T060: hand-off spec".
-- **Next step:** after `pnpm task approve T060 spec`, the tests phase writes the AS1–AS12 tests, changes
-  `fixtures/config/valid.json` and `config/example.json` as AS1 says, and adds the four names to
-  `ACTUAL_FIELDS` in `src/config/config.server-url-keys.properties.test.ts`.
-- **Failing checks:** none (`pnpm public:check` passes; no code changed).
-- **Files changed:** `src/config/SPEC.md`, `src/actual-sync/SPEC.md`,
+- **Phase and state:** tests done; waiting at the tests gate for the owner's approval.
+- **Done:** tests for AS1–AS12, interface stubs, fixture and example changes (commit "T060: hand-off tests").
+  - `src/config/config.actual-sync.test.ts`: AS1 (example carries the four fields and a mapping on some
+    but not all accounts, and loads), AS2–AS10.
+  - `src/config/config.actual-sync-types.test.ts`: AS11 (type-level checks, export, `Object.isFrozen`).
+  - `src/config/config.actual-sync.properties.test.ts`: AS12, the six T060 invariants (fast-check, fixed
+    seed from `tests/helpers/money.ts`).
+  - `src/config/config.server-url-keys.properties.test.ts`: AS1, the four new names added to
+    `ACTUAL_FIELDS`; no other approved test changed.
+  - `fixtures/config/valid.json` (AS1 values and `A`), `config/example.json` (four new `actual` fields;
+    mappings on `acc-001` and `acc-003`, none on `acc-002`).
+  - Stubs: `src/config/types.ts` adds `AccountActualConfig`, `AccountConfig.actual?` and the four
+    `ActualConfig` fields; `src/config/index.ts` exports `AccountActualConfig`. As in T038, the three
+    fields the SPEC makes required are optional in the stub so the existing loader still type-checks;
+    the implementer makes them required (AS11 fails until then).
+  - Proof: 116 tests in 4 files pass with the throwaway implementation. Shown to fail: 82 on the stubs, 28 on 24 deliberate faults, 2 by the type check only. Not checked (names that existed before): 4.
+- **Next step:** after `pnpm task approve T060 tests`, the plan phase. Until then the approved config tests
+  that load the fixture or the example fail on the stubs, because the schema does not know the new keys
+  yet; the implementation makes them pass (AS1).
+- **Failing checks:** `pnpm test -- src/config`: the new tests and the fixture-based approved tests fail on
+  the stubs (expected before implementation). `pnpm typecheck`, `pnpm fixtures:check` and lint pass.
+  The real-library actual-sync tests (B10, B11, B14) failed only in a scratch copy of the tree; in the
+  working tree B10 passes and they do not read config.
+- **Files changed:** `src/config/config.actual-sync.test.ts`, `src/config/config.actual-sync-types.test.ts`,
+  `src/config/config.actual-sync.properties.test.ts`, `src/config/config.server-url-keys.properties.test.ts`,
+  `src/config/types.ts`, `src/config/index.ts`, `fixtures/config/valid.json`, `config/example.json`,
   `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -130,3 +146,9 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
 - `step_timeout_ms` upper bound 2147483647 repeats `src/actual-sync/SPEC.md` § Library process [L]; it is a
   runtime limit, not a fact, so no placeholder fact is added [U: decision].
 - No new fact is needed; `data/facts.json` is unchanged [L].
+- Tests phase (2026-12-21) [U: decision]: AS3, AS5, AS6 and AS9 rejections check for an issue at the
+  stated path (other issues allowed); AS4 and AS8 check for exactly the stated issues. The AS10 leak check
+  also rejects substrings of the distinct values (for example `987654`). The AS12 property tests state
+  invariants 1 and 2 as "ok exactly when" the SPEC rules hold, because the SPEC allows every other value.
+  For 1–4 generated accounts both loans detect payments from `acc-001`, so the rest of the config stays
+  valid.

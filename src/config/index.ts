@@ -3,6 +3,7 @@
 
 export type { IsoDate } from "../core/index.js";
 export type {
+  AccountActualConfig,
   AccountConfig,
   ActualConfig,
   AdaptersConfig,
