@@ -89,18 +89,30 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state (second plan phase, 2026-12-21):** done, ready for the plan gate. `docs/tasks/T058-plan.md`
-  rewritten for the work left after ADR 0018: 5 steps (`library-write-file.ts`; `removeFlush(fs)` in
-  `library-main.ts` between the `fetch` replacement and the library import; module tests in the sandbox; B11/B14 run
-  by the owner outside the sandbox; full check). No code, test or SPEC changed.
-- **Done:** commit "T058: hand-off plan" (the plan, this file, `docs/STATUS.md`).
-- **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
-- **Next step:** owner: plan gate (`pnpm task approve T058 plan`). Then implement; the owner runs B11 and B14
-  outside the sandbox (step 4).
-- **Failing checks:** unchanged from the third tests phase (30 B17/B15 tests until implemented; B11 x7, B14 x2).
-- Planner decisions: `withoutFlush` must be a plain (not `async`) function so that the same promise comes back [V,
-  tests use `toBe`]; `removeFlush(fs)` with `node:fs` and no cast relies on method bivariance of the SPEC type [L, not
-  compiled]; if it fails, stop and ask (SPEC change).
+- **Phase and state (second implement phase, 2026-12-21):** plan steps 1, 2, 3 and 5 done; blocked on step 4, which
+  only the owner can do: run B11 and B14 outside the AI sandbox.
+- **Done:** commits "T058: library-write-file.ts with withoutFlush and removeFlush" and "T058: library-main.ts removes
+  flush before it loads the library". In the sandbox, every test in `src/actual-sync` passes except B11 (7) and
+  B14 (2): B17 (unit tests and the limits test, W20, the order in `library-main.ts`), B15, B16, B10 (5/5) and all the
+  older criteria. `removeFlush(fs)` type-checks with `node:fs` and no cast.
+- **Next step:** owner, outside the sandbox:
+  `pnpm exec vitest run src/actual-sync/create-client.offline-budget.test.ts src/actual-sync/create-client.download.test.ts`.
+  If they pass, record that here and the task is ready for review. If they fail, the cause is the library: stop and
+  decide (SPEC; a SPEC or ADR change), per plan step 4.
+- **Failing checks:** `pnpm test`: the 9 B11/B14 tests give `failed` at `open` within about 0.3 s (they used to take
+  about 9 s, the fsync timeout, before `removeFlush`). In the sandbox the cause could not be confirmed again: the
+  library process's stderr is ignored by design, and the guard refuses temporary directories for a separate
+  reproduction. A read check of a new `*.sqlite` file in a temporary directory succeeded, so the sandbox may not be
+  the cause [U]. An earlier session saw EACCES on the library's `*.sqlite` file in the sandbox [V, that session].
+  `pnpm check` stops at `test` because of these 9. Run alone, every later step passes: typecheck, lint, format
+  (`src`), test:tools (207), test:golden (11), fixtures, secrets, public. Biome reports "Permission denied" only on
+  the sandbox's placeholder `.mcp.json` (environment only). `pnpm test:prove`: 14 not proven (B10 x5, B11 x7,
+  B14 x2), as the SPEC and plan expected; no B17 or B15 test among them.
+- **Files changed:** `src/actual-sync/library-write-file.ts` (new), `src/actual-sync/library-main.ts`, this file,
+  `docs/STATUS.md`.
+
+Earlier (second plan phase):
+- Plan rewritten for the work left after ADR 0018 (5 steps). No code, test or SPEC changed.
 
 Earlier (third tests phase):
 - **Phase and state (third tests phase, 2026-12-21):** done, ready for the tests gate. Tests for B17 and the
@@ -244,6 +256,13 @@ Earlier (plan phase):
 - **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+Implementer (second implement phase, 2026-12-21):
+- `withoutFlush` copies the options with a spread, then `delete kept.flush`, because the lint rule on unused
+  variables refuses a rest pattern. A spread copies own enumerable properties only, as the SPEC asks [V, tests pass].
+- `removeFlush` passes `promises.writeFile.bind(promises)` on, so the original keeps its `this` [L].
+- Only a third argument with `typeof "object"` is changed. A function with an own `flush` is passed on unchanged
+  (the SPEC says "object", and the invariant test uses `typeof === "object"`) [L].
+
 Planner (second plan phase, 2026-12-21):
 - `withoutFlush` is a plain, not `async`, function, so that the caller gets back the same promise [V, the tests use `toBe`].
 - `removeFlush(fs)` with `node:fs` and no cast relies on method bivariance of the SPEC's `FilePromises` [L, not
