@@ -96,9 +96,9 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 | H10 work directory | | |
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits at the tests gate. (Spec phase: commit "T062: hand-off spec".)
-- **Done:** tests for PE1 to PE9, M6 and M7, commit "T062: hand-off tests". No stub was needed: `index.ts` and
-  `types.ts` do not change. Test files:
+- **Phase and state:** plan, done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T062-plan.md` with 5 steps, commit "T062: hand-off plan". Before that: commits "T062: hand-off
+  spec" and "T062: hand-off tests", with tests for PE1 to PE9, M6 and M7. Test files (frozen):
   - `src/push-command/push-command.exports.test.ts` (changed): PE1 (`main.ts` exists, exports nothing, its imports,
     imported by no file); PC1 now leaves out `main.ts` only.
   - `src/push-command/push-command.entry-start.test.ts`: PE2, PE3, PE8, E1 to E4.
@@ -120,12 +120,13 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
   signal, so exit code 2 is lost [L, tried on 26.13.1: 26 of 90 runs of a small program, and 0 of 90 with
   `process.exit`]. The clean-up and the output are done by then. The tests send the signals until the run folder is gone
   and want exit code 2; they accept both ways to end. To decide: accept this window (amend PE5 and E7), or end with
-  `process.exit` once the output is written (amend step 6). H9 can show it too (Ctrl+C many times quickly).
-- **Next step:** owner: the tests gate, with the question above. Then the plan phase. The implementer adds `main.ts` and
-  the `package.json` script.
-- **Failing checks:** `pnpm test`: the 28 tests of `main.ts` in the four `src/push-command` files, until it exists
-  (expected). B11 and B14 fail in the AI sandbox only. Typecheck, lint, format and `fixtures:check` pass.
-- **Files changed:** the test files and the helper above, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
+  `process.exit` once the output is written (amend step 6). H9 can show it too (Ctrl+C many times quickly). The plan
+  recommends the first and builds step 6 as it is; the approved tests accept both.
+- **Next step:** owner: the plan gate, with the question above. Then the implement phase, from step 1 of the plan:
+  `main.ts`, then the `package.json` script. The check by hand comes after that, before merge.
+- **Failing checks:** no check was run in the plan phase. From the tests phase: the 28 tests of `main.ts` in the four
+  `src/push-command` files fail until it exists (expected), and B11 and B14 fail in the AI sandbox only.
+- **Files changed:** docs/tasks/T062-plan.md, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
 
 ## Decisions and assumptions (with labels)
 - The scope is the follow-up described in `src/push-command/SPEC.md` §Out of scope and `src/actual-sync/SPEC.md` §Out of
@@ -171,3 +172,10 @@ Tests phase (2026-12-21):
 - PE6 waits at least 1 s after SIGUSR1, and at least five times as long as the program without the flag needed to open its
   inspector in the same test [U: decision].
 - Tried 12 times with every core busy: all tests of the entry file, M6 and M7 passed [L].
+
+Plan phase (2026-12-21):
+- `main.ts` ends through `process.exitCode`, without `process.exit`, as the SPEC says today [U: decision, open question
+  above].
+- `main.ts` repeats the resolve hook, the line prefix and the text `unexpected error`: no other file can be loaded
+  before the hook, and PE1 allows no other import [U: decision].
+- The plan was not tried out as code: this role may write only plan files.
