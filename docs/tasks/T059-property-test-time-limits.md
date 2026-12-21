@@ -31,7 +31,11 @@ already does. Then a timeout points to a real hang or slowdown and not to runner
   (see below).
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; ready for the plan gate.
+- **Done:** wrote `docs/tasks/T059-plan.md` (7 steps). Each file gets one named constant, set as a `timeout` option on every `describe` block: planner-web 30 s, loans 15 s. Commit: "T059: hand-off plan".
+- **Next step:** plan gate, then implement steps 1–7 of the plan.
+- **Failing checks:** in a full test run, 9 tests in `src/actual-sync/create-client.*.test.ts` fail on opening the library budget. They are outside this task.
+- **Files changed:** `docs/tasks/T059-plan.md`, `docs/tasks/T059-property-test-time-limits.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Per-test limits, not a global `testTimeout`: a global value would also hide slow tests that are
@@ -45,3 +49,9 @@ Not started.
   that for the files under `paths`. [L]
 - In the same local run, 9 tests in `src/actual-sync/create-client.*.test.ts` failed on opening the
   library budget. This is not about timing and is unrelated to this task. It may be the AI sandbox (compare B11/B14). [U]
+- Vitest 5.1.2 merges a `describe` block's options, `timeout` included, into each of its tests
+  (runner source read on 2026-12-21). One option per `describe` is enough. [V]
+- Run on their own on 2026-12-21, the five files took at most 3.4 s per test (58 tests, all pass).
+  The limits rest on the slower full-run times. [V]
+- `pnpm test -- <file>` ran all test files in the planning session. Use `pnpm exec vitest run <files>`
+  to run some files alone. [V]
