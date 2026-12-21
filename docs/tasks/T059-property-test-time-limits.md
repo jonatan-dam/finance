@@ -31,11 +31,11 @@ already does. Then a timeout points to a real hang or slowdown and not to runner
   (see below).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; ready for the plan gate.
-- **Done:** wrote `docs/tasks/T059-plan.md` (7 steps). Each file gets one named constant, set as a `timeout` option on every `describe` block: planner-web 30 s, loans 15 s. Commit: "T059: hand-off plan".
-- **Next step:** plan gate, then implement steps 1–7 of the plan.
-- **Failing checks:** in a full test run, 9 tests in `src/actual-sync/create-client.*.test.ts` fail on opening the library budget. They are outside this task.
-- **Files changed:** `docs/tasks/T059-plan.md`, `docs/tasks/T059-property-test-time-limits.md`, `docs/STATUS.md`.
+- **Phase and state:** implement done; ready for review.
+- **Done:** all 32 `describe` blocks in the five files carry a `timeout` option, with one named constant per file (planner-web 30 s, loans 15 s) and a measured-time comment. Test count 58, all pass; `vitest.config.ts` unchanged. Commit: "T059: explicit time limit on property test describe blocks". The step 1 full-run re-measure was not done separately; the limits rest on the task's 2026-12-21 full-run times. [L]
+- **Next step:** review.
+- **Failing checks:** `pnpm check`: only the 9 known `src/actual-sync/create-client.*` failures (opening the library budget; sandbox, not timing; outside this task).
+- **Files changed:** `src/planner-web/planner-web.live-properties.test.ts`, `src/loans/amortisation.properties.test.ts`, `src/loans/amortisation.rate-changes.properties.test.ts`, `src/loans/amortisation.planned.properties.test.ts`, `src/loans/schedule-from-config.dated-plan.properties.test.ts`.
 
 ## Decisions and assumptions (with labels)
 - Per-test limits, not a global `testTimeout`: a global value would also hide slow tests that are
