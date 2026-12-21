@@ -96,16 +96,36 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 | H10 work directory | | |
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits at the spec gate.
-- **Done:** `src/push-command/SPEC.md` §Entry file, §Starting the command, §Check by hand, PE1 to PE9 and E1 to E7; M6 and
-  M7 in `src/actual-sync/SPEC.md`; ADR 0017 amended. Commit "T062: hand-off spec".
-- **Next step:** after approval, the tests phase. It writes PE1 to PE9, M6 and M7, and updates the PC1 test
-  (`src/push-command/push-command.exports.test.ts`) for `main.ts`. M6 and M7 should pass on the current code, so they
-  need a deliberate fault as proof. The filter for byte order marks in `src/actual-sync/library.channel.test.ts` is no
-  longer needed.
-- **Failing checks:** none known; this phase changed only documents and ran no test suite.
-- **Files changed:** src/push-command/SPEC.md, src/push-command/CLAUDE.md, src/actual-sync/SPEC.md,
-  src/planner-web/SPEC.md, docs/adr/0017-actual-process-limits.md, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
+- **Phase and state:** tests, done; waits at the tests gate. (Spec phase: commit "T062: hand-off spec".)
+- **Done:** tests for PE1 to PE9, M6 and M7, commit "T062: hand-off tests". No stub was needed: `index.ts` and
+  `types.ts` do not change. Test files:
+  - `src/push-command/push-command.exports.test.ts` (changed): PE1 (`main.ts` exists, exports nothing, its imports,
+    imported by no file); PC1 now leaves out `main.ts` only.
+  - `src/push-command/push-command.entry-start.test.ts`: PE2, PE3, PE8, E1 to E4.
+  - `src/push-command/push-command.entry-server.test.ts`: PE4, PE7, E5, with the real library.
+  - `src/push-command/push-command.entry-signals.test.ts`: PE5, PE6, E6, E7, with the real library.
+  - `src/actual-sync/library.channel-pieces.test.ts`: M6 and M7.
+  - `src/actual-sync/library.channel.test.ts` (changed): the property test about any bytes now also makes byte order
+    marks (M7); its filter for them is gone.
+  - `tests/helpers/push-entry.ts`: helper. PE9 has no test of its own: the names of the tests above hold E1 to E7, and
+    the only fixture is the marked `records-f.json`.
+- **Proof:** `Proof: 77 tests in 6 files pass with the throwaway implementation. Shown to fail: 28 on the stubs, 14 on 21
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 35.`
+- **Not covered by a test:** the `package.json` half of PE1 (the exact script `finance:push`, no new dependency). The
+  proof cannot change `package.json`, so such a test cannot be proven, as for PC1 in T061. **The review checks the script
+  by reading it.** B15 pins the dependencies.
+- SPEC-QUESTION: PE5 and E7 want exit code 2 when signals keep coming "until the command ends", and §Entry file step 6
+  says that the process is not ended by force. Both cannot always hold: when Node.js ends a process that has nothing left
+  to do, it takes the signal handlers away about 2 ms before the end, and a signal in that time ends the process by the
+  signal, so exit code 2 is lost [L, tried on 26.13.1: 26 of 90 runs of a small program, and 0 of 90 with
+  `process.exit`]. The clean-up and the output are done by then. The tests send the signals until the run folder is gone
+  and want exit code 2; they accept both ways to end. To decide: accept this window (amend PE5 and E7), or end with
+  `process.exit` once the output is written (amend step 6). H9 can show it too (Ctrl+C many times quickly).
+- **Next step:** owner: the tests gate, with the question above. Then the plan phase. The implementer adds `main.ts` and
+  the `package.json` script.
+- **Failing checks:** `pnpm test`: the 28 tests of `main.ts` in the four `src/push-command` files, until it exists
+  (expected). B11 and B14 fail in the AI sandbox only. Typecheck, lint, format and `fixtures:check` pass.
+- **Files changed:** the test files and the helper above, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
 
 ## Decisions and assumptions (with labels)
 - The scope is the follow-up described in `src/push-command/SPEC.md` §Out of scope and `src/actual-sync/SPEC.md` §Out of
@@ -142,3 +162,12 @@ Spec phase (2026-12-21):
   [L, calculated from the T056 plan].
 - 11 criteria (PE1 to PE9, M6, M7), so no split.
 - No new public fact and no new config option.
+
+Tests phase (2026-12-21):
+- Tests with the real library run the repository's own `main.ts`. Where `node_modules` is a link to a directory outside
+  the repository, as in the copy of `pnpm test:prove`, they run a copy of the program with a copy of the packages it
+  needs, because the library may read only `node_modules` next to `src`. `readable` is not widened [U: decision].
+- M6 measures the memory again after a garbage collection before it fails, because garbage is not in use [U: decision].
+- PE6 waits at least 1 s after SIGUSR1, and at least five times as long as the program without the flag needed to open its
+  inspector in the same test [U: decision].
+- Tried 12 times with every core busy: all tests of the entry file, M6 and M7 passed [L].

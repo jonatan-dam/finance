@@ -1,8 +1,11 @@
 // T061 push command: exports and boundaries (src/push-command/SPEC.md § Public API, § Imports and disk;
-// acceptance criterion PC1). Checked statically over the module's source files (tests excluded). An entry
-// file would read process (argv, signals, exit) or import.meta, which no source file may. The package.json
-// half of PC1 (no new dependency, no new script) is not a test here: no change in src/ could make such a
-// test fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
+// acceptance criterion PC1), and T062: the entry file main.ts, the only file that may read process and import.meta
+// (§ Entry file; PE1). Checked statically over the module's source files (tests excluded). The package.json half
+// of PC1 and PE1 (the script `finance:push`, no new dependency) is not a test here: no change in src/ could make
+// such a test fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -11,6 +14,8 @@ import {
   moduleSources,
   stripComments,
 } from "../../tests/helpers/boundaries.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { repoPath } from "../../tests/helpers/json.js";
 import type { ActualClient, ActualClientOptions } from "../actual-sync/index.js";
 import * as pushCommand from "./index.js";
 import type { PushCommandIo } from "./index.js";
@@ -47,8 +52,11 @@ describe("PC1 exports", () => {
   });
 });
 
+const MAIN = "src/push-command/main.ts";
+
 describe("PC1 imports: only the five index files, no node: built-in, no package", () => {
-  const sources = moduleSources("push-command");
+  // The entry file is the one exception (PE1).
+  const sources = moduleSources("push-command").filter(({ file }) => file !== MAIN);
 
   for (const { file, text } of sources) {
     it(`${file}: every import is the module's own file or one of the five index files`, () => {
@@ -68,4 +76,53 @@ describe("PC1 imports: only the five index files, no node: built-in, no package"
       expect(code).not.toMatch(/\bimport\.meta\b/);
     });
   }
+});
+
+describe("PE1 the entry file main.ts", () => {
+  /** The text of main.ts; fails while there is no such file. */
+  function mainText(): string {
+    const found = moduleSources("push-command").find(({ file }) => file === MAIN);
+    if (found === undefined) throw new Error(`not implemented: ${MAIN} does not exist`);
+    return found.text;
+  }
+
+  it("exists and exports nothing", () => {
+    const source = ts.createSourceFile(MAIN, mainText(), ts.ScriptTarget.Latest, true);
+    const exporting = source.statements.filter(
+      (s) =>
+        ts.isExportDeclaration(s) ||
+        ts.isExportAssignment(s) ||
+        (ts.canHaveModifiers(s) &&
+          (ts.getModifiers(s) ?? []).some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword)),
+    );
+    expect(exporting.map((s) => s.getText())).toEqual([]);
+  });
+
+  it("imports only the module's index file, the index file of src/actual-sync, node:module and node:path", () => {
+    const text = mainText();
+    const allowed =
+      /^(\.\/index\.(js|ts)|\.\.\/actual-sync\/index\.(js|ts)|node:module|node:path)$/;
+    expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
+    expect(hasComputedImport(text)).toBe(false);
+    // Nor a built-in without an import.
+    expect(stripComments(text)).not.toMatch(/\bgetBuiltinModule\b/);
+  });
+
+  it("is imported by no file of src, tests or scripts", () => {
+    mainText();
+    const files = ["src", "tests", "scripts"].flatMap((dir) =>
+      readdirSync(repoPath(dir), { recursive: true, encoding: "utf8" })
+        .filter((name) => /\.[cm]?[jt]s$/.test(name))
+        .map((name) => `${dir}/${name}`),
+    );
+    expect(files).toContain(MAIN);
+    const importers = files.filter((file) =>
+      importSpecifiers(readFileSync(repoPath(file), "utf8")).some(
+        (spec) =>
+          spec.startsWith(".") &&
+          join(dirname(file), spec).replace(/(\.[jt]s)?$/, "") === MAIN.replace(/\.ts$/, ""),
+      ),
+    );
+    expect(importers).toEqual([]);
+  });
 });
