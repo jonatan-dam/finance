@@ -105,8 +105,14 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T061-plan.md` (7 steps: store 1–2, push command 3–7) is ready for
-  the plan gate. Tests phase before it: done (proven).
+- **Implement phase (latest session): in progress.** Plan steps 1–6 are done and committed ("T061: store schema version
+  2 with migration 2 after the key check", "T061: pushed list repository in the store", "T061: push command
+  composition root runPushCommand"). Types, lint and format pass, and all 779 tests in `src/store` and
+  `src/push-command` pass. **Next step:** plan step 7. Run the full `pnpm check`, fix anything it finds (never the
+  approved tests), then `/end-session`. Failing checks: none known, but the full `pnpm check` has not run yet. Files
+  changed: src/store/{schema,seal,open,calls,pushed-lists,scenarios,types}.ts,
+  src/push-command/{limits,arguments,records,output,command,index}.ts. Two deviations from the plan are in Decisions.
+- Earlier phases: plan, done. The plan is `docs/tasks/T061-plan.md` (7 steps). Tests phase: done (proven).
 - Plan notes: the key check runs before migration 2, so the frozen S11 and S13 tests hold (see the SPEC-QUESTION on
   S13). `runMigration1` must write version 1, not the supported version. The stop listener is registered once at the
   start; a client guard records `open` and `close` so that close always follows open.
@@ -191,5 +197,9 @@ instance config or a real key.
   it). Made required, the approved tests `src/store/pushed-lists.test.ts` (PL1, `?.`) and
   `tests/helpers/pushed-lists.ts` (`=== undefined`) fail the lint rule on unnecessary conditions. The SPEC shows it as
   required; the push command treats a missing `pushedLists` as a `storage` error [U: decision].
+- Implement phase, deviation from plan step 6: no client guard. The approved wiring test (PC5) requires `runPush` to
+  get the exact client from `createClient`. The command learns of a close from `runPush`'s `log` (step `close`). On a
+  signal it closes once unless a close was seen. If `runPush` throws, it calls close unless one was seen (close is safe
+  without open) [U: decision].
 - Plan phase: store constants of the command are 1 000 ms busy timeout and 262 144 scenario bytes, the same as
   planner-web (technical constants, not rates or limits) [U: decision].
