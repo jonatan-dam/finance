@@ -89,8 +89,7 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state (third implement session, 2026-12-21):** done; every plan step is complete and the task is ready
-  for review.
+- **Phase and state:** merge gate: status written as merged.
 - **Done:** no code changed. Ran `pnpm check`: typecheck, lint, format and 7783 tests pass. Only the 9 B11/B14 tests
   fail, at `open`. That is the known sandbox-only failure, and those 9 passed in the owner's run (below). The steps
   after `test` also pass when run alone: test:tools, test:golden (11), fixtures, secrets, public.
