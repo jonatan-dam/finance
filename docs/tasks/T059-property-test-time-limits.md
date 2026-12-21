@@ -31,7 +31,7 @@ already does. Then a timeout points to a real hang or slowdown and not to runner
   (see below).
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 32 `describe` blocks in the five files carry a `timeout` option, with one named constant per file (planner-web 30 s, loans 15 s) and a measured-time comment. Test count 58, all pass; `vitest.config.ts` unchanged. Commit: "T059: explicit time limit on property test describe blocks". The step 1 full-run re-measure was not done separately; the limits rest on the task's 2026-12-21 full-run times. [L]
 - **Next step:** review.
 - **Failing checks:** `pnpm check`: only the 9 known `src/actual-sync/create-client.*` failures (opening the library budget; sandbox, not timing; outside this task).
