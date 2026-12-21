@@ -92,36 +92,19 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
       from `/`, `.`, `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests done; waiting at the tests gate for the owner's approval.
-- **Done:** tests for AS1–AS12, interface stubs and fixture changes (two commits "T060: hand-off tests";
-  the second reverts `config/example.json` to `main`).
-  - `src/config/config.actual-sync.test.ts`: AS1 (example carries the four fields and a mapping on some
-    but not all accounts, and loads), AS2–AS10.
-  - `src/config/config.actual-sync-types.test.ts`: AS11 (type-level checks, export, `Object.isFrozen`).
-  - `src/config/config.actual-sync.properties.test.ts`: AS12, the six T060 invariants (fast-check, fixed
-    seed from `tests/helpers/money.ts`).
-  - `src/config/config.server-url-keys.properties.test.ts`: AS1, the four new names added to
-    `ACTUAL_FIELDS`; no other approved test changed.
-  - `fixtures/config/valid.json` (AS1 values and `A`).
-  - `config/example.json` is not changed in this phase: it is outside the test-writer's paths (the runner
-    rejected the first attempt). The implementer adds the four `actual` fields and mappings on some but not
-    all accounts, with synthetic values; the two AS1 example tests fail until then.
-  - Stubs: `src/config/types.ts` adds `AccountActualConfig`, `AccountConfig.actual?` and the four
-    `ActualConfig` fields; `src/config/index.ts` exports `AccountActualConfig`. As in T038, the three
-    fields the SPEC makes required are optional in the stub so the existing loader still type-checks;
-    the implementer makes them required (AS11 fails until then).
-  - Proof: 116 tests in 4 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 27 on 24 deliberate faults, 2 by the type check only. Not checked (names that existed before): 4.
-- **Next step:** after `pnpm task approve T060 tests`, the plan phase. Until then the approved config tests
-  that load the fixture fail on the stubs, because the schema does not know the new keys yet; the
-  implementation makes them pass (AS1).
-- **Failing checks:** `pnpm test -- src/config`: the new tests and the fixture-based approved tests fail on
-  the stubs (expected before implementation). `pnpm typecheck`, `pnpm fixtures:check` and lint pass.
-  The real-library actual-sync tests (B10, B11, B14) failed only in a scratch copy of the tree; in the
-  working tree B10 passes and they do not read config.
-- **Files changed:** `src/config/config.actual-sync.test.ts`, `src/config/config.actual-sync-types.test.ts`,
-  `src/config/config.actual-sync.properties.test.ts`, `src/config/config.server-url-keys.properties.test.ts`,
-  `src/config/types.ts`, `src/config/index.ts`, `fixtures/config/valid.json`,
-  `docs/tasks/T060-actual-sync-config-fields.md`, `docs/STATUS.md`.
+- **Phase and state:** plan done; waiting at the plan gate (`pnpm task approve T060 plan`).
+- **Done:** `docs/tasks/T060-plan.md` (commit "T060: hand-off plan"): 6 steps (required `ActualConfig`
+  fields in `types.ts`; schema fields with fixed messages; the `work_dir` rule as one refine; the repeated
+  `account_id` rule in `rules.ts`; `config/example.json` with the four fields and mappings on two of three
+  accounts; full check). Open questions: none. No code, test or SPEC changed in this phase.
+  - Earlier (tests phase): tests for AS1–AS12, stubs in `types.ts` and `index.ts`, fixture changes (commits
+    "T060: hand-off tests"). `config/example.json` is left to the implementer (outside the test-writer's
+    paths); the two AS1 example tests fail until then.
+- **Next step:** after the plan gate, the implement phase follows `docs/tasks/T060-plan.md` step 1.
+- **Failing checks:** `pnpm test`: 872 tests in 38 files fail (2026-12-21), all because the fixture has keys
+  the schema does not know yet ("unknown key"); expected before implementation. Typecheck and lint pass.
+- **Files changed:** `docs/tasks/T060-plan.md`, `docs/tasks/T060-actual-sync-config-fields.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T011, T014, T033, T038); the field list comes from
@@ -149,6 +132,11 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
 - `step_timeout_ms` upper bound 2147483647 repeats `src/actual-sync/SPEC.md` § Library process [L]; it is a
   runtime limit, not a fact, so no placeholder fact is added [U: decision].
 - No new fact is needed; `data/facts.json` is unchanged [L].
+- Plan phase (2026-12-21): the `step_timeout_ms` bound 2147483647 becomes a named schema constant, the same
+  kind as `MAX_TCP_PORT` [U: decision]; the control-character check avoids a lint disable [U: decision];
+  JavaScript's `\s` does not match U+0085, so the U+007F–U+009F range check is needed too [V] (ECMAScript
+  WhiteSpace and LineTerminator sets); `load.ts` needs no change, `deepFreeze` freezes nested objects [V]
+  (repository source).
 - Tests phase (2026-12-21) [U: decision]: AS3, AS5, AS6 and AS9 rejections check for an issue at the
   stated path (other issues allowed); AS4 and AS8 check for exactly the stated issues. The AS10 leak check
   also rejects substrings of the distinct values (for example `987654`). The AS12 property tests state

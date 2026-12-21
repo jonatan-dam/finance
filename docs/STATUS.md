@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T060 (config fields for Actual sync): tests written for AS1–AS12 (proof passes); waiting at the tests gate. Fixture-based config tests fail on the stubs until the implementation.
+T060 (config fields for Actual sync): plan written (`docs/tasks/T060-plan.md`, 6 steps, no open questions); waiting at the plan gate. Fixture-based config tests fail on the stubs until the implementation.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T059, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
@@ -29,7 +29,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T060: tests gate (`pnpm task approve T060 tests`). T057: `pnpm task facts actual.api.budget_list` [?]; the SPEC, some tests and the code depend on it. Two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
+- T060: plan gate (`pnpm task approve T060 plan`). T057: `pnpm task facts actual.api.budget_list` [?]; the SPEC, some tests and the code depend on it. Two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
