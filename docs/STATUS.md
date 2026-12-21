@@ -13,7 +13,7 @@ Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): the T043 to T046 pages, scripts,
 charts, dark mode and a narrow window [U], and two label wordings (T039) [U]. Fix only real problems.
-1. Actual sync, in this order: the client with the real library (new task, not yet created, `allow_deps: true`; B10, B11, B14, B15; the export of `createActualClient`); the config fields for the work directory, the account mapping and
+1. Actual sync, in this order: the client with the real library (T058, `allow_deps: true`; B10, B11, B14, B15; the export of `createActualClient`); the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand.
    T056 points without a test: memory use of a long line sent one byte at a time; the byte order mark. For the push command: the process can inherit open descriptors from the program that starts the app (SPEC § Open questions).
