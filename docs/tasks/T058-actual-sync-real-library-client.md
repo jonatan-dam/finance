@@ -70,22 +70,35 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, blocked by the dependency install (2026-12-21).
-  - The session's permission layer refused `pnpm add --save-exact @actual-app/api@26.12.0` (plan step 1), and every
-    variant of it. Not worked around: `package.json` and the lockfile were not edited by hand.
-  - Steps 2 to 4 are written: `src/actual-sync/create-client.ts`, `src/actual-sync/library-main.ts`, the
-    `index.ts` re-export. They are in the working tree and **not committed** (the two new files are untracked);
-    this hand-off is not committed either. The pre-commit type check runs on the whole tree and fails only on
-    "Cannot find module '@actual-app/api'" in `library-main.ts`, which the install fixes.
-  - `pnpm test -- src/actual-sync`: 7748 pass, 15 fail. The 15 are exactly the unproven tests (package.json, B10 x5,
-    B11 x7, B14 x2), all failing because the package is missing. Every B15 structure test, B16 and push.boundaries pass.
-    `pnpm lint` passes.
-- **Next step:** the owner installs the dependency (or allows the command), then a fresh implementer commits the
-  staged files ("T058: create-client.ts, library-main.ts and the index export") and goes on with plan step 1's
-  lockfile checks, step 5 (symbolic links in `node_modules`) and step 6 (B10, B11, B14).
-- **Failing checks:** `pnpm typecheck`: the package cannot be found. `pnpm test`: the 15 tests above.
-- **Files changed:** `src/actual-sync/create-client.ts`, `src/actual-sync/library-main.ts`, `src/actual-sync/index.ts`,
-  this file, `docs/STATUS.md`.
+- **Phase and state:** implement phase, code complete. Blocked on two runs that only the owner can do outside the AI
+  sandbox (2026-12-21).
+- **Done:** the owner installed the dependency and committed the code ("T058: add @actual-app/api 26.12.0 and the
+  client work in progress"). This session ran plan steps 1 (lockfile checks), 5, 6 and 7:
+  - Lockfile [V] (lockfile, 2026-12-21): 35 new packages = `@actual-app/api` + 5 direct + 29 indirect, the same count
+    as fact `actual.api.dependencies`. No `requiresBuild` entry. One difference: the lockfile has `better-sqlite3`
+    13.2.0, but the fact read the v13.0.3 source. The prebuilt `linux-x64.node` (and the other 7 platforms) is in
+    `prebuilds/`. `pnpm-workspace.yaml` unchanged.
+  - `pnpm test -- src/actual-sync`: 7754 pass, 9 fail. **B10 passes (all 5)**: the real library loads under
+    `--permission` from the bare specifier, uses the replaced `fetch`, and its native code loads. B15 (including
+    the symbolic-link test and `package.json`), B16, push.boundaries and the old module tests pass.
+  - The 9 failures are B11 (7) and B14 (2). Every one fails at the test program's `open` (`failed`), before any `src/`
+    code runs. Cause, shown outside the tests with the library alone and no permission model: `runImport` gets
+    `EACCES` opening `default-db.sqlite`. The AI sandbox denies reads of `*.sqlite*` files. So these were
+    **not run in the sandbox**. No workaround.
+  - `pnpm check`: typecheck, lint, format, test:tools, golden, fixtures, secrets and public:check pass. `pnpm test`
+    fails only on the 9 above.
+  - `pnpm test:prove`: 14 not proven = the 9 above + the 5 B10 tests. B10 passes in `pnpm test`. In the proof copy,
+    `node_modules` is a symbolic link to the repository's real one, so under `--permission` the library's files
+    resolve outside `readable` [L] (read from the proof script, not tried). This comes from the proof harness, not
+    from `src/`. `readable` was not widened.
+- **Next step:** the owner runs `pnpm test -- src/actual-sync/create-client.offline-budget.test.ts` and
+  `pnpm test -- src/actual-sync/create-client.download.test.ts` outside the AI sandbox. If both pass, the task can
+  go to review. If one fails because of the library (budget layout, migration table, offline server version), the
+  SPEC says to stop and ask; do not edit the tests. The owner also decides how `test:prove` should treat B10 with
+  a linked `node_modules` (the proof script is outside what the implementer may edit).
+- **Failing checks:** `pnpm test`: B11 x7 and B14 x2, sandbox denies `*.sqlite` reads. `pnpm test:prove`: those
+  9 plus B10 x5 (linked `node_modules` in the proof copy).
+- **Files changed:** this file, `docs/STATUS.md`.
 
 Earlier (plan phase):
 - **Plan:** done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
@@ -168,6 +181,11 @@ Implementer (2026-12-21):
 - `library-main.ts` takes its types from `import("./library-calls.js")` type expressions rather than an
   `import type` line, so that its only static import stays `node:module` as the plan says [L]. `refused` is passed as
   `() => guarded.refused()` to satisfy the lint rule on unbound methods; same behaviour [V].
+- Node's permission model allows the bare import of `@actual-app/api` from `library-main.ts` with only the module
+  directory and `node_modules` readable: B10 passes [V] (run 2026-12-21). This settles the planner's [U] point.
+- B11 and B14 fail in the AI sandbox only because it denies reads of `*.sqlite*` files (EACCES on
+  `default-db.sqlite`, reproduced with the library alone) [V]. Whether they pass outside it is unknown [?].
+- `pnpm test:prove` fails B10 because its copy links `node_modules` to a path outside `readable` [L].
 
 Planner (2026-12-21):
 - `library-main.ts` statically imports only `node:module`, registers the `.js`-to-`.ts` resolve hook, then loads the
