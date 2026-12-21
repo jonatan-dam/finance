@@ -7,7 +7,6 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 T061 (pushed lists in the store, `runPushCommand` in new module `src/push-command`): **merged**.
-T060 (config fields for Actual sync): merged. T059 (chore, explicit time limits on slow property tests): merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T061, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
