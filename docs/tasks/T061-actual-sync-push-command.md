@@ -187,5 +187,9 @@ instance config or a real key.
   [V: `src/store/scenarios.open.test.ts`]; the SPEC's Open order is the open SPEC-QUESTION.
 - Plan phase: the command's own close on a signal is logged as a `call close` line and skipped when close was already
   called; its failure is only logged, and `closeError` comes from `runPush` [U: decision].
+- Implement phase, deviation from plan step 2: `Store.pushedLists` stays optional in the type (`openStore` always sets
+  it). Made required, the approved tests `src/store/pushed-lists.test.ts` (PL1, `?.`) and
+  `tests/helpers/pushed-lists.ts` (`=== undefined`) fail the lint rule on unnecessary conditions. The SPEC shows it as
+  required; the push command treats a missing `pushedLists` as a `storage` error [U: decision].
 - Plan phase: store constants of the command are 1 000 ms busy timeout and 262 144 scenario bytes, the same as
   planner-web (technical constants, not rates or limits) [U: decision].

@@ -10,7 +10,9 @@ import {
   checkNonNegativeSafeInteger,
   checkPositiveSafeInteger,
 } from "./args.js";
-import { createScenarioRepository, type StoreState } from "./scenarios.js";
+import type { StoreState } from "./calls.js";
+import { createPushedListRepository } from "./pushed-lists.js";
+import { createScenarioRepository } from "./scenarios.js";
 import {
   countTables,
   KEY_CHECK_NAME,
@@ -124,9 +126,16 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     return fail({ kind: "open-failed" });
   }
 
-  const state: StoreState = { db, scenarioKey: subkeys.scenario, maxScenarioBytes, closed: false };
+  const state: StoreState = {
+    db,
+    scenarioKey: subkeys.scenario,
+    pushedListKey: subkeys.pushedList,
+    maxScenarioBytes,
+    closed: false,
+  };
   const store: Store = {
     scenarios: createScenarioRepository(state),
+    pushedLists: createPushedListRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

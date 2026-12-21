@@ -153,8 +153,9 @@ export type StoreOpenError =
 export type Store = {
   readonly scenarios: ScenarioRepository;
   /**
-   * The `pushed` list of each configured account (T061, SPEC § Pushed lists). Optional in the T061 stub
-   * only, so that the existing `openStore` still type-checks; the implementation makes it required.
+   * The `pushed` list of each configured account (T061, SPEC § Pushed lists). `openStore` always sets
+   * it. The type stays optional because the approved tests check for its absence, which the lint rule
+   * on unnecessary conditions refuses for a required field (task T061, Decisions).
    */
   readonly pushedLists?: PushedListRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
