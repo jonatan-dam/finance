@@ -92,7 +92,7 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
       from `/`, `.`, `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 6 plan steps, no approved test changed. Commits: "T060: require the new Actual fields and
   add their schema, work_dir rule included" (steps 1–3), "T060: reject two accounts mapped to the same
   Actual account" (step 4), "T060: add the Actual sync fields to the example config" (step 5).
