@@ -3,10 +3,10 @@
 // src/actual-sync/CLAUDE.md § Imports). The static checks read every source file of the module, so they cover
 // `runPush` (C1) too. Only work-folder.ts may use four built-ins (K1), only the files of the library process
 // may start a process, use a timer or use the global `process` (L1), and only library-serve.ts may use
-// `node:net` (M1). The two files of the library calls use none of these (B1). T058 widens the checks for its two
-// files only: `create-client.ts` and `library-main.ts` may import `node:path`, `node:url` and `node:module`, and
-// only `library-main.ts` may import `@actual-app/api` and replace the global `fetch` (B15; the strict checks are in
-// create-client.boundaries.test.ts).
+// `node:net` (M1). The two files of the library calls use none of these (B1). T058 widens the checks for its
+// files only: `create-client.ts` and `library-main.ts` may import `node:path`, `node:url` and `node:module`, only
+// `library-main.ts` may import `@actual-app/api` and `node:fs` (ADR 0018) and replace the global `fetch`, and
+// `library-write-file.ts` imports nothing (B15, B17; the strict checks are in create-client.boundaries.test.ts).
 import ts from "typescript";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -141,10 +141,17 @@ const LIBRARY_MAIN = "src/actual-sync/library-main.ts";
 const T058_FILES = [CREATE_CLIENT, LIBRARY_MAIN];
 const T058_BUILTINS = ["node:module", "node:path", "node:url"];
 const LIBRARY_PACKAGE = "@actual-app/api";
-/** An import that § Imports allows T058: a built-in above in its two files, or the library in library-main.ts. */
+/** library-main.ts imports it only to hand it to removeFlush (ADR 0018). */
+const FS = "node:fs";
+/** The file of T058 for writing without fsync (ADR 0018). It imports nothing, so it has no exception below. */
+const LIBRARY_WRITE_FILE = "src/actual-sync/library-write-file.ts";
+/**
+ * An import that § Imports allows T058: a built-in above in its two files, or the library or node:fs in
+ * library-main.ts.
+ */
 const forT058 = ({ file, spec }: { file: string; spec: string }) =>
   (T058_FILES.includes(file) && T058_BUILTINS.includes(spec)) ||
-  (file === LIBRARY_MAIN && spec === LIBRARY_PACKAGE);
+  (file === LIBRARY_MAIN && (spec === LIBRARY_PACKAGE || spec === FS));
 
 /** Files whose code (comments removed) matches the pattern. */
 const filesWith = (pattern: RegExp) =>
@@ -260,7 +267,11 @@ describe("L1 the library process", () => {
   it("is in the four files that the SPEC names, each with its own function", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
     const ofProcess = files.filter(
-      (file) => file.includes("/library") && !CALL_FILES.includes(file) && file !== LIBRARY_MAIN,
+      (file) =>
+        file.includes("/library") &&
+        !CALL_FILES.includes(file) &&
+        file !== LIBRARY_MAIN &&
+        file !== LIBRARY_WRITE_FILE,
     );
     expect(ofProcess.sort()).toEqual(LIBRARY_FILES);
     const defining = (name: string) =>
@@ -335,8 +346,8 @@ const LIBRARY_EXPORTS: Readonly<Record<string, readonly string[]>> = {
 describe("M1 the message channel", () => {
   it("adds no file and no exported name, apart from MAX_MESSAGE_LENGTH in library-messages.ts", () => {
     const files = moduleSources("actual-sync").map(({ file }) => file);
-    // The call files came later, with T057, and the two files of T058 after them.
-    const known = [...SOURCE_FILES, ...CALL_FILES, ...T058_FILES];
+    // The call files came later, with T057, and the three files of T058 after them.
+    const known = [...SOURCE_FILES, ...CALL_FILES, ...T058_FILES, LIBRARY_WRITE_FILE];
     expect(files.filter((file) => !known.includes(file))).toEqual([]);
     const added = LIBRARY_FILES.flatMap((file) =>
       exportedNames(file)
@@ -389,6 +400,17 @@ describe("B1 the library calls", () => {
     ];
     const using = filesUsingGlobal(forbidden, false);
     expect(using.filter((file) => CALL_FILES.includes(file))).toEqual([]);
+  }, 30_000);
+
+  it("library-write-file.ts uses no timer, clock, console, disk or global process, and no network (B17)", () => {
+    expect(codeOf(LIBRARY_WRITE_FILE)).not.toBe("");
+    expect(importSpecifiers(codeOf(LIBRARY_WRITE_FILE))).toEqual([]);
+    const forbidden = [
+      ...["setTimeout", "setInterval", "setImmediate", "AbortSignal", "Date", "performance"],
+      ...["console", "process", "require", "module", "global", "globalThis", "crypto"],
+      ...["fetch", "XMLHttpRequest", "WebSocket", "Worker"],
+    ];
+    expect(filesUsingGlobal(forbidden, false)).not.toContain(LIBRARY_WRITE_FILE);
   }, 30_000);
 
   it("globalThis stands only in the type of fetch, in library-fetch.ts", () => {

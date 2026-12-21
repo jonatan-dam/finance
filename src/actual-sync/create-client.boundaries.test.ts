@@ -1,7 +1,7 @@
 // T058 Library calls: where the client with the real library lives, what it imports and what the library may read
-// (src/actual-sync/SPEC.md § The client › Library calls, "The program", "What the program may read" and "The
-// client"; acceptance criterion B15; src/actual-sync/CLAUDE.md § Imports). The checks of package.json and
-// pnpm-workspace.yaml are in create-client.dependency.test.ts.
+// (src/actual-sync/SPEC.md § The client › Library calls, "The program", "Writing files without fsync", "What the
+// program may read" and "The client"; acceptance criterion B15, amended after ADR 0018; src/actual-sync/CLAUDE.md
+// § Imports). The checks of package.json and pnpm-workspace.yaml are in create-client.dependency.test.ts.
 import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { builtinModules } from "node:module";
@@ -24,9 +24,14 @@ const CREATE_CLIENT = "src/actual-sync/create-client.ts";
 const LIBRARY_MAIN = "src/actual-sync/library-main.ts";
 const LIBRARY_FETCH = "src/actual-sync/library-fetch.ts";
 const LIBRARY_CALLS = "src/actual-sync/library-calls.ts";
-/** The four files of § Library calls. */
-const FOUR_FILES = [CREATE_CLIENT, LIBRARY_CALLS, LIBRARY_FETCH, LIBRARY_MAIN];
-const ALLOWED_BUILTINS = ["node:module", "node:path", "node:url"];
+const LIBRARY_WRITE_FILE = "src/actual-sync/library-write-file.ts";
+/** The five files of § Library calls. */
+const FIVE_FILES = [CREATE_CLIENT, LIBRARY_CALLS, LIBRARY_FETCH, LIBRARY_MAIN, LIBRARY_WRITE_FILE];
+/** The only built-ins that each of the two files may import. */
+const ALLOWED_BUILTINS: Readonly<Record<string, readonly string[]>> = {
+  [CREATE_CLIENT]: ["node:module", "node:path", "node:url"],
+  [LIBRARY_MAIN]: ["node:fs", "node:module"],
+};
 
 /** All names that a module exports, types included, as the TypeScript compiler sees them. */
 function exportedNames(file: string): string[] {
@@ -71,9 +76,9 @@ function symbolicLinks(dir: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
-describe("B15 the code is in the four files named in § Library calls", () => {
-  it("create-client.ts and library-main.ts exist next to library-fetch.ts and library-calls.ts", () => {
-    for (const file of FOUR_FILES) expect(existsSync(repoPath(file)), file).toBe(true);
+describe("B15 the code is in the five files named in § Library calls", () => {
+  it("create-client.ts, library-main.ts and library-write-file.ts exist next to library-fetch.ts and library-calls.ts", () => {
+    for (const file of FIVE_FILES) expect(existsSync(repoPath(file)), file).toBe(true);
   });
 
   it("createActualClient and actualLibraryProgram are defined in create-client.ts and nowhere else", () => {
@@ -92,6 +97,15 @@ describe("B15 the code is in the four files named in § Library calls", () => {
     expect(exportedNames(CREATE_CLIENT).sort()).toEqual([
       "actualLibraryProgram",
       "createActualClient",
+    ]);
+  }, 30_000);
+
+  it("library-write-file.ts exports exactly FilePromises, withoutFlush and removeFlush", () => {
+    expect(existsSync(repoPath(LIBRARY_WRITE_FILE))).toBe(true);
+    expect(exportedNames(LIBRARY_WRITE_FILE).sort()).toEqual([
+      "FilePromises",
+      "removeFlush",
+      "withoutFlush",
     ]);
   }, 30_000);
 
@@ -119,6 +133,14 @@ describe("B15 only library-main.ts names @actual-app/api, and nothing loads libr
       importSpecifiers(code).some((spec) => /(^|\/)library-main(\.[cm]?[jt]s)?$/.test(spec)),
     );
     expect(importing.map(({ file }) => file)).toEqual([]);
+  });
+
+  it("only library-main.ts imports library-write-file.ts", () => {
+    codeOf(LIBRARY_WRITE_FILE);
+    const importing = appSources().filter(({ code }) =>
+      importSpecifiers(code).some((spec) => /(^|\/)library-write-file(\.[cm]?[jt]s)?$/.test(spec)),
+    );
+    expect(importing.map(({ file }) => file)).toEqual([LIBRARY_MAIN]);
   });
 
   it("loading index.ts in Node.js loads create-client.ts, but neither library-main.ts nor the package", () => {
@@ -152,19 +174,30 @@ process.stdout.write(JSON.stringify(seen));
     const urls = seen.map(({ url }) => url);
     expect(urls).toContain(pathToFileURL(repoPath(CREATE_CLIENT)).href);
     expect(urls.filter((url) => url.endsWith("/library-main.ts"))).toEqual([]);
+    expect(urls.filter((url) => url.endsWith("/library-write-file.ts"))).toEqual([]);
     expect(
       seen.filter(({ specifier, url }) => specifier.startsWith(PACKAGE) || url.includes(PACKAGE)),
     ).toEqual([]);
   }, 30_000);
 });
 
-describe("B15 of the four files, only create-client.ts and library-main.ts import built-ins: node:path, node:url and node:module", () => {
+describe("B15 of the five files, only create-client.ts and library-main.ts import built-ins: create-client.ts only node:path, node:url and node:module, library-main.ts only node:module and node:fs", () => {
   for (const file of [CREATE_CLIENT, LIBRARY_MAIN]) {
     it(`${file} imports no other built-in`, () => {
       const builtins = importSpecifiers(codeOf(file)).filter(isBuiltin);
-      expect(builtins.filter((spec) => !ALLOWED_BUILTINS.includes(spec))).toEqual([]);
+      const allowed = ALLOWED_BUILTINS[file] ?? [];
+      expect(builtins.filter((spec) => !allowed.includes(spec))).toEqual([]);
     });
   }
+
+  it("library-main.ts imports node:fs, to hand it to removeFlush", () => {
+    expect(importSpecifiers(codeOf(LIBRARY_MAIN))).toContain("node:fs");
+  });
+
+  it("library-write-file.ts imports nothing: no package, no built-in and no other file", () => {
+    expect(importSpecifiers(codeOf(LIBRARY_WRITE_FILE))).toEqual([]);
+    expect(codeOf(LIBRARY_WRITE_FILE)).not.toMatch(/\bimport\s*\(|\brequire\s*\(/);
+  });
 
   it("library-fetch.ts and library-calls.ts import no built-in", () => {
     for (const file of [LIBRARY_FETCH, LIBRARY_CALLS])

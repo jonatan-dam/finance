@@ -89,6 +89,49 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state (third tests phase, 2026-12-21):** done, ready for the tests gate. Tests for B17 and the
+  ADR 0018 changes to B11, B14 and B15.
+- **Done:** commit "T058: hand-off tests" (the test files below, this file, `docs/STATUS.md`).
+- **Files changed:** `src/actual-sync/library-write-file.test.ts`, `src/actual-sync/library-write-file.limits.test.ts`,
+  `src/actual-sync/create-client.boundaries.test.ts`, `src/actual-sync/push.boundaries.test.ts`,
+  `tests/helpers/actual-real.ts`, this file, `docs/STATUS.md`.
+- **Test files (new or changed in this phase):**
+  - `src/actual-sync/library-write-file.test.ts` (new): B17 with a recorded `writeFile`: file, data and every other
+    argument unchanged and in the same number (also `undefined`/`null` options); `flush` left out when `true`,
+    `false` or `undefined`, with `encoding`, `mode` and `signal` kept; an options text, an object without `flush` and
+    an object with an inherited `flush` passed on as they are; the caller's object never changed (also frozen); the
+    same promise back, also a rejected one; `removeFlush` replaces only `fs.promises.writeFile` and the new one is
+    `withoutFlush` of the old; `removeFlush(fs)` type-checks with `node:fs` without a cast. The invariant on
+    `withoutFlush` (two fast-check properties). Examples W18 and W19.
+  - `src/actual-sync/library-write-file.limits.test.ts` (new): B17 under the limits of § Library process without the
+    library: W20 (plain write ok, `flush: true` refused with `ERR_ACCESS_DENIED`, ok after `removeFlush`, the file
+    holds the last data; only `actual-lock` left after `close`). `library-main.ts` calls `removeFlush` before it
+    imports `@actual-app/api`: `library-main.ts` runs as it is with the package resolved to a stand-in in the test
+    program's directory, and `open` must give `budget-not-found` (the stand-in's code for "fetch replaced and a
+    write with `flush: true` works when the package is loaded").
+  - `src/actual-sync/create-client.boundaries.test.ts` (changed): B15 five files; `library-write-file.ts` exports
+    exactly `FilePromises`, `withoutFlush`, `removeFlush` and imports nothing; only `library-main.ts` imports it;
+    loading `index.ts` does not load it; built-ins per file (`create-client.ts`: `node:path`, `node:url`,
+    `node:module`; `library-main.ts`: `node:module`, `node:fs`), and `library-main.ts` imports `node:fs`.
+  - `src/actual-sync/push.boundaries.test.ts` (changed, as § Imports now allows): `node:fs` allowed in
+    `library-main.ts` only; `library-write-file.ts` in the known file list, outside the library-process files; new
+    check that it uses no timer, clock, console, disk, global `process` or network.
+  - `tests/helpers/actual-real.ts` (changed): the B11 and B14 test programs call `removeFlush` with `node:fs` before
+    they load the library, and change nothing else in `fs`; new programs for W20 and for the `library-main.ts` order
+    check, with the same `readable` rule.
+- **Proof:** `Proof: 67 tests in 4 files pass with the throwaway implementation. Shown to fail: 30 on the stubs, 13 on
+  24 deliberate faults, 0 by the type check only. Not checked (names that existed before): 24.` (`pnpm test:prove`
+  with the runner's base, and with `--base HEAD`). `pnpm typecheck`, eslint and biome on the changed files, and
+  `pnpm fixtures:check` pass.
+- Decisions of this phase: see "Decisions and assumptions", "Test-writer (third tests phase)".
+- **Not run here [L]:** B11 and B14 (this sandbox denies reading `*.sqlite`), and B10 inside a proof copy (linked
+  `node_modules`); both as the SPEC expects. B10 passes in the repository (5/5, 2026-12-21). On the existing code the
+  `library-main.ts` order check gives `unauthorized`, as expected before `removeFlush` is called.
+- **Next step:** owner: tests gate (`pnpm task approve T058 tests`). Then implement: `library-write-file.ts` and the
+  `removeFlush` call in `library-main.ts`; the owner runs B11 and B14 outside the sandbox.
+- **Failing checks:** on the existing code, the 30 new B17/B15 tests (expected until implemented), B11 x7 and B14 x2.
+
+Earlier (second spec phase):
 - **Phase and state:** second spec phase done (2026-12-21), ready for the spec gate. SPEC amended per ADR 0018.
 - **Done (second spec phase):** commit "T058: hand-off spec". `src/actual-sync/SPEC.md`: Library process
   (Permissions note), § Library calls (task list, `library-write-file.ts` signatures, "The program", new "Writing
@@ -187,6 +230,16 @@ Earlier (plan phase):
 - **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+Test-writer (third tests phase, 2026-12-21):
+- The code came first for B10 to B16, but `library-write-file.ts` and the `removeFlush` call in `library-main.ts` did
+  not exist (the SPEC added them after ADR 0018). The proof lays a throwaway version of only those two parts over the
+  existing code; no stub was written and `index.ts`/`types.ts` are unchanged [L].
+- The new unit test loads `library-write-file.ts` through `import.meta.glob`, as the other T058 helpers do, so the
+  type check passes before the file exists; the `node:fs` type point is checked at test time with `typeErrors` [L].
+- "Passed on as it is" is read as the same value (`toBe`), also for an options object without an own `flush` [L].
+- Node.js 26.13.1 under `--permission` refuses `writeFile` with `flush: true` with `ERR_ACCESS_DENIED` [V, tried in
+  this session, 2026-12-21].
+
 Decided by the owner in the spec phase (2026-12-21):
 - `@actual-app/api` is pinned at exactly 26.12.0, the release that the facts were read against [V] (fact
   `actual.release.latest`). An upgrade is its own task that re-checks the facts first.

@@ -1,6 +1,8 @@
 // Shared helpers for the tests of the client with the real library (src/actual-sync/create-client.*.test.ts,
 // T058): the app's `actualLibraryProgram`, small servers on localhost that speak a little of the Actual server's
 // protocol, test programs that make invented budgets with the library, and a zip writer with node:zlib only.
+// Also the test programs of B17 (src/actual-sync/library-write-file.limits.test.ts, ADR 0018), which run without
+// the library.
 // Test code only; all data is invented, and nothing here uses the internet, a real key or Actual's server package.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingHttpHeaders, type Server } from "node:http";
@@ -61,25 +63,43 @@ registerHooks({
 });
 `;
 
-/** Loads the real library from its resolved address; the package may give its functions directly or as default. */
+/**
+ * Loads the real library from its resolved address; the package may give its functions directly or as default.
+ * Before that, as library-main.ts does, it calls the app's `removeFlush` with `node:fs`, because the permission
+ * model refuses the fsync of `flush: true` (ADR 0018). Nothing else in `fs` is changed.
+ */
 const LOAD_API = `async function loadApi() {
+  const fs = await import("node:fs");
+  const { removeFlush } = await import(WRITE_FILE_URL);
+  removeFlush(fs);
   const imported = await import(LIBRARY_URL);
   return typeof imported.init === "function" ? imported : imported.default;
 }
 `;
 
 /**
- * Writes a test program in a directory of its own next to the work directory. As the SPEC asks, it may read the
- * `readable` of `actualLibraryProgram()` plus its own directory, and nothing else.
+ * Writes a test program in a directory of its own next to the work directory, with `others` as further files in
+ * that directory. As the SPEC asks, it may read the `readable` of `actualLibraryProgram()` plus its own directory,
+ * and nothing else.
  */
-function testProgram(place: Place, name: string, code: string): LibraryProgram {
+function testProgram(
+  place: Place,
+  name: string,
+  code: string,
+  others: Readonly<Record<string, string>> = {},
+): LibraryProgram {
   const dir = join(place.root, name);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  for (const [file, text] of Object.entries(others)) writeFileSync(join(dir, file), text);
   const entry = join(dir, "main.mjs");
   const constants = {
     LIBRARY_URL: actualLibraryUrl(),
     SERVE_URL: urlOf("src/actual-sync/library-serve.ts"),
     CALLS_URL: urlOf("src/actual-sync/library-calls.ts"),
+    WRITE_FILE_URL: urlOf("src/actual-sync/library-write-file.ts"),
+    MAIN_URL: urlOf("src/actual-sync/library-main.ts"),
+    STAND_IN_URL: pathToFileURL(join(dir, STAND_IN_FILE)).href,
+    FLUSH_FILE,
     MADE_FILE,
     SEED,
   };
@@ -264,6 +284,128 @@ serveLibrary({
   sync: failed,
 });
 `,
+  );
+}
+
+// ---- B17: writing files without fsync, under the limits and without the library ----
+
+/** The file in the work folder where the W20 program notes how each write ended. */
+export const FLUSH_FILE = "t058-flush.json";
+
+/** The file that the W20 program writes three times in the work folder, each time with other data. */
+export const WRITTEN_FILE = "b.json";
+
+/** The data of the three writes of W20, in order: plain, with `flush: true`, with `flush: true` after `removeFlush`. */
+export const WRITES = [1, 2, 3].map((step) => JSON.stringify({ _synthetic: true, step }));
+
+/** How each write of W20 ended: "ok", or the error's `code`. */
+export type FlushOutcome = {
+  readonly _synthetic: true;
+  readonly plain: string;
+  readonly flush: string;
+  readonly flushAfterRemove: string;
+};
+
+/**
+ * W20: a program whose `open` writes `WRITTEN_FILE` in the work folder with the real `fs.promises.writeFile`:
+ * plain, then with `flush: true`, then with `flush: true` after the app's `removeFlush(fs)`. It notes how each
+ * write ended in `FLUSH_FILE` and gives `ok`; its other calls give `failed`. It does not load the library.
+ */
+export function flushProgram(place: Place): LibraryProgram {
+  return testProgram(
+    place,
+    "flush",
+    `const fs = await import("node:fs");
+const { join } = await import("node:path");
+const { serveLibrary } = await import(SERVE_URL);
+const WRITES = ${JSON.stringify(WRITES)};
+const FAILED = { ok: false, error: "failed" };
+const failed = async () => FAILED;
+const outcome = (promise) => promise.then(() => "ok", (e) => String(e?.code ?? "no code"));
+
+serveLibrary({
+  async open(start) {
+    const file = join(start.dataDir, ${JSON.stringify(WRITTEN_FILE)});
+    const noted = { _synthetic: true };
+    noted.plain = await outcome(fs.promises.writeFile(file, WRITES[0]));
+    noted.flush = await outcome(fs.promises.writeFile(file, WRITES[1], { flush: true }));
+    const { removeFlush } = await import(WRITE_FILE_URL);
+    removeFlush(fs);
+    noted.flushAfterRemove = await outcome(fs.promises.writeFile(file, WRITES[2], { flush: true }));
+    fs.writeFileSync(join(start.dataDir, FLUSH_FILE), JSON.stringify(noted));
+    return { ok: true, value: { serverVersion: null } };
+  },
+  accounts: failed,
+  entries: failed,
+  create: failed,
+  update: failed,
+  remove: failed,
+  sync: failed,
+});
+`,
+  );
+}
+
+/** What the W20 program noted in the work folder `runDir`. */
+export function flushOutcomeIn(runDir: string): FlushOutcome {
+  return JSON.parse(readFileSync(join(runDir, FLUSH_FILE), "utf8")) as FlushOutcome;
+}
+
+/** The stand-in for `@actual-app/api` of the B17 program for library-main.ts, in the program's directory. */
+const STAND_IN_FILE = "stand-in-api.mjs";
+
+/**
+ * A stand-in for the package. It notes, when library-main.ts loads it, whether the global `fetch` is already
+ * replaced and takes `fs.promises.writeFile` as it is then. Its `init` writes in the work folder with that
+ * `writeFile` and `flush: true`, and rejects with the code `budget-not-found` when the write works, `unauthorized`
+ * when the permission model refuses it, and `missing-key` when `fetch` was not replaced. Nothing else is called.
+ */
+const STAND_IN_API = `import fs from "node:fs";
+import { join } from "node:path";
+const writeFileAtLoad = fs.promises.writeFile;
+const fetchReplacedAtLoad = globalThis.fetch !== globalThis[Symbol.for("t058.original-fetch")];
+const reject = (code) => Promise.reject(Object.assign(new Error("synthetic"), { code }));
+export async function init(config) {
+  if (!fetchReplacedAtLoad) return reject("missing-key");
+  try {
+    await writeFileAtLoad(join(config.dataDir, "probe.json"), '{"_synthetic": true}', { flush: true });
+  } catch {
+    return reject("unauthorized");
+  }
+  return reject("budget-not-found");
+}
+const never = async () => reject("network");
+export const downloadBudget = never;
+export const getBudgets = never;
+export const loadBudget = never;
+export const sync = never;
+export const getServerVersion = never;
+export const getAccounts = never;
+export const getTransactions = never;
+export const addTransactions = never;
+export const updateTransaction = never;
+export const deleteTransaction = never;
+`;
+
+/**
+ * B17: a program that runs the app's library-main.ts as it is, with `@actual-app/api` resolved to the stand-in
+ * above. Its `open` gives `budget-not-found` only when library-main.ts had replaced the global `fetch` and called
+ * `removeFlush` before it imported the package.
+ */
+export function libraryMainProgram(place: Place): LibraryProgram {
+  return testProgram(
+    place,
+    "library-main",
+    `globalThis[Symbol.for("t058.original-fetch")] = globalThis.fetch;
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier === "@actual-app/api") return { url: STAND_IN_URL, shortCircuit: true };
+    return nextResolve(specifier, context);
+  },
+});
+await import(MAIN_URL);
+`,
+    { [STAND_IN_FILE]: STAND_IN_API },
   );
 }
 
