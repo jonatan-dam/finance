@@ -105,8 +105,7 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, done. All 7 plan steps are finished; the SR1 dispute was resolved at the
-  tests gate (2026-12-21) and SR1 passes. No code changed in the last session.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T061: store schema version 2 with migration 2 after the key check", "T061: pushed list repository in the
   store", "T061: push command composition root runPushCommand". Last session: the full check (step 7).
 - **Next step:** the runner runs `pnpm check` outside the AI sandbox, then the review of the branch.
