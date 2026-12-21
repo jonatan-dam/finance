@@ -1,4 +1,5 @@
-// Public API of src/store (SPEC.md). Withholding tables (T009); Scenarios (T015); Access link file (T032).
+// Public API of src/store (SPEC.md). Withholding tables (T009); Scenarios (T015); Access link file (T032);
+// Pushed lists (T061).
 
 export { withholdingTablesPath } from "./args.js";
 export { fetchWithholdingTables } from "./fetch.js";
@@ -13,6 +14,7 @@ export type {
   FetchTablesOptions,
   OpenStoreOptions,
   PinnedTablesSource,
+  PushedListRepository,
   RepositoryError,
   ScenarioRecord,
   ScenarioRepository,

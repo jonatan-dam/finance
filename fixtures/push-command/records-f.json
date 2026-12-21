@@ -1,0 +1,14 @@
+{
+  "_synthetic": true,
+  "records": [
+    {
+      "id": "r1",
+      "accountId": "acc-001",
+      "status": "booked",
+      "amount": -12000,
+      "bookingDate": "2026-03-12",
+      "transactionDate": "2026-03-10",
+      "description": "GROCERY 1"
+    }
+  ]
+}

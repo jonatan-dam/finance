@@ -152,8 +152,30 @@ export type StoreOpenError =
 /** An open store. Later tasks add more repositories next to `scenarios`. */
 export type Store = {
   readonly scenarios: ScenarioRepository;
+  /**
+   * The `pushed` list of each configured account (T061, SPEC § Pushed lists). Optional in the T061 stub
+   * only, so that the existing `openStore` still type-checks; the implementation makes it required.
+   */
+  readonly pushedLists?: PushedListRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
+};
+
+// ---- Pushed lists (T061): src/store/SPEC.md § Pushed lists ----
+
+/** The `pushed` list of each configured account. Each call is atomic; lists are encrypted at rest. */
+export type PushedListRepository = {
+  /** The ids saved for `accountId`; `[]` when none are saved, or when they were saved for another Actual account. */
+  get(
+    accountId: string,
+    actualAccountId: string,
+  ): Promise<MoneyResult<readonly string[], RepositoryError>>;
+  /** Replaces whatever is saved for `accountId` with `ids`, saved for `actualAccountId`. */
+  save(
+    accountId: string,
+    actualAccountId: string,
+    ids: readonly string[],
+  ): Promise<MoneyResult<null, RepositoryError>>;
 };
 
 /** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */

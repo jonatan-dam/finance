@@ -105,17 +105,44 @@ instance config or a real key.
 - [ ] PC11 Every Push command example below passes as a test, and every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits at the spec gate.
-- **Done:** new `src/push-command/SPEC.md` (§Push command) and `CLAUDE.md`; `src/store/SPEC.md` §Pushed lists
-  (migration 2, PL1–PL6, amendments to S9, S12 and examples 1 and 13); pointers in `src/actual-sync/SPEC.md` (Out of
-  scope, the descriptor open question); `src/store/CLAUDE.md` and `src/secret-refs/CLAUDE.md`. Acceptance criteria
-  copied above. Commit "T061: hand-off spec".
-- **Next step:** the owner approves (`pnpm task approve T061 spec`) and creates the follow-up task
-  (`pnpm task new "Actual sync: push command entry with signal handling and the check by hand"`); then the tests phase.
-- **Failing checks:** none (`pnpm public:check` passes).
-- **Files changed:** docs/tasks/T061-actual-sync-push-command.md, docs/STATUS.md, src/push-command/SPEC.md,
-  src/push-command/CLAUDE.md, src/store/SPEC.md, src/store/CLAUDE.md, src/actual-sync/SPEC.md,
-  src/secret-refs/CLAUDE.md
+- **Phase and state:** tests, partial. All test files and stubs are written; type check, lint and
+  `pnpm fixtures:check` pass. `pnpm test:prove` has not been run yet, and `.scratch/broken.json` (faults) does not
+  exist yet.
+- **Test files:**
+  - `src/store/pushed-lists.test.ts`: PL1 (type and `pushedLists`), PL2 (version 2, migration of a version-1 store made
+    by the test, version 3 refused, an existing `pushed_lists` table gives `open-failed`), PL3, PL4, PL5, PL6 (P1–P9).
+  - `src/store/pushed-lists.properties.test.ts`: the three Pushed lists invariants (model test with reopening,
+    rejected calls change no row, blob privacy and binding to key and account id).
+  - `src/store/scenarios.open.test.ts`, `src/store/scenarios.repository.test.ts`: S9, S12 and examples 1 and 13 as
+    amended (version 2; version 3 for "too new").
+  - `src/push-command/push-command.examples.test.ts`: PC11 (C1–C11).
+  - `src/push-command/push-command.arguments.test.ts`: PC2. `push-command.records.test.ts`: PC3.
+    `push-command.refusals.test.ts`: PC4. `push-command.wiring.test.ts`: PC5, PC6 (spy on `runPush`).
+    `push-command.exit-codes.test.ts`: PC7, PC9, PC10. `push-command.output.test.ts`: PC8.
+    `push-command.exports.test.ts`: PC1 (exports, types, imports). `push-command.properties.test.ts`: the seven
+    Push command invariants.
+  - Helpers: `tests/helpers/pushed-lists.ts`, `tests/helpers/push-command.ts`; fixture
+    `fixtures/push-command/records-f.json` (F).
+- **Stubs:** `src/push-command/index.ts`, `src/push-command/types.ts`; `src/store/types.ts` and `index.ts` export
+  `PushedListRepository`. `Store.pushedLists` is optional in the stub only, so the existing `openStore` still type
+  checks; the implementer makes it required.
+- **Next step:** in a tests session, write `.scratch/broken.json` with faults for the tests that pass on the stubs
+  (PC1 exports and imports of `index.ts` and `types.ts`; the PL1 and PC1 type tests need `"signal": "types"` faults),
+  run `pnpm test:prove` until it prints `Proof:`, add the Proof line here, then `/end-session`.
+- PC1, package.json half: no test, because no fault in `src/` can break one. The dependencies stay pinned by B15; "no
+  new script" is left to the review.
+- SPEC-QUESTION: S13 (unchanged) says a version-1 store without the key-check row is not changed by `openStore`, and
+  S11 says a wrong key leaves the file unchanged. § Scenarios › Open runs migrations (step 4) before the key check
+  (step 5), which would write migration 2 first. Should the key check come before migration 2 (or the migration be
+  rolled back when the key check fails)? The tests keep S13 as it is.
+- SPEC-QUESTION: C10 does not say which record `acc-002` has. The calls (`entries` twice) need a record that gives no
+  operation; the test uses a `vanished` record without an entry.
+- **Done:** commit "T061: hand-off tests" (partial).
+- **Failing checks:** none on the committed tree; the new tests fail on the stubs as intended.
+- **Files changed:** src/store/types.ts, src/store/index.ts, src/store/pushed-lists.test.ts,
+  src/store/pushed-lists.properties.test.ts, src/store/scenarios.open.test.ts, src/store/scenarios.repository.test.ts,
+  src/push-command/index.ts, src/push-command/types.ts, src/push-command/push-command.*.test.ts (9 files),
+  tests/helpers/pushed-lists.ts, tests/helpers/push-command.ts, fixtures/push-command/records-f.json
 
 ## Decisions and assumptions (with labels)
 - Type feature with a spec phase first, risk security, and the check by hand stays in this task: decided by the
