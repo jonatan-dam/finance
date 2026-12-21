@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Actual sync, in this order: the config fields for the work directory, the account mapping and
+1. Actual sync, in this order: T060, the config fields for the work directory, the account mapping and
    run settings (and a check that two accounts do not share one Actual account); storing the `pushed` list with wiring
    of fetch, store and push, stop signals, a push command with `--disable-sigusr1` (ADR 0017) and the check by hand
    on a local test server.
