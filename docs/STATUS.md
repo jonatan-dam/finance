@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T058 (actual-sync, risk security: client with the real library): **tests phase**, blocked: tests for all five criteria written; 15 (real library, `package.json`) unprovable until the dependency is installed. T057: merged.
+T058 (actual-sync, risk security: client with the real library): **plan phase** done: `docs/tasks/T058-plan.md` (7 steps) waits for the plan gate. The B16 tests already pass; 15 tests (real library, `package.json`) wait for the dependency. T057: merged.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T057, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017 accepted; 0009 accepted (T022).
 
 ## Next 3 tasks
@@ -26,7 +26,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T058 tests gate (later): the tests with the real library and the `package.json` check cannot be proven before the dependency is installed in the implement phase.
+- T058 plan gate. Know before implementing: B11/B14 read a `db.sqlite`, which the AI sandbox may deny [U]. A bare import of the package under `--permission` is untried [U]; if refused, the implementer stops and asks.
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15);
   re-check from 2026-12-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

@@ -70,11 +70,13 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase, blocked. All five criteria have tests now (B10, B11, B14, B15, B16). 15 of them
-  cannot be proven until `@actual-app/api` is installed, and this role may not install it or change `package.json`.
-- **Done:** commits "T058: tests for B15 and B16, and the createActualClient stub", "T058: tests for B10 and the
-  dependency part of B15" and "T058: tests for B11 and B14".
-- **Test files:**
+- **Phase and state:** plan phase, done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
+  dependency, `create-client.ts`, `library-main.ts`, the `index.ts` export, B15/B16, the real library, and the full check.
+- **Done:** commit "T058: hand-off plan". The planner ran the module's tests on 2026-12-21: the B16 tests already pass
+  on the merged code. The B15 structure tests, the `package.json` test and B10/B11/B14 fail as expected.
+  Earlier, in the tests phase: "T058: tests for B15 and B16, and the createActualClient stub", "T058: tests for B10
+  and the dependency part of B15", "T058: tests for B11 and B14".
+- **Test files (approved, frozen):**
   - `src/actual-sync/library-fetch.t058.test.ts`: B16 `blob:` addresses (text, `URL`, `Request`), `"opaqueredirect"`
     with status 0 and 200 and every `redirect` option; W17.
   - `src/actual-sync/library-calls.t058.test.ts`: B16 calls before `open` and after six kinds of failed `open`; wrong
@@ -110,14 +112,12 @@ for it.
   server gives no version, so `open` gives `serverVersion: null`; the library's sync answer is protobuf with the
   merkle tree as field 2. If one of these is wrong, the test fails because of the library setup, and the SPEC says
   the implementation then stops and asks.
-- The sandbox of an AI session denies reading `*.sqlite` files, so B14 may not run there [U] (see the decision below).
-- **Next step:** at the tests gate the owner decides whether the 15 tests go through unproven; the implementer
-  installs the dependency first and then runs `pnpm test:prove` again.
-- **Failing checks:** `pnpm test:prove` (the 15 tests above).
-- **Files changed:** the test files above, `tests/helpers/actual-real.ts`, `src/actual-sync/index.ts`, this file,
-  `docs/STATUS.md`.
-- SCOPE: the tests with the real library and the `package.json` check can only be proven after
-  `@actual-app/api` 26.12.0 is installed, which this role may not do.
+- The sandbox of an AI session denies reading `*.sqlite` files, so B11 and B14 may not run there [U] (see the
+  decision below and the plan's Open questions).
+- **Next step:** owner: plan gate for `docs/tasks/T058-plan.md`. Then the implementer follows it, starting with
+  `pnpm add --save-exact @actual-app/api@26.12.0`, and stops and asks wherever the plan says so.
+- **Failing checks:** `pnpm test:prove`: the 15 tests above, until the dependency and the two files exist (expected).
+- **Files changed:** `docs/tasks/T058-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase (2026-12-21):
@@ -145,3 +145,11 @@ Settled by the spec-writer, for the owner to check at the gate:
 - Whether the development sandbox of an AI session lets tests read the budget file `db.sqlite` in a temporary
   directory is unknown [U]; if not, the implementer stops and asks.
 - If B10, B11, B14 or B15 cannot be built or fails because of the library, the implementation stops and asks (SPEC) [V].
+
+Planner (2026-12-21):
+- `library-main.ts` statically imports only `node:module`, registers the `.js`-to-`.ts` resolve hook, then loads the
+  module's own files and `@actual-app/api` with literal dynamic imports. P13 forbids computed imports and the word
+  `createRequire` [V] (`push.boundaries.test.ts`).
+- Whether Node's permission model lets `library-main.ts` resolve the bare specifier `@actual-app/api` when only
+  `src/actual-sync` and `node_modules` are readable is unknown [U]. Not tried: the planner's guard denies writes
+  outside its files. If it is refused, the implementer stops and asks.
