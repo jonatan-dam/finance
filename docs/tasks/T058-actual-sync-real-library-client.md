@@ -70,9 +70,11 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress (partial). B15, B16 and B10 written; B11 and B14 not yet.
-- **Done:** commits "T058: tests for B15 and B16, and the createActualClient stub" and "T058: tests for B10 and the
-  dependency part of B15". Test files:
+- **Phase and state:** tests phase, blocked. All five criteria have tests now (B10, B11, B14, B15, B16). 15 of them
+  cannot be proven until `@actual-app/api` is installed, and this role may not install it or change `package.json`.
+- **Done:** commits "T058: tests for B15 and B16, and the createActualClient stub", "T058: tests for B10 and the
+  dependency part of B15" and "T058: tests for B11 and B14".
+- **Test files:**
   - `src/actual-sync/library-fetch.t058.test.ts`: B16 `blob:` addresses (text, `URL`, `Request`), `"opaqueredirect"`
     with status 0 and 200 and every `redirect` option; W17.
   - `src/actual-sync/library-calls.t058.test.ts`: B16 calls before `open` and after six kinds of failed `open`; wrong
@@ -83,25 +85,39 @@ for it.
   - `src/actual-sync/create-client.dependency.test.ts`: B15 `package.json` and `pnpm-workspace.yaml`.
   - `src/actual-sync/create-client.real-library.test.ts`: B10 (401 `unauthorized`, redirect to a second server and
     to the same server, closed port, only `actual-lock` left after `close`).
+  - `src/actual-sync/create-client.offline-budget.test.ts`: B11 (`open` gives ok and the reads match what the
+    library gave before `open`; closed account, split, transfer and reconciled entry as in "Reading"; create with and
+    without a payee; date, amount and cleared changed alone and together; delete; 2000-character `imported_id`;
+    2005-01-03 and 2035-01-03; an entry equal to a hand-typed one gives two).
+  - `src/actual-sync/create-client.download.test.ts`: B14 (an unknown migration with id 1 gives `incompatible`; the
+    unchanged file gives neither `incompatible` nor `invalid-response`; the server handed out the file to the key;
+    only `actual-lock` left after `close`).
   - `src/actual-sync/push.boundaries.test.ts` (approved T048–T057 checks): widened only as § Imports allows the two
-    new files (built-ins `node:path`, `node:url`, `node:module`; `@actual-app/api` and the global `fetch` only in
-    `library-main.ts`; `create-client.ts` names `process` only in `./library-process.js`); index lists add
-    `createActualClient` and `ActualClientOptions`.
-  - Helper `tests/helpers/actual-real.ts` (loads `actualLibraryProgram`). Stub: `createActualClient` in `index.ts`.
-- Proof before the B10 and dependency files: `Proof: 109 tests in 4 files pass with the throwaway implementation.
-  Shown to fail: 16 on the stubs, 78 on 7 deliberate faults, 0 by the type check only. Not checked (names that
-  existed before): 15.`
-- **Next step:** write B11 (`create-client.offline-budget.test.ts`) and B14 (`create-client.download.test.ts`) with
-  their test programs, local server and stored zip writer in `tests/helpers/actual-real.ts` (facts
-  `actual.api.offline_budget`, `actual.api.budget_list`, `actual.api.open_methods`,
-  `actual.api.version_compatibility`); then run `pnpm test:prove` and end as blocked on the points below.
-- **Failing checks:** `pnpm test:prove` cannot pass for B10, B11, B14 and the `package.json` test: `@actual-app/api` is
-  not installed, and this role may not change `package.json` or install packages. The `pnpm-workspace.yaml` test
-  passes but no fault in `src/` can break it.
+    new files; index lists add `createActualClient` and `ActualClientOptions`.
+  - Helper `tests/helpers/actual-real.ts`: `actualLibraryProgram`, the B11 and B14 test programs (started with
+    `libraryStarter`, readable = `actualLibraryProgram().readable` plus their own directory), the budget server on
+    localhost, the stored zip writer (CRC-32 from `node:zlib`) and the `node:sqlite` edit of the budget copy.
+    Stub: `createActualClient` in `index.ts`.
+- **Proof:** `NOT PROVEN: 15 tests do not pass with the throwaway implementation` — exactly the B10 (5), B11 (7) and
+  B14 (2) tests and the `package.json` test, because `@actual-app/api` is not installed. The earlier proof of the
+  other files still holds: `Proof: 109 tests in 4 files pass with the throwaway implementation. Shown to fail: 16 on
+  the stubs, 78 on 7 deliberate faults, 0 by the type check only. Not checked (names that existed before): 15.` No
+  fault in `src/` can break the `pnpm-workspace.yaml` test. `pnpm typecheck`, lint of the new files and
+  `pnpm fixtures:check` pass.
+- Assumptions in the B11 and B14 tests, from the facts, not run [L]: a budget made offline with `runImport` lies
+  in a directory below the work folder with `db.sqlite` and `metadata.json`; applied migrations are in the table
+  `__migrations__` (column `id`) and the clock in `messages_clock` (column `clock`); `getServerVersion` without a
+  server gives no version, so `open` gives `serverVersion: null`; the library's sync answer is protobuf with the
+  merkle tree as field 2. If one of these is wrong, the test fails because of the library setup, and the SPEC says
+  the implementation then stops and asks.
+- The sandbox of an AI session denies reading `*.sqlite` files, so B14 may not run there [U] (see the decision below).
+- **Next step:** at the tests gate the owner decides whether the 15 tests go through unproven; the implementer
+  installs the dependency first and then runs `pnpm test:prove` again.
+- **Failing checks:** `pnpm test:prove` (the 15 tests above).
 - **Files changed:** the test files above, `tests/helpers/actual-real.ts`, `src/actual-sync/index.ts`, this file,
   `docs/STATUS.md`.
-- SCOPE: the tests with the real library and the `package.json` check can only be proven after the dependency is
-  installed (implement phase); the owner decides at the tests gate whether they go through unproven.
+- SCOPE: the tests with the real library and the `package.json` check can only be proven after
+  `@actual-app/api` 26.12.0 is installed, which this role may not do.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase (2026-12-21):
