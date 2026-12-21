@@ -89,6 +89,17 @@ B10, B11 and B14 are expected to show as not proven there [L]; `readable` is nev
       `removeFlush` before it imports `@actual-app/api`. The examples W18 to W20 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
+- **Phase and state (third implement session, 2026-12-21):** done; every plan step is complete and the task is ready
+  for review.
+- **Done:** no code changed. Ran `pnpm check`: typecheck, lint, format and 7783 tests pass. Only the 9 B11/B14 tests
+  fail, at `open`. That is the known sandbox-only failure, and those 9 passed in the owner's run (below). The steps
+  after `test` also pass when run alone: test:tools, test:golden (11), fixtures, secrets, public.
+- **Next step:** review (`/review-task T058`, `/security-pass T058`). CI, outside the sandbox, runs B11/B14.
+- **Failing checks:** `pnpm check` in the AI sandbox only: B11 (7) and B14 (2) give `failed` at `open`. They pass
+  outside the sandbox [V, owner run].
+- **Files changed:** this file.
+
+Earlier (second implement session):
 - **Owner run, plan step 4 (2026-12-21, outside the AI sandbox):**
   `pnpm exec vitest run src/actual-sync/create-client.offline-budget.test.ts src/actual-sync/create-client.download.test.ts`
   gave 2 files and 9 tests passed (B11 7/7, B14 2/2) [V, owner's terminal output]. So the 9 failures in the sandbox
