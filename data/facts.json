@@ -915,22 +915,22 @@
     },
     {
       "id": "node.permission_fsync",
-      "value": "unknown",
+      "value": "Yes for Node.js 26.13.1 and 26.15.1: under the permission model fsync and fdatasync (the top-level node:fs functions, their synchronous variants and the FileHandle methods) are disabled and throw ERR_ACCESS_DENIED, whatever paths are granted; fs.promises.writeFile with flush: true uses filehandle.sync(), so it is refused too",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Node.js documentation: Permissions (doc/api/permissions.md)",
+        "title": "Node.js v26.13.1 documentation: Permissions (doc/api/permissions.md, File System Permissions) and File system (doc/api/fs.md, fsPromises.writeFile); same wording in the v26.15.1 Permissions page",
         "url": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md",
         "publisher": "OpenJS Foundation (Node.js project)",
-        "published": null
+        "published": "2026-11-11"
       },
-      "checked_on": null,
-      "next_check": "2026-12-21",
+      "checked_on": "2026-12-21",
+      "next_check": "2027-03-21",
       "trigger": "Before upgrading Node.js",
-      "notes": "Placeholder from T058 (ADR 0018). Question: does the Node.js permission model refuse fsync, fdatasync and writeFile with flush: true for every path, and in which releases? Tried on Node.js 26.13.1 on 2026-12-21: refused with ERR_ACCESS_DENIED [L]; the documentation was not read."
+      "notes": "Placeholder from T058 (ADR 0018), checked 2026-12-21 by reading the documentation. published = release date of 26.13.1 per its release page (the docs page is undated); 26.15.1 (2026-12-17) Permissions page read at nodejs.org/docs/latest-v26.x/api/permissions.html with the same sentences. [V] permissions.md: fd operations 'are disabled and throw ERR_ACCESS_DENIED, regardless of how the descriptor was obtained', for node:fs functions and FileHandle methods, 'currently includes fsync/fdatasync, fchmod, fchown, and futimes (and their synchronous variants)'. [V] fs.md: with flush true, 'filehandle.sync() is used to flush the data'. The writeFile conclusion combines these two documented sentences; also tried on 26.13.1 on 2026-12-21: refused [L]. The top-level fsync/fdatasync refusal came with the fix for CVE-2025-55132 (commit ebbf942a83, released 2026-01-13 in 20.20.0, 22.22.0, 24.13.0, 25.3.0) [L, from the commit and the security-release page, not from each release's docs]; when the FileHandle methods were included was not determined. Releases before 26.13.1 and the callback writeFile and writeFileSync docs were not read."
     },
     {
       "id": "node.system_ca",

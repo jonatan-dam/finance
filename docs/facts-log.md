@@ -1088,3 +1088,26 @@ refused, so neither was read.
   id.", "name: prefs.budgetName || '(no name)',". server/cloud-storage.ts: "if (!userToken) { return null; }",
   "const id = localId || uuidv4();", "const budgetDir = fs.getBudgetDir(id);", "meta = { ...meta, id, cloudFileId:
   fileData.fileId,". [L]: that getBudgetDir names the directory with the id was not read.
+
+## 2026-12-21 — reverify due (node.permission_fsync)
+Checked 2026-12-21 by a reverify-facts session with web access. Due: node.permission_fsync. The fetch tool gives
+quotes in fragments, so the long sentences below are joined from verbatim fragments.
+- node.permission_fsync: "unknown"/? -> "Yes for Node.js 26.13.1 and 26.15.1: fsync and fdatasync (node:fs, sync
+  variants, FileHandle methods) throw ERR_ACCESS_DENIED whatever paths are granted; fs.promises.writeFile with flush:
+  true uses filehandle.sync(), so it is refused too"/V, status current; next_check 2027-03-21.
+  Source: https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md (OpenJS Foundation, undated; release
+  date of 26.13.1 is 2026-11-11 per https://nodejs.org/en/blog/release/v26.13.1). Quote (File System Permissions):
+  "Some `node:fs` operations act on an already-open file descriptor rather than a path, so they cannot be tied to a
+  `--allow-fs-read` or `--allow-fs-write` grant. When the permission model is enabled these operations are disabled
+  and throw `ERR_ACCESS_DENIED`, regardless of how the descriptor was obtained. This applies both to the top-level
+  `node:fs` functions and to the equivalent `FileHandle` methods, and currently includes `fsync`/`fdatasync`,
+  `fchmod`, `fchown`, and `futimes` (and their synchronous variants)."
+  Source: https://raw.githubusercontent.com/nodejs/node/v26.13.1/doc/api/fs.md (fsPromises.writeFile, flush option,
+  added v21.0.0 and v20.10.0). Quote: "If all data is successfully written to the file, and `flush` is `true`,
+  `filehandle.sync()` is used to flush the data."
+  Source: https://nodejs.org/docs/latest-v26.x/api/permissions.html (Node.js v26.15.1 docs; release 2026-12-17 per
+  https://nodejs.org/en/blog/release/v26.15.1). Same File System Permissions sentences as above.
+  Releases [L]: the top-level fsync/fdatasync refusal came with commit ebbf942a83 ("lib: disable futimes when
+  permission model is enabled", CVE-2025-55132), released 2026-01-13 in 20.20.0, 22.22.0, 24.13.0 and 25.3.0 per
+  https://nodejs.org/en/blog/vulnerability/december-2025-security-releases. That commit changes only lib/fs.js; when the
+  FileHandle methods were included was not determined. Releases before 26.13.1 were not read.
