@@ -70,9 +70,19 @@ for it.
       each give `invalid-response`, not `redirected`. The examples W15 to W17 pass as tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, code complete. Blocked on two runs that only the owner can do outside the AI
-  sandbox (2026-12-21).
-- **Done:** the owner installed the dependency and committed the code ("T058: add @actual-app/api 26.12.0 and the
+- **Phase and state:** implement phase, blocked on a SPEC change (2026-12-21, ad-hoc session). The owner ran B11/B14
+  outside the AI sandbox: the same 9 tests fail. Cause found and fix decided: ADR 0018 (see Decisions). The task must go
+  back through a spec phase (§ Library calls, B15 file list, the new module) and a tests phase (B11/B14 test
+  programs import the module; a test that fsync is refused under the limits) before implement continues.
+- **Done (ad-hoc session):** owner runs of both files: 9 fail at `open` after about 9 s with `failed`. A by-hand
+  script with the B14 library steps showed: under `--permission` (with an empty or a normal environment) the
+  library's atomic write of `metadata.json` fails 21 times; without `--permission` it succeeds. A step-by-step run
+  under `--permission` showed only `writeFile` with `flush: true` is refused (fsync disabled). ADR 0018 written,
+  accepted by the owner. The earlier sandbox explanation (`*.sqlite` reads) was true in the sandbox but not the
+  whole cause. `pnpm test -- <file>` runs the whole suite; one file is `pnpm exec vitest run <file>` [L].
+- **Next step:** spec phase for T058: amend `src/actual-sync/SPEC.md` § Library calls and B15 per ADR 0018, then a
+  tests phase, then implement. The owner still decides how `test:prove` treats B10 with a linked `node_modules`.
+- **Earlier (implement session):** the owner installed the dependency and committed the code ("T058: add @actual-app/api 26.12.0 and the
   client work in progress"). This session ran plan steps 1 (lockfile checks), 5, 6 and 7:
   - Lockfile [V] (lockfile, 2026-12-21): 35 new packages = `@actual-app/api` + 5 direct + 29 indirect, the same count
     as fact `actual.api.dependencies`. No `requiresBuild` entry. One difference: the lockfile has `better-sqlite3`
@@ -91,14 +101,11 @@ for it.
     `node_modules` is a symbolic link to the repository's real one, so under `--permission` the library's files
     resolve outside `readable` [L] (read from the proof script, not tried). This comes from the proof harness, not
     from `src/`. `readable` was not widened.
-- **Next step:** the owner runs `pnpm test -- src/actual-sync/create-client.offline-budget.test.ts` and
-  `pnpm test -- src/actual-sync/create-client.download.test.ts` outside the AI sandbox. If both pass, the task can
-  go to review. If one fails because of the library (budget layout, migration table, offline server version), the
-  SPEC says to stop and ask; do not edit the tests. The owner also decides how `test:prove` should treat B10 with
-  a linked `node_modules` (the proof script is outside what the implementer may edit).
-- **Failing checks:** `pnpm test`: B11 x7 and B14 x2, sandbox denies `*.sqlite` reads. `pnpm test:prove`: those
-  9 plus B10 x5 (linked `node_modules` in the proof copy).
-- **Files changed:** this file, `docs/STATUS.md`.
+- **Failing checks:** `pnpm test`: B11 x7 and B14 x2, also outside the sandbox (fsync refused under the permission
+  model, ADR 0018). `pnpm test:prove`: those 9 plus B10 x5 (linked `node_modules` in the proof copy).
+- **Files changed:** this file, `docs/STATUS.md`, `docs/adr/0018-actual-library-no-fsync.md`.
+- SPEC-QUESTION: § Library calls and B15 must add the module that removes `flush` from `fs.promises.writeFile`
+  (ADR 0018); its name and file are for the spec phase.
 
 Earlier (plan phase):
 - **Plan:** done. `docs/tasks/T058-plan.md` is ready for the plan gate: 7 steps, with
@@ -163,6 +170,13 @@ Decided by the owner in the spec phase (2026-12-21):
   from `index.ts`) so that B15 can test the paths.
 - The tests with the real library run in every `pnpm test`, `pnpm check` and CI run, with a generous time limit each.
 - The budget zip for B14 is written by a small test helper (uncompressed, checksum from `node:zlib`); no zip package.
+
+Decided by the owner in the implement phase (2026-12-21), [ADR 0018](../adr/0018-actual-library-no-fsync.md):
+- B11/B14 fail outside the AI sandbox too: under the permission model Node.js refuses fsync [L, tried on Node.js
+  26.13.1], and the library writes its budget files with `writeFile(..., { flush: true })` [V, dist code 26.12.0].
+- Fix: keep every ADR 0017 limit; a small `src/actual-sync` module removes `flush` from `fs.promises.writeFile`
+  before the library loads. The B11/B14 test programs import the same module (a change to approved tests, owner
+  approved in principle; done in a tests phase). Rejected: patching the dependency; turning off the permission model.
 
 Settled by the spec-writer, for the owner to check at the gate:
 - The first SPEC-QUESTION of T057 (form of the `getBudgets` list) is answered by the fact `actual.api.budget_list`,
