@@ -915,22 +915,22 @@
     },
     {
       "id": "node.permission_fsync",
-      "value": "unknown",
+      "value": "Yes, for every path: with the permission model on, fsync and fdatasync (callback, sync and FileHandle forms) throw ERR_ACCESS_DENIED, whatever is granted, and fs.promises.writeFile with flush: true fails because it calls FileHandle.sync after writing; in 26.x the FileHandle forms are refused since 26.9.0 and the callback and sync forms since 26.0.0 or earlier",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
+      "status": "current",
+      "label": "V",
       "source": {
-        "title": "Node.js documentation: Permissions (doc/api/permissions.md)",
+        "title": "Node.js v26.13.1 documentation: Permissions (doc/api/permissions.md, File System Permissions), with lib/fs.js and lib/internal/fs/promises.js of v26.0.0, v26.8.0, v26.8.1, v26.9.0, v26.13.1 and v26.15.1, the v26.9.0 release notes and PR #65431",
         "url": "https://github.com/nodejs/node/blob/v26.13.1/doc/api/permissions.md",
         "publisher": "OpenJS Foundation (Node.js project)",
-        "published": null
+        "published": "2026-11-10"
       },
-      "checked_on": null,
-      "next_check": "2026-12-21",
+      "checked_on": "2026-12-21",
+      "next_check": "2027-03-21",
       "trigger": "Before upgrading Node.js",
-      "notes": "Placeholder from T058 (ADR 0018). Question: does the Node.js permission model refuse fsync, fdatasync and writeFile with flush: true for every path, and in which releases? Tried on Node.js 26.13.1 on 2026-12-21: refused with ERR_ACCESS_DENIED [L]; the documentation was not read."
+      "notes": "Placeholder from T058 (ADR 0018), checked 2026-12-21 by reading documentation and source, not by running it; published = release date of 26.13.1 (the page is undated). [V] The docs say fd-based fs operations 'are disabled and throw ERR_ACCESS_DENIED, regardless of how the descriptor was obtained', for the top-level node:fs functions and the FileHandle methods, 'currently' fsync/fdatasync, fchmod, fchown and futimes. The docs do not mention writeFile or flush. [V] In the source of 26.13.1 and 26.15.1, writeFile with flush: true wraps the write in handleFdSync, which calls handle.sync(), and the promises fsync starts with a permission.isEnabled() check that throws 'fsync API is disabled when Permission Model is enabled.' [V] That check is missing in the promises fsync of 26.0.0, 26.8.0 and 26.8.1 and present from 26.9.0 (release notes 2026-09-16: 'permission: block FileHandle fsync and fdatasync' #65431, merged 2026-08-27). [V] lib/fs.js of 26.0.0 already refuses the callback and sync fsync and fdatasync; they came with the commit 'lib: disable futimes when permission model is enabled' (CVE-2025-55132, security releases of 2026-01-13: 20.20.0, 22.22.0, 24.13.0, 25.3.0). The 22.x commit was read; [L] the backports to the other lines are the same. Which 24.x release blocks the FileHandle forms was not read: unknown. package.json engines (>=26.13.1 <27) only allow releases that refuse all forms. Not read: whether 'do not enforce fs and addons in audit mode' (26.9.0) changes this check in audit mode. An earlier run on 26.13.1 matched [L]."
     },
     {
       "id": "node.system_ca",
