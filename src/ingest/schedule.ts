@@ -13,7 +13,7 @@ import type {
 } from "./types.js";
 
 /** First day that `YYYY-MM-DD` can hold: a technical bound, not a fact. */
-const FIRST_DAY_NUMBER = dayNumber("0000-01-01");
+export const FIRST_DAY_NUMBER = dayNumber("0000-01-01");
 
 /** Local years that `decideFetch` accepts: technical bounds that keep a day in the form `YYYY-MM-DD`. */
 const FIRST_LOCAL_YEAR = 1970;
@@ -24,13 +24,13 @@ const NOW_MESSAGE = "now must be a valid Date within the supported years";
 export const TIME_SHAPE = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** Throws `RangeError` unless `value` is a safe integer from `least`. */
-function requireInteger(value: number, least: number, name: string): void {
+export function requireInteger(value: number, least: number, name: string): void {
   if (!Number.isSafeInteger(value) || value < least)
     throw new RangeError(`${name} must be a safe integer from ${String(least)}`);
 }
 
 /** `now` as a wall-clock minute in `timezone`; seconds are dropped. */
-function localMinute(now: Date, timezone: string): LocalMinute {
+export function localMinute(now: Date, timezone: string): LocalMinute {
   let format: Intl.DateTimeFormat;
   try {
     format = new Intl.DateTimeFormat("en-US", {
