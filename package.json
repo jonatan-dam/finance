@@ -12,8 +12,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "finance:web": "node src/planner-web/main.ts",
-    "finance:demo": "node src/planner-web/demo-main.ts",
+    "finance:web": "node --disable-sigusr1 src/planner-web/main.ts",
+    "finance:demo": "node --disable-sigusr1 src/planner-web/demo-main.ts",
     "finance:push": "node --disable-sigusr1 src/push-command/main.ts",
     "build:client": "node src/planner-web/build-client.ts",
     "format": "biome format --write .",

@@ -5,7 +5,7 @@ module: planner-web
 type: feature
 risk: security
 spec: src/planner-web/SPEC.md#startup
-allow_deps: false
+allow_deps: true
 paths: []
 created: 2026-12-22
 ---
