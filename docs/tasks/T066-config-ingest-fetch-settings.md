@@ -64,7 +64,7 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
       The generators cover both new parts present and absent, and integers inside, at and outside each bound.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 plan steps are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the schema fields with their bounds (commit "T066: validate ingest.fetch and sync.max_fetches_per_day")
   and the example values (commit "T066: add the fetch settings to the example config"). All 1486 tests of
   `src/config` pass. No test file, SPEC or fixture changed in this phase.
