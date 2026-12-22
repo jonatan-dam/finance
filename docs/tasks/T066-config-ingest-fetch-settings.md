@@ -64,9 +64,10 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
       The generators cover both new parts present and absent, and integers inside, at and outside each bound.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** the types `IngestFetchConfig`, `IngestConfig.fetch` and `SyncConfig.max_fetches_per_day` (types only, no
-  logic), and the tests. Commit: "T066: hand-off tests".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T066-plan.md`, 3 steps, no open questions. Commit: "T066: hand-off plan".
+- **Done earlier (tests phase):** the types `IngestFetchConfig`, `IngestConfig.fetch` and
+  `SyncConfig.max_fetches_per_day` (types only, no logic), and the tests. Commit: "T066: hand-off tests".
   - `src/config/config.ingest-types.test.ts` (approved test, changed): FS1, exact type of `IngestConfig`. The name
     of this one check now mentions `fetch`.
   - `src/config/config.ingest-matching.test.ts` (approved test, changed): FS1, the M1 check of the example's
@@ -79,12 +80,13 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
 - FS1, other approved tests: the full suite was run once in a temporary copy with every criterion met. Only B10,
   B11 and B14 of `src/actual-sync` failed there. B11 and B14 also fail in the sandbox without T066 (known). B10
   passes in the repository, and fails in the copy without the T066 change too, so it comes from the copy.
-- **Next step:** after approval of the tests, the plan phase.
-- **Failing checks:** `pnpm test`: 62 tests in 3 files of `src/config` fail on the stubs, as intended until the
-  implement phase; B11 and B14 fail inside the sandbox only. `pnpm typecheck`, lint of `src/config` and
-  `pnpm fixtures:check` pass.
-- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the five test files above,
-  `docs/tasks/T066-config-ingest-fetch-settings.md`, `docs/STATUS.md`.
+- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`src/config/schema.ts`), then the
+  example config.
+- **Failing checks:** `pnpm test`: 71 tests fail. 62 in 3 files of `src/config` fail on the stubs, as intended until
+  the implement phase; 9 in 2 files of `src/actual-sync` (B11 and B14) fail inside the sandbox only.
+  `pnpm typecheck` passes. The other parts of `pnpm check` were not run in the plan phase.
+- **Files changed (plan phase):** `docs/tasks/T066-plan.md`, `docs/tasks/T066-config-ingest-fetch-settings.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T010, T011, T014, T033, T038, T060); the field list, types and
@@ -114,6 +116,8 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
 - `src/ingest/SPEC.md` § Config options now shows the upper bounds, to match config [U: decision].
 - Where a criterion says "rejected at" a path, the tests also require that no other path has an issue, because the
   rest of the config is valid. The number of issues at that path is checked only where the SPEC states it [L].
+- The upper bound 3650 becomes one named constant in `src/config/schema.ts`, with a comment that it is a technical
+  range check; nothing is added to `src/config/rules.ts` [U: decision] (plan phase).
 - No new fact is needed; `data/facts.json` is unchanged [L].
 - `src/ingest/SPEC.md` still calls `enable_banking.rate_limit_pause` and `enable_banking.background_history_depth`
   unknown, but both facts have a value [V] (checked 2026-12-22). The follow-up ingest tasks update that text.
