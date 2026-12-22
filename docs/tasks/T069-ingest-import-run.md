@@ -86,8 +86,10 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
       `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), which then have eight names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** the stub of `runImport`, the types of the run, and the tests below. Commit "T069: hand-off tests".
+- **Phase and state:** plan, done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T069-plan.md`: 7 steps, two new files (`src/ingest/import-run.ts`, `src/ingest/run-state.ts`) and
+  one open question. Commit "T069: hand-off plan".
+- The approved tests, from the tests phase (commit "T069: hand-off tests"):
   - `src/ingest/import-run.arguments.test.ts`: F7, and the types of F37.
   - `src/ingest/import-run.examples.test.ts`: F25, the examples X1 to X9, with the aggregator route over a fake adapter.
   - `src/ingest/import-run.storing.test.ts`: F8, F9, F10 (with F11 in a run) and F12 (with F17 in a run).
@@ -102,12 +104,12 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
   - Shared: `tests/helpers/import-run.ts` and `fixtures/ingest/run-setup.json`.
 - Proof: 274 tests in 11 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 2 on 34
   deliberate faults, 1 by the type check only. Not checked (names that existed before): 94.
-- **Next step:** the owner approves or rejects the tests; then the plan phase starts.
-- **Failing checks:** `pnpm test`: the 172 tests that call `runImport` fail on the stub, as intended, and 9 tests of B11
-  and B14 fail inside the AI sandbox only (known). Type check, lint and `fixtures:check` pass.
-- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, the test files, helper and fixture above, this file,
-  `docs/STATUS.md`.
-- SPEC-QUESTION: § Order of a run says that nothing is read for a `stopped` account, and also that the states of all
+- **Next step:** the owner answers the plan's open question and approves the plan; then the implement phase starts with
+  step 1 of the plan.
+- **Failing checks:** `pnpm test`: 172 tests fail on the stub of `runImport`, as intended, and 9 tests of B11 and B14 fail
+  inside the AI sandbox only (known). Type check, lint, golden tests, tool tests and the three scans pass.
+- **Files changed:** `docs/tasks/T069-plan.md`, this file, `docs/STATUS.md`.
+- SPEC-QUESTION: (the plan recommends: yes, it may have been read) § Order of a run says that nothing is read for a `stopped` account, and also that the states of all
   accounts of a bank are read at its start. The tests ask for no store call at all only when `stopped()` is true from
   the start of the run; whether an account that is stopped later may have been read at the start of its bank is not
   tested.
@@ -139,3 +141,7 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
   it names the response that was imported first, and bank data that change between runs can give other ids. The invariant
   is now limited to that [L].
 - No new public fact, config option or ADR is needed; ADR 0019 still holds [L].
+- Decided in the plan session, for the owner to check at the plan gate [U: decision] (see Risks in the plan):
+  - Only the outer shape of the route's answer is checked before it is stored; the rest is left to `importStored`.
+  - A state that cannot be read after the request gives `error` with its code, as a failed commit does.
+  - An expired consent that an overlapping run saves later stops only that account in this run.
