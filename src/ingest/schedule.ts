@@ -20,7 +20,8 @@ const FIRST_LOCAL_YEAR = 1970;
 const LAST_LOCAL_YEAR = 9999;
 const NOW_MESSAGE = "now must be a valid Date within the supported years";
 
-const TIME_SHAPE = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
+/** A time of day as `HH:MM`, from 00:00 to 23:59. */
+export const TIME_SHAPE = /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** Throws `RangeError` unless `value` is a safe integer from `least`. */
 function requireInteger(value: number, least: number, name: string): void {
