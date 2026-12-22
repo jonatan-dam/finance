@@ -1,0 +1,57 @@
+{
+  "_synthetic": true,
+  "description": "Setup of the synthetic examples A1 to A5 and I1 to I9 in src/ingest/SPEC.md (Synthetic examples, Schedule, T068). Invented ids, texts and amounts; amounts are decimal strings, as the aggregator delivers them. No real account or bank data.",
+  "source": "src/ingest/SPEC.md, Synthetic examples, Schedule, createEnableBankingRoute and importStored",
+  "profile": {
+    "consent_days": 90,
+    "dedup_fields": ["entry_reference", "booking_date", "amount"],
+    "pending_has_stable_id": false,
+    "amount_sign": "debit_negative",
+    "booking_date_field": "booking_date",
+    "balance_type": "ITAV"
+  },
+  "ingest": {
+    "pending_match_window_days": 5,
+    "pending_amount_tolerance_ore": 5000,
+    "pending_stale_after_days": 10
+  },
+  "links": [{ "accountId": "acc-001", "uid": "uid-1" }, { "accountId": "acc-002", "uid": "uid-2" }],
+  "window": { "from": "2026-02-28", "to": "2026-03-10" },
+  "items": {
+    "coffee": {
+      "status": "BOOK",
+      "booking_date": "2026-03-09",
+      "transaction_amount": { "currency": "NOK", "amount": "45.00" },
+      "credit_debit_indicator": "DBIT",
+      "remittance_information": ["COFFEE 1"]
+    },
+    "coffeeInEuro": {
+      "status": "BOOK",
+      "booking_date": "2026-03-09",
+      "transaction_amount": { "currency": "EUR", "amount": "45.00" },
+      "credit_debit_indicator": "DBIT",
+      "remittance_information": ["COFFEE 1"]
+    },
+    "shopPending": {
+      "status": "PDNG",
+      "transaction_date": "2026-03-11",
+      "transaction_amount": { "currency": "NOK", "amount": "30.00" },
+      "credit_debit_indicator": "DBIT",
+      "remittance_information": ["SHOP 1"]
+    },
+    "shopBooked": {
+      "status": "BOOK",
+      "booking_date": "2026-03-12",
+      "transaction_amount": { "currency": "NOK", "amount": "30.00" },
+      "credit_debit_indicator": "DBIT",
+      "remittance_information": ["SHOP 1"]
+    },
+    "informational": {
+      "status": "INFO",
+      "booking_date": "2026-03-09",
+      "transaction_amount": { "currency": "NOK", "amount": "10.00" },
+      "credit_debit_indicator": "DBIT",
+      "remittance_information": ["NOTE 1"]
+    }
+  }
+}

@@ -68,14 +68,30 @@ The tests of `importStored` import it from its file and use a real store in a te
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec: written, waits for the owner at the spec gate.
-- **Done:** interview in one round. `src/ingest/SPEC.md` has a new § Import of a stored response, a fuller § Aggregator
-  route, criteria F29 to F36, examples A1 to A5 and I1 to I9, and clearer text for the run. Commit "T068: hand-off spec".
-- **Next step:** the owner approves or rejects the spec. After approval, the tests phase starts. The run gets its own
-  task: `pnpm task new "Ingest: import run"`.
-- **Failing checks:** none; `pnpm public:check` passes. No code or test changed, so no test was run.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `docs/tasks/T068-ingest-import-run-route.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests: done, waits at the tests gate.
+- **Done:** interface stubs and tests for all twelve criteria. Commit "T068: hand-off tests".
+  - `src/ingest/route.test.ts`: F23, F36 (types), F35 and F25 for the route (A1 to A5).
+  - `src/ingest/import-stored.test.ts`: F29, F30, F11, F25 for the import (I1 to I9).
+  - `src/ingest/import-stored.failures.test.ts`: F17, F32, F34, F35 for the import.
+  - `src/ingest/import-stored.state.test.ts`: F31.
+  - `src/ingest/import-stored.conflicts.test.ts`: F33.
+  - `src/ingest/import-stored.properties.test.ts`: the T068 invariant on any sequence of responses.
+  - `src/ingest/dedup.boundaries.test.ts` (D23) and `src/ingest/dedup.amounts.test.ts` (D28): only the two lists of
+    exported functions, with their titles and comments, as F36 allows.
+  - Proof: 260 tests in 8 files pass with the throwaway implementation. Shown to fail: 184 on the stubs, 2 on 52
+    deliberate faults, 0 by the type check only. Not checked (names that existed before): 74.
+- **Next step:** the owner approves or rejects the tests. After approval, the plan phase starts.
+- **Failing checks:** `pnpm test` fails in the new tests until the implementation exists, as intended. `pnpm typecheck`,
+  `pnpm lint`, `pnpm fixtures:check`, `pnpm secrets:scan` and `pnpm public:check` pass. `pnpm format:check` stops on a
+  placeholder file of the AI sandbox and names no file of the repository.
+- **Files changed:** the test files above, `src/ingest/index.ts`, `src/ingest/types.ts`,
+  `tests/helpers/import-stored.ts`, `fixtures/ingest/import-examples.json`, this file, `docs/STATUS.md`.
+
+SPEC-QUESTION: both pointers name one raw response of which only one part is null. Does that give `stored-invalid` for
+the null part only, or for both parts? The tests cover a null part only when no other pointer names that response.
+
+SPEC-QUESTION: the state cannot be read, or is not valid, in a second or third try, and a part was `none` in the first
+try. Is that part `failed` or `none`? Not tested.
 
 ## Decisions and assumptions (with labels)
 - Risk is security: the task handles raw bank responses, stored bank data and links to accounts. It passes amounts on,
@@ -104,4 +120,13 @@ The tests of `importStored` import it from its file and use a real store in a te
   and that a later `pausedUntil` is never shortened.
 - `Date` also reads texts in other forms than UTC with milliseconds, and a time without a zone as local time [V] (checked
   on the local Node.js, 2026-12-22).
+- Decided in the tests phase [U]:
+  - `tests/helpers/import-stored.ts` loads `src/ingest/import-stored.ts` at the first call, because the file does not
+    exist yet. The type check does not compare its signature with the SPEC; the tests do so only by calling it.
+  - F35 covers a thrown error's text, so when the adapter rejects, `fetchAccount` must reject with an error whose
+    message and causes hold none of the adapter's text.
+  - "Each part that is not `none`" in F33 includes a part that failed for another reason in each try: after three
+    conflicts it is `conflict`.
+- The lint rule on imports also refuses `../adapters/enable-banking/index.js`, which the module rules allow. The stub
+  and `route.test.ts` turn it off for that line [V] (`pnpm lint`, 2026-12-22). The rule's pattern is the owner's to fix.
 - No new public fact is needed; `data/facts.json` is unchanged [V] (repository source, 2026-12-22).

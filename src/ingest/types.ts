@@ -1,5 +1,6 @@
-// Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments).
-import type { IsoDate, Money } from "../core/index.js";
+// Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments;
+// § Schedule, the parts of T067 and T068).
+import type { AccountBalance, FetchBatch, IsoDate, Money, MoneyResult } from "../core/index.js";
 
 // ---- Rules ----
 
@@ -166,3 +167,56 @@ export type FetchDecision =
   | { readonly kind: "skip"; readonly reason: SkipReason };
 
 export type WindowRules = { readonly overlapDays: number; readonly firstFetchDays: number };
+
+// ---- Routes (T068, SPEC § Aggregator route) ----
+
+export type RouteError =
+  | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number | null }
+  | { readonly kind: "consent-expired" }
+  /** `code` is the name of an error kind, never text from a bank. */
+  | { readonly kind: "failed"; readonly code: string };
+
+export type RawTransactionPages = {
+  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  readonly pages: readonly string[];
+};
+
+/** One bank's access route, bound to its profile and links. Only `fetchAccount` uses the network. */
+export type BankRoute = {
+  /** One fetch attempt for one account: all transaction pages, the balance and any retries. */
+  fetchAccount(
+    accountId: string,
+    window: { readonly from: IsoDate; readonly to: IsoDate },
+  ): Promise<{
+    readonly transactions: MoneyResult<RawTransactionPages, RouteError>;
+    readonly balances: MoneyResult<string, RouteError>;
+  }>;
+  /** `leftOut` counts the items whose status is neither booked nor pending. The error is a kind name. */
+  parseTransactions(
+    accountId: string,
+    raw: RawTransactionPages,
+    rawRef: string,
+  ): MoneyResult<{ readonly batch: FetchBatch; readonly leftOut: number }, string>;
+  parseBalance(accountId: string, raw: string, rawRef: string): MoneyResult<AccountBalance, string>;
+  readonly rules: IngestRules;
+};
+
+// ---- Import of a stored response (T068, SPEC § Import of a stored response) ----
+
+/** What `importStored` did with each part. Not exported from index.ts before the run is (SPEC § Schedule). */
+export type ImportOutcome = {
+  readonly transactions:
+    | { readonly kind: "none" }
+    | {
+        readonly kind: "imported";
+        readonly inserted: number;
+        readonly updated: number;
+        readonly events: number;
+        readonly leftOut: number;
+      }
+    | { readonly kind: "failed"; readonly code: string };
+  readonly balance:
+    | { readonly kind: "none" }
+    | { readonly kind: "saved" }
+    | { readonly kind: "failed"; readonly code: string };
+};
