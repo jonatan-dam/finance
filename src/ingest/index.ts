@@ -1,15 +1,8 @@
 // Public API of src/ingest (SPEC.md § Public API › Dedup, T004, T019 and T024 amendments; § Schedule, the
 // part of T067).
-import type { IsoDate, MoneyResult } from "../core/index.js";
+import type { MoneyResult } from "../core/index.js";
 import type { ImportRepository, RepositoryError } from "../store/index.js";
-import type {
-  Consent,
-  FetchDecision,
-  FetchState,
-  IngestRecord,
-  ScheduleRules,
-  WindowRules,
-} from "./types.js";
+import type { Consent, FetchDecision, FetchState, IngestRecord, ScheduleRules } from "./types.js";
 
 export type { FetchBatch, FetchedTransaction } from "../core/index.js";
 export type {
@@ -33,6 +26,7 @@ export type {
 export { applyPlan } from "./apply.js";
 export { planImport } from "./plan.js";
 export { ingestRules } from "./rules.js";
+export { fetchWindow } from "./schedule.js";
 
 // ---- Interface stubs (T067): the implementation replaces them with re-exports of internal files ----
 /* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs */
@@ -44,15 +38,6 @@ export function decideFetch(
   rules: ScheduleRules,
   now: Date,
 ): FetchDecision {
-  throw new Error("not implemented");
-}
-
-/** The days to ask for, both included. Pure. `RangeError` for arguments that are not valid (SPEC § Which dates). */
-export function fetchWindow(
-  importedTo: IsoDate | null,
-  today: IsoDate,
-  rules: WindowRules,
-): { readonly from: IsoDate; readonly to: IsoDate } {
   throw new Error("not implemented");
 }
 
