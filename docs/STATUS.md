@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Ingest: import run and aggregator route (F7 to F23, F25, X1 to X6). Its check of the stored fetch state takes
+1. T068 (task file ready): Ingest: import run and aggregator route (F7 to F23, F25, X1 to X6). Its check of the stored fetch state takes
    `pausedUntil` only in the exact UTC form [V]; the D18 boundary test refuses `fetch(`, which the route needs [V]
    (`src/ingest/SPEC.md` § Open questions).
 2. Consent command, with stored sessions, consent ids and account links.
