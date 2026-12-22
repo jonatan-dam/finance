@@ -233,7 +233,281 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
 
 ### Schedule
 
-TBD (spec phase)
+One import run (T064, ADR 0019). An outside scheduler starts a short command often. The command (a separate module, see
+§Out of scope) resolves config, facts and secrets, builds one route per bank and calls `runImport`. For each account,
+the run decides whether a fetch is due, fetches through the route, stores the raw response, plans the import and stores
+the result. What it stores goes through `imports` of `src/store/SPEC.md` §Import data.
+
+```ts
+import type { FetchBatch, AccountBalance, IsoDate, MoneyResult } from "../core/index.js";
+import type { BankConfig, BankProfile, IngestConfig } from "../config/index.js";
+import type { ImportRepository, RepositoryError } from "../store/index.js";
+import type { AccountLink, EnableBankingAdapter } from "../adapters/enable-banking/index.js";
+
+// ---- Fetch state ----
+
+/** A wall-clock minute in the configured time zone; `time` is `HH:MM`, from 00:00 to 23:59. */
+export type LocalMinute = { readonly day: IsoDate; readonly time: string };
+
+/** What ingest remembers about fetching one account; stored as the account's `state`. */
+export type FetchState = {
+  /** Attempts ever made. An attempt's number is this count after it; its raw response gets the same number. */
+  readonly attempts: number;
+  /** The last attempt, and how many attempts its day has had, itself included. */
+  readonly lastAttempt: { readonly at: LocalMinute; readonly countThatDay: number } | null;
+  /** After a rate limit: no request before this instant (ISO 8601, UTC). */
+  readonly pausedUntil: string | null;
+  /** The consent id for which the bank said that the consent has expired. */
+  readonly expiredConsent: string | null;
+  /** The latest `window.to` of an imported transactions response. */
+  readonly importedTo: IsoDate | null;
+  /** Stored raw responses, ascending by number, with the day of the attempt. */
+  readonly raws: readonly { readonly number: number; readonly day: IsoDate }[];
+  /** Newest raw response with transactions that are not imported yet. */
+  readonly pendingTransactions: number | null;
+  /** Newest raw response with a balance that is not saved yet. */
+  readonly pendingBalance: number | null;
+};
+
+// ---- When and which dates (pure) ----
+
+/** The bank's current consent. `id` changes at every renewal; it is not the session id and not secret. */
+export type Consent = { readonly id: string; readonly validUntil: Date };
+
+export type ScheduleRules = {
+  /** Config `sync.times` and `sync.timezone`. */
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Most attempts per account and local day. */
+  readonly maxPerDay: number;
+};
+
+export type SkipReason =
+  | "stopped" | "not-linked" | "no-consent" | "consent-expired" | "clock" | "paused" | "not-due" | "daily-limit" | "busy";
+
+export type FetchDecision =
+  | { readonly kind: "fetch"; readonly at: LocalMinute }
+  | { readonly kind: "skip"; readonly reason: SkipReason };
+
+/** Whether an account may be fetched now. Pure. */
+export function decideFetch(state: FetchState | null, consent: Consent | null, rules: ScheduleRules, now: Date): FetchDecision;
+
+export type WindowRules = { readonly overlapDays: number; readonly firstFetchDays: number };
+
+/** The days to ask for, both included. Pure. */
+export function fetchWindow(importedTo: IsoDate | null, today: IsoDate, rules: WindowRules): { readonly from: IsoDate; readonly to: IsoDate };
+
+// ---- Routes ----
+
+export type RouteError =
+  | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number | null }
+  | { readonly kind: "consent-expired" }
+  /** `code` is the name of an error kind, never text from a bank. */
+  | { readonly kind: "failed"; readonly code: string };
+
+export type RawTransactionPages = {
+  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  readonly pages: readonly string[];
+};
+
+/** One bank's access route, bound to its profile and links. Only `fetch` uses the network. */
+export type BankRoute = {
+  /** One fetch attempt for one account: all transaction pages, the balance and any retries. */
+  fetch(accountId: string, window: { readonly from: IsoDate; readonly to: IsoDate }): Promise<{
+    readonly transactions: MoneyResult<RawTransactionPages, RouteError>;
+    readonly balances: MoneyResult<string, RouteError>;
+  }>;
+  /** `leftOut` counts the items whose status is neither booked nor pending. The error is a kind name. */
+  parseTransactions(accountId: string, raw: RawTransactionPages, rawRef: string): MoneyResult<{ readonly batch: FetchBatch; readonly leftOut: number }, string>;
+  parseBalance(accountId: string, raw: string, rawRef: string): MoneyResult<AccountBalance, string>;
+  readonly rules: IngestRules;
+};
+
+/** The route of one bank on the aggregator. */
+export function createEnableBankingRoute(input: {
+  readonly adapter: Pick<EnableBankingAdapter, "fetchAccounts">;
+  /** The effective profile, from the adapter's `checkBank`. */
+  readonly profile: BankProfile;
+  readonly ingest: IngestConfig;
+  readonly links: readonly AccountLink[];
+}): BankRoute;
+
+// ---- Run ----
+
+export type ImportBank = {
+  readonly bankId: string;
+  readonly consent: Consent | null;
+  readonly route: BankRoute;
+  /** `linked` is false when the current consent does not cover the account. */
+  readonly accounts: readonly { readonly accountId: string; readonly linked: boolean }[];
+};
+
+export type ImportRunInput = {
+  readonly banks: readonly ImportBank[];
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Fact `enable_banking.background_fetches_per_day`. */
+  readonly factMaxPerDay: number;
+  /** Config `sync.max_fetches_per_day`, or null. */
+  readonly configMaxPerDay: number | null;
+  readonly window: WindowRules;
+  readonly rawRetentionDays: number;
+  /** Fact `enable_banking.rate_limit_pause`. */
+  readonly rateLimitPauseMinutes: number;
+};
+
+export type ImportDeps = {
+  readonly imports: ImportRepository;
+  readonly now: () => Date;
+  /** True once the run should start no further account. */
+  readonly stopped?: () => boolean;
+  /** Called with each outcome as soon as the account is finished. */
+  readonly report?: (outcome: AccountOutcome) => void;
+};
+
+export type ImportOutcome = {
+  readonly transactions:
+    | { readonly kind: "none" }
+    | { readonly kind: "imported"; readonly inserted: number; readonly updated: number; readonly events: number; readonly leftOut: number }
+    | { readonly kind: "failed"; readonly code: string };
+  readonly balance: { readonly kind: "none" } | { readonly kind: "saved" } | { readonly kind: "failed"; readonly code: string };
+};
+
+export type FetchOutcome =
+  | { readonly kind: "skipped"; readonly reason: SkipReason }
+  /** One attempt was made; each part is "ok" or the kind or code of its error. */
+  | { readonly kind: "attempted"; readonly transactions: string; readonly balances: string }
+  /** The store failed or holds data that ingest cannot read. */
+  | { readonly kind: "error"; readonly code: "storage" | "stored-invalid" | "conflict" };
+
+/** Ids, counts and kinds only. */
+export type AccountOutcome = {
+  readonly accountId: string;
+  /** Import of a response left from an earlier run; null when there was none. */
+  readonly retried: ImportOutcome | null;
+  readonly fetch: FetchOutcome;
+  /** Import of the response fetched in this run; null when nothing was fetched and stored. */
+  readonly imported: ImportOutcome | null;
+};
+
+export type ImportRunError =
+  | { readonly kind: "limit-above-fact" }
+  | { readonly kind: "too-many-sync-times"; readonly times: number; readonly maxPerDay: number };
+
+/** Runs one import over all banks and accounts, in the order given. */
+export function runImport(deps: ImportDeps, input: ImportRunInput): Promise<MoneyResult<readonly AccountOutcome[], ImportRunError>>;
+
+/** The stored records of one account, checked; for the modules that read them (push, reconcile). */
+export function storedRecords(imports: ImportRepository, accountId: string): Promise<MoneyResult<readonly IngestRecord[], RepositoryError | { readonly kind: "stored-invalid" }>>;
+```
+
+#### When a fetch is due
+
+`decideFetch` compares wall-clock minutes in `timezone`, as (day, time) pairs, so a clock change needs no special rule.
+`today` and `time` are `now` in that zone, and seconds are dropped. The first rule that applies gives the answer:
+
+1. No consent: `no-consent`.
+2. `now ≥ consent.validUntil`, or `state.expiredConsent` equals `consent.id`: `consent-expired`. A renewed consent has a
+   new id, so fetching starts again by itself.
+3. The last attempt's day is after `today`: `clock`. The machine's clock was or is wrong.
+4. `now < pausedUntil`: `paused`.
+5. Not due: `not-due`. The account is due when it has no attempt yet, or when its last attempt is before the **latest
+   sync time**. That is the latest of `times` at or before `time` today. When none has passed today, it is yesterday's
+   last sync time, but only if there are fewer sync times than `maxPerDay`; otherwise there is none.
+6. The last attempt was today and `countThatDay ≥ maxPerDay`: `daily-limit`.
+7. Else `fetch`, with `at` = (`today`, `time`).
+
+So sync times missed while the machine was off are caught up with one fetch. The condition in rule 5 keeps a late fetch
+after midnight from using up an attempt that a sync time of the new day needs. With as many sync times as attempts, the
+last time of a day is therefore not caught up after midnight; the first sync time of the new day covers it.
+
+**Daily limit.** `maxPerDay` is `configMaxPerDay`, or `factMaxPerDay` when that is null. One attempt for one account
+counts as one, whatever number of requests it makes [U: decision, owner, T064]. What the bank counts is unknown [?]
+(fact `enable_banking.access_limit_unit`); if it counts more strictly, the pause after a rate limit applies.
+
+#### Which dates
+
+`fetchWindow`: `to` is `today`. `from` is `importedTo − overlapDays`, or `today − firstFetchDays` when `importedTo` is
+null; if that is after `today`, `from` is `today`. So a long stop is covered by one longer window. Today is never a
+finished day; the next fetch covers it again, because its window starts on or before `importedTo`.
+
+#### Order of a run
+
+**Before any account.** `configMaxPerDay > factMaxPerDay` gives `limit-above-fact`, and more sync times than
+`maxPerDay` gives `too-many-sync-times`. Nothing is read, stored or requested. These are wiring errors, and the promise
+rejects with `RangeError`: an account id that occurs twice, a time zone the runtime does not accept, `times` that are
+empty, not `HH:MM`, or not strictly ascending, and a number that is not a safe integer or is below 1 (`overlapDays` may
+be 0).
+
+Banks and accounts are handled one at a time, in the order given. A failure at one account never stops the next one.
+When `stopped()` is true before an account, that account and all later ones get `skipped`, `stopped`; an account that
+has started is finished.
+
+At the start of a bank the states of all its accounts are read. If any of them has `expiredConsent` equal to the
+current consent id, or if an attempt in this run gets `consent-expired`, no (further) request is sent to that bank, and
+its accounts get `skipped`, `consent-expired`.
+
+For each account:
+
+1. **Load** the state. No saved state is the empty state: 0 attempts, no raws, all else null.
+2. **Delete old raw responses**: those whose day is before `today − rawRetentionDays`. A pointer (`pendingTransactions`,
+   `pendingBalance`) to a deleted one becomes null. Nothing is written when there are none. After a `revision-conflict` the state is
+   loaded again and the step is repeated, at most 3 tries in all; then the account gets `error`, `conflict`.
+3. **Retry**: when a pointer is not null, import that part (step 7) without a request. This also happens when the
+   account is not due, paused or without consent.
+4. **Decide**: `not-linked` when the account is not linked and the bank has a consent that is not expired; else
+   `decideFetch`.
+5. **Save the attempt** before the first request: `attempts` + 1, and `lastAttempt` with `at` and the new count of its
+   day (1 on a new day). A `revision-conflict` means that another run is active: `skipped`, `busy`, no request. Any
+   other error: no request. So a crash or a second run can never exceed the limit.
+6. **Fetch and store the raw response**: `route.fetch` with `fetchWindow(importedTo, at.day)`. Before anything is
+   parsed, one commit saves:
+   - the raw response under the attempt's number, as `{ day, transactions, balances }` with null for a failed part, and
+     its entry in `raws`. When both parts failed, no raw response is saved;
+   - `pendingTransactions` and `pendingBalance`: the attempt's number for each part that succeeded, unless the pointer
+     already has a higher number; a failed part leaves its pointer as it is;
+   - after `rate-limited` in either part, `pausedUntil` = now + the longest pause. A part's pause is
+     `retryAfterSeconds`, or `rateLimitPauseMinutes` when that is null; more than 31 days counts as 31 days, a
+     technical bound that keeps the date valid;
+   - after `consent-expired` in either part, `expiredConsent` = the consent id.
+
+   After any other error the account waits for its next sync time. The commit applies these changes to the newest state:
+   after a `revision-conflict` the state is loaded again, at most 3 tries in all, then the error `conflict`.
+7. **Import** each part that a pointer names, in one commit. `rawRef` is `"raw:" + accountId + ":" + number`.
+   - Transactions: parse, read the records, `planImport(records, batch, route.rules, today)`. On success the commit has
+     the plan's inserts and updates, its events, `pendingTransactions` null, and `importedTo` = the later of
+     `importedTo` and `window.to`. An empty plan is saved too, since `importedTo` moves.
+   - Balance: parse. On success the commit has the balance for the **day of the attempt**, and `pendingBalance` null.
+     The latest fetch of a day replaces an earlier one.
+   - A part that fails keeps its pointer and changes nothing else; the other part is still saved. When both fail,
+     nothing is written. A later run tries again until a newer response replaces the pointer or the response is deleted.
+   - After a `revision-conflict`, the state and records are loaded again and the step is repeated, at most 3 tries in
+     all, then `conflict` for both parts. A part whose pointer has changed meanwhile was handled by another run: `none`.
+
+A stored event is `{ day, event }`, with `day` = `today` and `event` an `IngestEvent`. A stored balance is an
+`AccountBalance`. A stored record is an `IngestRecord`.
+
+**Codes of a failed part**: the error kind of the parser, the kind of the `IngestError`, `raw-missing` (the pointer
+names a response that is not there), `stored-invalid`, `storage` or `conflict`.
+
+**Checks on read.** Ingest checks that a stored state, record and raw response has exactly the keys and types above, and
+that a record belongs to the account; otherwise the code is `stored-invalid`, and nothing is overwritten. An invalid or
+unreadable state gives the fetch outcome `error` and no request, because the daily count is then unknown.
+
+**A route that breaks its contract.** When `fetch` rejects or throws, both parts are `failed` with code `unexpected`.
+When a parser throws, the part fails with `unexpected`. Text of a thrown error is never used. An exception from
+`report` is ignored.
+
+#### Aggregator route
+
+`createEnableBankingRoute` calls `fetchAccounts` with only the link of the account, so each account has its own window
+and attempt. It throws `RangeError` when two links have the same account id.
+
+- `rate-limited` and `consent-expired` are passed on; every other `EbError` gives `failed` with its `kind` as code.
+- `fetch` for an account without a link, or an answer that is not exactly one result for that account, gives `failed`
+  with code `invalid-response` for both parts. Without a link no request is sent.
+- The parsers are the adapter's `parseTransactions` and `parseBalances` with the profile; the error is the `kind`.
+- `rules` is `ingestRules(profile, ingest)`.
 
 ## Acceptance criteria
 
@@ -274,6 +548,70 @@ TBD (spec phase)
 - [ ] D27 For any stored set with distinct ids and any batch, a successful `planImport` gives a plan that `applyPlan` accepts (never `plan-mismatch`); in the result, ids are distinct and no two records share a non-null `pendingKey`. (Property test; the stored sets are built by applying earlier generated plans.)
 - [ ] D28 `planImport` returns `amount-out-of-range` with the right `source` and `index` when a transaction (also one dated outside the window) or a stored record has `|amount| > MAX_INGEST_AMOUNT`; an error gives no plan. Amounts of exactly `±MAX_INGEST_AMOUNT` are accepted, and on the stable-id path a pair at `+MAX_INGEST_AMOUNT` booked and `−MAX_INGEST_AMOUNT` pending gives `amountDiff` `2 × MAX_INGEST_AMOUNT` without throwing (E23). `IngestEvent` gains no kind; `src/ingest/index.ts` exports the same names as before.
 
+### Schedule (T064)
+
+Built by the follow-up tasks in §Out of scope, not by T064. Tests use a fake route, a fake clock and a real store in a
+temporary directory, or a fake `ImportRepository` where a store error is needed. All data are synthetic. The
+export rules of D23 and D28 are amended: `index.ts` also exports the names of §Schedule.
+
+When and which dates:
+- [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
+- [ ] F2 An account without an attempt is due at any time of day. Otherwise it is due from the minute of a sync time,
+      once per sync time, and several missed sync times give one fetch. An attempt in the same minute as a sync time
+      counts as made for it.
+- [ ] F3 Before the first sync time of a day, yesterday's last sync time counts only when there are fewer sync times
+      than `maxPerDay`.
+- [ ] F4 `daily-limit` is returned at `countThatDay` = `maxPerDay` and not at one below; the count starts again on a new
+      local day. Midnight is `00:00` of the new day.
+- [ ] F5 On both clock-change days, a sync time in the skipped or the repeated hour gives exactly one fetch.
+- [ ] F6 `fetchWindow` gives the windows of examples W1 to W4, across month ends, year ends and 29 February.
+
+The run:
+- [ ] F7 `limit-above-fact`, `too-many-sync-times` and each `RangeError` case are returned or thrown before any call to
+      the store or a route. As many sync times as `maxPerDay` are accepted.
+- [ ] F8 The attempt is committed before `route.fetch` is called. If `fetch` never answers and a new run starts, the
+      attempt counts and that sync time is not fetched again. If the commit fails, `fetch` is not called.
+- [ ] F9 The raw response is committed before any parser is called. If that commit fails, no parser is called.
+- [ ] F10 After a successful fetch, `storedRecords` equals `applyPlan` of the earlier records and the plan of the batch;
+      the stored events equal the plan's events in order, each with its day; the balance is saved for the day of the
+      attempt; `importedTo` is `window.to`; both pointers are null; and the outcome has the right counts.
+- [ ] F11 Fetching the same data again at the next sync time adds no record, update or event, and `importedTo` moves.
+      A second fetch on one day replaces the balance of that day; a fetch on another day adds one.
+- [ ] F12 When only one part of a fetch fails, the other part is stored and imported. When both fail, no raw response is
+      stored, and `importedTo`, the records and the balances are unchanged.
+- [ ] F13 `rate-limited` pauses only that account, by `retryAfterSeconds` when given (0 included), else by
+      `rateLimitPauseMinutes`; with both parts limited, by the longer one. The pause ends exactly at `pausedUntil`. The
+      other accounts of the bank are still fetched.
+- [ ] F14 After `consent-expired` no further request goes to that bank, in this run and in later runs, also when another
+      account of the bank is first in the order; other banks go on. With a new consent id, fetching starts again.
+      `now ≥ validUntil` and a missing consent give no request.
+- [ ] F15 After any other error, or a `fetch` that throws, the account is not fetched again before its next sync time.
+- [ ] F16 A crash after the raw commit and before the import commit is repaired by the next run without a request, also
+      when the account is paused, not due or without consent. The end state is the same as without the crash.
+- [ ] F17 When parsing or planning the transactions fails, the balance is still saved, `importedTo` and the records are
+      unchanged, and the pointer stays. The next fetch then uses the same `from`, and its response replaces the pointer.
+      When the balance fails, the transactions are still imported.
+- [ ] F18 Two runs at the same time on one store make one attempt per account and sync time and give the same records as
+      one run. A second run that commits during the first run's fetch does not make the first run lose its response.
+      After 3 conflicts in a row the outcome is `conflict`.
+- [ ] F19 Raw responses are deleted once their day is before `today − rawRetentionDays`, and not on that day itself, for
+      every account in the input, fetched or not. A pointer to a deleted response becomes null.
+- [ ] F20 A store error or an invalid stored state gives `error` for that account and no request; an invalid stored
+      record or raw response fails the import with `stored-invalid`; stored data are not overwritten, and the next
+      account is still handled.
+- [ ] F21 Accounts are handled in the order given and never at the same time. `report` gets each outcome once, in order,
+      and `runImport` returns the same list, with one outcome per account. After `stopped()` turns true, the started
+      account is finished and the rest are `stopped`.
+- [ ] F22 No outcome, error or thrown message contains a marker placed in an amount, a description, a record id, a raw
+      response, a link uid, a consent id or a thrown error. The module writes nothing to `console`.
+- [ ] F23 `createEnableBankingRoute` behaves as in §Aggregator route for each `EbError` kind, tested with a fake adapter;
+      each `fetch` calls `fetchAccounts` once with exactly one link.
+- [ ] F24 `storedRecords` returns the checked records ascending by id, `[]` for an account without data,
+      `stored-invalid` for a document with a missing key, an extra key, a wrong type or another account's id, and the
+      store's error otherwise.
+- [ ] F25 Every Schedule example below passes as a test; every fixture carries `"_synthetic": true`. The boundary test
+      of D18 still passes.
+
 ## Invariants
 
 - Every raw response is stored (encrypted, via store) before it is parsed.
@@ -290,7 +628,14 @@ TBD (spec phase)
 - A plan is only produced when every validated amount is within `±MAX_INGEST_AMOUNT`, and then every
   `amountDiff` is a safe integer; `planImport` returns an `IngestError` rather than throwing for
   out-of-range amounts (T024).
-- Fetch frequency never exceeds the configured limit; the default limit comes from facts.
+- Fetch frequency never exceeds the configured limit; the default limit comes from facts. For any sequence of runs,
+  clock steps, crashes and route answers, an account has at most `maxPerDay` attempts per local day, and `route.fetch`
+  is called at most once per saved attempt (T064).
+- For any sequence of runs with the same bank data, crashes at any store call or request included, the records after
+  the next successful fetch equal those of a sequence without crashes, and no transaction is stored twice (T064).
+- `importedTo` never moves back, and it moves only when the transactions of a window that ends there are imported. The
+  windows of successive imported fetches leave no day uncovered (T064).
+- A raw response that is stored and not imported is never parsed after a newer one was imported (T064).
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
 
@@ -328,6 +673,49 @@ Amounts are in øre, and `entry_reference` is null throughout.
 | E22 freed key, booked (T024) | as E21, but the record is `booked` (booked 03-12 −10300 "SHOP 9", `bookedKey` set) | pending 03-10 −10000 "SHOP 9" | 1 insert as in E21; booked record unchanged; no events |
 | E23 amount range (T024), M = `MAX_INGEST_AMOUNT` | (a) none; (b) rules as E12, pending `entry_reference` "SYN-2" 03-10 amount −M | (a) pending 03-10 amount M + 1 "BIG 1"; (b) booked `entry_reference` "SYN-2" 03-12 amount M | (a) `amount-out-of-range`, source `transaction`, index 0; (b) → `booked`, amountDiff 2 × M |
 
+### Schedule (T064)
+
+All values are invented. Shared setup, unless stated: `times: ["06:00", "16:00"]`, `timezone: "Europe/Oslo"`,
+`maxPerDay` 4, a consent `{ id: "c1", validUntil: 2026-12-31T00:00:00Z }`, `overlapDays` 10, `firstFetchDays` 90,
+`rawRetentionDays` 30, `rateLimitPauseMinutes` 60. "Last" is `lastAttempt`, with its count in brackets. Times in "Now"
+are local, unless they end in Z.
+
+`decideFetch`:
+
+| # | State | Now | Expected |
+|---|---|---|---|
+| R1 | none | 2026-03-10T08:00Z | `fetch`, `at` `{ day: "2026-03-10", time: "09:00" }` |
+| R2 | last 03-10 06:00 (1) | 03-10 15:59 | `not-due` |
+| R3 | last 03-10 06:00 (1) | 03-10 16:00 | `fetch` |
+| R4 | last 03-10 06:00 (1) | 03-11 00:30 | `fetch` (yesterday's 16:00; 2 times, 4 allowed) |
+| R5 | times `["06:00", "11:00", "16:00", "21:00"]`; last 03-10 16:00 (3) | 03-11 00:30; 03-11 06:00 | `not-due`; `fetch` |
+| R6 | last 03-10 10:00 (4) | 03-10 16:00 | `daily-limit` |
+| R7 | times `["02:30"]`; last 2026-10-25 02:35 (1), made at 00:35Z | 2026-10-25T01:31Z (02:31 again) | `not-due` |
+| R8 | times `["02:30"]`; last 2026-03-28 02:30 (1) | 2026-03-29T01:00Z (03:00; 02:30 was skipped) | `fetch`, `at` time `"03:00"` |
+| R9 | last 03-12 06:00 (1) | 03-10 16:00 | `clock` |
+| R10 | last 03-10 06:00 (1), `pausedUntil` 2026-03-10T15:30:00.000Z | 2026-03-10T15:29Z; 2026-03-10T15:30Z | `paused`; `fetch` |
+| R11 | `expiredConsent` `"c1"` | 03-10 16:00; the same with consent id `"c2"` | `consent-expired`; `fetch` |
+
+`fetchWindow`:
+
+| # | `importedTo` | Today | Expected |
+|---|---|---|---|
+| W1 | null | 2026-03-10 | 2025-12-10 to 2026-03-10 |
+| W2 | 2026-03-10 | 2026-03-11 | 2026-02-28 to 2026-03-11 |
+| W3 | 2028-03-10 | 2028-03-10 | 2028-02-29 to 2028-03-10 |
+| W4 | 2026-03-25, `overlapDays` 2 | 2026-03-20 | 2026-03-20 to 2026-03-20 |
+
+`runImport`, one bank with the accounts `acc-001` and `acc-002`, both linked. The rules are those of the dedup examples:
+
+| # | Before, and what the route answers | Run at | Expected |
+|---|---|---|---|
+| X1 first fetch | empty store; `acc-001`: booked 03-09 −4500 "COFFEE 1" and balance 120000; `acc-002`: no items, balance 0 | 03-10 06:05 | window from 2025-12-10; `acc-001`: `ok`, `ok`, inserted 1, balance `saved`; `acc-002`: `ok`, `ok`, inserted 0, balance `saved`; `importedTo` 2026-03-10 for both |
+| X2 same again | X1 | 03-10 06:20 | both `not-due`; no request |
+| X3 rate limit | X1; `acc-001`: both parts `rate-limited`, no time given | 03-10 16:00, then 16:15 | `acc-001`: `rate-limited`, `rate-limited`, paused until 17:00; `acc-002` is fetched. At 16:15: `paused` and `not-due` |
+| X4 consent | X1; `acc-001`: both parts `consent-expired` | 03-10 16:00 | `acc-001`: `consent-expired` twice; `acc-002`: `skipped`, `consent-expired`; one `fetch` call |
+| X5 crash | X1, then the process ends after the raw commit of 16:00 for `acc-001`, whose response adds booked 03-10 −9900 "BOOKS 1" | 03-10 16:15 | `acc-001`: `retried` inserted 1 and balance `saved`, fetch `not-due`; `acc-002`: fetched |
+| X6 parse error | X1; `acc-001`: a page with currency `EUR`, balance 90000 | 03-10 16:00 | `failed` with `unsupported-currency`; balance `saved` (90000 for 03-10); records and `importedTo` unchanged |
+
 ## Config options
 
 These are new instance-config fields; follow-up task T010 adds them to the `src/config` schema.
@@ -346,13 +734,44 @@ Owner values live in the private instance config; the values below are synthetic
 
 A bank with `profile: null` uses its adapter's default profile (T005 and the SB1 adapter spec define it).
 
+Schedule (T064); a follow-up task adds the new fields to the `src/config` schema. `ingest.fetch` is optional, so an
+existing config stays valid; when it is present, its three fields are required. Without it, only the import command
+refuses to start.
+
+| Name | Type | Default | Description | Example |
+|---|---|---|---|---|
+| `sync.times` (existing) | `HH:MM[]` | required | Local times at which an account becomes due; at most as many as the daily limit | `["06:00", "16:00"]` |
+| `sync.timezone` (existing) | IANA zone | required | Zone of `sync.times`, and of the day that the daily limit counts | `"Europe/Oslo"` |
+| `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | Lowers the daily limit per account; a value above the fact is refused | `2` |
+| `ingest.fetch.overlap_days` | integer ≥ 0 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised | `10` |
+| `ingest.fetch.first_fetch_days` | integer ≥ 1 | required in `ingest.fetch` | How many days back the first fetch of an account goes | `90` |
+| `ingest.fetch.raw_retention_days` | integer ≥ 1 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
+
+From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). While
+the second one is unknown, the import command refuses to start.
+
 On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
 [V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
 not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the documented stable id.
 
 ## Out of scope
 
-- Fetching, the schedule, storing raw responses, and the store's schema and encryption.
+Schedule (T064). T064 is a spec only; each follow-up task is tested and merged on its own:
+- Follow-up task: Store: import data tables (`src/store/SPEC.md` §Import data, IM1 to IM7).
+- Follow-up task: Config: fetch settings for ingest (the new fields of §Config options).
+- Follow-up task: Ingest: due rule, fetch window and stored state (F1 to F6, F24).
+- Follow-up task: Ingest: import run and aggregator route (F7 to F23, F25).
+- Follow-up task: Consent command, with stored sessions, consent ids and account links. The run gets these as input.
+- Follow-up task: Import command: the composition root that reads config, facts and secrets, builds the routes and
+  prints the outcomes; how an outside scheduler starts it.
+- Follow-up task: Push command: read stored records in place of the synthetic records file.
+- A route for the SB1 adapter, until that adapter has a spec.
+- An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check (reconcile).
+- Fetching on demand outside the sync times, and fetches with the person present.
+- Repairing a state after a wrong clock, and removing the data of accounts that are no longer configured.
+
+Dedup and pending to booked (T004, T019, T024):
+- Fetching, the schedule and storing raw responses (§Schedule), and the store's schema and encryption.
 - Sending events anywhere (alerts) and mirroring transitions into Actual (actual-sync).
 - Matching transfers between own accounts (reconcile), refunds or reversals to their originals,
   and dedup across accounts.
@@ -396,5 +815,19 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
   complete fetch that leaves it out [?] (T024).
 - `MAX_INGEST_AMOUNT` relies on `Number.MAX_SAFE_INTEGER` being 2^53 − 1, as `src/core` money already
   does [L] (T024).
-- How long raw responses are kept [?].
-- Where the composition root (scheduler wiring modules together) lives [?].
+- Settled in T064 [U: decision, owner]: raw responses are kept for `ingest.fetch.raw_retention_days`, and the composition
+  root is a separate command module, started often by an outside scheduler.
+- What counts against the bank's daily limit [?] (fact `enable_banking.access_limit_unit`). One attempt is at least two
+  requests. If every request counts, a bank may answer `rate-limited` before `maxPerDay` attempts are made; the pause
+  then applies. `sync.max_fetches_per_day` can lower the number of attempts (T064).
+- In which time zone a bank counts a day [?]. The run counts days in `sync.timezone` (T064).
+- How long to wait after a rate limit, as a number [?] (new placeholder fact `enable_banking.rate_limit_pause`). The text
+  of fact `enable_banking.api.error_responses` recommends a wait of hours [V] (T064).
+- How far back a background fetch may go, and which error a too early start gives [?] (new placeholder fact
+  `enable_banking.background_history_depth`). If a stop lasts longer than the bank's history, each fetch may fail until
+  someone acts; the outcome shows the error, and the window is not shortened silently (T064).
+- The API reads `date_from` and `date_to` as UTC days [V] (fact `enable_banking.api.transactions_endpoint`), and the
+  window uses local days. Just after local midnight, `to` can be one day ahead of UTC. Whether a bank refuses that is
+  unknown [?]; the overlap covers the missing hours either way (T064).
+- Whether the consent command can give an account another uid under a new consent without a new account id [L]. The run
+  depends only on account ids (T064).
