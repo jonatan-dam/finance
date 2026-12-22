@@ -6,16 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T067 (ingest: due rule, fetch window, stored records; `src/ingest/SPEC.md` § Schedule, F1 to F6, F24 to F28): **merged**.
-Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T067, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
+T068 (ingest: aggregator route and import of a stored response; `src/ingest/SPEC.md`, F11, F17, F23, F29 to F36): **merged**.
+The plan's two open questions are built as recommended; no test covers either [U].
+Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T068, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T068 (task file ready): Ingest: import run and aggregator route (F7 to F23, F25, X1 to X6). Its check of the stored fetch state takes
-   `pausedUntil` only in the exact UTC form [V]; the D18 boundary test refuses `fetch(`, which the route needs [V]
-   (`src/ingest/SPEC.md` § Open questions).
+1. Ingest: import run, split off from T068 (F7 to F10, F12 to F16, F18 to F22, X1 to X6); needs a task file.
 2. Consent command, with stored sessions, consent ids and account links.
 3. Import command, and reading stored records in the push command.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
@@ -30,6 +29,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
+- T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
