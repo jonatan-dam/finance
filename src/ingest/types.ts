@@ -111,3 +111,58 @@ export type IngestError =
 
 export type IngestResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: IngestError };
+
+// ---- Fetch state (T067, SPEC § Schedule) ----
+
+/** A wall-clock minute in the configured time zone; `time` is `HH:MM`, from 00:00 to 23:59. */
+export type LocalMinute = { readonly day: IsoDate; readonly time: string };
+
+/** What ingest remembers about fetching one account; stored as the account's `state`. */
+export type FetchState = {
+  /** Attempts ever made. An attempt's number is this count after it; its raw response gets the same number. */
+  readonly attempts: number;
+  /** The last attempt, and how many attempts its day has had, itself included. */
+  readonly lastAttempt: { readonly at: LocalMinute; readonly countThatDay: number } | null;
+  /** After a rate limit: no request before this instant (ISO 8601, UTC). */
+  readonly pausedUntil: string | null;
+  /** The consent id for which the bank said that the consent has expired. */
+  readonly expiredConsent: string | null;
+  /** The latest `window.to` of an imported transactions response. */
+  readonly importedTo: IsoDate | null;
+  /** Stored raw responses, ascending by number, with the day of the attempt. */
+  readonly raws: readonly { readonly number: number; readonly day: IsoDate }[];
+  /** Newest raw response with transactions that are not imported yet. */
+  readonly pendingTransactions: number | null;
+  /** Newest raw response with a balance that is not saved yet. */
+  readonly pendingBalance: number | null;
+};
+
+// ---- When and which dates (T067, SPEC § When a fetch is due, § Which dates) ----
+
+/** The bank's current consent. `id` changes at every renewal; it is not the session id and not secret. */
+export type Consent = { readonly id: string; readonly validUntil: Date };
+
+export type ScheduleRules = {
+  /** Config `sync.times` and `sync.timezone`. */
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Most attempts per account and local day. */
+  readonly maxPerDay: number;
+};
+
+export type SkipReason =
+  | "stopped"
+  | "not-linked"
+  | "no-consent"
+  | "consent-expired"
+  | "clock"
+  | "paused"
+  | "not-due"
+  | "daily-limit"
+  | "busy";
+
+export type FetchDecision =
+  | { readonly kind: "fetch"; readonly at: LocalMinute }
+  | { readonly kind: "skip"; readonly reason: SkipReason };
+
+export type WindowRules = { readonly overlapDays: number; readonly firstFetchDays: number };

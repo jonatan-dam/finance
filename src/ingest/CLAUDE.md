@@ -13,7 +13,10 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - Amounts are checked against the internal `MAX_INGEST_AMOUNT` (SPEC §Amounts); `planImport` never throws.
 - `planImport` / `applyPlan` are pure; bank behaviour comes only from `IngestRules`, never from a bank name.
 - Date arithmetic uses the module's internal helper (SPEC §Dates); it is not exported and adds no dependency.
-- Strings are compared in code-unit order (`<`), never with `localeCompare`.
+- Strings are compared in code-unit order (`<`), never with `localeCompare`. `Intl` is used only as
+  `Intl.DateTimeFormat`, to get the local day and minute (SPEC §When a fetch is due, T067).
+- `decideFetch` and `fetchWindow` are pure (pass `now` or `today`). Input that cannot be read never leads to a fetch (T067).
+- Other modules read stored records only through `storedRecords`, which checks them (SPEC §Stored records, T067).
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.

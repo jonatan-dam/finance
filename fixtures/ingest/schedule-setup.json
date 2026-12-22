@@ -1,0 +1,8 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic Schedule examples in src/ingest/SPEC.md (Synthetic examples, Schedule, T064 and T067). All values are invented.",
+  "source": "src/ingest/SPEC.md, Synthetic examples, Schedule, shared setup",
+  "rules": { "times": ["06:00", "16:00"], "timezone": "Europe/Oslo", "maxPerDay": 4 },
+  "consent": { "id": "c1", "validUntil": "2026-12-31T00:00:00Z" },
+  "window": { "overlapDays": 10, "firstFetchDays": 90 }
+}

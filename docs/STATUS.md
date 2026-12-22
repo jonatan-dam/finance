@@ -6,16 +6,18 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T066 (config: fetch settings for ingest, `src/config/SPEC.md` § Ingest fetch options, FS1 to FS10): **merged**.
-Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065, T066, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
+T067 (ingest: due rule, fetch window, stored records; `src/ingest/SPEC.md` § Schedule, F1 to F6, F24 to F28): **merged**.
+Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T067, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T067 Ingest: due rule, fetch window and stored state (F1 to F6, F24); also update `src/ingest/SPEC.md` text on two facts that now have values.
-2. Ingest: import run and aggregator route (F7 to F23, F25).
-3. Consent command, with stored sessions, consent ids and account links.
+1. Ingest: import run and aggregator route (F7 to F23, F25, X1 to X6). Its check of the stored fetch state takes
+   `pausedUntil` only in the exact UTC form [V]; the D18 boundary test refuses `fetch(`, which the route needs [V]
+   (`src/ingest/SPEC.md` § Open questions).
+2. Consent command, with stored sessions, consent ids and account links.
+3. Import command, and reading stored records in the push command.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
