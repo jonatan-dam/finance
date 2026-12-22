@@ -86,9 +86,9 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
       `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), which then have eight names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T069-plan.md`: 7 steps, two new files (`src/ingest/import-run.ts`, `src/ingest/run-state.ts`) and
-  one open question. Commit "T069: hand-off plan".
+- **Phase and state:** implement, done; all 7 steps of the plan are built, and no approved test, fixture or helper changed.
+- **Done:** commits "T069: share helpers inside the ingest module", "T069: pure changes of the fetch state" and
+  "T069: import run over all banks and accounts". All 948 tests of `src/ingest` pass.
 - The approved tests, from the tests phase (commit "T069: hand-off tests"):
   - `src/ingest/import-run.arguments.test.ts`: F7, and the types of F37.
   - `src/ingest/import-run.examples.test.ts`: F25, the examples X1 to X9, with the aggregator route over a fake adapter.
@@ -104,12 +104,13 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
   - Shared: `tests/helpers/import-run.ts` and `fixtures/ingest/run-setup.json`.
 - Proof: 274 tests in 11 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 2 on 34
   deliberate faults, 1 by the type check only. Not checked (names that existed before): 94.
-- **Next step:** the owner answers the plan's open question and approves the plan; then the implement phase starts with
-  step 1 of the plan.
-- **Failing checks:** `pnpm test`: 172 tests fail on the stub of `runImport`, as intended, and 9 tests of B11 and B14 fail
-  inside the AI sandbox only (known). Type check, lint, golden tests, tool tests and the three scans pass.
-- **Files changed:** `docs/tasks/T069-plan.md`, this file, `docs/STATUS.md`.
-- SPEC-QUESTION: (the plan recommends: yes, it may have been read) § Order of a run says that nothing is read for a `stopped` account, and also that the states of all
+- **Next step:** code review and security review of the branch, then the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, known to fail
+  inside the AI sandbox only; the other 9053 pass. The parts after it were run on their own and pass: tool tests, golden
+  tests and the three scans. Type check, lint and format check pass too.
+- **Files changed:** `src/ingest/import-run.ts` (new), `src/ingest/run-state.ts` (new), `src/ingest/index.ts`,
+  `src/ingest/schedule.ts`, `src/ingest/import-stored.ts`, this file, `docs/STATUS.md`.
+- SPEC-QUESTION: (built as the plan recommends: yes, it may have been read) § Order of a run says that nothing is read for a `stopped` account, and also that the states of all
   accounts of a bank are read at its start. The tests ask for no store call at all only when `stopped()` is true from
   the start of the run; whether an account that is stopped later may have been read at the start of its bank is not
   tested.
@@ -145,3 +146,7 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
   - Only the outer shape of the route's answer is checked before it is stored; the rest is left to `importStored`.
   - A state that cannot be read after the request gives `error` with its code, as a failed commit does.
   - An expired consent that an overlapping run saves later stops only that account in this run.
+- Decided in the implement session [U: decision]:
+  - The states at the start of a bank are read only until one has the expired consent, and not at all without a consent,
+    since more reads cannot change the answer.
+  - The checks of `overlapDays` and `firstFetchDays` are the ones inside `fetchWindow`; the run does not repeat them.
