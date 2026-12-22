@@ -64,8 +64,11 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
       The generators cover both new parts present and absent, and integers inside, at and outside each bound.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T066-plan.md`, 3 steps, no open questions. Commit: "T066: hand-off plan".
+- **Phase and state:** implement phase done; all 3 plan steps are finished, without deviations.
+- **Done:** the schema fields with their bounds (commit "T066: validate ingest.fetch and sync.max_fetches_per_day")
+  and the example values (commit "T066: add the fetch settings to the example config"). All 1486 tests of
+  `src/config` pass. No test file, SPEC or fixture changed in this phase.
+- **Done earlier (plan phase):** `docs/tasks/T066-plan.md`. Commit: "T066: hand-off plan".
 - **Done earlier (tests phase):** the types `IngestFetchConfig`, `IngestConfig.fetch` and
   `SyncConfig.max_fetches_per_day` (types only, no logic), and the tests. Commit: "T066: hand-off tests".
   - `src/config/config.ingest-types.test.ts` (approved test, changed): FS1, exact type of `IngestConfig`. The name
@@ -80,13 +83,11 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
 - FS1, other approved tests: the full suite was run once in a temporary copy with every criterion met. Only B10,
   B11 and B14 of `src/actual-sync` failed there. B11 and B14 also fail in the sandbox without T066 (known). B10
   passes in the repository, and fails in the copy without the T066 change too, so it comes from the copy.
-- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`src/config/schema.ts`), then the
-  example config.
-- **Failing checks:** `pnpm test`: 71 tests fail. 62 in 3 files of `src/config` fail on the stubs, as intended until
-  the implement phase; 9 in 2 files of `src/actual-sync` (B11 and B14) fail inside the sandbox only.
-  `pnpm typecheck` passes. The other parts of `pnpm check` were not run in the plan phase.
-- **Files changed (plan phase):** `docs/tasks/T066-plan.md`, `docs/tasks/T066-config-ingest-fetch-settings.md`,
-  `docs/STATUS.md`.
+- **Next step:** the review of the branch; `pnpm check` outside the sandbox confirms B11 and B14.
+- **Failing checks:** `pnpm test`: 9 of 8449 tests fail, all B11 and B14 in 2 files of `src/actual-sync`, which are
+  known to fail inside the sandbox only. The nine parts of `pnpm check` were run one by one; the other eight pass.
+- **Files changed (implement phase):** `src/config/schema.ts`, `config/example.json`,
+  `docs/tasks/T066-config-ingest-fetch-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Module is `config`, as for earlier option tasks (T010, T011, T014, T033, T038, T060); the field list, types and
