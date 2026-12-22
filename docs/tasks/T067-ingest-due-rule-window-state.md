@@ -54,7 +54,7 @@ Stored records and exports:
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all five plan steps are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T067: date from day number helper", "T067: fetch window", "T067: due rule", "T067: checked stored
   records". No approved test, fixture, helper or SPEC changed. All 571 tests in `src/ingest` pass.
   `dateFromDayNumber` was also checked against `dayNumber` for every day of the years 0000 to 9999: no mismatch.
