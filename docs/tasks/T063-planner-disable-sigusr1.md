@@ -47,7 +47,7 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
       time do not disturb each other.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T063: refuse to start the planner page without --disable-sigusr1` and
   `T063: refuse to start the demo page without --disable-sigusr1`. In both entry files the check is the first thing
   `main` does; the resolve hook and the signal handlers come after it. The approved test files, from the tests phase:

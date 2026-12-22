@@ -6,17 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T063 (planner page starts with `--disable-sigusr1`, `src/planner-web/SPEC.md` § Startup): **implemented, ready for review**.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T062, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
+T063 (planner page starts with `--disable-sigusr1`, `src/planner-web/SPEC.md` § Startup): **merged**.
+Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T063, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T063, before first use of the push command: the review, then the merge gate.
-2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
+1. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
    yet). It replaces the push command's synthetic records file as the source of records.
-3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
+2. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
 
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
@@ -25,7 +24,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T063: after the merge, restart a planner page that already runs, before first use of the push command.
+- T063: restart a planner page that already runs, before first use of the push command.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
