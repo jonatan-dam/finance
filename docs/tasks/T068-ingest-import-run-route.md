@@ -68,34 +68,17 @@ The tests of `importStored` import it from its file and use a real store in a te
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan: done, `docs/tasks/T068-plan.md` is ready for the plan gate.
-- **Done:** a plan with 6 steps. Commit "T068: hand-off plan". Before it, the interface stubs and tests for all twelve
-  criteria, commit "T068: hand-off tests":
-  - `src/ingest/route.test.ts`: F23, F36 (types), F35 and F25 for the route (A1 to A5).
-  - `src/ingest/import-stored.test.ts`: F29, F30, F11, F25 for the import (I1 to I9).
-  - `src/ingest/import-stored.failures.test.ts`: F17, F32, F34, F35 for the import.
-  - `src/ingest/import-stored.state.test.ts`: F31.
-  - `src/ingest/import-stored.conflicts.test.ts`: F33.
-  - `src/ingest/import-stored.properties.test.ts`: the T068 invariant on any sequence of responses.
-  - `src/ingest/dedup.boundaries.test.ts` (D23) and `src/ingest/dedup.amounts.test.ts` (D28): only the two lists of
-    exported functions, with their titles and comments, as F36 allows.
-  - Proof: 260 tests in 8 files pass with the throwaway implementation. Shown to fail: 184 on the stubs, 2 on 52
-    deliberate faults, 0 by the type check only. Not checked (names that existed before): 74.
-- **Next step:** the owner answers the two questions below at the plan gate, or accepts the recommended answers. Then
-  the implement phase starts with step 1 of the plan (`src/ingest/route.ts`).
-- **Failing checks:** `pnpm test`: 183 tests fail. 174 are this task's new tests, as intended until the implementation
-  exists; 9 are B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only. `pnpm typecheck` and `pnpm lint`
-  pass. The other parts of `pnpm check` were not run in the plan phase, which changed only documents.
-- **Files changed:** in the plan phase `docs/tasks/T068-plan.md`, this file and `docs/STATUS.md`; in the tests phase the
-  test files above, `src/ingest/index.ts`, `src/ingest/types.ts`, `tests/helpers/import-stored.ts` and
-  `fixtures/ingest/import-examples.json`.
-
-SPEC-QUESTION: both pointers name one raw response of which only one part is null. Does that give `stored-invalid` for
-the null part only, or for both parts? The tests cover a null part only when no other pointer names that response.
-Recommended in the plan: the null part only.
-
-SPEC-QUESTION: the state cannot be read, or is not valid, in a second or third try, and a part was `none` in the first
-try. Is that part `failed` or `none`? Not tested. Recommended in the plan: `failed` for both parts.
+- **Phase and state:** implement: done, all six steps of the plan. No approved test, fixture or helper was changed.
+- **Done:** commits "T068: aggregator route", "T068: share the checks of stored documents", "T068: check a stored state
+  and raw response" and "T068: import a stored response, with conflicts".
+- **Next step:** the review of the branch (`/review-task`, `/security-pass`).
+- **Failing checks:** `pnpm check` stops at `pnpm test` in the AI sandbox: 9 tests fail, all B11 and B14 of
+  `src/actual-sync`, which this task does not touch; they failed before it too. The other 8870 tests pass, all 765 of
+  `src/ingest` included. The parts of `pnpm check` after `test` were run on their own, and all pass: `test:tools`,
+  `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`. `typecheck`, `lint` and `format:check` pass.
+- **Files changed:** `src/ingest/route.ts`, `src/ingest/shape.ts`, `src/ingest/stored-checks.ts`,
+  `src/ingest/import-stored.ts` (all new), `src/ingest/stored-records.ts`, `src/ingest/schedule.ts`,
+  `src/ingest/index.ts`, this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Risk is security: the task handles raw bank responses, stored bank data and links to accounts. It passes amounts on,
@@ -139,4 +122,10 @@ try. Is that part `failed` or `none`? Not tested. Recommended in the plan: `fail
   - Records at another revision than the state are a conflict also when they are not valid: the revision comes first.
   - A raw response that another run deletes during a try gives `raw-missing`, without a new try. Nothing is written for
     that part.
+- Built in the implement phase as the plan recommends, for its two open questions; no test covers either [U]:
+  - When both pointers name one raw response of which one part is null, only the null part is `stored-invalid`.
+  - A state that cannot be read or is not valid in a later try gives `failed` for both parts, also for a part that was
+    `none` in the first try.
+- `src/ingest/shape.ts` also holds the small checks for a string, a string or null, and a date, because the records, the
+  state and the raw response all use them [U].
 - No new public fact is needed; `data/facts.json` is unchanged [V] (repository source, 2026-12-22).
