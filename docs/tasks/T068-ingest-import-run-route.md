@@ -68,7 +68,7 @@ The tests of `importStored` import it from its file and use a real store in a te
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done, all six steps of the plan. No approved test, fixture or helper was changed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T068: aggregator route", "T068: share the checks of stored documents", "T068: check a stored state
   and raw response" and "T068: import a stored response, with conflicts".
 - **Next step:** the review of the branch (`/review-task`, `/security-pass`).
