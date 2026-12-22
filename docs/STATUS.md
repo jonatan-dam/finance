@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Ingest: import run, split off from T068 (F7 to F10, F12 to F16, F18 to F22, X1 to X6); needs a task file.
+1. T069 Ingest: import run, split off from T068 (F7 to F10, F12 to F16, F18 to F22, X1 to X6).
 2. Consent command, with stored sessions, consent ids and account links.
 3. Import command, and reading stored records in the push command.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
