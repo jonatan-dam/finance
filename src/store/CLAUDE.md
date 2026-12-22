@@ -11,6 +11,9 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   is passed in and never written anywhere (T015; SPEC § Encryption, ADR 0011).
 - Pushed lists (T061; SPEC § Pushed lists) are sealed like scenarios, one row per account; a list saved
   for another Actual account reads as empty.
+- Import data (T064, T065; SPEC § Import data, ADR 0019) share one revision per account; one `commit` writes all
+  changes or none. A record id is financial data: it is stored only sealed and as a keyed hash.
+- Migrations other than 1 run after the key check, so a wrong key never changes the file.
 - The baseline file is read only: never created, written or followed through a symlink (T015).
 - The access-link file replaces or deletes only a file that holds an access link; neither the link nor
   the path appears in an error (T032; SPEC § Access link file).
