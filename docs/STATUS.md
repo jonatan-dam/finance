@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Before first use of the push command: Planner page: start Node.js with `--disable-sigusr1` (small task).
+1. T063, before first use of the push command: Planner page: start Node.js with `--disable-sigusr1` (small task).
 2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
    yet). It replaces the push command's synthetic records file as the source of records.
 3. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
