@@ -13,7 +13,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T068 (tests written, waits at the tests gate; two SPEC-QUESTION lines): Ingest: aggregator route and import of a stored response (F11, F17, F23, F29 to F36).
+1. T068 (planned, waits at the plan gate; two SPEC-QUESTION lines with recommended answers): Ingest: aggregator route and import of a stored response (F11, F17, F23, F29 to F36).
 2. Ingest: import run, split off from T068 (F7 to F10, F12 to F16, F18 to F22, X1 to X6); needs a task file.
 3. Consent command, with stored sessions, consent ids and account links. Then the import command, and reading stored
    records in the push command.
