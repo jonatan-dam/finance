@@ -1,6 +1,6 @@
 // Field encryption of the store (SPEC.md § Encryption, ADR 0011): HKDF-SHA256 subkeys and
 // AES-256-GCM sealed blobs. `node:crypto` only. Nothing here logs, and no error carries key bytes.
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } from "node:crypto";
 
 /** Format byte of a sealed blob (format version, not a financial value). */
 const FORMAT_V1 = 0x01;
@@ -17,23 +17,41 @@ const CIPHER = "aes-256-gcm";
 const INFO_KEY_CHECK = "finance-store/key-check/v1";
 const INFO_SCENARIO = "finance-store/scenario/v1";
 const INFO_PUSHED_LIST = "finance-store/pushed-list/v1";
+const INFO_IMPORT_STATE = "finance-store/import-state/v1";
+const INFO_IMPORT_RECORD = "finance-store/import-record/v1";
+const INFO_RAW_RESPONSE = "finance-store/raw-response/v1";
+const INFO_IMPORT_EVENT = "finance-store/import-event/v1";
+const INFO_BALANCE = "finance-store/balance/v1";
+const INFO_RECORD_KEY = "finance-store/record-key/v1";
 
 /** Plain text sealed under `store_meta` name `key-check`. */
 export const KEY_CHECK_PLAINTEXT = "finance-store key check v1";
 /** Associated data of the key-check blob. */
 export const KEY_CHECK_AAD = Buffer.from("key-check", "utf8");
 
+/** The subkeys of the import data, one per purpose (T065, § Import data). */
+export type ImportSubkeys = {
+  readonly state: Buffer;
+  readonly record: Buffer;
+  readonly raw: Buffer;
+  readonly event: Buffer;
+  readonly balance: Buffer;
+  /** HMAC key of `import_records.record_key`; seals nothing. */
+  readonly recordKey: Buffer;
+};
+
 export type Subkeys = {
   readonly keyCheck: Buffer;
   readonly scenario: Buffer;
   readonly pushedList: Buffer;
+  readonly importData: ImportSubkeys;
 };
 
 function hkdf(key: Uint8Array, info: string): Buffer {
   return Buffer.from(hkdfSync("sha256", key, Buffer.alloc(0), info, KEY_BYTES));
 }
 
-/** Derives the three subkeys as fresh buffers; keeps no reference to `key`. */
+/** Derives the subkeys as fresh buffers; keeps no reference to `key`. */
 export function deriveSubkeys(key: Uint8Array): Subkeys {
   const copy = Buffer.from(key);
   try {
@@ -41,6 +59,14 @@ export function deriveSubkeys(key: Uint8Array): Subkeys {
       keyCheck: hkdf(copy, INFO_KEY_CHECK),
       scenario: hkdf(copy, INFO_SCENARIO),
       pushedList: hkdf(copy, INFO_PUSHED_LIST),
+      importData: {
+        state: hkdf(copy, INFO_IMPORT_STATE),
+        record: hkdf(copy, INFO_IMPORT_RECORD),
+        raw: hkdf(copy, INFO_RAW_RESPONSE),
+        event: hkdf(copy, INFO_IMPORT_EVENT),
+        balance: hkdf(copy, INFO_BALANCE),
+        recordKey: hkdf(copy, INFO_RECORD_KEY),
+      },
     };
   } finally {
     copy.fill(0);
@@ -55,6 +81,36 @@ export function scenarioAad(id: string, revision: number): Buffer {
 /** Associated data of a pushed-list blob: `"pushed-list\0" + accountId` (T061). */
 export function pushedListAad(accountId: string): Buffer {
   return Buffer.from(`pushed-list\0${accountId}`, "utf8");
+}
+
+/** Associated data of an import state: `"import-state\0" + accountId + "\0" + revision` (T065). */
+export function importStateAad(accountId: string, revision: number): Buffer {
+  return Buffer.from(`import-state\0${accountId}\0${String(revision)}`, "utf8");
+}
+
+/** Associated data of a record: `"import-record\0" + accountId + "\0"` and the row's key in lower-case hex. */
+export function importRecordAad(accountId: string, key: Uint8Array): Buffer {
+  return Buffer.from(`import-record\0${accountId}\0${Buffer.from(key).toString("hex")}`, "utf8");
+}
+
+/** Associated data of a raw response: `"raw-response\0" + accountId + "\0" + number`. */
+export function rawResponseAad(accountId: string, number: number): Buffer {
+  return Buffer.from(`raw-response\0${accountId}\0${String(number)}`, "utf8");
+}
+
+/** Associated data of an event: `"import-event\0" + accountId + "\0" + number`. */
+export function importEventAad(accountId: string, number: number): Buffer {
+  return Buffer.from(`import-event\0${accountId}\0${String(number)}`, "utf8");
+}
+
+/** Associated data of a balance: `"balance\0" + accountId + "\0" + day`. */
+export function balanceAad(accountId: string, day: string): Buffer {
+  return Buffer.from(`balance\0${accountId}\0${day}`, "utf8");
+}
+
+/** The row key of a record: HMAC-SHA256 of `accountId + "\0" + id` in UTF-8. The id must be well-formed. */
+export function recordKey(subkey: Buffer, accountId: string, id: string): Buffer {
+  return createHmac("sha256", subkey).update(`${accountId}\0${id}`, "utf8").digest();
 }
 
 /** `0x01 ‖ nonce ‖ ciphertext ‖ tag`. */

@@ -177,11 +177,14 @@ names the argument only, never its value):
 4. Read `user_version`. Above `SUPPORTED_SCHEMA_VERSION`: `schema-too-new` with `found` and
    `supported`, and nothing is written. 0 with any table in `sqlite_master`: `corrupt`
    `unknown-tables`, nothing written. 0 and empty: run migration 1 and write the key check (one
-   transaction). Between 1 and the supported version: run the missing migrations in order, each in
-   its own transaction. A failing migration is rolled back and gives `open-failed`.
+   transaction).
 5. Key check: no `key-check` row gives `corrupt` `missing-key-check`; a row that fails to open gives
    `wrong-key`.
-6. On any error after the database was opened, it is closed again before the result is returned.
+6. Below the supported version: run the missing migrations in order, each in its own transaction. A
+   failing migration is rolled back and gives `open-failed`; the ones before it stay. This comes after
+   the key check, so a store opened with a wrong key is never migrated (T061; the order in this text
+   was corrected in T065).
+7. On any error after the database was opened, it is closed again before the result is returned.
 
 **Repository calls**: each call is one SQLite transaction (`BEGIN IMMEDIATE` for writes, a plain read
 otherwise) and either completes or changes nothing. Order inside a call: arguments (throw), then
@@ -469,7 +472,7 @@ CREATE TABLE pushed_lists (account_id TEXT PRIMARY KEY, document BLOB NOT NULL) 
 
 The account id is a configured id, which may also be logged (`src/actual-sync/SPEC.md` §Push, Privacy), so it is stored
 in plain text. Everything else is in the sealed document. A store at version 1 is migrated when it is opened, by the
-rules of §Scenarios ("Open", step 4); its scenarios stay as they are.
+rules of §Scenarios ("Open", step 6); its scenarios stay as they are.
 
 **Encryption.** As in §Encryption, with the subkey info `"finance-store/pushed-list/v1"` and the associated data
 `"pushed-list\0" + accountId`. The sealed text is `JSON.stringify({ actualAccountId, ids })`. A blob copied to another
@@ -553,12 +556,13 @@ export type Store = {
 ```
 
 `src/store/index.ts` also exports the types `ImportRepository`, `ImportAccountState`, `ImportDocument` and
-`ImportChanges`. No function is added.
+`ImportChanges`. No function is added. `imports` is a required field of `Store`, so no test or caller checks for its
+absence (T065).
 
 #### Rules
 
 **Schema** (migration 3, T064). `SUPPORTED_SCHEMA_VERSION` becomes 3. Stores at version 1 and 2 are migrated when they
-are opened, by the rules of §Scenarios ("Open", step 4); what they hold stays as it is.
+are opened, by the rules of §Scenarios ("Open", step 6); what they hold stays as it is.
 
 ```sql
 CREATE TABLE import_accounts (
@@ -604,11 +608,19 @@ only). `RangeError` for:
 
 - an `accountId` that does not match `^[a-z0-9][a-z0-9-]*$`;
 - a `revision` or `after` that is not a safe integer ≥ 0, or a raw `number` that is not a safe integer ≥ 1;
-- a record `id` that is not a non-empty string, or an id that occurs twice in one `commit`, inserts and updates
-  together;
-- a `day` that is not a real calendar date in the form `YYYY-MM-DD`.
+- a record `id` that is not a non-empty string or holds a lone surrogate (`isWellFormed()` is false), or an id that
+  occurs twice in one `commit`, inserts and updates together. In UTF-8, all lone surrogates become the same character,
+  so two such ids could get the same `record_key`. Ids made by ingest never hold one (T065);
+- a `day` that is not a real calendar date in the form `YYYY-MM-DD`;
+- `changes` that is not an object, or a `deleteRaws`, `insertRecords`, `updateRecords` or `appendEvents` that is not an
+  array (T065).
 
-`TypeError` for a document that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4).
+`TypeError` for a document that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4). This includes
+a `state` that is `undefined`.
+
+All `RangeError` checks come before any document is serialised, and all documents are serialised before the database is
+used. So a later change to an argument never reaches the store (T065). An optional field of `changes` that is
+`undefined` counts as absent.
 
 **Commit.** One `BEGIN IMMEDIATE` transaction, in this order. The first step that fails rolls back everything.
 
@@ -618,12 +630,18 @@ only). `RangeError` for:
 4. `insertRecords`: an existing id gives `already-exists`. `updateRecords`: an id without a row gives `not-found`.
 5. `appendEvents`: each event gets the account's highest event number plus 1, from 1, in the order given.
 6. `putBalance`: writes the row of that day, replacing any row there.
-7. The state is written, sealed for `revision + 1`, and `revision + 1` is returned. A revision above
-   `Number.MAX_SAFE_INTEGER` gives `storage`.
+7. The state is written, sealed for `revision + 1`, and `revision + 1` is returned.
 
-**Reads.** Each read is one transaction. A document that fails to open or to parse gives `storage` for the whole call;
-rows are never skipped silently. An account without rows gives revision 0 and empty lists. Records are ascending by id
-in code-unit order (`<`). Returned values are fresh on every call.
+A new revision or event number above `Number.MAX_SAFE_INTEGER` gives `storage`. Because of the order, a commit may
+delete a raw response and put another one with the same number. `commit` never opens a stored document: it replaces an
+unreadable state, record or balance without an error. Callers read before they commit (T065).
+
+**Reads.** Each read is one transaction, so the revision and the records that `records` returns belong together, also
+when another connection writes. `state` opens the state; `records` takes the revision from its row and does not open
+the state. A document that fails to open or to parse gives `storage` for the whole call; rows are never skipped
+silently. So does a sealed record that is not exactly an object with the keys `id` (a non-empty string) and `document`
+(T065). An account without rows gives revision 0 and empty lists. Records are ascending by id in code-unit order (`<`).
+Returned values are fresh on every call.
 
 **Errors and logs.** Storage errors, and every call after `close()`, give `storage`. The calls do not log. No error
 carries an id, a day, a number or any part of a document. There is no size limit beyond SQLite's own.
@@ -761,14 +779,15 @@ Open, schema and encryption
 - [ ] S9 Opening a path whose directory does not exist creates the directory with mode `0o700` and
       the file with mode `0o600`; `user_version` is 1, and the tables `store_meta` and `scenarios`
       and the `key-check` row exist (POSIX only). Amended in T061 (PL2): `user_version` is 2, and the
-      table `pushed_lists` exists too.
+      table `pushed_lists` exists too. Amended in T065 (IM2): `user_version` is 3, and the five tables
+      of migration 3 exist too.
 - [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
       their modes after open (POSIX only).
 - [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
       there. Reopening with another 32-byte key gives `wrong-key`, and the file bytes are unchanged.
 - [ ] S12 A database with `user_version` 2 gives `{ kind: "schema-too-new", found: 2, supported: 1 }`
       and the file bytes are unchanged. Amended in T061 (PL2): `user_version` 3 gives `found: 3,
-      supported: 2`.
+      supported: 2`. Amended in T065 (IM2): `user_version` 4 gives `found: 4, supported: 3`.
 - [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
       version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
       changed.
@@ -864,7 +883,9 @@ criteria, and every test that sets a version above the supported one uses 3. The
       scenario opens with `ok`, then has `user_version` 2 and the table `pushed_lists`, and the scenario reads back
       unchanged. A database with `user_version` 3 gives `{ kind: "schema-too-new", found: 3, supported: 2 }`, and its
       file bytes are unchanged (amends S12 and example 13). A version-1 store that already holds a table
-      `pushed_lists` gives `open-failed`, and its `user_version` stays 1.
+      `pushed_lists` gives `open-failed`, and its `user_version` stays 1. Amended in T065 (IM2): the new store and the
+      migrated one have `user_version` 3 and also the five tables of migration 3, and the version that is too new is 4,
+      with `supported: 3`.
 - [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
       pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
       saving one account leaves another account's list unchanged; a list is still there after closing and reopening
@@ -884,10 +905,10 @@ criteria, and every test that sets a version above the supported one uses 3. The
 
 ### Import data (T064)
 
-Built by the follow-up store task, not by T064. Tests use temporary directories, synthetic documents and synthetic
-keys. The schema version becomes 3, which amends S1, S9, S12, PL1, PL2 and Scenarios examples 1 and 13. The test-writer
-of the store task updates the tests of those criteria, and every test that sets a version above the supported one uses
-4. The implementer changes no test.
+Specified by T064, checked against the code and built by T065. Tests use temporary directories, synthetic documents and
+synthetic keys. The schema version becomes 3, which amends S1, S9, S12, PL1, PL2 and Scenarios examples 1 and 13. The
+test-writer of T065 updates the tests of those criteria, and every test that sets a version above the supported one
+uses 4. The implementer changes no test.
 
 - [ ] IM1 `src/store/index.ts` also exports the four types of §Import data, and an open store has `imports`. The other
       repositories behave as before.
@@ -895,18 +916,25 @@ of the store task updates the tests of those criteria, and every test that sets 
       store made by the test, holding a scenario and (version 2) a pushed list, open with `ok` at `user_version` 3, and
       both read back unchanged. `user_version` 4 gives `{ kind: "schema-too-new", found: 4, supported: 3 }` with the
       file bytes unchanged. A version-2 store that already holds a table `balances` gives `open-failed`, stays at
-      version 2 and gets none of the other new tables.
+      version 2 and gets none of the other new tables. A version-2 store opened with another key gives `wrong-key`, and
+      its file bytes are unchanged.
 - [ ] IM3 `commit` and the reads behave as in the Import data examples, also after closing and reopening. Changes to one
-      account never change what another account's reads return.
+      account never change what another account's reads return, also when both use the same record id, numbers and day.
+      Changing a returned value, or an argument after `commit` resolves, does not change what is stored.
 - [ ] IM4 A `commit` that fails with `revision-conflict`, `already-exists` or `not-found` changes no row of any table,
       also when the failing change comes after valid ones in the same call. Of two commits with the same `revision`, made
-      through two open stores on one file, exactly one succeeds and the other gives `revision-conflict`.
+      through two open stores on one file, exactly one succeeds and the other gives `revision-conflict`. When the test
+      has set the stored revision or the highest event number to `Number.MAX_SAFE_INTEGER`, a commit that needs the next
+      one gives `storage` and changes no row. So does a commit with `busyTimeoutMs` 0 while another connection holds a
+      write lock.
 - [ ] IM5 After a commit whose state, record ids, records, raw response, event and balance hold distinctive markers, no
       file in the store directory contains a marker as UTF-8, nor the key bytes. A blob copied to another account,
       another record key, number or day, or (state) another revision, and a blob with one flipped byte, each give
-      `storage` from the read that covers it.
+      `storage` from the read that covers it. So does a record sealed by the test whose text has an extra key, no `id`
+      or an empty `id`. Two commits of the same documents store different blobs.
 - [ ] IM6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from
-      an argument. After `close()`, every call gives `storage`.
+      an argument. With both a wrong argument and a document that cannot be written, the error is the `RangeError`. After
+      `close()`, every call with valid arguments gives `storage`. No call writes to `console`.
 - [ ] IM7 Every Import data example below passes as a test; every fixture carries `"_synthetic": true` where it has a
       place for it.
 
@@ -975,6 +1003,8 @@ Import data (property tests, T064):
 - A commit either applies all its changes and raises the revision by exactly 1, or changes nothing.
 - Event numbers of an account are 1, 2, 3, … without gaps, and a saved event never changes.
 - No call removes a record, an event or a balance.
+- For any well-formed record ids, two different ids never share a row, and `records` returns each id exactly as given
+  (T065).
 
 ## Synthetic examples
 
@@ -1013,7 +1043,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 
 | # | Call | Expected |
 |---|---|---|
-| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061) |
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065) |
 | 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
 | 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
 | 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
@@ -1025,7 +1055,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
 | 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
-| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
 
 ### Baseline (T015)
@@ -1209,3 +1239,7 @@ T064 (Import data):
   [L]. This is accepted, because a random key per record would need a scan of all rows to find a record (T064).
 - `records` opens every record of an account on each call. That is fast enough for ten years of a busy account [L];
   it is not measured (T064).
+- Someone who can write to the file can put back an older copy of a row or of the whole file, or delete rows, without
+  an error [L]. Sealing shows a changed or moved document, not an old one in its own place. For a state, the old
+  revision must be put back too. This holds for scenarios and pushed lists as well, and is accepted, because it needs
+  write access to the private data directory [U: decision] (T065).

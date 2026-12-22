@@ -1,6 +1,6 @@
 // Types of src/store § Withholding tables (T009) and § Scenarios (T015). Exported through
 // src/store/index.ts.
-import type { MoneyResult } from "../core/index.js";
+import type { IsoDate, MoneyResult } from "../core/index.js";
 
 /** Pinned description of one income year's table file; the caller fills every field from facts `tax.text_tables.<year>.*`. */
 export type PinnedTablesSource = {
@@ -158,6 +158,8 @@ export type Store = {
    * on unnecessary conditions refuses for a required field (task T061, Decisions).
    */
   readonly pushedLists?: PushedListRepository;
+  /** What the imports keep per account (T065, SPEC § Import data). */
+  readonly imports: ImportRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
@@ -177,6 +179,61 @@ export type PushedListRepository = {
     actualAccountId: string,
     ids: readonly string[],
   ): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+// ---- Import data (T064, T065): src/store/SPEC.md § Import data ----
+
+/** The fetch state of one account. `revision` is 0 and `state` is null when nothing is saved for the account. */
+export type ImportAccountState = { readonly revision: number; readonly state: unknown };
+
+/** One record: its id and its opaque document. */
+export type ImportDocument = { readonly id: string; readonly document: unknown };
+
+/** What one `commit` writes. An absent field changes nothing; `state` is always the full new state. */
+export type ImportChanges = {
+  readonly state: unknown;
+  readonly deleteRaws?: readonly number[];
+  readonly putRaw?: { readonly number: number; readonly document: unknown };
+  readonly insertRecords?: readonly ImportDocument[];
+  readonly updateRecords?: readonly ImportDocument[];
+  readonly appendEvents?: readonly unknown[];
+  /** Replaces the balance saved for that day, if any. */
+  readonly putBalance?: { readonly day: IsoDate; readonly document: unknown };
+};
+
+/** Everything an import keeps. Each call is atomic; documents are encrypted at rest. */
+export type ImportRepository = {
+  state(accountId: string): Promise<MoneyResult<ImportAccountState, RepositoryError>>;
+  /** Every record of the account, ascending by id, with the account's revision. */
+  records(
+    accountId: string,
+  ): Promise<
+    MoneyResult<
+      { readonly revision: number; readonly records: readonly ImportDocument[] },
+      RepositoryError
+    >
+  >;
+  /** One raw response; `not-found` when there is none with this number. */
+  raw(accountId: string, number: number): Promise<MoneyResult<unknown, RepositoryError>>;
+  /** Events with a number above `after`, ascending; 0 gives all. */
+  events(
+    accountId: string,
+    after: number,
+  ): Promise<
+    MoneyResult<readonly { readonly number: number; readonly document: unknown }[], RepositoryError>
+  >;
+  /** Every saved balance of the account, ascending by day. */
+  balances(
+    accountId: string,
+  ): Promise<
+    MoneyResult<readonly { readonly day: IsoDate; readonly document: unknown }[], RepositoryError>
+  >;
+  /** Writes all changes if the account's revision equals `revision`, else none. Returns the new revision. */
+  commit(
+    accountId: string,
+    revision: number,
+    changes: ImportChanges,
+  ): Promise<MoneyResult<number, RepositoryError>>;
 };
 
 /** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */

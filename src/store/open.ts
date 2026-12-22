@@ -11,6 +11,7 @@ import {
   checkPositiveSafeInteger,
 } from "./args.js";
 import type { StoreState } from "./calls.js";
+import { createImportRepository } from "./import-data.js";
 import { createPushedListRepository } from "./pushed-lists.js";
 import { createScenarioRepository } from "./scenarios.js";
 import {
@@ -19,6 +20,7 @@ import {
   readUserVersion,
   runMigration1,
   runMigration2,
+  runMigration3,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
@@ -117,6 +119,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
   // without a key-check row, is left unchanged (S11, S13).
   try {
     if (version < 2) runMigration2(db);
+    if (version < 3) runMigration3(db);
     if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
       closeQuietly(db);
       return fail({ kind: "open-failed" });
@@ -130,12 +133,14 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     db,
     scenarioKey: subkeys.scenario,
     pushedListKey: subkeys.pushedList,
+    importKeys: subkeys.importData,
     maxScenarioBytes,
     closed: false,
   };
   const store: Store = {
     scenarios: createScenarioRepository(state),
     pushedLists: createPushedListRepository(state),
+    imports: createImportRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

@@ -5,13 +5,14 @@ import type { DatabaseSync } from "node:sqlite";
 import { checkRevision, checkScenarioId, serialiseDocument } from "./args.js";
 import {
   fail,
+  openJson,
   read as readIn,
   StorageFailure,
   write as writeIn,
   type R,
   type StoreState,
 } from "./calls.js";
-import { openBlob, scenarioAad, sealBlob } from "./seal.js";
+import { scenarioAad, sealBlob } from "./seal.js";
 import type { ScenarioRecord, ScenarioRepository } from "./types.js";
 
 export type { StoreState } from "./calls.js";
@@ -21,19 +22,8 @@ function isRevision(n: unknown): n is number {
 }
 
 function openRecord(key: Buffer, id: unknown, revision: unknown, blob: unknown): ScenarioRecord {
-  if (typeof id !== "string" || !isRevision(revision) || !(blob instanceof Uint8Array))
-    throw new StorageFailure();
-  const plain = openBlob(key, blob, scenarioAad(id, revision));
-  if (plain === null) throw new StorageFailure();
-  let document: unknown;
-  try {
-    document = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)) as unknown;
-  } catch {
-    throw new StorageFailure();
-  } finally {
-    plain.fill(0);
-  }
-  return { id, revision, document };
+  if (typeof id !== "string" || !isRevision(revision)) throw new StorageFailure();
+  return { id, revision, document: openJson(key, blob, scenarioAad(id, revision)) };
 }
 
 function serialiseWithin(document: unknown, max: number): string | null {

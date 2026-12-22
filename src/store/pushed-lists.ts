@@ -2,17 +2,10 @@
 // document holds the Actual account id and the record ids. Each call is one SQLite transaction; every
 // database or crypto failure becomes `{ kind: "storage" }`. Nothing here logs, and no error carries an
 // id, an Actual account id or a document.
-import { fail, read, StorageFailure, write, type StoreState } from "./calls.js";
-import { openBlob, pushedListAad, sealBlob } from "./seal.js";
+import { checkAccountId } from "./args.js";
+import { fail, openJson, read, StorageFailure, write, type StoreState } from "./calls.js";
+import { pushedListAad, sealBlob } from "./seal.js";
 import type { PushedListRepository } from "./types.js";
-
-/** Account ids as in `src/config/SPEC.md` § Validation rules. */
-const ACCOUNT_ID = /^[a-z0-9][a-z0-9-]*$/;
-
-function checkAccountId(accountId: unknown): asserts accountId is string {
-  if (typeof accountId !== "string" || !ACCOUNT_ID.test(accountId))
-    throw new RangeError("accountId must match ^[a-z0-9][a-z0-9-]*$");
-}
 
 function checkActualAccountId(actualAccountId: unknown): asserts actualAccountId is string {
   if (typeof actualAccountId !== "string" || actualAccountId === "")
@@ -40,17 +33,7 @@ type ListDocument = { readonly actualAccountId: string; readonly ids: readonly s
 
 /** Opens and checks a stored document; anything but exactly the two valid keys throws. */
 function openDocument(key: Buffer, accountId: string, blob: unknown): ListDocument {
-  if (!(blob instanceof Uint8Array)) throw new StorageFailure();
-  const plain = openBlob(key, blob, pushedListAad(accountId));
-  if (plain === null) throw new StorageFailure();
-  let value: unknown;
-  try {
-    value = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(plain)) as unknown;
-  } catch {
-    throw new StorageFailure();
-  } finally {
-    plain.fill(0);
-  }
+  const value = openJson(key, blob, pushedListAad(accountId));
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new StorageFailure();
   const keys = Object.keys(value);
