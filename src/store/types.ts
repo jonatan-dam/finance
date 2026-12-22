@@ -158,6 +158,8 @@ export type Store = {
    * on unnecessary conditions refuses for a required field (task T061, Decisions).
    */
   readonly pushedLists?: PushedListRepository;
+  /** What the imports keep per account (T065, SPEC § Import data). */
+  readonly imports: ImportRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
