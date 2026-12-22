@@ -54,9 +54,11 @@ Stored records and exports:
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T067-plan.md` (5 steps, no open questions). Commits: "T067: hand-off spec", "T067: hand-off
-  tests", "T067: hand-off plan". The tests and stubs from the tests phase:
+- **Phase and state:** implement phase done; all five plan steps are finished.
+- **Done:** commits "T067: date from day number helper", "T067: fetch window", "T067: due rule", "T067: checked stored
+  records". No approved test, fixture, helper or SPEC changed. All 571 tests in `src/ingest` pass.
+  `dateFromDayNumber` was also checked against `dayNumber` for every day of the years 0000 to 9999: no mismatch.
+- **Tests, from the tests phase:**
   - `src/ingest/schedule.decide.test.ts`: F1 to F5, F26, examples R1 to R15 (F25).
   - `src/ingest/schedule.window.test.ts`: F6, examples W1 to W4 (F25), the invariant on `fetchWindow`.
   - `src/ingest/schedule.arguments.test.ts`: F27, each `RangeError` case and its message, and the accepted edges.
@@ -70,11 +72,14 @@ Stored records and exports:
 - **Proof:** `pnpm test:prove` on 2026-12-22 printed: Proof: 302 tests in 8 files pass with the throwaway implementation.
   Shown to fail: 234 on the stubs, 2 on 23 deliberate faults, 2 by the type check only. Not checked (names that existed
   before): 64.
-- **Next step:** after the plan gate, the implement phase: start with step 1 of the plan (`src/ingest/dates.ts`).
-- **Failing checks:** `pnpm exec vitest run src/ingest`: 224 tests fail on the stubs, as intended, and 337 pass.
-  `pnpm typecheck` passes. The other checks were not run in the plan phase, which changed no code. In the sandbox,
-  `format:check` stops on a placeholder file, and B11 and B14 of `src/actual-sync` fail (seen in the tests phase).
-- **Files changed (plan phase):** `docs/tasks/T067-plan.md`, this file, `docs/STATUS.md`.
+- **Next step:** run `pnpm check` outside the sandbox, then the code review and the security review.
+- **Failing checks:** `pnpm check` as one command cannot pass in the sandbox, so its parts were run one by one:
+  - `format:check`: stops on an unreadable placeholder file of the sandbox (`.mcp.json`); it reports no other problem,
+    and `biome ci src/ingest` passes.
+  - `test`: 8676 pass and 9 fail, all of them B11 (7) and B14 (2) of `src/actual-sync`, the known sandbox-only failures.
+  - `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed (implement phase):** `src/ingest/dates.ts`, `src/ingest/schedule.ts`, `src/ingest/stored-records.ts`,
+  `src/ingest/validate.ts`, `src/ingest/index.ts`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is F1 to F6 and F24, as `src/ingest/SPEC.md` § Out of scope lists for this follow-up task [V] (repository
