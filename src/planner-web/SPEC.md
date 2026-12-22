@@ -195,13 +195,27 @@ Two commands start the page [V: decision, owner chose the names]:
 
 | Command | Runs | Purpose |
 |---|---|---|
-| `pnpm finance:web` | `node src/planner-web/main.ts` | The page with the instance config |
-| `pnpm finance:demo` | `node src/planner-web/demo-main.ts` | The same page with synthetic data in a temporary directory |
+| `pnpm finance:web` | `node --disable-sigusr1 src/planner-web/main.ts` | The page with the instance config |
+| `pnpm finance:demo` | `node --disable-sigusr1 src/planner-web/demo-main.ts` | The same page with synthetic data in a temporary directory |
 
 Nothing here is exported from `index.ts`. `main.ts` and `demo-main.ts` are thin entry files: they
-install the `.js` to `.ts` resolve hook (as `src/facts/due-main.ts` does), build the arguments below
-from `process`, and set `process.exitCode`. The work is in `run.ts`, the composition root, and
-`demo.ts`:
+check the start (below), install the `.js` to `.ts` resolve hook (as `src/facts/due-main.ts` does), build
+the arguments below from `process`, and set `process.exitCode`. The work is in `run.ts`, the composition
+root, and `demo.ts`.
+
+**Check of the start** (T063, ADR 0017). Without `--disable-sigusr1`, another process of the same user can
+open the Node.js inspector in the page's process by sending SIGUSR1, and run any code there [V]. The
+page's process holds the store key.
+- When `process.execArgv` does not hold `--disable-sigusr1`, both entry files write only the line `finance:
+  start Node.js with --disable-sigusr1` to stderr and end with exit code 1 [V: decision, owner].
+- This check comes before everything else: no variable or file has been read, no other file of the app has
+  been loaded, and the demo has made no directory.
+- The flag in `NODE_OPTIONS` alone is refused too, because it is not in `process.execArgv` [L, tried on
+  Node.js 26.13.1 on 2026-12-22]. The push command does the same (`src/push-command/SPEC.md` § Entry file).
+- With the flag, SIGUSR1 opens no inspector and the page goes on [L, tried with a small program].
+- Whoever starts `node` directly, for example a service manager, puts the flag on the command line and uses
+  no option that opens the inspector, such as `--inspect`, not even through `NODE_OPTIONS`. The app checks
+  only that the flag is there.
 
 ```ts
 // run.ts
@@ -1452,9 +1466,9 @@ Start and stop
 - [ ] W34 A scenario created in one run is listed in the next run with the same setup.
 - [ ] W35 After `stopped` resolves, the result is 0, a new connection is refused, and the store file can
       be opened again. With `stopped` already resolved at the start, the result is 0 too.
-- [ ] W36 The command itself, run as a child process with a valid setup and a link file, starts from
-      another working directory, stops on `SIGTERM` and on `SIGINT` with exit code 0, and exits with
-      code 1 when `FINANCE_CONFIG` is not set.
+- [ ] W36 (amended by T063) The command itself, run as a child process with `--disable-sigusr1`, a valid
+      setup and a link file, starts from another working directory, stops on `SIGTERM` and on `SIGINT` with
+      exit code 0, and exits with code 1 when `FINANCE_CONFIG` is not set.
 
 Errors
 - [ ] W37 Each of these gives the result 1, the stated message, and nothing on stdout: no
@@ -1489,12 +1503,26 @@ Withholding and log
       `LogEntry`.
 
 Demo
-- [ ] W45 `runDemo` writes `Demo with synthetic data` to stderr and one link to stdout, and the link
+- [ ] W45 (amended by T063) `runDemo` writes `Demo with synthetic data` to stderr and one link to stdout, and the link
       works. While it runs, `tempRoot` has one new directory, with the stated modes, and its config and
       baseline carry `"_synthetic": true`. After the stop the result is 0 and `tempRoot` is empty. With
       the port in use the result is 1, and `tempRoot` is empty too. Two runs use different keys. The
       demo reads neither `FINANCE_CONFIG` nor `FINANCE_SECRETS_DIR`. `package.json` has the two commands
-      as stated, and no new dependency.
+      exactly as in the table of § Startup, with `--disable-sigusr1`, and no new dependency. The demo's
+      entry file, run as a child process with the flag, works as before.
+
+Check of the start (T063). Tests run the entry files as child processes.
+- [ ] W104 `main.ts` with the valid setup and a link file, but without `--disable-sigusr1`, gives exit code 1,
+      an empty stdout, and on stderr exactly the line `finance: start Node.js with --disable-sigusr1`. There
+      is then no link file and no store file. The same holds with the flag only in `NODE_OPTIONS`. Without
+      `FINANCE_CONFIG` the output is the same, so this check comes first.
+- [ ] W105 `demo-main.ts` without the flag, and with the flag only in `NODE_OPTIONS`, gives the same exit code
+      and output as in W104, and its temporary root stays empty.
+- [ ] W106 While the page of `main.ts` runs with the flag, SIGUSR1 opens no inspector: stderr has no `Debugger
+      listening`, and the process listens on the page's port only. The page still answers a request after
+      it, and SIGTERM then ends it with exit code 0. The same check on a small test program without the flag
+      does see an inspector, so the test can fail. Both use a free inspector port, so that tests at the same
+      time do not disturb each other.
 
 ### Interactive pages (T039)
 
@@ -1897,6 +1925,9 @@ Startup (T032). Each row changes the valid setup of § Acceptance criteria, Star
 | Y8 | the port in use | 1; `finance: cannot listen on the configured port (EADDRINUSE)`; no link |
 | Y9 | `tables_dir` is an empty directory; then stop | 0; `finance: warning: withholding tables not loaded (missing)` |
 | Y10 | no baseline file; then stop | 0; the list page says "Baseline file not found" |
+| Y11 (T063) | `node src/planner-web/main.ts`, without the flag | 1; only `finance: start Node.js with --disable-sigusr1`; no link |
+| Y12 (T063) | as Y11, with `NODE_OPTIONS=--disable-sigusr1` | as Y11 |
+| Y13 (T063) | `node src/planner-web/demo-main.ts`, without the flag | as Y11; no temporary directory is made |
 
 Interactive pages (T039). The scenario after X8 has revision 2, and X6's scenario has no changes and
 revision 1. "Header" means `x-csrf-token` with the session's CSRF token.
@@ -2015,7 +2046,7 @@ private instance config. The values below are synthetic.
 T039 adds no config option. The preview is always on, and the forms work the same without scripts.
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
 start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
-none: live updates are always on where scripts run.
+none: live updates are always on where scripts run. T063 adds none: the check of the start cannot be turned off.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -2045,6 +2076,9 @@ the port is part of the private instance setup (ADR 0010).
 - More than one user, accounts or roles. Rate limiting (the token is 256 random bits and single-use).
 - Listening on IPv6 loopback or any non-loopback address.
 - A service file, running in the background, restarting, and reloading the config while running (T032).
+- Checking for `--inspect` and similar options, also in `NODE_OPTIONS`, or for a later option that turns
+  `--disable-sigusr1` off again (T063; § Startup states the requirement). The repository's other Node.js
+  commands, which hold no secrets. A shared file for the hook and signal handling of the entry files.
 - Creating the store key or any other secret, and a first-run assistant (T032).
 - Downloading the withholding tables at startup or with a command (T032).
 - Example scenarios in the demo; the list starts empty (T032).
@@ -2062,7 +2096,10 @@ the port is part of the private instance setup (ADR 0010).
 - How `secret:<name>` references are resolved is settled in T032 (ADR 0012, `src/secret-refs`).
 - `pnpm` passes `SIGTERM` on to the command and waits for it, but then ends by the signal, so the exit code
   is lost [L, tried on 2026-12-21 with pnpm 12.24.0 and `finance:demo`]. A service manager can run
-  `node src/planner-web/main.ts` directly instead. W36 tests the node command, so this does not block.
+  `node --disable-sigusr1 src/planner-web/main.ts` directly instead. W36 tests the node command, so this
+  does not block.
+- T063: a service that runs `node` without `--disable-sigusr1` stops starting after the upgrade, until the
+  flag is added. The message says so. This is intended [V: decision, owner].
 - How long reading and parsing the full tables file takes at startup [U]. It is done only when
   `store.tables_dir` is set.
 - Whether `pnpm finance:web` should refuse a config marked `"_synthetic": true` [?]. Today it accepts it;

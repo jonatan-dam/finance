@@ -281,8 +281,9 @@ Ctrl+C in a terminal, and some service managers, send the signal to the library'
 once, and the call in progress can give `failed` before `stopped` resolves. The clean-up and exit code 2 are the same,
 but stderr can also have a `run stopped at` line.
 
-`--disable-sigusr1` protects only this process. Another Node.js process of the same user without it, such as the planner
-page, can still be taken over by a compromised library in the same way (§Out of scope).
+`--disable-sigusr1` protects only this process. Another Node.js process of the same user without it can still be taken
+over by a compromised library in the same way. The planner page, which holds the store key, therefore also refuses to
+start without it (T063, `src/planner-web/SPEC.md` §Startup).
 
 <a id="check-by-hand"></a>
 
@@ -479,9 +480,9 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
 
 ## Out of scope
 
-- Follow-up task: Planner page: start Node.js with `--disable-sigusr1`. The scripts `finance:web` and `finance:demo` run
-  without it. A compromised library that runs as the same user during a push could open the inspector of the planner
-  page, which holds the store key [L]. To be done before first use of the push command.
+- The planner page's start with `--disable-sigusr1`: T063 (`src/planner-web/SPEC.md` §Startup). A compromised library that
+  runs as the same user during a push could otherwise open the inspector of the planner page, which holds the store key
+  [L]. T063 is merged before first use of the push command, and a planner page that already runs is restarted.
 - Checking for `--inspect` and similar options, or for a later option that turns `--disable-sigusr1` off again
   (§Starting the command states the requirement).
 - A service file or other installation files, and a schedule.
