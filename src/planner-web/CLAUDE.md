@@ -36,6 +36,8 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
 - The access token goes only to `announce`. Tokens, session ids and CSRF tokens are compared in constant time.
 - Startup (`run.ts`) fails closed. The access link goes to stdout only on a terminal, else to the private
   link file, and only once the server listens. stdout gets nothing but links.
+- `main.ts` and `demo-main.ts` refuse to start without `--disable-sigusr1` in `process.execArgv`, before anything
+  else (T063, ADR 0017). `NODE_OPTIONS` alone does not count.
 - Startup messages name rules, kinds and secret names only, never a config or secret value.
 - The demo never reads the instance's environment variables and writes only in its own temporary directory.
 - Results are estimates for planning, not advice; the compare page says so.

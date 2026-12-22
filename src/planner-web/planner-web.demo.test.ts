@@ -216,7 +216,8 @@ describe("W45 a demo that cannot start", () => {
 describe("W45 the commands", () => {
   it("package.json has finance:web and finance:demo as stated (no new dependency: see the W1 import checks)", () => {
     const { scripts } = readJson("package.json") as { scripts: Record<string, string> };
-    expect(scripts["finance:web"]).toBe("node src/planner-web/main.ts");
-    expect(scripts["finance:demo"]).toBe("node src/planner-web/demo-main.ts");
+    // Amended by T063: both start Node.js with the flag.
+    expect(scripts["finance:web"]).toBe("node --disable-sigusr1 src/planner-web/main.ts");
+    expect(scripts["finance:demo"]).toBe("node --disable-sigusr1 src/planner-web/demo-main.ts");
   });
 });

@@ -3,8 +3,8 @@
 - Status: accepted (with the T053 spec, owner), with the rules for a `*` in a path and for SIGUSR1 added in the T054
   spec phase, and the message channel, the replaced `fetch` and the tests with the real library in the T055 spec
   phase, and the reason for the maximum length in the T056 spec phase. The check of `--disable-sigusr1` by the push
-  command was added in the T062 spec phase.
-- Date: 2026-12-19, amended 2026-12-20 and 2026-12-21
+  command was added in the T062 spec phase, and the same check by the planner page in the T063 spec phase.
+- Date: 2026-12-19, amended 2026-12-20, 2026-12-21 and 2026-12-22
 
 ## Context
 
@@ -24,7 +24,8 @@ authority.
 - The process can signal the app's own process, and SIGUSR1 opens the inspector there [V]. The command that starts a
   push therefore runs Node.js with `--disable-sigusr1`. The `actual-sync` module does not check it; the push command
   refuses to start without it (T062). This protects only that process: every other long-running Node.js process of the
-  app that runs as the same user needs the option too.
+  app that runs as the same user needs the option too. The planner page, which holds the store key, and its demo
+  therefore also refuse to start without it (T063).
 - `close` ends the process at once with SIGKILL and does not call the library's shutdown. Only a successful `sync`
   counts, and the next run adds what is missing (ADR 0014).
 - The two processes talk over two plain pipes, with one JSON message per line and a fixed maximum length. The
