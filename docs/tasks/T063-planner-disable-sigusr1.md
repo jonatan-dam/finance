@@ -47,31 +47,26 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
       time do not disturb each other.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase blocked. All tests are written; the two changed scripts in `package.json` need the
-  owner (SCOPE line below).
-- **Done:** commit `T063: hand-off tests`. No stubs were needed, because the public API does not change. Test files:
+- **Phase and state:** tests phase done; the tests gate is next. The two scripts in `package.json` and
+  `allow_deps: true` are committed (`T063: start the planner scripts with --disable-sigusr1`), so W45 can be proven.
+- **Done:** two commits `T063: hand-off tests`. The last session changed no test, only repeated the proof and the checks.
+  No stubs were needed, because the public API does not change. Test files:
   - `src/planner-web/planner-web.startup-flag.test.ts` (new): W104, W105 and W106, Y11 to Y13. Also from § Startup: the
     flag after the program does not count, and a copy of the entry file alone gives the same output.
   - `src/planner-web/planner-web.startup-command.test.ts` (changed): W36 and the demo's entry file of W45, now started
     with the flag. Its helper code moved to the helper below.
   - `src/planner-web/planner-web.demo.test.ts` (changed): W45, only the two expected script texts.
   - `tests/helpers/planner-entry.ts` (new): runs the entry files as child processes.
-- **Proof:** for the first two files, run while the W45 script test had its old text: `Proof: 16 tests in 2 files pass
-  with the throwaway implementation. Shown to fail: 9 on the stubs, 3 on 12 deliberate faults, 0 by the type check only.
-  Not checked (names that existed before): 4.` With all three files as committed: `NOT PROVEN: 1 tests do not pass with
-  the throwaway implementation`, which is only the W45 test of the two scripts in `package.json`.
-- SCOPE: `package.json` must change two existing scripts (W45), and the workflow has no way to do that here. The proof
-  cannot change `package.json`, so the correct W45 test fails in it. The runner also refuses changes to existing scripts
-  after the implement phase without `allow_deps: true`. Proposal: the owner commits both lines on this branch and sets
-  `allow_deps: true` in this file, although no dependency changes. The current entry files also run with the flag:
-  - `"finance:web": "node --disable-sigusr1 src/planner-web/main.ts"`
-  - `"finance:demo": "node --disable-sigusr1 src/planner-web/demo-main.ts"`
-- **Next step:** after the owner's commit, `pnpm task unblock T063 tests`. That session runs `pnpm test:prove`, which
-  should then pass for all three files [L, not run], and ends as done.
-- **Failing checks:** `pnpm test:prove` as above. W104, W105 and the W45 script test fail on the current code, as
-  intended. 9 tests of B11 and B14 fail in the AI sandbox only. Type check, lint and format of the changed files, and
-  `pnpm fixtures:check` pass. The full `pnpm check` was not run.
-- **Files changed:** the four files above, `docs/STATUS.md`, this file.
+- **Proof:** `Proof: 28 tests in 3 files pass with the throwaway implementation. Shown to fail: 9 on the stubs, 8 on 12
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 11.`
+- The W45 test of the two script texts is one of the names that existed before, so the proof did not show that it can
+  fail. It did fail before the scripts were changed, and passes now.
+- **Next step:** the owner reviews the tests at the tests gate. Then the plan and implement phases: the check of the
+  start in `main.ts` and `demo-main.ts`. `package.json` needs no further change.
+- **Failing checks:** all tests were run: 18 of 8208 fail. 9 are the tests of W104 and W105, as intended until the
+  implementation. 9 are tests of B11 and B14, which fail in the AI sandbox only. All other steps of `pnpm check` pass,
+  each run on its own.
+- **Files changed:** the four files above, `package.json` (by the owner), `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk and spec anchor were inferred from the title and the follow-up notes of T062, not asked [U].
