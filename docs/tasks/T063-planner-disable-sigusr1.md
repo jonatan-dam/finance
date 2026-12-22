@@ -47,9 +47,10 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
       time do not disturb each other.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T063-plan.md` is ready for the plan gate (3 steps, no open
-  questions). The tests are approved.
-- **Done:** the plan, commit `T063: hand-off plan`. The approved test files, from the tests phase:
+- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Done:** `T063: refuse to start the planner page without --disable-sigusr1` and
+  `T063: refuse to start the demo page without --disable-sigusr1`. In both entry files the check is the first thing
+  `main` does; the resolve hook and the signal handlers come after it. The approved test files, from the tests phase:
   - `src/planner-web/planner-web.startup-flag.test.ts` (new): W104, W105 and W106, Y11 to Y13. Also from § Startup: the
     flag after the program does not count, and a copy of the entry file alone gives the same output.
   - `src/planner-web/planner-web.startup-command.test.ts` (changed): W36 and the demo's entry file of W45, now started
@@ -60,14 +61,13 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
   deliberate faults, 0 by the type check only. Not checked (names that existed before): 11.`
 - The W45 test of the two script texts is one of the names that existed before, so the proof did not show that it can
   fail. It did fail before the scripts were changed, and passes now.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the check of the start in
-  `src/planner-web/main.ts`. The scripts in `package.json` already have the flag (the owner's commit) and need no
-  further change.
-- **Failing checks:** `pnpm test`: 18 of 8208 fail. 9 are the tests of W104 and W105, as intended until the
-  implementation. The other 9 are taken to be B11 and B14, which fail in the AI sandbox only [L: same count as in the
-  tests phase, names not listed this time].
+- **Next step:** the review of the branch. The order in the two entry files (check, then hook and handlers) is not
+  covered by a test, so the review reads it.
+- **Failing checks:** `pnpm test`: 9 of 8208 fail, all B11 (7) and B14 (2), which fail in the AI sandbox only. All tests
+  of this task pass. `pnpm check` as one command would stop there, so its parts were run on their own, `pnpm test` in
+  two shards; all other parts pass.
 - Before first use of the push command, a planner page that already runs must be restarted.
-- **Files changed:** `docs/tasks/T063-plan.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/planner-web/main.ts`, `src/planner-web/demo-main.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk and spec anchor were inferred from the title and the follow-up notes of T062, not asked [U].
