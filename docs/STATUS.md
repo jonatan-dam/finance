@@ -16,10 +16,7 @@ First, a short browser check with `pnpm finance:demo` (synthetic data only): T04
 1. Store: import data tables (`src/store/SPEC.md` § Import data, IM1 to IM7).
 2. Config: fetch settings for ingest.
 3. Ingest: due rule, fetch window and stored state (F1 to F6, F24).
-
-Then the other follow-ups of T064 in `src/ingest/SPEC.md` § Out of scope (import run, consent, import command, push
-source), and reconcile (daily balance check; the SPEC is a draft) with alerts after it.
-
+Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
