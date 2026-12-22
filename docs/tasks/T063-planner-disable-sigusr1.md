@@ -47,15 +47,31 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
       time do not disturb each other.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** § Startup has the flag in the command table, the check of the start, W36 and W45 amended, W104 to W106 and
-  examples Y11 to Y13. The push command's SPEC and ADR 0017 refer to it. Commit `T063: hand-off spec`.
-- **Next step:** after approval of the spec, the tests phase: change the tests of W36 and W45 so that they start the
-  entry files with the flag and expect the new script texts, and add tests for W104 to W106. PE2 and PE6 in
-  `src/push-command/` are the pattern.
-- **Failing checks:** none known; no check was run beyond the commit hooks, because only documents changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/push-command/SPEC.md`,
-  `docs/adr/0017-actual-process-limits.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase blocked. All tests are written; the two changed scripts in `package.json` need the
+  owner (SCOPE line below).
+- **Done:** commit `T063: hand-off tests`. No stubs were needed, because the public API does not change. Test files:
+  - `src/planner-web/planner-web.startup-flag.test.ts` (new): W104, W105 and W106, Y11 to Y13. Also from § Startup: the
+    flag after the program does not count, and a copy of the entry file alone gives the same output.
+  - `src/planner-web/planner-web.startup-command.test.ts` (changed): W36 and the demo's entry file of W45, now started
+    with the flag. Its helper code moved to the helper below.
+  - `src/planner-web/planner-web.demo.test.ts` (changed): W45, only the two expected script texts.
+  - `tests/helpers/planner-entry.ts` (new): runs the entry files as child processes.
+- **Proof:** for the first two files, run while the W45 script test had its old text: `Proof: 16 tests in 2 files pass
+  with the throwaway implementation. Shown to fail: 9 on the stubs, 3 on 12 deliberate faults, 0 by the type check only.
+  Not checked (names that existed before): 4.` With all three files as committed: `NOT PROVEN: 1 tests do not pass with
+  the throwaway implementation`, which is only the W45 test of the two scripts in `package.json`.
+- SCOPE: `package.json` must change two existing scripts (W45), and the workflow has no way to do that here. The proof
+  cannot change `package.json`, so the correct W45 test fails in it. The runner also refuses changes to existing scripts
+  after the implement phase without `allow_deps: true`. Proposal: the owner commits both lines on this branch and sets
+  `allow_deps: true` in this file, although no dependency changes. The current entry files also run with the flag:
+  - `"finance:web": "node --disable-sigusr1 src/planner-web/main.ts"`
+  - `"finance:demo": "node --disable-sigusr1 src/planner-web/demo-main.ts"`
+- **Next step:** after the owner's commit, `pnpm task unblock T063 tests`. That session runs `pnpm test:prove`, which
+  should then pass for all three files [L, not run], and ends as done.
+- **Failing checks:** `pnpm test:prove` as above. W104, W105 and the W45 script test fail on the current code, as
+  intended. 9 tests of B11 and B14 fail in the AI sandbox only. Type check, lint and format of the changed files, and
+  `pnpm fixtures:check` pass. The full `pnpm check` was not run.
+- **Files changed:** the four files above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Module, type, risk and spec anchor were inferred from the title and the follow-up notes of T062, not asked [U].
@@ -73,3 +89,11 @@ Spec phase (2026-12-22):
 - W106 sends SIGUSR1 only to the page of `main.ts`. For the demo, W45 and W105 show that it has the flag [U: decision].
 - ADR 0017 is amended with one sentence; no new ADR. 3 new and 2 amended criteria, so no split.
 - No new public fact, config option or dependency.
+
+Tests phase (2026-12-22):
+- The W45 script test keeps its exact check with the new texts, instead of leaving the scripts to the review as T062 did,
+  because it is an approved test and the criterion says "exactly" [U: decision].
+- W106 waits at least 1 s after SIGUSR1, and at least five times as long as the program without the flag needed to open
+  its inspector in the same test, as in PE6 [U: decision]. It passed 6 times in a row [L].
+- With the flag, Node.js does not run a SIGUSR1 handler of the program either [L, tried on Node.js 26.13.1]. The faults
+  for W106 therefore open an inspector or one more port at the start, not on the signal.
