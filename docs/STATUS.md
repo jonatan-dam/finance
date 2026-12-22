@@ -7,17 +7,17 @@ Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai
 
 ## Current task
 T069 (ingest: import run; `src/ingest/SPEC.md` § Order of a run, F7 to F10, F12 to F16, F18 to F22, F37, X1 to X9):
-implemented, waits for the reviews (one SPEC-QUESTION, built as the plan recommends). T068 is merged; its plan's two open questions are built as recommended, untested [U].
-Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T068, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
+**merged**. One SPEC-QUESTION, built as the plan recommends. T068 is merged; its plan's two open questions are built as recommended, untested [U].
+Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T069, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T069 Ingest: import run: code review and security review, then merge.
-2. Consent command, with stored sessions, consent ids and account links.
-3. Import command, and reading stored records in the push command.
-Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
+1. Consent command, with stored sessions, consent ids and account links.
+2. Import command, and reading stored records in the push command.
+3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
+Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
@@ -29,6 +29,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
+- T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U].
 - T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

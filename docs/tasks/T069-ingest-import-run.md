@@ -86,7 +86,7 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
       `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), which then have eight names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 7 steps of the plan are built, and no approved test, fixture or helper changed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T069: share helpers inside the ingest module", "T069: pure changes of the fetch state" and
   "T069: import run over all banks and accounts". All 948 tests of `src/ingest` pass.
 - The approved tests, from the tests phase (commit "T069: hand-off tests"):
