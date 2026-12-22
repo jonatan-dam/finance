@@ -86,13 +86,31 @@ store error is needed. All data are synthetic. F11 and F17 of T068 also hold in 
       `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), which then have eight names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** `src/ingest/SPEC.md` § Order of a run made complete for the run: steps 2 and 3 swapped, outcomes after an
-  error, late responses, clock failures; criteria F7 to F10, F12 to F16, F18 to F22 made exact, F37 new; examples X7 to
-  X9 new; the invariant about crashes corrected. Commit "T069: hand-off spec".
-- **Next step:** the owner approves or rejects the spec; then the tests phase writes tests for the criteria above.
-- **Failing checks:** none known; `pnpm check` was not run, since only documents changed.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** the stub of `runImport`, the types of the run, and the tests below. Commit "T069: hand-off tests".
+  - `src/ingest/import-run.arguments.test.ts`: F7, and the types of F37.
+  - `src/ingest/import-run.examples.test.ts`: F25, the examples X1 to X9, with the aggregator route over a fake adapter.
+  - `src/ingest/import-run.storing.test.ts`: F8, F9, F10 (with F11 in a run) and F12 (with F17 in a run).
+  - `src/ingest/import-run.limits.test.ts`: F13, F14, F15, and the daily limit from the config or the fact.
+  - `src/ingest/import-run.recovery.test.ts`: F16 and F19.
+  - `src/ingest/import-run.overlap.test.ts`: F18; fast-check orders the store calls of two runs.
+  - `src/ingest/import-run.errors.test.ts`: F20 and F22.
+  - `src/ingest/import-run.order.test.ts`: F21.
+  - `src/ingest/import-run.properties.test.ts`: the invariants about sequences of runs with crashes, clock steps and
+    failing requests: the daily limit, requests per attempt, `importedTo`, no older data within a run, no duplicates.
+  - `dedup.boundaries.test.ts` (D23) and `dedup.amounts.test.ts` (D28): the two lists, now with eight names (F37).
+  - Shared: `tests/helpers/import-run.ts` and `fixtures/ingest/run-setup.json`.
+- Proof: 274 tests in 11 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 2 on 34
+  deliberate faults, 1 by the type check only. Not checked (names that existed before): 94.
+- **Next step:** the owner approves or rejects the tests; then the plan phase starts.
+- **Failing checks:** `pnpm test`: the 172 tests that call `runImport` fail on the stub, as intended, and 9 tests of B11
+  and B14 fail inside the AI sandbox only (known). Type check, lint and `fixtures:check` pass.
+- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, the test files, helper and fixture above, this file,
+  `docs/STATUS.md`.
+- SPEC-QUESTION: § Order of a run says that nothing is read for a `stopped` account, and also that the states of all
+  accounts of a bank are read at its start. The tests ask for no store call at all only when `stopped()` is true from
+  the start of the run; whether an account that is stopped later may have been read at the start of its bank is not
+  tested.
 
 ## Decisions and assumptions (with labels)
 - Risk is security: the task controls when requests are sent and handles raw bank responses, stored bank data and

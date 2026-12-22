@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T069 (ingest: import run; `src/ingest/SPEC.md` § Order of a run, F7 to F10, F12 to F16, F18 to F22, F37, X1 to X9): spec
-written, waits for the spec gate. T068 is merged; its plan's two open questions are built as recommended, untested [U].
+T069 (ingest: import run; `src/ingest/SPEC.md` § Order of a run, F7 to F10, F12 to F16, F18 to F22, F37, X1 to X9): tests
+written and proven, wait for the tests gate (one SPEC-QUESTION in the task file). T068 is merged; its plan's two open questions are built as recommended, untested [U].
 Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T068, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T069 Ingest: import run: tests phase, after the spec gate.
+1. T069 Ingest: import run: plan phase, after the tests gate.
 2. Consent command, with stored sessions, consent ids and account links.
 3. Import command, and reading stored records in the push command.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.

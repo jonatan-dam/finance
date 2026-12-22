@@ -53,8 +53,9 @@ beforeEach(() => {
 });
 
 describe("D23 src/ingest/index.ts exports exactly the names in § Public API", () => {
-  // T067 (F28) adds decideFetch, fetchWindow and storedRecords; T068 (F36) adds createEnableBankingRoute.
-  it("the runtime exports are exactly the seven functions of § Public API (no date helper, no importStored)", () => {
+  // T067 (F28) adds decideFetch, fetchWindow and storedRecords; T068 (F36) adds createEnableBankingRoute;
+  // T069 (F37) adds runImport.
+  it("the runtime exports are exactly the eight functions of § Public API (no date helper, no importStored)", () => {
     expect(Object.keys(ingest).sort()).toEqual([
       "applyPlan",
       "createEnableBankingRoute",
@@ -62,6 +63,7 @@ describe("D23 src/ingest/index.ts exports exactly the names in § Public API", (
       "fetchWindow",
       "ingestRules",
       "planImport",
+      "runImport",
       "storedRecords",
     ]);
     for (const name of Object.keys(ingest))

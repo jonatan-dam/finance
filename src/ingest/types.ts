@@ -1,6 +1,7 @@
 // Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments;
-// § Schedule, the parts of T067 and T068).
+// § Schedule, the parts of T067, T068 and T069).
 import type { AccountBalance, FetchBatch, IsoDate, Money, MoneyResult } from "../core/index.js";
+import type { ImportRepository } from "../store/index.js";
 
 // ---- Rules ----
 
@@ -203,7 +204,7 @@ export type BankRoute = {
 
 // ---- Import of a stored response (T068, SPEC § Import of a stored response) ----
 
-/** What `importStored` did with each part. Not exported from index.ts before the run is (SPEC § Schedule). */
+/** What the import of a stored response did with each part of it. */
 export type ImportOutcome = {
   readonly transactions:
     | { readonly kind: "none" }
@@ -220,3 +221,57 @@ export type ImportOutcome = {
     | { readonly kind: "saved" }
     | { readonly kind: "failed"; readonly code: string };
 };
+
+// ---- Run (T069, SPEC § Order of a run) ----
+
+export type ImportBank = {
+  readonly bankId: string;
+  readonly consent: Consent | null;
+  readonly route: BankRoute;
+  /** `linked` is false when the current consent does not cover the account. */
+  readonly accounts: readonly { readonly accountId: string; readonly linked: boolean }[];
+};
+
+export type ImportRunInput = {
+  readonly banks: readonly ImportBank[];
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Fact `enable_banking.background_fetches_per_day`. */
+  readonly factMaxPerDay: number;
+  /** Config `sync.max_fetches_per_day`, or null. */
+  readonly configMaxPerDay: number | null;
+  readonly window: WindowRules;
+  readonly rawRetentionDays: number;
+  /** Fact `enable_banking.rate_limit_pause`. */
+  readonly rateLimitPauseMinutes: number;
+};
+
+export type ImportDeps = {
+  readonly imports: ImportRepository;
+  readonly now: () => Date;
+  /** True once the run should start no further account. */
+  readonly stopped?: () => boolean;
+  /** Called with each outcome as soon as the account is finished. */
+  readonly report?: (outcome: AccountOutcome) => void;
+};
+
+export type FetchOutcome =
+  | { readonly kind: "skipped"; readonly reason: SkipReason }
+  /** One attempt was made; each part is "ok" or the kind or code of its error. */
+  | { readonly kind: "attempted"; readonly transactions: string; readonly balances: string }
+  /** The store failed or holds data that ingest cannot read. */
+  | { readonly kind: "error"; readonly code: "storage" | "stored-invalid" | "conflict" };
+
+/** Ids, counts and kinds only. */
+export type AccountOutcome = {
+  readonly accountId: string;
+  /** Import of a response left from an earlier run; null when there was none. */
+  readonly retried: ImportOutcome | null;
+  readonly fetch: FetchOutcome;
+  /** Import of the response fetched in this run; null when nothing was fetched and stored. */
+  readonly imported: ImportOutcome | null;
+};
+
+export type ImportRunError =
+  | { readonly kind: "limit-above-fact" }
+  | { readonly kind: "too-many-sync-times"; readonly times: number; readonly maxPerDay: number };
