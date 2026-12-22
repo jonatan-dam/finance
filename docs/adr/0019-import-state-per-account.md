@@ -1,6 +1,6 @@
 # ADR 0019: Import data: one revision per account, sealed documents, keyed record ids
 
-- Status: proposed
+- Status: accepted (2026-12-22, owner)
 - Date: 2026-12-22
 
 ## Context
