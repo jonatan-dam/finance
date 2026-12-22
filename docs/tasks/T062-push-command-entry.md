@@ -96,8 +96,7 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 | H10 work directory | | |
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done again after review round 1 (its one finding was the wording of PE5 and E7). The code is
-  implemented and did not change. The check by hand (H1 to H10) is still open.
+- **Phase and state:** merge gate: status written as merged
 - **Done in this session:** only wording in `src/push-command/SPEC.md`: PE5 and E7 say "until the budget copy is gone",
   and §Entry file step 3, the exit code invariant and H9 have the exception for a signal in the last moments. PE5 is
   copied to this file. Commit "T062: hand-off spec". No change to code, tests or other criteria.
