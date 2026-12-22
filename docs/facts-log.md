@@ -1114,3 +1114,29 @@ were read through a fetch tool that gives short quotes and summaries; nothing wa
   (https://nodejs.org/en/blog/vulnerability/december-2025-security-releases: 20.20.0, 22.22.0, 24.13.0, 25.3.0).
   Not read: the backports to the 20.x, 24.x and 25.x lines, which 24.x release blocks the FileHandle forms, and
   whether the 26.9.0 audit-mode change affects this check.
+
+## 2026-12-22 — reverify lending.total_debt.student_loans_and_joint_debt
+Checked 2026-12-22 by a reverify-facts session with web access. finanstilsynet.no and regjeringen.no still could not
+be fetched (permission not granted); search summaries of their pages were not used for the value or label.
+- lending.total_debt.student_loans_and_joint_debt: "unknown"/? -> "unknown"/?, status unknown. checked_on stays empty
+  because the current guidance was not read. next_check 2027-01-22 (no trigger; a retry needs fetch access to
+  finanstilsynet.no).
+  - Unreachable, to read next: Finanstilsynet's guidance "Praksis for lån til forbrukere", page
+    https://www.finanstilsynet.no/nyhetsarkiv/rundskriv/2024/praksis-for-lan-til-forbrukere/ and PDF
+    https://www.finanstilsynet.no/contentassets/92f054dcf46040a1990e6c20c7133a55/praksis-for-lan-til-forbrukere2.pdf.
+    According to search summaries only, it is from December 2024 and replaces circular 6/2022. No copy was found on
+    Lovdata.
+  - Current regulation, read again through a fetch tool that gives short quotes:
+    https://lovdata.no/dokument/SF/forskrift/2020-12-09-2648 (Finansdepartementet via Lovdata, last amended by
+    FOR-2024-12-04-2925, in force 2024-12-31). Still silent on all three questions: the tool reported no occurrence of
+    studielån, utdanningslån, Lånekassen, medlåntaker or samskyldner, and no definition of "samlede gjeld". Quote § 6:
+    "Finansforetaket skal ikke yte lån dersom kundens samlede gjeld overstiger fem ganger årsinntekt." Quote § 5,
+    stress test only: "For rammekreditter skal full utnyttelse av samlede rammer ligge til grunn for vurderingen."
+  - Background only, read in full: https://lovdata.no/static/RFT/rft-2022-0006.pdf (Finanstilsynet via Lovdata,
+    circular 6/2022, 2022-12-19; on the regulation as amended from 2023-01-01, before the 2024 amendment). It has no
+    section on § 6, does not name student loans, and does not say how debt is counted between co-borrowers. Quote on
+    § 4 (documentation): "Det innebærer at det må innhentes informasjon om alle kundens gjeldsposter og rente- og
+    avdragsvilkår i de enkelte låneavtalene, med mindre gjeldsposten er uvesentlig for en samlet vurdering av
+    betjeningsevnen." Quote on the flexibility quota (§§ 12, 15, 17), not on debt to income: "Rammekreditter skal
+    medregnes med totalt innvilget kredittbeløp." The first quote fits counting student loans, but that is an
+    inference, so it supports no label here.
