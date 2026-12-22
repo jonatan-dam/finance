@@ -340,7 +340,7 @@ export type StoreConfig = {
 - `ingest` is a required top-level object with three required fields (T010):
   `pending_match_window_days` (integer ≥ 0), `pending_amount_tolerance_ore` (Money ≥ 0) and
   `pending_stale_after_days` (integer ≥ 1). All are safe integers; fractions, strings and negatives
-  are rejected.
+  are rejected. The optional fourth field `fetch` is in § Ingest fetch options (T066).
 - `profiles.<id>.pending_match` is optional. When present it is an object with `window_days`
   (integer ≥ 0) and/or `amount_tolerance_ore` (Money ≥ 0), at least one of them. An empty object
   is rejected at `profiles.<id>.pending_match` (T010).
@@ -604,6 +604,78 @@ run time. Config does not compare `start_date` with today (it reads no clock), w
 with a loan. There is no rule between `encryption_password_ref` and the other `*_ref` fields; it may name
 the same secret. An `account_id` is not compared with the app's own account ids. Whether the id exists in
 the budget, or the account there is closed, is found at run time (`resolvePushTargets`).
+
+<a id="ingest-fetch-options"></a>
+
+### Ingest fetch options
+
+Specified in T066. These are the instance-config fields that `src/ingest/SPEC.md` § Config options (Schedule,
+T064) defines for the scheduled import: an optional lower daily limit in `sync`, and the optional section
+`ingest.fetch`. Config validates the fields and returns them. It does not compute a fetch window, compare a
+value with a fact, delete a raw response or build `ImportRunInput`; the import run and its composition root
+(follow-up ingest tasks) do that.
+
+```ts
+/** (T002; T066 adds the last field) When accounts are fetched. */
+export type SyncConfig = {
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Lowers the number of fetch attempts per account and day; a safe integer ≥ 1; absent when the input has none (T066). */
+  readonly max_fetches_per_day?: number;
+};
+
+/** Settings of the scheduled import (T066, `src/ingest/SPEC.md` § Schedule). */
+export type IngestFetchConfig = {
+  /** Days fetched again before the end of the last imported window; integer 0–3650. */
+  readonly overlap_days: number;
+  /** How many days back the first fetch of an account goes; integer 1–3650. */
+  readonly first_fetch_days: number;
+  /** Raw responses older than this many days are deleted; integer 1–3650. */
+  readonly raw_retention_days: number;
+};
+
+/** (T010; T066 adds `fetch`) Ingest settings. Fields not shown are unchanged. */
+export type IngestConfig = {
+  // ...every field of IngestConfig above, unchanged...
+  /** Absent when the input has none; only the import command needs it (T066). */
+  readonly fetch?: IngestFetchConfig;
+};
+```
+
+`src/config/index.ts` exports the type `IngestFetchConfig`. No function is added or changed.
+
+#### Validation rules (T066)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are
+fixed and contain no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `sync.max_fetches_per_day` | optional; a safe JSON integer ≥ 1, no upper bound here. When absent, the returned `sync` has no such key | `sync.max_fetches_per_day` |
+| `ingest.fetch` | optional; an object with exactly the three keys below, all required. When absent, the returned `ingest` has no `fetch` key | `ingest.fetch`; a missing or unknown key at `ingest.fetch.<key>` |
+| `ingest.fetch.overlap_days` | a JSON integer from 0 to 3650 | `ingest.fetch.overlap_days` |
+| `ingest.fetch.first_fetch_days` | a JSON integer from 1 to 3650 | `ingest.fetch.first_fetch_days` |
+| `ingest.fetch.raw_retention_days` | a JSON integer from 1 to 3650 | `ingest.fetch.raw_retention_days` |
+
+Fractions, strings, `null`, booleans and values out of range are rejected for all four integers.
+
+The upper bound 3650 (about ten years) is a technical range check. It keeps the import run's date
+arithmetic inside valid dates, and it means that raw responses cannot be kept without limit. It is not a
+bank's limit.
+
+**No default is filled in.** The default of `sync.max_fetches_per_day` is the fact
+`enable_banking.background_fetches_per_day`, which config may not read; the import run applies it. The three
+fields of `ingest.fetch` have no default at all. A config without the new fields stays valid, and its
+returned value is the same as before T066.
+
+**No other rule.** These combinations load:
+- More `sync.times` than `sync.max_fetches_per_day`. The import run refuses them (`too-many-sync-times`),
+  so the rule stays in one place and other commands still start.
+- A `sync.max_fetches_per_day` above the fact. The import run refuses it (`limit-above-fact`).
+- `ingest.fetch.overlap_days` below `ingest.pending_stale_after_days`. It is advised against, because a
+  pending item older than the fetch window is never marked as vanished, but config has no warning channel.
+- Any relation between the three fields of `ingest.fetch`, and between them and `profiles.<id>.consent_days`.
+- `ingest.fetch` without `sync.max_fetches_per_day`, and the other way round.
 
 ## Acceptance criteria
 
@@ -1175,6 +1247,48 @@ has no `actual`. "A third account" is `{"id": "acc-003", "bank": "bank-a", "nick
       repeats occur, valid and invalid `start_date` values, and `work_dir` strings built from `/`, `.`,
       `..`, `*`, letters, non-ASCII letters, whitespace and control characters.
 
+### Ingest fetch options (T066)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: it has two `sync.times`,
+`ingest.pending_stale_after_days` 10, no `sync.max_fetches_per_day` and no `ingest.fetch`. `F` is
+`{"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}`. Cases for one field of
+`ingest.fetch` set `ingest.fetch` to `F` with that field changed.
+
+- [ ] FS1 Approved tests: the tests phase changes only two of them, because they state that `ingest` has
+      exactly three fields. In `src/config/config.ingest-types.test.ts`, the exact type of `IngestConfig`
+      gets `readonly fetch?: IngestFetchConfig`. In `src/config/config.ingest-matching.test.ts`, the M1 test
+      of the example's `ingest` keys checks that the three T010 fields are present, and allows `fetch`. All
+      other approved tests pass unchanged. If any other approved test fails, the phase stops and reports it.
+- [ ] FS2 Example: `config/example.json` has `ingest.fetch` equal to `F` and `sync.max_fetches_per_day` `4`,
+      which is not below its number of `sync.times`. It loads with `ok: true`, and the returned config holds
+      these values unchanged.
+- [ ] FS3 Without the new fields: the fixture loads, the returned `sync` has no `max_fetches_per_day` key
+      and the returned `ingest` has no `fetch` key (`in` is false for both). Each of the two alone, and both
+      together, also load; the one left out is absent from the returned config.
+- [ ] FS4 `sync.max_fetches_per_day` accepts `1`, `2` and `9007199254740991`, returned unchanged. It rejects
+      `0`, `-1`, `1.5`, `"2"`, `null`, `true`, `[2]` and `9007199254740992`, at `sync.max_fetches_per_day`.
+- [ ] FS5 `ingest.fetch` as a whole: `F` loads and the returned `ingest.fetch` deep-equals it. `null`, `[]`,
+      `"x"`, `1` and `true` are rejected at `ingest.fetch`. `{}` gives exactly three issues, one at each of
+      the three field paths. `F` with one field removed gives exactly one issue, at that field's path, for
+      each of the three. `F` with an extra key `note` is rejected at `ingest.fetch.note`.
+- [ ] FS6 Bounds: `overlap_days` accepts `0`, `1` and `3650`; `first_fetch_days` and `raw_retention_days`
+      accept `1`, `2` and `3650`; each is returned unchanged. `first_fetch_days` and `raw_retention_days`
+      reject `0`. All three reject `-1`, `3651`, `1.5`, `"10"`, `null`, `true` and `9007199254740992`, each
+      at its own path.
+- [ ] FS7 No cross-field check; each of these loads: four `sync.times` with `max_fetches_per_day` `1`;
+      `max_fetches_per_day` `1000`; `overlap_days` `0` with `pending_stale_after_days` `10`; `overlap_days`
+      `3650` with `first_fetch_days` `1`; `raw_retention_days` `1` with `overlap_days` `3650`.
+- [ ] FS8 Together and without values: one config with `max_fetches_per_day` `987654.5`, `overlap_days`
+      `987653.5`, `first_fetch_days` `987652.5` and `raw_retention_days` `"zz-distinct-days-zz"` gives
+      issues at all four paths. No issue `message` and no `formatConfigIssues` line contains any of these
+      values.
+- [ ] FS9 Types and freezing (type-level test, plus `Object.isFrozen`): `IngestFetchConfig` is exported from
+      `src/config/index.ts` and has exactly the three required readonly `number` fields. `SyncConfig` is
+      exactly `times`, `timezone` and the optional `max_fetches_per_day?: number`, all readonly. In a loaded
+      config with `F`, `ingest.fetch` is frozen.
+- [ ] FS10 Property tests (fast-check) check every T066 invariant below. The generators cover both new parts
+      present and absent, and integers inside, at and outside each bound.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1316,6 +1430,18 @@ Property-test invariants (T060; generators as in AS12):
 - Validity does not depend on `start_date` values relative to each other, to a loan's dates or to the
   app's account ids: changing a valid `start_date` to another valid date adds or removes no issue.
 
+Property-test invariants (T066; generators as in FS10):
+- In every `ok` config, `sync.max_fetches_per_day` is absent or a safe integer ≥ 1. `ingest.fetch` is absent
+  or has exactly its three fields, each an integer inside its bounds.
+- For any integer `n` from −10 to 5000 set as one field of a valid `ingest.fetch`, the config is valid
+  exactly when `n` is inside that field's bounds. When it is not, there is exactly one issue, at that field.
+- The new fields are returned exactly as in the input: present with the same value, or absent.
+- Removing `sync.max_fetches_per_day` or `ingest.fetch` from a valid config keeps it valid and changes
+  nothing else in the returned config.
+- Validity does not depend on how the new fields relate to each other, to the number of `sync.times` or to
+  `pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
+  removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1416,6 +1542,15 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `actual.work_dir: "/run/example-app/../actual"` | `invalid-schema` at `actual.work_dir` |
 | `actual.work_dir: "/run/example-app/act*"` | `invalid-schema` at `actual.work_dir` |
 | no `actual.encryption_password_ref` | `ok: true`; the returned `actual` has no such key |
+| no `sync.max_fetches_per_day`, no `ingest.fetch` (T066) | `ok: true`; neither key in the returned config |
+| `ingest.fetch: {"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}` (T066) | `ok: true`, returned unchanged |
+| `ingest.fetch: {"overlap_days": 10, "first_fetch_days": 90}` | `invalid-schema` at `ingest.fetch.raw_retention_days` |
+| `ingest.fetch: {}` | `invalid-schema` at each of the three field paths |
+| `ingest.fetch.overlap_days: 0`, `ingest.pending_stale_after_days: 10` | `ok: true` (no cross-check) |
+| `ingest.fetch.first_fetch_days: 3651` | `invalid-schema` at `ingest.fetch.first_fetch_days` |
+| `ingest.fetch.raw_retention_days: 0` | `invalid-schema` at `ingest.fetch.raw_retention_days` |
+| `sync.max_fetches_per_day: 0` (T066) | `invalid-schema` at `sync.max_fetches_per_day` |
+| four `sync.times`, `sync.max_fetches_per_day: 2` | `ok: true` (the import run refuses it) |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1436,6 +1571,11 @@ Actual sync example (synthetic, T060):
 "encryption_password_ref": "secret:actual-encryption-password", "step_timeout_ms": 60000}`. Account:
 `{"id": "acc-001", ..., "actual": {"account_id": "synthetic-actual-account-1", "start_date": "2026-03-01"}}`;
 a second account without `actual` is not pushed. This loads with `ok: true`.
+
+Ingest fetch example (synthetic, T066):
+`"sync": {"times": ["06:00", "16:00"], "timezone": "Europe/Oslo", "max_fetches_per_day": 2}` and
+`"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10,
+"fetch": {"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}}`. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -1533,6 +1673,11 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `actual.work_dir` | absolute path without `..`, `*`, whitespace or control characters | required | Directory for the budget copy that exists during a run. At run time it must exist on a local file system, outside this repository, with access for the app's user only (mode 0700); a memory-backed directory is recommended, because the copy is unencrypted (T060) | `"/run/example-app/actual"` |
 | `actual.encryption_password_ref` | `secret:<name>` | absent (an encrypted budget is refused) | Reference to the password of a budget with end-to-end encryption (T060) | `"secret:actual-encryption-password"` |
 | `actual.step_timeout_ms` | integer 1–2147483647 | required | Time limit for one client call, a full budget download included (T060) | `60000` |
+| `sync.max_fetches_per_day` | integer ≥ 1 | absent (the import run uses the fact `enable_banking.background_fetches_per_day`) | Lowers the number of fetch attempts per account and day. The import run refuses a value above the fact, and more `sync.times` than the limit (T066, `src/ingest/SPEC.md` § Schedule) | `2` |
+| `ingest.fetch` | object | absent (only the import command refuses to start) | Settings of the scheduled import (T066) | see below |
+| `ingest.fetch.overlap_days` | integer 0–3650 | required with the section | Days fetched again before the end of the last imported window. At least `ingest.pending_stale_after_days` is advised: a pending item older than the window is never marked as vanished (T066) | `10` |
+| `ingest.fetch.first_fetch_days` | integer 1–3650 | required with the section | How many days back the first fetch of an account goes. A bank may allow less (fact `enable_banking.background_history_depth`) (T066) | `90` |
+| `ingest.fetch.raw_retention_days` | integer 1–3650 | required with the section | Raw bank responses are deleted when they are older than this; a lower value keeps less data (T066) | `30` |
 
 ## Out of scope
 
@@ -1625,6 +1770,13 @@ values in `config/example.json`. Owner values live in the private instance confi
     options from config (the follow-up push task).
   - Storing the `pushed` list, wiring fetch, store and push, the stop-signal handler, the push command with
     `--disable-sigusr1` and the check by hand (the follow-up push task).
+- T066 leaves these out:
+  - Comparing `sync.max_fetches_per_day` or the number of `sync.times` with the fact, and with each other
+    (`runImport`, `src/ingest/SPEC.md` F7; decided at the T066 interview).
+  - A rule or warning for `overlap_days` below `pending_stale_after_days` (decided at the T066 interview).
+  - Defaults for the new fields.
+  - The due rule, the fetch window, the import run and deleting old raw responses (follow-up ingest tasks),
+    and refusing to start without `ingest.fetch` (the import command).
 
 ## Open questions
 
@@ -1693,3 +1845,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 - `work_dir` allows non-ASCII characters and `\`, which the path rules of `openWorkFolder` accept [L]. If
   the permission model of the library's process turns out to treat another character like `*`, config
   should reject it too [?] (T060).
+- The upper bound 3650 of the three `ingest.fetch` day counts is a technical range check, not a bank's limit
+  or a legal retention limit, so it is not a fact [U: decision] (T066).
+- How far back a given bank lets the first fetch go is not published [V] (fact
+  `enable_banking.background_history_depth`, checked 2026-12-22). A `first_fetch_days` that a bank refuses
+  shows as a failed fetch in the import run; config cannot detect it (T066).
