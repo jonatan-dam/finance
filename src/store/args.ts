@@ -114,17 +114,46 @@ export function checkRevision(revision: unknown): void {
     throw new RangeError("revision must be a safe integer of at least 1");
 }
 
+/** Account ids as in `src/config/SPEC.md` § Validation rules (T061, T065). */
+const ACCOUNT_ID = /^[a-z0-9][a-z0-9-]*$/;
+
+export function checkAccountId(accountId: unknown): asserts accountId is string {
+  if (typeof accountId !== "string" || !ACCOUNT_ID.test(accountId))
+    throw new RangeError("accountId must match ^[a-z0-9][a-z0-9-]*$");
+}
+
+/** Throws `RangeError` unless `id` is a non-empty string without a lone surrogate (§ Import data). */
+export function checkRecordId(id: unknown, name: string): asserts id is string {
+  if (typeof id !== "string" || id === "" || !id.isWellFormed())
+    throw new RangeError(`${name} must be a non-empty, well-formed string`);
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Throws `RangeError` unless `day` is a real calendar date as `YYYY-MM-DD` (§ Import data). The date is
+ * written back and compared, because `Date` turns 30 February into a day in March.
+ */
+export function checkDay(day: unknown, name: string): asserts day is string {
+  if (typeof day === "string" && DAY.test(day)) {
+    const date = new Date(`${day}T00:00:00Z`);
+    if (!Number.isNaN(date.getTime()) && date.toISOString().slice(0, day.length) === day) return;
+  }
+  throw new RangeError(`${name} must be a calendar date as YYYY-MM-DD`);
+}
+
 /**
  * `JSON.stringify(document)`, or a new `TypeError` with a fixed message if that throws or gives
- * `undefined`. The native error is never rethrown: its message can name property keys.
+ * `undefined`. The native error is never rethrown: its message can name property keys. `name` is the
+ * argument that the message names.
  */
-export function serialiseDocument(document: unknown): string {
+export function serialiseDocument(document: unknown, name = "document"): string {
   let text: string | undefined;
   try {
     text = JSON.stringify(document);
   } catch {
     text = undefined;
   }
-  if (text === undefined) throw new TypeError("document must be serialisable as JSON");
+  if (text === undefined) throw new TypeError(`${name} must be serialisable as JSON`);
   return text;
 }

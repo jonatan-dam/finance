@@ -132,6 +132,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     db,
     scenarioKey: subkeys.scenario,
     pushedListKey: subkeys.pushedList,
+    importKeys: subkeys.importData,
     maxScenarioBytes,
     closed: false,
   };
