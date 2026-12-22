@@ -47,10 +47,13 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
       time do not disturb each other.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests gate is next. The two scripts in `package.json` and
-  `allow_deps: true` are committed (`T063: start the planner scripts with --disable-sigusr1`), so W45 can be proven.
-- **Done:** two commits `T063: hand-off tests`. The last session changed no test, only repeated the proof and the checks.
-  No stubs were needed, because the public API does not change. Test files:
+- **Phase and state:** tests phase blocked by the runner's path check, not by the tests, which are written and proven.
+- SCOPE: the runner compares the branch with the commit where the tests phase started. The owner's commit
+  `T063: start the planner scripts with --disable-sigusr1` is after that commit, so its `package.json` change counts as
+  the test-writer's and every tests session is refused. Undoing the change makes the W45 script test, and so the proof,
+  fail. The test-writer may not change `package.json`, the runner or its state.
+- **Done:** three commits `T063: hand-off tests`. The last two sessions changed no test, only repeated the proof and
+  checks. No stubs were needed, because the public API does not change. Test files:
   - `src/planner-web/planner-web.startup-flag.test.ts` (new): W104, W105 and W106, Y11 to Y13. Also from § Startup: the
     flag after the program does not count, and a copy of the entry file alone gives the same output.
   - `src/planner-web/planner-web.startup-command.test.ts` (changed): W36 and the demo's entry file of W45, now started
@@ -61,11 +64,15 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Startup. Tests run the en
   deliberate faults, 0 by the type check only. Not checked (names that existed before): 11.`
 - The W45 test of the two script texts is one of the names that existed before, so the proof did not show that it can
   fail. It did fail before the scripts were changed, and passes now.
-- **Next step:** the owner reviews the tests at the tests gate. Then the plan and implement phases: the check of the
-  start in `main.ts` and `demo-main.ts`. `package.json` needs no further change.
-- **Failing checks:** all tests were run: 18 of 8208 fail. 9 are the tests of W104 and W105, as intended until the
-  implementation. 9 are tests of B11 and B14, which fail in the AI sandbox only. All other steps of `pnpm check` pass,
-  each run on its own.
+- **Next step:** the owner decides whether to go to the gate with `pnpm task unblock T063 '[tests]'`, then
+  `pnpm task next`, which asks for the approval [L, read in the runner's code, not run]. This skips the runner's own
+  repeat of its checks for this phase. They were run by hand in the last session, from the same start commit: the proof,
+  `pnpm typecheck` and `pnpm fixtures:check` pass, and `package.json` is the only file outside the allowed paths.
+  `pnpm task unblock T063 tests` does not help: it keeps the start commit. After the gate: the plan and implement
+  phases, for the check of the start in `main.ts` and `demo-main.ts`. `package.json` needs no further change.
+- **Failing checks:** the runner's path check, as above. The session before the last ran all tests: 18 of 8208 fail. 9
+  are the tests of W104 and W105, as intended until the implementation. 9 are tests of B11 and B14, which fail in the AI
+  sandbox only. It also ran all other steps of `pnpm check`, each on its own, and they passed.
 - **Files changed:** the four files above, `package.json` (by the owner), `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)

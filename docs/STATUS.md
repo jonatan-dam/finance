@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T063 (planner page starts with `--disable-sigusr1`, `src/planner-web/SPEC.md` § Startup): **tests written and proven, at the tests gate**.
+T063 (planner page starts with `--disable-sigusr1`, `src/planner-web/SPEC.md` § Startup): **tests written and proven, blocked by the runner's path check**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T062, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
@@ -25,7 +25,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T063: review the tests at the tests gate.
+- T063: move the task to the tests gate by hand (SCOPE line and next step in the task file), then review the tests.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
