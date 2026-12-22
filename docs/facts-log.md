@@ -1140,3 +1140,30 @@ be fetched (permission not granted); search summaries of their pages were not us
     betjeningsevnen." Quote on the flexibility quota (§§ 12, 15, 17), not on debt to income: "Rammekreditter skal
     medregnes med totalt innvilget kredittbeløp." The first quote fits counting student loans, but that is an
     inference, so it supports no label here.
+
+## 2026-12-22 — reverify due (T064 placeholders)
+Checked 2026-12-22 by a reverify-facts session with web access. Due: enable_banking.rate_limit_pause,
+enable_banking.background_history_depth. Pages were read through a fetch tool that gives short quotes. The FAQ and the
+API reference carry no publication or update date, so `published` stays null, as for the other facts from these pages.
+- enable_banking.rate_limit_pause: "unknown"/? -> "360" minutes/V, status current. next_check 2027-06-22 (no trigger).
+  Source: https://enablebanking.com/docs/faq/ (Enable Banking, undated), "Why am I getting 429 response code? Are there
+  rate limits for the API?". Quotes: "If you get `ASPSP_RATE_LIMIT_EXCEEDED` when fetching data in background, there is
+  no way to avoid limits."; "So we recommend to continue data fetching after 6 hours." 6 hours = 360 minutes. This is a
+  recommendation, not a guarantee that the bank's limit has reset.
+- enable_banking.background_history_depth: "unknown"/? -> depends on the bank and the time since authorisation; many
+  banks limit to the past 90 days after around one hour; WRONG_TRANSACTIONS_PERIOD with strategy default/V, status
+  current. next_check 2027-06-22 (no trigger).
+  Source: https://enablebanking.com/docs/faq/ (Enable Banking, undated). Quotes: "full history is typically available
+  only" "for a short period of time after the initial authorisation to the account is made."; "it is generally around
+  one hour."; "Once this time has elapsed, many ASPSPs restrict access to transaction data to just the past 90 days.";
+  "We do not provide information on the duration of transaction history that an ASPSP provides."; "If the requested
+  `date_from` – `date_to` range is unavailable, the API returns a `WRONG_TRANSACTIONS_PERIOD` error."; on strategy
+  longest: "No `WRONG_TRANSACTIONS_PERIOD` error is returned, the API simply returns an empty list." Also: "if a request
+  is made for transactions before the date an account was opened," "an error can be raised." (which error is not named).
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated). Quotes: WRONG_TRANSACTIONS_PERIOD
+  "Wrong transactions period requested"; strategy longest "Tries to find the longest possible period of transactions and
+  fetches transactions for that period."
+  Not stated: the limit of a given bank, whether the 90th day itself is included, the HTTP status of the error, and
+  whether PSU headers change the limit. A search summary said that one bank refuses older periods only when the user is
+  absent; that text was not found in the parts of https://enablebanking.com/docs/core/latest that were read, and it is
+  not used. The Norway page https://enablebanking.com/docs/markets/no/ says nothing about history length.
