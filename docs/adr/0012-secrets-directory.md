@@ -1,6 +1,6 @@
 # ADR 0012: Secrets as files in a private directory, resolved by entry points
 
-- Status: proposed (T032 spec gate)
+- Status: accepted (2026-12-22, owner)
 - Date: 2026-12-16
 
 ## Context
