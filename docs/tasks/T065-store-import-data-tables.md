@@ -55,18 +55,15 @@ criteria, and every test that sets a version above the supported one uses 4. The
       place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** wrote the interface stubs, the tests for IM1 to IM7 and the property tests, and amended the tests of S9,
-  S12, PL2 and Scenarios examples 1 and 13 to schema version 3 (commit `T065: hand-off tests`).
-- **Next step:** the owner approves or rejects the tests; then the plan phase.
-- **Failing checks:** `pnpm test`: the new and amended tests fail on the stubs, as intended. Types, lint, fixtures,
-  secrets and public check pass, and so do the planner-web and push-command tests. The format check found nothing to
-  fix, but Biome printed an internal error about a file that the sandbox puts there. The golden and tool tests were
-  not run.
-- **Files changed:** the test files below, `tests/helpers/import-data.ts` (new), `src/store/index.ts`,
-  `src/store/types.ts`, `docs/tasks/T065-store-import-data-tables.md`, `docs/STATUS.md`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** wrote `docs/tasks/T065-plan.md` with 6 steps and one open question (commit `T065: hand-off plan`).
+- **Next step:** the owner approves or rejects the plan and answers its open question; then the implement phase starts
+  with step 1 of the plan.
+- **Failing checks:** no checks were run in this phase, because no code changed. From the tests phase: the new and
+  amended tests fail on the stubs, as intended, until the implement phase.
+- **Files changed:** `docs/tasks/T065-plan.md` (new), `docs/tasks/T065-store-import-data-tables.md`, `docs/STATUS.md`.
 
-Proof: 242 tests in 9 files pass with the throwaway implementation. Shown to fail: 157 on the stubs, 5 on 15 deliberate faults, 3 by the type check only. Not checked (names that existed before): 77.
+Proof (tests phase): 242 tests in 9 files pass with the throwaway implementation. Shown to fail: 157 on the stubs, 5 on 15 deliberate faults, 3 by the type check only. Not checked (names that existed before): 77.
 
 Test files and what they cover:
 - `src/store/import-data.open.test.ts`: IM1 (types, `imports` on an open store), IM2 (migration 3, version 4, wrong key).
@@ -92,6 +89,13 @@ Notes for the next phases:
   two queries, so it needs one. No test can show this inside one process [L]; the review must check it.
 
 ## Decisions and assumptions (with labels)
+Decided in the plan phase, for the owner to check at the gate:
+- Proposal, not yet approved: a `putRaw`, `putBalance` or record element that is not an object gives a `RangeError`
+  that names the argument. This is the open question of the plan. [U: decision]
+- The code that opens and parses a sealed document moves to one shared helper, which scenarios and pushed lists then
+  use too. Their behaviour stays the same. [U: decision]
+- The plan follows the tests on the other two SPEC-QUESTION lines. [U: decision]
+
 Decided in the spec phase, for the owner to check at the gate:
 - No interview was held: the owner answered the requirement questions in T064, and only gaps were left. [U: decision]
 - The key check runs before migrations 2 and 3, as the code already does; the SPEC text had the other order. This
