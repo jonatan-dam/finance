@@ -251,13 +251,15 @@ const someBytes = fc
           .map((text) => Buffer.from(`${rightAnswer(1, text)}\n`)),
       },
       { weight: 1, arbitrary: fc.uint8Array({ maxLength: 12 }).map((b) => Buffer.from(b)) },
-      { weight: 1, arbitrary: fc.constantFrom("\n", "{", '"å').map((s) => Buffer.from(s)) },
+      // The last one is a byte order mark: a line that starts with it is broken (M7).
+      {
+        weight: 1,
+        arbitrary: fc.constantFrom("\n", "{", '"å', "\uFEFF").map((s) => Buffer.from(s)),
+      },
     ),
     { maxLength: 8 },
   )
-  .map((parts) => endWrongLine(Buffer.concat(parts)))
-  // The SPEC does not say whether a byte order mark is a part of the JSON.
-  .filter((bytes) => !bytes.includes(Buffer.from([0xef, 0xbb, 0xbf])));
+  .map((parts) => endWrongLine(Buffer.concat(parts)));
 
 describe("M3, Invariants: any bytes from the process, cut into any pieces", () => {
   it(

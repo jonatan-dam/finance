@@ -2,8 +2,9 @@
 
 - Status: accepted (with the T053 spec, owner), with the rules for a `*` in a path and for SIGUSR1 added in the T054
   spec phase, and the message channel, the replaced `fetch` and the tests with the real library in the T055 spec
-  phase, and the reason for the maximum length in the T056 spec phase.
-- Date: 2026-12-19, amended 2026-12-20
+  phase, and the reason for the maximum length in the T056 spec phase. The check of `--disable-sigusr1` by the push
+  command was added in the T062 spec phase.
+- Date: 2026-12-19, amended 2026-12-20 and 2026-12-21
 
 ## Context
 
@@ -21,8 +22,9 @@ authority.
 - No path with a `*` is given to the permission model, because it would open every path with the same beginning [V].
   Such a work directory is refused; such a program path is a programming error.
 - The process can signal the app's own process, and SIGUSR1 opens the inspector there [V]. The command that starts a
-  push therefore runs Node.js with `--disable-sigusr1`. The task that adds the command does this and tests it; the
-  module itself does not check it.
+  push therefore runs Node.js with `--disable-sigusr1`. The `actual-sync` module does not check it; the push command
+  refuses to start without it (T062). This protects only that process: every other long-running Node.js process of the
+  app that runs as the same user needs the option too.
 - `close` ends the process at once with SIGKILL and does not call the library's shutdown. Only a successful `sync`
   counts, and the next run adds what is missing (ADR 0014).
 - The two processes talk over two plain pipes, with one JSON message per line and a fixed maximum length. The
