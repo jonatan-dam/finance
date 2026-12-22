@@ -20,7 +20,7 @@ Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with
 Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
 `user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
 `src/store/schema.ts` (a format version, not a financial value). T061 adds migration 2 and makes it 2
-(§Pushed lists).
+(§Pushed lists). Migration 3 makes it 3 (§Import data, T064).
 
 Version 1 (migration 1):
 
@@ -495,6 +495,139 @@ names the argument only):
 - There is no size limit beyond SQLite's own (§Open questions).
 - The calls do not log. No id, Actual account id or document appears in an error.
 
+<a id="import-data"></a>
+
+### Import data
+
+What an import run (`src/ingest/SPEC.md` §Schedule) keeps: per account its fetch state, records, raw responses, events
+and balances (T064, ADR 0019). Store may not import `ingest`, so every document is opaque JSON here, as scenarios are.
+Ingest defines the forms and checks them when it reads.
+
+```ts
+import type { IsoDate, MoneyResult } from "../core/index.js";
+
+/** The fetch state of one account. `revision` is 0 and `state` is null when nothing is saved for the account. */
+export type ImportAccountState = { readonly revision: number; readonly state: unknown };
+
+/** One record: its id and its opaque document. */
+export type ImportDocument = { readonly id: string; readonly document: unknown };
+
+/** What one `commit` writes. An absent field changes nothing; `state` is always the full new state. */
+export type ImportChanges = {
+  readonly state: unknown;
+  readonly deleteRaws?: readonly number[];
+  readonly putRaw?: { readonly number: number; readonly document: unknown };
+  readonly insertRecords?: readonly ImportDocument[];
+  readonly updateRecords?: readonly ImportDocument[];
+  readonly appendEvents?: readonly unknown[];
+  /** Replaces the balance saved for that day, if any. */
+  readonly putBalance?: { readonly day: IsoDate; readonly document: unknown };
+};
+
+/** Everything an import keeps. Each call is atomic; documents are encrypted at rest. */
+export type ImportRepository = {
+  state(accountId: string): Promise<MoneyResult<ImportAccountState, RepositoryError>>;
+  /** Every record of the account, ascending by id, with the account's revision. */
+  records(accountId: string): Promise<
+    MoneyResult<{ readonly revision: number; readonly records: readonly ImportDocument[] }, RepositoryError>
+  >;
+  /** One raw response; `not-found` when there is none with this number. */
+  raw(accountId: string, number: number): Promise<MoneyResult<unknown, RepositoryError>>;
+  /** Events with a number above `after`, ascending; 0 gives all. */
+  events(accountId: string, after: number): Promise<
+    MoneyResult<readonly { readonly number: number; readonly document: unknown }[], RepositoryError>
+  >;
+  /** Every saved balance of the account, ascending by day. */
+  balances(accountId: string): Promise<
+    MoneyResult<readonly { readonly day: IsoDate; readonly document: unknown }[], RepositoryError>
+  >;
+  /** Writes all changes if the account's revision equals `revision`, else none. Returns the new revision. */
+  commit(accountId: string, revision: number, changes: ImportChanges): Promise<MoneyResult<number, RepositoryError>>;
+};
+
+/** (T015; T061; T064 adds `imports`) An open store. Fields not shown are unchanged. */
+export type Store = {
+  // ...scenarios, pushedLists and close, unchanged...
+  readonly imports: ImportRepository;
+};
+```
+
+`src/store/index.ts` also exports the types `ImportRepository`, `ImportAccountState`, `ImportDocument` and
+`ImportChanges`. No function is added.
+
+#### Rules
+
+**Schema** (migration 3, T064). `SUPPORTED_SCHEMA_VERSION` becomes 3. Stores at version 1 and 2 are migrated when they
+are opened, by the rules of §Scenarios ("Open", step 4); what they hold stays as it is.
+
+```sql
+CREATE TABLE import_accounts (
+  account_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE import_records (
+  account_id TEXT NOT NULL, record_key BLOB NOT NULL, document BLOB NOT NULL,
+  PRIMARY KEY (account_id, record_key)
+) WITHOUT ROWID;
+CREATE TABLE raw_responses (
+  account_id TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), document BLOB NOT NULL,
+  PRIMARY KEY (account_id, number)
+);
+CREATE TABLE import_events (
+  account_id TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), document BLOB NOT NULL,
+  PRIMARY KEY (account_id, number)
+) WITHOUT ROWID;
+CREATE TABLE balances (
+  account_id TEXT NOT NULL, day TEXT NOT NULL, document BLOB NOT NULL,
+  PRIMARY KEY (account_id, day)
+) WITHOUT ROWID;
+```
+
+**What is plain text**: account ids, revisions, raw and event numbers, and the day of a balance. A record id holds
+amounts and text (`src/ingest/SPEC.md` §Keys), so it is never stored in plain text: `record_key` is the HMAC-SHA256 of
+`accountId + "\0" + id` (UTF-8) with its own subkey. Times of fetches are inside the sealed state.
+
+**Encryption.** As in §Encryption, with one subkey per purpose:
+
+| Document | Subkey info | Associated data | Sealed text |
+|---|---|---|---|
+| state | `finance-store/import-state/v1` | `"import-state\0" + accountId + "\0" + revision` | JSON of `state` |
+| record | `finance-store/import-record/v1` | `"import-record\0" + accountId + "\0" + record_key in lower-case hex` | JSON of `{ id, document }` |
+| raw response | `finance-store/raw-response/v1` | `"raw-response\0" + accountId + "\0" + number` | JSON of the document |
+| event | `finance-store/import-event/v1` | `"import-event\0" + accountId + "\0" + number` | JSON of the document |
+| balance | `finance-store/balance/v1` | `"balance\0" + accountId + "\0" + day` | JSON of the document |
+| (`record_key`) | `finance-store/record-key/v1` | none (HMAC key) | none |
+
+**Arguments** (programmer errors: the promise rejects, nothing is read or written, and the message names the argument
+only). `RangeError` for:
+
+- an `accountId` that does not match `^[a-z0-9][a-z0-9-]*$`;
+- a `revision` or `after` that is not a safe integer ≥ 0, or a raw `number` that is not a safe integer ≥ 1;
+- a record `id` that is not a non-empty string, or an id that occurs twice in one `commit`, inserts and updates
+  together;
+- a `day` that is not a real calendar date in the form `YYYY-MM-DD`.
+
+`TypeError` for a document that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4).
+
+**Commit.** One `BEGIN IMMEDIATE` transaction, in this order. The first step that fails rolls back everything.
+
+1. The stored revision (0 without a row) differs from `revision`: `revision-conflict`.
+2. `deleteRaws`: deletes those raw responses. A number without a row is ignored.
+3. `putRaw`: an existing number gives `already-exists`.
+4. `insertRecords`: an existing id gives `already-exists`. `updateRecords`: an id without a row gives `not-found`.
+5. `appendEvents`: each event gets the account's highest event number plus 1, from 1, in the order given.
+6. `putBalance`: writes the row of that day, replacing any row there.
+7. The state is written, sealed for `revision + 1`, and `revision + 1` is returned. A revision above
+   `Number.MAX_SAFE_INTEGER` gives `storage`.
+
+**Reads.** Each read is one transaction. A document that fails to open or to parse gives `storage` for the whole call;
+rows are never skipped silently. An account without rows gives revision 0 and empty lists. Records are ascending by id
+in code-unit order (`<`). Returned values are fresh on every call.
+
+**Errors and logs.** Storage errors, and every call after `close()`, give `storage`. The calls do not log. No error
+carries an id, a day, a number or any part of a document. There is no size limit beyond SQLite's own.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -749,13 +882,42 @@ criteria, and every test that sets a version above the supported one uses 3. The
 - [ ] PL6 Every Pushed lists example below passes as a test; every fixture carries `"_synthetic": true` where it has
       a place for it.
 
+### Import data (T064)
+
+Built by the follow-up store task, not by T064. Tests use temporary directories, synthetic documents and synthetic
+keys. The schema version becomes 3, which amends S1, S9, S12, PL1, PL2 and Scenarios examples 1 and 13. The test-writer
+of the store task updates the tests of those criteria, and every test that sets a version above the supported one uses
+4. The implementer changes no test.
+
+- [ ] IM1 `src/store/index.ts` also exports the four types of §Import data, and an open store has `imports`. The other
+      repositories behave as before.
+- [ ] IM2 A new store has `user_version` 3 and exactly the tables of migrations 1, 2 and 3. A version-1 and a version-2
+      store made by the test, holding a scenario and (version 2) a pushed list, open with `ok` at `user_version` 3, and
+      both read back unchanged. `user_version` 4 gives `{ kind: "schema-too-new", found: 4, supported: 3 }` with the
+      file bytes unchanged. A version-2 store that already holds a table `balances` gives `open-failed`, stays at
+      version 2 and gets none of the other new tables.
+- [ ] IM3 `commit` and the reads behave as in the Import data examples, also after closing and reopening. Changes to one
+      account never change what another account's reads return.
+- [ ] IM4 A `commit` that fails with `revision-conflict`, `already-exists` or `not-found` changes no row of any table,
+      also when the failing change comes after valid ones in the same call. Of two commits with the same `revision`, made
+      through two open stores on one file, exactly one succeeds and the other gives `revision-conflict`.
+- [ ] IM5 After a commit whose state, record ids, records, raw response, event and balance hold distinctive markers, no
+      file in the store directory contains a marker as UTF-8, nor the key bytes. A blob copied to another account,
+      another record key, number or day, or (state) another revision, and a blob with one flipped byte, each give
+      `storage` from the read that covers it.
+- [ ] IM6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from
+      an argument. After `close()`, every call gives `storage`.
+- [ ] IM7 Every Import data example below passes as a test; every fixture carries `"_synthetic": true` where it has a
+      place for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
   Exception (T009 decision): the withholding-table zip is public data, so it is stored as fetched,
   not encrypted. Its integrity rests on the pinned SHA-256 values, which are checked on every load.
   Scenario documents are sealed one by one with AES-256-GCM (§ Encryption, T015); ids and revisions
-  are plain text. Pushed lists are sealed the same way; only the account id is plain text (T061). The baseline file is the user's plain JSON file, which store only reads.
+  are plain text. Pushed lists are sealed the same way; only the account id is plain text (T061).
+  Import data are sealed the same way; plain text are only the columns listed in § Import data (T064). The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
 - Tests use temporary databases with synthetic data only.
@@ -805,6 +967,14 @@ Pushed lists (property tests, T061):
 - A call that rejects never changes the stored rows, and `save` never changes another account's row.
 - For any list, the stored blob contains neither the JSON text, nor an id, nor the Actual account id, and
   opening it with another key or for another account id fails.
+
+Import data (property tests, T064):
+- Model test: for any sequence of `commit` calls and reads with account ids, record ids, numbers and days from small
+  valid sets, any JSON documents and any expected revisions, every result equals that of an in-memory model. The same
+  holds after closing and reopening the store between any two calls.
+- A commit either applies all its changes and raises the revision by exactly 1, or changes nothing.
+- Event numbers of an account are 1, 2, 3, … without gaps, and a saved event never changes.
+- No call removes a record, an event or a balance.
 
 ## Synthetic examples
 
@@ -902,6 +1072,23 @@ row starts with a new object and the stated content at the path.
 | P8 | `p.get("Acc-1", "act-001")` | rejects with `RangeError` |
 | P9 | the test copies the blob of `acc-001` to a row `acc-003`, then `p.get("acc-003", "act-009")` | `{ ok: false, error: { kind: "storage" } }` |
 
+### Import data (T064)
+
+`O` as in the Scenarios examples. `m` is `store.imports` of `openStore(O)`. The documents are short stand-ins, since
+store does not look inside them. The rows run in order on one store; "value" is the `value` of an `ok` result.
+
+| # | Call | Expected |
+|---|---|---|
+| M1 | `m.state("acc-001")`, `m.records("acc-001")`, `m.events("acc-001", 0)`, `m.balances("acc-001")` on a new store | values `{ revision: 0, state: null }`, `{ revision: 0, records: [] }`, `[]`, `[]` |
+| M2 | `m.commit("acc-001", 0, { state: { n: 1 }, putRaw: { number: 1, document: { pages: ["{}"] } } })`, then `m.state("acc-001")` and `m.raw("acc-001", 1)` | value `1`; `{ revision: 1, state: { n: 1 } }`; `{ pages: ["{}"] }` |
+| M3 | `m.commit("acc-001", 1, { state: { n: 2 }, insertRecords: [{ id: "r2", document: { a: 2 } }, { id: "r1", document: { a: 1 } }], appendEvents: [{ e: "x" }, { e: "y" }], putBalance: { day: "2026-03-10", document: { amount: 120000 } } })`, then `m.records("acc-001")` and `m.events("acc-001", 1)` | value `2`; revision 2 with `r1`, then `r2`; `[{ number: 2, document: { e: "y" } }]` |
+| M4 | `m.commit("acc-001", 1, { state: { n: 9 } })` | error `revision-conflict`; the state is still `{ n: 2 }` |
+| M5 | `m.commit("acc-001", 2, { state: { n: 9 }, updateRecords: [{ id: "r1", document: { a: 5 } }], insertRecords: [{ id: "r2", document: {} }] })` | error `already-exists`; revision 2 and `r1` unchanged |
+| M6 | `m.commit("acc-001", 2, { state: { n: 9 }, updateRecords: [{ id: "r9", document: {} }] })` | error `not-found`; revision 2 |
+| M7 | `m.commit("acc-001", 2, { state: { n: 3 }, deleteRaws: [1, 7], putBalance: { day: "2026-03-10", document: { amount: 90000 } } })`, then `m.raw("acc-001", 1)` and `m.balances("acc-001")` | value `3`; error `not-found`; `[{ day: "2026-03-10", document: { amount: 90000 } }]` |
+| M8 | `m.commit("acc-001", 3, { state: {}, putBalance: { day: "2026-02-30", document: {} } })` | rejects with `RangeError`; revision 3 |
+| M9 | `m.state("acc-002")` | value `{ revision: 0, state: null }` |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -975,6 +1162,12 @@ T061 (Pushed lists):
 - Wiring: the push command (`src/push-command/SPEC.md`) resolves the references, opens the store and
   calls `get` and `save`.
 
+T064 (Import data):
+- The form of the documents, the daily limit, and which raw responses are old enough to delete (ingest).
+- Tables for consent sessions, account links, tokens and loan entries; any migration other than 3.
+- Deleting records, events or balances; marking events as handled; removing the data of accounts that are no longer
+  configured; overwriting the free pages that deleted raw responses leave in the file (their blobs stay sealed).
+
 ## Open questions
 
 - Encryption approach [U: decision, owner chose, T015]: field encryption with AES-256-GCM on `node:sqlite`
@@ -1011,4 +1204,8 @@ T061 (Pushed lists):
 - A `pushed` list only grows, apart from the ids of deleted entries, and is sealed whole on every save
   [L]. Ten years of a busy account stay far below SQLite's limits [L], so no size limit is set (T061).
 - A store at version 2 is refused by an older build of the app (`schema-too-new`). Going back to such
-  a build needs a backup from before the migration [L] (T061).
+  a build needs a backup from before the migration [L] (T061). The same holds for version 3 (T064).
+- `record_key` shows that two rows, for example in two copies of the file, have the same record id, but not the id
+  [L]. This is accepted, because a random key per record would need a scan of all rows to find a record (T064).
+- `records` opens every record of an account on each call. That is fast enough for ten years of a busy account [L];
+  it is not measured (T064).

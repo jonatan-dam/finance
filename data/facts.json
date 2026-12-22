@@ -1716,6 +1716,34 @@
       "notes": "What counts against the background fetches per day: each request, each page, each endpoint per account, or each account (T005, ingest schedule)."
     },
     {
+      "id": "enable_banking.rate_limit_pause",
+      "value": "unknown",
+      "unit": "minutes",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-22",
+      "trigger": null,
+      "notes": "How long the aggregator recommends waiting after a bank's access limit (HTTP 429) before background fetching continues, as a number of minutes. The text of enable_banking.api.error_responses mentions the recommendation; this fact holds it as a number for the ingest schedule (T064)."
+    },
+    {
+      "id": "enable_banking.background_history_depth",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-22",
+      "trigger": null,
+      "notes": "How far back date_from may go in a background fetch, whether it depends on the bank or on the time since consent, and which error a too early date_from gives (T064, ingest option first_fetch_days)."
+    },
+    {
       "id": "lending.regulation.in_force",
       "value": "Forskrift om finansforetakenes utlånspraksis (utlånsforskriften), FOR-2020-12-09-2648, Finansdepartementet, hjemmel finansforetaksloven § 1-7. In force 2021-01-01; last amended by FOR-2024-12-04-2925 (in force 2024-12-31). No end date in the regulation text.",
       "unit": "text",
