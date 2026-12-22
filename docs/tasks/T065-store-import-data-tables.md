@@ -55,13 +55,19 @@ criteria, and every test that sets a version above the supported one uses 4. The
       place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** wrote `docs/tasks/T065-plan.md` with 6 steps and one open question (commit `T065: hand-off plan`).
-- **Next step:** the owner approves or rejects the plan and answers its open question; then the implement phase starts
-  with step 1 of the plan.
-- **Failing checks:** no checks were run in this phase, because no code changed. From the tests phase: the new and
-  amended tests fail on the stubs, as intended, until the implement phase.
-- **Files changed:** `docs/tasks/T065-plan.md` (new), `docs/tasks/T065-store-import-data-tables.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all six plan steps are built. No approved test was changed.
+- **Done:** commits `T065: add migration 3 with the import data tables`, `T065: add import subkeys and share the store's
+  open and transaction helpers`, `T065: add the imports repository and wire it into the open store`.
+- **Next step:** code review and security review. Check by reading that `records` uses `readTransaction`: no test shows it.
+- **Failing checks:** the parts of `pnpm check` were run side by side. `pnpm test`: 9 of 8371 tests fail, all B11 and B14
+  in `src/actual-sync`, which `docs/STATUS.md` lists as failing inside the sandbox only; this task does not touch that
+  module. They were not run outside the sandbox in this session [U]. All 743 tests in `src/store` and all other
+  parts pass (types, lint, format, tools, golden, fixtures, secrets, public).
+- **Files changed:** in `src/store`: `schema.ts`, `open.ts`, `seal.ts`, `calls.ts`, `args.ts`, `scenarios.ts`,
+  `pushed-lists.ts`, `types.ts`, `index.ts`, `import-changes.ts` (new), `import-data.ts` (new). Also this file and
+  `docs/STATUS.md`.
+- **Notes below:** the stub in `index.ts` is gone. An element, `putRaw` or `putBalance` that is not an object gives a
+  `RangeError`, as the plan proposed; this has no test and no SPEC line yet.
 
 Proof (tests phase): 242 tests in 9 files pass with the throwaway implementation. Shown to fail: 157 on the stubs, 5 on 15 deliberate faults, 3 by the type check only. Not checked (names that existed before): 77.
 
