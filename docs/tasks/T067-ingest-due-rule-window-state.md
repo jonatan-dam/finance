@@ -54,15 +54,30 @@ Stored records and exports:
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** one interview round, all questions answered. `src/ingest/SPEC.md` § Schedule now has the rules for input
-  that cannot be read, a new part "Stored records", the criteria F24 (stricter) and F26 to F28, examples R12 to R15 and
-  S1 to S6, new invariants, and corrected text on two facts. Commit: "T067: hand-off spec".
-- **Next step:** the owner approves or rejects the spec. Then the tests phase writes the tests for F1 to F6, F24,
-  F26 to F28 and its part of F25, and changes the three approved checks that F28 names.
-- **Failing checks:** none in `public:check`, the only check run; no code changed.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`,
-  `docs/tasks/T067-ingest-due-rule-window-state.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done:** the tests and the interface stubs. Commits: "T067: hand-off spec", "T067: hand-off tests".
+  - `src/ingest/schedule.decide.test.ts`: F1 to F5, F26, examples R1 to R15 (F25).
+  - `src/ingest/schedule.window.test.ts`: F6, examples W1 to W4 (F25), the invariant on `fetchWindow`.
+  - `src/ingest/schedule.arguments.test.ts`: F27, each `RangeError` case and its message, and the accepted edges.
+  - `src/ingest/schedule.exports.test.ts`: F28, the exported types, unchanged arguments, no I/O.
+  - `src/ingest/schedule.properties.test.ts`: the invariant on `decideFetch` (at most `maxPerDay` fetches per local day,
+    a sync time between two fetches).
+  - `src/ingest/stored-records.test.ts`: F24, examples S1 to S6 (F25), the invariant on `storedRecords`; mostly on a real
+    store in a temporary directory.
+  - `src/ingest/dedup.boundaries.test.ts` (D23 list, `Intl` check) and `src/ingest/dedup.amounts.test.ts` (D28 list): only
+    the three checks that F28 names. The two list tests have a new name, because the old ones named three functions.
+- **Proof:** `pnpm test:prove` on 2026-12-22 printed: Proof: 302 tests in 8 files pass with the throwaway implementation.
+  Shown to fail: 234 on the stubs, 2 on 23 deliberate faults, 2 by the type check only. Not checked (names that existed
+  before): 64.
+- **Next step:** the owner approves or rejects the tests. Then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests fail on the stubs, as intended; B11 and B14 fail inside the sandbox only.
+  Passed: `typecheck`, `lint`, `fixtures:check`, `secrets:scan`, `public:check`. `format:check` stops on a placeholder
+  file of the sandbox; the formatter found nothing to change in the files of this task.
+- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts` (stubs and types), the eight test files above,
+  `tests/helpers/schedule.ts`, `fixtures/ingest/schedule-setup.json`, this file, `docs/STATUS.md`.
+
+SPEC-QUESTION: which argument the `RangeError` message names when `from` would be before the year 0000. The tests check
+only the error type and that the message holds no value.
 
 ## Decisions and assumptions (with labels)
 - Scope is F1 to F6 and F24, as `src/ingest/SPEC.md` § Out of scope lists for this follow-up task [V] (repository

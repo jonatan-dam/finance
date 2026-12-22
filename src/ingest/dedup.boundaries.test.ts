@@ -53,8 +53,16 @@ beforeEach(() => {
 });
 
 describe("D23 src/ingest/index.ts exports exactly the names in § Public API", () => {
-  it("the runtime exports are exactly ingestRules, planImport and applyPlan (no date helper)", () => {
-    expect(Object.keys(ingest).sort()).toEqual(["applyPlan", "ingestRules", "planImport"]);
+  // T067 (F28) adds decideFetch, fetchWindow and storedRecords.
+  it("the runtime exports are exactly the six functions of § Public API (no date helper)", () => {
+    expect(Object.keys(ingest).sort()).toEqual([
+      "applyPlan",
+      "decideFetch",
+      "fetchWindow",
+      "ingestRules",
+      "planImport",
+      "storedRecords",
+    ]);
     for (const name of Object.keys(ingest))
       expect(typeof (ingest as Record<string, unknown>)[name], name).toBe("function");
   });
@@ -138,9 +146,10 @@ describe("D18 and D23 src/ingest imports only the allowed indexes and adds no de
       expect(code).not.toMatch(/\bconsole\./);
     });
 
+    // T067 (F28): Intl.DateTimeFormat is allowed, for the time zone; every other use of Intl is not.
     it(`${file}: strings are never compared with localeCompare or Intl`, () => {
       const code = stripComments(text);
-      expect(code).not.toMatch(/\blocaleCompare\b|\bIntl\./);
+      expect(code).not.toMatch(/\blocaleCompare\b|\bIntl\b(?!\.DateTimeFormat\b)/);
     });
 
     it(`${file}: no floating-point helpers on money`, () => {
