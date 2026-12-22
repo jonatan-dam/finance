@@ -4,12 +4,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, sealBlob } from "./seal.js";
 
 /** Highest schema version this code knows (a format version, not a financial value). */
-export const SUPPORTED_SCHEMA_VERSION = 2;
+export const SUPPORTED_SCHEMA_VERSION = 3;
 
 /** Schema version written by migration 1. */
 const MIGRATION_1_VERSION = 1;
-/** Schema version written by migration 2 (T061, § Pushed lists). */
-const MIGRATION_2_VERSION = 2;
 
 /** `store_meta` name of the sealed key check. */
 export const KEY_CHECK_NAME = "key-check";
@@ -25,6 +23,30 @@ CREATE TABLE scenarios (
 
 const MIGRATION_2_SQL = `
 CREATE TABLE pushed_lists (account_id TEXT PRIMARY KEY, document BLOB NOT NULL) WITHOUT ROWID;
+`;
+
+const MIGRATION_3_SQL = `
+CREATE TABLE import_accounts (
+  account_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+CREATE TABLE import_records (
+  account_id TEXT NOT NULL, record_key BLOB NOT NULL, document BLOB NOT NULL,
+  PRIMARY KEY (account_id, record_key)
+) WITHOUT ROWID;
+CREATE TABLE raw_responses (
+  account_id TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), document BLOB NOT NULL,
+  PRIMARY KEY (account_id, number)
+);
+CREATE TABLE import_events (
+  account_id TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), document BLOB NOT NULL,
+  PRIMARY KEY (account_id, number)
+) WITHOUT ROWID;
+CREATE TABLE balances (
+  account_id TEXT NOT NULL, day TEXT NOT NULL, document BLOB NOT NULL,
+  PRIMARY KEY (account_id, day)
+) WITHOUT ROWID;
 `;
 
 export function readUserVersion(db: DatabaseSync): number {
@@ -61,22 +83,32 @@ export function runMigration1(db: DatabaseSync, keyCheckSubkey: Buffer): void {
 }
 
 /**
- * Runs migration 2 (the table `pushed_lists`) on a version-1 database inside `BEGIN IMMEDIATE`. If
- * another connection migrated meanwhile (version no longer 1), it commits nothing and returns. Rolls
- * back and rethrows on any error.
+ * Runs `sql`, the migration from version `from` to the next one, inside `BEGIN IMMEDIATE`. If another
+ * connection migrated meanwhile (version no longer `from`), it commits nothing and returns. Rolls back
+ * and rethrows on any error.
  */
-export function runMigration2(db: DatabaseSync): void {
+function migrate(db: DatabaseSync, from: number, sql: string): void {
   db.exec("BEGIN IMMEDIATE");
   try {
-    if (readUserVersion(db) !== MIGRATION_1_VERSION) {
+    if (readUserVersion(db) !== from) {
       db.exec("ROLLBACK");
       return;
     }
-    db.exec(MIGRATION_2_SQL);
-    db.exec(`PRAGMA user_version = ${String(MIGRATION_2_VERSION)}`);
+    db.exec(sql);
+    db.exec(`PRAGMA user_version = ${String(from + 1)}`);
     db.exec("COMMIT");
   } catch (e) {
     if (db.isTransaction) db.exec("ROLLBACK");
     throw e;
   }
+}
+
+/** Migration 2, from version 1 (T061): the table `pushed_lists`. */
+export function runMigration2(db: DatabaseSync): void {
+  migrate(db, 1, MIGRATION_2_SQL);
+}
+
+/** Migration 3, from version 2 (T065): the five tables of the import data. */
+export function runMigration3(db: DatabaseSync): void {
+  migrate(db, 2, MIGRATION_3_SQL);
 }
