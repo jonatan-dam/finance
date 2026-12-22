@@ -6,16 +6,19 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T064 (ingest: scheduled fetch and stored records, `src/ingest/SPEC.md` § Schedule, `src/store/SPEC.md` § Import data): **spec written, waits for the spec gate**. ADR 0019 proposed.
-Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T063, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
+T064 (ingest: scheduled fetch and stored records, `src/ingest/SPEC.md` § Schedule, `src/store/SPEC.md` § Import data): **merged** (spec only, no code). ADR 0019 is marked proposed.
+Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. The follow-up code tasks of T064, in the order listed in `src/ingest/SPEC.md` § Out of scope. The first is the
-   store's import data tables.
-2. Reconcile: daily balance check (spec phase; the SPEC is a draft). Alerts come after it.
+1. Store: import data tables (`src/store/SPEC.md` § Import data, IM1 to IM7).
+2. Config: fetch settings for ingest.
+3. Ingest: due rule, fetch window and stored state (F1 to F6, F24).
+
+Then the other follow-ups of T064 in `src/ingest/SPEC.md` § Out of scope (import run, consent, import command, push
+source), and reconcile (daily balance check; the SPEC is a draft) with alerts after it.
 
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
@@ -24,7 +27,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T064: approve the spec and ADR 0019; `pnpm task facts enable_banking.rate_limit_pause` and `enable_banking.background_history_depth` [?].
+- T064: open fact checks: `pnpm task facts enable_banking.rate_limit_pause` and `enable_banking.background_history_depth` [?].
 - T063: restart a planner page that already runs, before first use of the push command.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.

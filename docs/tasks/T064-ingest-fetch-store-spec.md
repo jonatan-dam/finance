@@ -63,7 +63,7 @@ code. The line after each id is a short form; the full text is in the SPEC.
 - [ ] IM7 Every Import data example passes as a test.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** interview in two rounds, all questions answered. Wrote `src/ingest/SPEC.md` § Schedule with criteria F1 to
   F25, `src/store/SPEC.md` § Import data with IM1 to IM7, ADR 0019 (proposed) and two placeholder facts.
 - **Next step:** the owner approves or rejects the spec and ADR 0019, runs `pnpm task facts` on the two new facts, and
