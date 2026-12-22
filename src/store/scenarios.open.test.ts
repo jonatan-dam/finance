@@ -1,12 +1,14 @@
 // T015 scenarios: openStore, the schema version and the key check (src/store/SPEC.md § Acceptance
 // criteria › Scenarios, Schema and Encryption (T015) › Open, schema and encryption S9–S14, S18;
 // § Schema; § Scenarios › Rules › Open; § Synthetic examples › Scenarios rows 1, 12, 13). S9 and S12
-// as amended in T061 (PL2): the schema version is now 2, with the table pushed_lists. Database
+// as amended in T065 (IM2): the schema version is now 3, with the tables of migrations 1 to 3. Database
 // files are prepared and inspected through a raw node:sqlite connection of the test. Every returned
 // error is checked for exact fields and synthetic markers (S37); console is spied (S38).
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { ALL_TABLES } from "../../tests/helpers/import-data.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   docA,
@@ -54,7 +56,7 @@ function rawDatabase(path: string, sql: string): void {
   });
 }
 
-describe("S9 (amended in T061) a new store: directory 0o700, file 0o600, user_version 2, tables and key check", () => {
+describe("S9 (amended in T065) a new store: directory 0o700, file 0o600, user_version 3, tables and key check", () => {
   it.skipIf(IS_WINDOWS)(
     "creates the missing directory and file with the SPEC modes (example 1)",
     async () => {
@@ -66,11 +68,11 @@ describe("S9 (amended in T061) a new store: directory 0o700, file 0o600, user_ve
     },
   );
 
-  it("user_version is 2; exactly the tables pushed_lists, scenarios and store_meta; the key-check row exists", async () => {
+  it("user_version is 3; exactly the tables of migrations 1, 2 and 3; the key-check row exists", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(2);
-    expect(tableNames(path)).toEqual(["pushed_lists", "scenarios", "store_meta"]);
+    expect(userVersion(path)).toBe(3);
+    expect(tableNames(path)).toEqual(ALL_TABLES);
     const names = withRaw(
       path,
       (db) =>
@@ -83,12 +85,12 @@ describe("S9 (amended in T061) a new store: directory 0o700, file 0o600, user_ve
     expect(names).toEqual(["key-check"]);
   });
 
-  it("creates missing parent directories recursively (user_version 2)", async () => {
+  it("creates missing parent directories recursively (user_version 3)", async () => {
     const dir = tempDir();
     const path = join(dir, "a", "b", "app.db");
     const store = await openOk(optionsFor(dir, { path }));
     store.close();
-    expect(userVersion(path)).toBe(2);
+    expect(userVersion(path)).toBe(3);
   });
 });
 
@@ -155,29 +157,29 @@ describe("S11 reopen: the same key gives the earlier scenarios, another key give
   });
 });
 
-describe("S12 (amended in T061) a newer schema is refused: schema-too-new, nothing written", () => {
-  it("a store whose user_version the test set to 3 (example 13, amended in T061)", async () => {
+describe("S12 (amended in T065) a newer schema is refused: schema-too-new, nothing written", () => {
+  it("a store whose user_version the test set to 4 (example 13, amended in T065)", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 3");
+      db.exec("PRAGMA user_version = 4");
     });
     const sha = fileSha(path);
     const r = await openStore(optionsFor(dir));
-    expectError(r, { kind: "schema-too-new", found: 3, supported: 2 });
+    expectError(r, { kind: "schema-too-new", found: 4, supported: 3 });
     expect(fileSha(path)).toBe(sha);
-    expect(userVersion(path)).toBe(3);
+    expect(userVersion(path)).toBe(4);
   });
 
-  it("a raw database with user_version 3 and an unrelated table (amended in T061)", async () => {
+  it("a raw database with user_version 4 and an unrelated table (amended in T065)", async () => {
     const dir = tempDir();
     const path = storePath(dir);
-    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 3;");
+    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 4;");
     const sha = fileSha(path);
     expect(await openErr(optionsFor(dir))).toStrictEqual({
       kind: "schema-too-new",
-      found: 3,
-      supported: 2,
+      found: 4,
+      supported: 3,
     });
     expect(fileSha(path)).toBe(sha);
   });

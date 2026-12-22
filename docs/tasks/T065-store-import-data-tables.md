@@ -55,21 +55,39 @@ criteria, and every test that sets a version above the supported one uses 4. The
       place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** checked § Import data against the store code and against its use in `src/ingest/SPEC.md` § Schedule. The
-  design is unchanged. Corrected the open order, filled the gaps listed under Decisions, extended IM2 to IM6, and
-  annotated the criteria of T015 and T061 that this task amends.
-- **Next step:** the owner approves or rejects the spec; then the tests phase.
-- **Failing checks:** none in the public check and the secrets scan. The format check found nothing to fix, but Biome
-  printed an internal warning. Types, lint and tests were not run, because no code changed.
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/tasks/T065-store-import-data-tables.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** wrote the interface stubs, the tests for IM1 to IM7 and the property tests, and amended the tests of S9,
+  S12, PL2 and Scenarios examples 1 and 13 to schema version 3 (commit `T065: hand-off tests`).
+- **Next step:** the owner approves or rejects the tests; then the plan phase.
+- **Failing checks:** `pnpm test`: the new and amended tests fail on the stubs, as intended. Types, lint, fixtures,
+  secrets and public check pass, and so do the planner-web and push-command tests. The format check found nothing to
+  fix, but Biome printed an internal error about a file that the sandbox puts there. The golden and tool tests were
+  not run.
+- **Files changed:** the test files below, `tests/helpers/import-data.ts` (new), `src/store/index.ts`,
+  `src/store/types.ts`, `docs/tasks/T065-store-import-data-tables.md`, `docs/STATUS.md`.
+
+Proof: 242 tests in 9 files pass with the throwaway implementation. Shown to fail: 157 on the stubs, 5 on 15 deliberate faults, 3 by the type check only. Not checked (names that existed before): 77.
+
+Test files and what they cover:
+- `src/store/import-data.open.test.ts`: IM1 (types, `imports` on an open store), IM2 (migration 3, version 4, wrong key).
+- `src/store/import-data.test.ts`: IM3 (commit, reads, order, fresh values, separate accounts), IM7 (M1 to M9, also
+  with the store reopened before every row).
+- `src/store/import-data.atomicity.test.ts`: IM4 (no row changes on an error, two stores, largest numbers, lock).
+- `src/store/import-data.encryption.test.ts`: IM5 (no plain text, stored form, moved and changed blobs, sealed records).
+- `src/store/import-data.arguments.test.ts`: IM6 (every argument case, order of the checks, closed store, messages).
+- `src/store/import-data.properties.test.ts`: the five Import data invariants (property tests).
+- `src/store/scenarios.open.test.ts`: S9 and S12 as amended (IM2).
+- `src/store/scenarios.repository.test.ts`: Scenarios examples 1 and 13 as amended (IM2).
+- `src/store/pushed-lists.test.ts`: PL2 as amended (IM2).
+
+SPEC-QUESTION: § Import data does not say what `commit` does when `putRaw`, `putBalance` or an element of a record list is not an object. Not tested.
+SPEC-QUESTION: when one commit has both an insert whose id exists and an update whose id does not, the tests expect `already-exists`, because step 4 names inserts first.
+SPEC-QUESTION: the tests treat the entries of `deleteRaws` as raw numbers, so an entry below 1 gives `RangeError`.
 
 Notes for the next phases:
-- Tests to amend: `src/store/scenarios.open.test.ts` (S9, S12), `src/store/scenarios.repository.test.ts` (example 13)
-  and `src/store/pushed-lists.test.ts` (PL2).
-- `Store.imports` is required in the type, so the stub of the tests phase needs an `imports` object in `openStore`
-  whose calls fail.
+- `src/store/index.ts` wraps `openStore` and adds `imports` to `Store` there, only because the tests phase may not edit
+  `src/store/open.ts`. The implement phase moves `imports` into `Store` (`types.ts`) and `openStore` (`open.ts`), and
+  makes `index.ts` plain exports again.
 - The shared `read` helper in `src/store/calls.ts` opens no transaction. `records` reads the revision and the rows in
   two queries, so it needs one. No test can show this inside one process [L]; the review must check it.
 

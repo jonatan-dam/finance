@@ -4,6 +4,8 @@
 // test, and the test seals and opens blobs itself by § Encryption. Console is spied in every test.
 import { describe, expect, expectTypeOf, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { ALL_TABLES } from "../../tests/helpers/import-data.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   listBlob,
   listRows,
@@ -89,23 +91,23 @@ describe("PL1 index.ts exports the type PushedListRepository, and an open store 
   });
 });
 
-describe("PL2 migration 2: user_version 2 and the table pushed_lists", () => {
-  it("a new store has user_version 2 and exactly the tables store_meta, scenarios and pushed_lists", async () => {
+describe("PL2 (amended in T065) migration 2: the table pushed_lists; user_version is now 3", () => {
+  it("a new store has user_version 3 and exactly the tables of migrations 1, 2 and 3, with no list", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(2);
-    expect(tableNames(path)).toEqual(["pushed_lists", "scenarios", "store_meta"]);
+    expect(userVersion(path)).toBe(3);
+    expect(tableNames(path)).toEqual(ALL_TABLES);
     expect(listRows(path)).toEqual([]);
   });
 
-  it("a version-1 store made by the test opens with ok, is then at version 2 with pushed_lists, and its scenario reads back unchanged", async () => {
+  it("a version-1 store made by the test opens with ok, is then at version 3 with pushed_lists, and its scenario reads back unchanged", async () => {
     const dir = tempDir();
     const options = optionsFor(dir);
     makeVersion1Store(options.path, options.key, { id: ID, document: docA() });
     expect(userVersion(options.path)).toBe(1);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(2);
-    expect(tableNames(options.path)).toEqual(["pushed_lists", "scenarios", "store_meta"]);
+    expect(userVersion(options.path)).toBe(3);
+    expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(await store.scenarios.get(ID)).toStrictEqual({
       ok: true,
       value: { id: ID, revision: 1, document: docA() },
@@ -115,17 +117,17 @@ describe("PL2 migration 2: user_version 2 and the table pushed_lists", () => {
     expectList(await listsOf(store).get("acc-001", "act-001"), ["r1"]);
   });
 
-  it("a database with user_version 3 gives schema-too-new, found 3, supported 2, and its file bytes are unchanged", async () => {
+  it("a database with user_version 4 gives schema-too-new, found 4, supported 3, and its file bytes are unchanged", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 3");
+      db.exec("PRAGMA user_version = 4");
     });
     const sha = fileSha(path);
     expectError(await openStore(optionsFor(dir)), {
       kind: "schema-too-new",
-      found: 3,
-      supported: 2,
+      found: 4,
+      supported: 3,
     });
     expect(fileSha(path)).toBe(sha);
   });

@@ -31,7 +31,7 @@ import { openStore } from "./index.js";
 installGuards();
 
 describe("Synthetic examples › Scenarios, rows 1–14 in order", () => {
-  it("open, list, create, conflicts, remove, argument errors, size, wrong key, newer schema (rows 1 and 13 as amended in T061)", async () => {
+  it("open, list, create, conflicts, remove, argument errors, size, wrong key, newer schema (rows 1 and 13 as amended in T065)", async () => {
     const dir = tempDir();
     const P = storePath(dir);
     const O = optionsFor(dir);
@@ -44,7 +44,7 @@ describe("Synthetic examples › Scenarios, rows 1–14 in order", () => {
       expect(modeOf(`${dir}/store`)).toBe(0o700);
       expect(modeOf(P)).toBe(0o600);
     }
-    expect(userVersion(P)).toBe(2);
+    expect(userVersion(P)).toBe(3);
     const s = store.scenarios;
     // 2
     expect(await s.list()).toStrictEqual({ ok: true, value: [] });
@@ -83,10 +83,10 @@ describe("Synthetic examples › Scenarios, rows 1–14 in order", () => {
     expectError(await openStore({ ...O, key: keyK2() }), { kind: "wrong-key" });
     // 13
     withRaw(P, (db) => {
-      db.exec("PRAGMA user_version = 3");
+      db.exec("PRAGMA user_version = 4");
     });
-    expectError(await openStore(O), { kind: "schema-too-new", found: 3, supported: 2 });
-    expect(userVersion(P)).toBe(3);
+    expectError(await openStore(O), { kind: "schema-too-new", found: 4, supported: 3 });
+    expect(userVersion(P)).toBe(4);
     // 14
     await expectRejects(openStore({ ...O, path: "app.db" }), RangeError);
   });
