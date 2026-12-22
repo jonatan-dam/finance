@@ -289,12 +289,12 @@ export type FetchDecision =
   | { readonly kind: "fetch"; readonly at: LocalMinute }
   | { readonly kind: "skip"; readonly reason: SkipReason };
 
-/** Whether an account may be fetched now. Pure. */
+/** Whether an account may be fetched now. Pure. `RangeError` for wiring errors (§When a fetch is due, T067). */
 export function decideFetch(state: FetchState | null, consent: Consent | null, rules: ScheduleRules, now: Date): FetchDecision;
 
 export type WindowRules = { readonly overlapDays: number; readonly firstFetchDays: number };
 
-/** The days to ask for, both included. Pure. */
+/** The days to ask for, both included. Pure. `RangeError` for arguments that are not valid (§Which dates, T067). */
 export function fetchWindow(importedTo: IsoDate | null, today: IsoDate, rules: WindowRules): { readonly from: IsoDate; readonly to: IsoDate };
 
 // ---- Routes ----
@@ -425,11 +425,52 @@ last time of a day is therefore not caught up after midnight; the first sync tim
 counts as one, whatever number of requests it makes [U: decision, owner, T064]. What the bank counts is unknown [?]
 (fact `enable_banking.access_limit_unit`); if it counts more strictly, the pause after a rate limit applies.
 
+**Input that cannot be read (T067)** never leads to a fetch. A comparison with an invalid `Date` is always false, so
+rules 2 and 4 are read the other way round:
+
+- Rule 2 gives `consent-expired` unless `now` is before `consent.validUntil`; so also when `validUntil` is an invalid
+  `Date`.
+- Rule 4 gives `paused` when `pausedUntil` is not null, unless `now` is at or after it; so also when `pausedUntil` is
+  text that `Date` cannot read.
+
+These are wiring errors, and `decideFetch` throws `RangeError` before it applies any rule, also when an earlier rule
+would skip the account: `now` is an invalid `Date` or its local year is not from 1970 to 9999 (a technical bound that
+keeps the day in the form `YYYY-MM-DD`); a time zone the runtime does not accept; `times` that are empty, not `HH:MM`
+from 00:00 to 23:59, or not strictly ascending; `maxPerDay` that is not a safe integer or is below 1. The message names
+the argument only, never a value.
+
+A last attempt later on the same day than `time` (the clock was put back) is not before any sync time that has passed,
+so the account is `not-due` until the first sync time after that attempt.
+
 #### Which dates
 
 `fetchWindow`: `to` is `today`. `from` is `importedTo − overlapDays`, or `today − firstFetchDays` when `importedTo` is
 null; if that is after `today`, `from` is `today`. So a long stop is covered by one longer window. Today is never a
 finished day; the next fetch covers it again, because its window starts on or before `importedTo`.
+
+`fetchWindow` throws `RangeError` (T067) when `today` or a non-null `importedTo` is not a valid date (§Dates),
+`overlapDays` is not a safe integer or is below 0, `firstFetchDays` is not a safe integer or is below 1, or `from` would
+be before the year 0000. The message names the argument only. Both rule fields are checked whichever one is used.
+
+#### Stored records
+
+`storedRecords` (T067) reads the records of one account with `imports.records` and checks each one. It returns the
+documents unchanged and in the store's order, which is ascending by id. It returns the store's error as it is, and an
+account id that the store refuses rejects with the store's `RangeError`. One invalid record gives `stored-invalid` for
+the whole account; no record is skipped or repaired, nothing is written, and the error carries nothing but its kind.
+
+A record is valid when all of this holds:
+
+- It is an object with exactly the keys of `IngestRecord`, each with a value of its type. `status` is one of the three
+  statuses. `fields` is an object (not an array) with only strings and nulls as values, and any names.
+- `id` equals the id under which the store holds the document, and `accountId` is the account asked for.
+- `amount` is valid `Money` (a safe integer, not negative zero) within `±MAX_INGEST_AMOUNT` (§Amounts).
+- `transactionDate` and a non-null `bookingDate` are valid dates (§Dates).
+- The keys fit the status: a `booked` record has a non-null `bookedKey` and `bookingDate`. A `pending` or `vanished`
+  record has a non-null `pendingKey`, and its `bookedKey` is null.
+
+Every record that `planImport` makes from valid input satisfies this. The form of the keys, `rawRef` and `lastSeen` is
+not checked, and neither are date and amount texts inside `fields`.
 
 #### Order of a run
 
@@ -490,8 +531,8 @@ A stored event is `{ day, event }`, with `day` = `today` and `event` an `IngestE
 **Codes of a failed part**: the error kind of the parser, the kind of the `IngestError`, `raw-missing` (the pointer
 names a response that is not there), `stored-invalid`, `storage` or `conflict`.
 
-**Checks on read.** Ingest checks that a stored state, record and raw response has exactly the keys and types above, and
-that a record belongs to the account; otherwise the code is `stored-invalid`, and nothing is overwritten. An invalid or
+**Checks on read.** Ingest checks that a stored state and raw response has exactly the keys and types above, and that
+the records pass §Stored records; otherwise the code is `stored-invalid`, and nothing is overwritten. An invalid or
 unreadable state gives the fetch outcome `error` and no request, because the daily count is then unknown.
 
 **A route that breaks its contract.** When `fetch` rejects or throws, both parts are `failed` with code `unexpected`.
@@ -552,9 +593,10 @@ and attempt. It throws `RangeError` when two links have the same account id.
 
 Built by the follow-up tasks in §Out of scope, not by T064. Tests use a fake route, a fake clock and a real store in a
 temporary directory, or a fake `ImportRepository` where a store error is needed. All data are synthetic. The
-export rules of D23 and D28 are amended: `index.ts` also exports the names of §Schedule.
+export rules of D23 and D28 are amended: `index.ts` also exports the names of §Schedule. Each follow-up task exports
+only the names it builds (F28 for T067).
 
-When and which dates:
+When and which dates (T067):
 - [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
 - [ ] F2 An account without an attempt is due at any time of day. Otherwise it is due from the minute of a sync time,
       once per sync time, and several missed sync times give one fetch. An attempt in the same minute as a sync time
@@ -565,6 +607,24 @@ When and which dates:
       local day. Midnight is `00:00` of the new day.
 - [ ] F5 On both clock-change days, a sync time in the skipped or the repeated hour gives exactly one fetch.
 - [ ] F6 `fetchWindow` gives the windows of examples W1 to W4, across month ends, year ends and 29 February.
+- [ ] F26 (T067) An invalid `validUntil` gives `consent-expired` and an unreadable `pausedUntil` gives `paused`, never
+      `fetch`. At exactly `validUntil` the answer is `consent-expired`, and at exactly `pausedUntil` it is not `paused`.
+- [ ] F27 (T067) Each `RangeError` case of §When a fetch is due and §Which dates throws, for `decideFetch` also when the
+      consent is null. No message contains a consent id or a value from the arguments.
+
+Stored records and exports (T067):
+- [ ] F24 `storedRecords` returns the checked records unchanged and ascending by id, `[]` for an account without data,
+      `stored-invalid` when one record among valid ones breaks any rule of §Stored records (a missing key, an extra key,
+      a wrong type, another account's id or another record's id, an amount or date that is not valid, keys that do not
+      fit the status), and the store's error otherwise. The error is exactly `{ kind: "stored-invalid" }`, and the
+      stored data and the revision are unchanged. A wrong account id rejects with `RangeError`.
+- [ ] F28 `index.ts` exports the functions `applyPlan`, `decideFetch`, `fetchWindow`, `ingestRules`, `planImport` and
+      `storedRecords` and no other value. It also exports the types `LocalMinute`, `FetchState`, `Consent`,
+      `ScheduleRules`, `SkipReason`, `FetchDecision` and `WindowRules`. `decideFetch` and `fetchWindow` do no I/O and
+      do not change their arguments. The tests phase may change exactly three checks in approved tests: the two lists of
+      exported functions (D23 in `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), and the `Intl` check in
+      `dedup.boundaries.test.ts`, which then allows `Intl.DateTimeFormat` for the time zone and still forbids
+      `localeCompare` and every other use of `Intl`.
 
 The run:
 - [ ] F7 `limit-above-fact`, `too-many-sync-times` and each `RangeError` case are returned or thrown before any call to
@@ -606,11 +666,8 @@ The run:
       response, a link uid, a consent id or a thrown error. The module writes nothing to `console`.
 - [ ] F23 `createEnableBankingRoute` behaves as in §Aggregator route for each `EbError` kind, tested with a fake adapter;
       each `fetch` calls `fetchAccounts` once with exactly one link.
-- [ ] F24 `storedRecords` returns the checked records ascending by id, `[]` for an account without data,
-      `stored-invalid` for a document with a missing key, an extra key, a wrong type or another account's id, and the
-      store's error otherwise.
 - [ ] F25 Every Schedule example below passes as a test; every fixture carries `"_synthetic": true`. The boundary test
-      of D18 still passes.
+      of D18 still passes. T067 covers the examples R1 to R15, W1 to W4 and S1 to S6; the import run covers X1 to X6.
 
 ## Invariants
 
@@ -633,6 +690,13 @@ The run:
   is called at most once per saved attempt (T064).
 - For any sequence of runs with the same bank data, crashes at any store call or request included, the records after
   the next successful fetch equal those of a sequence without crashes, and no transaction is stored twice (T064).
+- For any rules and any sequence of instants, also when they jump back and forth, starting without a state and saving
+  each `fetch` as step 5 of §Order of a run does: `decideFetch` allows at most `maxPerDay` fetches per local day, and
+  between two fetches in a row there is a sync time after the first and at or before the second, compared as
+  (day, time). So asked again at the same instant after a saved `fetch`, it never answers `fetch` (T067).
+- `fetchWindow` always gives `from ≤ to`, `to` = `today`, and `from ≤ importedTo` when that is not null (T067).
+- For any records built by applying generated plans and committed to a store, `storedRecords` returns records equal to
+  them (T067).
 - `importedTo` never moves back, and it moves only when the transactions of a window that ends there are imported. The
   windows of successive imported fetches leave no day uncovered (T064).
 - A raw response that is stored and not imported is never parsed after a newer one was imported (T064).
@@ -695,6 +759,10 @@ are local, unless they end in Z.
 | R9 | last 03-12 06:00 (1) | 03-10 16:00 | `clock` |
 | R10 | last 03-10 06:00 (1), `pausedUntil` 2026-03-10T15:30:00.000Z | 2026-03-10T15:29Z; 2026-03-10T15:30Z | `paused`; `fetch` |
 | R11 | `expiredConsent` `"c1"` | 03-10 16:00; the same with consent id `"c2"` | `consent-expired`; `fetch` |
+| R12 (T067) | none; consent `"c1"` with an invalid `Date` as `validUntil` | 03-10 16:00 | `consent-expired` |
+| R13 (T067) | last 03-10 06:00 (1), `pausedUntil` `"not a time"` | 03-10 16:00 | `paused` |
+| R14 (T067) | times `["00:00", "12:00"]`; last 03-09 12:00 (1) | 2026-03-09T23:00Z | `fetch`, `at` `{ day: "2026-03-10", time: "00:00" }` |
+| R15 (T067) | last 03-10 20:00 (2); the clock was then put back | 03-10 16:00; 03-11 06:00 | `not-due`; `fetch` |
 
 `fetchWindow`:
 
@@ -704,6 +772,18 @@ are local, unless they end in Z.
 | W2 | 2026-03-10 | 2026-03-11 | 2026-02-28 to 2026-03-11 |
 | W3 | 2028-03-10 | 2028-03-10 | 2028-02-29 to 2028-03-10 |
 | W4 | 2026-03-25, `overlapDays` 2 | 2026-03-20 | 2026-03-20 to 2026-03-20 |
+
+`storedRecords` (T067). A is the record that example E3 has before its batch (pending 03-10 −12000 "GROCERY 1"), and B
+the record of a booked item 03-06 −9900 "BOOKS 1", both of `acc-001`:
+
+| # | Stored for `acc-001` | Expected |
+|---|---|---|
+| S1 | nothing | `[]` |
+| S2 | A and B | both, equal to what was stored, ascending by id (B first: its key starts with `["b"`) |
+| S3 | B, and A with an extra key `note` | `stored-invalid` |
+| S4 | A with `transactionDate` `"2026-02-30"`; A with `amount` −120.5 | `stored-invalid`; `stored-invalid` |
+| S5 | A stored under the id of B; A with `accountId` `"acc-002"` | `stored-invalid`; `stored-invalid` |
+| S6 | B with `bookedKey` null; A with status `vanished` and `bookedKey` null | `stored-invalid`; the record |
 
 `runImport`, one bank with the accounts `acc-001` and `acc-002`, both linked. The rules are those of the dedup examples:
 
@@ -747,8 +827,9 @@ refuses to start.
 | `ingest.fetch.first_fetch_days` | integer 1–3650 | required in `ingest.fetch` | How many days back the first fetch of an account goes | `90` |
 | `ingest.fetch.raw_retention_days` | integer 1–3650 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
 
-From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). While
-the second one is unknown, the import command refuses to start.
+From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). Both
+have a value [V] (the second one since 2026-12-22). If a later check sets one of them to unknown, the import command
+refuses to start.
 
 On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
 [V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
@@ -759,8 +840,10 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
 Schedule (T064). T064 is a spec only; each follow-up task is tested and merged on its own:
 - Follow-up task: Store: import data tables (`src/store/SPEC.md` §Import data, IM1 to IM7).
 - Follow-up task: Config: fetch settings for ingest (the new fields of §Config options).
-- Follow-up task: Ingest: due rule, fetch window and stored state (F1 to F6, F24).
-- Follow-up task: Ingest: import run and aggregator route (F7 to F23, F25).
+- Follow-up task: Ingest: due rule, fetch window and stored state (F1 to F6, F24, F26 to F28 and its part of F25). This
+  is T067.
+- Follow-up task: Ingest: import run and aggregator route (F7 to F23 and its part of F25), with the check of a stored
+  `FetchState` and raw response (§Order of a run, "Checks on read").
 - Follow-up task: Consent command, with stored sessions, consent ids and account links. The run gets these as input.
 - Follow-up task: Import command: the composition root that reads config, facts and secrets, builds the routes and
   prints the outcomes; how an outside scheduler starts it.
@@ -821,13 +904,21 @@ Dedup and pending to booked (T004, T019, T024):
   requests. If every request counts, a bank may answer `rate-limited` before `maxPerDay` attempts are made; the pause
   then applies. `sync.max_fetches_per_day` can lower the number of attempts (T064).
 - In which time zone a bank counts a day [?]. The run counts days in `sync.timezone` (T064).
-- How long to wait after a rate limit, as a number [?] (new placeholder fact `enable_banking.rate_limit_pause`). The text
-  of fact `enable_banking.api.error_responses` recommends a wait of hours [V] (T064).
-- How far back a background fetch may go, and which error a too early start gives [?] (new placeholder fact
-  `enable_banking.background_history_depth`). If a stop lasts longer than the bank's history, each fetch may fail until
-  someone acts; the outcome shows the error, and the window is not shortened silently (T064).
+- Resolved [V] (fact `enable_banking.rate_limit_pause`, checked 2026-12-22): the aggregator recommends a fixed wait after
+  a rate limit, and the fact holds it in minutes. Whether a bank's limit has always reset by then is unknown [?]; if
+  not, the account is paused again (T067).
+- Resolved in part [V] (fact `enable_banking.background_history_depth`, checked 2026-12-22): how far back a fetch may go
+  depends on the bank and on the time since the authorisation. The limit of a given bank is not published, and a too
+  early start gives the error `WRONG_TRANSACTIONS_PERIOD`. If a stop lasts longer than the bank's history, each fetch
+  may fail until someone acts; the outcome shows the error, and the window is not shortened silently (T064, T067).
+- Whether a bank that limits its history to a number of days counts today as one of them [?]. `firstFetchDays` counts
+  back from today, so a first fetch of exactly that number of days could be one day too early; a lower
+  `ingest.fetch.first_fetch_days` avoids it (T067).
 - The API reads `date_from` and `date_to` as UTC days [V] (fact `enable_banking.api.transactions_endpoint`), and the
   window uses local days. Just after local midnight, `to` can be one day ahead of UTC. Whether a bank refuses that is
   unknown [?]; the overlap covers the missing hours either way (T064).
 - Whether the consent command can give an account another uid under a new consent without a new account id [L]. The run
   depends only on account ids (T064).
+- For the import-run task: the approved boundary test (D18) refuses the text `fetch(` in every ingest source, to keep
+  network calls out. `BankRoute.fetch` needs that text, so that task's spec phase must rename the method or amend the
+  check [V] (repository source, 2026-12-22) (T067).

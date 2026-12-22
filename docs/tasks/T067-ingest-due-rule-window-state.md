@@ -21,10 +21,48 @@ Not in this task:
 - Changes to the store, to config, or to the approved dedup and pending-to-booked rules.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+When and which dates:
+- [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
+- [ ] F2 An account without an attempt is due at any time of day. Otherwise it is due from the minute of a sync time,
+      once per sync time, and several missed sync times give one fetch. An attempt in the same minute as a sync time
+      counts as made for it.
+- [ ] F3 Before the first sync time of a day, yesterday's last sync time counts only when there are fewer sync times
+      than `maxPerDay`.
+- [ ] F4 `daily-limit` is returned at `countThatDay` = `maxPerDay` and not at one below; the count starts again on a new
+      local day. Midnight is `00:00` of the new day.
+- [ ] F5 On both clock-change days, a sync time in the skipped or the repeated hour gives exactly one fetch.
+- [ ] F6 `fetchWindow` gives the windows of examples W1 to W4, across month ends, year ends and 29 February.
+- [ ] F26 An invalid `validUntil` gives `consent-expired` and an unreadable `pausedUntil` gives `paused`, never
+      `fetch`. At exactly `validUntil` the answer is `consent-expired`, and at exactly `pausedUntil` it is not `paused`.
+- [ ] F27 Each `RangeError` case of §When a fetch is due and §Which dates throws, for `decideFetch` also when the
+      consent is null. No message contains a consent id or a value from the arguments.
+
+Stored records and exports:
+- [ ] F24 `storedRecords` returns the checked records unchanged and ascending by id, `[]` for an account without data,
+      `stored-invalid` when one record among valid ones breaks any rule of §Stored records (a missing key, an extra key,
+      a wrong type, another account's id or another record's id, an amount or date that is not valid, keys that do not
+      fit the status), and the store's error otherwise. The error is exactly `{ kind: "stored-invalid" }`, and the
+      stored data and the revision are unchanged. A wrong account id rejects with `RangeError`.
+- [ ] F28 `index.ts` exports the functions `applyPlan`, `decideFetch`, `fetchWindow`, `ingestRules`, `planImport` and
+      `storedRecords` and no other value. It also exports the types `LocalMinute`, `FetchState`, `Consent`,
+      `ScheduleRules`, `SkipReason`, `FetchDecision` and `WindowRules`. `decideFetch` and `fetchWindow` do no I/O and
+      do not change their arguments. The tests phase may change exactly three checks in approved tests: the two lists of
+      exported functions (D23 in `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), and the `Intl` check in
+      `dedup.boundaries.test.ts`, which then allows `Intl.DateTimeFormat` for the time zone and still forbids
+      `localeCompare` and every other use of `Intl`.
+- [ ] F25 (the part of this task) The examples R1 to R15, W1 to W4 and S1 to S6 pass as tests; every fixture carries
+      `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits at the spec gate.
+- **Done:** one interview round, all questions answered. `src/ingest/SPEC.md` § Schedule now has the rules for input
+  that cannot be read, a new part "Stored records", the criteria F24 (stricter) and F26 to F28, examples R12 to R15 and
+  S1 to S6, new invariants, and corrected text on two facts. Commit: "T067: hand-off spec".
+- **Next step:** the owner approves or rejects the spec. Then the tests phase writes the tests for F1 to F6, F24,
+  F26 to F28 and its part of F25, and changes the three approved checks that F28 names.
+- **Failing checks:** none in `public:check`, the only check run; no code changed.
+- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`,
+  `docs/tasks/T067-ingest-due-rule-window-state.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is F1 to F6 and F24, as `src/ingest/SPEC.md` § Out of scope lists for this follow-up task [V] (repository
@@ -38,10 +76,22 @@ Not started.
 - Text to correct in `src/ingest/SPEC.md`: § Config options and § Open questions still treat
   `enable_banking.rate_limit_pause` and `enable_banking.background_history_depth` as unknown. Both have had a value in
   `data/facts.json` since 2026-12-22 [V]. The code of this task reads neither fact [L].
-- For the spec phase to decide [U]:
-  - Whether the check of a stored `FetchState` (§ Schedule, "Checks on read") is built here or with the import run. The
-    title names stored state, but F24 covers records only and F20 tests an invalid state through the run.
-  - Which part of the F25 examples belongs here. R1 to R11 and W1 to W4 test only `decideFetch` and `fetchWindow`; X1
-    to X6 need the run.
-  - Which names `src/ingest/index.ts` exports now, since § Acceptance criteria amends the export rules of D23 and D28
-    for all of § Schedule.
+- Decided by the owner in the interview (2026-12-22) [U: decision]:
+  - The check of a stored `FetchState` is built with the import run, its only caller. This task only defines the type.
+  - `storedRecords` checks shape and values: dates, amount range, the id it was stored under, and keys that fit the
+    status. One invalid record fails the whole account.
+  - Input that cannot be read never leads to a fetch: an invalid consent end gives `consent-expired`, an unreadable
+    pause gives `paused`. Wiring errors throw `RangeError`.
+  - The approved boundary test may allow `Intl.DateTimeFormat` and nothing else of `Intl`.
+- Decided in the spec session, for the owner to check at the gate [U]:
+  - `index.ts` exports only the names this task builds (F28); the run's types follow with the run.
+  - The examples R and W belong here, with new ones R12 to R15 and S1 to S6; X1 to X6 stay with the run.
+  - F26, F27 and F28 are new. The task has 11 criteria, so it is not split.
+  - `decideFetch` accepts local years 1970 to 9999, a technical bound that keeps days in the form `YYYY-MM-DD`.
+- The merged examples R1 to R11 and W1 to W4 were checked by hand against the rules, and no error was found [L].
+- Every record that `planImport` makes from valid input passes the stricter check [L] (read from `src/ingest/plan.ts`,
+  2026-12-22; the property test of § Invariants confirms it).
+- The text on the two facts in `src/ingest/SPEC.md` is corrected; no new fact is needed, and `data/facts.json` is
+  unchanged [V] (repository source, 2026-12-22).
+- For the import-run task: the boundary test refuses the text `fetch(` in ingest sources, which `BankRoute.fetch` needs
+  [V] (repository source, 2026-12-22). It is listed in `src/ingest/SPEC.md` § Open questions.
