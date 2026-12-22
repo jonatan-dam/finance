@@ -54,8 +54,9 @@ Stored records and exports:
       `"_synthetic": true`. The boundary test of D18 still passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** the tests and the interface stubs. Commits: "T067: hand-off spec", "T067: hand-off tests".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T067-plan.md` (5 steps, no open questions). Commits: "T067: hand-off spec", "T067: hand-off
+  tests", "T067: hand-off plan". The tests and stubs from the tests phase:
   - `src/ingest/schedule.decide.test.ts`: F1 to F5, F26, examples R1 to R15 (F25).
   - `src/ingest/schedule.window.test.ts`: F6, examples W1 to W4 (F25), the invariant on `fetchWindow`.
   - `src/ingest/schedule.arguments.test.ts`: F27, each `RangeError` case and its message, and the accepted edges.
@@ -69,15 +70,11 @@ Stored records and exports:
 - **Proof:** `pnpm test:prove` on 2026-12-22 printed: Proof: 302 tests in 8 files pass with the throwaway implementation.
   Shown to fail: 234 on the stubs, 2 on 23 deliberate faults, 2 by the type check only. Not checked (names that existed
   before): 64.
-- **Next step:** the owner approves or rejects the tests. Then the plan phase.
-- **Failing checks:** `pnpm test`: the new tests fail on the stubs, as intended; B11 and B14 fail inside the sandbox only.
-  Passed: `typecheck`, `lint`, `fixtures:check`, `secrets:scan`, `public:check`. `format:check` stops on a placeholder
-  file of the sandbox; the formatter found nothing to change in the files of this task.
-- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts` (stubs and types), the eight test files above,
-  `tests/helpers/schedule.ts`, `fixtures/ingest/schedule-setup.json`, this file, `docs/STATUS.md`.
-
-SPEC-QUESTION: which argument the `RangeError` message names when `from` would be before the year 0000. The tests check
-only the error type and that the message holds no value.
+- **Next step:** after the plan gate, the implement phase: start with step 1 of the plan (`src/ingest/dates.ts`).
+- **Failing checks:** `pnpm exec vitest run src/ingest`: 224 tests fail on the stubs, as intended, and 337 pass.
+  `pnpm typecheck` passes. The other checks were not run in the plan phase, which changed no code. In the sandbox,
+  `format:check` stops on a placeholder file, and B11 and B14 of `src/actual-sync` fail (seen in the tests phase).
+- **Files changed (plan phase):** `docs/tasks/T067-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Scope is F1 to F6 and F24, as `src/ingest/SPEC.md` § Out of scope lists for this follow-up task [V] (repository
@@ -108,5 +105,10 @@ only the error type and that the message holds no value.
   2026-12-22; the property test of § Invariants confirms it).
 - The text on the two facts in `src/ingest/SPEC.md` is corrected; no new fact is needed, and `data/facts.json` is
   unchanged [V] (repository source, 2026-12-22).
+- Decided in the plan session [U: decision]: when `from` would be before the year 0000, the `RangeError` message names
+  the rule field used (`overlapDays` or `firstFetchDays`). The SPEC leaves it open, and the tests accept any name.
+- For the import-run task: the check of a stored `FetchState` should accept `pausedUntil` only in the exact UTC form.
+  `Date` also reads some odd texts, and a time without a zone as local time, which could end a pause early [V] (checked
+  on the local Node.js, 2026-12-22).
 - For the import-run task: the boundary test refuses the text `fetch(` in ingest sources, which `BankRoute.fetch` needs
   [V] (repository source, 2026-12-22). It is listed in `src/ingest/SPEC.md` § Open questions.
