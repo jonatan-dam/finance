@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T062 (entry file of the push command, `src/push-command/SPEC.md` §Entry file): **implemented, ready for review**.
+T062 (entry file of the push command, `src/push-command/SPEC.md` §Entry file): **implemented; SPEC wording amended after review round 1, at the spec gate**.
 Merged: T001–T007, T012 (T004–T007, T012 as specs only), T008–T061, runner/CI and facts PRs. ADRs 0007, 0008, 0010, 0011, 0013, 0014, 0015, 0016, 0017, 0018 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T062: review and security pass. Before merge: the check by hand on a local test server.
+1. T062: spec gate, review round 2 and security pass. Before merge: the check by hand on a local test server.
    Then a small task before first use: Planner page: start Node.js with `--disable-sigusr1`.
 2. Ingest: scheduled fetch and storing records and import plans (spec phase; `planImport` exists, nothing calls it
    yet). It replaces the push command's synthetic records file as the source of records.
@@ -26,8 +26,8 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T062: before merge, the check by hand (H1 to H10; the results go in the task file). One SPEC-QUESTION line there: a
-  signal in the last 2 ms loses exit code 2; built as the plan recommends, the wording of PE5 and E7 is open.
+- T062: approve the amended SPEC wording. The question about a signal in the last 2 ms is answered: the window is
+  accepted. Before merge, the check by hand (H1 to H10; the results go in the task file).
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T057: two SPEC-QUESTION lines in the task file (form of the budget list; a wrong answer after a refused redirect).
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
@@ -56,4 +56,4 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 
-Last updated: 2026-12-21
+Last updated: 2026-12-22

@@ -245,9 +245,12 @@ It does these steps in order:
 2. **Output.** An error of the standard output or standard error, for example because the terminal or the reading program
    is gone, is ignored. Without a listener it would end the process before `close`, and the unencrypted budget copy would
    stay on disk [L, tried].
-3. **Signals.** The first SIGINT, SIGTERM or SIGHUP resolves `stopped`. The handlers stay until the process ends, so
-   every later one of these signals is ignored: the clean-up always finishes. This differs from the planner page, where
-   a second signal ends the process. Only SIGKILL ends the command at once.
+3. **Signals.** The first SIGINT, SIGTERM or SIGHUP resolves `stopped`. The handlers stay until nothing is left to do, so
+   every later one of these signals is ignored until then: the clean-up always finishes. This differs from the planner
+   page, where a second signal ends the process. Only SIGKILL ends the command at once.
+   Exception: Node.js takes the handlers away about 2 ms before the process is gone [L, tried on 26.13.1]. One of these
+   signals in those last moments ends the process by the signal, so exit code 2 is lost. The clean-up and the output are
+   done by then. This is accepted, because the process is not ended by force (step 6).
 4. **Load** `src/push-command/index.ts` and `src/actual-sync/index.ts`. They are loaded only now, so a signal while they
    load counts as a stop before the run. As in `src/planner-web/main.ts`, a relative `.js` specifier is retried as `.ts`.
    When loading fails, it writes `finance push: unexpected error` and ends with exit code 1, without the error's text.
@@ -302,7 +305,7 @@ never a host, address, id, key, path or real value. If a step fails, the task go
 | H6 | An encrypted budget with the right password, a wrong one and none; and a budget without encryption with a password configured | exit 0; then `wrong-password` and `password-required` at `open`, with exit 2; then exit 0 |
 | H7 | A server certificate from a private authority that only the operating system trusts, then the same without that trust | exit 0; then a stop at `open` with exit 2 |
 | H8 | During a run, list the open file descriptors of the library's process, for example in `/proc/<pid>/fd` | the standard input, output and error, descriptor 3, and otherwise only files and handles that the process opened itself |
-| H9 | Ctrl+C during a run, once and many times quickly, both with `pnpm finance:push` and with `node` directly | the command ends by itself; with `node` the exit code is 2 |
+| H9 | Ctrl+C during a run, once and many times quickly, both with `pnpm finance:push` and with `node` directly | the command ends by itself; with `node` the exit code is 2, unless a Ctrl+C in the last moments, after the clean-up and the output are done, ends the process by the signal (§Entry file, step 3) |
 | H10 | After each step, look in the work directory | only `actual-lock` |
 
 H1 is also the first successful `open` with the real library and a server, and so the first run of the fact
@@ -381,8 +384,8 @@ accepts requests and never answers. Tests with a server run the real library wit
 - [ ] PE5 While the command waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent once, gives exit code 2
       and `finance push: stopped by a signal`, well before the step timeout. Only `actual-lock` is then left in the work
       directory, and the library's process is gone. The same holds when the three signals are sent again and again until
-      the command ends. When SIGINT goes to the whole process group, as Ctrl+C does, the exit code, the work directory
-      and the processes are the same.
+      the budget copy is gone. When SIGINT goes to the whole process group, as Ctrl+C does, the exit code, the work
+      directory and the processes are the same.
 - [ ] PE6 While the command waits for the silent server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`,
       the process listens on no port, and it goes on running until SIGTERM ends it as in PE5. The same check on a small
       test program that runs without the flag does see an inspector, so the test can fail. Both use a free inspector
@@ -416,7 +419,8 @@ Property tests with the fake client and generated records files, configs and fak
 
 For the entry file (checked by PE2 to PE8, not by property tests, because every case starts a process):
 
-- The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
+- The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle, or
+  by a stop signal in the last moments, after the clean-up and the output are done (§Entry file, step 3).
 - However the command ends by itself, no unencrypted budget copy is left in the work directory, unless stderr says that
   `close` failed.
 
@@ -454,7 +458,7 @@ work directory, `step_timeout_ms` 60000, and `main.ts` started with `--disable-s
 | E4 nothing mapped | `--records F`, no account has `actual` | `no account is mapped to Actual` | nothing from the command | 0 |
 | E5 key refused | `--preview --records F`, the refusing server | `acc-001: not done`; `acc-002: not done`; `acc-003: not pushed, unmapped` | `finance push: run stopped at open, account -: unauthorized` | 2 |
 | E6 stopped | `--records F`, the silent server, SIGTERM during `open` | as E5 | `finance push: stopped by a signal` | 2 |
-| E7 stopped many times | as E6, with SIGINT every few milliseconds until the end | as E5 | as E6 | 2 |
+| E7 stopped many times | as E6, with SIGINT every few milliseconds until the budget copy is gone | as E5 | as E6 | 2 |
 
 ## Config options
 

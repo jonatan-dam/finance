@@ -52,8 +52,8 @@ a server run the real library within its limits, as B10 of `src/actual-sync` doe
 - [ ] PE5 While the command waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent once, gives exit code 2
       and `finance push: stopped by a signal`, well before the step timeout. Only `actual-lock` is then left in the work
       directory, and the library's process is gone. The same holds when the three signals are sent again and again until
-      the command ends. When SIGINT goes to the whole process group, as Ctrl+C does, the exit code, the work directory
-      and the processes are the same.
+      the budget copy is gone. When SIGINT goes to the whole process group, as Ctrl+C does, the exit code, the work
+      directory and the processes are the same.
 - [ ] PE6 While the command waits for the silent server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`,
       the process listens on no port, and it goes on running until SIGTERM ends it as in PE5. The same check on a small
       test program that runs without the flag does see an inspector, so the test can fail. Both use a free inspector
@@ -96,8 +96,12 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 | H10 work directory | | |
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; ready for review. The check by hand (H1 to H10) is still open.
-- **Done:** all 5 steps of the plan, without deviations: commits "T062: add the entry file of the push command" and
+- **Phase and state:** spec, done again after review round 1 (its one finding was the wording of PE5 and E7). The code is
+  implemented and did not change. The check by hand (H1 to H10) is still open.
+- **Done in this session:** only wording in `src/push-command/SPEC.md`: PE5 and E7 say "until the budget copy is gone",
+  and §Entry file step 3, the exit code invariant and H9 have the exception for a signal in the last moments. PE5 is
+  copied to this file. Commit "T062: hand-off spec". No change to code, tests or other criteria.
+- **Done before:** all 5 steps of the plan, without deviations: commits "T062: add the entry file of the push command" and
   "T062: add the finance:push script". The diff of `package.json` against `main` is that one line; the lockfile is
   unchanged. All tests of PE1 to PE9, M6 and M7 pass; M6 and M7 needed no code. Test files (frozen):
   - `src/push-command/push-command.exports.test.ts` (changed): PE1 (`main.ts` exists, exports nothing, its imports,
@@ -115,21 +119,13 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 - **Not covered by a test:** the `package.json` half of PE1 (the exact script `finance:push`, no new dependency). The
   proof cannot change `package.json`, so such a test cannot be proven, as for PC1 in T061. **The review checks the script
   by reading it.** B15 pins the dependencies.
-- SPEC-QUESTION: PE5 and E7 want exit code 2 when signals keep coming "until the command ends", and §Entry file step 6
-  says that the process is not ended by force. Both cannot always hold: when Node.js ends a process that has nothing left
-  to do, it takes the signal handlers away about 2 ms before the end, and a signal in that time ends the process by the
-  signal, so exit code 2 is lost [L, tried on 26.13.1: 26 of 90 runs of a small program, and 0 of 90 with
-  `process.exit`]. The clean-up and the output are done by then. The tests send the signals until the run folder is gone
-  and want exit code 2; they accept both ways to end. To decide: accept this window (amend PE5 and E7), or end with
-  `process.exit` once the output is written (amend step 6). H9 can show it too (Ctrl+C many times quickly). The plan
-  recommends the first, and `main.ts` follows it: step 6 as it is. The words of PE5 and E7 are not amended yet.
-- **Next step:** the review and the security pass. Then the user of the app does the check by hand on this branch, before
-  merge, and fills in the table above.
-- **Failing checks:** `pnpm test`: 9 of 8198 tests fail, all in B11 and B14 of `src/actual-sync`, which are known to fail
-  in the AI sandbox only; not run outside it in this session. So `pnpm check` stops at that part here. Its other parts
-  were run one by one and pass.
-- **Files changed:** src/push-command/main.ts, src/push-command/types.ts, package.json,
-  docs/tasks/T062-push-command-entry.md, docs/STATUS.md
+- **Answered (2026-12-22):** the spec question of the tests phase about a stop signal in the last 2 ms. The window is
+  accepted and step 6 stays; see "Decisions and assumptions", Spec phase, second round.
+- **Next step:** the spec gate for the new wording. Then review round 2 and the security pass. Then the user of the app
+  does the check by hand on this branch, before merge, and fills in the table above.
+- **Failing checks:** none known from this session, which ran no tests because only text changed. From the implement
+  phase: 9 tests in B11 and B14 of `src/actual-sync` fail in the AI sandbox only.
+- **Files changed:** src/push-command/SPEC.md, docs/tasks/T062-push-command-entry.md, docs/STATUS.md
 
 ## Decisions and assumptions (with labels)
 - The scope is the follow-up described in `src/push-command/SPEC.md` §Out of scope and `src/actual-sync/SPEC.md` §Out of
@@ -177,8 +173,16 @@ Tests phase (2026-12-21):
 - Tried 12 times with every core busy: all tests of the entry file, M6 and M7 passed [L].
 
 Plan phase (2026-12-21):
-- `main.ts` ends through `process.exitCode`, without `process.exit`, as the SPEC says today [U: decision, open question
-  above].
+- `main.ts` ends through `process.exitCode`, without `process.exit`, as the SPEC says [U: decision, confirmed in the
+  second round of the spec phase below].
 - `main.ts` repeats the resolve hook, the line prefix and the text `unexpected error`: no other file can be loaded
   before the hook, and PE1 allows no other import [U: decision].
 - The plan was not tried out as code: this role may write only plan files.
+
+Spec phase, second round (2026-12-22), after review round 1:
+- A stop signal in about the last 2 ms, after Node.js has taken the handlers away, may end the process by the signal, so
+  exit code 2 is lost. This is accepted, and step 6 stays: no `process.exit` [U: decision, owner]. The clean-up and the
+  output are done by then. Seen in 26 of 90 runs of a small program, and in 0 of 90 with `process.exit` [L, tried on
+  26.13.1 in the tests phase].
+- PE5 and E7 therefore ask for exit code 2 only for signals until the budget copy is gone, as the approved tests already
+  do.
