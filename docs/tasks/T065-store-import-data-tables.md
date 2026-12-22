@@ -55,7 +55,7 @@ criteria, and every test that sets a version above the supported one uses 4. The
       place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all six plan steps are built. No approved test was changed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T065: add migration 3 with the import data tables`, `T065: add import subkeys and share the store's
   open and transaction helpers`, `T065: add the imports repository and wire it into the open store`.
 - **Next step:** code review and security review. Check by reading that `records` uses `readTransaction`: no test shows it.
