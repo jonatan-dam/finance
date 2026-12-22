@@ -13,7 +13,7 @@ import type { IngestError, IngestRecord, IngestRules } from "./types.js";
  */
 const MAX_INGEST_AMOUNT = Math.floor(Number.MAX_SAFE_INTEGER / 2);
 
-function outOfRange(amount: number): boolean {
+export function outOfRange(amount: number): boolean {
   return amount > MAX_INGEST_AMOUNT || amount < -MAX_INGEST_AMOUNT;
 }
 
