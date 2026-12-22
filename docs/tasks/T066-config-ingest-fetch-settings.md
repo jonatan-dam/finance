@@ -64,12 +64,26 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
       The generators cover both new parts present and absent, and integers inside, at and outside each bound.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** wrote `src/config/SPEC.md` § Ingest fetch options with criteria FS1 to FS10, invariants, examples and
-  option rows; `src/ingest/SPEC.md` § Config options now shows the upper bounds. Commit: "T066: hand-off spec".
-- **Next step:** after approval of the spec, the plan phase.
-- **Failing checks:** none known; only SPEC and docs changed, and no test was run.
-- **Files changed:** `src/config/SPEC.md`, `src/ingest/SPEC.md`,
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done:** the types `IngestFetchConfig`, `IngestConfig.fetch` and `SyncConfig.max_fetches_per_day` (types only, no
+  logic), and the tests. Commit: "T066: hand-off tests".
+  - `src/config/config.ingest-types.test.ts` (approved test, changed): FS1, exact type of `IngestConfig`. The name
+    of this one check now mentions `fetch`.
+  - `src/config/config.ingest-matching.test.ts` (approved test, changed): FS1, the M1 check of the example's
+    `ingest` keys allows `fetch` and no other extra key.
+  - `src/config/config.ingest-fetch.test.ts` (new): FS2 to FS8.
+  - `src/config/config.ingest-fetch-types.test.ts` (new): FS9.
+  - `src/config/config.ingest-fetch.properties.test.ts` (new): FS10, every T066 invariant.
+- Proof: 157 tests in 5 files pass with the throwaway implementation. Shown to fail: 62 on the stubs, 24 on 20
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 71.
+- FS1, other approved tests: the full suite was run once in a temporary copy with every criterion met. Only B10,
+  B11 and B14 of `src/actual-sync` failed there. B11 and B14 also fail in the sandbox without T066 (known). B10
+  passes in the repository, and fails in the copy without the T066 change too, so it comes from the copy.
+- **Next step:** after approval of the tests, the plan phase.
+- **Failing checks:** `pnpm test`: 62 tests in 3 files of `src/config` fail on the stubs, as intended until the
+  implement phase; B11 and B14 fail inside the sandbox only. `pnpm typecheck`, lint of `src/config` and
+  `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the five test files above,
   `docs/tasks/T066-config-ingest-fetch-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -98,6 +112,8 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
 - The example config uses `sync.max_fetches_per_day` 4 because it has four `sync.times`; a lower value would make
   the import run refuse the example [U].
 - `src/ingest/SPEC.md` § Config options now shows the upper bounds, to match config [U: decision].
+- Where a criterion says "rejected at" a path, the tests also require that no other path has an issue, because the
+  rest of the config is valid. The number of issues at that path is checked only where the SPEC states it [L].
 - No new fact is needed; `data/facts.json` is unchanged [L].
 - `src/ingest/SPEC.md` still calls `enable_banking.rate_limit_pause` and `enable_banking.background_history_depth`
   unknown, but both facts have a value [V] (checked 2026-12-22). The follow-up ingest tasks update that text.

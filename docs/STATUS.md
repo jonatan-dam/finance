@@ -6,14 +6,14 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T066 (config: fetch settings for ingest, `src/config/SPEC.md` § Ingest fetch options, FS1 to FS10): spec written, at the spec gate.
+T066 (config: fetch settings for ingest, `src/config/SPEC.md` § Ingest fetch options, FS1 to FS10): tests written and proven, at the tests gate.
 Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T066: Config: fetch settings for ingest (spec gate, then the plan phase).
+1. T066: Config: fetch settings for ingest (tests gate, then the plan phase).
 2. Ingest: due rule, fetch window and stored state (F1 to F6, F24).
 3. Ingest: import run and aggregator route (F7 to F23, F25).
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), and reconcile (the SPEC is a draft) with alerts after it.
@@ -24,7 +24,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 
 ## Waiting on the owner
 
-- T066: approve or reject the spec.
+- T066: approve or reject the tests.
 - T063: restart a planner page that already runs, before first use of the push command.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.

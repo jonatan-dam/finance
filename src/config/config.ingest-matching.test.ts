@@ -73,7 +73,9 @@ describe("M1: config/example.json carries the T010 fields and loads with them un
   it("has an ingest section with all three fields", () => {
     const ingest = example().ingest as JsonObject | undefined;
     expect(ingest, "config/example.json has no ingest section").toBeDefined();
-    expect(Object.keys(ingest ?? {}).sort()).toEqual([...INGEST_FIELDS].sort());
+    // T066 adds the optional `fetch`; no other extra key is expected.
+    const keys = Object.keys(ingest ?? {}).filter((key) => key !== "fetch");
+    expect(keys.sort()).toEqual([...INGEST_FIELDS].sort());
   });
 
   it("has a profile with pending_match", () => {

@@ -152,6 +152,18 @@ export type IngestConfig = {
   readonly pending_amount_tolerance_ore: Money;
   /** A pending item older than this many days is flagged once; integer ≥ 1. */
   readonly pending_stale_after_days: number;
+  /** Absent when the input has none; only the import command needs it (T066). */
+  readonly fetch?: IngestFetchConfig;
+};
+
+/** Settings of the scheduled import (T066, `src/ingest/SPEC.md` § Schedule). */
+export type IngestFetchConfig = {
+  /** Days fetched again before the end of the last imported window; integer 0–3650. */
+  readonly overlap_days: number;
+  /** How many days back the first fetch of an account goes; integer 1–3650. */
+  readonly first_fetch_days: number;
+  /** Raw responses older than this many days are deleted; integer 1–3650. */
+  readonly raw_retention_days: number;
 };
 
 export type AccountConfig = {
@@ -234,7 +246,13 @@ export type TaxConfig = {
   readonly holiday_pay_rule: "holiday-pay-exempt" | "month-pay-exempt";
 };
 
-export type SyncConfig = { readonly times: readonly string[]; readonly timezone: string };
+/** When accounts are fetched (T002; T066 adds the last field). */
+export type SyncConfig = {
+  readonly times: readonly string[];
+  readonly timezone: string;
+  /** Lowers the number of fetch attempts per account and day; a safe integer ≥ 1; absent when the input has none (T066). */
+  readonly max_fetches_per_day?: number;
+};
 export type HostingConfig = { readonly access: "vpn-only" };
 export type AlertsConfig = {
   readonly channel: "email";

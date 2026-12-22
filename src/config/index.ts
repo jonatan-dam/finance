@@ -18,6 +18,7 @@ export type {
   ExtraPaymentConfig,
   HostingConfig,
   IngestConfig,
+  IngestFetchConfig,
   InstanceConfig,
   LoanConfig,
   LoanDetection,
