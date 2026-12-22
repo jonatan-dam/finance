@@ -734,7 +734,7 @@ Owner values live in the private instance config; the values below are synthetic
 
 A bank with `profile: null` uses its adapter's default profile (T005 and the SB1 adapter spec define it).
 
-Schedule (T064); a follow-up task adds the new fields to the `src/config` schema. `ingest.fetch` is optional, so an
+Schedule (T064); T066 adds the new fields to the `src/config` schema (`src/config/SPEC.md` § Ingest fetch options). `ingest.fetch` is optional, so an
 existing config stays valid; when it is present, its three fields are required. Without it, only the import command
 refuses to start.
 
@@ -743,9 +743,9 @@ refuses to start.
 | `sync.times` (existing) | `HH:MM[]` | required | Local times at which an account becomes due; at most as many as the daily limit | `["06:00", "16:00"]` |
 | `sync.timezone` (existing) | IANA zone | required | Zone of `sync.times`, and of the day that the daily limit counts | `"Europe/Oslo"` |
 | `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | Lowers the daily limit per account; a value above the fact is refused | `2` |
-| `ingest.fetch.overlap_days` | integer ≥ 0 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised | `10` |
-| `ingest.fetch.first_fetch_days` | integer ≥ 1 | required in `ingest.fetch` | How many days back the first fetch of an account goes | `90` |
-| `ingest.fetch.raw_retention_days` | integer ≥ 1 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
+| `ingest.fetch.overlap_days` | integer 0–3650 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised | `10` |
+| `ingest.fetch.first_fetch_days` | integer 1–3650 | required in `ingest.fetch` | How many days back the first fetch of an account goes | `90` |
+| `ingest.fetch.raw_retention_days` | integer 1–3650 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
 
 From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). While
 the second one is unknown, the import command refuses to start.

@@ -394,11 +394,35 @@ const tax = z.strictObject({
   }),
 });
 
-/** Instance-wide pending-to-booked matching settings (T010). */
+/**
+ * Largest day count in `ingest.fetch` (T066): a technical range bound from the SPEC that keeps date
+ * arithmetic valid and retention finite. Like MAX_STEP_TIMEOUT_MS, not a bank's limit, a rate or a
+ * tax value.
+ */
+const MAX_FETCH_DAYS = 3650;
+
+/** Settings of the scheduled import (T066); all three are required and none has a default. */
+const ingestFetch = z.strictObject(
+  {
+    overlap_days: int(0, MAX_FETCH_DAYS, "overlap_days must be an integer from 0 to 3650"),
+    first_fetch_days: int(1, MAX_FETCH_DAYS, "first_fetch_days must be an integer from 1 to 3650"),
+    raw_retention_days: int(
+      1,
+      MAX_FETCH_DAYS,
+      "raw_retention_days must be an integer from 1 to 3650",
+    ),
+  },
+  {
+    error: "fetch must be an object with overlap_days, first_fetch_days and raw_retention_days",
+  },
+);
+
+/** Instance-wide pending-to-booked matching settings (T010) and the import settings (T066). */
 const ingest = z.strictObject({
   pending_match_window_days: int(0, undefined, "pending_match_window_days must be an integer ≥ 0"),
   pending_amount_tolerance_ore: money,
   pending_stale_after_days: int(1, undefined, "pending_stale_after_days must be an integer ≥ 1"),
+  fetch: ingestFetch.exactOptional(),
 });
 
 const sync = z.strictObject({
@@ -413,6 +437,12 @@ const sync = z.strictObject({
   timezone: z
     .string({ error: "timezone must be a time-zone name" })
     .refine(isKnownTimeZone, { error: "timezone must be a time-zone name the runtime accepts" }),
+  // No default and no upper bound: the import run compares it with the fact (SPEC, T066).
+  max_fetches_per_day: int(
+    1,
+    undefined,
+    "max_fetches_per_day must be a safe integer ≥ 1",
+  ).exactOptional(),
 });
 
 const hosting = z.strictObject({

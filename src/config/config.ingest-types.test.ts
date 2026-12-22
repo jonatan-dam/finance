@@ -36,7 +36,7 @@ function typeErrors(source: string): string[] {
 
 const PRELUDE = `
 import type { Money } from "../core/index.js";
-import type { BankProfile, IngestConfig, InstanceConfig, PendingMatchOverride } from "./index.js";
+import type { BankProfile, IngestConfig, IngestFetchConfig, InstanceConfig, PendingMatchOverride } from "./index.js";
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type RequiredKeys<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? never : K }[keyof T];
 type OptionalKeys<T> = Exclude<keyof T, RequiredKeys<T>>;
@@ -45,11 +45,12 @@ type OptionalKeys<T> = Exclude<keyof T, RequiredKeys<T>>;
 /** Each check compiles only when the SPEC type holds. */
 const CHECKS: [string, string][] = [
   [
-    "IngestConfig has exactly the three required readonly fields, typed number / Money / number",
+    "IngestConfig has exactly the three required readonly fields, typed number / Money / number, and the optional readonly fetch: IngestFetchConfig (T066)",
     `const a: Equal<IngestConfig, {
        readonly pending_match_window_days: number;
        readonly pending_amount_tolerance_ore: Money;
        readonly pending_stale_after_days: number;
+       readonly fetch?: IngestFetchConfig;
      }> = true;`,
   ],
   [
