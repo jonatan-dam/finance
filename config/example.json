@@ -120,7 +120,8 @@
   "ingest": {
     "pending_match_window_days": 5,
     "pending_amount_tolerance_ore": 5000,
-    "pending_stale_after_days": 10
+    "pending_stale_after_days": 10,
+    "fetch": { "overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30 }
   },
   "adapters": {
     "enable_banking": {
@@ -133,7 +134,8 @@
   },
   "sync": {
     "times": ["06:00", "11:00", "16:00", "21:00"],
-    "timezone": "Europe/Oslo"
+    "timezone": "Europe/Oslo",
+    "max_fetches_per_day": 4
   },
   "hosting": {
     "access": "vpn-only"
