@@ -676,7 +676,8 @@ export type Store = {
 };
 ```
 
-`src/store/index.ts` also exports the types `ConsentRepository` and `ConsentRecord`. No function is added.
+`src/store/index.ts` also exports the types `ConsentRepository` and `ConsentRecord`. No function is added. `consents` is
+a required field of `Store`, as `imports` is (T071).
 
 #### Rules
 
@@ -695,9 +696,11 @@ CREATE TABLE bank_consents (
 `"bank-consent\0" + bankId + "\0" + revision` (revision in decimal). The sealed text is the JSON of `document`.
 
 **Arguments** (programmer errors: the promise rejects, nothing is read or written, and the message names the argument
-only). `RangeError` for a `bankId` that does not match `^[a-z0-9][a-z0-9-]*$` and for a `revision` that is not a safe
-integer ≥ 0. `TypeError` for a `document` that `JSON.stringify` cannot write, `undefined` included. The `RangeError` checks
-come first, and the document is serialised before the database is used.
+only). `RangeError` for a `bankId` that does not match `^[a-z0-9][a-z0-9-]*$`, the rule for bank ids in
+`src/config/SPEC.md` § Validation rules, and for a `revision` that is not a safe integer ≥ 0. `TypeError` for a `document`
+that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4), `undefined` included. The `RangeError` checks
+come first, and the document is serialised before the database is used. The document `null` is allowed: it reads back as
+null with a revision of at least 1, so only revision 0 means that nothing is saved (T071).
 
 **Calls.** Each call is one SQLite transaction (`BEGIN IMMEDIATE` for `save`, a plain read otherwise).
 
@@ -708,6 +711,7 @@ come first, and the document is serialised before the database is used.
 - `bankIds`: ascending in code-unit order; `[]` for an empty table.
 - There is no call that removes a row. A caller that forgets a consent saves a document without it, so the revision keeps
   rising and a late `save` of another process never succeeds.
+- There is no size limit beyond SQLite's own (T071). Returned values are fresh on every call.
 - Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
 - The calls do not log. No error carries a bank id, a revision or any part of a document.
 
@@ -845,7 +849,8 @@ Open, schema and encryption
       the file with mode `0o600`; `user_version` is 1, and the tables `store_meta` and `scenarios`
       and the `key-check` row exist (POSIX only). Amended in T061 (PL2): `user_version` is 2, and the
       table `pushed_lists` exists too. Amended in T065 (IM2): `user_version` is 3, and the five tables
-      of migration 3 exist too.
+      of migration 3 exist too. Amended in T071 (CO2): `user_version` is 4, and the table
+      `bank_consents` exists too.
 - [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
       their modes after open (POSIX only).
 - [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
@@ -853,6 +858,7 @@ Open, schema and encryption
 - [ ] S12 A database with `user_version` 2 gives `{ kind: "schema-too-new", found: 2, supported: 1 }`
       and the file bytes are unchanged. Amended in T061 (PL2): `user_version` 3 gives `found: 3,
       supported: 2`. Amended in T065 (IM2): `user_version` 4 gives `found: 4, supported: 3`.
+      Amended in T071 (CO2): `user_version` 5 gives `found: 5, supported: 4`.
 - [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
       version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
       changed.
@@ -950,7 +956,8 @@ criteria, and every test that sets a version above the supported one uses 3. The
       file bytes are unchanged (amends S12 and example 13). A version-1 store that already holds a table
       `pushed_lists` gives `open-failed`, and its `user_version` stays 1. Amended in T065 (IM2): the new store and the
       migrated one have `user_version` 3 and also the five tables of migration 3, and the version that is too new is 4,
-      with `supported: 3`.
+      with `supported: 3`. Amended in T071 (CO2): they have `user_version` 4 and also the table `bank_consents`, and the
+      version that is too new is 5, with `supported: 4`.
 - [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
       pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
       saving one account leaves another account's list unchanged; a list is still there after closing and reopening
@@ -982,7 +989,8 @@ uses 4. The implementer changes no test.
       both read back unchanged. `user_version` 4 gives `{ kind: "schema-too-new", found: 4, supported: 3 }` with the
       file bytes unchanged. A version-2 store that already holds a table `balances` gives `open-failed`, stays at
       version 2 and gets none of the other new tables. A version-2 store opened with another key gives `wrong-key`, and
-      its file bytes are unchanged.
+      its file bytes are unchanged. Amended in T071 (CO2): the new store and the migrated ones have `user_version` 4 and
+      also the table `bank_consents`, and the version that is too new is 5, with `supported: 4`.
 - [ ] IM3 `commit` and the reads behave as in the Import data examples, also after closing and reopening. Changes to one
       account never change what another account's reads return, also when both use the same record id, numbers and day.
       Changing a returned value, or an argument after `commit` resolves, does not change what is stored.
@@ -1005,10 +1013,10 @@ uses 4. The implementer changes no test.
 
 ### Consents (T070)
 
-Specified by T070 and built by its follow-up task. Tests use temporary directories, synthetic documents and synthetic
-keys. The schema version becomes 4, which amends S1, S9, S12, PL1, PL2, IM1, IM2 and Scenarios examples 1 and 13. The
-test-writer of the follow-up task updates the tests of those criteria, and every test that sets a version above the
-supported one uses 5. The implementer changes no test.
+Specified by T070, checked against the code and built by T071. Tests use temporary directories, synthetic documents and
+synthetic keys. The schema version becomes 4, which amends S1, S9, S12, PL1, PL2, IM1, IM2 and Scenarios examples 1 and
+13. The test-writer of T071 updates the tests of those criteria, and every test that sets a version above the supported
+one uses 5. The implementer changes no test.
 
 - [ ] CO1 `src/store/index.ts` also exports the types `ConsentRepository` and `ConsentRecord`, and an open store has
       `consents`. The other repositories behave as before.
@@ -1026,9 +1034,13 @@ supported one uses 5. The implementer changes no test.
 - [ ] CO5 After a `save` whose document holds distinctive markers, no file in the store directory contains a marker as
       UTF-8, nor the key bytes. A blob copied to another bank id or revision, and a blob with one flipped byte, each give
       `storage` from `get`, while `bankIds` still lists the row and `save` can still replace it. Two saves of the same
-      document store different blobs.
-- [ ] CO6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from an
-      argument. After `close()`, every call with valid arguments gives `storage`. No call writes to `console`.
+      document store different blobs. A stored blob opens in the test with the subkey and the associated data of
+      §Consents, and holds the JSON text of the document.
+- [ ] CO6 `get` and `save` reject with `RangeError` for the bank ids `""`, `"Bank-B"`, `"-a"`, `"a b"`, `"bank-b\n"` and a
+      number, and `save` for the revisions −1, 1.5, `NaN`, 2^53 and `"1"`. `save` rejects with `TypeError` for the documents
+      `undefined`, a function, a cyclic object and `1n`. With both a wrong argument and such a document, the error is the
+      `RangeError`. Nothing is written, and no message holds a marker from an argument. After `close()`, every call with
+      valid arguments gives `storage`. No call writes to `console`.
 - [ ] CO7 Every Consents example below passes as a test; every fixture carries `"_synthetic": true` where it has a place
       for it.
 
@@ -1103,8 +1115,11 @@ Import data (property tests, T064):
 
 Consents (property test, T070):
 - Model test: for any sequence of `get`, `save` and `bankIds` calls with bank ids from a small valid set, any JSON
-  documents and any expected revisions, every result equals that of an in-memory map. The same holds after closing and
-  reopening the store between any two calls. A failed `save` changes nothing, and no call changes another bank's row.
+  documents and any expected revisions, every result equals that of an in-memory map that stores
+  `JSON.parse(JSON.stringify(document))`. The same holds after closing and reopening the store between any two calls. A
+  failed `save` changes nothing, and no call changes another bank's row.
+- The revision of a bank grows by exactly 1 per successful `save`, and a revision that was replaced is never accepted again.
+- For any document, opening the stored blob with another key, or for another bank id or revision, fails (T071).
 
 ## Synthetic examples
 
@@ -1143,7 +1158,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 
 | # | Call | Expected |
 |---|---|---|
-| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065) |
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065, 4 since T071) |
 | 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
 | 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
 | 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
@@ -1155,7 +1170,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
 | 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
-| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
 
 ### Baseline (T015)
@@ -1233,6 +1248,7 @@ is the `value` of an `ok` result.
 | K5 | `c.save("bank-c", 3, {})` | error `revision-conflict`; no row for `bank-c` |
 | K6 | `c.get("Bank-B")`; `c.save("bank-b", 2, undefined)` | rejects with `RangeError`; rejects with `TypeError` |
 | K7 | the test copies the row of `bank-b` to `bank-d`, then `c.get("bank-d")` | error `storage` |
+| K8 | `c.save("bank-a", 1, null)`, then `c.get("bank-a")` | value `2`; `{ revision: 2, document: null }` |
 
 ## Config options
 
@@ -1361,4 +1377,5 @@ T070 (Consents):
 - Someone who can write to the file can put back an older copy of a row or of the whole file, or delete rows, without
   an error [L]. Sealing shows a changed or moved document, not an old one in its own place. For a state, the old
   revision must be put back too. This holds for scenarios and pushed lists as well, and is accepted, because it needs
-  write access to the private data directory [U: decision] (T065).
+  write access to the private data directory [U: decision] (T065). For consents it can bring back a session that was
+  already ended, or hide one that is still open; this is accepted for the same reason [U: decision] (T071).

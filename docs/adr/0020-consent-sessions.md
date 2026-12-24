@@ -1,6 +1,6 @@
 # ADR 0020: Consent sessions: stored before use, one document per bank
 
-- Status: proposed
+- Status: accepted (2026-12-24, owner)
 - Date: 2026-12-24
 
 ## Context
