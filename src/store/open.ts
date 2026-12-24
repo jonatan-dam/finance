@@ -21,6 +21,7 @@ import {
   runMigration1,
   runMigration2,
   runMigration3,
+  runMigration4,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
@@ -120,6 +121,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
   try {
     if (version < 2) runMigration2(db);
     if (version < 3) runMigration3(db);
+    if (version < 4) runMigration4(db);
     if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
       closeQuietly(db);
       return fail({ kind: "open-failed" });
