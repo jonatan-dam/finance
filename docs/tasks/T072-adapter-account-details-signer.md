@@ -45,27 +45,21 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** tests and interface stubs. Commit: "T072: hand-off tests". All files are in `src/adapters/enable-banking/`:
-  - `eb.account-details.test.ts` (new): A42 and A43, X41 to X45, the exact type of `SessionAccount`, three properties.
-  - `eb.signer.test.ts` (new): A44 and A45. All keys are made when the tests run.
-  - `eb.http-client.test.ts` (new): A46, with a fake `send`, and with the real `fetch` for servers on localhost only.
-  - `eb.consent.test.ts` (changed): X27, and the test of A5 with a full answer, now have the three new keys.
-  - `eb.amendment.io.test.ts` (changed): X37 now has the three new keys (null).
-  - `eb.boundaries.test.ts` (changed): A27 allows the parameter type `typeof globalThis.fetch` of `createHttpClient`, which
-    the SPEC's signature needs. Any other use of the global `fetch` in the module still fails.
-- Proof: 236 tests in 6 files pass with the throwaway implementation. Shown to fail: 141 on the stubs, 8 on 68 deliberate
-  faults, 0 by the type check only. Not checked (names that existed before): 87.
-- **Next step:** the owner approves or rejects the tests; then the plan phase. The implementation makes `name`,
-  `numberEnd` and `matchKey` required in `types.ts` and replaces the three stubs in `index.ts` (`MAX_RESPONSE_BYTES` too).
-- **Failing checks:** `pnpm test`: 129 tests of this module fail on the stubs, as intended, and 9 of B11 and B14, which
-  fail inside the AI sandbox only. Type check, lint of this module, `fixtures:check`, `secrets:scan` and `public:check` pass.
-- **Files changed:** the six test files above, `src/adapters/enable-banking/index.ts`,
-  `src/adapters/enable-banking/types.ts`, `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T072-plan.md`, 4 steps: account details, signer, HTTP client, whole project. Commit:
+  "T072: hand-off plan". The approved tests (commit "T072: hand-off tests") are in `src/adapters/enable-banking/`:
+  `eb.account-details.test.ts` (A42, A43), `eb.signer.test.ts` (A44, A45), `eb.http-client.test.ts` (A46), and changes in
+  `eb.consent.test.ts` (X27), `eb.amendment.io.test.ts` (X37) and `eb.boundaries.test.ts` (A27).
+- **Next step:** the owner approves or rejects the plan and answers its two open questions (the SPEC-QUESTION lines below);
+  then the implement phase starts with step 1 of the plan.
+- **Failing checks:** `pnpm test`: 129 tests of this module fail on the stubs, as intended, and 9 of B11 and B14 in
+  `src/actual-sync`, which fail inside the AI sandbox only. `pnpm typecheck` passes. The other checks were not run in this
+  phase.
+- **Files changed:** `docs/tasks/T072-plan.md`, `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
 - SPEC-QUESTION: may a `name` end in a space when the cut to 40 falls just after one? The SPEC trims before it cuts, so
-  yes as written; no test covers it.
+  yes as written; no test covers it. The plan recommends to build it as written.
 - SPEC-QUESTION: is text after the last line of the PEM refused? The SPEC does not say it (only a second `-----BEGIN ` is
-  refused); no test covers it.
+  refused); no test covers it. The plan recommends to ignore such text, as the SPEC is written.
 
 ## Decisions and assumptions (with labels)
 - Risk is `security`: the task handles the signing key, personal account details and network access. [U]
@@ -89,3 +83,9 @@ Settled in the tests phase (2026-12-24):
   SPEC says that only the time limit gives `timeout`. [L]
 - "Show the `keyId` at most" is tested as: no part of the PEM, and no key object or bytes, in `util.inspect`. [L]
 - The tests of the time limit use real timers of 30 to 200 ms, because the SPEC does not name the timer. [L]
+
+Settled in the plan phase (2026-12-24):
+- Three new internal files (`details.ts`, `signer.ts`, `http-client.ts`); `index.ts` only exports. [L]
+- The HTTP client uses its own timer with an `AbortController`, and only that timer decides `timeout`. [L]
+- An `rsa-pss` key is refused: Node.js reads it without an error, but it is not an RS256 key. No test covers it. [V] (own
+  run, 2026-12-24)

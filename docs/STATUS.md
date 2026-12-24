@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T072 (Enable Banking adapter: account details, signer and HTTP client): **tests written, waits at the tests gate** (two SPEC-QUESTION lines in the task file). T071 (consents table) and T070 (spec only) are merged.
+T072 (Enable Banking adapter: account details, signer and HTTP client): **plan written, waits at the plan gate** (two open questions in the plan). T071 (consents table) and T070 (spec only) are merged.
 T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
