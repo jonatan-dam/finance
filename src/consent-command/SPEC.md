@@ -509,8 +509,8 @@ for the bank's address, 8192 for a pasted one and 16384 for a hidden line.
 
 Follow-up tasks, each tested and merged on its own, in this order:
 - Follow-up task: Store: consents table (`src/store/SPEC.md` §Consents, CO1 to CO7).
-- Follow-up task: Enable Banking adapter: account details, signer and HTTP client (A42 to A46). It needs the fact
-  `enable_banking.api.session_account_fields` first.
+- Follow-up task: Enable Banking adapter: account details, signer and HTTP client (A42 to A46), T072. The fact it
+  needs, `enable_banking.api.session_account_fields`, is [V] (checked 2026-12-24).
 - Follow-up task: Consent command: give and renew (CC1 to CC14, CC21 for G1 to G8). It needs the facts
   `enable_banking.api.redirect_parameters` and `.session_end_effect` first.
 - Follow-up task: Consent command: status, revoke and entry file (CC15 to CC20, CC21 for the rest), with the check by hand.
@@ -526,9 +526,9 @@ Not planned here:
 
 ## Open questions
 
-- Which account fields hold the name, the number and an id that stays the same across sessions, and whether there is such an
-  id [?] (fact `enable_banking.api.session_account_fields`). Without one there are no suggestions, and the extra confirmation
-  covers only dropped links.
+- Settled in T072: there is an id that stays the same across sessions [V] (fact `enable_banking.api.session_account_fields`,
+  checked 2026-12-24). Which fields give the name, the number end and the match key is in
+  `src/adapters/enable-banking/SPEC.md` §Consent. An answer without the id gives no suggestion for that account.
 - The names of the redirect parameters, and whether `state` is there after a refusal [?] (fact
   `enable_banking.api.redirect_parameters`). If it is not, a refusal shows as `other-attempt`.
 - Whether ending an old session can end the new one, or a new approval ends the old session by itself [?] (fact
