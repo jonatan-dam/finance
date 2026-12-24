@@ -45,18 +45,16 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests gate, open again for one changed test; the dispute is settled. Steps 1 to 3 of the plan are
-  built, except that the three new keys of `SessionAccount` in `types.ts` are still optional.
-- **Done:** account details, signer and HTTP client. Commits: "T072: return account details from completeAuthorization",
-  "T072: createSigner and createHttpClient". The test "property: any JSON in the sources gives ok, with each detail null or in
-  its own form" lost its `name ?? ""`, which lint refuses once the keys are required. It checks the same as before.
-- **Next step:** after the tests gate, the implement phase removes the three `?` (`name`, `numberEnd`, `matchKey`) and the
-  two comment lines that start with "Not final" in `types.ts`, and runs `pnpm check`. Nothing else is left to build.
-- **Failing checks:** as committed, `pnpm test`: 1 test of this module, "A42 SessionAccount is the SPEC's type > name,
-  numberEnd and matchKey are required, readonly and string or null", because of the optional keys. With the keys required
-  (tried, not committed) all 506 tests of the module, `pnpm typecheck` and the lint of this module pass [V] (own run,
-  2026-12-24). In both cases 9 tests of B11 and B14 in `src/actual-sync` fail (known, sandbox only). `pnpm format:check`
-  fails in the sandbox only on a placeholder file that it cannot read.
+- **Phase and state:** implement phase done. All steps of the plan are built.
+- **Done:** the three new keys of `SessionAccount` are required ("T072: make the three account details of SessionAccount
+  required"). Earlier sessions: "T072: return account details from completeAuthorization", "T072: createSigner and
+  createHttpClient".
+- **Next step:** code review and security review of the branch.
+- **Failing checks:** `pnpm test` in the sandbox, 10 of 9286 tests (own run, 2026-12-24): 9 of B11 and B14 in
+  `src/actual-sync` (known, sandbox only), and once "PE5 ... the three signals, sent again and again until the budget copy
+  is gone, give the same" in `src/push-command`, while other checks ran at the same time. PE5 passed in one run afterwards
+  without that load; a timing cause is likely, not proven [L]. This task changes nothing in either module. All tests of
+  this module and every other part of `pnpm check`, run one by one, pass [V].
 - **Files changed:** in `src/adapters/enable-banking/`: `details.ts`, `signer.ts`, `http-client.ts` (new), `adapter.ts`,
   `types.ts`, `index.ts`, `eb.account-details.test.ts`; `docs/tasks/T072-adapter-account-details-signer.md`,
   `docs/STATUS.md`.
@@ -97,3 +95,4 @@ Settled in the plan phase (2026-12-24):
 Settled in the implement phase (2026-12-24):
 - Deviation from step 1 of the plan: the three keys stay optional in `types.ts` until the disputed test is changed, so that
   the finished code can be committed with all hooks on. `adapter.ts` already fills all three. [V] (own run, 2026-12-24)
+  Ended on 2026-12-24: the test was changed and the keys are required, as the plan says.
