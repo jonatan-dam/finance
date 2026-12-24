@@ -77,7 +77,7 @@ no code. The line after each id is a short form; the full text is in the SPEC.
 - [ ] CC21 Every example passes as a test in the task that builds it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the owner at the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** interview in two rounds, all questions answered. Wrote `src/consent-command/SPEC.md` (CC1 to CC21) and its
   `CLAUDE.md`, `src/store/SPEC.md` § Consents (CO1 to CO7), the T070 amendment of `src/adapters/enable-banking/SPEC.md`
   (A42 to A46), ADR 0020 (proposed) and eight placeholder facts. Small matching changes in the specs of ingest and
