@@ -94,7 +94,8 @@ describe("A27 (static): imports only core and config, no disk access, no global 
     });
 
     it(`${file}: no global fetch, XMLHttpRequest or WebSocket, and no process.env`, () => {
-      const code = stripComments(text);
+      // The parameter type of createHttpClient (T070) names the global fetch without using it.
+      const code = stripComments(text).replace(/:\s*typeof globalThis\.fetch\b/g, "");
       expect(code).not.toMatch(/(?<![\w$.])fetch\s*\(/);
       expect(code).not.toMatch(/\b(globalThis|window|self|global)\s*\.\s*fetch\b/);
       expect(code).not.toMatch(/\b(XMLHttpRequest|WebSocket|EventSource)\b/);

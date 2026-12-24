@@ -45,15 +45,27 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** `src/adapters/enable-banking/SPEC.md`: source paths and fallbacks of the account details in §Consent, A42, A43
-  and A46 completed, X41 to X43 rewritten with the real field names, X44 and X45 new, `MAX_RESPONSE_BYTES` exported, open
-  questions brought in line with the facts. `src/consent-command/SPEC.md`: one open question settled, one line in Out of
-  scope. Commit: "T072: hand-off spec".
-- **Next step:** the owner approves or rejects the spec; then the plan phase.
-- **Failing checks:** none known; no checks were run, as only Markdown changed.
-- **Files changed:** `src/adapters/enable-banking/SPEC.md`, `src/consent-command/SPEC.md`,
-  `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done:** tests and interface stubs. Commit: "T072: hand-off tests". All files are in `src/adapters/enable-banking/`:
+  - `eb.account-details.test.ts` (new): A42 and A43, X41 to X45, the exact type of `SessionAccount`, three properties.
+  - `eb.signer.test.ts` (new): A44 and A45. All keys are made when the tests run.
+  - `eb.http-client.test.ts` (new): A46, with a fake `send`, and with the real `fetch` for servers on localhost only.
+  - `eb.consent.test.ts` (changed): X27, and the test of A5 with a full answer, now have the three new keys.
+  - `eb.amendment.io.test.ts` (changed): X37 now has the three new keys (null).
+  - `eb.boundaries.test.ts` (changed): A27 allows the parameter type `typeof globalThis.fetch` of `createHttpClient`, which
+    the SPEC's signature needs. Any other use of the global `fetch` in the module still fails.
+- Proof: 236 tests in 6 files pass with the throwaway implementation. Shown to fail: 141 on the stubs, 8 on 68 deliberate
+  faults, 0 by the type check only. Not checked (names that existed before): 87.
+- **Next step:** the owner approves or rejects the tests; then the plan phase. The implementation makes `name`,
+  `numberEnd` and `matchKey` required in `types.ts` and replaces the three stubs in `index.ts` (`MAX_RESPONSE_BYTES` too).
+- **Failing checks:** `pnpm test`: 129 tests of this module fail on the stubs, as intended, and 9 of B11 and B14, which
+  fail inside the AI sandbox only. Type check, lint of this module, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** the six test files above, `src/adapters/enable-banking/index.ts`,
+  `src/adapters/enable-banking/types.ts`, `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
+- SPEC-QUESTION: may a `name` end in a space when the cut to 40 falls just after one? The SPEC trims before it cuts, so
+  yes as written; no test covers it.
+- SPEC-QUESTION: is text after the last line of the PEM refused? The SPEC does not say it (only a second `-----BEGIN ` is
+  refused); no test covers it.
 
 ## Decisions and assumptions (with labels)
 - Risk is `security`: the task handles the signing key, personal account details and network access. [U]
@@ -69,3 +81,11 @@ Settled in the spec phase (2026-12-24), from that fact. The first three were cho
 - `MAX_RESPONSE_BYTES` is exported so that tests can use it, and counts bytes after decompression. Chosen by the
   spec-writer. [L]
 - Not split: 5 acceptance criteria. No new config option, fact or ADR.
+
+Settled in the tests phase (2026-12-24):
+- The three new keys of `SessionAccount` are optional in the stub only, because the type check would fail while
+  `adapter.ts` does not fill them. A test compiles the SPEC's type, so it fails until they are required. [L]
+- A `send` that rejects with an error named `TimeoutError` or `AbortError` before the time limit gives `network`, as the
+  SPEC says that only the time limit gives `timeout`. [L]
+- "Show the `keyId` at most" is tested as: no part of the PEM, and no key object or bytes, in `util.inspect`. [L]
+- The tests of the time limit use real timers of 30 to 200 ms, because the SPEC does not name the timer. [L]

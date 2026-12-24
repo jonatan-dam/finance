@@ -1,6 +1,7 @@
 // T021 Enable Banking adapter: consent (SPEC.md § Consent; acceptance criteria A4, A5 and A6;
 // synthetic examples X19, X20, X26, X27 and X28). Answers follow the checked API shapes with
-// synthetic values; the fake HTTP client records every request.
+// synthetic values; the fake HTTP client records every request. The accounts' details (T072: name,
+// numberEnd, matchKey) are tested in eb.account-details.test.ts.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -128,14 +129,14 @@ describe("A5 completeAuthorization: state check, then one POST /sessions", () =>
     expect(JSON.parse(req?.body ?? "null")).toEqual({ code: "CODE-SYNTH-SECRET" });
   });
 
-  it("returns sessionId, validUntil from access.valid_until, and each account's uid and currency only", async () => {
+  it("returns sessionId, validUntil from access.valid_until, and only the SPEC's keys of each account", async () => {
     const h = harness();
     h.http.on(
       "POST /sessions",
       reply(200, {
         ...SESSION_ANSWER,
         accounts: [
-          { uid: "uid-synth-1", currency: "NOK", name: "Synthetic account", product: "x" },
+          { uid: "uid-synth-1", currency: "NOK", name: "HOLDER-SYNTH", product: "x" },
           { uid: "uid-synth-2", currency: "NOK" },
         ],
         aspsp: { name: "Example Bank", country: "NO" },
@@ -151,8 +152,8 @@ describe("A5 completeAuthorization: state check, then one POST /sessions", () =>
       sessionId: "SESSION-SYNTH-SECRET",
       validUntil: new Date("2026-05-30T10:00:00Z"),
       accounts: [
-        { uid: "uid-synth-1", currency: "NOK" },
-        { uid: "uid-synth-2", currency: "NOK" },
+        { uid: "uid-synth-1", currency: "NOK", name: "x", numberEnd: null, matchKey: null },
+        { uid: "uid-synth-2", currency: "NOK", name: null, numberEnd: null, matchKey: null },
       ],
       accountsWithoutUid: 0,
     });
@@ -175,7 +176,9 @@ describe("A5 completeAuthorization: state check, then one POST /sessions", () =>
     const value = ok(
       await h.adapter.completeAuthorization({ code: "c-1", state: "s-1", expectedState: "s-1" }),
     );
-    expect(value.accounts).toEqual([{ uid: "uid-synth-1", currency: "NOK" }]);
+    expect(value.accounts).toEqual([
+      { uid: "uid-synth-1", currency: "NOK", name: null, numberEnd: null, matchKey: null },
+    ]);
     expect(value.accountsWithoutUid).toBe(2);
     expect(value.validUntil.toISOString()).toBe("2026-05-30T10:00:00.000Z");
   });
