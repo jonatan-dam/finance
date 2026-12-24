@@ -51,18 +51,16 @@ those criteria, and every test that sets a version above the supported one uses 
 - [ ] CO7 Every Consents example passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** tests for CO1 to CO7 and the Consents invariants, the interface stubs, and the amended tests for schema
-  version 4. Commit `T071: hand-off tests`.
-- **Next step:** the owner approves or rejects the tests; then the plan phase.
-- **Failing checks:** `pnpm test`: 92 of 9135 tests fail. 83 are the new and amended store tests, which fail on the stubs
-  as they should. The other 9 are in `src/actual-sync` (`create-client.download` and `create-client.offline-budget`), the
-  files of B11 and B14, which `docs/STATUS.md` lists as failing inside the sandbox only; not run outside it [U].
-  Types, lint, format and `pnpm fixtures:check` pass.
-- **Files changed:** `src/store/index.ts`, `src/store/types.ts`, the test files below, `tests/helpers/consents.ts` (new),
-  `tests/helpers/import-data.ts`, this file and `docs/STATUS.md`.
+- **Phase and state:** plan, done; ready for the plan gate.
+- **Done:** `docs/tasks/T071-plan.md` with 4 steps and no open questions. Commit `T071: hand-off plan`.
+- **Next step:** after the plan gate, the implement phase starts with step 1 of the plan (migration 4).
+- **Failing checks:** `pnpm test`: 92 of 9135 tests fail, as at the end of the tests phase. 83 are the new and amended
+  store tests, which fail on the stubs as they should. The other 9 are in `src/actual-sync` (`create-client.download` and
+  `create-client.offline-budget`), the files of B11 and B14, which `docs/STATUS.md` lists as failing inside the sandbox
+  only; not run outside it [U]. The other parts of `pnpm check` were not run in the plan phase, which changed no code.
+- **Files changed:** `docs/tasks/T071-plan.md` (new), this file and `docs/STATUS.md`.
 
-Proof: 176 tests in 9 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 9 on 29 deliberate faults, 3 by the type check only. Not checked (names that existed before): 81.
+Proof (tests phase): 176 tests in 9 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 9 on 29 deliberate faults, 3 by the type check only. Not checked (names that existed before): 81.
 
 Test files and what they cover:
 - `src/store/consents.open.test.ts`: CO1 (types, `consents` on an open store, other repositories unchanged), CO2

@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T071 (Store: consents table; `src/store/SPEC.md` § Consents): tests phase done, waits for the tests gate. T070 (consent command, spec only) is merged.
+T071 (Store: consents table; `src/store/SPEC.md` § Consents): plan phase done, ready for the plan gate. T070 (consent command, spec only) is merged.
 T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
