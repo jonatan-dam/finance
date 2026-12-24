@@ -51,19 +51,39 @@ those criteria, and every test that sets a version above the supported one uses 
 - [ ] CO7 Every Consents example passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** checked `src/store/SPEC.md` § Consents against the code and found no contradiction. Filled the gaps listed
-  under "Decisions", added example K8, two invariants and the amendment notes for schema version 4, and copied the
-  criteria here. ADR 0020 is accepted. Commit `T071: hand-off spec`.
-- **Next step:** the owner approves or rejects the spec; then the tests phase.
-- **Failing checks:** none. `pnpm check:fast` passes the type check and found no affected tests; the full `pnpm check` was
-  not run.
-- **Files changed:** `src/store/SPEC.md`, `docs/adr/0020-consent-sessions.md`, `docs/tasks/T071-store-consents-table.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** tests for CO1 to CO7 and the Consents invariants, the interface stubs, and the amended tests for schema
+  version 4. Commit `T071: hand-off tests`.
+- **Next step:** the owner approves or rejects the tests; then the plan phase.
+- **Failing checks:** `pnpm test`: 92 of 9135 tests fail. 83 are the new and amended store tests, which fail on the stubs
+  as they should. The other 9 are in `src/actual-sync` (`create-client.download` and `create-client.offline-budget`), the
+  files of B11 and B14, which `docs/STATUS.md` lists as failing inside the sandbox only; not run outside it [U].
+  Types, lint, format and `pnpm fixtures:check` pass.
+- **Files changed:** `src/store/index.ts`, `src/store/types.ts`, the test files below, `tests/helpers/consents.ts` (new),
+  `tests/helpers/import-data.ts`, this file and `docs/STATUS.md`.
 
-Notes for the tests phase: version numbers or table lists are in `src/store/scenarios.open.test.ts`,
-`src/store/scenarios.repository.test.ts`, `src/store/pushed-lists.test.ts`, `src/store/import-data.open.test.ts` and
-`tests/helpers/import-data.ts` (`ALL_TABLES`).
+Proof: 176 tests in 9 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 9 on 29 deliberate faults, 3 by the type check only. Not checked (names that existed before): 81.
+
+Test files and what they cover:
+- `src/store/consents.open.test.ts`: CO1 (types, `consents` on an open store, other repositories unchanged), CO2
+  (migration 4 from versions 1 to 3, version 5, a table in the way, another key).
+- `src/store/consents.test.ts`: CO3 (copies, any JSON value, no size limit, order of the bank ids), CO4 (conflicts, two
+  stores, largest revision, lock), CO7 (K1 to K8, also with the store reopened before every call).
+- `src/store/consents.encryption.test.ts`: CO5 (no plain text, stored form, moved, changed and unreadable blobs).
+- `src/store/consents.arguments.test.ts`: CO6 (every argument case, order of the checks, closed store, messages).
+- `src/store/consents.properties.test.ts`: the three Consents invariants (property tests).
+- `src/store/scenarios.open.test.ts`: S9 and S12 as amended (CO2).
+- `src/store/scenarios.repository.test.ts`: Scenarios examples 1 and 13 as amended (CO2).
+- `src/store/pushed-lists.test.ts`: PL2 as amended (CO2).
+- `src/store/import-data.open.test.ts`: IM2 as amended (CO2).
+
+Notes for the next phases:
+- `src/store/index.ts` wraps `openStore` and adds `consents` to `Store` there, only because the tests phase may not edit
+  `src/store/open.ts`. The implement phase moves `consents` into `Store` (`types.ts`) and `openStore` (`open.ts`), and
+  makes `index.ts` plain exports again.
+- `dumpStore` in `tests/helpers/import-data.ts` now lists the tables that the file has, so it works for every version.
+- That `save` takes the write lock before it reads the revision, and that `get` reads its row in one transaction, cannot
+  be shown inside one process [L]; the review must check both.
 
 ## Decisions and assumptions (with labels)
 Decided by the owner in the spec phase [U: decision]:

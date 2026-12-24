@@ -236,6 +236,24 @@ export type ImportRepository = {
   ): Promise<MoneyResult<number, RepositoryError>>;
 };
 
+// ---- Consents (T070, T071): src/store/SPEC.md § Consents ----
+
+/** What is stored for one bank. `revision` is 0 and `document` is null when nothing is saved. */
+export type ConsentRecord = { readonly revision: number; readonly document: unknown };
+
+/** One document per bank. Each call is atomic; documents are encrypted at rest. */
+export type ConsentRepository = {
+  get(bankId: string): Promise<MoneyResult<ConsentRecord, RepositoryError>>;
+  /** Replaces the document if the stored revision equals `revision` (0: none yet). Returns the new revision. */
+  save(
+    bankId: string,
+    revision: number,
+    document: unknown,
+  ): Promise<MoneyResult<number, RepositoryError>>;
+  /** Every bank id with a saved document, ascending. Opens no document. */
+  bankIds(): Promise<MoneyResult<readonly string[], RepositoryError>>;
+};
+
 /** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */
 export type BaselineSourceOptions = {
   /** Absolute path of the baseline JSON file, no `..` segment. */
