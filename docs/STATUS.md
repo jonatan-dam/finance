@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command: create and build T070's four code tasks (`src/consent-command/SPEC.md` § Out of scope), the store table first.
+1. T071 Store: consents table (`src/store/SPEC.md` § Consents, CO1 to CO7); then T070's other three code tasks (`src/consent-command/SPEC.md` § Out of scope).
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
