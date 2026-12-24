@@ -1102,8 +1102,8 @@ Dedup and pending to booked (T004, T019, T024):
 - The API reads `date_from` and `date_to` as UTC days [V] (fact `enable_banking.api.transactions_endpoint`), and the
   window uses local days. Just after local midnight, `to` can be one day ahead of UTC. Whether a bank refuses that is
   unknown [?]; the overlap covers the missing hours either way (T064).
-- Whether the consent command can give an account another uid under a new consent without a new account id [L]. The run
-  depends only on account ids (T064).
+- Settled in T070 [U: decision, owner]: a renewal links the new uids to the same account ids, and the run gets each bank's
+  consent and links from `readBankConsent` (`src/consent-command/SPEC.md`). The run depends only on account ids (T064).
 - Settled in T068 [U: decision, owner]: the route's method is named `fetchAccount`, because the approved boundary test
   (D18) refuses the text `fetch(` in every ingest source. That check stays as it is.
 - Settled in T068 [U: decision, owner]: a response that arrives after a newer one was stored is kept but not imported

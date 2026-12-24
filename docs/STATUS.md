@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T070 (spec, in progress: interview round 1 waits for the owner's answers): consent command, with stored sessions, consent ids and account links; its code tasks follow.
+1. T070 (spec written, waits for the spec gate; ADR 0020 proposed): consent command. Then its four code tasks (`src/consent-command/SPEC.md` § Out of scope), the store table first.
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
@@ -36,7 +36,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T014: one test helper line changed despite PL preamble (D14).
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005/T021: fact `enable_banking.access_limit_unit` [?].
+- T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: eight new facts under `enable_banking.api` [?], needed before its adapter and command tasks (list in the task file).
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` were adopted on 2026-12-14 [V] (checked 2026-12-21); values set in

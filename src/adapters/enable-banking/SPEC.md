@@ -177,9 +177,24 @@ export type AuthorizationStart = {
 export type ConsentSession = {
   readonly sessionId: string;
   readonly validUntil: Date;
-  readonly accounts: readonly { readonly uid: string; readonly currency: string }[];
+  readonly accounts: readonly SessionAccount[];
   /** How many accounts in the answer had no `uid` and were left out of `accounts` (T021). */
   readonly accountsWithoutUid: number;
+};
+
+/**
+ * One account of a new session (T070). `name`, `numberEnd` and `matchKey` are personal data: they are for showing the
+ * account to the user once and for recognising it at a renewal, and are never logged.
+ */
+export type SessionAccount = {
+  readonly uid: string;
+  readonly currency: string;
+  /** Cleaned for display, at most 40 characters; null when there is none. */
+  readonly name: string | null;
+  /** The last 4 characters of the account number; null when there is none. The full number is never returned. */
+  readonly numberEnd: string | null;
+  /** The aggregator's id for the account that is the same in every session; null when there is none. */
+  readonly matchKey: string | null;
 };
 
 /** `status` is the session status as delivered; `active` is true only when it is "AUTHORIZED" (T021). */
@@ -236,6 +251,16 @@ export type EnableBankingAdapter = {
 
 export function createEnableBankingAdapter(deps: EbDeps, options: EbOptions): EnableBankingAdapter;
 
+// ---- For composition roots (T070) ----
+
+/** The signer from the text of a bank's `credentials_ref` secret. The error carries nothing else. */
+export function createSigner(
+  credentials: string,
+): { readonly ok: true; readonly value: Signer } | { readonly ok: false; readonly error: { readonly kind: "invalid-credentials" } };
+
+/** An `HttpClient` on a `fetch` function, which the entry file passes in. */
+export function createHttpClient(send: typeof globalThis.fetch): HttpClient;
+
 // ---- Parsing (pure) ----
 
 /** Builds a FetchBatch from stored raw pages. `skipped` lists items with a status other than booked or pending. */
@@ -263,6 +288,28 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
 - Claim names and values are an API property [V] (fact `enable_banking.api.jwt_claims`, checked
   2026-12-12); the adapter takes their values from options and does not hard-code them. The same fact
   gives the maximum `exp − iat`; keeping `jwtLifetimeSeconds` within it is the composition root's job.
+
+#### Signer and HTTP client (T070)
+
+Two helpers for composition roots, so that each command need not write its own. `createEnableBankingAdapter` still gets a
+`Signer` and an `HttpClient` and never sees the key.
+
+`createSigner` takes the text of the secret (`src/secret-refs` `text`) in this form: the application id on the first line,
+then the private key as PEM.
+
+- The first line ends at the first `\n`; a `\r` before it is dropped. It is the `keyId` and matches
+  `^[A-Za-z0-9-]{1,128}$`.
+- The rest, with white space at both ends removed, starts with `-----BEGIN `, holds that text only once, and is read by
+  `node:crypto` `createPrivateKey` as an unencrypted RSA key of at least 2048 bits (a technical minimum).
+- Anything else gives `invalid-credentials`. No error, message or property of the signer holds a part of the text, and
+  `JSON.stringify` and `util.inspect` of the signer show the `keyId` at most.
+
+`createHttpClient(send)` calls `send` once per request with the request's method, headers and body (no body for null),
+`redirect: "manual"`, and an abort signal that covers the whole answer, its body included, after `timeoutMs`.
+
+- It never rejects. The time limit gives `timeout`; every other failure gives `network`, also a body above
+  `MAX_RESPONSE_BYTES` (16_777_216, a technical limit), after which no more of it is read.
+- Any status is a response, 3xx included. Header names are in lower case, and the body is decoded as UTF-8.
 
 #### Consent
 
@@ -292,6 +339,16 @@ export function parseBalances(raw: RawBalances, rawRef: string, profile: BankPro
   `access.valid_until` a string `Date.parse` accepts; anything else gives "shape" (T023).
 - `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`. It does not read the 2xx body: any 2xx
   answer, an empty 204 or a non-JSON body included, returns `null` (T023).
+- **Account details** (T070). The source paths of the name, the number and the id that stays the same come from the fact
+  `enable_banking.api.session_account_fields` [?]. The follow-up task that builds this starts only when the fact is [V],
+  and its spec phase or plan first writes the paths here. A detail that the API does not have is always null. A detail
+  never makes an answer invalid: a value that is absent, not a string, or not usable by the rules below is null.
+  - `name`: every character of the Unicode categories C (control, format, unassigned and so on), Zl and Zp is removed,
+    so the text cannot steer a terminal or change its reading direction. The rest is trimmed and cut to 40 code points.
+    An empty result is null.
+  - `numberEnd`: white space is removed. The rest must be 8 to 64 characters from `[A-Za-z0-9]`; the last 4 are returned.
+    A shorter number would be shown almost whole, so it gives null.
+  - `matchKey`: a string of 1 to 512 characters, unchanged.
 - Opening the URL, receiving the redirect, making `state`, linking uids to configured accounts and
   storing the session are the composition root's job (out of scope).
 
@@ -526,6 +583,26 @@ silently. Same test setup as above.
 - [ ] A40 During `fetchAccounts`, a transactions page that is JSON but not an object, or whose `continuation_key` is neither a string, `null` nor absent, gives "shape". A page whose `transactions` array is missing still succeeds at fetch level, with its body kept in `pages`. A balances body that is JSON of any shape succeeds; a non-JSON one gives "json" (X40).
 - [ ] A41 A status outside 2xx, 4xx and 5xx (for example 101, 302, 304, 600) gives `client-error` with that status and the body's `error` code (null when absent) after one request, with no sleep and no retry, also for GET. An error code in `rateLimitedCodes` or `consentExpiredCodes` does not change that, and it does not end the later accounts' fetches as `consent-expired` does (X38).
 
+### T070 amendment (account details, signer and HTTP client)
+
+Specified by T070 and built by its follow-up task, once the fact `enable_banking.api.session_account_fields` is [V]. The
+entries of `accounts` get three more keys, which amends X27 and X37 (there all three are null); the test-writer updates
+those tests. A27 still holds: the module uses Node built-ins but no global `fetch`.
+
+- [ ] A42 `completeAuthorization` returns `name`, `numberEnd` and `matchKey` for each account with a uid, by the rules of
+      §Consent (X41 to X43). Whatever these fields hold (absent, null, a number, an object, text that is too long), the
+      answer stays `ok` and only that detail is null.
+- [ ] A43 With distinctive markers in the name, number and stable id of an account, no log entry and no error holds a
+      marker, and the returned session holds no more of the number than its last 4 characters.
+- [ ] A44 `createSigner` accepts the id line and an RSA key made by the test, as PKCS#8 and as PKCS#1, with `\n` and with
+      `\r\n`. Its `sign` gives a signature that the public key verifies as RS256, and `keyId` is the first line.
+- [ ] A45 `createSigner` gives `invalid-credentials` for: an empty text, only an id, only a PEM, an id with a space or of
+      129 characters, two PEM blocks, a public key, an encrypted key, an EC key, an RSA key of 1024 bits, and a damaged
+      PEM. No error, and no `JSON.stringify` or `util.inspect` of a result, holds a part of the PEM.
+- [ ] A46 `createHttpClient` passes method, URL, headers and body on unchanged and asks for no redirects. A 302 is
+      returned as a response. A rejecting `send`, a body that fails halfway and a body of `MAX_RESPONSE_BYTES` + 1 bytes
+      give `network`. An answer, or a body, that does not come within `timeoutMs` gives `timeout`. It never rejects.
+
 ## Invariants
 
 - Bank-agnostic: no bank name or bank-specific branch in code; differences come from profiles (ADR 0003).
@@ -596,6 +673,14 @@ options built from fact `enable_banking.api.error_responses`.
 | X39 no work (T023) | `revokeSession` answered 204 with body `""` / 200 with body `"done"`; `fetchAccounts([], window)` | ok `null` / ok `null`; `[]`, 0 requests, 0 signatures |
 | X40 fetch shape (T023) | transactions page `[1,2]` / `{"transactions":[],"continuation_key":5}` / `{"continuation_key":null}`; balances body `{"other":1}` | "shape" / "shape" / ok, `pages` has 1 body (parsing it later gives "shape"); balances ok (parsing it later gives "shape") |
 
+Account details (T070). "Name", "number" and "stable id" stand for the source fields that the fact will give:
+
+| # | Input: an account with uid `"uid-synth-1"` and currency `"NOK"` | Expected |
+|---|---|---|
+| X41 details | name `" Example  Account "`, number `"SYNTH 0000 1234"`, stable id `"match-synth-1"` | name `"Example  Account"`, numberEnd `"1234"`, matchKey `"match-synth-1"` |
+| X42 unsafe text | name `"A\u001b[2JB\u202eC"`; a name of 50 times `"x"`; a name of `"\u0007 "` | `"A[2JBC"`; 40 times `"x"`; null |
+| X43 not usable | number `"SYN1234"` (7 characters) / `"SYNTH-0001234"` (a `-`) / 12345678 (a number); stable id `""` | numberEnd null in each case; matchKey null |
+
 ## Config options
 
 New instance-config fields; a follow-up config task adds them to the `src/config` schema (as T010 did
@@ -611,7 +696,7 @@ for ingest). Owner values live in the private instance config; the values below 
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required | Wait before each retry | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required | Most transaction pages fetched per account per call | `50` |
 | `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required | Timeout for one HTTP request | `10000` |
-| `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret the composition root uses to build the `Signer` (app id and key) on the production machine | `"secret:enable-banking-app"` |
+| `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret the composition root uses to build the `Signer` on the production machine: one text file with the application id on the first line, then the private key as PEM (§Signer and HTTP client, T070) | `"secret:enable-banking-app"` |
 
 Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`, `jwtLifetimeSeconds`,
 `rateLimitedCodes`, `consentExpiredCodes` (facts `enable_banking.api.*`), and the PSD2 maximum for
@@ -619,15 +704,16 @@ Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`,
 
 ## Out of scope
 
-- The consent UI: opening the URL, the redirect endpoint, making and keeping `state`, linking uids to configured accounts.
+- The consent UI: opening the URL, the redirect, making and keeping `state`, linking uids to configured accounts
+  (`src/consent-command/SPEC.md`, T070).
 - Storing sessions, links and raw responses (store), and choosing `rawRef`.
 - The fetch schedule, window choice, overlap and first-fetch depth, and counting fetches against the daily limit (ingest schedule).
-- Resolving `credentials_ref` and loading the key into a `Signer` on the production machine.
-- Building `EbOptions` from facts and config (composition root).
+- Resolving `credentials_ref` (the composition root; `createSigner` takes the resolved text, T070).
+- Building `EbOptions` from facts and config (`aggregatorOptions` in `src/consent-command/SPEC.md`, T070).
 - Requests with the person present (PSU headers) to get past background limits; every fetch here is a background fetch.
 - Accounts in a currency other than NOK, and currency conversion.
 - A smoke test against the aggregator's Mock ASPSP (a later, opt-in task; never in CI).
-- Account details beyond uid and currency (names, identifiers) and card or loan endpoints.
+- Account details beyond those of `SessionAccount` (T070), and card or loan endpoints.
 - Payment initiation of any kind.
 - `GET /aspsps` and reading a bank's `maximum_consent_validity` (T021 decision). The per-bank maximum
   is read by hand and set as the profile's `consent_days`; `consentValidUntil` checks only the PSD2
@@ -637,6 +723,13 @@ Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`,
 
 ## Open questions
 
+- Which fields of an account hold its name, its number and an id that stays the same across sessions, and whether there is
+  such an id [?] (fact `enable_banking.api.session_account_fields`). Without one, `matchKey` is always null and the user
+  links by hand at each renewal (T070).
+- Which status and error code a session gives that has already ended or does not exist [?] (fact
+  `enable_banking.api.session_end_effect`). Only the codes in `consentExpiredCodes` count as ended (T070).
+- Whether `fetch` returns a 3xx answer with its real status under `redirect: "manual"` in Node.js [L]. A46 checks it with a
+  server on localhost (T070).
 - The API facts `enable_banking.api.base_url`, `jwt_claims`, `auth_flow`, `transactions_endpoint`,
   `amount_format`, `balances` and `error_responses` are [V] (checked 2026-12-12). The fixtures follow
   those shapes. Details these facts leave open are listed below.
