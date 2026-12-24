@@ -11,6 +11,7 @@ import {
   checkPositiveSafeInteger,
 } from "./args.js";
 import type { StoreState } from "./calls.js";
+import { createConsentRepository } from "./consents.js";
 import { createImportRepository } from "./import-data.js";
 import { createPushedListRepository } from "./pushed-lists.js";
 import { createScenarioRepository } from "./scenarios.js";
@@ -21,6 +22,7 @@ import {
   runMigration1,
   runMigration2,
   runMigration3,
+  runMigration4,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
@@ -120,6 +122,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
   try {
     if (version < 2) runMigration2(db);
     if (version < 3) runMigration3(db);
+    if (version < 4) runMigration4(db);
     if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
       closeQuietly(db);
       return fail({ kind: "open-failed" });
@@ -134,6 +137,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     scenarioKey: subkeys.scenario,
     pushedListKey: subkeys.pushedList,
     importKeys: subkeys.importData,
+    consentKey: subkeys.consent,
     maxScenarioBytes,
     closed: false,
   };
@@ -141,6 +145,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     scenarios: createScenarioRepository(state),
     pushedLists: createPushedListRepository(state),
     imports: createImportRepository(state),
+    consents: createConsentRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

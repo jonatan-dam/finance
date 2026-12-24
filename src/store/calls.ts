@@ -12,6 +12,7 @@ export type StoreState = {
   readonly scenarioKey: Buffer;
   readonly pushedListKey: Buffer;
   readonly importKeys: ImportSubkeys;
+  readonly consentKey: Buffer;
   readonly maxScenarioBytes: number;
   closed: boolean;
 };
@@ -27,6 +28,19 @@ export function fail(kind: RepositoryError["kind"]): Failure {
 
 /** Thrown inside a call to end it with `storage` (never leaves the store). */
 export class StorageFailure extends Error {}
+
+/** A revision or number read from a row; anything but a safe integer of at least 1 throws. */
+export function storedNumber(n: unknown): number {
+  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1) throw new StorageFailure();
+  return n;
+}
+
+/** The number after `n`; above `Number.MAX_SAFE_INTEGER` it throws, which gives `storage`. */
+export function nextNumber(n: number): number {
+  const next = n + 1;
+  if (!Number.isSafeInteger(next)) throw new StorageFailure();
+  return next;
+}
 
 /**
  * The JSON value of a sealed document. A blob that is not bytes or does not open, or a text that is not

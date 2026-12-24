@@ -7,7 +7,7 @@ import type { SQLInputValue } from "node:sqlite";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/store
 import type { ImportChanges, ImportRepository } from "../../src/store/index.js";
 import { makeVersion1Store, openForTest, sealForTest, sealList, subkey } from "./pushed-lists.js";
-import { MARKERS, withRaw } from "./scenarios.js";
+import { MARKERS, tableNames, withRaw } from "./scenarios.js";
 
 // ---- Schema (§ Schema, § Pushed lists, § Import data) ----
 
@@ -50,8 +50,14 @@ export const IMPORT_TABLES = [
 
 export type ImportTable = (typeof IMPORT_TABLES)[number];
 
-/** Every table of a version-3 store, sorted by name. */
-export const ALL_TABLES = [...IMPORT_TABLES, "pushed_lists", "scenarios", "store_meta"].sort();
+/** Every table of a version-4 store (migrations 1 to 4), sorted by name. */
+export const ALL_TABLES = [
+  ...IMPORT_TABLES,
+  "bank_consents",
+  "pushed_lists",
+  "scenarios",
+  "store_meta",
+].sort();
 
 /**
  * A version-2 store at `path`, made by the test: a version-1 store with one scenario, the table of
@@ -200,12 +206,13 @@ export function changeRow(
 const cell = (v: SQLInputValue | undefined): string =>
   v instanceof Uint8Array ? `x'${Buffer.from(v).toString("hex")}'` : JSON.stringify(v);
 
-/** Every row of every table of the store as text, for comparing before and after a call. */
+/** Every row of every table in the file (of any version) as text, for comparing before and after a call. */
 export function dumpStore(path: string): string[] {
+  const tables = tableNames(path);
   return withRaw(
     path,
     (db) =>
-      ALL_TABLES.flatMap((table) =>
+      tables.flatMap((table) =>
         db
           .prepare(`SELECT * FROM ${table}`)
           .all()
