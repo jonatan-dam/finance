@@ -144,9 +144,24 @@ export type AuthorizationStart = {
 export type ConsentSession = {
   readonly sessionId: string;
   readonly validUntil: Date;
-  readonly accounts: readonly { readonly uid: string; readonly currency: string }[];
+  readonly accounts: readonly SessionAccount[];
   /** How many accounts in the answer had no `uid` and were left out of `accounts` (T021). */
   readonly accountsWithoutUid: number;
+};
+
+/**
+ * One account of a new session (T070). `name`, `numberEnd` and `matchKey` are personal data: they are for showing the
+ * account to the user once and for recognising it at a renewal, and are never logged.
+ */
+export type SessionAccount = {
+  readonly uid: string;
+  readonly currency: string;
+  /** The account's description or product name, never its holder's name. Cleaned, at most 40 characters; null when there is none. */
+  readonly name: string | null;
+  /** The last 4 characters of the IBAN or BBAN; null when there is none. The full number is never returned. */
+  readonly numberEnd: string | null;
+  /** The aggregator's primary hash of the account, the same in every session; null when there is none. */
+  readonly matchKey: string | null;
 };
 
 /** `status` is the session status as delivered; `active` is true only when it is "AUTHORIZED" (T021). */

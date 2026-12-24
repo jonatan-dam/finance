@@ -83,7 +83,9 @@ describe("A37 consent answer checks (X37)", () => {
       accounts: [{ uid: "uid-synth-1", currency: "NOK" }, "x", null],
     };
     const session = ok(await complete(answer));
-    expect(session.accounts).toEqual([{ uid: "uid-synth-1", currency: "NOK" }]);
+    expect(session.accounts).toEqual([
+      { uid: "uid-synth-1", currency: "NOK", name: null, numberEnd: null, matchKey: null },
+    ]);
     expect(session.accountsWithoutUid).toBe(2);
   });
 

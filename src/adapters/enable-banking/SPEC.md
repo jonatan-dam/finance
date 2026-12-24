@@ -189,11 +189,11 @@ export type ConsentSession = {
 export type SessionAccount = {
   readonly uid: string;
   readonly currency: string;
-  /** Cleaned for display, at most 40 characters; null when there is none. */
+  /** The account's description or product name, never its holder's name. Cleaned, at most 40 characters; null when there is none. */
   readonly name: string | null;
-  /** The last 4 characters of the account number; null when there is none. The full number is never returned. */
+  /** The last 4 characters of the IBAN or BBAN; null when there is none. The full number is never returned. */
   readonly numberEnd: string | null;
-  /** The aggregator's id for the account that is the same in every session; null when there is none. */
+  /** The aggregator's primary hash of the account, the same in every session; null when there is none. */
   readonly matchKey: string | null;
 };
 
@@ -258,6 +258,9 @@ export function createSigner(
   credentials: string,
 ): { readonly ok: true; readonly value: Signer } | { readonly ok: false; readonly error: { readonly kind: "invalid-credentials" } };
 
+/** The largest body that `createHttpClient` reads, in bytes: 16_777_216 (a technical limit). */
+export const MAX_RESPONSE_BYTES: number;
+
 /** An `HttpClient` on a `fetch` function, which the entry file passes in. */
 export function createHttpClient(send: typeof globalThis.fetch): HttpClient;
 
@@ -308,7 +311,8 @@ then the private key as PEM.
 `redirect: "manual"`, and an abort signal that covers the whole answer, its body included, after `timeoutMs`.
 
 - It never rejects. The time limit gives `timeout`; every other failure gives `network`, also a body above
-  `MAX_RESPONSE_BYTES` (16_777_216, a technical limit), after which no more of it is read.
+  `MAX_RESPONSE_BYTES`, after which no more of it is read. The bytes are counted as the body stream of `send` delivers
+  them, so after any decompression; a `content-length` header is not relied on (T072).
 - Any status is a response, 3xx included. Header names are in lower case, and the body is decoded as UTF-8.
 
 #### Consent
@@ -339,16 +343,22 @@ then the private key as PEM.
   `access.valid_until` a string `Date.parse` accepts; anything else gives "shape" (T023).
 - `revokeSession` sends `DELETE {baseUrl}/sessions/{id}`. It does not read the 2xx body: any 2xx
   answer, an empty 204 or a non-JSON body included, returns `null` (T023).
-- **Account details** (T070). The source paths of the name, the number and the id that stays the same come from the fact
-  `enable_banking.api.session_account_fields` [?]. The follow-up task that builds this starts only when the fact is [V],
-  and its spec phase or plan first writes the paths here. A detail that the API does not have is always null. A detail
-  never makes an answer invalid: a value that is absent, not a string, or not usable by the rules below is null.
-  - `name`: every character of the Unicode categories C (control, format, unassigned and so on), Zl and Zp is removed,
-    so the text cannot steer a terminal or change its reading direction. The rest is trimmed and cut to 40 code points.
-    An empty result is null.
-  - `numberEnd`: white space is removed. The rest must be 8 to 64 characters from `[A-Za-z0-9]`; the last 4 are returned.
-    A shorter number would be shown almost whole, so it gives null.
-  - `matchKey`: a string of 1 to 512 characters, unchanged.
+- **Account details** (T070, source paths T072). The fields are [V] (fact `enable_banking.api.session_account_fields`,
+  checked 2026-12-24); the paths below start at one entry of `accounts`. Each detail is the first usable value among its
+  sources, in the order given, and null when there is none. A source is not usable when it is absent, not a string, or
+  refused by the rules below, or when an object on its path (`account_id`, `other`) is not an object. A detail never makes
+  an answer invalid.
+  - `name`: `details` (the account's description), then `product` (the bank's product name). Every character of the
+    Unicode categories C (control, format, unassigned and so on), Zl and Zp is removed, so the text cannot steer a
+    terminal or change its reading direction. The rest is trimmed and cut to 40 code points. An empty result is not
+    usable. The entry's own `name` field holds the account holder's name [V]; it is never read.
+  - `numberEnd`: `account_id.iban`, then `account_id.other.identification`, the latter only when
+    `account_id.other.scheme_name` is exactly `"BBAN"`: another scheme can be something else than an account number.
+    White space is removed. The rest must be 8 to 64 characters from `[A-Za-z0-9]`; the last 4 are returned. A shorter
+    number would be shown almost whole, so it is not usable. `all_account_ids` is never read.
+  - `matchKey`: `identification_hash`, a string of 1 to 512 characters, unchanged. The API marks it as required, but an
+    answer without it stays valid. `identification_hashes` is never read, because not all of its entries identify one
+    account uniquely [V].
 - Opening the URL, receiving the redirect, making `state`, linking uids to configured accounts and
   storing the session are the composition root's job (out of scope).
 
@@ -585,23 +595,28 @@ silently. Same test setup as above.
 
 ### T070 amendment (account details, signer and HTTP client)
 
-Specified by T070 and built by its follow-up task, once the fact `enable_banking.api.session_account_fields` is [V]. The
-entries of `accounts` get three more keys, which amends X27 and X37 (there all three are null); the test-writer updates
-those tests. A27 still holds: the module uses Node built-ins but no global `fetch`.
+Specified by T070; completed (source paths and fallbacks) and built by T072. The entries of `accounts` get three more
+keys, which amends X27 and X37 (there all three are null); the test-writer updates those tests. A27 still holds: the
+module uses Node built-ins but no global `fetch`. A test may pass the global `fetch` to `createHttpClient`, but only for a
+server that the test itself starts on localhost.
 
-- [ ] A42 `completeAuthorization` returns `name`, `numberEnd` and `matchKey` for each account with a uid, by the rules of
-      §Consent (X41 to X43). Whatever these fields hold (absent, null, a number, an object, text that is too long), the
-      answer stays `ok` and only that detail is null.
-- [ ] A43 With distinctive markers in the name, number and stable id of an account, no log entry and no error holds a
-      marker, and the returned session holds no more of the number than its last 4 characters.
+- [ ] A42 `completeAuthorization` returns `name`, `numberEnd` and `matchKey` for each account with a uid, from the sources
+      and by the rules of §Consent (X41 to X45). Whatever these sources hold (absent, null, a number, an array, an object,
+      text that is too long), and also when `account_id` or `account_id.other` is not an object, the answer stays `ok`,
+      and a detail without a usable source is null.
+- [ ] A43 With distinctive markers in every source field and in `name`, `all_account_ids` and `identification_hashes`, no
+      log entry and no error holds a marker. The returned session holds nothing from `name`, `all_account_ids`,
+      `identification_hashes` or an `other` whose scheme is not `BBAN`, and of the number only its last 4 characters.
 - [ ] A44 `createSigner` accepts the id line and an RSA key made by the test, as PKCS#8 and as PKCS#1, with `\n` and with
       `\r\n`. Its `sign` gives a signature that the public key verifies as RS256, and `keyId` is the first line.
 - [ ] A45 `createSigner` gives `invalid-credentials` for: an empty text, only an id, only a PEM, an id with a space or of
       129 characters, two PEM blocks, a public key, an encrypted key, an EC key, an RSA key of 1024 bits, and a damaged
       PEM. No error, and no `JSON.stringify` or `util.inspect` of a result, holds a part of the PEM.
 - [ ] A46 `createHttpClient` passes method, URL, headers and body on unchanged and asks for no redirects. A 302 is
-      returned as a response. A rejecting `send`, a body that fails halfway and a body of `MAX_RESPONSE_BYTES` + 1 bytes
-      give `network`. An answer, or a body, that does not come within `timeoutMs` gives `timeout`. It never rejects.
+      returned as a response with status 302, also from a localhost server through the real `fetch`, and its target is not
+      requested. A rejecting `send`, a body that fails halfway and a body of `MAX_RESPONSE_BYTES` + 1 bytes
+      give `network`; a body of exactly `MAX_RESPONSE_BYTES` is a response. An answer, or a body, that does not come within
+      `timeoutMs` gives `timeout`. It never rejects.
 
 ## Invariants
 
@@ -673,13 +688,16 @@ options built from fact `enable_banking.api.error_responses`.
 | X39 no work (T023) | `revokeSession` answered 204 with body `""` / 200 with body `"done"`; `fetchAccounts([], window)` | ok `null` / ok `null`; `[]`, 0 requests, 0 signatures |
 | X40 fetch shape (T023) | transactions page `[1,2]` / `{"transactions":[],"continuation_key":5}` / `{"continuation_key":null}`; balances body `{"other":1}` | "shape" / "shape" / ok, `pages` has 1 body (parsing it later gives "shape"); balances ok (parsing it later gives "shape") |
 
-Account details (T070). "Name", "number" and "stable id" stand for the source fields that the fact will give:
+Account details (T070; source fields and X44, X45 from T072). `BBAN-1` stands for
+`{"identification":"SYNTH0005678","scheme_name":"BBAN"}`. A source that a row does not mention is absent:
 
 | # | Input: an account with uid `"uid-synth-1"` and currency `"NOK"` | Expected |
 |---|---|---|
-| X41 details | name `" Example  Account "`, number `"SYNTH 0000 1234"`, stable id `"match-synth-1"` | name `"Example  Account"`, numberEnd `"1234"`, matchKey `"match-synth-1"` |
-| X42 unsafe text | name `"A\u001b[2JB\u202eC"`; a name of 50 times `"x"`; a name of `"\u0007 "` | `"A[2JBC"`; 40 times `"x"`; null |
-| X43 not usable | number `"SYN1234"` (7 characters) / `"SYNTH-0001234"` (a `-`) / 12345678 (a number); stable id `""` | numberEnd null in each case; matchKey null |
+| X41 details | `"details":" Example  Account "`, `"product":"Example Product"`, `"name":"HOLDER-SYNTH"`, `"account_id":{"iban":"SYNTH 0000 1234","other":BBAN-1}`, `"identification_hash":"match-synth-1"` | name `"Example  Account"`, numberEnd `"1234"`, matchKey `"match-synth-1"` |
+| X42 unsafe text | `details` `"A\u001b[2JB\u202eC"` / 50 times `"x"` / `"\u0007 "` | name `"A[2JBC"` / 40 times `"x"` / null |
+| X43 not usable | `account_id.iban` `"SYN1234"` (7 characters) / `"SYNTH-0001234"` (a `-`) / 12345678 (a number); `identification_hash` `""` / 513 times `"h"` / absent with `"identification_hashes":["match-synth-2"]` | numberEnd null in each case; matchKey null in each case |
+| X44 name fallback | `"details":"\u0007 "`, `"product":" Example Product "` / `"details":7`, `"product":"Example Product"` / only `"name":"HOLDER-SYNTH"` | name `"Example Product"` / `"Example Product"` / null |
+| X45 number fallback | `account_id` `{"other":BBAN-1}` / `{"iban":"SYN1234","other":BBAN-1}` / `{"other":{"identification":"SYNTH0005678","scheme_name":"SYN_OTHER"}}` / the same without `scheme_name` / `{"other":"SYNTH0005678"}` / `"SYNTH0005678"` / null with `"all_account_ids":[BBAN-1]` | numberEnd `"5678"` / `"5678"` / null / null / null / null / null |
 
 ## Config options
 
@@ -723,10 +741,12 @@ Options that come from facts, not config: `baseUrl`, `jwtIssuer`, `jwtAudience`,
 
 ## Open questions
 
-- Which fields of an account hold its name, its number and an id that stays the same across sessions, and whether there is
-  such an id [?] (fact `enable_banking.api.session_account_fields`). Without one, `matchKey` is always null and the user
-  links by hand at each renewal (T070).
-- Which status and error code a session gives that has already ended or does not exist [?] (fact
+- Settled in T072: the fields that hold an account's name, its number and the id that stays the same are [V] (fact
+  `enable_banking.api.session_account_fields`, checked 2026-12-24); §Consent has the paths.
+- How often banks fill `details`, `product`, `iban` or a `BBAN` [?]: the API marks them all as optional [V]. An account
+  without them is shown as `no name` or `no number` in the consent command, and can still be linked.
+- Which status and error code `DELETE /sessions/{id}` gives for a session that has already ended or does not exist [?].
+  Four error codes exist for such sessions, and only `EXPIRED_SESSION` has a documented status, 401 [V] (fact
   `enable_banking.api.session_end_effect`). Only the codes in `consentExpiredCodes` count as ended (T070).
 - Whether `fetch` returns a 3xx answer with its real status under `redirect: "manual"` in Node.js [L]. A46 checks it with a
   server on localhost (T070).
