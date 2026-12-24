@@ -156,8 +156,8 @@ export type ConsentSession = {
 export type SessionAccount = {
   readonly uid: string;
   readonly currency: string;
-  // The three keys below are optional in the stub only, so that adapter.ts still type checks (T072).
-  // The implementation makes them required, as in the SPEC; a test checks that.
+  // Not final: the SPEC has the three keys below as required. They become so when the open TEST-DISPUTE of
+  // T072 is settled; the adapter already fills all three.
   /** The account's description or product name, never its holder's name. Cleaned, at most 40 characters; null when there is none. */
   readonly name?: string | null;
   /** The last 4 characters of the IBAN or BBAN; null when there is none. The full number is never returned. */

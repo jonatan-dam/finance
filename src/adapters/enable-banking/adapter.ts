@@ -4,6 +4,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import type { IsoDate } from "../../core/index.js";
+import { accountDetails } from "./details.js";
 import { get, isObject, str } from "./json.js";
 import { makeToken } from "./jwt.js";
 import { asJson, type CallContext, send } from "./transport.js";
@@ -19,6 +20,7 @@ import type {
   EnableBankingAdapter,
   RawBalances,
   RawTransactions,
+  SessionAccount,
   SessionStatus,
 } from "./types.js";
 
@@ -60,7 +62,7 @@ function readSession(answer: unknown): EbResult<ConsentSession> {
   const validUntil = dateTime(get(get(answer, "access"), "valid_until"));
   const delivered = get(answer, "accounts");
   if (sessionId === null || validUntil === null || !Array.isArray(delivered)) return fail(SHAPE);
-  const accounts: { uid: string; currency: string }[] = [];
+  const accounts: SessionAccount[] = [];
   let accountsWithoutUid = 0;
   for (const account of delivered as readonly unknown[]) {
     const uid = nonEmpty(get(account, "uid"));
@@ -70,7 +72,7 @@ function readSession(answer: unknown): EbResult<ConsentSession> {
     }
     const currency = str(get(account, "currency"));
     if (currency === undefined) return fail(SHAPE);
-    accounts.push({ uid, currency });
+    accounts.push({ uid, currency, ...accountDetails(account) });
   }
   return { ok: true, value: { sessionId, validUntil, accounts, accountsWithoutUid } };
 }
