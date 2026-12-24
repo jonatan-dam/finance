@@ -51,7 +51,7 @@ those criteria, and every test that sets a version above the supported one uses 
 - [ ] CO7 Every Consents example passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; ready for the code review and the security review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 4 steps of the plan, without deviations. Commits `T071: add migration 4 with the table bank_consents`,
   `T071: add the consent subkey and share the number helpers`, `T071: add the consent repository to the store`.
 - **Next step:** `/review-task` and `/security-pass` on the branch.
