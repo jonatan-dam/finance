@@ -45,27 +45,21 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase blocked by one lint error in an approved test (the dispute below). Steps 1 to 3 of
-  the plan are built, except that the three new keys of `SessionAccount` in `types.ts` are still optional.
+- **Phase and state:** tests gate, open again for one changed test; the dispute is settled. Steps 1 to 3 of the plan are
+  built, except that the three new keys of `SessionAccount` in `types.ts` are still optional.
 - **Done:** account details, signer and HTTP client. Commits: "T072: return account details from completeAuthorization",
-  "T072: createSigner and createHttpClient".
-- **Next step:** the tests phase settles the dispute. Then the implement phase removes the three `?` (`name`, `numberEnd`,
-  `matchKey`) and the two comment lines that start with "Not final" in `types.ts`, and runs `pnpm check`.
+  "T072: createSigner and createHttpClient". The test "property: any JSON in the sources gives ok, with each detail null or in
+  its own form" lost its `name ?? ""`, which lint refuses once the keys are required. It checks the same as before.
+- **Next step:** after the tests gate, the implement phase removes the three `?` (`name`, `numberEnd`, `matchKey`) and the
+  two comment lines that start with "Not final" in `types.ts`, and runs `pnpm check`. Nothing else is left to build.
 - **Failing checks:** as committed, `pnpm test`: 1 test of this module, "A42 SessionAccount is the SPEC's type > name,
   numberEnd and matchKey are required, readonly and string or null", because of the optional keys. With the keys required
-  (tried, not committed) all 506 tests of the module and `pnpm typecheck` pass, and `pnpm lint` has only the error of the
-  dispute. In both cases 9 tests of B11 and B14 in `src/actual-sync` fail (known, sandbox only). `pnpm format:check` fails in
-  the sandbox only on a placeholder file that it cannot read. `test:tools`, `test:golden`, `fixtures:check`,
-  `secrets:scan` and `public:check` pass.
+  (tried, not committed) all 506 tests of the module, `pnpm typecheck` and the lint of this module pass [V] (own run,
+  2026-12-24). In both cases 9 tests of B11 and B14 in `src/actual-sync` fail (known, sandbox only). `pnpm format:check`
+  fails in the sandbox only on a placeholder file that it cannot read.
 - **Files changed:** in `src/adapters/enable-banking/`: `details.ts`, `signer.ts`, `http-client.ts` (new), `adapter.ts`,
-  `types.ts`, `index.ts`; `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
-- TEST-DISPUTE: `src/adapters/enable-banking/eb.account-details.test.ts` > "property: any JSON in the sources gives ok, with
-  each detail null or in its own form": line 355 has `name ?? ""` inside `if (name !== null)`. The SPEC, and a test in the
-  same file, require `name: string | null`, so `name` is a string there and the lint rule
-  `@typescript-eslint/no-unnecessary-condition` refuses the `??`. The behaviour that the test checks is right. The
-  pre-commit hook lints the whole project, so the required keys cannot be committed before the test changes. A form that
-  should pass with optional and with required keys: `if (typeof name === "string")` without the `?? ""`, and
-  `else expect(name).toBeNull()` [L] (not run).
+  `types.ts`, `index.ts`, `eb.account-details.test.ts`; `docs/tasks/T072-adapter-account-details-signer.md`,
+  `docs/STATUS.md`.
 - SPEC-QUESTION: may a `name` end in a space when the cut to 40 falls just after one? The SPEC trims before it cuts, so
   yes as written; no test covers it. Built as written, as the plan recommends.
 - SPEC-QUESTION: is text after the last line of the PEM refused? The SPEC does not say it (only a second `-----BEGIN ` is

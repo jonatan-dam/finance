@@ -350,10 +350,10 @@ describe("A42 whatever the sources hold, the answer stays ok", () => {
           identification_hash: hash,
         });
         expect({ uid, currency }).toEqual(ACCOUNT);
-        if (name !== null) {
+        if (typeof name === "string") {
           expect(name).toMatch(/^[^\p{C}\p{Zl}\p{Zp}]+$/u);
-          expect(Array.from(name ?? "").length).toBeLessThanOrEqual(40);
-        }
+          expect(Array.from(name).length).toBeLessThanOrEqual(40);
+        } else expect(name).toBeNull();
         if (numberEnd !== null) expect(numberEnd).toMatch(/^[A-Za-z0-9]{4}$/);
         const usable = typeof hash === "string" && hash.length >= 1 && hash.length <= 512;
         expect(matchKey).toBe(usable ? hash : null);
