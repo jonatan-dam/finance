@@ -20,6 +20,8 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - A stored state or raw response is checked before use and never repaired; the import saves records, events, balance and
   state in one commit (SPEC §Import of a stored response, T068). Codes are kind names, never text from a bank or an error.
 - `importStored` is internal: only this module and its tests import it, from `import-stored.ts` (T068).
+- `runImport` keeps the order of SPEC §Order of a run (T069): the attempt is committed before the request, the raw
+  response before any parser, and a leftover response is imported before old ones are deleted.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.

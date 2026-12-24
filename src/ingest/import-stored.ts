@@ -46,7 +46,7 @@ const bothFailed = (code: string): ImportOutcome => ({
 });
 
 /** A store call; one that throws or rejects counts as the error `storage`. */
-async function stored<T>(
+export async function stored<T>(
   call: () => Promise<MoneyResult<T, RepositoryError>>,
 ): Promise<MoneyResult<T, RepositoryError>> {
   try {
