@@ -136,6 +136,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     scenarioKey: subkeys.scenario,
     pushedListKey: subkeys.pushedList,
     importKeys: subkeys.importData,
+    consentKey: subkeys.consent,
     maxScenarioBytes,
     closed: false,
   };

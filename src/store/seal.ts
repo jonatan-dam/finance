@@ -23,6 +23,7 @@ const INFO_RAW_RESPONSE = "finance-store/raw-response/v1";
 const INFO_IMPORT_EVENT = "finance-store/import-event/v1";
 const INFO_BALANCE = "finance-store/balance/v1";
 const INFO_RECORD_KEY = "finance-store/record-key/v1";
+const INFO_CONSENT = "finance-store/bank-consent/v1";
 
 /** Plain text sealed under `store_meta` name `key-check`. */
 export const KEY_CHECK_PLAINTEXT = "finance-store key check v1";
@@ -45,6 +46,7 @@ export type Subkeys = {
   readonly scenario: Buffer;
   readonly pushedList: Buffer;
   readonly importData: ImportSubkeys;
+  readonly consent: Buffer;
 };
 
 function hkdf(key: Uint8Array, info: string): Buffer {
@@ -67,6 +69,7 @@ export function deriveSubkeys(key: Uint8Array): Subkeys {
         balance: hkdf(copy, INFO_BALANCE),
         recordKey: hkdf(copy, INFO_RECORD_KEY),
       },
+      consent: hkdf(copy, INFO_CONSENT),
     };
   } finally {
     copy.fill(0);
@@ -106,6 +109,11 @@ export function importEventAad(accountId: string, number: number): Buffer {
 /** Associated data of a balance: `"balance\0" + accountId + "\0" + day`. */
 export function balanceAad(accountId: string, day: string): Buffer {
   return Buffer.from(`balance\0${accountId}\0${day}`, "utf8");
+}
+
+/** Associated data of a consent document: `"bank-consent\0" + bankId + "\0" + revision` (T071). */
+export function consentAad(bankId: string, revision: number): Buffer {
+  return Buffer.from(`bank-consent\0${bankId}\0${String(revision)}`, "utf8");
 }
 
 /** The row key of a record: HMAC-SHA256 of `accountId + "\0" + id` in UTF-8. The id must be well-formed. */

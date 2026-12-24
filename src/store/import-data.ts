@@ -6,10 +6,12 @@ import type { DatabaseSync } from "node:sqlite";
 import { checkAccountId, checkNonNegativeSafeInteger, checkPositiveSafeInteger } from "./args.js";
 import {
   fail,
+  nextNumber,
   openJson,
   read,
   readTransaction,
   StorageFailure,
+  storedNumber,
   type StoreState,
   write,
 } from "./calls.js";
@@ -26,19 +28,6 @@ import {
 import type { ImportDocument, ImportRepository } from "./types.js";
 
 const utf8 = (text: string): Buffer => Buffer.from(text, "utf8");
-
-/** A revision or number read from a row; anything but a safe integer of at least 1 throws. */
-function storedNumber(n: unknown): number {
-  if (typeof n !== "number" || !Number.isSafeInteger(n) || n < 1) throw new StorageFailure();
-  return n;
-}
-
-/** The number after `n`; above `Number.MAX_SAFE_INTEGER` it throws, which gives `storage`. */
-function nextNumber(n: number): number {
-  const next = n + 1;
-  if (!Number.isSafeInteger(next)) throw new StorageFailure();
-  return next;
-}
 
 /** The account's revision; 0 without a row. Does not open the state. */
 function storedRevision(db: DatabaseSync, accountId: string): number {
