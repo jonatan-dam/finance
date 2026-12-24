@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T069 (ingest: import run; `src/ingest/SPEC.md` § Order of a run, F7 to F10, F12 to F16, F18 to F22, F37, X1 to X9):
-**merged**. One SPEC-QUESTION, built as the plan recommends. T068 is merged; its plan's two open questions are built as recommended, untested [U].
-Merged: T001–T007, T012, T064 (T004–T007, T012, T064 as specs only), T008–T063, T065–T069, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
+T070 (consent command, spec only; `src/consent-command/SPEC.md`): **merged**. ADR 0020 is still marked proposed.
+T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0019 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T070 (spec): consent command, with stored sessions, consent ids and account links; its code tasks follow.
+1. Consent command: create and build T070's four code tasks (`src/consent-command/SPEC.md` § Out of scope), the store table first.
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
@@ -36,7 +36,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T014: one test helper line changed despite PL preamble (D14).
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
 - T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005/T021: fact `enable_banking.access_limit_unit` [?].
+- T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: eight new facts under `enable_banking.api` [?], needed before its adapter and command tasks (list in the task file).
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` were adopted on 2026-12-14 [V] (checked 2026-12-21); values set in
@@ -57,4 +57,4 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 | 2027-01-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
 
-Last updated: 2026-12-22
+Last updated: 2026-12-24

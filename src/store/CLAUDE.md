@@ -13,6 +13,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   for another Actual account reads as empty.
 - Import data (T064, T065; SPEC § Import data, ADR 0019) share one revision per account; one `commit` writes all
   changes or none. A record id is financial data: it is stored only sealed and as a keyed hash.
+- Consent documents (T070; SPEC § Consents, ADR 0020) hold session ids: one sealed document per bank, and only the bank id
+  and the revision are plain text. No call removes a row, so an old revision is never valid again.
 - Migrations other than 1 run after the key check, so a wrong key never changes the file.
 - The baseline file is read only: never created, written or followed through a symlink (T015).
 - The access-link file replaces or deletes only a file that holds an access link; neither the link nor

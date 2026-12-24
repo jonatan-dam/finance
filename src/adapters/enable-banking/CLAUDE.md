@@ -7,6 +7,8 @@ Read SPEC.md first. Public API: `src/adapters/enable-banking/index.ts` (nothing 
 - Bank-agnostic: no bank name or bank-specific branch in code; differences come from profiles (ADR 0003).
 - Read-only account information; no payment initiation.
 - The private key never reaches the adapter (injected `Signer`). JWTs, session ids, codes, states, account uids and response bodies are never logged or put in an error, and never leave the production machine.
+- An account's name, number end and match key (T070) are personal data: returned to the caller, never logged. The full
+  account number never leaves the module. `createSigner` is the only function that sees the key text.
 - Stateless: fetches only when called. The per-day limit (default from fact `enable_banking.background_fetches_per_day`) is enforced by the ingest schedule, not here.
 - Only GET is retried; a rate-limit answer is never retried. Requests go only to `options.baseUrl`.
 - Fetch (I/O) returns raw bodies; parsing is pure and separate, so raw responses are stored before parsing.

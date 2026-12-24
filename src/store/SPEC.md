@@ -20,7 +20,7 @@ Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with
 Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
 `user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
 `src/store/schema.ts` (a format version, not a financial value). T061 adds migration 2 and makes it 2
-(§Pushed lists). Migration 3 makes it 3 (§Import data, T064).
+(§Pushed lists). Migration 3 makes it 3 (§Import data, T064), and migration 4 makes it 4 (§Consents, T070).
 
 Version 1 (migration 1):
 
@@ -646,6 +646,71 @@ Returned values are fresh on every call.
 **Errors and logs.** Storage errors, and every call after `close()`, give `storage`. The calls do not log. No error
 carries an id, a day, a number or any part of a document. There is no size limit beyond SQLite's own.
 
+<a id="consents"></a>
+
+### Consents
+
+One sealed document per bank for `src/consent-command/SPEC.md` §Stored document: its consent, its account links and the
+sessions that still have to be ended (T070, ADR 0020). Session ids are secret, so nothing but the bank id and a revision
+is plain text. Store may not import `consent-command`; the document is opaque JSON here.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** What is stored for one bank. `revision` is 0 and `document` is null when nothing is saved. */
+export type ConsentRecord = { readonly revision: number; readonly document: unknown };
+
+/** One document per bank. Each call is atomic; documents are encrypted at rest. */
+export type ConsentRepository = {
+  get(bankId: string): Promise<MoneyResult<ConsentRecord, RepositoryError>>;
+  /** Replaces the document if the stored revision equals `revision` (0: none yet). Returns the new revision. */
+  save(bankId: string, revision: number, document: unknown): Promise<MoneyResult<number, RepositoryError>>;
+  /** Every bank id with a saved document, ascending. Opens no document. */
+  bankIds(): Promise<MoneyResult<readonly string[], RepositoryError>>;
+};
+
+/** (T015; T061; T064; T070 adds `consents`) An open store. Fields not shown are unchanged. */
+export type Store = {
+  // ...scenarios, pushedLists, imports and close, unchanged...
+  readonly consents: ConsentRepository;
+};
+```
+
+`src/store/index.ts` also exports the types `ConsentRepository` and `ConsentRecord`. No function is added.
+
+#### Rules
+
+**Schema** (migration 4, T070). `SUPPORTED_SCHEMA_VERSION` becomes 4. Stores at versions 1 to 3 are migrated when they are
+opened, by the rules of §Scenarios ("Open", step 6); what they hold stays as it is.
+
+```sql
+CREATE TABLE bank_consents (
+  bank_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+```
+
+**Encryption.** As in §Encryption, with the subkey info `"finance-store/bank-consent/v1"` and the associated data
+`"bank-consent\0" + bankId + "\0" + revision` (revision in decimal). The sealed text is the JSON of `document`.
+
+**Arguments** (programmer errors: the promise rejects, nothing is read or written, and the message names the argument
+only). `RangeError` for a `bankId` that does not match `^[a-z0-9][a-z0-9-]*$` and for a `revision` that is not a safe
+integer ≥ 0. `TypeError` for a `document` that `JSON.stringify` cannot write, `undefined` included. The `RangeError` checks
+come first, and the document is serialised before the database is used.
+
+**Calls.** Each call is one SQLite transaction (`BEGIN IMMEDIATE` for `save`, a plain read otherwise).
+
+- `get`: no row gives revision 0 and null. A row whose blob fails to open or to parse gives `storage`.
+- `save`: a stored revision (0 without a row) other than `revision` gives `revision-conflict`. Otherwise the row is written
+  with `revision + 1` and a freshly sealed document, and `revision + 1` is returned. A new revision above
+  `Number.MAX_SAFE_INTEGER` gives `storage`. The old document is not opened.
+- `bankIds`: ascending in code-unit order; `[]` for an empty table.
+- There is no call that removes a row. A caller that forgets a consent saves a document without it, so the revision keeps
+  rising and a late `save` of another process never succeeds.
+- Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
+- The calls do not log. No error carries a bank id, a revision or any part of a document.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -938,6 +1003,35 @@ uses 4. The implementer changes no test.
 - [ ] IM7 Every Import data example below passes as a test; every fixture carries `"_synthetic": true` where it has a
       place for it.
 
+### Consents (T070)
+
+Specified by T070 and built by its follow-up task. Tests use temporary directories, synthetic documents and synthetic
+keys. The schema version becomes 4, which amends S1, S9, S12, PL1, PL2, IM1, IM2 and Scenarios examples 1 and 13. The
+test-writer of the follow-up task updates the tests of those criteria, and every test that sets a version above the
+supported one uses 5. The implementer changes no test.
+
+- [ ] CO1 `src/store/index.ts` also exports the types `ConsentRepository` and `ConsentRecord`, and an open store has
+      `consents`. The other repositories behave as before.
+- [ ] CO2 A new store has `user_version` 4 and exactly the tables of migrations 1 to 4. Stores of version 1, 2 and 3 made by
+      the test, each holding what its version can hold, open with `ok` at `user_version` 4, and their contents read back
+      unchanged. `user_version` 5 gives `{ kind: "schema-too-new", found: 5, supported: 4 }` with the file bytes
+      unchanged. A version-3 store that already holds a table `bank_consents` gives `open-failed` and stays at version 3.
+      A version-3 store opened with another key gives `wrong-key`, and its file bytes are unchanged.
+- [ ] CO3 `get`, `save` and `bankIds` behave as in the Consents examples, also after closing and reopening. Changing a
+      returned value, or an argument after `save` resolves, does not change what is stored.
+- [ ] CO4 Of two `save` calls with the same `revision`, made through two open stores on one file, exactly one succeeds and
+      the other gives `revision-conflict`. When the test has set the stored revision to `Number.MAX_SAFE_INTEGER`, a
+      `save` with it gives `storage`. So does a `save` with `busyTimeoutMs` 0 while another connection holds a write
+      lock. None of these failures changes a row.
+- [ ] CO5 After a `save` whose document holds distinctive markers, no file in the store directory contains a marker as
+      UTF-8, nor the key bytes. A blob copied to another bank id or revision, and a blob with one flipped byte, each give
+      `storage` from `get`, while `bankIds` still lists the row and `save` can still replace it. Two saves of the same
+      document store different blobs.
+- [ ] CO6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from an
+      argument. After `close()`, every call with valid arguments gives `storage`. No call writes to `console`.
+- [ ] CO7 Every Consents example below passes as a test; every fixture carries `"_synthetic": true` where it has a place
+      for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
@@ -945,7 +1039,8 @@ uses 4. The implementer changes no test.
   not encrypted. Its integrity rests on the pinned SHA-256 values, which are checked on every load.
   Scenario documents are sealed one by one with AES-256-GCM (§ Encryption, T015); ids and revisions
   are plain text. Pushed lists are sealed the same way; only the account id is plain text (T061).
-  Import data are sealed the same way; plain text are only the columns listed in § Import data (T064). The baseline file is the user's plain JSON file, which store only reads.
+  Import data are sealed the same way; plain text are only the columns listed in § Import data (T064).
+  Consent documents are sealed the same way; plain text are only the bank id and the revision (T070). The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
 - Tests use temporary databases with synthetic data only.
@@ -1005,6 +1100,11 @@ Import data (property tests, T064):
 - No call removes a record, an event or a balance.
 - For any well-formed record ids, two different ids never share a row, and `records` returns each id exactly as given
   (T065).
+
+Consents (property test, T070):
+- Model test: for any sequence of `get`, `save` and `bankIds` calls with bank ids from a small valid set, any JSON
+  documents and any expected revisions, every result equals that of an in-memory map. The same holds after closing and
+  reopening the store between any two calls. A failed `save` changes nothing, and no call changes another bank's row.
 
 ## Synthetic examples
 
@@ -1119,6 +1219,21 @@ store does not look inside them. The rows run in order on one store; "value" is 
 | M8 | `m.commit("acc-001", 3, { state: {}, putBalance: { day: "2026-02-30", document: {} } })` | rejects with `RangeError`; revision 3 |
 | M9 | `m.state("acc-002")` | value `{ revision: 0, state: null }` |
 
+### Consents (T070)
+
+`O` as in the Scenarios examples. `c` is `store.consents` of `openStore(O)`. The rows run in order on one store; "value"
+is the `value` of an `ok` result.
+
+| # | Call | Expected |
+|---|---|---|
+| K1 | `c.get("bank-b")` and `c.bankIds()` on a new store | values `{ revision: 0, document: null }` and `[]` |
+| K2 | `c.save("bank-b", 0, { n: 1 })`, then `c.get("bank-b")` | value `1`; `{ revision: 1, document: { n: 1 } }` |
+| K3 | `c.save("bank-b", 0, { n: 9 })` | error `revision-conflict`; still `{ n: 1 }` |
+| K4 | `c.save("bank-b", 1, { n: 2 })`, `c.save("bank-a", 0, {})`, then `c.bankIds()` | values `2`, `1`, `["bank-a", "bank-b"]` |
+| K5 | `c.save("bank-c", 3, {})` | error `revision-conflict`; no row for `bank-c` |
+| K6 | `c.get("Bank-B")`; `c.save("bank-b", 2, undefined)` | rejects with `RangeError`; rejects with `TypeError` |
+| K7 | the test copies the row of `bank-b` to `bank-d`, then `c.get("bank-d")` | error `storage` |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -1198,6 +1313,10 @@ T064 (Import data):
 - Deleting records, events or balances; marking events as handled; removing the data of accounts that are no longer
   configured; overwriting the free pages that deleted raw responses leave in the file (their blobs stay sealed).
 
+T070 (Consents):
+- The form of the document and every rule about sessions (`src/consent-command/SPEC.md`); any migration other than 4.
+- Removing a row; overwriting the free pages that a replaced document leaves in the file (its blob stays sealed).
+
 ## Open questions
 
 - Encryption approach [U: decision, owner chose, T015]: field encryption with AES-256-GCM on `node:sqlite`
@@ -1234,7 +1353,7 @@ T064 (Import data):
 - A `pushed` list only grows, apart from the ids of deleted entries, and is sealed whole on every save
   [L]. Ten years of a busy account stay far below SQLite's limits [L], so no size limit is set (T061).
 - A store at version 2 is refused by an older build of the app (`schema-too-new`). Going back to such
-  a build needs a backup from before the migration [L] (T061). The same holds for version 3 (T064).
+  a build needs a backup from before the migration [L] (T061). The same holds for versions 3 (T064) and 4 (T070).
 - `record_key` shows that two rows, for example in two copies of the file, have the same record id, but not the id
   [L]. This is accepted, because a random key per record would need a scan of all rows to find a record (T064).
 - `records` opens every record of an account on each call. That is fast enough for ten years of a busy account [L];
