@@ -1180,3 +1180,52 @@ Due: tax.trekktabell.2027_available. Checked 2026-12-24 by a reverify-facts sess
   Also read: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated). Quote:
   "Trekktabellene for 2027 er lagt ut samlet i én tekstfil som inneholder alle tabellene." The zip URL is the one
   logged on 2026-12-16, and the page shows no correction notice. The zip was not downloaded.
+
+## 2026-12-24 — reverify due (T070 placeholders)
+Checked 2026-12-24 by a reverify-facts session with web access. Due: eight facts under enable_banking.api. Pages were
+read through a fetch tool that gives short quotes. "Reference" is https://enablebanking.com/docs/api/reference/ and "FAQ"
+is https://enablebanking.com/docs/faq/ (both Enable Banking, undated), so `published` stays null, as for the other facts
+from these pages. All eight: status current, next_check 2027-06-24 (no trigger).
+- enable_banking.api.jwt_issuer: "unknown"/? -> "enablebanking.com"/V. Source: Reference. Quote: `"iss":
+  "enablebanking.com"`, "always the same".
+- enable_banking.api.jwt_audience: "unknown"/? -> "api.enablebanking.com"/V. Source: Reference. Quote: `"aud":
+  "api.enablebanking.com"`, "always the same"; the older value "api.tilisy.com" is "now deprecated".
+- enable_banking.api.jwt_max_lifetime_seconds: "unknown"/? -> "86400"/V. Source: Reference. Quote: "Maximum allowed
+  time-to-live for token is 86400 seconds (24 hours)."
+- enable_banking.api.rate_limited_codes: "unknown"/? -> "ASPSP_RATE_LIMIT_EXCEEDED"/V. Source: Reference, ErrorCode.
+  Quote: "ASPSP Rate limit exceeded". The full list (43 codes) was read; no other code is about a bank's access limit.
+  PAYMENT_LIMIT_EXCEEDED ("The amount value or the the number of transactions exceeds the limit") is for payments.
+- enable_banking.api.consent_expired_codes: "unknown"/? -> "EXPIRED_SESSION CLOSED_SESSION REVOKED_SESSION"/V. Source:
+  Reference, ErrorCode. Quotes: "Session is expired"; "Session is closed"; "Session is revoked". Left out, because they
+  do not say that a session has ended: SESSION_DOES_NOT_EXIST ("No session found matching provided id") and
+  WRONG_SESSION_STATUS ("Wrong session status").
+- enable_banking.api.session_account_fields: "unknown"/? -> name, number, hash and uid paths/V.
+  Source: Reference. Quotes: name "Account holder(s) name"; details "Account description set by PSU or provided by
+  ASPSP"; product "Product Name of the Bank for this account, proprietary definition"; account_id "Primary account
+  identifier"; account_id.other "Other identification if iban is not provided"; identification_hash (required) "Primary
+  account identification hash." "It can be used for matching accounts between multiple sessions" "(even in case the
+  sessions are authorized by different PSUs)."; identification_hashes "Identification hash is based on the account
+  number." "Not all of these hashes can be used to uniquely identify an account"; uid "It is valid only until the session
+  to which the account belongs is in the AUTHORIZED status."
+  Source: FAQ, re-authorisation. Quotes: "The **account IDs** assigned by the Enable Banking API will also be
+  different."; "This field provides a stable identifier for an account across different sessions and even different users."
+  Note: `name` is the holder's name, not a name for the account; `details` and `product` describe the account.
+- enable_banking.api.redirect_parameters: "unknown"/? -> code, state, error, error_description; state after a refusal
+  not explicit/V. Source: Reference, account information flow. Quotes: "Possible query parameters returned in the step
+  8"; code "authorisation code"; state "same as state, provided in the step 3"; error "error code"; error_description
+  "human-readable error description"; "If the authorisation went successfully then query string from step 8 will contain
+  `code` parameter"; "user cancelled authentication before accepting data sharing consent (error code is
+  `access_denied`)"; "user cancelled authorisation of access to account information (error code is `access_denied`)".
+  StartAuthorizationRequest state: "Arbitrary string. Same string will be returned in query parameter when redirecting to
+  the URL passed via redirect_url parameter". The parameters are one list, not split by outcome, so that `state` comes
+  back after a refusal follows only from the general wording.
+- enable_banking.api.session_end_effect: "unknown"/? -> partly documented, with two parts left as unknown in the value/V.
+  Source: FAQ, EXPIRED_SESSION. Quotes, in a list of possible reasons: "The ASPSP does not support multiple
+  authorisation sessions for one PSU (end user)"; "authorising a new session will expire a previous one."; on the error:
+  "The error is accompanied by a 401 response status code; however, a 401 response code may occur for other errors as
+  well." Source: Reference, DELETE /sessions/{session_id}. Quote: "Delete session by session ID. PSU's bank consent will
+  be closed automatically if possible".
+  Also read: https://enablebanking.com/docs/api/quick-start/alt (undated), status EXPIRED: "Session expired. (commonly
+  caused by user starting a new session)".
+  Not stated: whether DELETE on an older session can affect a newer one at the same bank, and which code and HTTP status
+  DELETE gives for a session that has already ended or does not exist.
