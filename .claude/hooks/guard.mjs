@@ -12,8 +12,8 @@ import { realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { bypassReasons, readOnly, writeTargets } from "./bash.mjs";
-import { emit, frontmatter, importRepo, loadRoles, matchList, readInput } from "./lib.mjs";
-import { readText, relPath, repoRoot, sessionRole, taskFile } from "./lib.mjs";
+import { emit, importRepo, loadRoles, matchList, readInput } from "./lib.mjs";
+import { readText, relPath, repoRoot, sessionRole, storedScope, taskFile } from "./lib.mjs";
 
 // Glob lists (see lib.mjs globRe), space-separated to keep them on one screen.
 const PROTECTED = (
@@ -67,14 +67,16 @@ try {
 const role = sessionRole(input, roles);
 if (role && !role.cfg) deny(`unknown role "${role.name}" or unreadable roles.json; fix the config`);
 
-/** Write globs for the role, from roles.json plus the task file (mechanic paths, deps). */
+/**
+ * Write globs for the role: roles.json plus the task's paths and allow_deps. Those two come from
+ * the runner's state, never from the task file: the session may write that file itself.
+ */
 function roleGlobs() {
   const own = taskFile(root);
-  const fm = frontmatter(own ? readText(own) : "");
+  const scope = storedScope(root);
   const globs = [...(role.cfg.write ?? [])];
-  if (role.cfg.write_from_task_paths && Array.isArray(fm.paths)) globs.push(...fm.paths);
-  if (role.cfg.write_if_allow_deps && fm.allow_deps === "true")
-    globs.push(...role.cfg.write_if_allow_deps);
+  if (role.cfg.write_from_task_paths) globs.push(...scope.paths);
+  if (role.cfg.write_if_allow_deps && scope.allow_deps) globs.push(...role.cfg.write_if_allow_deps);
   const common = [...(roles.common_write ?? [])];
   if (own) common.push(relPath(root, own));
   return { globs, common };

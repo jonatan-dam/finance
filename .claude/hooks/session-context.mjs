@@ -35,7 +35,9 @@ const role = sessionRole(input, roles);
 const roleText = role
   ? `Role: ${role.name}${task ? `, task ${task}` : ""}${phase ? `, phase ${phase}` : ""}. ` +
     `This role writes only: ${[...(role.cfg?.write ?? []), ...(role.cfg?.write_from_task_paths ? ["the task's paths:"] : []), ...(roles?.common_write ?? []), "its own task file"].join(", ")}. ` +
-    "The guard hook denies other writes and protected paths."
+    "The guard hook denies other writes and protected paths. " +
+    "Never change type, risk, paths or allow_deps in the task file: the runner then blocks the task. " +
+    "If one is wrong, say so in Progress and end as blocked."
   : "No role is set: this is an ad-hoc session. One task phase per session; end with /end-session.";
 
 // Set by the runner when it starts a phase again: why the last session was not accepted.

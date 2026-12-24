@@ -552,7 +552,9 @@ describe("smoke, role and facts", () => {
       const a = c.argv.join(" ");
       assert.match(
         a,
-        new RegExp(`-p --output-format json --max-turns ${ROLES.runner.smoke_max_turns} /smoke$`),
+        new RegExp(
+          `-p --output-format stream-json --verbose --max-turns ${ROLES.runner.smoke_max_turns} /smoke$`,
+        ),
       );
       assert.match(
         a,
@@ -626,7 +628,8 @@ describe("smoke, role and facts", () => {
       "facts-2026-12-06",
       "-p",
       "--output-format",
-      "json",
+      "stream-json",
+      "--verbose",
       "--max-turns",
       String(ROLES.runner.facts_max_turns),
       "--permission-mode",

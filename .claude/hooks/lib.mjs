@@ -62,6 +62,20 @@ export function taskFile(root, id = taskId()) {
   return name ? join(dir, name) : null;
 }
 
+/**
+ * What the runner stored when it started the task (.claude/state/tasks.json, "scope"): {paths,
+ * allow_deps}. Without a stored scope a session gets nothing extra (fail closed).
+ */
+export function storedScope(root, id = taskId()) {
+  let scope = null;
+  try {
+    const all = JSON.parse(readFileSync(join(root, ".claude", "state", "tasks.json"), "utf8"));
+    if (id && Object.hasOwn(all, id)) scope = all[id].scope;
+  } catch {}
+  const paths = Array.isArray(scope?.paths) ? scope.paths.filter((p) => typeof p === "string") : [];
+  return { paths, allow_deps: scope?.allow_deps === true };
+}
+
 /** Minimal frontmatter reader: scalars, inline [a, b] lists and "- item" block lists. */
 export function frontmatter(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text ?? "");
