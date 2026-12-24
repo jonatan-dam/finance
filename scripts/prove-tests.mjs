@@ -11,12 +11,12 @@
 // Everything runs in a temporary copy that is removed afterwards; the working tree is not changed.
 // Usage: pnpm test:prove [--base <rev>] (default: $FINANCE_TESTS_BASE, else the merge base with main).
 
-import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { lstatSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { runLimited } from "./limits.mjs";
 
 export const SCRATCH = ".scratch";
 const TEST = /\.test\.[cm]?[jt]s$/; // never implementation
@@ -37,8 +37,11 @@ const no = (why) => {
 /** Remove the scratch area of a repository. */
 export const clearScratch = (root) => rmSync(join(root, SCRATCH), { recursive: true, force: true });
 
-function sh(cwd, env, bin, args) {
-  const r = spawnSync(bin, args, { cwd, env, encoding: "utf8", maxBuffer: 1 << 30 });
+/** Run a command. limitMs stops the proof when the command takes longer. */
+function sh(cwd, env, bin, args, limitMs) {
+  const r = runLimited(bin, args, { cwd, env, encoding: "utf8", maxBuffer: 1 << 30, limitMs });
+  if (r.timedOut)
+    no(`${args.find((a) => /^(vitest|tsc)$/.test(a)) ?? bin} was stopped at its time limit`);
   return {
     status: r.error ? 127 : (r.status ?? 1),
     stdout: r.stdout ?? "",
@@ -75,17 +78,11 @@ const REPORT = "prove-report.json";
  * Run vitest on files in dir: Map(file -> Map(full test name -> result)), from its JSON report.
  * Result: true passed, false failed, null skipped; tests that share a name count as one.
  */
-function runVitest(dir, env, pnpm, tests) {
+function runVitest(dir, env, pnpm, tests, limitMs) {
   const out = join(dir, REPORT);
   rmSync(out, { force: true });
-  sh(dir, env, pnpm, [
-    ...EXEC,
-    "vitest",
-    "run",
-    "--reporter=json",
-    `--outputFile=${REPORT}`,
-    ...tests,
-  ]);
+  const args = ["vitest", "run", "--reporter=json", `--outputFile=${REPORT}`, ...tests];
+  sh(dir, env, pnpm, [...EXEC, ...args], limitMs);
   const files = new Map();
   let report;
   try {
@@ -109,9 +106,10 @@ function runVitest(dir, env, pnpm, tests) {
 
 /**
  * Prove the test files changed since `base`. Returns {why, summary}: why is null when every rule
- * holds, else what is missing; summary is one line for the tests gate.
+ * holds, else what is missing; summary is one line for the tests gate. limitMs: time limit per
+ * vitest or tsc run (none by default).
  */
-export function proveTests({ root, base, pnpm = "pnpm", env = process.env }) {
+export function proveTests({ root, base, pnpm = "pnpm", env = process.env, limitMs }) {
   const temp = [];
   const tempDir = () => {
     const d = realpathSync(mkdtempSync(join(tmpdir(), "prove-tests-")));
@@ -119,7 +117,7 @@ export function proveTests({ root, base, pnpm = "pnpm", env = process.env }) {
     return d;
   };
   try {
-    return { why: null, summary: prove({ root, base, pnpm, env, tempDir }) };
+    return { why: null, summary: prove({ root, base, pnpm, env, limitMs, tempDir }) };
   } catch (e) {
     if (e instanceof Unproven) return { why: e.message, summary: null };
     throw e;
@@ -128,7 +126,7 @@ export function proveTests({ root, base, pnpm = "pnpm", env = process.env }) {
   }
 }
 
-function prove({ root, base, pnpm, env, tempDir }) {
+function prove({ root, base, pnpm, env, limitMs, tempDir }) {
   const git = (args) => {
     const r = sh(root, env, "git", args);
     if (r.status !== 0) no(`git ${args[0]} failed: ${r.stderr.trim()}`);
@@ -149,8 +147,8 @@ function prove({ root, base, pnpm, env, tempDir }) {
   }
   const modules = join(root, "node_modules");
   if (existsSync(modules)) symlinkSync(realpathSync(modules), join(dir, "node_modules"));
-  const vitest = () => runVitest(dir, env, pnpm, files);
-  const tsc = () => sh(dir, env, pnpm, [...EXEC, "tsc", "--noEmit", "--pretty", "false"]);
+  const vitest = () => runVitest(dir, env, pnpm, files, limitMs);
+  const tsc = () => sh(dir, env, pnpm, [...EXEC, "tsc", "--noEmit", "--pretty", "false"], limitMs);
 
   // 1. The committed stubs, before the throwaway implementation goes on top.
   const implDir = join(root, SCRATCH, "impl");
@@ -270,7 +268,8 @@ function prove({ root, base, pnpm, env, tempDir }) {
     git(["archive", "-o", tar, rev]);
     if (sh(at, env, "tar", ["-xf", tar]).status !== 0) no("tar could not unpack the base commit");
     if (existsSync(modules)) symlinkSync(realpathSync(modules), join(at, "node_modules"));
-    for (const [f, tests] of runVitest(at, env, pnpm, had)) names.set(f, new Set(tests.keys()));
+    for (const [f, tests] of runVitest(at, env, pnpm, had, limitMs))
+      names.set(f, new Set(tests.keys()));
     return names;
   }
 }

@@ -287,7 +287,7 @@ describe("status and dry run", () => {
     });
     assert.match(
       c.out,
-      /^FINANCE_TASK=T003 FINANCE_PHASE=plan FINANCE_ROLE=planner claude --agent planner .* -p --output-format json --max-turns 60 --permission-mode acceptEdits '\/plan-task T003'$/,
+      /^FINANCE_TASK=T003 FINANCE_PHASE=plan FINANCE_ROLE=planner claude --agent planner .* -p --output-format stream-json --verbose --max-turns 60 --permission-mode acceptEdits '\/plan-task T003'$/,
     );
     assert.deepEqual(snap(), before);
   });

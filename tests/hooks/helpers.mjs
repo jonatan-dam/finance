@@ -4,7 +4,14 @@
 // real are generated at runtime by ../public-check/helpers.mjs.
 
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { GIT_ENV, REPO, git, tempDir } from "../public-check/helpers.mjs";
 
@@ -76,12 +83,21 @@ export function makeProject({ gitRepo = false } = {}) {
   return dir;
 }
 
-/** A task file with frontmatter. */
+/** What the runner stores when it starts a task: the scope the guard uses. */
+export function storeScope(dir, id, { paths = [], allowDeps = false } = {}) {
+  const p = join(dir, ".claude/state/tasks.json");
+  const all = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
+  all[id] = { phase: "implement", scope: { paths, allow_deps: allowDeps } };
+  return put(dir, ".claude/state/tasks.json", JSON.stringify(all));
+}
+
+/** A task file with frontmatter; stored: also the same scope in the runner's state. */
 export function taskFile(
   dir,
   id,
-  { paths = [], allowDeps = false, body = "## Goal\nSynthetic.\n" } = {},
+  { paths = [], allowDeps = false, body = "## Goal\nSynthetic.\n", stored = true } = {},
 ) {
+  if (stored) storeScope(dir, id, { paths, allowDeps });
   return put(
     dir,
     `docs/tasks/${id}-synthetic.md`,

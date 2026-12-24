@@ -7,7 +7,7 @@ import { symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { genAccount, genJwt, leaksTerm, makeTermsFile, tempDir } from "../public-check/helpers.mjs";
-import { hookEnv, makeProject, put, runHook, taskFile } from "./helpers.mjs";
+import { hookEnv, makeProject, put, runHook, storeScope, taskFile } from "./helpers.mjs";
 
 const TERMS = makeTermsFile();
 const P = makeProject();
@@ -121,6 +121,19 @@ describe("role write rules", () => {
     for (const p of ["src/core/money.ts", "docs/runbooks/other.md"]) denied(p, o);
     denied("scripts/task.mjs", o, /protected/); // listed in paths:, still protected
     denied("docs/runbooks/synthetic.md", { role: "mechanic", task: "T901" }); // other task
+  });
+  test("paths and allow_deps come from the runner's state, not from the task file", () => {
+    const root = makeProject();
+    const o = { role: "mechanic", task: "T903", root };
+    taskFile(root, "T903", { paths: ["vitest.config.ts"], allowDeps: true, stored: false });
+    denied("vitest.config.ts", o); // nothing stored: nothing extra
+    storeScope(root, "T903", { paths: ["docs/a.md"] });
+    denied("vitest.config.ts", o); // the file was edited after the runner stored the scope
+    allowed("docs/a.md", o);
+    denied("pnpm-lock.yaml", { ...o, role: "implementer" });
+    storeScope(root, "T903", { allowDeps: true });
+    allowed("pnpm-lock.yaml", { ...o, role: "implementer" });
+    denied(".claude/state/tasks.json", o, /protected/);
   });
   test("agent_type wins when it names a role; other agent types fall back to FINANCE_ROLE", () => {
     allowed("src/core/money.test.ts", { role: "implementer", agentType: "test-writer" });

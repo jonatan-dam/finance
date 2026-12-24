@@ -22,6 +22,7 @@ against its documentation on 2026-12-06 and 2026-12-07 [V unless marked]; they c
 | Piece | Where | What it does |
 |---|---|---|
 | Task runner | `scripts/task.mjs`, `pnpm task` | Starts one fresh `claude` process per phase, waits at gates, pushes and merges only after the human says yes |
+| Time limits | `scripts/limits.mjs` | Stops a session or command that hangs, with everything it started |
 | Role agents | `.claude/agents/`, `.claude/roles.json`, `.claude/roles/*.md` | Model, effort, permission mode, turn limit and write paths per role |
 | Skills | `.claude/skills/<name>/SKILL.md` | One procedure per phase or chore, invoked by the runner as a slash command |
 | Hooks | `.claude/hooks/*.mjs`, wired in `.claude/settings.json` | Context at session start, write guard, formatting, done checks, hand-off pressure |
@@ -59,7 +60,16 @@ spec gate, and the human decides. This is a guideline; the runner does not enfor
 
 Rules the runner enforces, not the agents:
 - **Approved tests are frozen.** If the implement phase changes a file under the frozen test globs,
-  the runner aborts the phase.
+  the runner aborts the phase. Tests that came in by merging `main` do not count: the branch is compared
+  with a clean merge of the approved commit and `main`, as GitHub has it.
+- **A task cannot widen its own access.** When a task starts, the runner stores its `type`, `risk`, `paths:`
+  and `allow_deps` from `main`. The runner and the write guard use the stored values. If a session changes
+  one in the task file, the task is blocked. `pnpm task unblock <id>` accepts the new values and prints them.
+- **A rejection reaches the next session.** The reason typed at a gate, or after `pnpm task reject`, is shown
+  to the session that runs the phase again.
+- **Time limits** (`time_limits` in `roles.json`): a headless session, a check, a `git` or `gh` command and the
+  wait for CI. A session at its limit is stopped with everything it started, its uncommitted changes are
+  saved as a patch in `.claude/runs/`, and the phase is restarted once.
 - **A session says how it ended:** done, partial or blocked. Only done can reach a gate; blocked stops
   the run; partial, or a failed check, restarts the phase and tells the new session why. The same reason
   twice in a row stops the run. Every restart and stop is a line in `.claude/state/stops.log`.
@@ -72,15 +82,19 @@ Rules the runner enforces, not the agents:
   number of loops the task is marked blocked for the human.
 - **Restart limit.** A phase that hands off at its context limit restarts fresh, a bounded number of
   times.
-- **Plan usage.** Before each session the runner reads the plan usage the status line saved and waits
-  for the reset when the 5-hour or 7-day usage is above the configured percentage.
+- **Plan usage.** Before each session the runner waits for the reset when the 5-hour or 7-day usage is above
+  the configured percentage. It reads the usage from the status line and from the output of its own
+  headless sessions, and takes the newer number.
 - **One runner at a time** (a lock file in `.claude/state/`).
 - **Merge** is squash-only, after CI passes and the human answers "y". Modules on a configured list
-  get a reminder to run a deeper review first.
+  get a reminder to run a deeper review first. A pull request that was already merged on GitHub is
+  recorded; the runner does not open a second one.
+- **Gate commits are kept** as local refs (`refs/gates/`), because a squash merge leaves them on no branch
+  and git would delete them after a while. They are never pushed.
 
 Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
 `pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
-`pnpm task facts`, `pnpm task smoke`, `pnpm task role <role>`.
+`pnpm task facts`, `pnpm task smoke`, `pnpm task role <role>`, `pnpm task keep-gates`.
 
 ## How each goal is met
 
@@ -116,7 +130,8 @@ runner, so an agent cannot approve its own gate.
 **Sandbox.** Bash runs in the OS sandbox with `allowUnsandboxedCommands: false`, network limited to
 the npm registry, reads denied for secrets, credentials, exports and backups, and bypass and auto
 permission modes disabled. Web documentation is read through WebFetch, limited to an allowlist of
-primary-source domains.
+primary-source domains. A WebFetch allow rule also opens its host to shell commands [V], so every host
+on that allowlist is in the sandbox's `deniedDomains` too, which WebFetch ignores [V]. A test checks this.
 
 ## Nothing personal in the public repository
 

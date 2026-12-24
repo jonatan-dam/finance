@@ -5,9 +5,11 @@
 //   match, repeat (never used up), exit (default 0), stdout (string or JSON value),
 //   stream (array of objects, printed as JSON lines), actions (run in the cwd, in order):
 //   {write: [path, text]} | {append: [path, text]} | {rm: path} | {commit: message}
+//   helper: path (starts a process in its own process group that ignores SIGTERM and outlives this
+//   one; its pid goes to that absolute path), hang: true (prints its output and then never ends)
 // No matching entry: claude exits 97 (an unexpected session); gh and pnpm exit 0 silently.
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import {
   appendFileSync,
   existsSync,
@@ -56,8 +58,15 @@ export function fake(bin) {
       execFileSync("git", ["commit", "-q", "-m", a.commit]);
     }
   }
+  if (e.helper) {
+    const code = 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1e6);';
+    const p = spawn(process.execPath, ["-e", code], { detached: true, stdio: "ignore" });
+    writeFileSync(e.helper, String(p.pid));
+    p.unref();
+  }
   if (e.stream) process.stdout.write(`${e.stream.map((m) => JSON.stringify(m)).join("\n")}\n`);
   else if (e.stdout !== undefined)
     process.stdout.write(typeof e.stdout === "string" ? e.stdout : JSON.stringify(e.stdout));
+  if (e.hang) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
   process.exit(e.exit ?? 0);
 }

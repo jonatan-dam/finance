@@ -5,12 +5,13 @@
 // .claude/roles.json ("runner"); ctx is {io, opts, root, roles, runner, bins} (see task.mjs).
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { frontmatter, loadRoles } from "../.claude/hooks/lib.mjs";
+import { frontmatter, loadRoles, matchList } from "../.claude/hooks/lib.mjs";
+import { runLimited, runSession, TIMED_OUT } from "./limits.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
@@ -45,6 +46,27 @@ export function parseTask(name, text) {
     acceptance: section(text, "Acceptance criteria"),
     progress: section(text, "Progress"),
   };
+}
+
+/**
+ * What a task file says about its own access and checks. The runner stores it when it starts the
+ * task (state "scope"); from then on the runner and the guard use the stored values.
+ */
+export function taskScope(text) {
+  const fm = frontmatter(text);
+  return {
+    type: fm.type ?? "",
+    risk: fm.risk ?? "",
+    paths: Array.isArray(fm.paths) ? fm.paths : [],
+    allow_deps: fm.allow_deps === "true",
+  };
+}
+
+/** "risk: money -> normal; ..." for each value that differs, or null. */
+export function scopeChange(was, now) {
+  const show = (v) => (Array.isArray(v) ? `[${v.join(", ")}]` : String(v));
+  const keys = Object.keys(now).filter((k) => show(was[k]) !== show(now[k]));
+  return keys.map((k) => `${k}: ${show(was[k])} -> ${show(now[k])}`).join("; ") || null;
 }
 
 /** "[spec]" -> "spec"; a phase -> null. */
@@ -195,8 +217,10 @@ export function assertSafeArgs(args) {
  * claude argv. Flag spellings verified 2026-12-06 against cli-reference (Claude Code 2.1.337):
  * --agent, --append-system-prompt-file, -n/--name, --effort, --rc/--remote-control (takes an
  * OPTIONAL name, so it is never placed directly before the prompt), -p, --output-format
- * json|stream-json (+ --verbose), --forward-subagent-text (forked-skill text in stream-json),
+ * stream-json (+ --verbose), --forward-subagent-text (forked-skill text in stream-json),
  * --max-turns (print mode only), --permission-mode. A /skill prompt runs in -p mode (headless docs).
+ * Every headless session streams: only that output has the plan usage, and a session that is
+ * stopped at its time limit leaves what it did so far in the log.
  */
 export function claudeArgs(o) {
   const a = [];
@@ -206,8 +230,8 @@ export function claudeArgs(o) {
   if (o.name) a.push("-n", o.name);
   if (o.effort) a.push("--effort", o.effort);
   if (o.headless) {
-    a.push("-p", "--output-format", o.stream ? "stream-json" : "json");
-    if (o.stream) a.push("--verbose", "--forward-subagent-text");
+    a.push("-p", "--output-format", "stream-json", "--verbose");
+    if (o.stream) a.push("--forward-subagent-text");
     if (o.maxTurns != null) a.push("--max-turns", String(o.maxTurns));
     if (o.permissionMode) a.push("--permission-mode", o.permissionMode);
   }
@@ -277,23 +301,29 @@ const textBlocks = (m) => {
   return Array.isArray(c) ? c.filter((b) => b?.type === "text").map((b) => b.text ?? "") : [];
 };
 
-/** {text, isError, verdict, review} from stream-json output of a review or security run. */
+/** {msgs, rest}: the JSON lines of stream-json output, and the lines that are not JSON. */
+function streamLines(stdout) {
+  const msgs = [];
+  const rest = [];
+  for (const l of String(stdout ?? "").split("\n")) {
+    if (!l.trim()) continue;
+    try {
+      const m = JSON.parse(l);
+      if (m && typeof m === "object") msgs.push(m);
+    } catch {
+      rest.push(l);
+    }
+  }
+  return { msgs, rest };
+}
+
+/** {text, isError, subtype, verdict, review} from stream-json output; verdict: review and security. */
 export function parseStream(stdout) {
-  const msgs = String(stdout ?? "")
-    .split("\n")
-    .filter((l) => l.trim())
-    .map((l) => {
-      try {
-        return JSON.parse(l);
-      } catch {
-        return null;
-      }
-    })
-    .filter(Boolean);
+  const { msgs, rest } = streamLines(stdout);
   const res = msgs.filter((m) => m.type === "result").at(-1);
   const out = res
     ? parseJsonResult(JSON.stringify(res))
-    : { text: "", isError: true, subtype: null };
+    : { text: rest.join("\n"), isError: true, subtype: null };
   const forked = msgs
     .filter((m) => String(m.parent_tool_use_id ?? "").startsWith("forked-command-"))
     .flatMap(textBlocks);
@@ -316,9 +346,42 @@ export function extractVerdict(forkedTexts, finalText) {
 
 // ---- plan usage -------------------------------------------------------------------------
 
+const WINDOWS = ["five_hour", "seven_day"];
+const isWindow = (w) => Number.isFinite(w?.used_percentage) && Number.isFinite(w?.resets_at);
+
 /**
- * Whether to wait before a session. usage: .claude/state/usage.json (status line); limits:
- * runner.usage. Returns {wait, until (ms), which, pct}; a window whose reset is past is ignored.
+ * Plan usage from the last rate_limit_event of stream-json output, in the shape of usage.json, or
+ * null. rate_limit_info.unifiedWindows (utilization 0 to 1, resetsAt in seconds) is not in the
+ * docs, so anything unexpected counts as "no reading".
+ */
+export function streamUsage(stdout) {
+  const events = streamLines(stdout).msgs.filter((m) => m.type === "rate_limit_event");
+  const seen = events.at(-1)?.rate_limit_info?.unifiedWindows;
+  const read = (w) =>
+    Number.isFinite(w?.utilization) && w.utilization >= 0 && Number.isFinite(w?.resetsAt)
+      ? { used_percentage: Math.round(w.utilization * 1000) / 10, resets_at: w.resetsAt }
+      : null;
+  const out = Object.fromEntries(WINDOWS.map((k) => [k, read(seen?.[k])]));
+  return WINDOWS.some((k) => out[k]) ? out : null;
+}
+
+/**
+ * Two usage readings as one. The window with the later reset is the newer one; in the same window
+ * usage only grows, so the higher number is the newer one (an idle status line repeats old ones).
+ */
+export function newestUsage(a, b) {
+  const pick = (x, y) => {
+    if (!isWindow(x) || !isWindow(y)) return isWindow(x) ? x : isWindow(y) ? y : null;
+    if (x.resets_at !== y.resets_at) return x.resets_at > y.resets_at ? x : y;
+    return x.used_percentage >= y.used_percentage ? x : y;
+  };
+  return Object.fromEntries(WINDOWS.map((k) => [k, pick(a?.[k], b?.[k])]));
+}
+
+/**
+ * Whether to wait before a session. usage: newestUsage() of the status line and the headless
+ * sessions; limits: runner.usage. Returns {wait, until (ms), which, pct}; a window whose reset is
+ * past is ignored.
  */
 export function usageDecision(usage, limits, nowMs) {
   let best = { wait: false, until: nowMs, which: null, pct: null };
@@ -378,18 +441,32 @@ export const uniq = (a) => [...new Set(a)];
 
 // ---- processes ----------------------------------------------------------------------------
 
-export function run(ctx, bin, args, { input, stdio } = {}) {
-  const r = spawnSync(bin, args, {
+/** A runner.time_limits value (minutes, or grace_s) in milliseconds. */
+export const limitMs = (ctx, name) =>
+  ctx.runner.time_limits[name] * (name.endsWith("_s") ? 1000 : 60_000);
+
+/** Run a command with a time limit (default command_min); stopped at the limit: status 124. */
+export function run(ctx, bin, args, { input, stdio, limit = limitMs(ctx, "command_min") } = {}) {
+  const r = runLimited(bin, args, {
     cwd: ctx.root,
     env: ctx.io.env,
     input,
     encoding: "utf8",
     maxBuffer: 1 << 30,
     stdio: stdio ?? "pipe",
+    limitMs: limit,
+    graceMs: limitMs(ctx, "grace_s"),
   });
+  const stdout = r.stdout ?? "";
+  if (r.timedOut) {
+    const why = `${bin} ${args[0] ?? ""} was stopped after ${minutes(limit)}`;
+    return { status: TIMED_OUT, stdout, stderr: `${r.stderr ?? ""}\n${why}` };
+  }
   if (r.error) return { status: 127, stdout: "", stderr: `${bin}: ${r.error.code ?? r.error}` };
-  return { status: r.status ?? 1, stdout: r.stdout ?? "", stderr: r.stderr ?? "" };
+  return { status: r.status ?? 1, stdout, stderr: r.stderr ?? "" };
 }
+/** 5400000 -> "90 minutes". */
+export const minutes = (ms) => `${Math.round(ms / 600) / 100} minutes`;
 export const git = (ctx, args, opts) => run(ctx, "git", args, opts);
 /** git stdout (trimmed unless raw); fails the command on a non-zero exit. */
 export function gitOut(ctx, args, raw = false) {
@@ -399,10 +476,18 @@ export function gitOut(ctx, args, raw = false) {
 }
 export const gh = (ctx, args, opts) => run(ctx, ctx.bins.gh, args, opts);
 export function pnpm(ctx, args) {
-  const r = run(ctx, ctx.bins.pnpm, args);
+  const r = run(ctx, ctx.bins.pnpm, args, { limit: limitMs(ctx, "check_min") });
   if (r.status !== 0)
     ctx.io.err(`${`${r.stdout}${r.stderr}`.trim().split("\n").slice(-30).join("\n")}`);
   return r.status;
+}
+/** Why `pnpm <args>` did not pass, or null. */
+export function pnpmProblem(ctx, args, name) {
+  const status = pnpm(ctx, args);
+  if (status === 0) return null;
+  return status === TIMED_OUT
+    ? `${name} was stopped after ${minutes(limitMs(ctx, "check_min"))}`
+    : `${name} failed`;
 }
 
 /** public-check (this checkout's scanner, run in the repository); prints findings on failure. */
@@ -413,21 +498,72 @@ export function publicCheck(ctx, args, input) {
 }
 
 export const nul = (s) => s.split("\0").filter(Boolean);
-/** Changed, staged and untracked files (porcelain -z, renames give the new path). */
-export function dirtyFiles(ctx) {
-  const parts = nul(gitOut(ctx, ["status", "--porcelain", "-z", "-uall"], true));
-  const files = [];
-  for (let i = 0; i < parts.length; i++) {
-    files.push(parts[i].slice(3));
-    if (/^[RC]/.test(parts[i])) i++;
-  }
-  return files;
-}
+/** Changed, staged and untracked files; a renamed file gives both its paths. */
+export const dirtyFiles = (ctx) =>
+  nul(gitOut(ctx, ["status", "--porcelain", "-z", "-uall", "--no-renames"], true)).map((l) =>
+    l.slice(3),
+  );
+/** Changed files; a renamed file gives both its paths, so moving a file never hides its removal. */
 export const diffNames = (ctx, ...revs) =>
-  nul(gitOut(ctx, ["diff", "--name-only", "-z", ...revs], true));
+  nul(gitOut(ctx, ["diff", "--name-only", "--no-renames", "-z", ...revs], true));
 export function branchHead(ctx, branch) {
   const r = git(ctx, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}`]);
   return r.status === 0 ? r.stdout.trim() : null;
+}
+/** origin's main, fetched now: a session can move local branches, but not that one. */
+export function fetchMain(ctx) {
+  gitOut(ctx, ["fetch", "-q", "origin", "main"]);
+  return gitOut(ctx, ["rev-parse", "FETCH_HEAD"]);
+}
+
+/**
+ * Frozen test files that this branch changed after the gate commit. What came in by merging main is
+ * not a change of the branch: HEAD is compared with a clean merge of the gate commit and the main
+ * that HEAD contains. A test that was weakened, deleted, moved or reverted to main's version, and
+ * a merge conflict in a test, still count.
+ */
+export function frozenChanges(ctx, gate) {
+  const frozen = (rev) =>
+    diffNames(ctx, rev, "HEAD").filter((f) => matchList(f, ctx.runner.frozen_test_globs));
+  const changed = frozen(gate);
+  if (!changed.length) return changed;
+  const merged = gitOut(ctx, ["merge-base", "HEAD", fetchMain(ctx)]);
+  const r = git(ctx, ["merge-tree", "--write-tree", "--no-messages", gate, merged]);
+  if (r.status !== 0 && r.status !== 1) fail(`git merge-tree failed: ${r.stderr.trim()}`);
+  return frozen(r.stdout.split("\n")[0]); // status 1: conflicts, left as markers in the tree
+}
+
+/**
+ * Keep every commit on record in approvals.log: a squash merge leaves it on no branch, and git
+ * deletes such commits after a while. Local refs only; they are never pushed. Returns
+ * {kept, gone}: refs added now, and commits that no longer exist.
+ */
+export function keepGates(ctx) {
+  let log = "";
+  try {
+    log = readFileSync(statePath(ctx, "approvals.log"), "utf8");
+  } catch {
+    return { kept: 0, gone: 0 };
+  }
+  const refs = new Map(
+    [...log.matchAll(/^\S+ (T\d+) ([a-z]+) (?:approved|rejected) ([0-9a-f]{40})\b/gm)].map((m) => [
+      `refs/gates/${m[1]}/${m[2]}/${m[3]}`,
+      m[3],
+    ]),
+  );
+  const have = new Set(
+    gitOut(ctx, ["for-each-ref", "--format=%(refname)", "refs/gates/"]).split("\n"),
+  );
+  const add = [...refs].filter(([ref]) => !have.has(ref));
+  if (!add.length) return { kept: 0, gone: 0 };
+  const input = add.map(([, c]) => `${c}\n`).join("");
+  const found = git(ctx, ["cat-file", "--batch-check=%(objecttype)"], { input }).stdout.split("\n");
+  const there = add.filter((_, i) => found[i] === "commit");
+  const r = git(ctx, ["update-ref", "--stdin"], {
+    input: there.map(([ref, c]) => `create ${ref} ${c}\n`).join(""),
+  });
+  if (r.status !== 0) fail(`git update-ref failed: ${r.stderr.trim()}`);
+  return { kept: there.length, gone: add.length - there.length };
 }
 
 // ---- state --------------------------------------------------------------------------------
@@ -515,11 +651,11 @@ export function lineReader() {
   });
   return {
     next() {
-      rl.resume();
+      if (!closed) rl.resume(); // the input may end while a session runs; its lines are kept
       if (lines.length) return Promise.resolve(lines.shift());
       return closed ? Promise.resolve(null) : new Promise((r) => waiting.push(r));
     },
-    pause: () => rl.pause(),
+    pause: () => closed || rl.pause(),
   };
 }
 
@@ -548,14 +684,63 @@ export function realIO() {
 export const USAGE =
   "usage: pnpm task [next [--id T###] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
-  "role <role> | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>]";
+  "role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>]";
 
+/** All tasks; type, risk and allow_deps are the stored ones once the runner has them. */
 export function tasks(ctx) {
   const dir = join(ctx.root, "docs", "tasks");
+  const state = loadState(ctx);
   return readdirSync(dir)
     .filter((n) => /^T\d+-.+\.md$/.test(n) && !n.endsWith("-plan.md"))
     .sort()
-    .map((n) => parseTask(n, readFileSync(join(dir, n), "utf8")));
+    .map((n) => parseTask(n, readFileSync(join(dir, n), "utf8")))
+    .map((t) => {
+      const s = state[t.id]?.scope;
+      return s ? { ...t, type: s.type, risk: s.risk, allowDeps: s.allow_deps } : t;
+    });
+}
+
+/** The committed task file: on the task's branch if there is one, else on main, else on disk. */
+function committedTask(ctx, task, revs = [`refs/heads/${task.branch}`, "refs/heads/main"]) {
+  for (const rev of revs) {
+    const r = git(ctx, ["show", `${rev}:${task.file}`]);
+    if (r.status === 0) return r.stdout;
+  }
+  return readFileSync(join(ctx.root, task.file), "utf8");
+}
+
+/**
+ * Store the task's scope from main when the task starts; later, block the task if its file says
+ * something else, because a session may write its own task file.
+ */
+export function checkScope(ctx, task) {
+  const stored = taskState(ctx, task).scope;
+  const scope = stored ?? taskScope(committedTask(ctx, task, ["refs/heads/main"]));
+  if (!stored)
+    update(ctx, task, (t) => {
+      t.scope = scope;
+    });
+  const change = scopeChange(scope, taskScope(committedTask(ctx, task)));
+  if (!change) return;
+  const why = `the task file changes its own settings: ${change}`;
+  update(ctx, task, (t) => {
+    t.blocked = why;
+  });
+  fail(
+    `${task.id}: ${why}. Nothing uses the new values yet. Change the file back and commit, or ` +
+      `leave it to accept them; then: pnpm task unblock ${task.id}`,
+  );
+}
+
+/** Store the scope the task file has now (the owner's unblock); returns what changed, or null. */
+export function acceptScope(ctx, task) {
+  const was = taskState(ctx, task).scope;
+  if (!was) return null; // stored when the task starts
+  const now = taskScope(committedTask(ctx, task));
+  update(ctx, task, (t) => {
+    t.scope = now;
+  });
+  return scopeChange(was, now);
 }
 export const reload = (ctx, task) => tasks(ctx).find((t) => t.id === task.id) ?? task;
 /** Clean tree, branch name passes public-check, branch exists (from main) and is checked out. */
@@ -574,33 +759,60 @@ export async function pause(ctx, until, msg) {
   ctx.io.out(`${msg}; waiting until ${iso(until)}`);
   await ctx.io.sleep(Math.max(0, until - ctx.io.now()));
 }
-/** Wait while plan usage (status-line state) is at or over the runner.usage limits. */
+/** Plan usage: usage.json (status line) and usage-headless.json (session() below) as one. */
+export const planUsage = (ctx) =>
+  newestUsage(
+    readJson(statePath(ctx, "usage.json"), null),
+    readJson(statePath(ctx, "usage-headless.json"), null),
+  );
+/** Wait while plan usage is at or over the runner.usage limits. */
 export async function usageOk(ctx) {
-  const u = readJson(statePath(ctx, "usage.json"), null);
-  const d = usageDecision(u, ctx.runner.usage, ctx.io.now());
+  const d = usageDecision(planUsage(ctx), ctx.runner.usage, ctx.io.now());
   if (d.wait) await pause(ctx, d.until, `plan usage ${d.which} is at ${d.pct}%`);
 }
-/** Run claude. Headless output is saved to .claude/runs/ and parsed. */
-export function session(ctx, { args, env, mode, stream, label }) {
+/**
+ * Run claude. A headless session has a time limit (timedOut: true when it was stopped); its output
+ * goes straight to .claude/runs/, and the plan usage in it to .claude/state/usage-headless.json.
+ */
+export async function session(ctx, { args, env, mode, label }) {
   const opts = { cwd: ctx.root, env: { ...ctx.io.env, ...env } };
   if (mode === "interactive") {
     ctx.io.pauseInput?.();
     const r = spawnSync(ctx.bins.claude, args, { ...opts, stdio: ctx.io.stdio ?? "inherit" });
     return { code: r.error ? 127 : (r.status ?? 1), text: "", isError: false, mode };
   }
-  const stdio = ["ignore", "pipe", ctx.io.childStderr ?? "inherit"];
-  const r = spawnSync(ctx.bins.claude, args, {
-    ...opts,
-    encoding: "utf8",
-    maxBuffer: 1 << 30,
-    stdio,
-  });
-  const code = r.error ? 127 : (r.status ?? 1);
   mkdirSync(join(ctx.root, ".claude", "runs"), { recursive: true });
   const log = `.claude/runs/${label}-${iso(ctx.io.now()).replace(/[:.]/g, "-")}.json`;
-  writeFileSync(join(ctx.root, log), r.stdout ?? "");
-  const p = stream ? parseStream(r.stdout) : parseJsonResult(r.stdout);
-  return { ...p, code, log, mode, isError: p.isError || code !== 0 };
+  const fd = openSync(join(ctx.root, log), "w");
+  const { code, timedOut } = await runSession(ctx.bins.claude, args, {
+    ...opts,
+    stdio: ["ignore", fd, ctx.io.childStderr ?? "inherit"],
+    limitMs: limitMs(ctx, "session_min"),
+    graceMs: limitMs(ctx, "grace_s"),
+  });
+  closeSync(fd);
+  const stdout = readFileSync(join(ctx.root, log), "utf8");
+  const usage = streamUsage(stdout);
+  if (usage) {
+    mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
+    const u = { ...usage, ts: iso(ctx.io.now()) };
+    writeFileSync(statePath(ctx, "usage-headless.json"), `${JSON.stringify(u)}\n`);
+  }
+  const p = parseStream(stdout);
+  const subtype = timedOut ? `stopped after ${minutes(limitMs(ctx, "session_min"))}` : p.subtype;
+  return { ...p, subtype, code, log, mode, timedOut, isError: p.isError || timedOut || code !== 0 };
+}
+/**
+ * Move a stopped session's uncommitted changes out of the tree, into a patch next to its log.
+ * Returns the patch's path, or null if there was nothing.
+ */
+export function saveLeftovers(ctx, log) {
+  if (!dirtyFiles(ctx).length) return null;
+  gitOut(ctx, ["add", "-A"]);
+  const patch = log.replace(/\.json$/, ".patch");
+  writeFileSync(join(ctx.root, patch), gitOut(ctx, ["diff", "--cached", "--binary", "HEAD"], true));
+  gitOut(ctx, ["reset", "-q", "--hard", "HEAD"]);
+  return patch;
 }
 export function summary(ctx, label, gate, branch) {
   const log = git(ctx, ["log", "--oneline", `main..${branch}`]).stdout.trim();
@@ -649,6 +861,9 @@ export function context(io, opts) {
   const root = top.stdout.trim();
   const roles = loadRoles(root);
   if (!roles.runner) throw new Stop(2, ".claude/roles.json has no runner section");
+  for (const k of ["session_min", "check_min", "ci_min", "command_min", "grace_s"])
+    if (!(roles.runner.time_limits?.[k] > 0))
+      throw new Stop(2, `.claude/roles.json: runner.time_limits.${k} must be a number above 0`);
   const bins = {
     claude: io.env.CLAUDE_BIN || "claude",
     gh: io.env.GH_BIN || "gh",

@@ -145,7 +145,7 @@ describe("command building", () => {
     }
   });
 
-  test("headless phases: -p, json, max turns and permission mode from roles.json", () => {
+  test("headless phases: -p, stream-json, max turns and permission mode from roles.json", () => {
     const t = mk("feature", "money");
     const s = task.phaseSession(ROLES, t, "tests");
     assert.deepEqual(s.args, [
@@ -159,7 +159,8 @@ describe("command building", () => {
       "high",
       "-p",
       "--output-format",
-      "json",
+      "stream-json",
+      "--verbose",
       "--max-turns",
       "90",
       "--permission-mode",
