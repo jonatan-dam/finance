@@ -45,21 +45,31 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T072-plan.md`, 4 steps: account details, signer, HTTP client, whole project. Commit:
-  "T072: hand-off plan". The approved tests (commit "T072: hand-off tests") are in `src/adapters/enable-banking/`:
-  `eb.account-details.test.ts` (A42, A43), `eb.signer.test.ts` (A44, A45), `eb.http-client.test.ts` (A46), and changes in
-  `eb.consent.test.ts` (X27), `eb.amendment.io.test.ts` (X37) and `eb.boundaries.test.ts` (A27).
-- **Next step:** the owner approves or rejects the plan and answers its two open questions (the SPEC-QUESTION lines below);
-  then the implement phase starts with step 1 of the plan.
-- **Failing checks:** `pnpm test`: 129 tests of this module fail on the stubs, as intended, and 9 of B11 and B14 in
-  `src/actual-sync`, which fail inside the AI sandbox only. `pnpm typecheck` passes. The other checks were not run in this
-  phase.
-- **Files changed:** `docs/tasks/T072-plan.md`, `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase blocked by one lint error in an approved test (the dispute below). Steps 1 to 3 of
+  the plan are built, except that the three new keys of `SessionAccount` in `types.ts` are still optional.
+- **Done:** account details, signer and HTTP client. Commits: "T072: return account details from completeAuthorization",
+  "T072: createSigner and createHttpClient".
+- **Next step:** the tests phase settles the dispute. Then the implement phase removes the three `?` (`name`, `numberEnd`,
+  `matchKey`) and the two comment lines that start with "Not final" in `types.ts`, and runs `pnpm check`.
+- **Failing checks:** as committed, `pnpm test`: 1 test of this module, "A42 SessionAccount is the SPEC's type > name,
+  numberEnd and matchKey are required, readonly and string or null", because of the optional keys. With the keys required
+  (tried, not committed) all 506 tests of the module and `pnpm typecheck` pass, and `pnpm lint` has only the error of the
+  dispute. In both cases 9 tests of B11 and B14 in `src/actual-sync` fail (known, sandbox only). `pnpm format:check` fails in
+  the sandbox only on a placeholder file that it cannot read. `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan` and `public:check` pass.
+- **Files changed:** in `src/adapters/enable-banking/`: `details.ts`, `signer.ts`, `http-client.ts` (new), `adapter.ts`,
+  `types.ts`, `index.ts`; `docs/tasks/T072-adapter-account-details-signer.md`, `docs/STATUS.md`.
+- TEST-DISPUTE: `src/adapters/enable-banking/eb.account-details.test.ts` > "property: any JSON in the sources gives ok, with
+  each detail null or in its own form": line 355 has `name ?? ""` inside `if (name !== null)`. The SPEC, and a test in the
+  same file, require `name: string | null`, so `name` is a string there and the lint rule
+  `@typescript-eslint/no-unnecessary-condition` refuses the `??`. The behaviour that the test checks is right. The
+  pre-commit hook lints the whole project, so the required keys cannot be committed before the test changes. A form that
+  should pass with optional and with required keys: `if (typeof name === "string")` without the `?? ""`, and
+  `else expect(name).toBeNull()` [L] (not run).
 - SPEC-QUESTION: may a `name` end in a space when the cut to 40 falls just after one? The SPEC trims before it cuts, so
-  yes as written; no test covers it. The plan recommends to build it as written.
+  yes as written; no test covers it. Built as written, as the plan recommends.
 - SPEC-QUESTION: is text after the last line of the PEM refused? The SPEC does not say it (only a second `-----BEGIN ` is
-  refused); no test covers it. The plan recommends to ignore such text, as the SPEC is written.
+  refused); no test covers it. Such text is ignored, as the plan recommends.
 
 ## Decisions and assumptions (with labels)
 - Risk is `security`: the task handles the signing key, personal account details and network access. [U]
@@ -89,3 +99,7 @@ Settled in the plan phase (2026-12-24):
 - The HTTP client uses its own timer with an `AbortController`, and only that timer decides `timeout`. [L]
 - An `rsa-pss` key is refused: Node.js reads it without an error, but it is not an RS256 key. No test covers it. [V] (own
   run, 2026-12-24)
+
+Settled in the implement phase (2026-12-24):
+- Deviation from step 1 of the plan: the three keys stay optional in `types.ts` until the disputed test is changed, so that
+  the finished code can be committed with all hooks on. `adapter.ts` already fills all three. [V] (own run, 2026-12-24)
