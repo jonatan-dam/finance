@@ -11,6 +11,7 @@ import {
   checkPositiveSafeInteger,
 } from "./args.js";
 import type { StoreState } from "./calls.js";
+import { createConsentRepository } from "./consents.js";
 import { createImportRepository } from "./import-data.js";
 import { createPushedListRepository } from "./pushed-lists.js";
 import { createScenarioRepository } from "./scenarios.js";
@@ -144,6 +145,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     scenarios: createScenarioRepository(state),
     pushedLists: createPushedListRepository(state),
     imports: createImportRepository(state),
+    consents: createConsentRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

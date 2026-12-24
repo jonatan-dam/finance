@@ -160,6 +160,8 @@ export type Store = {
   readonly pushedLists?: PushedListRepository;
   /** What the imports keep per account (T065, SPEC § Import data). */
   readonly imports: ImportRepository;
+  /** One sealed document per bank (T070, T071, SPEC § Consents). */
+  readonly consents: ConsentRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
