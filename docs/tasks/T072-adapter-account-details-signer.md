@@ -45,7 +45,7 @@ amend X27 and X37 (there all three are null); the test-writer updates the tests 
       `timeoutMs` gives `timeout`. It never rejects.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the three new keys of `SessionAccount` are required ("T072: make the three account details of SessionAccount
   required"). Earlier sessions: "T072: return account details from completeAuthorization", "T072: createSigner and
   createHttpClient".
