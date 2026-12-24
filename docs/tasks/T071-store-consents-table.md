@@ -51,14 +51,17 @@ those criteria, and every test that sets a version above the supported one uses 
 - [ ] CO7 Every Consents example passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; ready for the plan gate.
-- **Done:** `docs/tasks/T071-plan.md` with 4 steps and no open questions. Commit `T071: hand-off plan`.
-- **Next step:** after the plan gate, the implement phase starts with step 1 of the plan (migration 4).
-- **Failing checks:** `pnpm test`: 92 of 9135 tests fail, as at the end of the tests phase. 83 are the new and amended
-  store tests, which fail on the stubs as they should. The other 9 are in `src/actual-sync` (`create-client.download` and
+- **Phase and state:** implement, done; ready for the code review and the security review.
+- **Done:** all 4 steps of the plan, without deviations. Commits `T071: add migration 4 with the table bank_consents`,
+  `T071: add the consent subkey and share the number helpers`, `T071: add the consent repository to the store`.
+- **Next step:** `/review-task` and `/security-pass` on the branch.
+- **Failing checks:** `pnpm test`: 9 of 9140 tests fail, all in `src/actual-sync` (`create-client.download` and
   `create-client.offline-budget`), the files of B11 and B14, which `docs/STATUS.md` lists as failing inside the sandbox
-  only; not run outside it [U]. The other parts of `pnpm check` were not run in the plan phase, which changed no code.
-- **Files changed:** `docs/tasks/T071-plan.md` (new), this file and `docs/STATUS.md`.
+  only; not run outside it [U]. All 821 store tests pass. `pnpm check` was run as its separate parts (the test suite in
+  two shards); every other part passes.
+- **Files changed:** `src/store/consents.ts` (new), `src/store/schema.ts`, `src/store/open.ts`, `src/store/seal.ts`,
+  `src/store/calls.ts`, `src/store/args.ts`, `src/store/import-data.ts`, `src/store/types.ts`, `src/store/index.ts`, this
+  file and `docs/STATUS.md`.
 
 Proof (tests phase): 176 tests in 9 files pass with the throwaway implementation. Shown to fail: 83 on the stubs, 9 on 29 deliberate faults, 3 by the type check only. Not checked (names that existed before): 81.
 
@@ -76,9 +79,8 @@ Test files and what they cover:
 - `src/store/import-data.open.test.ts`: IM2 as amended (CO2).
 
 Notes for the next phases:
-- `src/store/index.ts` wraps `openStore` and adds `consents` to `Store` there, only because the tests phase may not edit
-  `src/store/open.ts`. The implement phase moves `consents` into `Store` (`types.ts`) and `openStore` (`open.ts`), and
-  makes `index.ts` plain exports again.
+- The stub of the tests phase in `src/store/index.ts` is gone: `consents` is in `Store` (`types.ts`) and `openStore`
+  (`open.ts`), and `index.ts` has plain exports only.
 - `dumpStore` in `tests/helpers/import-data.ts` now lists the tables that the file has, so it works for every version.
 - That `save` takes the write lock before it reads the revision, and that `get` reads its row in one transaction, cannot
   be shown inside one process [L]; the review must check both.
