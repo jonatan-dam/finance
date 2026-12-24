@@ -156,14 +156,12 @@ export type ConsentSession = {
 export type SessionAccount = {
   readonly uid: string;
   readonly currency: string;
-  // Not final: the SPEC has the three keys below as required. They become so when the open TEST-DISPUTE of
-  // T072 is settled; the adapter already fills all three.
   /** The account's description or product name, never its holder's name. Cleaned, at most 40 characters; null when there is none. */
-  readonly name?: string | null;
+  readonly name: string | null;
   /** The last 4 characters of the IBAN or BBAN; null when there is none. The full number is never returned. */
-  readonly numberEnd?: string | null;
+  readonly numberEnd: string | null;
   /** The aggregator's primary hash of the account, the same in every session; null when there is none. */
-  readonly matchKey?: string | null;
+  readonly matchKey: string | null;
 };
 
 /** `status` is the session status as delivered; `active` is true only when it is "AUTHORIZED" (T021). */
