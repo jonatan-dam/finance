@@ -1167,3 +1167,16 @@ API reference carry no publication or update date, so `published` stays null, as
   whether PSU headers change the limit. A search summary said that one bank refuses older periods only when the user is
   absent; that text was not found in the parts of https://enablebanking.com/docs/core/latest that were read, and it is
   not used. The Norway page https://enablebanking.com/docs/markets/no/ says nothing about history length.
+
+## 2026-12-24 — reverify due
+Due: tax.trekktabell.2027_available. Checked 2026-12-24 by a reverify-facts session with web access.
+- tax.trekktabell.2027_available: "true"/V -> "true"/V (confirmed), status current. next_check 2026-12-31
+  (trigger: weekly in December).
+  Source: https://github.com/Skatteetaten/trekktabell/commits/master (Skatteetaten, newest commit 2026-12-07). The
+  newest commit is still f61c496, "Pull request #24: SPAP-50441 SPAP-49750 Trekkrutine 2027"; no rate update since.
+  Quotes (Readme.md on https://github.com/Skatteetaten/trekktabell): "Disse java-klassene beregner tabelltrekk for
+  inntektsåret 2027."; "Endringene i skattesatsene for 2027 er lagt inn i klassen `Konstanter`." The rate values in
+  Konstanter.java were not re-read.
+  Also read: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated). Quote:
+  "Trekktabellene for 2027 er lagt ut samlet i én tekstfil som inneholder alle tabellene." The zip URL is the one
+  logged on 2026-12-16, and the page shows no correction notice. The zip was not downloaded.

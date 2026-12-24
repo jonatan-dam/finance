@@ -1079,8 +1079,8 @@
         "publisher": "Skatteetaten",
         "published": "2026-12-07"
       },
-      "checked_on": "2026-12-16",
-      "next_check": "2026-12-23",
+      "checked_on": "2026-12-24",
+      "next_check": "2026-12-31",
       "trigger": "Weekly in December",
       "notes": "The 2026 version was merged on 2025-12-08. The 2027 version (PR #24 'Trekkrutine 2027') was merged to master on 2026-12-07; PR #25 'oppdatere satser etter budsjettavtale' (2026-12-02) updated the rates after the budget agreement. Check weekly in December for further rate updates."
     },
