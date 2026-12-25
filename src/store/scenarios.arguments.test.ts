@@ -73,6 +73,14 @@ describe("S4 openStore rejects with RangeError and creates no file or directory"
     ["busyTimeoutMs -1", (d) => optionsFor(d, { busyTimeoutMs: -1 })],
     ["busyTimeoutMs 1.5", (d) => optionsFor(d, { busyTimeoutMs: 1.5 })],
     ["busyTimeoutMs 2^53", (d) => optionsFor(d, { busyTimeoutMs: 2 ** 53 })],
+    [
+      "busyTimeoutMs 2147483648, one more than SQLite takes",
+      (d) => optionsFor(d, { busyTimeoutMs: 2_147_483_648 }),
+    ],
+    [
+      "busyTimeoutMs 2^53 - 1, the largest safe integer",
+      (d) => optionsFor(d, { busyTimeoutMs: Number.MAX_SAFE_INTEGER }),
+    ],
     ["maxScenarioBytes 0", (d) => optionsFor(d, { maxScenarioBytes: 0 })],
     ["maxScenarioBytes -1", (d) => optionsFor(d, { maxScenarioBytes: -1 })],
     ["maxScenarioBytes 1.5", (d) => optionsFor(d, { maxScenarioBytes: 1.5 })],
@@ -97,6 +105,12 @@ describe("S4 openStore rejects with RangeError and creates no file or directory"
   it("valid boundary values are accepted: busyTimeoutMs 0, maxScenarioBytes 1", async () => {
     const dir = tempDir();
     const r = await openStore(optionsFor(dir, { busyTimeoutMs: 0, maxScenarioBytes: 1 }));
+    expect(r.ok).toBe(true);
+    if (r.ok) r.value.close();
+  });
+
+  it("the largest busyTimeoutMs that SQLite takes, 2147483647, is accepted", async () => {
+    const r = await openStore(optionsFor(tempDir(), { busyTimeoutMs: 2_147_483_647 }));
     expect(r.ok).toBe(true);
     if (r.ok) r.value.close();
   });

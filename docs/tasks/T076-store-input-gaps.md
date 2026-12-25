@@ -41,12 +41,23 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the rules (§ Scenarios "Arguments" and "Baseline", § Import data "Arguments"), the amendments of S4, S33 and IM6, and
-  three examples (Scenarios 15, Baseline 8, Import data M10) are in `src/store/SPEC.md`. Commit "T076: hand-off spec".
-- **Next step:** tests phase: add the cases of S4, S33 and IM6 and the three examples, as "For the tests phase" below says.
-- **Failing checks:** none known; no check was run, because only documents changed.
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/STATUS.md`, this file
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done** (commit "T076: hand-off tests"; the spec is in "T076: hand-off spec"):
+  - `src/store/scenarios.arguments.test.ts`: S4, `busyTimeoutMs` 2147483648 and 2^53 − 1 are refused, 2147483647 is accepted.
+  - `src/store/scenarios.repository.test.ts`: Scenarios example 15, as the last step of the examples in order.
+  - `src/store/baseline.test.ts`: S33, a named pipe without a writer (also Baseline example 8), and one that holds valid JSON, from
+    which nothing is read (§ Baseline, step 2).
+  - `src/store/import-data.arguments.test.ts`: IM6, a `putRaw`, a `putBalance` or an element of a record list that is not an
+    object, for elements alone and after a valid one; and with a state that cannot be written the error is still the `RangeError`.
+  - `src/store/import-data.test.ts`: IM7, Import data example M10, as the last step of the examples in order.
+  - `tests/helpers/files.ts`: `withUnwrittenPipe`, which frees a call that waits for a writer, so that the test fails by itself.
+  - `src/store/types.ts`: only the comment of `busyTimeoutMs`, as in the SPEC.
+- Proof: 220 tests in 5 files pass with the throwaway implementation. Shown to fail: 4 on the stubs, 31 on 6 deliberate faults, 0 by
+  the type check only. Not checked (names that existed before): 185. Slow (over 1 s): none.
+- **Next step:** plan phase: plan gaps 1 and 2 from the SPEC and these tests; gap 3 needs no change of code.
+- **Failing checks:** `pnpm test`: 4 new tests fail until gaps 1 and 2 are closed (`busyTimeoutMs` 2147483648 and 2^53 − 1, Scenarios
+  example 15, the pipe without a writer, which takes 5 s to fail). `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** the seven files above, `docs/STATUS.md`, this file
 
 ## Decisions and assumptions (with labels)
 Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
@@ -81,6 +92,12 @@ For the tests phase:
   the test run is not held up. `src/store/access-link-file.test.ts` shows how a test makes a pipe.
 - The tests of gap 3 pass on the code as it is, so the proof (`pnpm test:prove`) needs a deliberate fault for each.
 - The existing tests of S4, S33 and IM6 stay as they are; only cases are added.
+
+Decided in the tests phase:
+- Scenarios 15 and Import data M10 are added as last steps to the tests that run the examples in order, so the names of those tests now
+  end at row 15 and M10. No earlier step changed. [V]
+- `undefined` as an element of a record list is tested as "not an object"; as `putRaw` or `putBalance` it means that the field is
+  absent, so it is not tested there. [L]
 
 Decided when the task was created:
 - Type is `bug`: gaps 1 and 2 are wrong behaviour of code that exists. [L]

@@ -225,6 +225,48 @@ describe("IM6 RangeError: changes that are not an object, or a list that is not 
   }
 });
 
+describe("IM6 RangeError: a putRaw, a putBalance or an element of a record list that is not an object", () => {
+  const notObjects: readonly [string, unknown][] = [
+    ["null", null],
+    ["a text", NOTE],
+    ["a number", 42],
+    ["true", true],
+    // An object to JavaScript, but one without a `number`, `day` or `id`.
+    ["an array", [NOTE]],
+  ];
+
+  // `undefined` is not here: it means that the field is absent.
+  for (const field of ["putRaw", "putBalance"] as const) {
+    for (const [what, value] of notObjects) {
+      it(`${field} that is ${what}`, async () => {
+        const { m, expectUnchanged } = await filledStore();
+        const changes = untyped({ state: { note: NOTE }, [field]: value });
+        await expectRejects(m.commit(A, 1, changes), RangeError);
+        expectUnchanged();
+      });
+    }
+  }
+
+  for (const [field, id] of [
+    ["insertRecords", "r2"],
+    ["updateRecords", "r1"],
+  ] as const) {
+    for (const [what, value] of [...notObjects, ["undefined", undefined] as const]) {
+      it(`an element of ${field} that is ${what}: alone, and after a valid one`, async () => {
+        const { m, expectUnchanged } = await filledStore();
+        const valid = { id, document: { note: NOTE } };
+        for (const list of [[value], [valid, value]]) {
+          const changes = untyped({ state: { note: NOTE }, [field]: list });
+          await expectRejects(m.commit(A, 1, changes), RangeError);
+          expectUnchanged();
+        }
+        // The valid element alone is accepted, so the refusal is about the other one.
+        expect(okOf(await m.commit(A, 1, { state: {}, [field]: [valid] }))).toBe(2);
+      });
+    }
+  }
+});
+
 /** Every place in `changes` that holds a document. */
 const PLACES: readonly [string, (document: unknown) => ImportChanges][] = [
   ["state", (document) => ({ state: document })],
@@ -306,6 +348,19 @@ describe("IM6 order of the checks", () => {
     [
       "a list that is not an array",
       (m, state) => m.commit(A, 1, untyped({ state, appendEvents: "x" })),
+    ],
+    ["a putRaw that is null", (m, state) => m.commit(A, 1, untyped({ state, putRaw: null }))],
+    [
+      "a putBalance that is null",
+      (m, state) => m.commit(A, 1, untyped({ state, putBalance: null })),
+    ],
+    [
+      "an element of insertRecords that is null",
+      (m, state) => m.commit(A, 1, untyped({ state, insertRecords: [null] })),
+    ],
+    [
+      "an element of updateRecords that is null",
+      (m, state) => m.commit(A, 1, untyped({ state, updateRecords: [null] })),
     ],
   ];
 

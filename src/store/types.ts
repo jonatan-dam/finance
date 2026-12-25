@@ -136,7 +136,7 @@ export type OpenStoreOptions = {
   readonly path: string;
   /** The data key: exactly 32 bytes (resolved from `store.key_ref`). */
   readonly key: Uint8Array;
-  /** SQLite busy timeout in milliseconds; a non-negative safe integer. */
+  /** SQLite busy timeout in milliseconds; an integer from 0 to 2147483647, the largest SQLite takes. */
   readonly busyTimeoutMs: number;
   /** Largest scenario document, in UTF-8 bytes of its JSON text; a positive safe integer. */
   readonly maxScenarioBytes: number;
