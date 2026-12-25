@@ -112,7 +112,7 @@ export type OpenStoreOptions = {
   readonly path: string;
   /** The data key: exactly 32 bytes (resolved from `store.key_ref`). */
   readonly key: Uint8Array;
-  /** SQLite busy timeout in milliseconds; a non-negative safe integer. */
+  /** SQLite busy timeout in milliseconds; an integer from 0 to 2147483647, the largest SQLite takes. */
   readonly busyTimeoutMs: number;
   /** Largest scenario document, in UTF-8 bytes of its JSON text; a positive safe integer. */
   readonly maxScenarioBytes: number;
@@ -154,8 +154,11 @@ export function createBaselineSource(options: BaselineSourceOptions): BaselineSo
 **Arguments** (programmer or wiring errors, so they throw instead of returning an error; a message
 names the argument only, never its value):
 1. `openStore`: `path` absolute (`node:path` `isAbsolute`) with no `..` segment; `key` a `Uint8Array`
-   of length 32; `busyTimeoutMs` a non-negative safe integer; `maxScenarioBytes` a positive safe
+   of length 32; `busyTimeoutMs` an integer from 0 to 2147483647; `maxScenarioBytes` a positive safe
    integer. Otherwise the returned promise rejects with `RangeError`, and nothing touches disk.
+   SQLite ignores a larger busy timeout without an error and then does not wait for a lock at all, so
+   such a value is refused, not cut to the limit. The limit is a technical constant of SQLite, kept as
+   a named constant in `src/store`; it is not config and not a fact (T076).
 2. `createBaselineSource`: `path` absolute with no `..` segment and `maxBytes` a positive safe integer,
    else it throws `RangeError` synchronously.
 3. Repository methods: `id` matches `^[a-z0-9][a-z0-9-]{0,63}$` (planner-web's `scn-` plus 16 hex
@@ -211,10 +214,12 @@ serialisation (throw), then size, then the database.
   event loop for up to `busyTimeoutMs`.
 
 **Baseline** (each call of the returned `BaselineSource`, nothing cached between calls):
-1. Open the path read-only with `O_RDONLY | O_NOFOLLOW`. `ENOENT` gives `missing`. A symbolic link
-   as the last path component (`ELOOP`), `ENOTDIR`, `EACCES` or any other error gives `unreadable`.
-   Symbolic links in parent directories are followed.
-2. `fstat` of the open file: not a regular file, or a size above `maxBytes`, gives `unreadable`. The
+1. Open the path read-only with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`. `ENOENT` gives `missing`. A
+   symbolic link as the last path component (`ELOOP`), `ENOTDIR`, `EACCES` or any other error gives
+   `unreadable`. Symbolic links in parent directories are followed. Because of `O_NONBLOCK`, opening a
+   named pipe never waits for a writer; for a regular file the flag changes nothing (T076).
+2. `fstat` of the open file: not a regular file (a directory or a named pipe, for example), or a size
+   above `maxBytes`, gives `unreadable`, and nothing is read from it. The
    read stops after `maxBytes + 1` bytes; more bytes than `maxBytes` (a file that grew) also give
    `unreadable`. The file is always closed.
 3. A leading UTF-8 byte-order mark (`EF BB BF`) is dropped. The bytes are decoded with a fatal UTF-8
@@ -613,7 +618,10 @@ only). `RangeError` for:
   so two such ids could get the same `record_key`. Ids made by ingest never hold one (T065);
 - a `day` that is not a real calendar date in the form `YYYY-MM-DD`;
 - `changes` that is not an object, or a `deleteRaws`, `insertRecords`, `updateRecords` or `appendEvents` that is not an
-  array (T065).
+  array (T065);
+- a `putRaw`, a `putBalance`, or an element of `insertRecords` or `updateRecords`, that is not an object. `null` is not
+  an object here. An array is one, and is refused because its `number`, `day` or `id` is missing. An element of
+  `appendEvents` is a document, so it may be any JSON value, also `null` (T076).
 
 `TypeError` for a document that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4). This includes
 a `state` that is `undefined`.
@@ -832,7 +840,8 @@ Exports and boundaries
 Arguments
 - [ ] S4 `openStore` rejects with `RangeError`, and creates no file or directory, for: a relative
       path; a path with a `..` segment; a key of 31 or 33 bytes; a key that is not a `Uint8Array`;
-      `busyTimeoutMs` −1, 1.5 or 2^53; `maxScenarioBytes` 0, −1 or 1.5.
+      `busyTimeoutMs` −1, 1.5 or 2^53; `maxScenarioBytes` 0, −1 or 1.5. Amended in T076: also for
+      `busyTimeoutMs` 2147483648, while `openStore` with 2147483647 gives `ok: true`.
 - [ ] S5 `createBaselineSource` throws `RangeError` synchronously for a relative path, a `..`
       segment, or `maxBytes` 0, −1, 1.5 or 2^53, and touches no disk.
 - [ ] S6 Each repository method rejects with `RangeError` for the ids `""`, `"Scn-1"`, `"-a"`,
@@ -907,7 +916,9 @@ Baseline
 - [ ] S32 No file gives `missing`. A missing parent directory gives `missing`.
 - [ ] S33 A directory at the path, a symbolic link at the path (to a valid file, and dangling), and
       a file whose size is `maxBytes + 1` give `unreadable`. A file of exactly `maxBytes` is read.
-      A file without read permission gives `unreadable` (POSIX only; skipped as root).
+      A file without read permission gives `unreadable` (POSIX only; skipped as root). Amended in T076:
+      a named pipe at the path that nobody writes to gives `unreadable` without waiting for a writer,
+      and the pipe is still there afterwards (POSIX only).
 - [ ] S34 An empty file, `{`, a file of invalid UTF-8 bytes, and a BOM alone give `invalid-json`.
 - [ ] S35 Changing the file between two calls of the same source gives the new value on the second
       call.
@@ -1007,7 +1018,9 @@ uses 4. The implementer changes no test.
       or an empty `id`. Two commits of the same documents store different blobs.
 - [ ] IM6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from
       an argument. With both a wrong argument and a document that cannot be written, the error is the `RangeError`. After
-      `close()`, every call with valid arguments gives `storage`. No call writes to `console`.
+      `close()`, every call with valid arguments gives `storage`. No call writes to `console`. Amended in T076: the
+      cases include `RangeError` for a `putRaw`, a `putBalance`, or an element of `insertRecords` or `updateRecords`,
+      that is `null` or not an object, also when the element comes after a valid one.
 - [ ] IM7 Every Import data example below passes as a test; every fixture carries `"_synthetic": true` where it has a
       place for it.
 
@@ -1172,6 +1185,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
 | 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
+| 15 | `openStore({ ...O, busyTimeoutMs: 2_147_483_648 })` | rejects with `RangeError` (T076) |
 
 ### Baseline (T015)
 
@@ -1186,6 +1200,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 5 | a symbolic link to the file of row 2 | `unreadable` |
 | 6 | 1 025 bytes of valid JSON | `unreadable` |
 | 7 | a directory | `unreadable` |
+| 8 | a named pipe without a writer (T076) | `unreadable`, without waiting |
 | — | `createBaselineSource({ path: "baseline.json", maxBytes: 1_024 })` | throws `RangeError` |
 
 ### Access link file (T032)
@@ -1233,6 +1248,7 @@ store does not look inside them. The rows run in order on one store; "value" is 
 | M7 | `m.commit("acc-001", 2, { state: { n: 3 }, deleteRaws: [1, 7], putBalance: { day: "2026-03-10", document: { amount: 90000 } } })`, then `m.raw("acc-001", 1)` and `m.balances("acc-001")` | value `3`; error `not-found`; `[{ day: "2026-03-10", document: { amount: 90000 } }]` |
 | M8 | `m.commit("acc-001", 3, { state: {}, putBalance: { day: "2026-02-30", document: {} } })` | rejects with `RangeError`; revision 3 |
 | M9 | `m.state("acc-002")` | value `{ revision: 0, state: null }` |
+| M10 | `m.commit("acc-001", 3, { state: {}, insertRecords: [{ id: "r3", document: {} }, null] })` | rejects with `RangeError`; revision 3, and no record `r3` (T076) |
 
 ### Consents (T070)
 
@@ -1282,7 +1298,7 @@ planner-web's `limits.ts`:
 |---|---|---|---|
 | `OpenStoreOptions.path` | absolute path | `store.path_ref`, resolved | `"/var/lib/example-app/store/app.db"` |
 | `OpenStoreOptions.key` | 32 bytes | `store.key_ref`, resolved | `new Uint8Array(32).fill(7)` (tests only) |
-| `OpenStoreOptions.busyTimeoutMs` | integer ≥ 0 | constant `STORE_BUSY_TIMEOUT_MS` | `1_000` |
+| `OpenStoreOptions.busyTimeoutMs` | integer from 0 to 2147483647 | constant `STORE_BUSY_TIMEOUT_MS` | `1_000` |
 | `OpenStoreOptions.maxScenarioBytes` | integer ≥ 1 | constant `MAX_SCENARIO_BYTES` | `65_536` |
 | `BaselineSourceOptions.path` | absolute path | `planner_web.baseline_path_ref`, resolved | `"/var/lib/example-app/planner/baseline.json"` |
 | `BaselineSourceOptions.maxBytes` | integer ≥ 1 | constant `MAX_BASELINE_BYTES` | `1_048_576` |
@@ -1333,6 +1349,12 @@ T070 (Consents):
 - The form of the document and every rule about sessions (`src/consent-command/SPEC.md`); any migration other than 4.
 - Removing a row; overwriting the free pages that a replaced document leaves in the file (its blob stays sealed).
 
+T076 (wrong input):
+- Any change to the schema, the encryption, stored data or the exported types; other values of the constants that
+  callers pass.
+- A limit on how long a read of a regular file may take.
+- Repair of a stored state that is not valid (ingest).
+
 ## Open questions
 
 - Encryption approach [U: decision, owner chose, T015]: field encryption with AES-256-GCM on `node:sqlite`
@@ -1347,6 +1369,8 @@ T070 (Consents):
   SQLite error to `open-failed` or `storage`, so the implementation need not tell them apart.
 - `busyTimeoutMs`, `maxScenarioBytes` and the baseline `maxBytes` are constants in
   `src/planner-web/limits.ts`: settled in T032 [U: decision].
+- `PRAGMA busy_timeout` takes 2147483647 and ignores 2147483648 and more without an error [V] (tried on 2026-12-25
+  with SQLite 3.54.1). Refusing such a value instead of cutting it to the limit is a decision [U] (T076).
 - A file that appears at the access-link path between the check and the rename is replaced [L]. Only
   someone who can already write to that directory can cause this (T032).
 - Random 96-bit nonces are safe for far more documents than a single user writes [L]; no counter is

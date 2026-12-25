@@ -6,9 +6,9 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
+T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
-Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T075, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T076, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed three times under load (last in the implement phase of T073) and passed when run again; likely timing [L].
 
 ## Next 3 tasks
@@ -21,8 +21,6 @@ Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
-Store follow-ups: T076 (FIFO at the baseline path; a `busyTimeoutMs` that SQLite ignores [V]; `commit` entries that are not objects). It depends on no other task.
-
 ## Waiting on the owner
 
 - T063: restart a planner page that already runs, before first use of the push command.

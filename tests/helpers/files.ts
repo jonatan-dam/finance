@@ -80,6 +80,42 @@ export function withNamedPipe<T>(path: string, call: () => T): T {
   }
 }
 
+/** How long the rescuer of `withUnwrittenPipe` waits, and the longest its call may take. */
+const PIPE_RESCUE_SECONDS = 5;
+const PIPE_LIMIT_MS = 4_000;
+/** Time limit of a test that uses `withUnwrittenPipe`: longer than the rescue, so the call ends first. */
+export const PIPE_TEST_MS = 20_000;
+
+/**
+ * As `withNamedPipe`, for a call that returns a promise, and without a writer: nothing here writes to the
+ * pipe. If the call still waits after a few seconds, another process opens the pipe for reading and
+ * writing, which never waits, and closes it. That ends the wait for a writer, also one that holds up this
+ * whole process, and the test then fails here instead of hanging.
+ */
+export async function withUnwrittenPipe<T>(path: string, call: () => Promise<T>): Promise<T> {
+  execFileSync("mkfifo", ["-m", "600", path]);
+  const rescuer = spawn(
+    "sh",
+    ["-c", `sleep ${String(PIPE_RESCUE_SECONDS)}; [ -p "$1" ] && : <> "$1"`, "sh", path],
+    { stdio: "ignore", detached: true },
+  );
+  rescuer.unref();
+  try {
+    const started = performance.now();
+    const result = await call();
+    if (performance.now() - started > PIPE_LIMIT_MS)
+      throw new Error("the call waited for a writer of the named pipe");
+    return result;
+  } finally {
+    try {
+      // The whole process group: the shell and its sleep.
+      if (rescuer.pid !== undefined) process.kill(-rescuer.pid, "SIGKILL");
+    } catch {
+      // the rescuer has already ended
+    }
+  }
+}
+
 /** Paths below `dir` (or `dir` itself) that this process has open now. */
 export function openFilesUnder(dir: string): string[] {
   return readdirSync("/proc/self/fd")

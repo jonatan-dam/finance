@@ -52,7 +52,8 @@ function parse(bytes: Buffer): Read {
 async function readBaseline(path: string, maxBytes: number): Promise<Read> {
   let handle: FileHandle;
   try {
-    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+    // O_NONBLOCK: opening a named pipe must not wait for a writer (T076); `isFile()` refuses it below.
+    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   } catch (e) {
     return fail((e as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable");
   }

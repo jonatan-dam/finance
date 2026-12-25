@@ -1,6 +1,6 @@
 // T015 scenarios: repository behaviour (src/store/SPEC.md § Acceptance criteria › Scenarios, Schema
 // and Encryption (T015) › Repository behaviour S19–S30; § Scenarios › Rules › Repository calls;
-// § Synthetic examples › Scenarios rows 1–14, run in order). Errors are checked for exact fields and
+// § Synthetic examples › Scenarios rows 1–15, run in order). Errors are checked for exact fields and
 // markers (S37); console is spied in every test (S38).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -30,7 +30,7 @@ import { openStore } from "./index.js";
 
 installGuards();
 
-describe("Synthetic examples › Scenarios, rows 1–14 in order", () => {
+describe("Synthetic examples › Scenarios, rows 1–15 in order", () => {
   it("open, list, create, conflicts, remove, argument errors, size, wrong key, newer schema (rows 1 and 13 as amended in T071)", async () => {
     const dir = tempDir();
     const P = storePath(dir);
@@ -89,6 +89,8 @@ describe("Synthetic examples › Scenarios, rows 1–14 in order", () => {
     expect(userVersion(P)).toBe(5);
     // 14
     await expectRejects(openStore({ ...O, path: "app.db" }), RangeError);
+    // 15
+    await expectRejects(openStore({ ...O, busyTimeoutMs: 2_147_483_648 }), RangeError);
   });
 });
 

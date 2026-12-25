@@ -1,13 +1,28 @@
 // T015 baseline: createBaselineSource (src/store/SPEC.md § Acceptance criteria › Scenarios, Schema and
 // Encryption (T015) › Baseline S31–S36, Errors and logs S37–S38; § Scenarios › Rules › Baseline;
-// § Synthetic examples › Baseline rows 1–7; § Invariants, the baseline item). Every call is wrapped
+// § Synthetic examples › Baseline rows 1–8; § Invariants, the baseline item). Every call is wrapped
 // in a snapshot of the directory (names, kinds, contents, modes, modification times) taken before
 // and after (S36). Every error is checked for exact fields and markers (S37); console is spied (S38).
 // The argument checks (S5) are in scenarios.arguments.test.ts.
-import { chmodSync, existsSync, mkdirSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+  writeSync,
+} from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { PIPE_TEST_MS, withUnwrittenPipe } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   expectError,
@@ -170,6 +185,38 @@ describe("S33 unreadable", () => {
     chmodSync(Q, 0o000);
     await expectBaselineError(dir, src, { kind: "unreadable" });
   });
+
+  it.skipIf(IS_WINDOWS)(
+    "a named pipe that nobody writes to, without waiting for a writer; the pipe is still there (example 8)",
+    async () => {
+      const { dir, Q, src } = setup();
+      const r = await withUnwrittenPipe(Q, () => readChecked(dir, src));
+      expectError(r, { kind: "unreadable" });
+      expect(lstatSync(Q).isFIFO()).toBe(true);
+    },
+    PIPE_TEST_MS,
+  );
+
+  it.skipIf(IS_WINDOWS)(
+    "a named pipe that holds valid JSON, and nothing is read from it",
+    async () => {
+      const { dir, Q, src } = setup();
+      await withUnwrittenPipe(Q, async () => {
+        // Open for reading and writing, so the pipe keeps the text until someone reads it.
+        const fd = openSync(Q, constants.O_RDWR | constants.O_NONBLOCK);
+        try {
+          writeSync(fd, DOC_TEXT);
+          await expectBaselineError(dir, src, { kind: "unreadable" });
+          const left = Buffer.alloc(DOC_TEXT.length + 1);
+          const bytes = readSync(fd, left);
+          expect(left.toString("utf8", 0, bytes)).toBe(DOC_TEXT);
+        } finally {
+          closeSync(fd);
+        }
+      });
+    },
+    PIPE_TEST_MS,
+  );
 
   it.skipIf(IS_WINDOWS)("a path below a regular file (ENOTDIR)", async () => {
     const dir = tempDir();

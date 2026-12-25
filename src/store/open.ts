@@ -4,12 +4,7 @@ import { closeSync, mkdirSync, openSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { MoneyResult } from "../core/index.js";
-import {
-  checkAbsolutePath,
-  checkKey,
-  checkNonNegativeSafeInteger,
-  checkPositiveSafeInteger,
-} from "./args.js";
+import { checkAbsolutePath, checkBusyTimeout, checkKey, checkPositiveSafeInteger } from "./args.js";
 import type { StoreState } from "./calls.js";
 import { createConsentRepository } from "./consents.js";
 import { createImportRepository } from "./import-data.js";
@@ -62,7 +57,7 @@ function closeQuietly(db: DatabaseSync): void {
 export async function openStore(options: OpenStoreOptions): Promise<OpenResult> {
   checkAbsolutePath(options.path, "path");
   checkKey(options.key, KEY_BYTES);
-  checkNonNegativeSafeInteger(options.busyTimeoutMs, "busyTimeoutMs");
+  checkBusyTimeout(options.busyTimeoutMs);
   checkPositiveSafeInteger(options.maxScenarioBytes, "maxScenarioBytes");
   const { path, busyTimeoutMs, maxScenarioBytes } = options;
   const subkeys = deriveSubkeys(options.key);
@@ -76,7 +71,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     return fail({ kind: "open-failed" });
   }
   try {
-    // Validated as a non-negative safe integer above; PRAGMA takes no bound parameter.
+    // Validated above as an integer that SQLite takes; PRAGMA takes no bound parameter.
     db.exec(`PRAGMA busy_timeout = ${String(busyTimeoutMs)}`);
     version = readUserVersion(db);
     if (version === 0) {

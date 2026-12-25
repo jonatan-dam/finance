@@ -1,5 +1,5 @@
 // T065 import data: commit and the reads (src/store/SPEC.md § Import data › Commit, Reads; § Acceptance
-// criteria › Import data IM3 and IM7; § Synthetic examples › Import data M1–M9). Documents are short synthetic
+// criteria › Import data IM3 and IM7; § Synthetic examples › Import data M1–M10). Documents are short synthetic
 // stand-ins, because store does not look inside them. Console is spied in every test.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -23,10 +23,10 @@ const ok = <T>(value: T) => ({ ok: true, value });
 const A = "acc-001";
 const B = "acc-002";
 
-describe("IM7 Synthetic examples › Import data, M1–M9 in order", () => {
+describe("IM7 Synthetic examples › Import data, M1–M10 in order", () => {
   for (const reopen of [false, true]) {
     const how = reopen ? "the store closed and reopened before every row" : "one open store";
-    it(`M1 to M9 with ${how}`, async () => {
+    it(`M1 to M10 with ${how}`, async () => {
       const options = optionsFor(tempDir());
       let store = await openOk(options);
       const next = async (): Promise<ImportRepository> => {
@@ -119,6 +119,12 @@ describe("IM7 Synthetic examples › Import data, M1–M9 in order", () => {
       // M9
       m = await next();
       expect(await m.state(B)).toStrictEqual(ok({ revision: 0, state: null }));
+      // M10
+      m = await next();
+      const withNull = { state: {}, insertRecords: [{ id: "r3", document: {} }, null] };
+      await expectRejects(m.commit(A, 3, withNull as unknown as ImportChanges), RangeError);
+      expect(await m.state(A)).toStrictEqual(ok({ revision: 3, state: { n: 3 } }));
+      expect(await m.records(A)).toStrictEqual(ok({ ...afterM3.value, revision: 3 }));
     });
   }
 });

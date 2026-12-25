@@ -41,11 +41,16 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** not started
-- **Done:** nothing yet
-- **Next step:** spec phase: put the additions and the rules below in `src/store/SPEC.md`
-- **Failing checks:** none known
-- **Files changed:** none
+- **Phase and state:** merge gate: status written as merged
+- **Done:**
+  - "T076: refuse a busy timeout that SQLite ignores": `checkBusyTimeout`, called by `openStore` before anything touches disk.
+  - "T076: open the baseline without waiting for a named pipe": `O_NONBLOCK` in `readBaseline`.
+  - Gap 3 needed no change of code; its tests pass.
+- **Next step:** review and security pass of the branch.
+- **Failing checks:** `pnpm test`: 9 of 9764 tests fail, all of them B11 and B14 (`src/actual-sync`), which fail in the AI sandbox only.
+  So `pnpm check` as one command stops there in the sandbox; its parts were run one by one, and all the others pass (types, lint,
+  format, tool tests, golden, fixtures, secrets, public check).
+- **Files changed:** `src/store/args.ts`, `src/store/open.ts`, `src/store/baseline.ts`, `docs/STATUS.md`, this file
 
 ## Decisions and assumptions (with labels)
 Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
@@ -69,12 +74,27 @@ Decided, so that no session has to ask:
   in the code)
 - The message names the argument, never its value, as rule "Arguments" says. [V]
 
+Decided in the spec phase:
+- Three amended criteria, so the task is not split. No new invariant: "A commit either applies all its changes … or changes
+  nothing" and "the source never writes" already cover the new cases. [U]
+- No config option and no fact is added. [V]
+
 For the tests phase:
 - With today's code the test of the pipe would hang. It must fail by itself instead: give the read a time limit of its own, and
   when that has passed, open the pipe for reading and writing without blocking and close it, so that the waiting read ends and
   the test run is not held up. `src/store/access-link-file.test.ts` shows how a test makes a pipe.
 - The tests of gap 3 pass on the code as it is, so the proof (`pnpm test:prove`) needs a deliberate fault for each.
 - The existing tests of S4, S33 and IM6 stay as they are; only cases are added.
+
+Decided in the tests phase:
+- Scenarios 15 and Import data M10 are added as last steps to the tests that run the examples in order, so the names of those tests now
+  end at row 15 and M10. No earlier step changed. [V]
+- `undefined` as an element of a record list is tested as "not an object"; as `putRaw` or `putBalance` it means that the field is
+  absent, so it is not tested there. [L]
+
+Decided in the plan phase:
+- The busy timeout gets a check of its own in `src/store/args.ts`. The shared check of non-negative integers stays as it is, because
+  revisions and record positions use it and have no such limit. [U]
 
 Decided when the task was created:
 - Type is `bug`: gaps 1 and 2 are wrong behaviour of code that exists. [L]
