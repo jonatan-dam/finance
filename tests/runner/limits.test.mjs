@@ -115,7 +115,7 @@ describe("time limits", () => {
     const head = branchWith(dir, branchOf(MONEY), { "src/core/a.md": "a\n" });
     writeState(dir, { T001: { phase: "tests", gates: { spec: gate(head) }, restarts: {} } });
     const entry = { ...phaseEntry(MONEY, "tests"), stdout: jsonResult("SESSION-END: done") };
-    const pnpm = [pnpmDefault()[0], { match: "exec tsc", hang: true }];
+    const pnpm = [pnpmDefault()[1], { match: "exec tsc", hang: true }];
     const r = await runTask(dir, ["next"], { script: { claude: [entry], pnpm } });
     assert.equal(r.code, 1);
     assert.match(r.err, /tests failed: tsc was stopped at its time limit/);

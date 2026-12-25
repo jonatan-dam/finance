@@ -12,6 +12,11 @@ argument-hint: "<task-id>"
 Write the SPEC section for task $id by interviewing the owner about **requirements, never about
 their personal details**. Nothing the owner says about their own situation goes into any file.
 
+**Unattended run** (the session context says so): there is no interview. Skip section 2 except its
+last rule and "Task size", answer each question yourself with the option you would recommend, and
+record it in "Decisions and assumptions" with the label [U]. With more than 12 acceptance criteria,
+split the task yourself. Skip step 3 of "Finish".
+
 ## 1. Read (before asking anything)
 
 - The task file `docs/tasks/$id-*.md` (not the `-plan.md`): goal, module, `spec:` anchor.

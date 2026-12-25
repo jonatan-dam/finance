@@ -1,0 +1,368 @@
+{
+  "$comment": [
+    "The fixed checklists of the unattended runner (pnpm task next --auto), read by scripts/gates.mjs. Owner-only: no session may change this file.",
+    "Every question is worded so that yes is good. Each answer needs evidence; no evidence counts as no.",
+    "weight: one no on a blocking item means BLOCK; a no on a minor item is only listed in the inbox.",
+    "to: where a no may send the task, the default first. owner sets the task aside with a question; status is the session that writes STATUS.md before a merge.",
+    "At most runner.auto.checklist_max items per list. Nothing that the runner checks by itself belongs here.",
+    "dispute: the list for a TEST-DISPUTE of the coding session. All yes means the tests are right and coding goes on."
+  ],
+  "spec": [
+    {
+      "id": "S1",
+      "question": "Does every acceptance criterion name an input or state, and a result that a test can see?",
+      "evidence": "For each criterion: its line and the result",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S2",
+      "question": "Is every rate, limit and tax value given by fact id, and does the text agree with that fact's value and label in data/?",
+      "evidence": "For each fact: SPEC line and fact id",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S3",
+      "question": "For every cited fact that is still [?], does the SPEC say what the app does while it is unknown?",
+      "evidence": "For each such fact: SPEC line",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S4",
+      "question": "Does every example give the stated result when its rules are followed step by step?",
+      "evidence": "For each example: the rule lines used",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S5",
+      "question": "Does every new or changed criterion and invariant agree with the other rules on the same subject?",
+      "evidence": "For each: the closest existing rule, with line",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S6",
+      "question": "Does the SPEC name every existing SPEC rule, import list, shared fixture and approved test that the change makes wrong?",
+      "evidence": "The search terms used, and the hits",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S7",
+      "question": "For all input from outside (file, network, config, user), does the SPEC say what happens when it is missing, malformed or too large? (\"Out of scope, follow-up named\" counts as yes.)",
+      "evidence": "For each input: SPEC line",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S8",
+      "question": "Does every approved criterion that was removed or loosened have a reason in the task's Decisions?",
+      "evidence": "The runner's list, and the Decisions line for each",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    },
+    {
+      "id": "S9",
+      "question": "Is the change free of decisions reserved for the owner?",
+      "evidence": "Each reserved decision, with \"not touched\" or a line",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "S10",
+      "question": "Does all changed text describe the app, and never the person using it?",
+      "evidence": "The changed files that were read",
+      "weight": "blocking",
+      "to": [
+        "spec"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "T1",
+      "question": "Does every criterion and invariant have a test that checks its result?",
+      "evidence": "For each: test name",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    },
+    {
+      "id": "T2",
+      "question": "Does every expected value follow from the SPEC?",
+      "evidence": "For each criterion: SPEC line and assertion line",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec"
+      ]
+    },
+    {
+      "id": "T3",
+      "question": "Do the generators of the property tests reach the ends of what the SPEC allows (zero, negative, smallest, largest, empty)?",
+      "evidence": "For each generator: line and range",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    },
+    {
+      "id": "T4",
+      "question": "Does every test check something in every run (no early return, no loop over a list that may be empty, no single total over several kinds)?",
+      "evidence": "For each loop, return and count: line",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    },
+    {
+      "id": "T5",
+      "question": "For every limit and refusal in the SPEC, is there a test with the last accepted and the first refused input?",
+      "evidence": "For each limit: the two test names",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    },
+    {
+      "id": "T6",
+      "question": "Is every approved test that was removed or loosened required by a line in the SPEC, and loosened no more than that?",
+      "evidence": "The runner's list, and the SPEC line for each",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec"
+      ]
+    },
+    {
+      "id": "T7",
+      "question": "Does every open SPEC-QUESTION have a recommended answer that breaks no rule and is not reserved for the owner?",
+      "evidence": "For each: line",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec",
+        "owner"
+      ]
+    },
+    {
+      "id": "T8",
+      "question": "Do the tests set up everything they depend on (file rights, clock, time zone, open files, time limit for slow tests)?",
+      "evidence": "For each test with files, processes, timers or ports: line",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    },
+    {
+      "id": "T9",
+      "question": "Are the types in the stubs those of the SPEC, or does a test fail until they are?",
+      "evidence": "For each exported type: stub line and SPEC line",
+      "weight": "blocking",
+      "to": [
+        "tests"
+      ]
+    }
+  ],
+  "plan": [
+    {
+      "id": "P1",
+      "question": "Is every criterion met by a step and checked by a named test or command?",
+      "evidence": "For each: step and check",
+      "weight": "blocking",
+      "to": [
+        "plan"
+      ]
+    },
+    {
+      "id": "P2",
+      "question": "May the coding role write every file in the plan?",
+      "evidence": "For each file: the matching rule in roles.json, or the task's paths:",
+      "weight": "blocking",
+      "to": [
+        "owner",
+        "plan"
+      ]
+    },
+    {
+      "id": "P3",
+      "question": "Does every open question have a recommended answer that agrees with the SPEC, the approved tests and the hard rules?",
+      "evidence": "For each: line",
+      "weight": "blocking",
+      "to": [
+        "plan"
+      ]
+    },
+    {
+      "id": "P4",
+      "question": "Is the plan free of decisions reserved for the owner?",
+      "evidence": "Each reserved decision, with \"not touched\" or a line",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "P5",
+      "question": "Can the plan be carried out without changing the SPEC or an approved test?",
+      "evidence": "The tests that cover the changed files, and the search used",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec",
+        "plan"
+      ]
+    },
+    {
+      "id": "P6",
+      "question": "Is every rule that the plan adds beyond the SPEC written down as a follow-up for the SPEC and the tests?",
+      "evidence": "For each: plan line and follow-up line",
+      "weight": "blocking",
+      "to": [
+        "plan"
+      ]
+    },
+    {
+      "id": "P7",
+      "question": "Is every mitigation under Risks checked by a named test or command?",
+      "evidence": "For each risk: the check",
+      "weight": "blocking",
+      "to": [
+        "plan",
+        "tests"
+      ]
+    },
+    {
+      "id": "P8",
+      "question": "Does all postponed work have a named follow-up task?",
+      "evidence": "For each \"later\": line",
+      "weight": "minor",
+      "to": [
+        "plan"
+      ]
+    }
+  ],
+  "merge": [
+    {
+      "id": "M1",
+      "question": "Is every `should` finding really one that can wait (no unmet criterion, wrong result, lost data or exposed data)?",
+      "evidence": "For each finding: why it can wait",
+      "weight": "blocking",
+      "to": [
+        "implement",
+        "tests",
+        "spec"
+      ]
+    },
+    {
+      "id": "M2",
+      "question": "Is every difference between the code and the SPEC written down as a follow-up?",
+      "evidence": "For each: code line, SPEC line, follow-up line",
+      "weight": "blocking",
+      "to": [
+        "status",
+        "implement",
+        "spec"
+      ]
+    },
+    {
+      "id": "M3",
+      "question": "Is every check that needs a person listed under \"Before first use\"?",
+      "evidence": "For each: line",
+      "weight": "blocking",
+      "to": [
+        "status"
+      ]
+    },
+    {
+      "id": "M4",
+      "question": "Is the change free of decisions reserved for the owner?",
+      "evidence": "Each reserved decision, with \"not touched\" or a line of the final diff",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "M5",
+      "question": "Does the text written after the reviews (STATUS.md, task file, review file) describe only the app?",
+      "evidence": "The files read",
+      "weight": "blocking",
+      "to": [
+        "status",
+        "owner"
+      ]
+    },
+    {
+      "id": "M6",
+      "question": "Does every `should` finding have a named follow-up?",
+      "evidence": "For each: line",
+      "weight": "minor",
+      "to": [
+        "status"
+      ]
+    },
+    {
+      "id": "M7",
+      "question": "Is every changed file outside the task's module explained in the plan or in Decisions?",
+      "evidence": "The runner's file list, and a line for each",
+      "weight": "minor",
+      "to": [
+        "status"
+      ]
+    },
+    {
+      "id": "M8",
+      "question": "Does STATUS.md agree with the task file and the diff?",
+      "evidence": "The lines compared",
+      "weight": "minor",
+      "to": [
+        "status"
+      ]
+    }
+  ],
+  "dispute": [
+    {
+      "id": "D1",
+      "question": "Does every disputed test check only what the SPEC says?",
+      "evidence": "For each disputed test: assertion line and SPEC line",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec"
+      ]
+    },
+    {
+      "id": "D2",
+      "question": "Can code within the approved plan pass every disputed test together with all other approved tests, lint and the type check?",
+      "evidence": "For each disputed test: how, or the test or rule it conflicts with",
+      "weight": "blocking",
+      "to": [
+        "tests",
+        "spec"
+      ]
+    }
+  ]
+}

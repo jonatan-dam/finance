@@ -60,7 +60,9 @@ deletes it before the next phase.
    it, and the owner decides at the gate.
 3. If only a type changes, add `"signal": "types"` to a fault that restores the wrong type: the type
    check must then fail in the test file.
-4. `pnpm test:prove` must print `Proof: ...`. `NOT PROVEN` names what is missing.
+4. `pnpm test:prove` must print `Proof: ...`. `NOT PROVEN` names what is missing. It also runs lint
+   and all other tests with the throwaway implementation. If an approved test in another file then
+   fails, the change makes that test wrong: correct it if the SPEC requires that, and say so in Progress.
 5. `pnpm typecheck` and `pnpm fixtures:check` must pass.
 
 Do not describe the throwaway implementation in Progress, a commit or your reply: the planner and the

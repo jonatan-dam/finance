@@ -34,7 +34,7 @@ const role = sessionRole(input, roles);
 
 const roleText = role
   ? `Role: ${role.name}${task ? `, task ${task}` : ""}${phase ? `, phase ${phase}` : ""}. ` +
-    `This role writes only: ${[...(role.cfg?.write ?? []), ...(role.cfg?.write_from_task_paths ? ["the task's paths:"] : []), ...(roles?.common_write ?? []), "its own task file"].join(", ")}. ` +
+    `This role writes only: ${role.cfg?.write_from_conflicts ? "the conflicting files" : [...(role.cfg?.write ?? []), ...(role.cfg?.write_from_task_paths ? ["the task's paths:"] : []), ...(roles?.common_write ?? []), "its own task file"].join(", ")}. ` +
     "The guard hook denies other writes and protected paths. " +
     "Never change type, risk, paths or allow_deps in the task file: the runner then blocks the task. " +
     "If one is wrong, say so in Progress and end as blocked."
@@ -42,6 +42,21 @@ const roleText = role
 
 // Set by the runner when it starts a phase again: why the last session was not accepted.
 const restartWhy = (process.env.FINANCE_RESTART_WHY ?? "").replace(/\s+/g, " ").trim();
+
+// Set by the runner in an unattended run (pnpm task next --auto).
+const unattended =
+  process.env.FINANCE_AUTO === "1"
+    ? "This run is unattended: nobody reads along or answers, and a fixed checklist takes the place of " +
+      "the owner at the gates. Do not ask or wait. Where a skill says to ask the owner, take the option you " +
+      "would recommend and record it in the task's Decisions with the label [U]. Open questions in an " +
+      "approved plan: use the recommended answer of each. Reserved for the owner are: a new or updated " +
+      "dependency; the runner, hooks, settings, CI, scanners, check configuration and existing package.json " +
+      "scripts; a new outside host or listening port; how secrets or keys are stored; deleting or rewriting " +
+      "stored data; changing an accepted ADR or weakening a hard rule; anything that needs real credentials, " +
+      "real data or a person's eyes. If you meet one, or are in doubt, write a line \"OWNER: <question> " +
+      "Recommended: <your answer>\" in the task's Decisions, commit it, and end as blocked. Checks by hand " +
+      'do not stop the work: list them in the task file under "Before first use".'
+    : null;
 
 const fixed = [
   "# Session context (from the SessionStart hook)",
@@ -52,6 +67,7 @@ const fixed = [
           "Deal with that first. If you cannot, end as blocked and say why; the same reason twice stops the run.",
       ]
     : []),
+  ...(unattended ? [unattended] : []),
   "This repository is PUBLIC. Files, commit messages, branch names and PR text are published " +
     "permanently. Nothing about the owner goes into them: no banks or loans they have, income, " +
     "balances, personal dates, employer, municipality, hosts, IPs, account, client or app IDs, or " +

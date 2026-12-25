@@ -13,6 +13,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHECKLISTS, loadChecklists } from "../../scripts/gates.mjs";
 import { main } from "../../scripts/task.mjs";
 import {
   ALLOWED_EMAIL,
@@ -86,6 +87,8 @@ export function makeRunnerRepo(tasks) {
   put(".gitignore", ".claude/state/\n.claude/runs/\n.scratch/\n");
   mkdirSync(join(dir, ".claude"), { recursive: true });
   copyFileSync(join(REPO, ".claude", "roles.json"), join(dir, ".claude", "roles.json"));
+  mkdirSync(join(dir, dirname(CHECKLISTS)), { recursive: true });
+  copyFileSync(join(REPO, CHECKLISTS), join(dir, CHECKLISTS));
   put("docs/STATUS.md", "# Project status\n\nSynthetic.\n");
   put("data/facts.json", '{ "facts": [] }\n');
   put("data/tax/.gitkeep", "");
@@ -106,7 +109,7 @@ let terms;
 /** Environment for the runner: fakes, fake gitleaks, synthetic terms, isolated git. */
 export function runnerEnv(work) {
   terms ??= makeTermsFile();
-  for (const b of ["claude", "gh", "pnpm"]) chmodSync(join(FAKES, `fake-${b}.mjs`), 0o755);
+  for (const b of ["claude", "gh", "pnpm", "bwrap"]) chmodSync(join(FAKES, `fake-${b}.mjs`), 0o755);
   const env = { ...process.env, ...GIT_ENV };
   for (const k of Object.keys(env))
     if (/^(FINANCE_|CLAUDE_|FAKE_|ROLES_FILE)/.test(k)) delete env[k];
@@ -117,6 +120,7 @@ export function runnerEnv(work) {
     CLAUDE_BIN: join(FAKES, "fake-claude.mjs"),
     GH_BIN: join(FAKES, "fake-gh.mjs"),
     PNPM_BIN: join(FAKES, "fake-pnpm.mjs"),
+    BWRAP_BIN: join(FAKES, "fake-bwrap.mjs"),
     FAKE_LOG: join(work, "calls.jsonl"),
     FAKE_SCRIPT: join(work, "script.json"),
   };
@@ -126,7 +130,8 @@ export function runnerEnv(work) {
  * Run the runner in-process. script: {claude, gh, pnpm} entries for the fakes; answers: lines
  * for the prompts (null = end of input). Returns {code, out, err, asked, sleeps, calls, clock}.
  */
-export async function runTask(dir, argv, { script = {}, answers = [], now = T0, env = {} } = {}) {
+export async function runTask(dir, argv, options = {}) {
+  const { script = {}, answers = [], now = T0, env = {}, onSleep } = options; // onSleep: runs in each wait
   const work = tempDir("rn-work-");
   writeFileSync(join(work, "script.json"), JSON.stringify(script));
   const out = [];
@@ -134,13 +139,16 @@ export async function runTask(dir, argv, { script = {}, answers = [], now = T0, 
   const asked = [];
   const sleeps = [];
   const clock = { t: now };
+  const all = { ...runnerEnv(work), ...env };
   const io = {
     cwd: dir,
-    env: { ...runnerEnv(work), ...env },
+    env: all,
+    boxEnv: { FAKE_LOG: all.FAKE_LOG, FAKE_SCRIPT: all.FAKE_SCRIPT },
     now: () => clock.t,
     sleep: async (ms) => {
       sleeps.push(ms);
       clock.t += ms;
+      onSleep?.();
     },
     ask: async (q) => {
       asked.push(q);
@@ -281,6 +289,26 @@ export function phaseEntry(t, phase) {
   }
 }
 
+const LISTS = loadChecklists(REPO, ROLES.runner.auto.checklist_max);
+/**
+ * The gate reviewer's reply for one checklist: yes with evidence for each item, except `answers`
+ * ({<item>: "no | why"}, or null for no line). `extra`: more lines.
+ */
+export function gateEntry(t, gate, answers = {}, extra = "") {
+  const lines = LISTS[gate].flatMap(({ id }) => {
+    const a =
+      answers[id] === undefined ? "yes | src/core/SPEC.md:3, synthetic evidence" : answers[id];
+    return a === null ? [] : [`${id} | ${a}`];
+  });
+  const block = LISTS[gate].some((i) => i.weight === "blocking" && /^no/.test(answers[i.id] ?? ""));
+  const text = [`VERDICT: ${block ? "BLOCK" : "PASS"}`, ...lines, extra].filter(Boolean).join("\n");
+  return { match: `-n ${t.id}-gate-${gate}\\b`, stream: verdictStream(text) };
+}
+export const inboxLines = (dir) =>
+  existsSync(join(dir, ".claude/state/inbox.log"))
+    ? readFileSync(join(dir, ".claude/state/inbox.log"), "utf8").trim().split("\n")
+    : [];
+
 /** gh entries for a clean merge: no PR yet, create prints a URL, checks and merge pass. */
 export const ghMerge = () => [
   { match: "^pr view", exit: 1 },
@@ -303,8 +331,15 @@ export const vitestRun = (file, tests) => ({
   match: "vitest run",
   actions: [{ write: ["prove-report.json", JSON.stringify(vitestReport({ [file]: tests }))] }],
 });
+/** The fake vitest run of all tests (no file argument), as often as it is asked for. */
+export const vitestAll = (files = { "src/core/other.test.ts": { holds: true } }) => ({
+  match: "vitest run --reporter=json --outputFile=\\S+$",
+  repeat: true,
+  actions: [{ write: ["prove-report.json", JSON.stringify(vitestReport(files))] }],
+});
 /** pnpm entries: the new test fails on the stubs and passes after; the rest exits 0. */
 export const pnpmDefault = (file = "src/core/helper.test.ts") => [
+  vitestAll(),
   vitestRun(file, { adds: false }),
   vitestRun(file, { adds: true }),
 ];

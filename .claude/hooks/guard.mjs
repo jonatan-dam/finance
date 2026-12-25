@@ -74,6 +74,7 @@ if (role && !role.cfg) deny(`unknown role "${role.name}" or unreadable roles.jso
 function roleGlobs() {
   const own = taskFile(root);
   const scope = storedScope(root);
+  if (role.cfg.write_from_conflicts) return { globs: scope.conflicts, common: [] };
   const globs = [...(role.cfg.write ?? [])];
   if (role.cfg.write_from_task_paths) globs.push(...scope.paths);
   if (role.cfg.write_if_allow_deps && scope.allow_deps) globs.push(...role.cfg.write_if_allow_deps);

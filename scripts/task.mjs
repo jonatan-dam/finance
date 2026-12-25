@@ -3,6 +3,7 @@
 // postconditions checked here, not by Claude; push, PR and merge only after the owner's "y".
 // Commands: next [--id T###] [--once] [--dry-run] [--no-wait] (default) | status |
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
+//   next --auto --id T### (one task without questions: scripts/auto.mjs) | box (pnpm check in its box) |
 //   role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>
 // Numbers and phase lists: .claude/roles.json "runner". State (gitignored, runner-only):
 // .claude/state/tasks.json, approvals.log, stops.log (every restart and stop with its reason),
@@ -19,6 +20,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { matchList } from "../.claude/hooks/lib.mjs";
+import * as auto from "./auto.mjs";
+import { boxed } from "./box.mjs";
 import { clearScratch, proveTests } from "./prove-tests.mjs";
 import * as lib from "./task-lib.mjs";
 import { acceptScope, askGate, branchHead, checkScope, context, diffNames } from "./task-lib.mjs";
@@ -35,7 +38,7 @@ const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
 // ---- sessions -----------------------------------------------------------------------------
 
-const isReview = (phase) => phase === "review" || phase === "security";
+export const isReview = (phase) => phase === "review" || phase === "security";
 
 /** The commit the phase started from: it may span hand-off restarts and runs of the runner. */
 function phaseBase(ctx, task, phase) {
@@ -69,7 +72,7 @@ async function phaseStep(ctx, task, phase) {
   const evidence = isReview(phase) ? reviewEvidence(ctx, task) : null;
   for (;;) {
     await usageOk(ctx);
-    const s = lib.phaseSession(ctx.roles, task, phase);
+    const s = lib.phaseSession(ctx.roles, task, phase, { auto: ctx.opts.auto });
     const last = taskState(ctx, task).why?.[phase] ?? null;
     lastRun(ctx, task, phase, "running");
     ctx.io.out(`${task.id}: ${phase} -> ${lib.formatCommand(s.env, ctx.bins.claude, s.args)}`);
@@ -102,16 +105,23 @@ async function phaseStep(ctx, task, phase) {
       await pause(ctx, limit.until, `${task.id}: ${phase} hit a usage limit`);
       continue;
     }
-    if (phase === "implement" && disputed(ctx, task, r)) return reopenForDispute(ctx, task);
+    if (phase === "implement" && ctx.opts.auto) {
+      const open = auto.newDisputes(ctx, task, r.text, progress(ctx, task));
+      if (open.length) return auto.autoDispute(ctx, task, open, r.log);
+    } else if (phase === "implement" && disputed(ctx, task, r)) return reopenForDispute(ctx, task);
     assertFrozen(ctx, task, phase, r);
     const end = r.isError || isReview(phase) ? null : lib.sessionEnd(r.text);
-    if (end?.state === "blocked") return blockedBySession(ctx, task, phase, end, r);
+    if (end?.state === "blocked") {
+      if (ctx.opts.auto) auto.stopForOwner(ctx, task);
+      return blockedBySession(ctx, task, phase, end, r);
+    }
     const why = postcondition(ctx, task, phase, base, r, end);
     if (!why) return succeed(ctx, task, phase, r);
     update(ctx, task, (t) => {
       t.why = { ...t.why, [phase]: lib.oneLine(why, 1000) };
     });
-    const handedOff = r.text?.includes("HANDOFF-COMPLETE") || end?.state === "partial";
+    const handedOff = // in an unattended run nobody is there to start the phase again
+      r.text?.includes("HANDOFF-COMPLETE") || end?.state === "partial" || ctx.opts.auto;
     const same = last === lib.oneLine(why, 1000);
     if (handedOff && !same && restarts < ctx.runner.handoff_restarts_max) {
       restarts++;
@@ -156,6 +166,7 @@ function blockedBySession(ctx, task, phase, end, r) {
     t.blocked = `${phase}: ${note}`;
     t.last_run = { phase, at: iso(ctx.io.now()), outcome: "blocked", log: r.log };
   });
+  if (ctx.opts.auto) lib.inbox(ctx, task, "question", `the ${phase} session is blocked: ${note}`);
   fail(
     `${task.id}: the ${phase} session is blocked: ${note}${r.log ? ` (log ${r.log})` : ""}. ` +
       `Fix it, then: pnpm task unblock ${task.id}`,
@@ -167,7 +178,7 @@ function blockedBySession(ctx, task, phase, end, r) {
  * FINANCE_RESTART_WHY (why the last session of this phase was not accepted; the SessionStart hook
  * shows it) and FINANCE_TESTS_BASE (pnpm test:prove).
  */
-function sessionEnv(s, { evidence = null, why = null, base = null } = {}) {
+export function sessionEnv(s, { evidence = null, why = null, base = null } = {}) {
   const i = s.args.indexOf("--max-turns");
   return {
     ...s.env,
@@ -183,7 +194,9 @@ function reviewEvidence(ctx, task) {
   const head = gitOut(ctx, ["rev-parse", "HEAD"]);
   const st = taskState(ctx, task);
   const lines = [`Checked by the runner at commit ${head.slice(0, 12)}:`];
-  const check = pnpmProblem(ctx, ["check"], "pnpm check");
+  const known = ctx.opts.auto && auto.isChecked(ctx, task);
+  const check = known ? null : pnpmProblem(ctx, ["check"], "pnpm check");
+  if (ctx.opts.auto && !check && !known) auto.markChecked(ctx, task);
   lines.push(`- pnpm check: ${check ? `FAILED (${check}; see the runner output)` : "passed"}`);
   const name = st.gates.tests ? "tests" : st.gates.plan ? "plan" : null;
   if (!name) lines.push("- approved tests: no tests or plan gate on record");
@@ -198,13 +211,12 @@ function reviewEvidence(ctx, task) {
   return lines.join("\n");
 }
 
-function disputed(ctx, task, r) {
-  if (lib.hasDispute(r.text)) return true;
-  const text = existsSync(join(ctx.root, task.file))
-    ? readFileSync(join(ctx.root, task.file), "utf8")
-    : "";
-  return lib.hasDispute(lib.section(text, "Progress"));
+/** The Progress section of the task file as it is on disk. */
+function progress(ctx, task) {
+  const p = join(ctx.root, task.file);
+  return existsSync(p) ? lib.section(readFileSync(p, "utf8"), "Progress") : "";
 }
+const disputed = (ctx, task, r) => lib.hasDispute(r.text) || lib.hasDispute(progress(ctx, task));
 function reopenForDispute(ctx, task) {
   const gate = lib.disputeGate(steps(ctx, task));
   update(ctx, task, (t) => {
@@ -263,6 +275,10 @@ function postcondition(ctx, task, phase, base, r, end) {
       !readFileSync(join(root, file), "utf8").includes("Acceptance criteria")
     )
       return `${file} has no "Acceptance criteria"`;
+    const max = ctx.runner.auto.criteria_max;
+    const n = [...reload(ctx, task).acceptance.matchAll(/^\s*[-*] \[[ xX]\] /gm)].length;
+    if (ctx.opts.auto && n > max)
+      return `the task has ${n} acceptance criteria (at most ${max}): keep a first part that can be merged on its own and list the rest under "Out of scope" as follow-up tasks`;
   } else if (phase === "tests") {
     const changed = diffNames(ctx, base, "HEAD");
     const role = ctx.roles.roles[ctx.runner.sessions.tests.role];
@@ -280,8 +296,13 @@ function postcondition(ctx, task, phase, base, r, end) {
       pnpmProblem(ctx, ["-s", "typecheck"], "pnpm typecheck") ??
       pnpmProblem(ctx, ["-s", "fixtures:check"], "pnpm fixtures:check");
     if (failed) return failed;
+    // Sent back for another reason, and the proven tests needed no change: the proof still holds.
+    const same = !changed.some((f) => matchList(f, ctx.runner.frozen_test_globs));
+    if (ctx.opts.auto && same && taskState(ctx, task).proof) return null;
     const limitMs = lib.limitMs(ctx, "check_min");
-    const proof = proveTests({ root, base, pnpm: ctx.bins.pnpm, env: ctx.io.env, limitMs });
+    const wrap =
+      ctx.box && ((dir, bin, args) => boxed({ ...ctx.box, cwd: dir, write: [dir] }, bin, args));
+    const proof = proveTests({ root, base, pnpm: ctx.bins.pnpm, env: ctx.io.env, limitMs, wrap });
     if (proof.why) return proof.why;
     update(ctx, task, (t) => {
       t.proof = proof.summary;
@@ -341,6 +362,7 @@ function succeed(ctx, task, phase, r) {
     if (r.verdict) {
       t.verdicts = { ...t.verdicts, [phase]: `VERDICT: ${r.verdict}` };
       t.verdict_commits = { ...t.verdict_commits, [phase]: head };
+      if (ctx.opts.auto) t.findings = { ...t.findings, [phase]: r.review };
     }
     t.phase = lib.nextStep(steps(ctx, task), phase);
     t.restarts[phase] = 0;
@@ -389,12 +411,14 @@ function reviewBlocked(ctx, task, phase, r) {
     t.verdicts = { ...t.verdicts, [phase]: "VERDICT: BLOCK" };
     t.last_run = { phase, at: iso(ctx.io.now()), outcome: "BLOCK", log: r.log };
     delete t.phase_base;
+    if (why && ctx.opts.auto) return; // autoReviewBlocked() decides
     if (why) t.blocked = `${why}; read ${rel}`;
     else {
       t.phase = home;
       t.why = { ...t.why, [home]: `${phase} BLOCK, round ${loops}: fix the findings in ${rel}` };
     }
   });
+  if (why && ctx.opts.auto) return auto.autoReviewBlocked(ctx, task, phase, others, rel, over);
   if (why) {
     const next = others.map((f) => `${f}: ${HINTS[f](task.id)}`);
     fail(
@@ -411,20 +435,13 @@ function reviewBlocked(ctx, task, phase, r) {
  * Record an approval or rejection (approvals.log + tasks.json), keep its commit, and move the
  * phase. The next session is told why its work was rejected (FINANCE_RESTART_WHY).
  */
-function decide(ctx, task, gate, decision, reason = "") {
+export function decide(ctx, task, gate, decision, reason = "") {
   const all = steps(ctx, task);
-  const commit = branchHead(ctx, task.branch) ?? gitOut(ctx, ["rev-parse", "HEAD"]);
-  const at = iso(ctx.io.now());
-  const why = reason ? ` ${reason.replace(/\s+/g, " ")}` : "";
-  mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
-  appendFileSync(
-    statePath(ctx, "approvals.log"),
-    `${at} ${task.id} ${gate} ${decision} ${commit}${why}\n`,
-  );
-  keepGates(ctx);
+  const { at, commit, why } = record(ctx, task, gate, decision, reason);
   update(ctx, task, (t) => {
     if (decision === "approved") {
       t.gates[gate] = { approved_at: at, commit };
+      t.passed = { ...t.passed, [gate]: commit };
       if (t.phase === `[${gate}]` && gate !== "merge") {
         t.phase = t.resume?.gate === gate ? t.resume.phase : lib.nextStep(all, `[${gate}]`);
         delete t.resume;
@@ -440,11 +457,24 @@ function decide(ctx, task, gate, decision, reason = "") {
       delete t.phase_base;
     }
   });
+}
+/** Write a decision to approvals.log and keep its commit; returns {at, commit, why}. */
+export function record(ctx, task, gate, decision, reason = "") {
+  const commit = branchHead(ctx, task.branch) ?? gitOut(ctx, ["rev-parse", "HEAD"]);
+  const at = iso(ctx.io.now());
+  const why = reason ? ` ${reason.replace(/\s+/g, " ")}` : "";
+  mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
+  appendFileSync(
+    statePath(ctx, "approvals.log"),
+    `${at} ${task.id} ${gate} ${decision} ${commit}${why}\n`,
+  );
+  keepGates(ctx);
   ctx.io.out(`${task.id}: ${gate} ${decision} at ${commit.slice(0, 12)}`);
+  return { at, commit, why };
 }
 
 async function gateStep(ctx, task, gate) {
-  if (gate === "merge") return mergeTask(ctx, task);
+  if (gate === "merge") return ctx.opts.auto ? auto.autoMerge(ctx, task) : mergeTask(ctx, task);
   const st = taskState(ctx, task);
   if (st.gates[gate] && st.gates[gate].commit === branchHead(ctx, task.branch)) {
     // approved with `pnpm task approve` while the phase ran, and nothing changed since
@@ -454,6 +484,7 @@ async function gateStep(ctx, task, gate) {
     });
     return ctx.io.out(`${task.id}: ${gate} already approved`);
   }
+  if (ctx.opts.auto) return auto.autoGate(ctx, task, gate);
   if (
     gate === "plan" &&
     !st.rejected?.plan &&
@@ -508,27 +539,37 @@ async function mergeTask(ctx, task) {
       `${task.id}: no ${stale.join(" or ")} PASS covers the branch head; running ${stale[0]} again before the merge gate`,
     );
   }
-  if (taskState(ctx, task).status_commit !== branchHead(ctx, task.branch)) {
-    await usageOk(ctx);
-    const s = lib.phaseSession(ctx.roles, task, "status");
-    const r = await session(ctx, { ...s, env: sessionEnv(s), label: `${task.id}-status` });
+  if (taskState(ctx, task).status_commit !== branchHead(ctx, task.branch))
+    await statusSession(ctx, task);
+  await mergeFlow(ctx, mergeInfo(ctx, task));
+}
 
-    const dirty = dirtyFiles(ctx);
-    if (r.isError || dirty.length) {
-      lastRun(ctx, task, "status", "failed", r.log);
-      const how = r.timedOut ? `was ${r.subtype}` : "failed or left changes";
-      fail(`${task.id}: the STATUS.md session ${how} (${r.log})`);
-    }
-    checkScope(ctx, task);
-    update(ctx, task, (t) => {
-      t.status_commit = branchHead(ctx, task.branch);
-    });
+/** The session that writes STATUS.md as it will be after the merge. */
+export async function statusSession(ctx, task) {
+  await usageOk(ctx);
+  const s = lib.phaseSession(ctx.roles, task, "status", { auto: ctx.opts.auto });
+  const env = sessionEnv(s, { why: taskState(ctx, task).why?.status });
+  const r = await session(ctx, { ...s, env, label: `${task.id}-status` });
+  const dirty = dirtyFiles(ctx);
+  if (r.isError || dirty.length) {
+    lastRun(ctx, task, "status", "failed", r.log);
+    const how = r.timedOut ? `was ${r.subtype}` : "failed or left changes";
+    fail(`${task.id}: the STATUS.md session ${how} (${r.log})`);
   }
+  checkScope(ctx, task);
+  update(ctx, task, (t) => {
+    t.status_commit = branchHead(ctx, task.branch);
+    delete t.why?.status;
+  });
+}
+
+/** What mergeFlow() needs to know about a task. */
+export function mergeInfo(ctx, task) {
   const st = taskState(ctx, task);
   const verdicts = Object.entries(st.verdicts ?? {}).map(([p, v]) => `- ${p}: ${v}`);
   const body = ["## Goal", task.goal, "## Acceptance criteria", task.acceptance];
   if (verdicts.length) body.push("## Review verdicts", verdicts.join("\n"));
-  await mergeFlow(ctx, {
+  return {
     label: task.id,
     branch: task.branch,
     module: task.module,
@@ -542,14 +583,14 @@ async function mergeTask(ctx, task) {
         t.phase = "merged";
         t.merged_at = iso(ctx.io.now());
       }),
-  });
+  };
 }
 /**
  * Wait for the PR checks: null when they pass, else why not. Right after a push gh exits non-zero
  * with "no checks reported" before CI has started, so that is asked again a few times; checks that
  * are pending are waited for until runner.time_limits.ci_min.
  */
-async function watchChecks(ctx, branch, tries = 12, waitMs = 10_000) {
+export async function watchChecks(ctx, branch, tries = 12, waitMs = 10_000) {
   const total = lib.limitMs(ctx, "ci_min");
   const end = ctx.io.now() + total;
   for (let none = 0; ; ) {
@@ -570,7 +611,7 @@ async function watchChecks(ctx, branch, tries = 12, waitMs = 10_000) {
 }
 
 /** Back to main, at what is merged on origin. */
-function toMergedMain(ctx) {
+export function toMergedMain(ctx) {
   gitOut(ctx, ["checkout", "-q", "main"]);
   gitOut(ctx, ["fetch", "-q", "origin", "main"]);
   gitOut(ctx, ["reset", "-q", "--keep", "origin/main"]);
@@ -580,7 +621,7 @@ function toMergedMain(ctx) {
  * The branch's PR was merged outside the runner: record that, instead of opening a second PR.
  * Fails if the branch has changes that are not in the merged PR (m.ignore: files that may).
  */
-function alreadyMerged(ctx, m, num, head) {
+export function alreadyMerged(ctx, m, num, head) {
   const known = () => git(ctx, ["cat-file", "-e", `${head}^{commit}`]).status === 0;
   if (!known()) git(ctx, ["fetch", "-q", "origin", `refs/pull/${num}/head`]);
   if (!known()) fail(`${m.label}: PR ${num} is merged, but its last commit could not be fetched`);
@@ -597,6 +638,36 @@ function alreadyMerged(ctx, m, num, head) {
   ctx.io.out(`${m.label}: PR ${num} was already merged; recorded${left}`);
 }
 
+/** The branch's PR: {open: number} or {merged: number, head: commit}; {} without one. */
+export function findPr(ctx, branch) {
+  const jq =
+    '(select(.state == "OPEN") | .number), ' +
+    '(select(.state == "MERGED") | "merged \\(.number) \\(.headRefOid)")';
+  const view = gh(ctx, ["pr", "view", branch, "--json", "number,state,headRefOid", "--jq", jq]);
+  const found = view.status === 0 ? view.stdout.trim() : "";
+  const done = /^merged (\d+) ([0-9a-f]{40})$/.exec(found);
+  if (done) return { merged: done[1], head: done[2] };
+  return found ? { open: found } : {};
+}
+
+/** Push the branch and open its PR, or update PR `num`; returns the number ("" if unknown). */
+export function openPr(ctx, m, num) {
+  const push = git(ctx, ["push", "-u", "origin", m.branch]);
+  if (push.status !== 0) fail(`git push failed: ${push.stderr.trim()}`);
+  const dir = mkdtempSync(join(tmpdir(), "task-pr-"));
+  const bodyFile = join(dir, "body.md");
+  writeFileSync(bodyFile, m.body);
+  const head = ["--title", m.title, "--body-file", bodyFile];
+  const pr = num
+    ? gh(ctx, ["pr", "edit", m.branch, ...head])
+    : gh(ctx, ["pr", "create", "--base", "main", "--head", m.branch, ...head]);
+  rmSync(dir, { recursive: true, force: true });
+  if (pr.status !== 0) fail(`gh pr ${num ? "edit" : "create"} failed: ${pr.stderr.trim()}`);
+  const known = num || (/\/pull\/(\d+)/.exec(pr.stdout)?.[1] ?? "");
+  ctx.io.out(`${m.label}: PR ${known || "?"} is up; waiting for checks`);
+  return known;
+}
+
 /** public-check range -> owner's y -> PR text check -> merged already? -> push -> gh -> checks -> y -> merge. */
 async function mergeFlow(ctx, m) {
   if (!publicCheck(ctx, ["--range", `main..${m.branch}`, "--branch", m.branch]))
@@ -611,33 +682,9 @@ async function mergeFlow(ctx, m) {
     fail(
       `${m.label}: the PR title or body failed public-check; nothing was pushed, gh was not called`,
     );
-  const view = gh(ctx, [
-    "pr",
-    "view",
-    m.branch,
-    "--json",
-    "number,state,headRefOid",
-    "--jq",
-    '(select(.state == "OPEN") | .number), ' +
-      '(select(.state == "MERGED") | "merged \\(.number) \\(.headRefOid)")',
-  ]);
-  const found = view.status === 0 ? view.stdout.trim() : "";
-  const done = /^merged (\d+) ([0-9a-f]{40})$/.exec(found);
-  if (done) return alreadyMerged(ctx, m, done[1], done[2]);
-  let num = found;
-  const push = git(ctx, ["push", "-u", "origin", m.branch]);
-  if (push.status !== 0) fail(`git push failed: ${push.stderr.trim()}`);
-  const dir = mkdtempSync(join(tmpdir(), "task-pr-"));
-  const bodyFile = join(dir, "body.md");
-  writeFileSync(bodyFile, m.body);
-  const head = ["--title", m.title, "--body-file", bodyFile];
-  const pr = num
-    ? gh(ctx, ["pr", "edit", m.branch, ...head])
-    : gh(ctx, ["pr", "create", "--base", "main", "--head", m.branch, ...head]);
-  rmSync(dir, { recursive: true, force: true });
-  if (pr.status !== 0) fail(`gh pr ${num ? "edit" : "create"} failed: ${pr.stderr.trim()}`);
-  num ||= /\/pull\/(\d+)/.exec(pr.stdout)?.[1] ?? "";
-  ctx.io.out(`${m.label}: PR ${num || "?"} is up; waiting for checks`);
+  const found = findPr(ctx, m.branch);
+  if (found.merged) return alreadyMerged(ctx, m, found.merged, found.head);
+  const num = openPr(ctx, m, found.open ?? "");
   const unchecked = await watchChecks(ctx, m.branch);
   if (unchecked) fail(`${m.label}: ${unchecked}; not merging`);
   if (ctx.runner.ultrareview_modules.includes(String(m.module).split("/")[0]))
@@ -672,11 +719,13 @@ async function next(ctx) {
     : all.find((t) => state[t.id]?.phase !== "merged");
   if (ctx.opts.id && !task) throw new Stop(2, `no task ${ctx.opts.id} in docs/tasks/`);
   if (!task) return ctx.io.out("no open tasks");
+  if (ctx.opts.auto && !ctx.opts.id) throw new Stop(2, "--auto works on one task: add --id T###");
   if (ctx.opts.dryRun) return dryRun(ctx, task);
   const release = lock(ctx);
   let at = "-";
   try {
     keepGates(ctx);
+    if (ctx.opts.auto) auto.prepareAuto(ctx, task);
     for (;;) {
       task = reload(ctx, task);
       const st = taskState(ctx, task);
@@ -690,6 +739,7 @@ async function next(ctx) {
           `${task.id}: the task branch changes owner-only files: ${owned.join(", ")}. ` +
             "Land them on main in their own PR and drop them from the branch.",
         );
+      if (ctx.opts.auto) auto.stopForOwner(ctx, task);
       const missing = lib.missingGates(steps(ctx, task), st.phase, st.gates);
       if (missing === null || missing.length) {
         const why =
@@ -734,7 +784,7 @@ function dryRun(ctx, task) {
   else if (gate)
     ctx.io.out(`${task.id}: would ask: Approve ${gate} for ${task.id}? [y/N/d(iff)/q]`);
   else {
-    const s = lib.phaseSession(ctx.roles, task, st.phase);
+    const s = lib.phaseSession(ctx.roles, task, st.phase, { auto: ctx.opts.auto });
     ctx.io.out(lib.formatCommand(s.env, ctx.bins.claude, s.args));
   }
 }
@@ -801,6 +851,10 @@ function unblock(ctx, [id, phase]) {
     t.restarts = {};
     delete t.timeouts;
     delete t.why;
+    if (t.auto) {
+      const { asked = [], waiting = [], disputed, checked } = t.auto;
+      t.auto = { asked: uniq([...asked, ...waiting]), disputed, checked }; // counters start again
+    }
     if (phase && phase !== t.phase) delete t.phase_base;
     if (phase) t.phase = phase;
   });
@@ -963,6 +1017,15 @@ function keepGatesCmd(ctx) {
   ctx.io.out(`gate commits: ${kept} newly kept${gone ? `, ${gone} no longer exist` : ""}`);
 }
 
+/** pnpm check as an unattended run does it: a session's code in the box, the two scans outside. */
+function boxCmd(ctx) {
+  auto.openBox(ctx);
+  ctx.io.out("the box works; running pnpm check in it");
+  const why = pnpmProblem(ctx, ["check"], "pnpm check");
+  if (why) fail(`in the box: ${why}`);
+  ctx.io.out("pnpm check passed in the box");
+}
+
 async function approveSkill(ctx, [name]) {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(name ?? "")) throw new Stop(2, USAGE);
   const src = join(ctx.root, ".claude", "skill-drafts", name);
@@ -1018,6 +1081,7 @@ export async function main(argv, io = realIO()) {
       facts: () => facts(ctx, pos),
       "keep-gates": () => keepGatesCmd(ctx),
       smoke: () => smoke(ctx),
+      box: () => boxCmd(ctx),
       "approve-skill": () => approveSkill(ctx, pos),
     };
     if (!Object.hasOwn(commands, cmd)) throw new Stop(2, `unknown command ${cmd}\n${USAGE}`);

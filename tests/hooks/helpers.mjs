@@ -84,10 +84,10 @@ export function makeProject({ gitRepo = false } = {}) {
 }
 
 /** What the runner stores when it starts a task: the scope the guard uses. */
-export function storeScope(dir, id, { paths = [], allowDeps = false } = {}) {
+export function storeScope(dir, id, { paths = [], allowDeps = false, conflicts } = {}) {
   const p = join(dir, ".claude/state/tasks.json");
   const all = existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {};
-  all[id] = { phase: "implement", scope: { paths, allow_deps: allowDeps } };
+  all[id] = { phase: "implement", scope: { paths, allow_deps: allowDeps, conflicts } };
   return put(dir, ".claude/state/tasks.json", JSON.stringify(all));
 }
 

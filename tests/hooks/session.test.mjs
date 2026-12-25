@@ -144,6 +144,17 @@ test("format: never blocks, also for files outside the repository or without Bio
   }
 });
 
+test("an unattended run: do not ask, record choices, stop for what is reserved for the owner", () => {
+  const root = makeProject();
+  const env = { FINANCE_TASK: "T001", FINANCE_PHASE: "spec", FINANCE_ROLE: "spec-writer" };
+  const context = (extra) =>
+    start(root, {}, { ...env, ...extra }).json.hookSpecificOutput.additionalContext;
+  const text = context({ FINANCE_AUTO: "1" });
+  assert.match(text, /This run is unattended:.*Do not ask or wait\..*a new or updated dependency/);
+  assert.match(text, /"OWNER: <question> Recommended: <your answer>"/);
+  assert.ok(text.length < 10_000);
+  assert.ok(!context({}).includes("unattended"));
+});
 test("a restarted phase is told why the last session was not accepted", () => {
   const root = makeProject();
   const env = { FINANCE_TASK: "T001", FINANCE_PHASE: "tests", FINANCE_ROLE: "test-writer" };
