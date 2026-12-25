@@ -40,6 +40,7 @@ import {
   isAfter,
   removePossibleSession,
   removeSession,
+  stopUsing,
 } from "./stored-changes.js";
 import type { ConsentCommandIo } from "./types.js";
 
@@ -255,15 +256,8 @@ async function use(run: Run, session: ConsentSession, links: StoredLinks): Promi
     // Another command has saved or removed a consent, or has ended this session.
     if ((current?.id ?? null) !== earlierId || !newest.toEnd.some((s) => s.sessionId === sessionId))
       return "conflict";
-    const rest = removeSession(newest, sessionId);
-    // Only these two fields: the check on read refuses other keys.
-    const replaced =
-      current === null ? [] : [{ sessionId: current.sessionId, validUntil: current.validUntil }];
-    return {
-      ...rest,
-      toEnd: [...rest.toEnd, ...replaced],
-      current: { id, sessionId, validUntil, links },
-    };
+    const rest = stopUsing(removeSession(newest, sessionId));
+    return { ...rest, current: { id, sessionId, validUntil, links } };
   });
 }
 

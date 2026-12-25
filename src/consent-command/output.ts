@@ -1,8 +1,10 @@
-// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075). No other file builds a line. Lines hold
-// configured ids, counts, kinds, rules and times only: never a session id, code, state, uid, match key, name,
-// number end or secret. The bank's address is the one text from outside, and paste.ts checks it first.
+// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075, T077). No other file builds a
+// line. Lines hold ids from the config or the store, counts, kinds, rules and times only: never a session id, code,
+// state, uid, match key, name, number end or secret. The bank's address is the one text from outside, and paste.ts
+// checks it first.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbError, EbLogEntry } from "../adapters/enable-banking/index.js";
+import type { SecretError } from "../secret-refs/index.js";
 import type { StoredConsent } from "./stored-document.js";
 
 export type WriteLine = (line: string) => void;
@@ -24,7 +26,6 @@ export function safeWriter(write: WriteLine, prefix = ""): WriteLine {
 // ---- Refusals of the start (§ Messages) ----
 
 export const USAGE = "usage: give <bank> | status [--check] | revoke [--forget] <bank>";
-export const NOT_BUILT = "this command is not built yet";
 export const NEEDS_TERMINAL = "give needs a terminal";
 export const UNKNOWN_BANK = "the bank is not in the config, or does not use the aggregator";
 export const REDIRECT_PARAMETERS = "redirect_url must not have a parameter state, code or error";
@@ -47,16 +48,19 @@ export const callLine = (entry: EbLogEntry): string =>
   `call ${entry.op}, status ${entry.status === null ? "-" : String(entry.status)}, attempt ${String(entry.attempt)}`;
 
 /** The kind, with the HTTP status when there is one. Never the code: it comes from the response body. */
-function errorText(error: EbError): string {
+function errorText(error: EbError | CredentialsError): string {
   return error.kind === "client-error" || error.kind === "server-error"
     ? `${error.kind} ${String(error.status)}`
     : error.kind;
 }
 
+/** Why the credentials of a bank cannot be used. */
+type CredentialsError = SecretError | { readonly kind: "invalid-credentials" };
+
 export const failedLine = (
   bankId: string,
   step: "start" | "exchange" | "ending a session" | "check",
-  error: EbError,
+  error: EbError | CredentialsError,
 ): string => `${bankId}: ${step} failed: ${errorText(error)}`;
 
 export const pasteLine = (
@@ -144,8 +148,34 @@ export function statusLines(
   const isOpen = (instant: string): boolean => Date.parse(instant) > now.getTime();
   const toEnd = stored.toEnd.filter((session) => isOpen(session.validUntil)).length;
   if (toEnd > 0) lines.push(`${bankId}: sessions still to be ended: ${String(toEnd)}`);
-  const open = stored.mayBeOpen.filter(isOpen).map((instant) => Date.parse(instant));
-  // The latest instant, which is not always the last one in the list.
-  if (open.length > 0) lines.push(mayBeOpenLine(bankId, new Date(Math.max(...open)), timezone));
+  const open = stored.mayBeOpen.filter(isOpen);
+  if (open.length > 0) lines.push(mayBeOpenLine(bankId, latest(open), timezone));
   return lines;
 }
+
+/** The latest instant, which is not always the last one in the list. */
+const latest = (instants: readonly string[]): Date =>
+  new Date(Math.max(...instants.map((instant) => Date.parse(instant))));
+
+export const NO_BANKS = "no bank uses the aggregator";
+
+export const notConfiguredLine = (bankId: string): string =>
+  `${bankId}: stored, but not in the config`;
+
+/** `until` is the end in the aggregator's answer, not the stored one. */
+export const checkedActiveLine = (bankId: string, until: Date, timezone: string): string =>
+  `${bankId}: checked, active until ${timeText(until, timezone)}`;
+
+export const checkedNotActiveLine = (bankId: string): string => `${bankId}: checked, not active`;
+
+export const nothingStoredLine = (bankId: string): string => `${bankId}: nothing is stored`;
+
+export const removedLine = (bankId: string): string => `${bankId}: removed from the store`;
+
+/** `ends` has the end of each session that was removed and may still be open; at least one. */
+export const forgottenSessionsLine = (
+  bankId: string,
+  ends: readonly string[],
+  timezone: string,
+): string =>
+  `${bankId}: sessions that may be open until ${timeText(latest(ends), timezone)}: ${String(ends.length)}`;
