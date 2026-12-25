@@ -45,15 +45,35 @@ Not in this task:
 The invariants of SPEC § Invariants, "Stored consent, options and reading (T073)", become property tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the SPEC waits at the spec gate.
-- **Done:** sorted the criteria of `src/consent-command/SPEC.md` by task, added the details, criteria (CC22, CC23),
-  invariants and examples (O1 to O8, I1 to I10) of this task, and split the follow-up tasks in § Out of scope. Commit:
-  "T073: hand-off spec".
-- **Next step:** the spec gate; then the tests phase writes tests for the criteria above. The test of SR1 in
-  `src/secret-refs` stays as it is.
-- **Failing checks:** none. Only the public check and the fast check were run; no code changed.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/secret-refs/SPEC.md`,
-  `docs/tasks/T073-consent-stored-options-read.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; the tests wait at the tests gate.
+- **Done:** interface stubs, two synthetic fixtures, one test helper and six test files. Commit: "T073: hand-off tests".
+- **Next step:** the tests gate; then the plan phase.
+- **Failing checks:** `pnpm test`: 109 of the 114 new tests fail on the stubs, as they must until the code is written. PE5 in
+  `src/push-command` (repeated signals) failed in one of the full runs of the proof and passed in the next one; it is the
+  known timing problem in `docs/STATUS.md` [L]. `typecheck`, `lint`, `fixtures:check`, `secrets:scan` and `public:check`
+  pass. `format:check` reports only a placeholder file of the sandbox; it passes on the new files.
+- **Files changed:** `src/consent-command/index.ts`, `src/consent-command/types.ts`, the six test files below,
+  `tests/helpers/consent-command.ts`, `fixtures/consent-command/facts.json`,
+  `fixtures/consent-command/stored-consent.json`, this file, `docs/STATUS.md`.
+
+Proof: 114 tests in 6 files pass with the throwaway implementation. Shown to fail: 109 on the stubs, 4 on 45 deliberate faults, 1 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+
+Test files in `src/consent-command/` and what they cover:
+- `consent-command.exports.test.ts`: CC1 (T073's exports with their types, and the imports of every source file).
+- `aggregator-options.test.ts`: CC3 (each form, the lifetime around 3600, the config settings), CC22 (each fact, every pair
+  of failing facts), CC21 (O1 to O8).
+- `aggregator-options.properties.test.ts`: the invariant about any text in the six facts.
+- `read-bank-consent.test.ts`: CC13 (result, revoke, damaged blob, no session id or match key), CC23 (order and repeats of
+  links, `close()`, store errors, wrong `bankId`, no row changed), CC21 (I1 to I10).
+- `stored-document.test.ts`: CC13 and CC23 (each broken rule of "Check on read" and "Details of the check", and what the
+  check accepts).
+- `read-bank-consent.properties.test.ts`: the three invariants about `readBankConsent`.
+
+Not covered by a test:
+- "No new dependency" in CC1: no change in `src/` could make such a test fail. B15 in `src/actual-sync` pins the
+  dependencies, and the review checks `package.json`.
+- That `readBankConsent` reads no clock is shown only by its result for expired consents (I6 and the first invariant). The
+  review checks it by reading.
 
 ## Decisions and assumptions (with labels)
 - The criteria are CC3, CC13 and the part of CC1 about `readBankConsent`, `aggregatorOptions`, the type `BankConsent` and
@@ -86,6 +106,14 @@ Decided in the spec session, unattended:
 - Fact labels in the SPEC's open questions now agree with `data/facts.json`; no label in `data/` was changed. [V]
 - The lint rule on imports refuses `../adapters/enable-banking/index.js`, although the module rules allow it. The coding
   session turns it off on that line, as `src/ingest/route.ts` does (T068); the lint configuration is not changed. [L]
+
+Decided in the tests session, unattended:
+- A synthetic stored document has no `"_synthetic"` key, because the check allows no other key. The fixture file has the mark
+  outside the document. [V]
+- A fact with the unit `account_number` is accepted, because the SPEC reads the values with `asText`, which takes that unit
+  too. [L]
+- The stub in `index.ts` turns off the lint rule on unused parameters for the whole file. That line goes when the functions
+  are built. [L]
 
 Follow-ups:
 - T074: SR1 and its test, the export test of CC1, and the rest of CC1.
