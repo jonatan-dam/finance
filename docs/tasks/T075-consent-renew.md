@@ -58,9 +58,20 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with renewals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T075-plan.md` is ready for the plan gate.
-- **Done:** the plan, 4 steps without an open question, commit `T075: hand-off plan`. Before it, the approved tests below,
-  commit `T075: hand-off tests`. The public API does not change, so there are no new stubs.
+- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T075-plan.md` are built.
+- **Done:** commits `T075: start a renewal, tell the user, and replace the earlier consent` (step 1) and `T075: suggest earlier
+  links, confirm changed links, and check the new session` (steps 2 to 4 in one commit). No approved test, helper or fixture
+  changed. All 446 tests of `src/consent-command` pass.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm test`: 9 tests in `src/actual-sync` (B11, B14), inside the AI sandbox only; 9724 others pass. So
+  `pnpm check` stops there in the sandbox, and its other parts were run one by one: types, lint, tool tests, golden, fixtures,
+  secrets and public check pass. `format:check` reports no fixes, but also a diagnostic of an internal Biome error, whose cause
+  was not looked into; the changed files are formatted.
+- **Files changed:** `src/consent-command/` (`give.ts`, `linking.ts`, `output.ts`, `start.ts`, `stored-document.ts`),
+  `docs/tasks/T075-consent-renew.md`, `docs/STATUS.md`
+
+From the earlier phases:
+- The approved tests, commit `T075: hand-off tests`:
   - New `give.renew.examples.test.ts`: CC21 (G2, G3, G4, G7, G13 to G15, each after a real G1), CC7 (what imports read before
     and after step 8), CC27.
   - New `give.renew.linking.test.ts`: CC7 (suggestions, and each case without one), CC8, and CC10 for a renewal that is not
@@ -81,12 +92,6 @@ The property tests of SPEC § Invariants, "The command", now also cover sequence
 - Proof: 241 tests in 8 files pass with the throwaway implementation. Shown to fail: 86 on the stubs, 5 on 32 deliberate
   faults, 0 by the type check only. Not checked (names that existed before): 150. Slow (over 1 s): the property test of
   `give.properties.test.ts` (5.4 s; it has a time limit of its own, 120 s).
-- **Next step:** plan gate, then the implement phase: step 1 of the plan (`start.ts`, `stored-document.ts`, `output.ts`,
-  `give.ts` in `src/consent-command/`).
-- **Failing checks:** `pnpm test`, as expected until the implement phase: 86 tests of `src/consent-command` in 8 files, because
-  the existing code refuses a bank that has a consent. Also 9 tests in `src/actual-sync` (B11, B14), inside the AI sandbox only.
-  Types pass, and so does lint for the module and the test helpers; the other checks were not run in this phase.
-- **Files changed:** `docs/tasks/T075-plan.md`, `docs/tasks/T075-consent-renew.md`, `docs/STATUS.md`
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them

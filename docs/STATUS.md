@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T075 (consent command: renew a consent): the plan is written (4 steps), and the plan gate is next. The tests of a renewal fail until the implement phase, as expected; no question for the owner.
+T075 (consent command: renew a consent): implemented as planned (4 steps), and all tests of the module pass [V]; the review is next. No question for the owner.
 T074 (give a first consent): **merged**. One refusal test (config path) fails by chance in about 1 of 100 runs on `main` [V]; T075's tests repair its helper. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T074, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed three times under load (last in the implement phase of T073) and passed when run again; likely timing [L].
