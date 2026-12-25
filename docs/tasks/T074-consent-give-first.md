@@ -76,8 +76,9 @@ Not in this task:
 The invariants of SPEC § Invariants, "The command", become property tests for sequences of `give`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, unattended; waits for the tests gate.
-- **Done:** interface stubs (`runConsentCommand`, `ConsentCommandIo`), eight new test files, two changed ones and a helper:
+- **Phase and state:** plan phase done, unattended; `docs/tasks/T074-plan.md` (7 steps) is ready for the plan gate.
+- **Done:** the plan (commit "T074: hand-off plan"). Before it, the tests phase: interface stubs (`runConsentCommand`,
+  `ConsentCommandIo`), eight new test files, two changed ones and a helper:
   - `src/consent-command/give.refusals.test.ts`: CC2 (each refusal, and the order of § Start with several causes), CC24.
   - `src/consent-command/give.examples.test.ts`: CC4, CC21 (G1, G5, G6, G8 to G12), times in `sync.timezone`.
   - `src/consent-command/give.paste.test.ts`: CC5 (the start, the bank's address, each rule for the pasted text).
@@ -93,11 +94,11 @@ The invariants of SPEC § Invariants, "The command", become property tests for s
 - Proof: 259 tests in 10 files pass with the throwaway implementation. Shown to fail: 248 on the stubs, 5 on 41 deliberate
   faults, 2 by the type check only. Not checked (names that existed before): 4. Slow (over 1 s): the property test (1.5 s; it
   has a time limit of 120 s).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: 248 of these 259 tests fail on the stubs, as intended before the implementation.
-  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass; `pnpm check` was not run.
-- **Files changed:** the files above, `src/consent-command/index.ts`, `src/consent-command/types.ts`, this file,
-  `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/consent-command src/secret-refs/secret-refs.boundaries.test.ts`: 248 tests
+  fail on the stubs, as intended before the implementation (seen again in the plan phase). `pnpm typecheck` passes;
+  `pnpm check` was not run.
+- **Files changed (plan phase):** `docs/tasks/T074-plan.md`, this file, `docs/STATUS.md`.
 - Not tested: that the key is overwritten with zeros, and the wait of 1000 ms for a locked file (neither can be seen from
   outside without a change of the API or a slow test). "No new dependency" (CC1) is covered by B15, as in T073.
 
@@ -146,6 +147,13 @@ Decided in the tests session, unattended:
 - The other process of CC25 saves one sealed row inside `now()`, through a separate connection. [U]
 - The overview lists the links in the order in which the accounts were delivered. [U]
 - The id of a new consent is drawn in step 8, so an exception from `randomBytes` for it gives 2 and ends the session. [U]
+
+Decided in the plan session, unattended:
+- The three SPEC-QUESTION lines are built as recommended; they are the open questions of the plan. [U]
+- `start.ts` is the only new file that imports `src/secret-refs`. [U]
+- An exception from `now()` in the change of step 6 sends no request to end the session: the entry stays, and the user is
+  told, as § Exit codes says. [U]
+- A stored document that cannot be read is reported once per run, not in both steps 9 and 11. [U]
 
 Decided when the task was created:
 - Risk is `security`: the task handles session ids, one-time codes, the signing key and requests to the aggregator. [L]
