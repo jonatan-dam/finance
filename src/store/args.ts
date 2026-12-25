@@ -100,6 +100,21 @@ export function checkNonNegativeSafeInteger(n: unknown, name: string): void {
     throw new RangeError(`${name} must be a non-negative safe integer`);
 }
 
+/**
+ * Largest `PRAGMA busy_timeout` that SQLite takes, in milliseconds. SQLite ignores a larger one without
+ * an error, so the store would not wait for a lock at all. A technical constant of SQLite, not config
+ * and not a fact (T076).
+ */
+const MAX_BUSY_TIMEOUT_MS = 2_147_483_647;
+
+/** Throws `RangeError` unless `n` is an integer from 0 to `MAX_BUSY_TIMEOUT_MS`. */
+export function checkBusyTimeout(n: unknown): void {
+  if (!(typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= MAX_BUSY_TIMEOUT_MS))
+    throw new RangeError(
+      `busyTimeoutMs must be an integer from 0 to ${String(MAX_BUSY_TIMEOUT_MS)}`,
+    );
+}
+
 export function checkPositiveSafeInteger(n: unknown, name: string): void {
   if (!isPositiveSafeInteger(n)) throw new RangeError(`${name} must be a positive safe integer`);
 }
