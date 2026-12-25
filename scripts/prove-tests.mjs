@@ -17,6 +17,7 @@ import { lstatSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { runLimited } from "./limits.mjs";
 
 export const SCRATCH = ".scratch";
@@ -204,7 +205,8 @@ function prove({ root, base, pnpm, env, limitMs, wrap, tempDir }) {
   // 3. Lint and all tests hold as well: a change can break a test in a file it did not touch.
   const lint = exec(dir, ["eslint", "."]);
   if (lint.status !== 0) {
-    const lines = `${lint.stdout}\n${lint.stderr}`.split("\n").map((l) => l.trim());
+    const text = stripVTControlCharacters(`${lint.stdout}\n${lint.stderr}`); // coloured in a terminal
+    const lines = text.split("\n").map((l) => l.trim());
     const problems = lines.filter(Boolean).map((l) => l.replace(`${dir}/`, ""));
     no(`lint fails ${where}: ${list(problems, 8)}`);
   }
