@@ -118,8 +118,10 @@ phases, frozen tests, checks and privacy scan are the same. Different is:
   the facts log keeps both entries, one session may resolve other code and documents, and a conflict in
   tests, SPECs, `data/` or locked files undoes the merge and sets the task aside. Reviews that no longer cover
   the branch run again. GitHub merges only the exact commit that was tested.
-- **CI fails:** back to coding if `pnpm check` fails here too. Otherwise the failed job runs again once, and then
-  the tests phase gets the names of the failing test files. Text from GitHub is never given to Claude.
+- **CI fails:** back to coding if `pnpm check` fails here too. A CodeQL alert goes back once, to the tests phase
+  or to coding, by the file it is in; if it is still there after that, the task is set aside. Otherwise the
+  failed job runs again once, and then the tests phase gets the names of the failing test files. Text from
+  GitHub is never given to Claude, only names of files that exist here and an alert's line and rule id.
 - **The box.** `pnpm check` and `pnpm test:prove` run in `bwrap`: no network, an empty home folder, and only the
   repository to write in. Only the secrets scan and the privacy scan run outside it.
 - **The record.** Decisions are in `.claude/state/approvals.log` as "automatic". Questions, choices made without

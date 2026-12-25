@@ -291,7 +291,19 @@ describe("unattended: gates", () => {
     assert.match(told, /criterion gone or changed in src\/core\/SPEC\.md: refuses zero/);
     assert.doesNotMatch(told, /second line/);
     assert.match(told, /tests gone from src\/core\/old\.test\.ts: refuses zero/);
-    assert.equal(inboxLines(dir).filter((l) => / loosened /.test(l)).length, 3);
+    const listed = () => inboxLines(dir).filter((l) => / loosened /.test(l)).length;
+    assert.equal(listed(), 3);
+    // the next gate tells its reviewer again, but the inbox has each line once; unblock keeps that
+    const st = state(dir).T001;
+    writeState(dir, {
+      T001: { ...st, phase: "[tests]", gates: { spec: st.gates.spec }, blocked: "synthetic" },
+    });
+    assert.equal((await run(dir, {}, ["unblock", "T001"])).code, 0);
+    const again = await run(dir, { claude: [gateEntry(T, "tests")] }, ONCE);
+    assert.equal(again.code, 0, again.err);
+    const facts = sessionsOf(again, "gate-tests")[0].env.FINANCE_EVIDENCE;
+    assert.match(facts, /criterion gone or changed in src\/core\/SPEC\.md: refuses zero/);
+    assert.equal(listed(), 3);
   });
 });
 

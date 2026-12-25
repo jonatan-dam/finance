@@ -852,8 +852,9 @@ function unblock(ctx, [id, phase]) {
     delete t.timeouts;
     delete t.why;
     if (t.auto) {
-      const { asked = [], waiting = [], disputed, checked } = t.auto;
-      t.auto = { asked: uniq([...asked, ...waiting]), disputed, checked }; // counters start again
+      const { asked = [], waiting = [], disputed, checked, loosened } = t.auto;
+      // counters start again
+      t.auto = { asked: uniq([...asked, ...waiting]), disputed, checked, loosened };
     }
     if (phase && phase !== t.phase) delete t.phase_base;
     if (phase) t.phase = phase;

@@ -5,7 +5,8 @@
 // task aside with one question. Checks that run a session's code run in a box (scripts/box.mjs).
 // Everything is written to .claude/state: approvals.log (every decision, "automatic: ..."),
 // inbox.log (questions, decisions taken, follow-ups, checks by hand). Text from GitHub is never
-// given to claude, except names of test files that exist in the repository.
+// given to claude, except names of files that exist in the repository, and the line and rule id of a
+// code scanning alert.
 
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -262,7 +263,9 @@ export async function autoGate(ctx, task, gate) {
     "approved",
     `automatic: gate-reviewer, ${n} items, no blocking no`,
   );
-  for (const l of loose) inbox(ctx, task, "loosened", l);
+  const logged = auto(ctx, task).loosened ?? [];
+  for (const l of loose.filter((x) => !logged.includes(x))) inbox(ctx, task, "loosened", l);
+  setAuto(ctx, task, { loosened: uniq([...logged, ...loose]) });
   tellOwner(ctx, task, gate);
   return true;
 }
@@ -551,7 +554,7 @@ async function ship(ctx, task, m) {
     fail(`${m.label}: the PR title or body failed public-check; nothing was pushed`);
   const num = runner.openPr(ctx, m, runner.findPr(ctx, m.branch).open ?? "");
   const failed = await runner.watchChecks(ctx, m.branch);
-  if (failed) return ciFailed(ctx, task, m, failed);
+  if (failed) return ciFailed(ctx, task, m, failed, num);
   if (!isAncestor(ctx, fetchMain(ctx), "HEAD")) {
     const moved = (auto(ctx, task).moved ?? 0) + 1;
     if (moved > ctx.runner.auto.main_moves_max)
@@ -569,17 +572,80 @@ async function ship(ctx, task, m) {
   ctx.io.out(`${m.label}: merged without a question`);
 }
 
+/** CodeQL's rule ids: "js/incomplete-sanitization", "actions/untrusted-checkout/high". */
+const RULE_ID = /^[a-z]+(?:\/[a-z0-9-]{1,80}){1,2}$/;
+
 /**
- * CI failed. If pnpm check fails here too, coding repairs it with the local output. Else the failed
- * job runs again once; then the tests phase gets the names of the failing test files, once.
+ * The open code scanning alerts of the PR in files that the branch changes: {file, line, rule}. Only
+ * these three are read, and only in the expected form; never a message. No alerts if gh fails.
  */
-async function ciFailed(ctx, task, m, why) {
+function codeAlerts(ctx, task, num) {
+  if (!/^\d+$/.test(num)) return [];
+  const url =
+    `repos/{owner}/{repo}/code-scanning/alerts?pr=${num}` +
+    "&state=open&tool_name=CodeQL&per_page=100";
+  const jq =
+    ".[] | [.rule.id, .most_recent_instance.location.start_line, " +
+    ".most_recent_instance.location.path] | @tsv";
+  const r = gh(ctx, ["api", url, "--jq", jq]);
+  if (r.status !== 0) return [];
+  const tracked = new Set(lib.nul(gitOut(ctx, ["ls-files", "-z"], true)));
+  const mine = diffNames(ctx, `main...${task.branch}`).filter(
+    (f) => tracked.has(f) && !matchList(f, ctx.runner.owner_only_globs),
+  );
+  return r.stdout.split("\n").flatMap((l) => {
+    const [rule = "", line = "", file = ""] = l.split("\t");
+    const good = RULE_ID.test(rule) && /^[1-9]\d{0,6}$/.test(line) && mine.includes(file);
+    return good ? [{ file, line, rule }] : [];
+  });
+}
+
+/** Send the task back once for its alerts: to tests if one is in a test file, else to coding. */
+function alertsFound(ctx, task, m, alerts) {
+  const list = (all) =>
+    uniq(all.map((a) => `${a.file}:${a.line} (${a.rule})`))
+      .slice(0, 10)
+      .join(", ");
+  const st = auto(ctx, task);
+  if (st.sent?.alerts)
+    setAside(
+      ctx,
+      task,
+      `CodeQL still reports ${list(alerts)} for ${m.branch}, after one repair. If it is a false ` +
+        "alarm, dismiss it in the PR on GitHub first. Go on?",
+    );
+  setAuto(ctx, task, { sent: { ...st.sent, alerts: true } });
+  const why = (all) =>
+    "CodeQL on GitHub reports the code at the end of this text. If the problem is real, repair it. If it " +
+    "is a false alarm, write the code in another way that the rule does not match, with the same " +
+    `behaviour; a test checks no less. Do not add a comment that turns the rule off: ${list(all)}`;
+  const inTests = alerts.filter((a) => matchList(a.file, ctx.runner.frozen_test_globs));
+  const inCode = alerts.filter((a) => !inTests.includes(a));
+  if (!inTests.length) return moveTo(ctx, task, "implement", why(inCode));
+  moveTo(ctx, task, "tests", why(inTests));
+  if (inCode.length)
+    update(ctx, task, (t) => {
+      t.why = { implement: oneLine(why(inCode), 1000), ...t.why };
+    });
+}
+
+/**
+ * CI failed. If pnpm check fails here too, coding repairs it with the local output. A code scanning
+ * alert goes back once, to the phase that owns the file. Else the failed job runs again once; then
+ * the tests phase gets the names of the failing test files, once.
+ */
+async function ciFailed(ctx, task, m, why, num) {
   if (why !== "PR checks failed") fail(`${m.label}: ${why}; not merging`);
   const local = pnpmProblem(ctx, ["check"], "pnpm check");
   if (local) return checkFailed(ctx, task, local);
   const head = branchHead(ctx, task.branch);
   const jq = '.[] | select(.bucket == "fail") | .link';
   const links = gh(ctx, ["pr", "checks", m.branch, "--json", "bucket,link", "--jq", jq]).stdout;
+  // the result of code scanning is a check of its own, not a job of GitHub Actions
+  if (links.split("\n").some((l) => l.trim() && !l.includes("/actions/runs/"))) {
+    const alerts = codeAlerts(ctx, task, num);
+    if (alerts.length) return alertsFound(ctx, task, m, alerts);
+  }
   const runs = uniq([...links.matchAll(/\/actions\/runs\/(\d+)/g)].map((x) => x[1]));
   const st = auto(ctx, task);
   if (st.ci_rerun !== head && runs.length) {
