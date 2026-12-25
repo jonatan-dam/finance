@@ -41,24 +41,16 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T076-plan.md`, 3 steps, no open questions (commit "T076: hand-off plan"). Before it, the spec ("T076: hand-off
-  spec") and the tests ("T076: hand-off tests"):
-  - `src/store/scenarios.arguments.test.ts`: S4, `busyTimeoutMs` 2147483648 and 2^53 − 1 are refused, 2147483647 is accepted.
-  - `src/store/scenarios.repository.test.ts`: Scenarios example 15, as the last step of the examples in order.
-  - `src/store/baseline.test.ts`: S33, a named pipe without a writer (also Baseline example 8), and one that holds valid JSON, from
-    which nothing is read (§ Baseline, step 2).
-  - `src/store/import-data.arguments.test.ts`: IM6, a `putRaw`, a `putBalance` or an element of a record list that is not an
-    object, for elements alone and after a valid one; and with a state that cannot be written the error is still the `RangeError`.
-  - `src/store/import-data.test.ts`: IM7, Import data example M10, as the last step of the examples in order.
-  - `tests/helpers/files.ts`: `withUnwrittenPipe`, which frees a call that waits for a writer, so that the test fails by itself.
-  - `src/store/types.ts`: only the comment of `busyTimeoutMs`, as in the SPEC.
-- Proof: 220 tests in 5 files pass with the throwaway implementation. Shown to fail: 4 on the stubs, 31 on 6 deliberate faults, 0 by
-  the type check only. Not checked (names that existed before): 185. Slow (over 1 s): none.
-- **Next step:** implement phase: step 1 of the plan (`checkBusyTimeout` in `src/store/args.ts`, called in `src/store/open.ts`).
-- **Failing checks:** `pnpm test`: 4 new tests fail until gaps 1 and 2 are closed (`busyTimeoutMs` 2147483648 and 2^53 − 1, Scenarios
-  example 15, the pipe without a writer, which takes 5 s to fail). The 9 tests of B11 and B14 fail in the AI sandbox only.
-- **Files changed:** in this phase `docs/tasks/T076-plan.md`, `docs/STATUS.md`, this file
+- **Phase and state:** implement phase done; all 3 steps of the plan, without deviations.
+- **Done:**
+  - "T076: refuse a busy timeout that SQLite ignores": `checkBusyTimeout`, called by `openStore` before anything touches disk.
+  - "T076: open the baseline without waiting for a named pipe": `O_NONBLOCK` in `readBaseline`.
+  - Gap 3 needed no change of code; its tests pass.
+- **Next step:** review and security pass of the branch.
+- **Failing checks:** `pnpm test`: 9 of 9764 tests fail, all of them B11 and B14 (`src/actual-sync`), which fail in the AI sandbox only.
+  So `pnpm check` as one command stops there in the sandbox; its parts were run one by one, and all the others pass (types, lint,
+  format, tool tests, golden, fixtures, secrets, public check).
+- **Files changed:** `src/store/args.ts`, `src/store/open.ts`, `src/store/baseline.ts`, `docs/STATUS.md`, this file
 
 ## Decisions and assumptions (with labels)
 Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
