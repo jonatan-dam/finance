@@ -94,6 +94,13 @@ export function aggregatorOptions(
 unknown or repeated one, another order, `--forget=<bank>`. A refusal never repeats an argument, because it could be a
 pasted secret.
 
+Details (T074):
+
+- A `<bank>` that is empty or starts with `-` gives the usage message. Any other text that is not a configured bank is
+  refused in step 3 of §Start.
+- **Until they are built**, the valid forms of `status` and `revoke` give exit code 1 with `this command is not built yet`,
+  before anything is read. The task that builds them removes this.
+
 #### Stored document
 
 One document per bank, saved with `consents.save`. `<instant>` is a text that equals `toISOString()` of the instant it
@@ -133,6 +140,10 @@ type StoredConsent = {
 - **Change.** A change is applied to the newest document: load, check, change, save. After a `revision-conflict` it is
   loaded again, at most 3 tries in all, then the error `conflict`. Any other store error is `storage`. Every change also
   drops the entries of `toEnd` and `mayBeOpen` whose instant is not after `now`, because those sessions have expired.
+- **Details of a change** (T074). Each try does, in this order: load, check, read `now()`, drop the expired entries, make
+  the change, check the result with the rules of "Check on read", save. A result that is not valid is not saved and gives
+  `stored-invalid`. A change that removes an entry removes one entry, and succeeds when it is already gone. An exception from
+  the store counts as `storage`. A `storage` error is not tried again.
 
 #### Start of a command
 
@@ -141,14 +152,25 @@ In this order; the first failure gives exit code 1 and its message (§Messages).
 1. **Arguments.** For `give`, `interactive` must also be true: a pasted URL never comes from an argument, a file or a pipe.
 2. **Config**: `configPathFromEnv(env)`, then `loadConfig`.
 3. **Bank** (not `status`): `<bank>` is a configured bank on this route. For `give`, `checkBank` accepts it, and at least
-   one configured account has it as its `bank`. For `revoke --forget`, see §Revoke.
+   one configured account has it as its `bank`. For `give`, the query of `redirect_url` then has no parameter `state`, `code`
+   or `error`, because the pasted address could never be read (T074). For `revoke --forget`, see §Revoke.
 4. **Facts** (`give`, `revoke`, `status --check`): `loadFacts(factsPath)`, then `aggregatorOptions`. For `give` also
    `consentValidUntil(now, consent_days, max)`, with the profile's `consent_days` and the fact `psd2.consent.max_days`.
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes. For
    `give` and `revoke` then the bank's `credentials_ref` as text, and `createSigner`.
 6. **Store**: `openStore`. From here on it is closed before the command resolves, whatever happens.
-7. **Stored document** of the bank (not `status`): loaded and checked.
+7. **Stored document** of the bank (not `status`): loaded and checked. Until the renewal is built, `give` is refused here
+   when `current` is not null, also when that consent has expired (T074). Entries in `toEnd` and `mayBeOpen` do not refuse it.
 8. `stopped()` is true: `stopped by a signal`.
+
+Details (T074):
+
+- In step 4 the six facts of `aggregatorOptions` are read before `psd2.consent.max_days`. That fact is `unknown` when its
+  value is "unknown" or the file does not have it, and `invalid` when its unit is not `days`. `now()` is read once here. The
+  end that follows from it is the one that is requested, and the one that step 4 of `give` notes.
+- In step 5 the secrets are read in the order given. The key is overwritten with zeros once `openStore` has returned.
+- Opening the store can create or migrate its file. "Nothing changed" means that no row of `bank_consents` is added or
+  changed.
 
 **`aggregatorOptions`** takes the retry, page and time settings from the config and the rest from these facts. A fact with the
 value "unknown" gives `fact-unknown`; one that does not have the form gives `fact-invalid`. Only the id is reported.
@@ -184,20 +206,23 @@ consent.
 1. **Start.** `state` is 32 random bytes as base64url without padding. It is kept in memory only. The command calls
    `startAuthorization` with the bank's `aspsp`, the end from §Start, the configured `redirect_url` and `state`. On an error
    it reports the kind and goes to step 9.
-2. **Address.** The answer's URL must be an `https:` URL of at most 4096 characters without a user name or password; else it
-   is reported as `invalid-response`, and step 9 follows. It is printed as `URL.href`, which holds no control character. The
-   user opens it by hand; the command starts no browser and opens no port.
+2. **Address.** The answer's URL must be an `https:` URL without a user name or password, and both its text and its
+   `URL.href` have at most 4096 characters; else it is reported as `start failed: invalid-response`, and step 9 follows. It
+   is printed as `URL.href`, which holds no control character. The user opens it by hand; the command starts no browser and
+   opens no port.
 3. **Paste.** The user approves at the bank, is sent to `redirect_url`, and pastes the address of that page. It is read with
    `hidden: true` and is never shown, logged or stored. Rules, in this order; surrounding white space is ignored:
-   1. at most 8192 characters, a URL whose origin and path equal those of `redirect_url`, else `wrong-address`;
+   1. at most 8192 characters, a URL without a user name or password whose origin and path equal those of `redirect_url`,
+      else `wrong-address`;
    2. exactly one parameter `state`, equal to `state`, else `other-attempt`;
    3. no parameter `error`, else `not-approved`: this ends the attempt (step 9);
    4. exactly one non-empty parameter `code`, else `no-code`.
 
    After `wrong-address`, `other-attempt` or `no-code` the command says which rule failed and asks again, at most 3 times in
    all. Null from `ask` ends the attempt (step 9). The names of the parameters are [V] (fact `enable_banking.api.redirect_parameters`).
-4. **Note the exchange.** A change adds the requested end of the consent to `mayBeOpen`. If it fails, or `stopped()` is true,
-   the code is not exchanged, and step 9 follows.
+4. **Note the exchange.** A change adds the requested end of the consent to `mayBeOpen`. If it fails, or `stopped()` is true
+   before or after it, the code is not exchanged, and step 9 follows. When the entry was already saved, a change first
+   removes it, because no session can exist.
 5. **Exchange**: `completeAuthorization` with the code and `state`.
    - `rate-limited`, `consent-expired`, `state-mismatch`, or `client-error` with a status from 400 to 499: the aggregator
      made no session. A change removes the entry of step 4.
@@ -205,15 +230,15 @@ consent.
    - Both are reported with their kind, and step 9 follows.
 6. **Save the session.** One change adds the session to `toEnd` and removes the entry of step 4. If it fails, the command
    calls `revokeSession` at once with the session id from memory. When that succeeds, it tries once to remove the entry; when
-   not, the entry stays and the command says that a session may be open. Exit code 2.
+   not, the entry stays and the command says that a session may be open. Step 9 follows. Exit code 2.
 7. **Link** (§Linking). When it gives no links, step 9 follows.
 8. **Use it.** One change makes the new session `current`, with a new id of 16 random bytes in hex, and takes it out of
    `toEnd`. The session that was `current` goes to `toEnd`. When the newest document has another `current.id` than the one
    read at the start, or the new session is no longer in its `toEnd`, another command has acted in the meantime: the change
    is not made (`conflict`). When this step fails, a new session that is still in `toEnd` is ended by step 9.
 9. **End sessions** (§Ending sessions).
-10. **Check after a renewal.** When step 8 succeeded and step 9 ended the earlier session with a request, the command calls
-    `sessionStatus` for the new one, because it is unknown whether ending the old one can end the new one too [?] (fact
+10. **Check after a renewal.** When step 8 succeeded and step 9 ended any session with a request, the command calls
+    `sessionStatus` for the new one, because it is unknown whether ending an old one can end the new one too [?] (fact
     `enable_banking.api.session_end_effect`). A session that is not active, or an error, is reported. `consent-expired`
     counts as not active, here and in `status --check`.
 11. **Summary**: the lines of §Status for this bank. When step 8 did not succeed, the last line on stderr says that nothing
@@ -221,12 +246,35 @@ consent.
 
 A `stop` after step 5 has begun never ends the command at once: the exchange is finished, and steps 6 and 9 are always done.
 
+Details (T074):
+
+- **What T074 builds**: all steps except step 10, for a bank whose `current` is null. So a `give` that ends a session left
+  over from an earlier try does not check the new one yet. The task for the renewal adds that, before the entry file lets
+  anyone start the command.
+- **Random bytes** of another length than was asked for count as an exception (§Exit codes).
+- **Stop signal.** `stopped()` is read in step 8 of §Start, before and after every `ask`, and before and after the change of
+  step 4. When it is true before or after an `ask`, that counts as null from `ask`. A signal after the last answer of step 7
+  changes nothing: the consent is saved, and the result decides the exit code.
+- **Paste.** The parameters are read with `URLSearchParams`. The fragment, other parameters and the order do not matter. After
+  the third unusable text the attempt ends (step 9), with no other line than the one for that text.
+- **Exchange.** An error that the first point of step 5 does not name keeps the entry: a network failure, a time-out, a 5xx, a
+  3xx, or an answer without a session that can be read. When the change that removes the entry fails, the command reports
+  `not saved`, and the entry stays.
+- **Step 6.** `ok` and `consent-expired` of `revokeSession` count as success, as in §Ending sessions. The time that is shown
+  is the instant of the entry.
+- **Step 8.** For a first consent the `current.id` read at the start is null, so any `current` in the newest document gives
+  `conflict`. A session whose end has passed during the linking was dropped from `toEnd`, which gives `conflict` too.
+- **Steps 9 and 11** load the document again. When it cannot be read, the command says so, and the exit code is 2.
+
 #### Linking
 
 The accounts of the session are handled in the order delivered and numbered from 1. Names and number ends appear only in
 the text of a prompt, never on `out` or `err`.
 
-- When the session's end is not after `now`, or no account is in NOK, there are no links (`nothing-to-link`).
+- An account with the uid of an earlier one in the answer is left out, and counts with the accounts without a uid (T074).
+  Otherwise the document could not be saved.
+- When the session's end is not after `now`, or no account is in NOK, there are no links (`nothing-to-link`). The numbers of
+  accounts left out are reported before this, and before the first question.
 - **One question per account in NOK**, as long as a configured account of the bank is left. The prompt shows the account's
   number, name, `…` and number end (`no name` and `no number` when null), and a numbered list of the configured accounts of
   the bank, in config order, that are not linked yet. The answer is trimmed: a number from the list links, `s` skips, and an
@@ -242,6 +290,21 @@ the text of a prompt, never on `out` or `err`.
   linked now, or is linked to an account with another `matchKey` (both not null), the prompt names it and only the full word
   `yes` saves. An import history continued with another account's data cannot be repaired by the app.
 - Zero links, or null from `ask` at any point, gives no links (`not-linked` or `stopped`).
+
+Prompts (T074). The parts of a prompt are lines separated by `\n`; the last one ends with one space and no line break. An
+account is shown as `account <number>: <name> …<number end>`, with `no name` for a name that is null and `no number` in place
+of `…<number end>`. The number is the account's place in the adapter's `accounts`, so an account that is left out leaves a gap.
+
+| Prompt | Lines | `hidden` |
+|---|---|---|
+| step 3 of `give` | `paste the address of the page you were sent to (it is not shown): ` | true |
+| question | the account; `  <n> <account id>` for each configured account in the list; `a number links, s skips: ` | false |
+| overview | for each link the account, then ` -> <account id>`; `not linked: <account ids, separated by ", ">` when there are any; `y saves, n starts again: ` | false |
+
+- After trimming, an answer matches exactly: a number `^[1-9][0-9]*$` within the list, `s`, `y` or `n`, in lower case. An
+  empty answer without a suggestion asks again. There is no limit on asking again; null always ends it.
+- With zero links the overview is not shown. The number of questions is limited by the size of the answer, which the HTTP
+  client limits.
 
 #### Ending sessions
 
@@ -304,7 +367,9 @@ Details (T073):
 
 Every line of `out` and `err` is one of the forms below; `err` lines start with `finance consent: `. `<bank>` and
 `<account>` are ids from the config or the store, `<n>` is a decimal integer, and `<time>` is `YYYY-MM-DD HH:MM` in
-`sync.timezone`. `<kind>` is the kind of a typed error, with ` <status>` added for `client-error` and `server-error`.
+`sync.timezone`, cut to the minute. `<kind>` is the kind of a typed error, with ` <status>` added for `client-error` and
+`server-error`. A message of several lines, as `formatConfigIssues` can give, is one call of `err` per line. Those lines name
+the config file, as in the push command; no other line holds a path (T074).
 
 | On `out`, when | Line |
 |---|---|
@@ -342,13 +407,15 @@ Refusals of §Start, after `finance consent: `:
 | Cause | Message |
 |---|---|
 | Arguments | `usage: give <bank> \| status [--check] \| revoke [--forget] <bank>` |
+| `status` or `revoke`, until they are built (T074) | `this command is not built yet` |
 | Not a terminal | `give needs a terminal` |
 | Config, secrets | the lines of `formatConfigIssues`; the text of `formatSecretError` |
 | Bank | `the bank is not in the config, or does not use the aggregator` |
-| Setup | `<bank>: <kind>` for an error of `checkBank` or `consentValidUntil`; `<bank>: no account is configured` |
+| Setup | `<bank>: <kind>` for an error of `checkBank` or `consentValidUntil`; `<bank>: no account is configured`; `redirect_url must not have a parameter state, code or error` |
 | Facts | `facts: cannot be read`; `fact <id>: <unknown or invalid>` |
 | Credentials | `<bank>: the credentials do not have the right form` |
 | Store | `store: <kind>`; `<bank>: the stored consent cannot be read: <kind>` |
+| `current` is not null, until the renewal is built (T074) | `<bank>: has a consent already; renewing it is not built yet` |
 | Stop, exception | `stopped by a signal`; `unexpected error` |
 
 #### Exit codes
@@ -362,6 +429,10 @@ Refusals of §Start, after `finance consent: `:
 `runConsentCommand` never rejects. An exception from `out` or `err` is ignored. An exception before the first request or
 change gives 1; a later one gives 2, both with `unexpected error`. When it comes after step 6 of `give`, §Ending sessions
 is still tried once.
+
+Details (T074): this holds for an exception from every function of `io` except `out` and `err`. When it comes while the entry
+of step 4 is in the store, the entry stays, and the line about a session that may be open is written too. No summary follows
+an exception.
 
 #### Imports and disk
 
@@ -415,6 +486,10 @@ of its open sessions. The real adapter runs on top of it. No test uses the inter
 T073 needs only a store with a synthetic key in a temporary directory, synthetic facts and a synthetic config: no RSA key,
 `ask` or `HttpClient`.
 
+T074's tests can make a save fail without a change to the public API: with `storage` while a second connection of the test
+holds the write lock of the store file, and with `revision-conflict` when the injected `now`, which each try reads between its
+load and its save, saves through a second open store.
+
 ### Every task of this module
 
 - [ ] CC1 `src/consent-command/index.ts` exports exactly `runConsentCommand`, `readBankConsent`, `aggregatorOptions` and the
@@ -443,31 +518,54 @@ Also CC1 for T073's exports, and CC21 for O1 to O8 and I1 to I10.
 
 ### Give a first consent (T074)
 
-Also the rest of CC1, and CC21 for G1, G5, G6 and G8.
+Also the rest of CC1, and CC21 for G1, G5, G6 and G8 to G12. The test-writer changes two approved tests: the export test of
+CC1 (`src/consent-command/consent-command.exports.test.ts`), and the test of SR1
+(`src/secret-refs/secret-refs.boundaries.test.ts`), which lists the files that import `src/secret-refs`. The files that T073
+built still do not import it.
 
 - [ ] CC2 Each refusal of §Start gives 1 with its message, sends no request and changes no row: every wrong form of the
-      arguments, `give` with `interactive` false, a bank that is unknown or on another route, a bank without accounts,
-      `consent_days` above the fact, each fact of `aggregatorOptions` unknown or with a wrong form, each missing secret,
-      wrong credentials, a wrong store key, and a stored document that is not valid. No message holds a marker from the
-      arguments, the facts or the secrets.
+      arguments, `give` with `interactive` false, a config that is missing or not valid, a bank that is unknown or on another
+      route, an error of `checkBank`, a bank without accounts, a `redirect_url` with a parameter `state`, `code` or `error`, a
+      facts file that cannot be read, each fact of `aggregatorOptions` and `psd2.consent.max_days` unknown or with a wrong
+      form, `consent_days` above the fact, each missing secret, wrong credentials, a wrong store key, a stored document that
+      is not valid, and a stop signal that has come by step 8. With two causes, the first one in the order of §Start is
+      reported. No message holds a marker from the arguments, the facts or the secrets.
 - [ ] CC4 A first `give` behaves as in G1: the bodies of `POST /auth` and `POST /sessions` are those of the adapter SPEC, with
-      the end from `consent_days`, and the stored document is as shown. Two runs use different `state` values and ids, and
-      each `state` is 43 characters long.
+      the end from `consent_days`, and the stored document is as shown. Each `state` is the base64url text of its 32 random
+      bytes, 43 characters long, and each id is the hex text of its 16. Two runs on two empty stores with different random
+      bytes use different `state` values and ids.
 - [ ] CC5 Each rule of step 3 is checked with a wrong text, and the next paste is asked for with `hidden: true`. After the
       third unusable text no `POST /sessions` is sent. `not-approved` ends the attempt at once. A redirect URL that itself
-      has a query string works. An address from the aggregator that breaks step 2 is not printed.
+      has a query string works. An address from the aggregator that breaks step 2 is not printed, and the exit code is 2. An
+      error of `POST /auth` gives `start failed` with its kind and exit code 2.
 - [ ] CC6 Linking follows §Linking: skipping, several accounts, another currency, an account without a name or number, no
-      question when every configured account is linked, an answer that is not in the list, `n` at the overview, and zero
-      links. Names and number ends occur only in prompts.
+      question when every configured account is linked, an answer that is not in the list, `n` at the overview, zero links, an
+      account with the uid of an earlier one, a session without an account in NOK, and a session whose end has passed. The
+      prompts have the lines of the table in §Linking. Names and number ends occur only in prompts.
 - [ ] CC9 For each error of the exchange, `mayBeOpen` is as in step 5: empty after a 400, 429 and a session error code, and
       kept after a 500, a time-out, a body that is not JSON and an answer without a session id. A kept entry is no longer
       shown and is dropped by the next change once its time has passed.
 - [ ] CC10 A failed save in step 6 leads to `DELETE /sessions/{id}` at once (G5), and so does a failed save in step 8, null
-      from `ask` at each question, and a stop signal at any point after the exchange. In each case the earlier consent is
-      unchanged and the exit code is 2.
+      from `ask` at each question, and a stop signal at any point from the start of the exchange to the last answer of the
+      linking. In each case the earlier consent is unchanged and the exit code is 2. A stop signal after the paste and before
+      the exchange sends no `POST /sessions`, gives 2 and leaves `mayBeOpen` empty.
 - [ ] CC14 With distinctive markers in the session ids, code, state, uids, match keys, names, number ends, credentials, secrets
       and paths, no line of `out` or `err` holds a marker (the bank's address aside), every line matches a form of §Output
-      or §Messages, and no file in the store directory holds a marker as UTF-8.
+      or §Messages, and no file in the store directory holds a marker as UTF-8. The only path in a line is that of the config
+      file, in the lines of `formatConfigIssues`.
+- [ ] CC24 What is not built yet is refused. Each valid form of `status` and `revoke` gives 1 with
+      `this command is not built yet`, also without a config. `give` for a bank whose `current` is not null, usable or
+      expired, gives 1 with its message, sends no request and changes no row. With `current` null and entries in `toEnd` and
+      `mayBeOpen`, `give` goes on.
+- [ ] CC25 A change drops the expired entries, and after a `revision-conflict` it is made again on the newest document. After
+      the third one it gives `not saved: conflict`. When, during the linking, another process has saved a `current` or has
+      removed the new session from `toEnd`, step 8 gives `not saved: conflict`, the document keeps the other `current` or
+      null, the new session is ended when it is still in `toEnd`, and the exit code is 2. A new session with an id that the
+      document already holds gives `not saved: stored-invalid`, a `DELETE` for it at once, and exit code 2.
+- [ ] CC26 `runConsentCommand` never rejects. An exception from `out` or `err` changes neither the exit code nor the stored
+      document. An exception from `randomBytes` for `state`, or bytes of another length, gives 1. An exception from `http`
+      during the exchange gives 2, keeps the entry in `mayBeOpen` and says that a session may be open. An exception from `ask`
+      during the linking gives 2 and ends the new session. The last three write `unexpected error`.
 
 ### Renew a consent (follow-up task)
 
@@ -522,6 +620,8 @@ Property tests over generated documents saved through the store, generated lists
   id of one of the six. It never throws, and `jwtLifetimeSeconds` is an integer from 1 to 3600.
 
 ### The command (the tasks that build it)
+
+T074 tests these with sequences of `give` for a bank that starts without a consent. The tasks after it add their commands.
 
 Property tests over generated sequences of commands with generated `ask` answers and account lists, where any one request,
 save or question fails or is stopped, or the process ends right after any one request or save:
@@ -590,10 +690,14 @@ is `2026-05-30T10:00:00Z`, shown as `2026-05-30 12:00`. Session 1 (`S-1`) has th
 | G2 renewal | after G1, on 2026-05-20 | `good`, empty, empty, `y` | `POST /auth`, `POST /sessions`, `DELETE` S-1, `GET` S-2 | exit 0; acc-004 → u3 and acc-003 → u4; a new consent id |
 | G3 stop while linking | after G1 | `good`, null | `POST /auth`, `POST /sessions`, `DELETE` S-2 | exit 2; `not linked: stopped`; `current` is still `S-1` |
 | G4 old session not ended | as G2, `DELETE` S-1 gives 500; later a third `give` | as G2 | as G2 without `GET`; later `DELETE` for S-1 and S-2 | exit 2 with `sessions still to be ended: 1`; after the third `give` exit 0 |
-| G5 save fails | as G1; the save of step 6 gives `storage` | `good` | `POST /auth`, `POST /sessions`, `DELETE` S-1 | exit 2; `not saved: storage` |
+| G5 save fails | as G1; the save of step 6 gives `storage` | `good` | `POST /auth`, `POST /sessions`, `DELETE` S-1 | exit 2; `not saved: storage`; when only that save fails, `toEnd` and `mayBeOpen` are empty afterwards |
 | G6 time-out | as G1; `POST /sessions` gives a time-out | `good` | `POST /auth`, `POST /sessions` | exit 2; `a session that the app cannot end may be open until 2026-05-30 12:00` |
 | G7 dropped link | after G1, session 2 has only u4 | `good`, empty, `y`, `yes` | as G2 | asked again after `y`; exit 0; `acc-004 not linked` |
 | G8 not approved | the pasted address has the right `state` and `error=x` | that address | `POST /auth` | exit 2; nothing stored |
+| G9 left over | as G8; the store has `current` null, `toEnd` with `S-0` until `2026-04-01T00:00:00.000Z`, and `mayBeOpen` with `2026-02-01T00:00:00.000Z` | as G8 | `POST /auth`, `DELETE` S-0 | exit 2; `toEnd` and `mayBeOpen` are empty |
+| G10 unusable texts | `give bank-b`, empty store | `x`; the redirect address with `?state=other&code=c`; the redirect address with the right `state` and no `code` | `POST /auth` | exit 2; `the pasted text is not usable:` with `wrong-address`, `other-attempt` and `no-code`; nothing stored |
+| G11 all skipped | as G1 | `good`, `s`, `s` | `POST /auth`, `POST /sessions`, `DELETE` S-1 | exit 2; `not linked: not-linked`; `current` is null, `toEnd` and `mayBeOpen` are empty |
+| G12 accounts left out | as G1; the answer has u1, u5 (in EUR), u1 again and u2 | `good`, `1`, `1`, `y` | as G1 | exit 0; `1 accounts in another currency`, `1 accounts without an id`; the questions are for accounts 1 and 4; the links are those of G1 |
 | S1 no consent | `status`, empty store | none | none | exit 0; `bank-b: no consent`, both accounts `not linked` |
 | S2 usable, expired | `status` after G1, on 2026-03-02 and on 2026-06-01 | none | none | exit 0; `usable until …`; `expired on …` |
 | S3 not in the config | `status`; the store holds a consent for `bank-x` | none | none | exit 0; `bank-x: stored, but not in the config` |
@@ -614,7 +718,8 @@ No new option. The command reads `banks[]` (`id`, `adapter`, `profile`, `credent
 | `adapters.enable_banking.redirect_url` | the page the bank sends the user back to. It need not exist: only its address is used. A page of a server that logs requests would log the one-time code, so an address without such a server is better | `"https://app.example/consent/callback"` |
 
 Technical constants of the module, not config: `JWT_LIFETIME_SECONDS` (3600), 3 pastes, 3 tries for a change, 4096 characters
-for the bank's address, 8192 for a pasted one and 16384 for a hidden line.
+for the bank's address, 8192 for a pasted one and 16384 for a hidden line. For `openStore`, as in the push command (T074): a
+key of 32 bytes, a wait of 1000 ms for a locked file, and 262144 bytes for a scenario document, which this command never uses.
 
 ## Out of scope
 
@@ -624,10 +729,12 @@ Follow-up tasks, each tested and merged on its own, in this order:
   `enable_banking.api.session_account_fields`, is [V] (checked 2026-12-24).
 - T073: Consent command: stored consent, aggregator options and reading for an import (CC3, CC13, CC22, CC23, CC1 for its own
   exports, CC21 for O1 to O8 and I1 to I10). The rule "Change" of §Stored document is not part of it.
-- T074: Consent command: give a first consent (CC2, CC4 to CC6, CC9, CC10, CC14, the rest of CC1, CC21 for G1, G5, G6 and G8).
-- Follow-up task: Consent command: renew a consent (CC7, CC8, CC11, CC12, CC21 for G2, G3, G4 and G7).
+- T074: Consent command: give a first consent (CC2, CC4 to CC6, CC9, CC10, CC14, CC24 to CC26, the rest of CC1, CC21 for G1,
+  G5, G6 and G8 to G12). Not part of it: suggestions, the extra confirmation of a link that changes, and step 10 of `give`.
+- Follow-up task: Consent command: renew a consent (CC7, CC8, CC11, CC12, CC21 for G2, G3, G4 and G7). It removes the refusal
+  of a bank that has a consent, with that part of CC24, and builds step 10, also after a session left over from an earlier try.
 - Follow-up task: Consent command: status, revoke and entry file (CC15 to CC20, CC21 for S1 to S4 and R1 to R3), with the
-  check by hand.
+  check by hand. It removes `this command is not built yet`, with that part of CC24.
 
 Not planned here:
 - The import command, and reading stored records in the push command.
@@ -656,6 +763,8 @@ Not planned here:
   `enable_banking.api`). All six facts of `aggregatorOptions` have the form of its table (T073).
 - Whether the aggregator ever makes a session after a 4xx answer to the exchange [L: it does not], and whether a session can
   last longer than the end that was asked for [L: it cannot].
+- Whether the code can hold a raw `+` [U]. `URLSearchParams` reads it as a space. The exchange would then fail, and the user
+  gives the consent again.
 - Whether an approval that is never exchanged leaves something open at the bank [?]. The app knows no id for it.
 - The bank's address stays in the terminal's scrollback. It is of no use after the approval [L].
 - Whether a paste can leave characters for the shell, for example a second line [U]. H6 looks at it.

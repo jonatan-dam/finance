@@ -1,5 +1,5 @@
-// T073 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and disk;
-// acceptance criterion CC1, T073's part). Checked over the module's source files, tests excluded. The
+// T073 and T074 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and
+// disk; acceptance criterion CC1). Checked over the module's source files, tests excluded. The
 // package.json half of CC1 (no new dependency) is not a test here: no change in src/ could make such a test
 // fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
 import ts from "typescript";
@@ -12,13 +12,13 @@ import {
   stripComments,
 } from "../../tests/helpers/boundaries.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
-import type { AccountLink, EbOptions } from "../adapters/enable-banking/index.js";
+import type { AccountLink, EbOptions, HttpClient } from "../adapters/enable-banking/index.js";
 import type { EnableBankingConfig } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
 import type { FactIndex } from "../facts/index.js";
 import type { ConsentRepository } from "../store/index.js";
 import * as consentCommand from "./index.js";
-import type { BankConsent } from "./index.js";
+import type { BankConsent, ConsentCommandIo } from "./index.js";
 
 const INDEX = "src/consent-command/index.ts";
 const sources = moduleSources("consent-command");
@@ -42,23 +42,52 @@ function exportedNames(text: string): string[] {
   });
 }
 
-describe("CC1 exports of T073", () => {
-  it("index.ts exports exactly readBankConsent and aggregatorOptions at run time", () => {
-    expect(Object.keys(consentCommand).sort()).toEqual(["aggregatorOptions", "readBankConsent"]);
-    expect(typeof consentCommand.readBankConsent).toBe("function");
-    expect(typeof consentCommand.aggregatorOptions).toBe("function");
+describe("CC1 exports", () => {
+  it("index.ts exports exactly runConsentCommand, readBankConsent and aggregatorOptions at run time", () => {
+    expect(Object.keys(consentCommand).sort()).toEqual([
+      "aggregatorOptions",
+      "readBankConsent",
+      "runConsentCommand",
+    ]);
+    for (const value of Object.values(consentCommand)) expect(typeof value).toBe("function");
   });
 
-  it("with the types counted, index.ts exports exactly those two and BankConsent", () => {
+  it("with the types counted, index.ts exports exactly those three, BankConsent and ConsentCommandIo", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
     expect(exportedNames(text).sort()).toEqual([
       "BankConsent",
+      "ConsentCommandIo",
       "aggregatorOptions",
       "readBankConsent",
+      "runConsentCommand",
     ]);
   });
 
-  it("the two functions and BankConsent have the SPEC's types (type checker)", () => {
+  it("runConsentCommand and ConsentCommandIo have the SPEC's types (type checker)", () => {
+    expectTypeOf(consentCommand.runConsentCommand).toEqualTypeOf<
+      (io: ConsentCommandIo) => Promise<0 | 1 | 2>
+    >();
+    expectTypeOf<ConsentCommandIo>().toEqualTypeOf<{
+      readonly args: readonly string[];
+      readonly env: Readonly<Record<string, string | undefined>>;
+      readonly repoDir: string;
+      readonly factsPath: string;
+      readonly out: (line: string) => void;
+      readonly err: (line: string) => void;
+      readonly interactive: boolean;
+      readonly ask: (
+        prompt: string,
+        options: { readonly hidden: boolean },
+      ) => Promise<string | null>;
+      readonly stopped: () => boolean;
+      readonly now: () => Date;
+      readonly sleep: (ms: number) => Promise<void>;
+      readonly randomBytes: (count: number) => Uint8Array;
+      readonly http: HttpClient;
+    }>();
+  });
+
+  it("readBankConsent, aggregatorOptions and BankConsent have the SPEC's types (type checker)", () => {
     expectTypeOf<BankConsent>().toEqualTypeOf<{
       readonly consent: { readonly id: string; readonly validUntil: Date } | null;
       readonly links: readonly AccountLink[];

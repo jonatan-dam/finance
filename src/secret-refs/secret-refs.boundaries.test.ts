@@ -71,17 +71,33 @@ describe("SR1 what src/secret-refs may use", () => {
 });
 
 describe("SR1 who uses src/secret-refs", () => {
-  it("among the non-test files in src, only src/planner-web/run.ts and src/push-command/command.ts import it", () => {
-    const importers = moduleSources(".")
-      .map(({ file, text }) => ({ file: posix.normalize(file), text }))
-      .filter(
-        ({ file, text }) =>
-          !file.startsWith("src/secret-refs/") &&
-          importSpecifiers(text).some((spec) => spec.includes("secret-refs")),
-      );
-    expect(importers.map(({ file }) => file).sort()).toEqual([
+  /** The files of src/consent-command that T073 built; they get ready values as arguments. */
+  const T073_FILES = [
+    "src/consent-command/aggregator-options.ts",
+    "src/consent-command/index.ts",
+    "src/consent-command/read-bank-consent.ts",
+    "src/consent-command/stored-document.ts",
+    "src/consent-command/types.ts",
+  ];
+  const importers = moduleSources(".")
+    .map(({ file, text }) => ({ file: posix.normalize(file), text }))
+    .filter(
+      ({ file, text }) =>
+        !file.startsWith("src/secret-refs/") &&
+        importSpecifiers(text).some((spec) => spec.includes("secret-refs")),
+    )
+    .map(({ file }) => file)
+    .sort();
+
+  it("outside src/consent-command, only src/planner-web/run.ts and src/push-command/command.ts import it", () => {
+    expect(importers.filter((file) => !file.startsWith("src/consent-command/"))).toEqual([
       "src/planner-web/run.ts",
       "src/push-command/command.ts",
     ]);
+  });
+
+  it("in src/consent-command at least one file imports it, and none of the files of T073", () => {
+    expect(importers.some((file) => file.startsWith("src/consent-command/"))).toBe(true);
+    expect(importers.filter((file) => T073_FILES.includes(file))).toEqual([]);
   });
 });
