@@ -81,8 +81,9 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with the four new commands.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate
-- **Done:** the tests (commits `T077: tests of status and status --check`, `T077: tests of links that change, G16, G17, CC25 and
+- **Phase and state:** plan phase done; the plan is ready for the plan gate
+- **Done in the plan phase:** `docs/tasks/T077-plan.md`, 7 steps, no open questions (commit `T077: hand-off plan`)
+- **Done in the tests phase:** the tests (commits `T077: tests of status and status --check`, `T077: tests of links that change, G16, G17, CC25 and
   sequences of every command`, which also has those of `revoke`, and `T077: hand-off tests`). The public API does not change, so
   there are no new stubs and no new fixtures. New files in `src/consent-command/`:
   - `status.test.ts`: CC15, and CC21 for S1 to S3
@@ -103,9 +104,11 @@ The property tests of SPEC § Invariants, "The command", now also cover sequence
 - Proof: 326 tests in 11 files pass with the throwaway implementation. Shown to fail: 185 on the stubs, 55 on 27 deliberate
   faults, 0 by the type check only. Not checked (names that existed before): 86. Slow (over 1 s): the property test of
   `give.properties.test.ts` (8.9 s; it has a time limit of its own, 120 s).
-- **Next step:** after the tests gate, the plan phase
-- **Failing checks:** the new tests fail until the code is written. `pnpm typecheck` and `pnpm fixtures:check` pass.
-- **Files changed:** the files above, `docs/tasks/T077-consent-status-revoke.md`, `docs/STATUS.md`
+- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`linking.ts`)
+- **Failing checks:** `pnpm test src/consent-command`: 185 of 629 tests fail, in 10 files, until the code is written. `pnpm typecheck`
+  and `pnpm lint` pass. The full `pnpm check` was not run in the plan phase.
+- **Files changed:** the files above (tests phase); `docs/tasks/T077-plan.md`, `docs/tasks/T077-consent-status-revoke.md`,
+  `docs/STATUS.md` (plan phase)
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them
