@@ -17,69 +17,78 @@ The behaviour was approved in T070 and is not reopened, except for errors and ga
 
 Two follow-ups of T075 belong here, because the same files change:
 1. **SPEC change, fix and test.** At a renewal, a known match key that moves to another configured account counts as a changed
-   link and needs `yes`, also when the other match key is null. Today it is saved with `y` and without a `changed:` line.
+   link and needs `yes`, also when the other match key is null. Today it is saved with `y` and without a `changed:` line. The
+   same goes for a known match key that is in the answer but gets skipped, while its configured account is linked to an account
+   without a match key [V] (seen in a local run, 2026-12-25; added in the spec phase, decided by the owner).
 2. **Test only.** `current` is set to null at the last answer of a renewal, while the new session is in `toEnd`. This gives
    `conflict`; the code already does so.
 
 Not in this task:
 - The entry file `main.ts`, the hidden prompt in a real terminal (`terminal.ts`), the script `finance:consent` and the check by
   hand (CC19, CC20). They are T078, the last task of the consent command. Until then nothing starts the command.
-- A known match key that is in the answer but gets skipped, while its configured account is linked to an account without a
-  match key. The app could tell that this is another account, but it is saved with `y` [V] (seen in a local run, 2026-12-25).
-  Follow-up, not decided.
+- Forgetting a document that the store cannot open (`storage`): the store gives no revision for it.
 - Ending the sessions of a bank that is no longer configured on this route: there are no credentials for it. It is only shown.
 - A change to the store, the config, the adapter, `data/` or an ADR.
 - A request to the aggregator from a test.
 
-## Acceptance criteria (copied from the approved SPEC section; additions are marked, and explained under Decisions)
-- [ ] CC8 A renewal that drops a link, or links an account to one with another `matchKey`, is saved only after `yes`; `y`
-      asks again. The overview then has the `changed:` lines of §Linking in config order. When no link changes, `y` saves and
-      `yes` asks again. An earlier link of an account that is no longer configured for the bank needs no extra confirmation,
-      and neither does a link where one of the two match keys is null. **Added:** unless a match key of the earlier consent has
-      moved to another configured account (G16). Then each account of which the app knows that it is linked to another one
-      than before has its `changed:` line. A key that only an account outside the config had does not count as moved.
-- [ ] CC15 `status` prints the lines of §Status for each case in S1 to S4, sends no request, reads no `credentials_ref` and
-      changes no byte of the store file. Without a bank on this route it prints `no bank uses the aggregator` and gives 0.
-      **Added:** a document that cannot be read, of a configured bank or another one, gives its line and exit code 2, and all
-      other banks are still shown. A stored id that is not configured is shown unless its document is empty.
-- [ ] CC16 `status --check` asks once per usable consent, prints active or not active, and ends what is in `toEnd`. A bank with
+## Acceptance criteria (copied from the SPEC section "Status and revoke (T077)"; changes are explained under Decisions)
+- [ ] CC8 (amended by T077) A renewal that drops a link, or links an account to another one by one of the three rules of
+      "Details of a changed link", is saved only after `yes`; `y` asks again. The overview then has the `changed:` lines of
+      §Linking in config order, one for each such account. When no link changes, `y` saves and `yes` asks again. An earlier
+      link of an account that is no longer configured for the bank needs no extra confirmation, and neither does a link where
+      one of the two match keys is null and neither rule 2 nor rule 3 holds. Rule 2 is tested with the earlier key on an account
+      that is linked, one that is skipped, one that is not asked about and one in another currency; rule 3 also with a key that
+      only an account outside the config had, which gives no line.
+- [ ] CC15 `status` prints the lines of §Status for each case in S1 to S3, sends no request, reads no `credentials_ref` and
+      changes no byte of a store file that has the current schema. Without a bank on this route it prints
+      `no bank uses the aggregator` and gives 0. A document that cannot be read, of a bank on this route or another id, gives its
+      line and exit code 2, and all other banks are still shown. A stored id that is not configured on this route is shown
+      unless its document is empty; one with only an expired entry is shown.
+- [ ] CC16 `status --check` asks once per usable consent, prints active or not active (S4, S5), and ends what is in `toEnd`. The
+      ending comes before the check, and is done for every bank on this route, also without a usable consent. A bank with
       wrong credentials or a failing request gives `check failed` and exit code 2, and the next bank is still checked.
-      `current` never changes. **Added:** the ending comes before the check, and is done for every bank on this route, also
-      without a usable consent. A bank that needs no request has its `credentials_ref` not read. After a stop signal no
-      further bank is checked, all banks are still shown, and the exit code is 2 when a bank that needs a request was left out.
-- [ ] CC17 `revoke` behaves as in R1 to R3. When the aggregator cannot be reached, `readBankConsent` gives null at once, the
-      session stays in `toEnd`, and a second `revoke` ends it and gives 0. **Added:** with nothing stored it prints
-      `nothing is stored`, changes no row and gives 0. When the change of step 2 fails, no request is sent, the consent is
-      still in use and shown, and the exit code is 2. An expired consent is revoked without a request. A stop signal after the
-      start changes nothing.
-- [ ] CC18 `revoke --forget` empties the document without a request, also for an invalid document, for a bank that is no
+      `current` never changes, also when the end in the answer differs from the stored one. The `credentials_ref` of a bank that
+      needs no request is not read. After a stop signal no further bank is checked, all banks are still shown, and the exit
+      code is 2 with one `stopped by a signal` when a bank that needs a request was left out, else 0. Without a bank on this
+      route it does the same as `status`, also when the facts file is missing.
+- [ ] CC17 `revoke` behaves as in R1, R2 and R4. When the aggregator cannot be reached, `readBankConsent` gives null at once, the
+      session stays in `toEnd`, and a second `revoke` ends it and gives 0. With nothing stored, no row changes. When the change
+      of step 2 fails, no request is sent, the consent is still in use and shown, and the exit code is 2. A consent that
+      another process saves between the start and step 2 is revoked too. An expired consent is revoked without a request. A
+      stop signal after the start changes nothing.
+- [ ] CC18 `revoke --forget` empties the document without a request (R3, R5), also for an invalid document, for a bank that is no
       longer in the config, and when the facts and `credentials_ref` are missing. An id that is neither configured nor stored
-      gives 1. A `give` that was started before the forget cannot save its consent afterwards when there was one before.
-      **Added:** the count and the time cover the sessions of `current`, `toEnd` and `mayBeOpen` that have not expired. The row
-      stays and its revision rises.
-- [ ] CC21 (T077's part) The examples S1 to S4 and R1 to R3, and those that the spec phase adds, pass as tests, and every
-      fixture carries `"_synthetic": true` where it has a place for it.
-- [ ] CC24 (amended) No valid form of the arguments is refused as not built: `this command is not built yet` is gone from the
-      code, the SPEC and the lists of forms in the tests. `give` for a bank whose `current` is not null, usable or expired, is not
+      gives 1. A `give` that was started before the forget cannot save its consent afterwards when there was one before. The
+      count and the time cover the sessions of `current`, `toEnd` and `mayBeOpen` that have not expired. The row stays and its
+      revision rises by 1. A save that fails gives `not saved` with its kind, exit code 2 and an unchanged row.
+- [ ] CC21 (T077's part) The examples G16, G17, S1 to S6 and R1 to R5 pass as tests, and every fixture carries
+      `"_synthetic": true` where it has a place for it.
+- [ ] CC24 (amended by T075 and T077) No valid form of the arguments is refused as not built, and no file of the module and no
+      list of forms in the tests has such a refusal. `give` for a bank whose `current` is not null, usable or expired, is not
       refused. With `current` null and entries in `toEnd` and `mayBeOpen`, `give` goes on.
-- [ ] CC25 (test added, behaviour as today) When, at the last answer of a renewal, another process sets `current` to null while
-      the new session is in `toEnd`, step 8 gives `not saved: conflict`. `current` stays null, the new session is ended, the
-      new session is not checked (step 10), and the exit code is 2. The other parts of CC25 stay as they are.
-- [ ] CC29 (new) Each refusal of §Start gives 1 with its message, sends no request and changes no row, for `status`,
-      `status --check`, `revoke` and `revoke --forget`, each with the steps that apply to it. With two causes, the first one in
-      the order of §Start is reported. None of these commands needs a terminal or asks a question.
-- [ ] CC30 (new) The rules of CC14 and CC26 hold for the new commands: no line holds a marker, every line has a form of §Output or
-      §Messages, an exception from `out` or `err` changes nothing, and any other exception gives `unexpected error` with 1 before
-      the first request or change and 2 after it. No status lines follow an exception.
+- [ ] CC25 (T077's part: a test, behaviour as today) When, at the last answer of a renewal, another process sets `current` to
+      null and puts its session in `toEnd`, next to the new one, step 8 gives `not saved: conflict`. `current` stays null, a
+      `DELETE` is sent for both sessions and no `GET`, and the exit code is 2.
+- [ ] CC29 Each refusal of §Start gives 1 with its message, sends no request and changes no row, for `status`,
+      `status --check`, `revoke` and `revoke --forget`, each with the steps of its row in §Start ("Details (T077)"). With two
+      causes, the first one in the order of §Start is reported. A cause of a step that a command does not have, does not refuse
+      it. All four work with `interactive` false and never call `ask`.
+- [ ] CC30 The rules of CC14 and CC26 hold for the new commands: no line holds a marker, every line has a form of §Output or
+      §Messages, an exception from `out` or `err` changes nothing, and any other exception gives `unexpected error` with 1
+      before the first request or saved change and 2 after it. No lines of §Status follow an exception. An exception from `http`
+      in `revoke` leaves the session in `toEnd`.
 
 The property tests of SPEC § Invariants, "The command", now also cover sequences with the four new commands.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** not started
-- **Done:** nothing yet
-- **Next step:** spec phase: put the decisions below in `src/consent-command/SPEC.md`
-- **Failing checks:** none known
-- **Files changed:** none
+- **Phase and state:** spec phase done; waits for approval of the SPEC
+- **Done:** the SPEC for `status`, `status --check`, `revoke` and `revoke --forget`, and for the links that change at a renewal
+  (commit `T077: hand-off spec`)
+- **Next step:** tests phase: write the tests of CC8, CC15 to CC18, CC21 (G16, G17, S1 to S6, R1 to R5), CC24, CC25, CC29 and
+  CC30, and change the approved tests that SPEC § "Status and revoke (T077)" lists
+- **Failing checks:** none; `pnpm public:check` passes. No test was run, because only documents changed.
+- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/tasks/T077-consent-status-revoke.md`,
+  `docs/STATUS.md`
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them
@@ -91,7 +100,8 @@ A match key that moves (follow-up 1):
   `changedLines` in `src/consent-command/linking.ts`: it compares the two keys of one configured account only.
 - The rule per configured account that had a link and has one now. It is linked to another account than before when:
   1. both match keys are not null and differ (as today); or
-  2. it has no match key now, and its earlier one is now linked to another configured account; or
+  2. it has no match key now, and its earlier one is that of another account in the answer, linked or not (see "Decided in the
+     spec phase"); or
   3. it had no match key, and the one it has now was that of another account in the earlier consent, which is still configured
      for the bank. [L]
 - So the case above gives two lines, for acc-003 (rule 2) and acc-004 (rule 3), with the existing text
@@ -143,7 +153,8 @@ What "empty" means, for all four commands:
   request, the command writes `stopped by a signal` once and gives 2. The lines of the banks that are left still follow. [U]
 
 `revoke`:
-- It asks for no confirmation: the user can give the consent again. [U]
+- It asks for no confirmation: the user can give the consent again. `--forget` asks for none either. (Decided by the owner,
+  2026-12-26.)
 - The change of step 2 is made on the newest document whenever the document read at the start is not empty, also when `current` was
   already null. So a consent that another command saves in between does not stay in use. [L]
 - The session of an expired consent goes to `toEnd` too, and § Ending sessions drops it without a request, as at a renewal (T075). [L]
@@ -191,6 +202,27 @@ Approved text, criteria and tests that change, with the reason:
   forms get the new lines and lose the refusal. No other check of the file gets weaker.
 - The test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`) does not change: it allows any file of this module except those
   of T073. [V]
+
+Decided in the spec phase:
+- All decisions above are in the SPEC, as "Details (T077)" and "Details of a changed link". Where a point below differs from one
+  above, the one below and the SPEC hold.
+- A known match key that is in the answer but gets skipped counts too, so rule 2 looks at every account in the answer: linked,
+  skipped, not asked about, or in another currency. Accounts with a repeated uid do not count, as for the suggestions. (That it
+  is in this task: decided by the owner, 2026-12-26; which accounts count: [U].)
+- `status --check` loads a bank's document at its turn, and once more after the ending. The check and the status lines both use
+  the second one, so they are about the same consent. [U]
+- Whether a bank needs a request is judged on the first document. When its credentials cannot be used, the whole ending is left
+  out, also the dropping of expired entries, which the next change does. [U]
+- After a stop signal the banks that are left get no change either. [U]
+- `status --check` and `revoke` give 0 only when no line about a failure was written and no session is still to be ended. So a
+  change that failed after a session was ended gives 2. [L]
+- `--forget` for an id that is not configured, but whose document is already empty, gives `nothing is stored` and 0. [U]
+- A first `give` that runs during a `--forget` can lose its new session: it gets `conflict`, and nothing ends that session. It is
+  in the count of `--forget`. Accepted, because one person uses the command by hand. [L]
+- Known gap, left as decided above: rule 3 does not count a key that only an account outside the config had, although the app
+  could tell. It is in SPEC § Open questions. [U]
+- Six examples are added: G16, G17, S5, S6, R4 and R5 for the new rules, as proposed, with G17 for the skipped key. [U]
+- No new fact, dependency, config option or ADR. [V]
 
 Decided when the task was created:
 - There are 10 criteria, so the task is not split. [L]

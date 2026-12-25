@@ -8,15 +8,16 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - Every session that may be open at the aggregator is in the store before the next step: `mayBeOpen` before the exchange,
   `toEnd` right after it, `current` only once its accounts are linked (ADR 0020).
 - An earlier consent stays in use until the new one is linked and saved. Only then is the old session ended.
-- At a renewal, a link that is dropped or changed is saved only after the full word `yes`. A suggestion is never used without
-  an answer.
+- At a renewal, a link that is dropped or changed is saved only after the full word `yes`. That includes a link without a match
+  key when the other keys tell that it is another account (T077). A suggestion is never used without an answer.
 - `runConsentCommand` never rejects. Exit codes: 0 done, 1 refused before any request or change, 2 needs attention.
 - The pasted address is read hidden, from a terminal only, and is never shown, stored, logged or repeated.
 - Session ids, codes, states, uids, match keys and secrets never appear in output. Names and number ends of accounts appear
   only in prompts and are never stored.
 - `readBankConsent` never returns a session id. It never writes.
 - A stored document that is not valid is never repaired; only `revoke --forget` replaces it.
-- `status` without `--check` sends no request and writes nothing.
+- `status` without `--check` sends no request and writes nothing. `status --check` never changes `current`.
+- `revoke` takes the consent out of use before its first request. `revoke --forget` sends no request.
 - No rate, limit or tax literal in code; read it from data/ by fact id. An unknown fact is a refusal, never a default.
 - No bank name and no bank-specific branch in code (ADR 0003).
 - No real data. Synthetic fixtures only, each with "_synthetic": true. Never test against the aggregator.
