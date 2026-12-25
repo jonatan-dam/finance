@@ -1,4 +1,4 @@
-// Helpers for the tests of `give` in src/consent-command (T074; src/consent-command/SPEC.md § Give and renew,
+// Helpers for the tests of `give` in src/consent-command (T074, T075; src/consent-command/SPEC.md § Give and renew,
 // § Acceptance criteria, § Synthetic examples › The command). Test code only; nothing here is the
 // implementation. A "world" is one user's machine and the aggregator: temporary directories for the config,
 // the secrets, the facts and the store, an RSA key made by the test, a clock, a stop signal, and a fake
@@ -7,7 +7,7 @@
 //
 // `give` checks after every run, whatever the test is about: no session was open at the aggregator that the
 // store did not cover, every line has a form of the SPEC and holds no secret, every prepared answer was asked
-// for, and the store file was closed.
+// for, and the store file was closed. `takeTurns` lets two runs in one world overlap.
 import { generateKeyPairSync } from "node:crypto";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,13 @@ import type { HttpClient, HttpRequest } from "../../src/adapters/enable-banking/
 import { type ConsentCommandIo, runConsentCommand } from "../../src/consent-command/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/store
 import { openStore, type Store } from "../../src/store/index.js";
-import { emptyDoc, FACTS_FILE, type StoredDoc } from "./consent-command.js";
+import {
+  emptyDoc,
+  FACTS_FILE,
+  type StoredCurrent,
+  type StoredDoc,
+  type StoredLink,
+} from "./consent-command.js";
 import { consentRows, openConsent, putConsentRow, sealConsent } from "./consents.js";
 import { docOf, fact } from "./facts.js";
 import { openFilesUnder, tempDir, writeWithMode } from "./files.js";
@@ -44,6 +50,12 @@ export const MAX_DAYS = 100;
 export const PASTE_PROMPT = "paste the address of the page you were sent to (it is not shown): ";
 export const QUESTION_END = "a number links, s skips: ";
 export const OVERVIEW_END = "y saves, n starts again: ";
+/** The last line of a question with a suggestion, and of an overview with a link that changes (T075). */
+export const suggestedEnd = (accountId: string): string =>
+  `a number links, s skips, empty links ${accountId}: `;
+export const CHANGED_END = "yes saves, n starts again: ";
+export const CAN_END = `${BANK}: approving can end the consent in use at once; finish the renewal to keep imports going`;
+export const NOT_ACTIVE = `${BANK}: the new consent is not active; give it again`;
 export const OPEN_THIS = "open this address in a browser and approve at the bank:";
 export const UNEXPECTED = "unexpected error";
 export const NOT_CHANGED = `${BANK}: the consent that imports use was not changed`;
@@ -271,15 +283,34 @@ export type SessionPlan = {
   readonly end?: string;
 };
 export const SESSION_1: SessionPlan = { id: "S-1", accounts: [U1, U2] };
+/** The same two accounts in session 2, in the other order, and in session 3. */
+export const U3 = account("u3", "SAVINGS", "2222", "m2");
+export const U4 = account("u4", "CARD", "1111", "m1");
+export const SESSION_2: SessionPlan = { id: "S-2", accounts: [U3, U4] };
+export const U6 = account("u6", "CARD", "1111", "m1");
+export const U7 = account("u7", "SAVINGS", "2222", "m2");
+export const SESSION_3: SessionPlan = { id: "S-3", accounts: [U6, U7] };
 
-export type Route = "auth" | "exchange" | "end" | "other";
+/** "check" is `GET /sessions/{id}`. */
+export type Route = "auth" | "exchange" | "end" | "check" | "other";
 /** Answers instead of the default when it returns a reply; may also throw, or change the world first. */
 export type Handler = (sessionId: string) => Reply | Promise<Reply> | undefined;
+
+/** A request as the tests name it: `POST /auth`, `POST /sessions`, `DELETE S-1` or `GET S-1`. */
+function callOf(req: HttpRequest): string {
+  const { pathname } = new URL(req.url);
+  const id = /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];
+  return `${req.method} ${id === undefined ? pathname : decodeURIComponent(id)}`;
+}
+
+/** The answer of `GET /sessions/{id}`. */
+export const statusReply = (status: string, end: string): Reply =>
+  reply(200, { status, access: { valid_until: end } });
 
 export class Aggregator {
   /** Every session that is open here, with its end. */
   readonly open = new Map<string, string>();
-  /** Every request, as `POST /auth`, `POST /sessions` or `DELETE S-1`. */
+  /** Every request, in the form of `callOf`. */
   readonly calls: string[] = [];
   readonly requests: HttpRequest[] = [];
   /** The sessions that the next exchanges open, and every session that was ever planned. */
@@ -320,9 +351,9 @@ export class Aggregator {
 
   async answer(req: HttpRequest): Promise<Reply> {
     this.requests.push(req);
-    const { pathname } = new URL(req.url);
-    if (req.method === "POST" && pathname === "/auth") {
-      this.calls.push("POST /auth");
+    const call = callOf(req);
+    this.calls.push(call);
+    if (call === "POST /auth") {
       const body = JSON.parse(req.body ?? "") as {
         state: string;
         access: { valid_until: string };
@@ -330,12 +361,15 @@ export class Aggregator {
       this.attempts.push({ state: body.state, end: body.access.valid_until });
       return (await this.on.auth?.("")) ?? reply(200, { url: this.address });
     }
-    if (req.method === "POST" && pathname === "/sessions") {
-      this.calls.push("POST /sessions");
-      return (await this.on.exchange?.("")) ?? this.openNext();
+    if (call === "POST /sessions") return (await this.on.exchange?.("")) ?? this.openNext();
+    const id = call.slice(call.indexOf(" ") + 1);
+    if (req.method === "GET" && !id.startsWith("/")) {
+      const end = this.open.get(id);
+      return (
+        (await this.on.check?.(id)) ??
+        (end === undefined ? reply(400, { error: "GONE_A" }) : statusReply("AUTHORIZED", end))
+      );
     }
-    const id = decodeURIComponent(pathname.replace(/^\/sessions\//, ""));
-    this.calls.push(`${req.method} ${id}`);
     if (req.method !== "DELETE") return (await this.on.other?.(id)) ?? reply(418);
     const special = await this.on.end?.(id);
     if (special !== undefined) return special;
@@ -358,6 +392,8 @@ export type World = {
   readonly codes: string[];
   /** Called at the start of every `now()`. */
   beforeNow: (() => void) | null;
+  /** Runs of `give` that have not ended, and the open files of the store before the first of them. */
+  readonly running: { count: number; openBefore: number };
 };
 
 export type WorldOptions = {
@@ -389,13 +425,52 @@ export async function world(o: WorldOptions = {}): Promise<World> {
     random: [],
     codes: [CODE],
     beforeNow: null,
+    running: { count: 0, openBefore: 0 },
   };
+}
+
+// ---- A renewal (T075) ----
+
+/** The day of a renewal in the examples, and the end that is asked for then. */
+export const RENEWAL_DAY = "2026-05-20T10:00:00.000Z";
+export const END_2 = "2026-08-18T10:00:00.000Z";
+export const END_2_SHOWN = "2026-08-18 12:00";
+
+/** The consent that G1 leaves, with another id than any run gives. */
+export const currentOf = (links?: readonly StoredLink[]): StoredCurrent => ({
+  id: "0123456789abcdef0123456789abcdef",
+  sessionId: "S-1",
+  validUntil: END,
+  links: [
+    ...(links ?? [
+      { accountId: "acc-003", uid: "u1", matchKey: "m1" },
+      { accountId: "acc-004", uid: "u2", matchKey: "m2" },
+    ]),
+  ],
+});
+
+/** A world on the day of the renewal: `S-1` is in use and open, and the next exchange opens `S-2`. */
+export async function renewalWorld(
+  o: Omit<WorldOptions, "doc"> & {
+    readonly links?: readonly StoredLink[];
+    readonly doc?: Partial<StoredDoc>;
+  } = {},
+): Promise<World> {
+  const doc: StoredDoc = { ...emptyDoc(), current: currentOf(o.links), ...o.doc };
+  const w = await world({
+    ...o,
+    sessions: o.sessions ?? [SESSION_2],
+    doc,
+    open: o.open ?? { "S-1": END },
+  });
+  w.clock.at = RENEWAL_DAY;
+  return w;
 }
 
 export type Asked = {
   readonly prompt: string;
   readonly hidden: boolean;
-  /** The state of the attempt that is running. */
+  /** The state that this run sent with `POST /auth`. */
   readonly state: string;
 };
 /** One prepared answer: the text, null, or a function that may change the world first or throw. */
@@ -470,8 +545,12 @@ export async function give(
   const asked: Asked[] = [];
   const timeline: string[] = [];
   const problems: string[] = [];
-  const firstCall = agg.calls.length;
-  const openBefore = openFilesUnder(setup.dataDir).length;
+  const calls: string[] = [];
+  let state = "";
+  const storedBefore = secretsOfDoc(storedOrNone(setup));
+  // The files are counted when no other run is going, so runs that overlap do not see each other's.
+  if (w.running.count === 0) w.running.openBefore = openFilesUnder(setup.dataDir).length;
+  w.running.count += 1;
 
   let moments = 0;
   let crash: () => void = () => undefined;
@@ -507,7 +586,7 @@ export async function give(
     },
     ask: async (prompt, { hidden }) => {
       const n = moments++;
-      const question: Asked = { prompt, hidden, state: agg.attempts.at(-1)?.state ?? "" };
+      const question: Asked = { prompt, hidden, state };
       const prepared = answers[asked.length];
       asked.push(question);
       timeline.push(`ask ${prompt}`);
@@ -535,7 +614,10 @@ export async function give(
     http: async (req) => {
       const n = moments++;
       await moment(n, "request", "before");
+      const call = callOf(req);
+      calls.push(call);
       timeline.push(`call ${req.method}`);
+      if (call === "POST /auth") state = (JSON.parse(req.body ?? "") as { state: string }).state;
       const answer = await agg.answer(req);
       await moment(n, "request", "after");
       return answer;
@@ -543,15 +625,20 @@ export async function give(
   };
 
   const code = await Promise.race([runConsentCommand(io), crashed]);
+  w.running.count -= 1;
 
   const unknown = unknownSessions(w);
   if (unknown.length > 0) problems.push(`at the end: not in the store: ${unknown.join()}`);
-  if (code !== null && openFilesUnder(setup.dataDir).length > openBefore)
+  if (
+    code !== null &&
+    w.running.count === 0 &&
+    openFilesUnder(setup.dataDir).length > w.running.openBefore
+  )
     problems.push("the store is still open");
   if (o.answer === undefined && asked.length < answers.length)
     problems.push(`only ${String(asked.length)} of ${String(answers.length)} answers were used`);
   if (o.forms !== false) problems.push(...wrongLines(out, err));
-  problems.push(...leaks(w, out, err, asked));
+  problems.push(...leaks(w, storedBefore, out, err, asked));
   expect(problems).toEqual([]);
 
   const lines = err.map((line) => line.slice(PREFIX.length));
@@ -562,10 +649,70 @@ export async function give(
     said: lines.filter((line) => !line.startsWith("call ")),
     asked,
     prompts: asked.map(({ prompt }) => prompt),
-    calls: agg.calls.slice(firstCall),
+    calls,
     timeline,
     doc: storedOrNone(setup),
   };
+}
+
+/** One of the runs of `takeTurns`. */
+export type Player = { readonly answers: readonly Answer[]; readonly options?: GiveOptions };
+
+/**
+ * Runs of `give` that overlap in one world, each with its own open store. Between two questions only one of
+ * them is going. First each run goes on to its first question; then each entry of `order` lets that run answer
+ * its question and go on to its next one, or to its end. `order` has one entry for every answer.
+ */
+export async function takeTurns<const Name extends string>(
+  w: World,
+  players: Readonly<Record<Name, Player>>,
+  order: readonly NoInfer<Name>[],
+): Promise<Record<Name, Ran>> {
+  /** By run: lets it answer the question that it waits at. */
+  const waiting = new Map<string, () => void>();
+  /** Called when the run that is going waits at a question or has ended. */
+  let paused: () => void = () => undefined;
+  const untilPaused = (go: () => void): Promise<void> =>
+    new Promise((resolve) => {
+      paused = resolve;
+      go();
+    });
+  const inTurn =
+    (name: string, answer: Answer): Answer =>
+    async (asked) => {
+      await new Promise<void>((resolve) => {
+        waiting.set(name, resolve);
+        paused();
+      });
+      return typeof answer === "function" ? answer(asked) : answer;
+    };
+
+  const names = Object.keys(players) as Name[];
+  const runs: Promise<readonly [Name, Ran]>[] = [];
+  for (const name of names) {
+    const { answers, options } = players[name];
+    await untilPaused(() => {
+      const run = give(
+        w,
+        answers.map((answer) => inTurn(name, answer)),
+        options,
+      ).finally(() => {
+        paused();
+      });
+      const named = run.then((ran) => [name, ran] as const);
+      runs.push(named);
+      // The caller sees a failure below; until then it is not an unhandled one.
+      named.catch(() => undefined);
+    });
+  }
+  for (const name of order) {
+    const go = waiting.get(name);
+    if (go === undefined) break; // the run has ended too early, and `give` reports the unused answer
+    waiting.delete(name);
+    await untilPaused(go);
+  }
+  if (waiting.size > 0) throw new Error("test helper: the order leaves a run at a question");
+  return Object.fromEntries(await Promise.all(runs)) as Record<Name, Ran>;
 }
 
 /** Bytes that differ for every call and every world, and are the same in every run of the tests. */
@@ -585,6 +732,9 @@ const TIME = String.raw`\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d`;
 const KIND = "(client-error [1-5][0-9]{2}|server-error 5[0-9]{2}|[a-z]+(-[a-z]+)*)";
 
 export const OUT_FORMS: readonly RegExp[] = [
+  new RegExp(
+    `^${ID}: approving can end the consent in use at once; finish the renewal to keep imports going$`,
+  ),
   new RegExp(`^${OPEN_THIS}$`),
   new RegExp(`^${ID}: usable until ${TIME}$`),
   new RegExp(`^${ID}: expired on ${TIME}$`),
@@ -593,9 +743,14 @@ export const OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: sessions still to be ended: ${N}$`),
   new RegExp(`^${ID}: a session that the app cannot end may be open until ${TIME}$`),
 ];
-export const ERR_FORMS: readonly RegExp[] = [
+/** The lines of § Output: those of a run that has passed § Start. */
+export const ERR_RUN_FORMS: readonly RegExp[] = [
   /^call (start-authorization|complete-authorization|revoke-session), status ([1-5][0-9]{2}|-), attempt 1$/,
+  // Only a GET is sent again: `max_retries` of the config is 2.
+  /^call session-status, status ([1-5][0-9]{2}|-), attempt [1-3]$/,
   new RegExp(`^${ID}: (start|exchange|ending a session) failed: ${KIND}$`),
+  new RegExp(`^${ID}: check failed: ${KIND}$`),
+  new RegExp(`^${ID}: the new consent is not active; give it again$`),
   /^the pasted text is not usable: (wrong-address|other-attempt|not-approved|no-code)$/,
   new RegExp(`^${ID}: stopped before the exchange$`),
   new RegExp(`^${ID}: a session that the app cannot end may be open until ${TIME}$`),
@@ -604,6 +759,9 @@ export const ERR_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: not linked: (nothing-to-link|not-linked|stopped)$`),
   new RegExp(`^${ID}: the consent that imports use was not changed$`),
   new RegExp(`^${ID}: the stored consent cannot be read: (storage|stored-invalid)$`),
+];
+export const ERR_FORMS: readonly RegExp[] = [
+  ...ERR_RUN_FORMS,
   // § Messages
   /^usage: give <bank> \| status \[--check\] \| revoke \[--forget\] <bank>$/,
   /^this command is not built yet$/,
@@ -617,7 +775,6 @@ export const ERR_FORMS: readonly RegExp[] = [
   /^facts: cannot be read$/,
   /^fact [a-z0-9_]+(\.[a-z0-9_]+)+: (unknown|invalid)$/,
   /^store: [a-z]+(-[a-z]+)*$/,
-  new RegExp(`^${ID}: has a consent already; renewing it is not built yet$`),
   /^stopped by a signal$/,
   /^unexpected error$/,
 ];
@@ -668,14 +825,30 @@ export function secretsOf(w: World): {
   };
 }
 
+/** The session ids, uids and match keys of a stored document, which may be one that is not valid. */
+function secretsOfDoc(doc: Partial<StoredDoc> | null): string[] {
+  const { current, toEnd } = doc ?? {};
+  return [
+    ...(current == null ? [] : [current.sessionId]),
+    ...(current?.links ?? []).flatMap(({ uid, matchKey }) => [uid, matchKey ?? ""]),
+    ...(toEnd ?? []).map(({ sessionId }) => sessionId),
+  ].filter((text) => text !== "");
+}
+
+/** `storedBefore`: the secrets of the document that was stored before the run. */
 function leaks(
   w: World,
+  storedBefore: readonly string[],
   out: readonly string[],
   err: readonly string[],
   asked: readonly Asked[],
 ): string[] {
-  const { secret, personal } = secretsOf(w);
-  const lines = [...out.filter((_, i) => !isAddress(out, i)), ...err];
+  const { secret: ofWorld, personal } = secretsOf(w);
+  const secret = [...ofWorld, ...storedBefore];
+  // The config path may be on a line, and its random part can hold a short synthetic secret by chance.
+  const lines = [...out.filter((_, i) => !isAddress(out, i)), ...err].map((line) =>
+    line.replaceAll(w.setup.configPath, "<config>"),
+  );
   const held = (list: readonly string[], text: string) => list.some((s) => text.includes(s));
   return [
     ...lines.filter((l) => held([...secret, ...personal], l)).map((l) => `secret on a line: ${l}`),

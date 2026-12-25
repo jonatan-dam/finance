@@ -360,6 +360,8 @@ describe("CC10 the sessions of earlier tries are ended at the end of every give"
       "DELETE S-7",
       "DELETE S-8",
       "DELETE S-9",
+      // Step 10: a session was ended with a request.
+      "GET S-1",
     ]);
     // The new consent is in use, but something is left to do.
     expect(ran.code).toBe(2);

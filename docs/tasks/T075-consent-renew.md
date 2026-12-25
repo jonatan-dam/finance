@@ -58,14 +58,36 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with renewals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the spec gate is next.
-- **Done:** the decisions below are in the SPEC as "Details (T075)" (§ Give and renew, § Linking, § Exit codes), with the
-  criteria CC7, CC8, CC11, CC12, CC24, CC27 and CC28 and the examples G2, G4 and G13 to G15. Commit `T075: hand-off spec`.
-- **Next step:** tests phase: write the tests of SPEC § "Renew a consent (T075)", and change the approved tests that it lists.
-  Also the two follow-ups of T074 under Decisions (`leaks`, and a session whose end has passed when the linking starts).
-- **Failing checks:** none known. This phase changed text only and ran no tests.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/tasks/T075-consent-renew.md`,
-  `docs/STATUS.md`
+- **Phase and state:** tests phase done; the tests gate is next.
+- **Done:** the tests below, commit `T075: hand-off tests`. The public API does not change, so there are no new stubs.
+  - New `give.renew.examples.test.ts`: CC21 (G2, G3, G4, G7, G13 to G15, each after a real G1), CC7 (what imports read before
+    and after step 8), CC27.
+  - New `give.renew.linking.test.ts`: CC7 (suggestions, and each case without one), CC8, and CC10 for a renewal that is not
+    saved.
+  - New `give.renew.sessions.test.ts`: CC11 (the old session, when step 10 is done, what it finds), CC28, and CC10 for a stop
+    signal during a renewal.
+  - New `give.renew.concurrent.test.ts`: CC12, in all 20 orders of two runs with three questions each, for a first consent, a
+    renewal and a renewal of an expired consent; and a session that another command has ended.
+  - Changed `give.refusals.test.ts`: CC24 as amended; the refusal of a stored consent is gone, also in the list of causes.
+  - Changed `give.sessions.test.ts`: the test of three sessions left over ends with the `GET` of step 10.
+  - Changed `give.output.test.ts`: CC14 for the new lines; its runs reach every form of a line of `give`.
+  - Changed `give.properties.test.ts`: SPEC § Invariants, "The command", with renewals (usable and expired), step 10, `y` or
+    `yes` by the links that change, and sessions that have ended when the linking starts. Exit code 1 now comes from a stop
+    signal before the start.
+  - Changed `tests/helpers/consent-give.ts`: `GET /sessions/{id}`, the new forms and prompts, `takeTurns` for two runs that
+    overlap, and the search for secrets, which now leaves out the known config path and also covers the document that was
+    stored before the run.
+- Proof: 241 tests in 8 files pass with the throwaway implementation. Shown to fail: 86 on the stubs, 5 on 32 deliberate
+  faults, 0 by the type check only. Not checked (names that existed before): 150. Slow (over 1 s): the property test of
+  `give.properties.test.ts` (5.4 s; it has a time limit of its own, 120 s).
+- **Next step:** tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`, as expected until the implement phase: the tests of a renewal and of step 10 fail on the
+  existing code, which refuses a bank that has a consent. Types, lint, format, fixtures, secrets and public check pass.
+- **Files changed:** `src/consent-command/give.renew.examples.test.ts`, `src/consent-command/give.renew.linking.test.ts`,
+  `src/consent-command/give.renew.sessions.test.ts`, `src/consent-command/give.renew.concurrent.test.ts`,
+  `src/consent-command/give.refusals.test.ts`, `src/consent-command/give.sessions.test.ts`,
+  `src/consent-command/give.output.test.ts`, `src/consent-command/give.properties.test.ts`, `tests/helpers/consent-give.ts`,
+  `docs/tasks/T075-consent-renew.md`, `docs/STATUS.md`
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them
@@ -153,6 +175,12 @@ Decided in the spec phase:
 - The refusal of a stored consent also leaves the list of forms in `tests/helpers/consent-give.ts`. The answers of
   `give.properties.test.ts` are chosen by the last line of a prompt, so they must know the two new last lines. [V]
 - No new fact, dependency, config option or ADR. No question for the owner. [V]
+
+Decided in the tests phase:
+- An earlier link without a match key that is dropped still needs `yes`: the exception for a null match key is about a link to
+  another account, and a dropped link has no second key. Tested so. [L]
+- The property test has 400 sequences of up to 6 runs instead of 150 of up to 4, so that renewals, suggestions and each answer
+  of step 10 occur; it counts each kind and requires at least one. [V]
 
 Decided when the task was created:
 - There are 8 criteria, so the task is not split. [L]
