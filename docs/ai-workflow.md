@@ -127,8 +127,9 @@ phases, frozen tests, checks and privacy scan are the same. Different is:
 
 `pnpm task box` runs `pnpm check` in the box, to see that it works on a machine. Before the first use, and
 after a change of a checklist: `node scripts/gate-trial.mjs` runs the reviewer on past
-gates, on test sets that were approved but faulty and on good work. Use the unattended run only when at most
-two of the good ones are stopped.
+gates, on test sets that were approved but faulty and on good work. After a change take work that was not used
+before: `--sample 2`. Use the unattended run only when at most two of the good ones are stopped without a real
+gap; the trial prints every reason, so that a person can judge it.
 
 ## How each goal is met
 

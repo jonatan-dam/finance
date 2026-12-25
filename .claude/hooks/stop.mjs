@@ -5,7 +5,8 @@
 //    block on stdout, so a "No such file" line in the output can't be read as a missing hook).
 //  - Budget: tokens from the status-line state, else the transcript's latest usage record.
 //    Soft limit: one nudge (additionalContext). Hard limit: block until this session's hand-off
-//    marker is seen; ad-hoc sessions are blocked once only.
+//    marker is seen; ad-hoc sessions are blocked once only. A gate session is never asked: it cannot
+//    write a hand-off, and a second reply would replace its answers.
 //  - Never loops: at most 2 blocks in a row (stop_hook_active false resets the count).
 
 import { spawnSync } from "node:child_process";
@@ -88,7 +89,7 @@ if (!handedOff && sid) {
     handedOff = true;
   }
 }
-if (handedOff || state.consecutive >= 2) allow();
+if (handedOff || state.consecutive >= 2 || process.env.FINANCE_PHASE === "gate") allow();
 
 // ---- context budget ---------------------------------------------------------------------------
 function tokensUsed() {

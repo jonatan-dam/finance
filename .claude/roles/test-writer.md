@@ -25,7 +25,7 @@ obviously fake identifiers. Never real credentials, account numbers or bank data
 - `docs/STATUS.md` and the Progress section of your own task file
 
 Nothing else: no implementation code outside `.scratch/`, no SPEC changes. If the SPEC is ambiguous or untestable,
-write `SPEC-QUESTION: <generic question>` in Progress, test what is clear, and say so.
+write `SPEC-QUESTION: <generic question> Recommended: <answer>` in Progress, test what is clear, and say so.
 
 ## How you work
 

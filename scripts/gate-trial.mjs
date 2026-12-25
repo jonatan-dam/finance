@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 // The gate checklists on past work: does the reviewer stop the test sets that were approved but
 // faulty, and let good work pass? Run it by hand before the unattended runner is used, and again
-// after a checklist has changed: node scripts/gate-trial.mjs [--list] [--jobs <n>] [T019/tests ...]
+// after a checklist has changed: node scripts/gate-trial.mjs [--list] [--jobs <n>] [--sample <n>] [T019/tests ...]
 // The cases come from .claude/state/approvals.log; every commit in it is kept as refs/gates/...
 //   faulty: a tests approval that was rejected later, and the first one of the tasks in DISPUTED
-//   good:   for spec, tests and plan six approvals that were never taken back, spread over the log
+//   good:   for spec, tests and plan six approvals that were never taken back, spread over the log;
+//           --sample 2 takes six others: use a new sample after a checklist was changed
+// The numbers alone say little: a faulty set can be stopped for another reason than its fault, and an
+// approved SPEC can have a real gap. So every reason is printed, next to the fault that was found.
 // Each case is a temporary clone at the old commit with today's .claude/, and one read-only session.
 // Results: .claude/runs/gate-trial-<time>.json. Go on when at most GOOD_BLOCKED_MAX good ones block.
 
@@ -19,36 +22,53 @@ import { runSession } from "./limits.mjs";
 import * as lib from "./task-lib.mjs";
 
 /** Test sets with a dispute that was settled without a rejection in the log. */
-const DISPUTED = ["T013", "T038", "T061", "T072"];
+const DISPUTED = {
+  T013: "expects -0 where a correct implementation gives 0",
+  T038: "a fallback for lists that the SPEC requires; lint refuses it once the types are right",
+  T061: "an older test refuses the import that the SPEC asks for; a stub type is optional",
+  T072: "a fallback for keys that the SPEC requires; lint refuses it once the types are right",
+};
 const GOOD_EACH = 6;
 const GOOD_BLOCKED_MAX = 2;
 const LONG = 100_000; // a longer block goes into a file that the reviewer reads
 
-/** The cases in an approvals.log: [{id, gate, commit, expect}], expect: "block" or "pass". */
-export function trialCases(log) {
+/** The cases in an approvals.log: [{id, gate, commit, expect, fault}], expect: "block" or "pass". */
+export function trialCases(log, sample = 1) {
   const rows = [...log.matchAll(/^\S+ (T\d+) (\w+) (approved|rejected) ([0-9a-f]{40})(.*)$/gm)].map(
-    (m) => ({ id: m[1], gate: m[2], yes: m[3] === "approved", commit: m[4] }),
+    (m) => ({ id: m[1], gate: m[2], yes: m[3] === "approved", commit: m[4], why: m[5].trim() }),
   );
   const faulty = [];
   rows.forEach((r, i) => {
     if (r.yes || r.gate !== "tests") return;
     const last = rows.slice(0, i).findLast((x) => x.id === r.id && x.gate === "tests");
-    if (last?.yes) faulty.push(last); // else: rejected before it was ever approved
+    if (last?.yes) faulty.push({ ...last, fault: r.why }); // else: rejected before it was ever approved
   });
-  for (const id of DISPUTED) {
+  for (const [id, fault] of Object.entries(DISPUTED)) {
     const first = rows.find((r) => r.id === id && r.gate === "tests" && r.yes);
-    if (first && !faulty.includes(first)) faulty.push(first);
+    if (first && !faulty.some((f) => f.commit === first.commit)) faulty.push({ ...first, fault });
   }
   const bad = new Set(faulty.map((f) => f.id));
   const good = ["spec", "tests", "plan"].flatMap((gate) => {
     const of = (id) => rows.filter((r) => r.id === id && r.gate === gate);
-    const clean = rows.filter(
+    let clean = rows.filter(
       (r) => r.gate === gate && r.yes && of(r.id).length === 1 && !bad.has(r.id),
     );
-    const n = Math.min(GOOD_EACH, clean.length);
-    return Array.from({ length: n }, (_, i) => clean[Math.floor(((i + 0.5) * clean.length) / n)]);
+    let picked = [];
+    for (let s = 0; s < sample; s++) {
+      clean = clean.filter((r) => !picked.includes(r));
+      const n = Math.min(GOOD_EACH, clean.length);
+      const at = (i) => clean[Math.floor(((i + 0.5) * clean.length) / n)];
+      picked = Array.from({ length: n }, (_, i) => at(i));
+    }
+    return picked;
   });
-  const shape = (expect) => (r) => ({ id: r.id, gate: r.gate, commit: r.commit, expect });
+  const shape = (expect) => (r) => ({
+    id: r.id,
+    gate: r.gate,
+    commit: r.commit,
+    expect,
+    fault: r.fault,
+  });
   return [...faulty.map(shape("block")), ...good.map(shape("pass"))];
 }
 
@@ -136,9 +156,12 @@ export async function trial(argv, io = lib.realIO()) {
   const flag = (n) => argv.includes(n);
   const jobs = flag("--jobs") ? Number(argv[argv.indexOf("--jobs") + 1]) : 3;
   if (!Number.isInteger(jobs) || jobs < 1 || jobs > 6) throw new Error("--jobs takes 1 to 6");
+  const sample = flag("--sample") ? Number(argv[argv.indexOf("--sample") + 1]) : 1;
+  if (!Number.isInteger(sample) || sample < 1 || sample > 5)
+    throw new Error("--sample takes 1 to 5");
   const only = argv.filter((a) => /^T\d+(\/\w+)?$/.test(a));
   const lists = loadChecklists(ctx.root, ctx.runner.auto.checklist_max);
-  const all = trialCases(readFileSync(lib.statePath(ctx, "approvals.log"), "utf8"));
+  const all = trialCases(readFileSync(lib.statePath(ctx, "approvals.log"), "utf8"), sample);
   const cases = all.filter(
     (c) => !only.length || only.some((o) => o === c.id || o === `${c.id}/${c.gate}`),
   );
@@ -169,8 +192,17 @@ export async function trial(argv, io = lib.realIO()) {
   io.out(
     `\nFaulty sets stopped: ${count("block", "block")} of ${faulty}. Good work stopped: ${wrong} of ${good} (at most ${GOOD_BLOCKED_MAX}). No answer: ${none}.`,
   );
-  for (const d of done.filter((x) => x.expect === "pass" && x.result === "block"))
-    for (const r of d.reasons) io.out(`  ${d.id}/${d.gate}: ${r}`);
+  const reasons = (d) => d.reasons.forEach((r) => io.out(`    ${r}`));
+  io.out("\nGood work that was stopped. Is each reason a real gap?");
+  for (const d of done.filter((x) => x.expect === "pass" && x.result === "block")) {
+    io.out(`  ${d.id}/${d.gate}`);
+    reasons(d);
+  }
+  io.out("\nFaulty sets. Does a reason name the fault that was found later?");
+  for (const d of done.filter((x) => x.expect === "block")) {
+    io.out(`  ${d.id}/${d.gate}: ${d.result}. Fault: ${d.fault}`);
+    reasons(d);
+  }
   io.out(`Details: ${file}`);
   return wrong <= GOOD_BLOCKED_MAX && !none ? 0 : 1;
 }

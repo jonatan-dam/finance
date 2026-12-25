@@ -206,14 +206,14 @@ describe("unattended: gates", () => {
       dir,
       {
         claude: [
-          gateEntry(T, "tests", { T5: "no | no test at the limit" }),
+          gateEntry(T, "tests", { T1: "no | no test for the limit" }),
           more,
           gateEntry(T, "tests"),
         ],
       },
       AUTO,
     );
-    assert.match(sessionsOf(r, "tests")[0].env.FINANCE_RESTART_WHY, /T5 .*no test at the limit/);
+    assert.match(sessionsOf(r, "tests")[0].env.FINANCE_RESTART_WHY, /T1 .*no test for the limit/);
     assert.ok(state(dir).T001.gates.tests);
   });
 

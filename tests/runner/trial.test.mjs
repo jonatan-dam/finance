@@ -32,8 +32,14 @@ describe("gate trial", () => {
       "T004 tests 8 pass",
       "T004 plan 10 pass",
     ]);
+    const faults = trialCases(log).map((c) => c.fault);
+    assert.equal(faults[0], "why"); // the reason of the later rejection
+    assert.match(faults[1], /-0/);
+    assert.equal(faults[2], undefined);
     const many = Array.from({ length: 40 }, (_, i) => row(`T${100 + i}`, "spec", "approved", i));
     assert.equal(trialCases(many.join("\n")).length, 6);
+    const ids = [1, 2, 3].flatMap((s) => trialCases(many.join("\n"), s).map((c) => c.id));
+    assert.equal(new Set(ids).size, 18, "a new sample shares no case with the earlier ones");
   });
 
   test("each case runs at its old commit with today's checklist; the exit code follows the limit", async () => {
@@ -77,7 +83,10 @@ describe("gate trial", () => {
     assert.match(good.out, /ok {2}T001\/plan: pass, should pass/);
     const block = await go(gateEntry(T, "plan", { P1: "no | step 2 has no check" }));
     assert.equal(block.code, 0); // one of at most two
-    assert.match(block.out, /NOT T001\/plan: block, should pass P1[^]*Good work stopped: 1 of 1/);
+    assert.match(
+      block.out,
+      /NOT T001\/plan: block, should pass P1[^]*Good work stopped: 1 of 1[^]*real gap\?\n  T001\/plan\n    P1 .*step 2 has no check/,
+    );
     const silent = await go({ stdout: "{}" });
     assert.equal(silent.code, 1);
     assert.match(silent.out, /No answer: 1/);

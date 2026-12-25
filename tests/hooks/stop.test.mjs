@@ -17,7 +17,16 @@ const FAIL = fakePnpm({
 });
 const PASS = fakePnpm({ exit: 0 });
 
-function stop({ root, id, role, active = false, pnpm = PASS, transcript, last = "Done." }) {
+function stop({
+  root,
+  id,
+  role,
+  active = false,
+  pnpm = PASS,
+  transcript,
+  last = "Done.",
+  env: more,
+}) {
   const log = join(tempDir("hk-pnpmlog-"), "log");
   writeFileSync(log, "");
   const env = hookEnv({
@@ -25,6 +34,7 @@ function stop({ root, id, role, active = false, pnpm = PASS, transcript, last = 
     FINANCE_ROLE: role,
     PNPM_LOG: log,
     PATH: `${pnpm}:${process.env.PATH}`,
+    ...more,
   });
   const input = {
     hook_event_name: "Stop",
@@ -165,6 +175,17 @@ describe("context budget", () => {
     assert.ok(
       isBlock(stop({ root, id, role: "planner", last: "HANDOFF-COMPLETE some-other-session" })),
     );
+  });
+  test("a gate session is never asked for a hand-off: its answers are its last message", () => {
+    const root = makeProject();
+    for (const tokens of [125_000, 170_000]) {
+      const id = sid();
+      setTokens(root, id, tokens);
+      assert.ok(stop({ root, id }).json, "another session is asked");
+      const gate = sid();
+      setTokens(root, gate, tokens);
+      quiet(stop({ root, id: gate, env: { FINANCE_PHASE: "gate" } }));
+    }
   });
   test("ad-hoc session at the hard limit: blocked once, with /clear", () => {
     const root = makeProject();

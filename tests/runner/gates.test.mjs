@@ -35,6 +35,14 @@ describe("checklists", () => {
     assert.equal(MAX, 10);
   });
 
+  test("blocking are only the items whose no means wrong work or a decision for the owner", () => {
+    const minor = (k) => LISTS[k].filter((i) => i.weight === "minor").map((i) => i.id);
+    assert.deepEqual(minor("spec"), []);
+    assert.deepEqual(minor("tests"), ["T3", "T4", "T5"]);
+    assert.deepEqual(minor("plan"), ["P6", "P7", "P8"]);
+    assert.deepEqual(minor("merge"), ["M6", "M7", "M8"]);
+  });
+
   test("a list with more than ten items, or an item that cannot be judged, is refused", () => {
     const wide = Array.from({ length: 11 }, (_, i) => item(`Z${i + 1}`));
     assert.match(
