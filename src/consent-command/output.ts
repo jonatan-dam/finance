@@ -1,4 +1,4 @@
-// Every line of the consent command (SPEC.md § Output, § Messages, T074). No other file builds a line. Lines hold
+// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075). No other file builds a line. Lines hold
 // configured ids, counts, kinds, rules and times only: never a session id, code, state, uid, match key, name,
 // number end or secret. The bank's address is the one text from outside, and paste.ts checks it first.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
@@ -55,7 +55,7 @@ function errorText(error: EbError): string {
 
 export const failedLine = (
   bankId: string,
-  step: "start" | "exchange" | "ending a session",
+  step: "start" | "exchange" | "ending a session" | "check",
   error: EbError,
 ): string => `${bankId}: ${step} failed: ${errorText(error)}`;
 
@@ -84,6 +84,9 @@ export const notLinkedLine = (
   bankId: string,
   why: "nothing-to-link" | "not-linked" | "stopped",
 ): string => `${bankId}: not linked: ${why}`;
+
+export const notActiveLine = (bankId: string): string =>
+  `${bankId}: the new consent is not active; give it again`;
 
 export const notChangedLine = (bankId: string): string =>
   `${bankId}: the consent that imports use was not changed`;
