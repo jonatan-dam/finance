@@ -45,12 +45,18 @@ Not in this task:
 The invariants of SPEC § Invariants, "Stored consent, options and reading (T073)", become property tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T073-plan.md` with 4 steps and no open questions. Commit: "T073: hand-off plan".
-- **Next step:** the plan gate; then the implement phase, from step 1 of the plan (`aggregator-options.ts`).
-- **Failing checks:** `pnpm exec vitest run src/consent-command`: 109 of the 114 tests fail on the stubs, as they must until
-  the code is written. No other check was run in this phase, because only documents changed.
-- **Files changed:** `docs/tasks/T073-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 4 steps of the plan are built, without a deviation.
+- **Done:** commits "T073: aggregator options from facts and config", "T073: check of the stored consent document on read" and
+  "T073: read a bank's consent and links for an import". All 114 tests of the module pass.
+- **Next step:** the review and the security pass of the branch, then the merge gate.
+- **Failing checks:** none caused by this task. `pnpm check` was run as its parts, side by side, in the sandbox. Typecheck,
+  lint, tools, golden, fixtures, secrets and public check pass. `pnpm test`: 9390 of 9400 pass. Nine failures are B11 and
+  B14 in `src/actual-sync`, which fail in the sandbox only. The tenth is PE5 in `src/push-command`, which failed under this
+  load; its file passed (7 of 7) when run again alone. `format:check` ended with exit code 0, but reported that it could not
+  read a placeholder file of the sandbox; `biome ci src/consent-command` is clean.
+- **Files changed:** `src/consent-command/aggregator-options.ts`, `src/consent-command/stored-document.ts`,
+  `src/consent-command/read-bank-consent.ts`, `src/consent-command/index.ts`, this file, `docs/STATUS.md`. No test, fixture,
+  helper, SPEC or `package.json` changed.
 
 Proof: 114 tests in 6 files pass with the throwaway implementation. Shown to fail: 109 on the stubs, 4 on 45 deliberate faults, 1 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
 
