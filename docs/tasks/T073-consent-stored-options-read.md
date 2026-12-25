@@ -45,16 +45,12 @@ Not in this task:
 The invariants of SPEC § Invariants, "Stored consent, options and reading (T073)", become property tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests wait at the tests gate.
-- **Done:** interface stubs, two synthetic fixtures, one test helper and six test files. Commit: "T073: hand-off tests".
-- **Next step:** the tests gate; then the plan phase.
-- **Failing checks:** `pnpm test`: 109 of the 114 new tests fail on the stubs, as they must until the code is written. PE5 in
-  `src/push-command` (repeated signals) failed in one of the full runs of the proof and passed in the next one; it is the
-  known timing problem in `docs/STATUS.md` [L]. `typecheck`, `lint`, `fixtures:check`, `secrets:scan` and `public:check`
-  pass. `format:check` reports only a placeholder file of the sandbox; it passes on the new files.
-- **Files changed:** `src/consent-command/index.ts`, `src/consent-command/types.ts`, the six test files below,
-  `tests/helpers/consent-command.ts`, `fixtures/consent-command/facts.json`,
-  `fixtures/consent-command/stored-consent.json`, this file, `docs/STATUS.md`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T073-plan.md` with 4 steps and no open questions. Commit: "T073: hand-off plan".
+- **Next step:** the plan gate; then the implement phase, from step 1 of the plan (`aggregator-options.ts`).
+- **Failing checks:** `pnpm exec vitest run src/consent-command`: 109 of the 114 tests fail on the stubs, as they must until
+  the code is written. No other check was run in this phase, because only documents changed.
+- **Files changed:** `docs/tasks/T073-plan.md`, this file, `docs/STATUS.md`.
 
 Proof: 114 tests in 6 files pass with the throwaway implementation. Shown to fail: 109 on the stubs, 4 on 45 deliberate faults, 1 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
 
@@ -114,6 +110,12 @@ Decided in the tests session, unattended:
   too. [L]
 - The stub in `index.ts` turns off the lint rule on unused parameters for the whole file. That line goes when the functions
   are built. [L]
+
+Decided in the plan session, unattended:
+- The check of exact keys is written again in this module, because it may not import `src/ingest`, which has the same check.
+  Sharing it needs a new export of another module, outside this task. [U]
+- A missing fact is found with `allFacts`, not by catching the exception of `getFact`. [U]
+- A rejection of `consents.get` is passed on as it is. Only a wrong `bankId` gives one; all else is an error value. [L]
 
 Follow-ups:
 - T074: SR1 and its test, the export test of CC1, and the rest of CC1.
