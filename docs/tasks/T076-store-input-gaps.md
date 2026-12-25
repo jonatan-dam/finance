@@ -41,7 +41,7 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:**
   - "T076: refuse a busy timeout that SQLite ignores": `checkBusyTimeout`, called by `openStore` before anything touches disk.
   - "T076: open the baseline without waiting for a named pipe": `O_NONBLOCK` in `readBaseline`.
