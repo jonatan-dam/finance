@@ -76,9 +76,10 @@ Not in this task:
 The invariants of SPEC § Invariants, "The command", become property tests for sequences of `give`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done, unattended; `docs/tasks/T074-plan.md` (7 steps) is ready for the plan gate.
-- **Done:** the plan (commit "T074: hand-off plan"). Before it, the tests phase: interface stubs (`runConsentCommand`,
-  `ConsentCommandIo`), eight new test files, two changed ones and a helper:
+- **Phase and state:** implement phase done, unattended; all 7 steps of `docs/tasks/T074-plan.md` are built.
+- **Done:** commits "T074: lines, arguments and changes of the stored consent", "T074: check pasted addresses and ask for
+  links" and "T074: give a first consent". No test, helper, fixture, SPEC or `package.json` was changed.
+- **Approved tests** (from the tests phase):
   - `src/consent-command/give.refusals.test.ts`: CC2 (each refusal, and the order of § Start with several causes), CC24.
   - `src/consent-command/give.examples.test.ts`: CC4, CC21 (G1, G5, G6, G8 to G12), times in `sync.timezone`.
   - `src/consent-command/give.paste.test.ts`: CC5 (the start, the bank's address, each rule for the pasted text).
@@ -91,14 +92,17 @@ The invariants of SPEC § Invariants, "The command", become property tests for s
   - `src/secret-refs/secret-refs.boundaries.test.ts` (changed): SR1 as amended for T074.
   - `tests/helpers/consent-give.ts`: the fake aggregator and the runner. After every run it also checks that the store covered
     every open session, the forms of the lines, that no line holds a secret, and that the store was closed.
-- Proof: 259 tests in 10 files pass with the throwaway implementation. Shown to fail: 248 on the stubs, 5 on 41 deliberate
-  faults, 2 by the type check only. Not checked (names that existed before): 4. Slow (over 1 s): the property test (1.5 s; it
-  has a time limit of 120 s).
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/consent-command src/secret-refs/secret-refs.boundaries.test.ts`: 248 tests
-  fail on the stubs, as intended before the implementation (seen again in the plan phase). `pnpm typecheck` passes;
-  `pnpm check` was not run.
-- **Files changed (plan phase):** `docs/tasks/T074-plan.md`, this file, `docs/STATUS.md`.
+- **Next step:** the code review and the security review of the branch, then the merge gate.
+- **Failing checks:** in `pnpm test`, 9 of 9649 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only.
+  The parts of `pnpm check` were run one by one and pass: `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan`, `public:check`. Of `format:check` only `src/consent-command` was run (`biome ci`), as the plan says.
+- **Known flaw in a frozen test helper, not in the code:** `give.refusals.test.ts` > "no file at the path, and a config with two
+  errors" failed in 1 of 260 repeated runs and once in a run of the module. `leaks` in `tests/helpers/consent-give.ts` looks for
+  short synthetic secrets such as `m2`, and the random name of the temporary directory in the config line held that text [V].
+  About 0.5 % for each path. It does not contradict the SPEC, so it is not a dispute. Run it again if it fails; a follow-up in a
+  tests phase could take the config path out of the text before the search.
+- **Files changed:** `src/consent-command/` (`arguments.ts`, `command.ts`, `give.ts`, `index.ts`, `limits.ts`, `linking.ts`,
+  `output.ts`, `paste.ts`, `start.ts`, `stored-changes.ts`), this file, `docs/STATUS.md`.
 - Not tested: that the key is overwritten with zeros, and the wait of 1000 ms for a locked file (neither can be seen from
   outside without a change of the API or a slow test). "No new dependency" (CC1) is covered by B15, as in T073.
 
@@ -154,6 +158,12 @@ Decided in the plan session, unattended:
 - An exception from `now()` in the change of step 6 sends no request to end the session: the entry stays, and the user is
   told, as § Exit codes says. [U]
 - A stored document that cannot be read is reported once per run, not in both steps 9 and 11. [U]
+
+Decided in the implement session, unattended:
+- The three SPEC-QUESTION lines are built as recommended. [U]
+- When the change of step 4 was saved and a stop signal follows, `stopped before the exchange` is written before the entry is
+  removed, so the line is there also when the removal fails. [U]
+- The steps of the plan are in three commits, not one for each step: `give` and its start only pass their tests together. [V]
 
 Decided when the task was created:
 - Risk is `security`: the task handles session ids, one-time codes, the signing key and requests to the aggregator. [L]
