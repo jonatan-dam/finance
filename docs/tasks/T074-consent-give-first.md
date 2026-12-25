@@ -76,15 +76,34 @@ Not in this task:
 The invariants of SPEC § Invariants, "The command", become property tests for sequences of `give`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, unattended; round 1 of the spec gate is repaired; waits for round 2.
-- **Done:** `src/consent-command/SPEC.md` has the details for T074, marked "(T074)", in the sections of `give`, with CC24 to
-  CC26 and the examples G9 to G12. After round 1 of the spec gate, SR1 in `src/secret-refs/SPEC.md` has its approved limit
-  again, with the files of T073 named (see Decisions).
-- **Next step:** the spec gate, then the tests phase. The test-writer also changes two approved tests:
-  `src/consent-command/consent-command.exports.test.ts` (CC1) and `src/secret-refs/secret-refs.boundaries.test.ts` (SR1).
-- **Failing checks:** none known; no code or test changed, and `pnpm check` was not run.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/secret-refs/SPEC.md`, `src/secret-refs/CLAUDE.md`, this file,
+- **Phase and state:** tests phase done, unattended; waits for the tests gate.
+- **Done:** interface stubs (`runConsentCommand`, `ConsentCommandIo`), eight new test files, two changed ones and a helper:
+  - `src/consent-command/give.refusals.test.ts`: CC2 (each refusal, and the order of § Start with several causes), CC24.
+  - `src/consent-command/give.examples.test.ts`: CC4, CC21 (G1, G5, G6, G8 to G12), times in `sync.timezone`.
+  - `src/consent-command/give.paste.test.ts`: CC5 (the start, the bank's address, each rule for the pasted text).
+  - `src/consent-command/give.linking.test.ts`: CC6 (prompts as whole texts, answers, accounts left out).
+  - `src/consent-command/give.sessions.test.ts`: CC9, CC10, and § Ending sessions for sessions left over.
+  - `src/consent-command/give.changes.test.ts`: CC25, CC26.
+  - `src/consent-command/give.output.test.ts`: CC14 (markers on lines, in prompts and in the store's files; every form reached).
+  - `src/consent-command/give.properties.test.ts`: § Invariants, "The command", over sequences of `give`.
+  - `src/consent-command/consent-command.exports.test.ts` (changed): CC1 with the two new exports.
+  - `src/secret-refs/secret-refs.boundaries.test.ts` (changed): SR1 as amended for T074.
+  - `tests/helpers/consent-give.ts`: the fake aggregator and the runner. After every run it also checks that the store covered
+    every open session, the forms of the lines, that no line holds a secret, and that the store was closed.
+- Proof: 259 tests in 10 files pass with the throwaway implementation. Shown to fail: 248 on the stubs, 5 on 41 deliberate
+  faults, 2 by the type check only. Not checked (names that existed before): 4. Slow (over 1 s): the property test (1.5 s; it
+  has a time limit of 120 s).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: 248 of these 259 tests fail on the stubs, as intended before the implementation.
+  `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass; `pnpm check` was not run.
+- **Files changed:** the files above, `src/consent-command/index.ts`, `src/consent-command/types.ts`, this file,
   `docs/STATUS.md`.
+- Not tested: that the key is overwritten with zeros, and the wait of 1000 ms for a locked file (neither can be seen from
+  outside without a change of the API or a slow test). "No new dependency" (CC1) is covered by B15, as in T073.
+
+SPEC-QUESTION: When the `DELETE` of step 6 fails, is `ending a session failed: <kind>` written too? The table of § Output names steps 1, 5, 9 and 10 only. Recommended: yes; the tests accept both.
+SPEC-QUESTION: Does an exception from `http` during `POST /auth` give 1 or 2? A request may have been sent. Recommended: 2; not tested.
+SPEC-QUESTION: Is an account in another currency with the uid of an earlier one counted as without an id, or as in another currency? Recommended: without an id only, because it is left out first; not tested.
 
 ## Decisions and assumptions (with labels)
 - The criteria are CC2, CC4, CC5, CC6, CC9, CC10, CC14 and CC24 to CC26, the rest of CC1, and CC21 for G1, G5, G6 and G8 to
@@ -120,6 +139,13 @@ After round 1 of the spec gate:
   `src/consent-command`; the approved limit is back: only files that T074 builds import `src/secret-refs`, and the files of T073
   do not. Added for the test: the five files of T073 are named, and at least one other file of the folder must import it. The
   names of T074's new files are left to the plan. [U]
+
+Decided in the tests session, unattended:
+- A save fails with `storage` through a trigger that the test adds to the store file, not through a held write lock as the SPEC
+  suggests ("can"). It gives the same error without a wait of one second per save. [V] (seen in the tests)
+- The other process of CC25 saves one sealed row inside `now()`, through a separate connection. [U]
+- The overview lists the links in the order in which the accounts were delivered. [U]
+- The id of a new consent is drawn in step 8, so an exception from `randomBytes` for it gives 2 and ends the session. [U]
 
 Decided when the task was created:
 - Risk is `security`: the task handles session ids, one-time codes, the signing key and requests to the aggregator. [L]
