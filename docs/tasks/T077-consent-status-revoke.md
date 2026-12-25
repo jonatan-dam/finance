@@ -81,7 +81,7 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with the four new commands.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 7 steps of the plan are built
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T077: the three rules of a changed link` (step 1), `T077: what every command shares moves out of give`
   (step 2), and `T077: status, status --check, revoke and revoke --forget` (steps 3 to 6, and the comments of step 7)
 - **Next step:** the merge gate: review and security pass of the branch
