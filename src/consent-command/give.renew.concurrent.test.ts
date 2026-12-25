@@ -1,4 +1,4 @@
-// T075 consent command: two `give` runs for one bank at the same time, each with its own open store
+// T075 and T077 consent command: two `give` runs for one bank at the same time, each with its own open store
 // (src/consent-command/SPEC.md § Give and renew step 8; acceptance criterion CC12). `takeTurns` of the helper
 // lets them take turns at questions. `give` of the helper checks around every question and request of both runs
 // that the store covers every session that is open at the fake aggregator.
@@ -11,11 +11,14 @@ import {
   type Answer,
   BANK,
   currentOf,
+  doing,
+  give,
   good,
   NOT_CHANGED,
   refused,
   RENEWAL_DAY,
   renewalWorld,
+  saveAsOther,
   type SessionPlan,
   stored,
   takeTurns,
@@ -106,6 +109,26 @@ describe("CC12 two runs that both get a session", () => {
       expect(endedBy.winner).toBeGreaterThan(0);
       expect(endedBy.loser).toBeGreaterThan(0);
     }, 60_000);
+});
+
+describe("CC25 another process has revoked the consent in use, but has not ended its session", () => {
+  it("at the last answer of a renewal: conflict, both sessions are ended, no GET, and there is no consent", async () => {
+    const w = await renewalWorld({ sessions: PLANS, doc: { current: EARLIER } });
+    const last = doing(() => {
+      const { sessionId, validUntil } = EARLIER;
+      saveAsOther(w.setup, (doc) => ({
+        ...doc,
+        current: null,
+        toEnd: [...doc.toEnd, { sessionId, validUntil }],
+      }));
+    }, "y");
+    const ran = await give(w, [good, "1", last]);
+    expect(ran.code).toBe(2);
+    expect(ran.calls).toEqual(["POST /auth", "POST /sessions", "DELETE S-8", "DELETE S-1"]);
+    expect(ran.said).toEqual([CONFLICT, NOT_CHANGED]);
+    expect(ran.doc).toEqual(emptyDoc());
+    expect([...w.agg.open.keys()]).toEqual([]);
+  });
 });
 
 describe("CC12 another command has ended the new session and removed it from toEnd during the linking", () => {
