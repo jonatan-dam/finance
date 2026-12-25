@@ -81,34 +81,16 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with the four new commands.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate
-- **Done in the plan phase:** `docs/tasks/T077-plan.md`, 7 steps, no open questions (commit `T077: hand-off plan`)
-- **Done in the tests phase:** the tests (commits `T077: tests of status and status --check`, `T077: tests of links that change, G16, G17, CC25 and
-  sequences of every command`, which also has those of `revoke`, and `T077: hand-off tests`). The public API does not change, so
-  there are no new stubs and no new fixtures. New files in `src/consent-command/`:
-  - `status.test.ts`: CC15, and CC21 for S1 to S3
-  - `status-check.test.ts`: CC16, and CC21 for S4 to S6
-  - `revoke.test.ts`: CC17, and CC21 for R1, R2 and R4
-  - `revoke.forget.test.ts`: CC18, and CC21 for R3 and R5
-  - `other.refusals.test.ts`: CC29
-  - `other.output.test.ts`: CC30
-- Changed files:
-  - `give.renew.linking.test.ts`: CC8 (new block for rules 2 and 3; the older tests are as they were)
-  - `give.renew.examples.test.ts`: CC21 for G16 and G17
-  - `give.renew.concurrent.test.ts`: CC25 (`current` is null at the last answer)
-  - `give.refusals.test.ts`: CC24 (the list of refused forms is gone)
-  - `give.properties.test.ts`: SPEC § Invariants, "The command", with the four new commands and the new rule for a link that changes.
-    600 sequences of at most 8 commands (was 400 of at most 6). The generated match keys repeat more often, so that each rule occurs.
-  - `tests/helpers/consent-give.ts`: any command, a second bank on this route, and the new lines. `give` and the other commands
-    each have their own list of forms, so a `give` that prints a line of another command still fails.
-- Proof: 326 tests in 11 files pass with the throwaway implementation. Shown to fail: 185 on the stubs, 55 on 27 deliberate
-  faults, 0 by the type check only. Not checked (names that existed before): 86. Slow (over 1 s): the property test of
-  `give.properties.test.ts` (8.9 s; it has a time limit of its own, 120 s).
-- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`linking.ts`)
-- **Failing checks:** `pnpm test src/consent-command`: 185 of 629 tests fail, in 10 files, until the code is written. `pnpm typecheck`
-  and `pnpm lint` pass. The full `pnpm check` was not run in the plan phase.
-- **Files changed:** the files above (tests phase); `docs/tasks/T077-plan.md`, `docs/tasks/T077-consent-status-revoke.md`,
-  `docs/STATUS.md` (plan phase)
+- **Phase and state:** implement phase done; all 7 steps of the plan are built
+- **Done:** commits `T077: the three rules of a changed link` (step 1), `T077: what every command shares moves out of give`
+  (step 2), and `T077: status, status --check, revoke and revoke --forget` (steps 3 to 6, and the comments of step 7)
+- **Next step:** the merge gate: review and security pass of the branch
+- **Failing checks:** `pnpm test`: 9 of 9947 tests fail, all of B11 and B14 in `src/actual-sync`, which fail inside the AI sandbox
+  only (`docs/STATUS.md`). All tests of `src/consent-command` pass. The other parts of `pnpm check` pass; they were run one by
+  one, because `pnpm check` stops at the first part that fails.
+- **Files changed (implement phase):** in `src/consent-command/`: `arguments.ts`, `bank-run.ts` (new), `command.ts`, `give.ts`,
+  `linking.ts`, `output.ts`, `revoke.ts` (new), `start-steps.ts` (new), `start.ts`, `status.ts` (new), `stored-changes.ts`,
+  `stored-document.ts`; `docs/tasks/T077-consent-status-revoke.md`, `docs/STATUS.md`. No test, helper or SPEC.
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them
@@ -243,6 +225,12 @@ Decided in the spec phase:
   could tell. It is in SPEC § Open questions. [U]
 - Six examples are added: G16, G17, S5, S6, R4 and R5 for the new rules, as proposed, with G17 for the skipped key. [U]
 - No new fact, dependency, config option or ADR. [V]
+
+Decided in the implement phase:
+- Steps 3 to 6 of the plan are one commit, not four, so no refusal had to be kept for the commands in between. [V]
+- Rules 2 and 3 do not leave out the linked account itself in code: one of its two keys is null there, so it can never match. [V]
+- `begun` is on the run of the whole command (`CommandRun`), not in a `progress` of each bank, because all banks share it. [V]
+- Step 8 of `give` and step 2 of `revoke` use one function to move the session of `current` to `toEnd` (`stopUsing`). [V]
 
 Decided when the task was created:
 - There are 10 criteria, so the task is not split. [L]
