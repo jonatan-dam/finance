@@ -45,7 +45,7 @@ Not in this task:
 The invariants of SPEC § Invariants, "Stored consent, options and reading (T073)", become property tests.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of the plan are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T073: aggregator options from facts and config", "T073: check of the stored consent document on read" and
   "T073: read a bank's consent and links for an import". All 114 tests of the module pass.
 - **Next step:** the review and the security pass of the branch, then the merge gate.
