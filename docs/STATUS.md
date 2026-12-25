@@ -14,14 +14,14 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): first the renewal (with step 10 of `give`; settles whether to tell the user that a new approval can end the earlier one), then status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task files yet). Each removes a refusal of T074 (CC24). A tests phase can also stop the chance failure of T074's refusal test. Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): first the renewal (T075, with step 10 of `give` and the chance failure of T074's refusal test), then status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task file yet). Each removes a refusal of T074 (CC24). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
-Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a large `busyTimeoutMs`; § Import data has no line or test for a `commit` entry that is not an object (T065).
+Store follow-ups: T076 (FIFO at the baseline path; a `busyTimeoutMs` that SQLite ignores [V]; `commit` entries that are not objects). It depends on no other task.
 
 ## Waiting on the owner
 

@@ -1,0 +1,83 @@
+---
+id: T076
+title: "Store: named pipe as baseline, too large busy timeout, commit entries that are not objects"
+module: store
+type: bug
+risk: security
+spec: src/store/SPEC.md#scenarios
+allow_deps: false
+paths: []
+created: 2026-12-25
+---
+## Goal
+Close three small gaps in how `src/store` treats wrong input (`src/store/SPEC.md` § Scenarios, "Arguments" and "Baseline", and
+§ Import data, "Arguments"). They were noted in T015 and T065 and left open:
+
+1. A named pipe at the baseline path blocks the read for as long as nobody writes to it, so the planner page waits without an
+   error. It must give `unreadable`, like everything else that is not a regular file.
+2. `openStore` accepts a `busyTimeoutMs` that SQLite ignores. The store then does not wait for a lock at all, although the
+   caller asked for a very long wait. Such a value must be refused.
+3. `commit` already refuses a `putRaw`, a `putBalance` or an element of a record list that is not an object, but the SPEC does not say
+   so and no test checks it.
+
+Not in this task:
+- Any change to the schema, the encryption, stored data or the exported types.
+- Other values of the constants that callers pass (`src/planner-web/limits.ts`, `src/push-command`): they are far below the limit.
+- A limit on how long a read of a regular file may take.
+- Repair of a stored state that is not valid. Follow-up of ingest.
+
+## Acceptance criteria (S4, S33 and IM6 are approved; the additions are marked)
+- [ ] S4 `openStore` rejects with `RangeError`, and creates no file or directory, for: a relative path; a path with a `..`
+      segment; a key of 31 or 33 bytes; a key that is not a `Uint8Array`; `busyTimeoutMs` −1, 1.5 or 2^53;
+      `maxScenarioBytes` 0, −1 or 1.5. **Added:** also for `busyTimeoutMs` 2147483648, while 2147483647 is accepted.
+- [ ] S33 A directory at the path, a symbolic link at the path (to a valid file, and dangling), and a file whose size is
+      `maxBytes + 1` give `unreadable`. A file of exactly `maxBytes` is read. A file without read permission gives `unreadable`
+      (POSIX only; skipped as root). **Added:** a named pipe at the path gives `unreadable` without waiting for a writer,
+      and the pipe is still there afterwards (POSIX only).
+- [ ] IM6 Each case under "Arguments" rejects with its error type, writes nothing, and its message holds no marker from an
+      argument. With both a wrong argument and a document that cannot be written, the error is the `RangeError`. After
+      `close()`, every call with valid arguments gives `storage`. No call writes to `console`. **Added under "Arguments":**
+      `RangeError` for a `putRaw`, a `putBalance` or an element of `insertRecords` or `updateRecords` that is null or not an object, also
+      when the element comes after a valid one.
+
+## Progress / hand-off (written by /end-session)
+- **Phase and state:** not started
+- **Done:** nothing yet
+- **Next step:** spec phase: put the additions and the rules below in `src/store/SPEC.md`
+- **Failing checks:** none known
+- **Files changed:** none
+
+## Decisions and assumptions (with labels)
+Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
+- `PRAGMA busy_timeout` takes 2147483647. For 2147483648 and more it keeps the value from before, without an error. So the
+  earlier note that SQLite "may clamp" the value is not right. [V]
+- Opening a named pipe with `O_RDONLY | O_NOFOLLOW` waits for a writer. With `O_NONBLOCK` it returns at once, and `isFile()` of its
+  `stat` is false. [V]
+- `prepareChanges` (`src/store/import-changes.ts`) already gives a `RangeError` for every case of gap 3. So the code does not
+  change for it. [V] (read in the code)
+
+Decided, so that no session has to ask:
+- **Baseline.** Step 1 of § Baseline opens with `O_RDONLY | O_NOFOLLOW | O_NONBLOCK`, as `src/secret-refs` and the access-link
+  file already do. Step 2 then refuses what is not a regular file. For a regular file the flag changes nothing. [L]
+- **Busy timeout.** The value is refused, not cut to the limit: it is a constant of the caller, and rule 1 of "Arguments" refuses
+  every other wrong one. The largest accepted value is 2147483647, a technical constant of SQLite and not config or a fact. The
+  type `OpenStoreOptions` stays the same; its comment names the limit. [U]
+- This refuses input that was accepted before. No caller passes such a value: the constants are 1000, and tests use at most
+  that. [V]
+- **Commit.** `null` counts as not an object. An array counts as an object here, and is then refused because its `number`, `day` or `id`
+  is missing; the error is a `RangeError` either way. Elements of `appendEvents` are documents and may be any JSON value. [V] (read
+  in the code)
+- The message names the argument, never its value, as rule "Arguments" says. [V]
+
+For the tests phase:
+- With today's code the test of the pipe would hang. It must fail by itself instead: give the read a time limit of its own, and
+  when that has passed, open the pipe for reading and writing without blocking and close it, so that the waiting read ends and
+  the test run is not held up. `src/store/access-link-file.test.ts` shows how a test makes a pipe.
+- The tests of gap 3 pass on the code as it is, so the proof (`pnpm test:prove`) needs a deliberate fault for each.
+- The existing tests of S4, S33 and IM6 stay as they are; only cases are added.
+
+Decided when the task was created:
+- Type is `bug`: gaps 1 and 2 are wrong behaviour of code that exists. [L]
+- Risk is `security`, as for the other tasks of this module: it covers how the encrypted store and a private file are opened. [L]
+- `allow_deps: false`: only `node:` built-ins are needed. [V]
+- The task depends on no other task, no fact and no ADR change. [V]
