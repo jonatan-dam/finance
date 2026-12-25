@@ -159,8 +159,8 @@ In this order; the first failure gives exit code 1 and its message (§Messages).
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes. For
    `give` and `revoke` then the bank's `credentials_ref` as text, and `createSigner`.
 6. **Store**: `openStore`. From here on it is closed before the command resolves, whatever happens.
-7. **Stored document** of the bank (not `status`): loaded and checked. Until the renewal is built, `give` is refused here
-   when `current` is not null, also when that consent has expired (T074). Entries in `toEnd` and `mayBeOpen` do not refuse it.
+7. **Stored document** of the bank (not `status`): loaded and checked. For `give`, the `current` read here is "the earlier
+   consent" of the whole run, also when it has expired (T075). Nothing in a valid document refuses `give`.
 8. `stopped()` is true: `stopped by a signal`.
 
 Details (T074):
@@ -248,9 +248,6 @@ A `stop` after step 5 has begun never ends the command at once: the exchange is 
 
 Details (T074):
 
-- **What T074 builds**: all steps except step 10, for a bank whose `current` is null. So a `give` that ends a session left
-  over from an earlier try does not check the new one yet. The task for the renewal adds that, before the entry file lets
-  anyone start the command.
 - **Random bytes** of another length than was asked for count as an exception (§Exit codes).
 - **Stop signal.** `stopped()` is read in step 8 of §Start, before and after every `ask`, and before and after the change of
   step 4. When it is true before or after an `ask`, that counts as null from `ask`. A signal after the last answer of step 7
@@ -264,7 +261,29 @@ Details (T074):
   is the instant of the entry.
 - **Step 8.** For a first consent the `current.id` read at the start is null, so any `current` in the newest document gives
   `conflict`. A session whose end has passed during the linking was dropped from `toEnd`, which gives `conflict` too.
-- **Steps 9 and 11** load the document again. When it cannot be read, the command says so, and the exit code is 2.
+- **Steps 9 and 11** load the document again. When it cannot be read, the command says so, and the exit code is 2. It says so
+  once per run, not in both steps (T075).
+
+Details (T075):
+
+- **Telling the user.** When the `validUntil` of the earlier consent is after the `now` of step 4 of §Start, step 2 first
+  writes the line `<bank>: approving can end the consent in use at once; finish the renewal to keep imports going` on `out`,
+  directly before `open this address …`. At a bank that allows only one session, the approval itself ends the earlier one
+  [V] (fact `enable_banking.api.session_end_effect`); which banks do so is not stated. The line is written once per run, and
+  not when no address is printed. Without an earlier consent, or with one that has expired, it is not written. The line
+  `the consent that imports use was not changed` keeps its text: it is about what is stored.
+- **Step 6.** When the `DELETE` of this step fails, `ending a session failed: <kind>` is written too, before the line about a
+  session that may be open.
+- **Step 8.** The session of the earlier consent is added at the end of `toEnd`, also when that consent has expired. Step 9
+  then drops the expired one without a request.
+- **Step 10.** "Ended with a request" means that `revokeSession` gave `ok` or `consent-expired` for at least one entry in
+  step 9 of this run: the session of the earlier consent, or one left over from another try. Another request that failed, or
+  a failed change after it, does not matter. So a first `give` that ends a session left over does step 10 too.
+  - It is one call of `sessionStatus`, with the session id from memory, before the summary, also after a stop signal. The
+    adapter can repeat its `GET` after a network failure or a 5xx.
+  - `active: false` and `consent-expired` give `the new consent is not active; give it again`. Any other error gives
+    `check failed: <kind>`, for example `invalid-response` for an answer that cannot be read. Each gives exit code 2.
+  - It never changes the stored document: the new consent stays `current`, and the summary shows what is stored.
 
 #### Linking
 
@@ -280,8 +299,8 @@ the text of a prompt, never on `out` or `err`.
   the bank, in config order, that are not linked yet. The answer is trimmed: a number from the list links, `s` skips, and an
   empty answer takes the suggestion when there is one. Any other answer asks again.
 - **Suggestion**: the configured account whose link in the earlier `current` has the same `matchKey`. There is none when
-  `matchKey` is null, when two delivered accounts have the same one, or when that configured account is linked already. A
-  suggestion is never used without an answer.
+  `matchKey` is null, when two delivered accounts have the same one, when two earlier links have it, when that configured
+  account is linked already, or when it is no longer configured for the bank. A suggestion is never used without an answer.
 - An account in another currency is skipped without a question; only the number of such accounts is reported, and the number
   of accounts without a uid (`accountsWithoutUid`).
 - **Overview and confirmation.** The last prompt lists each link and the configured accounts that are not linked. `y` saves,
@@ -305,6 +324,41 @@ of `…<number end>`. The number is the account's place in the adapter's `accoun
   empty answer without a suggestion asks again. There is no limit on asking again; null always ends it.
 - With zero links the overview is not shown. The number of questions is limited by the size of the answer, which the HTTP
   client limits.
+
+Details of a renewal (T075). They hold for an earlier consent that has expired too; without one there is no suggestion and no
+link that changes.
+
+- "Two delivered accounts have the same `matchKey`" is judged after the accounts with a repeated uid are left out, and before
+  those in another currency are. So one account that is delivered twice keeps its suggestion, and an account in another
+  currency with the same `matchKey` takes it away.
+- An account in another currency that has the uid of an earlier one is counted once, as an account without an id.
+- With a suggestion, the last line of the question is `a number links, s skips, empty links <account id>: `. The list still
+  has every configured account that is left, the suggested one too. Without a suggestion the prompt is as in the table.
+- After `n` at the overview the questions start again with the same suggestions.
+- **A link that changes** is confirmed in the overview itself, with no extra prompt. After the line `not linked: …` (when
+  there is one) comes one line for each such account, in config order: `changed: <account id> is not linked any more`, or
+  `changed: <account id> is linked to another account than before`. The last line is then `yes saves, n starts again: `.
+- `yes` matches exactly after trimming, in lower case. When a link changes, `y` asks again; when none does, only `y` saves,
+  and `yes` asks again.
+- When one of the two match keys is null, the app cannot tell whether the account is another one. It asks for no `yes`; the
+  overview still shows the link.
+- An earlier link of an account that is no longer configured for the bank gives no `changed` line.
+
+The first question of G2 and the overview of G7 (the space at the end of the last line is not shown here):
+
+```text
+account 1: SAVINGS …2222
+  1 acc-003
+  2 acc-004
+a number links, s skips, empty links acc-004:
+```
+
+```text
+account 1: CARD …1111 -> acc-003
+not linked: acc-004
+changed: acc-004 is not linked any more
+yes saves, n starts again:
+```
 
 #### Ending sessions
 
@@ -373,6 +427,7 @@ the config file, as in the push command; no other line holds a path (T074).
 
 | On `out`, when | Line |
 |---|---|
+| step 2 of `give`, with an earlier consent that is still usable (T075) | `<bank>: approving can end the consent in use at once; finish the renewal to keep imports going` |
 | step 2 of `give` | `open this address in a browser and approve at the bank:`, then the address on its own line |
 | usable | `<bank>: usable until <time>` |
 | not usable | `<bank>: expired on <time>` |
@@ -389,7 +444,7 @@ the config file, as in the push command; no other line holds a path (T074).
 | On `err`, when | Rest of the line |
 |---|---|
 | each request (the adapter's log) | `call <op>, status <n or ->, attempt <n>` |
-| steps 1, 5, 9 and 10, and `--check` | `<bank>: start failed: <kind>`, `exchange failed: …`, `ending a session failed: …`, `check failed: …` |
+| steps 1, 5, 6, 9 and 10, and `--check` | `<bank>: start failed: <kind>`, `exchange failed: …`, `ending a session failed: …`, `check failed: …` |
 | step 3 | `the pasted text is not usable: <rule>` |
 | null from `ask` in step 3, or a stop signal in step 4 | `<bank>: stopped before the exchange` |
 | step 5 or 6, a session may exist | `<bank>: a session that the app cannot end may be open until <time>` |
@@ -415,7 +470,6 @@ Refusals of §Start, after `finance consent: `:
 | Facts | `facts: cannot be read`; `fact <id>: <unknown or invalid>` |
 | Credentials | `<bank>: the credentials do not have the right form` |
 | Store | `store: <kind>`; `<bank>: the stored consent cannot be read: <kind>` |
-| `current` is not null, until the renewal is built (T074) | `<bank>: has a consent already; renewing it is not built yet` |
 | Stop, exception | `stopped by a signal`; `unexpected error` |
 
 #### Exit codes
@@ -433,6 +487,10 @@ is still tried once.
 Details (T074): this holds for an exception from every function of `io` except `out` and `err`. When it comes while the entry
 of step 4 is in the store, the entry stays, and the line about a session that may be open is written too. No summary follows
 an exception.
+
+Details (T075): a request counts as sent from the moment it is given to `http`. So an exception from `http` during
+`POST /auth` gives 2. An exception in step 10 gives 2 too, and the new consent stays in use. An exception from closing the
+store is ignored: the exit code tells what was done.
 
 #### Imports and disk
 
@@ -553,10 +611,9 @@ built still do not import it.
       and paths, no line of `out` or `err` holds a marker (the bank's address aside), every line matches a form of §Output
       or §Messages, and no file in the store directory holds a marker as UTF-8. The only path in a line is that of the config
       file, in the lines of `formatConfigIssues`.
-- [ ] CC24 What is not built yet is refused. Each valid form of `status` and `revoke` gives 1 with
+- [ ] CC24 (amended by T075) What is not built yet is refused. Each valid form of `status` and `revoke` gives 1 with
       `this command is not built yet`, also without a config. `give` for a bank whose `current` is not null, usable or
-      expired, gives 1 with its message, sends no request and changes no row. With `current` null and entries in `toEnd` and
-      `mayBeOpen`, `give` goes on.
+      expired, is not refused. With `current` null and entries in `toEnd` and `mayBeOpen`, `give` goes on.
 - [ ] CC25 A change drops the expired entries, and after a `revision-conflict` it is made again on the newest document. After
       the third one it gives `not saved: conflict`. When, during the linking, another process has saved a `current` or has
       removed the new session from `toEnd`, step 8 gives `not saved: conflict`, the document keeps the other `current` or
@@ -567,22 +624,43 @@ built still do not import it.
       during the exchange gives 2, keeps the entry in `mayBeOpen` and says that a session may be open. An exception from `ask`
       during the linking gives 2 and ends the new session. The last three write `unexpected error`.
 
-### Renew a consent (follow-up task)
+### Renew a consent (T075)
 
-Also CC21 for G2, G3, G4 and G7.
+Also CC24 as amended, and CC21 for G2, G3, G4, G7 and G13 to G15. The approved tests that change, because T074 refused a
+renewal and left out step 10:
+
+- `give.refusals.test.ts`: the refusal of a stored consent goes, also in the list of causes; the test that `give` goes on ends
+  with a `GET` for the new session.
+- `give.sessions.test.ts`: the test that ends three sessions left over ends with that `GET` too.
+- `give.output.test.ts`: it covers the new lines, and its runs reach them.
+- `give.properties.test.ts`: a stored `current` no longer means "nothing changes", and the generator covers renewals.
+- `tests/helpers/consent-give.ts`: the fake aggregator answers `GET /sessions/{id}`; the lists of forms get the new lines and
+  the log line of `session-status`, and lose the refusal; the prompts can have the new last lines.
 
 - [ ] CC7 A renewal behaves as in G2: the suggestion follows `matchKey`, also when the accounts come in another order. There
-      is no suggestion in each case that §Linking names. Until step 8 `readBankConsent` gives the earlier consent, and after
-      it the new id, the new uids and the same account ids.
+      is no suggestion in each case that §Linking names, and an empty answer then asks again. The last line of a question
+      names the suggestion, also after `n` at the overview. Until step 8 `readBankConsent` gives the earlier consent, and
+      after it the new id, the new uids and the same account ids.
 - [ ] CC8 A renewal that drops a link, or links an account to one with another `matchKey`, is saved only after `yes`; `y`
-      asks again. An earlier link of an account that is no longer configured for the bank needs no extra confirmation.
+      asks again. The overview then has the `changed:` lines of §Linking in config order. When no link changes, `y` saves and
+      `yes` asks again. An earlier link of an account that is no longer configured for the bank needs no extra confirmation,
+      and neither does a link where one of the two match keys is null.
 - [ ] CC11 When ending the old session fails, the new consent is in use, the old session is in `toEnd`, and the exit code is 2.
       The next `give` tries again (G4). A session error code counts as ended, and an entry whose end has passed is dropped
-      without a request. Step 10 is done only after an old session was ended with a request, and an inactive new session
-      is reported with exit code 2.
+      without a request. Step 10 is done only after an old session was ended with a request, also one left over before a
+      first consent. An inactive new session is reported with exit code 2, and so is an error of the check, with its kind;
+      the stored document stays as step 9 left it.
 - [ ] CC12 With two `give` runs for one bank at the same time through two open stores, exactly one becomes `current`, the
       other gives `conflict`, and no session but the current one is open at the aggregator afterwards. A `give` whose new
-      session another command has ended and removed from `toEnd` during the linking gives `conflict` too.
+      session another command has ended and removed from `toEnd` during the linking gives `conflict` too. The tests let the
+      runs take turns at questions, for a first consent and for a renewal.
+- [ ] CC27 A renewal of a consent that is still usable writes the line of "Telling the user" exactly once, directly before
+      `open this address …`. A first `give`, one for a consent whose `validUntil` is equal to or before `now`, and one whose
+      `POST /auth` fails or gives an address that is not printed, do not write it.
+- [ ] CC28 When the save and the `DELETE` of step 6 both fail, `ending a session failed: <kind>` is written, the entry of
+      step 4 stays, and the exit code is 2. An exception from `http` during `POST /auth` gives 2 with `unexpected error` and
+      changes no row. An account in another currency with the uid of an earlier one gives `1 accounts without an id` and no
+      line about another currency.
 
 ### Status, revoke and entry file (follow-up task)
 
@@ -621,7 +699,8 @@ Property tests over generated documents saved through the store, generated lists
 
 ### The command (the tasks that build it)
 
-T074 tests these with sequences of `give` for a bank that starts without a consent. The tasks after it add their commands.
+T074 tests these with sequences of `give` for a bank that starts without a consent. T075 adds renewals to the sequences, also of
+an expired consent, and sessions whose end has passed when the linking starts. The tasks after it add their commands.
 
 Property tests over generated sequences of commands with generated `ask` answers and account lists, where any one request,
 save or question fails or is stopped, or the process ends right after any one request or save:
@@ -682,14 +761,16 @@ Setup: the config has `bank-b` (route `enable-banking`, `consent_days` 90, time 
 `acc-003` and `acc-004`, and `redirect_url` `https://app.example/consent/callback`. `now` is `2026-03-01T10:00:00Z`, so the end
 is `2026-05-30T10:00:00Z`, shown as `2026-05-30 12:00`. Session 1 (`S-1`) has the accounts u1 (name `CARD`, number end
 `1111`, match key `m1`) and u2 (`SAVINGS`, `2222`, `m2`); session 2 (`S-2`) has the same accounts with uids u3 (`m2`) and u4
-(`m1`), in that order. `good` is a paste with the right `state` and a code. Lines of the adapter's log are left out.
+(`m1`), in that order. `good` is a paste with the right `state` and a code. Lines of the adapter's log are left out. Session 3
+(`S-3`) has the same accounts with uids u6 (`m1`) and u7 (`m2`), in that order. Another day means the same time on that day. A
+session ends when it was asked to. "Empty" is an empty answer. `GET` gives the status `AUTHORIZED` unless a row says otherwise.
 
 | # | Situation | Answers | Requests | Result |
 |---|---|---|---|---|
 | G1 first consent | `give bank-b`, empty store | `good`, `1`, `1`, `y` | `POST /auth`, `POST /sessions` | exit 0; `bank-b: usable until 2026-05-30 12:00`, both accounts `linked`; `current` is `S-1` with acc-003 → u1 and acc-004 → u2; `toEnd` and `mayBeOpen` are empty |
-| G2 renewal | after G1, on 2026-05-20 | `good`, empty, empty, `y` | `POST /auth`, `POST /sessions`, `DELETE` S-1, `GET` S-2 | exit 0; acc-004 → u3 and acc-003 → u4; a new consent id |
+| G2 renewal | after G1, on 2026-05-20 | `good`, empty, empty, `y` | `POST /auth`, `POST /sessions`, `DELETE` S-1, `GET` S-2 | exit 0; first `bank-b: approving can end the consent in use at once; finish the renewal to keep imports going`; `usable until 2026-08-18 12:00`; acc-004 → u3 and acc-003 → u4; a new consent id; `toEnd` is empty |
 | G3 stop while linking | after G1 | `good`, null | `POST /auth`, `POST /sessions`, `DELETE` S-2 | exit 2; `not linked: stopped`; `current` is still `S-1` |
-| G4 old session not ended | as G2, `DELETE` S-1 gives 500; later a third `give` | as G2 | as G2 without `GET`; later `DELETE` for S-1 and S-2 | exit 2 with `sessions still to be ended: 1`; after the third `give` exit 0 |
+| G4 old session not ended | as G2, `DELETE` S-1 gives 500; then a third `give` on 2026-05-21, which opens `S-3` | each time as G2 | as G2 without `GET`; then `POST /auth`, `POST /sessions`, `DELETE` S-1, `DELETE` S-2, `GET` S-3 | exit 2 with `sessions still to be ended: 1`, and `current` is `S-2`; after the third `give` exit 0, `current` is `S-3` and `toEnd` is empty |
 | G5 save fails | as G1; the save of step 6 gives `storage` | `good` | `POST /auth`, `POST /sessions`, `DELETE` S-1 | exit 2; `not saved: storage`; when only that save fails, `toEnd` and `mayBeOpen` are empty afterwards |
 | G6 time-out | as G1; `POST /sessions` gives a time-out | `good` | `POST /auth`, `POST /sessions` | exit 2; `a session that the app cannot end may be open until 2026-05-30 12:00` |
 | G7 dropped link | after G1, session 2 has only u4 | `good`, empty, `y`, `yes` | as G2 | asked again after `y`; exit 0; `acc-004 not linked` |
@@ -698,6 +779,9 @@ is `2026-05-30T10:00:00Z`, shown as `2026-05-30 12:00`. Session 1 (`S-1`) has th
 | G10 unusable texts | `give bank-b`, empty store | `x`; the redirect address with `?state=other&code=c`; the redirect address with the right `state` and no `code` | `POST /auth` | exit 2; `the pasted text is not usable:` with `wrong-address`, `other-attempt` and `no-code`; nothing stored |
 | G11 all skipped | as G1 | `good`, `s`, `s` | `POST /auth`, `POST /sessions`, `DELETE` S-1 | exit 2; `not linked: not-linked`; `current` is null, `toEnd` and `mayBeOpen` are empty |
 | G12 accounts left out | as G1; the answer has u1, u5 (in EUR), u1 again and u2 | `good`, `1`, `1`, `y` | as G1 | exit 0; `1 accounts in another currency`, `1 accounts without an id`; the questions are for accounts 1 and 4; the links are those of G1 |
+| G13 swapped links | as G2 | `good`, `1`, empty, `1`, `y`, `yes` | as G2 | the second question has no suggestion and is asked again after the empty answer; the overview has a `changed: … is linked to another account than before` line for acc-003 and acc-004, and is asked again after `y`; exit 0; acc-003 → u3 and acc-004 → u4 |
+| G14 expired consent | `give` on 2026-06-01, after G1; session 2 | as G2 | `POST /auth`, `POST /sessions` | exit 0; no line about the consent in use; `usable until 2026-08-30 12:00`; the links are those of G2; `toEnd` is empty |
+| G15 new session not active | as G2; `GET` S-2 gives `REVOKED` | as G2 | as G2 | exit 2; `the new consent is not active; give it again`; `current` is `S-2` and `toEnd` is empty |
 | S1 no consent | `status`, empty store | none | none | exit 0; `bank-b: no consent`, both accounts `not linked` |
 | S2 usable, expired | `status` after G1, on 2026-03-02 and on 2026-06-01 | none | none | exit 0; `usable until …`; `expired on …` |
 | S3 not in the config | `status`; the store holds a consent for `bank-x` | none | none | exit 0; `bank-x: stored, but not in the config` |
@@ -731,8 +815,9 @@ Follow-up tasks, each tested and merged on its own, in this order:
   exports, CC21 for O1 to O8 and I1 to I10). The rule "Change" of §Stored document is not part of it.
 - T074: Consent command: give a first consent (CC2, CC4 to CC6, CC9, CC10, CC14, CC24 to CC26, the rest of CC1, CC21 for G1,
   G5, G6 and G8 to G12). Not part of it: suggestions, the extra confirmation of a link that changes, and step 10 of `give`.
-- Follow-up task: Consent command: renew a consent (CC7, CC8, CC11, CC12, CC21 for G2, G3, G4 and G7). It removes the refusal
-  of a bank that has a consent, with that part of CC24, and builds step 10, also after a session left over from an earlier try.
+- T075: Consent command: renew a consent (CC7, CC8, CC11, CC12, CC27, CC28, CC21 for G2, G3, G4, G7 and G13 to G15). It removes
+  the refusal of a bank that has a consent, with that part of CC24, and builds step 10, also after a session left over from an
+  earlier try. Not part of it: another order of a renewal, for a bank where ending the old session also ends the new one [?].
 - Follow-up task: Consent command: status, revoke and entry file (CC15 to CC20, CC21 for S1 to S4 and R1 to R3), with the
   check by hand. It removes `this command is not built yet`, with that part of CC24.
 
@@ -754,8 +839,10 @@ Not planned here:
   `state` is there after a refusal is unknown [?] (same fact). If it is not, a refusal shows as `other-attempt`.
 - Whether ending an old session can end the new one is unknown [?] (fact `enable_banking.api.session_end_effect`). Step 10
   finds that case; if it happens, the order of a renewal has to change (ADR 0020). A new approval ends the earlier session by itself at banks that allow only one [V] (same fact, checked
-  2026-12-24); which banks is not stated. There, imports get `consent-expired` until step 8 has succeeded [L]. The task for the
-  renewal settles whether the user must be told.
+  2026-12-24); which banks is not stated. There, imports get `consent-expired` until step 8 has succeeded [L]. The user is told
+  before the approval (T075, "Telling the user").
+- A new session with the id of the consent in use would be ended by step 6, as in CC25, and the consent with it. The
+  aggregator gives each session its own id [L], so there is no separate rule.
 - Which error a session gives that has already ended or does not exist [?] (same fact). An error that is not in
   `consentExpiredCodes` leaves the session in `toEnd` until its end date or `--forget`.
 - Settled: the five facts that repeat a value in a form that code can read are [V] (checked 2026-12-24): `jwt_issuer`,

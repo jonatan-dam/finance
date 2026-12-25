@@ -8,6 +8,8 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - Every session that may be open at the aggregator is in the store before the next step: `mayBeOpen` before the exchange,
   `toEnd` right after it, `current` only once its accounts are linked (ADR 0020).
 - An earlier consent stays in use until the new one is linked and saved. Only then is the old session ended.
+- At a renewal, a link that is dropped or changed is saved only after the full word `yes`. A suggestion is never used without
+  an answer.
 - `runConsentCommand` never rejects. Exit codes: 0 done, 1 refused before any request or change, 2 needs attention.
 - The pasted address is read hidden, from a terminal only, and is never shown, stored, logged or repeated.
 - Session ids, codes, states, uids, match keys and secrets never appear in output. Names and number ends of accounts appear
