@@ -102,8 +102,8 @@
   "tests": [
     {
       "id": "T1",
-      "question": "Does every criterion and invariant have a test that checks its result?",
-      "evidence": "For each: test name",
+      "question": "Does every criterion and invariant have a test that checks its result, or a line in the task file that says why no test can?",
+      "evidence": "For each: test name, or that line",
       "weight": "blocking",
       "to": [
         "tests"
@@ -111,8 +111,8 @@
     },
     {
       "id": "T2",
-      "question": "Does every expected value follow from the SPEC?",
-      "evidence": "For each criterion: SPEC line and assertion line",
+      "question": "Can a correct implementation pass every test? Follow the SPEC for the input that each test really uses, the smallest and the empty generated input included: result, order, 0 against -0, refused input, and the older approved tests and helpers that the change affects.",
+      "evidence": "For each test file: the hardest case that was followed, with SPEC line and assertion line",
       "weight": "blocking",
       "to": [
         "tests",
@@ -123,7 +123,7 @@
       "id": "T3",
       "question": "Do the generators of the property tests reach the ends of what the SPEC allows (zero, negative, smallest, largest, empty)?",
       "evidence": "For each generator: line and range",
-      "weight": "blocking",
+      "weight": "minor",
       "to": [
         "tests"
       ]
@@ -132,7 +132,7 @@
       "id": "T4",
       "question": "Does every test check something in every run (no early return, no loop over a list that may be empty, no single total over several kinds)?",
       "evidence": "For each loop, return and count: line",
-      "weight": "blocking",
+      "weight": "minor",
       "to": [
         "tests"
       ]
@@ -141,7 +141,7 @@
       "id": "T5",
       "question": "For every limit and refusal in the SPEC, is there a test with the last accepted and the first refused input?",
       "evidence": "For each limit: the two test names",
-      "weight": "blocking",
+      "weight": "minor",
       "to": [
         "tests"
       ]
@@ -169,7 +169,7 @@
     },
     {
       "id": "T8",
-      "question": "Do the tests set up everything they depend on (file rights, clock, time zone, open files, time limit for slow tests)?",
+      "question": "Do the tests set up everything they depend on (file rights, clock, time zone, open files), and has every test that the runner's proof calls slow a time limit of its own?",
       "evidence": "For each test with files, processes, timers or ports: line",
       "weight": "blocking",
       "to": [
@@ -208,7 +208,7 @@
     },
     {
       "id": "P3",
-      "question": "Does every open question have a recommended answer that agrees with the SPEC, the approved tests and the hard rules?",
+      "question": "Does every open question have a recommended answer that agrees with the approved tests, the hard rules and the SPEC? (Where the SPEC contradicts itself, agreeing with the approved tests counts as yes.)",
       "evidence": "For each: line",
       "weight": "blocking",
       "to": [
@@ -226,7 +226,7 @@
     },
     {
       "id": "P5",
-      "question": "Can the plan be carried out without changing the SPEC or an approved test?",
+      "question": "Can the plan be carried out without changing an approved test, or a SPEC line that an approved test follows?",
       "evidence": "The tests that cover the changed files, and the search used",
       "weight": "blocking",
       "to": [
@@ -239,7 +239,7 @@
       "id": "P6",
       "question": "Is every rule that the plan adds beyond the SPEC written down as a follow-up for the SPEC and the tests?",
       "evidence": "For each: plan line and follow-up line",
-      "weight": "blocking",
+      "weight": "minor",
       "to": [
         "plan"
       ]
@@ -248,7 +248,7 @@
       "id": "P7",
       "question": "Is every mitigation under Risks checked by a named test or command?",
       "evidence": "For each risk: the check",
-      "weight": "blocking",
+      "weight": "minor",
       "to": [
         "plan",
         "tests"

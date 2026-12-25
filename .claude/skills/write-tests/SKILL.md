@@ -37,7 +37,11 @@ that is a bug: keep the test, and end as blocked with the bug as the reason.
   returns the original; results are always integers). Keep runs deterministic: fixed seed or
   default settings, no time or randomness outside fast-check.
 - **Example and golden tests** (vitest) for every acceptance criterion and synthetic example,
-  including boundaries: zero, negative, thresholds, empty input, invalid input.
+  including boundaries: zero, negative, thresholds, empty input, invalid input. For each limit: the
+  last accepted and the first refused input.
+- Generators reach the ends of what the SPEC allows and never go outside it. A test that loops, returns
+  early or covers several kinds counts each kind and requires at least one. A test that the proof calls
+  slow gets a time limit of its own.
 - Name each test after the criterion it covers, so a reviewer can map tests to the checklist.
 - Fixtures go in `fixtures/` and golden files in `tests/golden/`, each with `"_synthetic": true`
   and invented values. Expected values for rates or limits come from data/ by fact id, or from a
@@ -72,5 +76,6 @@ partial; `.scratch/` is still there for the next session.
 ## 4. Record and finish
 
 In the task's "Progress / hand-off" section, list each test file with one line: which acceptance
-criteria it covers. Add the `Proof:` line. Ambiguities go in as `SPEC-QUESTION: ...` lines.
+criteria it covers. Add the `Proof:` line. Ambiguities go in as
+`SPEC-QUESTION: <question> Recommended: <answer>` lines; what is reserved for the owner never gets one.
 Then run `/end-session $id`.

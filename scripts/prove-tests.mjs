@@ -74,17 +74,19 @@ export function readFaults(root) {
 // The copy links to the repository's node_modules: pnpm must never try to install there.
 const EXEC = ["-s", "--config.verify-deps-before-run=false", "exec"];
 const REPORT = "prove-report.json";
+const SLOW_MS = 1000; // vitest stops a test without a limit of its own after 5 s, sooner reached under load
 
 /**
  * Run vitest on files in dir (all test files if there are none): Map(file -> Map(full test name ->
  * result)), from its JSON report. exec(dir, args) runs `pnpm exec <args>`.
  * Result: true passed, false failed, null skipped; tests that share a name count as one.
+ * The map's `slow` holds [file, text] of every test that took longer than SLOW_MS.
  */
 function runVitest(dir, exec, tests) {
   const out = join(dir, REPORT);
   rmSync(out, { force: true });
   exec(dir, ["vitest", "run", "--reporter=json", `--outputFile=${REPORT}`, ...tests]);
-  const files = new Map();
+  const files = Object.assign(new Map(), { slow: [] });
   let report;
   try {
     report = JSON.parse(readFileSync(out, "utf8"));
@@ -100,7 +102,11 @@ function runVitest(dir, exec, tests) {
       const passed = all.every((s) => s === "passed");
       tests.set(name, passed ? true : all.includes("failed") ? false : null);
     }
-    files.set(relative(dir, resolve(dir, f.name)).split("\\").join("/"), tests);
+    const file = relative(dir, resolve(dir, f.name)).split("\\").join("/");
+    files.set(file, tests);
+    for (const t of f.assertionResults ?? [])
+      if (t.duration > SLOW_MS)
+        files.slow.push([file, `${file} > ${t.fullName} (${(t.duration / 1000).toFixed(1)} s)`]);
   }
   return files;
 }
@@ -273,12 +279,14 @@ function prove({ root, base, pnpm, env, limitMs, wrap, tempDir }) {
     );
   const only = (how, ...others) =>
     [...proven[how]].filter((k) => !others.some((o) => proven[o].has(k))).length;
+  const slow = good.slow.filter(([f]) => files.includes(f)).map(([, text]) => text);
   return (
     `Proof: ${total} tests in ${files.length} files pass ${where}. Shown to fail: ` +
     `${proven.stubs.size} on the stubs, ${only("faults", "stubs")} on ` +
     `${faults.filter((b) => !b.signal).length} deliberate faults, ` +
     `${only("types", "stubs", "faults")} by the type check only. ` +
-    `Not checked (names that existed before): ${same}.`
+    `Not checked (names that existed before): ${same}. ` +
+    `Slow (over ${SLOW_MS / 1000} s): ${slow.length ? list(slow) : "none"}.`
   );
 
   /** The failed tests of a report, and the files that did not load: Map(name -> file). */

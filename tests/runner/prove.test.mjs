@@ -82,6 +82,15 @@ describe("prove-tests", () => {
     assert.ok(existsSync(join(p.dir, ".scratch")), "only the runner deletes it");
     assert.ok(!readdirSync(tmpdir()).some((d) => d.startsWith("prove-tests-")));
 
+    assert.match(r.summary, /Slow \(over 1 s\): none\.$/);
+    const wait = "await new Promise((done) => setTimeout(done, 1100));";
+    const slow = `it("waits", async () => { ${wait} expect(half(4)).toBe(2); });\n`;
+    put(p.dir, { "src/half.test.ts": TESTS(slow) });
+    assert.match(
+      prove(p).summary,
+      /Slow \(over 1 s\): src\/half\.test\.ts > .*waits \(1\.\d s\)\.$/,
+    );
+
     const wrong = 'it("wrong", () => { expect(half(5)).toBe(3); });\n';
     put(p.dir, { "src/half.test.ts": TESTS(wrong) });
     assert.match(prove(p).why, /1 tests do not pass with the throwaway .* > wrong/);
