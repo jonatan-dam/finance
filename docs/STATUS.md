@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task file yet). Still refused: `status` and `revoke`. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): first `status` and `revoke` (T077, with the two follow-ups of T075; until then both are refused), then the entry file, the hidden prompt in a terminal and the check by hand (T078, last; no task file yet). Not decided: a known match key that is skipped at a renewal while its account is linked to one without a key needs no `yes` [V] (T077, "Not in this task"). Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
