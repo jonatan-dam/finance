@@ -9,7 +9,7 @@ links the accounts of the consent to configured accounts. It is a composition ro
 consent ids and links are stored encrypted (`src/store/SPEC.md` §Consents), and the module gives the import command each
 bank's consent and links in the form that `src/ingest/SPEC.md` §Schedule takes.
 
-T070 specifies everything; the code follows in four tasks, each tested and merged on its own (§Out of scope). It covers
+T070 specifies everything; the code follows in six tasks, each tested and merged on its own (§Out of scope). It covers
 only banks with `adapter: "enable-banking"`, called "banks" below.
 
 ## Public API (TypeScript signatures)
@@ -18,7 +18,8 @@ only banks with `adapter: "enable-banking"`, called "banks" below.
 
 ### Consent command
 
-All exports go through `src/consent-command/index.ts`.
+All exports go through `src/consent-command/index.ts`. T073 builds `readBankConsent`, `aggregatorOptions` and `BankConsent`;
+T074 adds `runConsentCommand` and `ConsentCommandIo`. A name is exported only once it is built.
 
 ```ts
 import type { MoneyResult } from "../core/index.js";
@@ -123,6 +124,12 @@ type StoredConsent = {
   uids each occur once in `links`; `links` is not empty; and no session id occurs twice in the document. Anything else is
   `stored-invalid`. Revision 0 is the empty document (null, `[]`, `[]`). An invalid document is never repaired; only
   `revoke --forget` replaces it.
+- **Details of the check** (T073). It covers the whole document, also the parts that the caller does not use. "Exactly these
+  keys" holds for the document, `current` and each entry of `links` and `toEnd`. `current.id` has the form
+  `^[0-9a-f]{32}$`. A `matchKey` is null or any text. Every `<instant>` equals the `toISOString()` of the date it names, so
+  one without milliseconds is not valid; whether it has passed does not matter. An instant may occur twice in `mayBeOpen`.
+  The stored value `null` with a revision of at least 1 is not valid. There is no size limit: only the app writes the
+  document, and the store seals it.
 - **Change.** A change is applied to the newest document: load, check, change, save. After a `revision-conflict` it is
   loaded again, at most 3 tries in all, then the error `conflict`. Any other store error is `storage`. Every change also
   drops the entries of `toEnd` and `mayBeOpen` whose instant is not after `now`, because those sessions have expired.
@@ -153,6 +160,20 @@ value "unknown" gives `fact-unknown`; one that does not have the form gives `fac
 | `jwtLifetimeSeconds` | `enable_banking.api.jwt_max_lifetime_seconds` | a decimal integer ≥ 1; the option is the smaller of it and `JWT_LIFETIME_SECONDS` (3600, a technical constant) |
 | `rateLimitedCodes`, `consentExpiredCodes` | `enable_banking.api.rate_limited_codes`, `.consent_expired_codes` | one or more codes `^[A-Z][A-Z0-9_]*$`, separated by one space, no repeats |
 
+Details (T073):
+
+- The facts are read in the order of the table, from left to right in a row, and only the first one that fails is reported.
+- An id that the facts file does not have gives `fact-unknown` too, because the file is input and the user needs the id. The
+  function does not throw for an index from `loadFacts` or `parseFacts`.
+- Values are read with `asText`. Its `unit-mismatch` gives `fact-invalid`, for example a lifetime with the unit `days`.
+- White space is what `\s` matches. The base URL is valid when it parses as a URL with the protocol `https:` and equals that
+  URL's `origin`. So a user name, a query, a fragment, the port 443, a capital in the host and a text that begins with white
+  space are refused; another port is accepted.
+- The lifetime has the form `^[1-9][0-9]*$`, with any number of digits.
+- The codes keep their order. The two lists are not compared with each other.
+- `maxRetries`, `retryBackoffMs`, `maxPages` and `requestTimeoutMs` are `max_retries`, `retry_backoff_ms`, `max_pages` and
+  `request_timeout_ms` of the config. `loadConfig` has checked them; they are not checked again.
+
 <a id="give"></a>
 
 #### Give and renew
@@ -174,7 +195,7 @@ consent.
    4. exactly one non-empty parameter `code`, else `no-code`.
 
    After `wrong-address`, `other-attempt` or `no-code` the command says which rule failed and asks again, at most 3 times in
-   all. Null from `ask` ends the attempt (step 9). The names of the parameters are [U] (fact `enable_banking.api.redirect_parameters`).
+   all. Null from `ask` ends the attempt (step 9). The names of the parameters are [V] (fact `enable_banking.api.redirect_parameters`).
 4. **Note the exchange.** A change adds the requested end of the consent to `mayBeOpen`. If it fails, or `stopped()` is true,
    the code is not exchanged, and step 9 follows.
 5. **Exchange**: `completeAuthorization` with the code and `state`.
@@ -269,6 +290,15 @@ Links are part of the consent. After a revoke the next `give` has no suggestions
 `readBankConsent` reads and checks the document. `consent` is null when `current` is null; otherwise it has the id and
 `validUntil`, also when that has passed: ingest decides what an expired consent means. `links` has one entry per account id
 that has a link, without the match key; when `consent` is null it is empty. A wrong `bankId` rejects as in the store.
+
+Details (T073):
+
+- `links` follows the order of `accountIds`. An id that is asked for twice gives one link, at its first place. An id without a
+  link is left out without an error, and so is a stored link whose account was not asked for. The ids are only compared,
+  never checked for their form.
+- Every error of `consents.get` gives `storage`. An error has only its `kind`.
+- The function calls `get` once and nothing else, so it changes no row. It reads no clock.
+- The result is built from `id`, `validUntil`, `accountId` and `uid` only.
 
 #### Output
 
@@ -382,18 +412,44 @@ Tests use temporary directories for the config, the secrets and the store, synth
 test, a fixed clock, a fake `ask` with prepared answers, and a fake `HttpClient` that plays the aggregator and keeps the set
 of its open sessions. The real adapter runs on top of it. No test uses the internet, a real key or the instance config.
 
-### Give and renew (first follow-up task of this module)
+T073 needs only a store with a synthetic key in a temporary directory, synthetic facts and a synthetic config: no RSA key,
+`ask` or `HttpClient`.
+
+### Every task of this module
 
 - [ ] CC1 `src/consent-command/index.ts` exports exactly `runConsentCommand`, `readBankConsent`, `aggregatorOptions` and the
       types `ConsentCommandIo` and `BankConsent`. The module imports only what §Imports and disk allows, and `package.json`
-      has no new dependency.
+      has no new dependency. In T073 the exports are exactly `readBankConsent`, `aggregatorOptions` and the type
+      `BankConsent`; T074 adds the other two, and its test-writer updates the test.
+- [ ] CC21 Every synthetic example below passes as a test in the task that builds it, and every fixture carries
+      `"_synthetic": true` where it has a place for it.
+
+### Stored consent, options and reading for an import (T073)
+
+Also CC1 for T073's exports, and CC21 for O1 to O8 and I1 to I10.
+
+- [ ] CC3 `aggregatorOptions` gives the options of the table for a valid facts file. The lifetime is the fact when that is
+      below 3600, else 3600. Each case of a wrong form gives `fact-invalid` with the fact's id.
+- [ ] CC13 `readBankConsent` gives the consent and links as in §Reading for an import, also for an expired consent; `null` and
+      `[]` for revision 0 and after a revoke; `stored-invalid` for each broken rule of "Check on read"; and `storage` for a
+      damaged blob. Its result holds no session id and no match key.
+- [ ] CC22 For each of its six facts, `aggregatorOptions` gives `fact-unknown` with the fact's id when the value is "unknown"
+      and when the facts file does not have the id, and `fact-invalid` when the unit is `days`. With two failing facts, the
+      first one in the order of the table is reported. An error has exactly the keys `kind` and `id`, and no part of a value.
+- [ ] CC23 `readBankConsent` gives links in the order asked for, one for an id asked for twice, and none for an id without a
+      link. It gives `stored-invalid` for each case of "Details of the check" that is not valid, and accepts a `matchKey` of
+      null and an instant that occurs twice in `mayBeOpen`. After `close()` it gives `storage`. An error has exactly the key
+      `kind`. A wrong `bankId` rejects with `RangeError`. No call changes a row.
+
+### Give a first consent (T074)
+
+Also the rest of CC1, and CC21 for G1, G5, G6 and G8.
+
 - [ ] CC2 Each refusal of §Start gives 1 with its message, sends no request and changes no row: every wrong form of the
       arguments, `give` with `interactive` false, a bank that is unknown or on another route, a bank without accounts,
       `consent_days` above the fact, each fact of `aggregatorOptions` unknown or with a wrong form, each missing secret,
       wrong credentials, a wrong store key, and a stored document that is not valid. No message holds a marker from the
       arguments, the facts or the secrets.
-- [ ] CC3 `aggregatorOptions` gives the options of the table for a valid facts file. The lifetime is the fact when that is
-      below 3600, else 3600. Each case of a wrong form gives `fact-invalid` with the fact's id.
 - [ ] CC4 A first `give` behaves as in G1: the bodies of `POST /auth` and `POST /sessions` are those of the adapter SPEC, with
       the end from `consent_days`, and the stored document is as shown. Two runs use different `state` values and ids, and
       each `state` is 43 characters long.
@@ -403,17 +459,25 @@ of its open sessions. The real adapter runs on top of it. No test uses the inter
 - [ ] CC6 Linking follows §Linking: skipping, several accounts, another currency, an account without a name or number, no
       question when every configured account is linked, an answer that is not in the list, `n` at the overview, and zero
       links. Names and number ends occur only in prompts.
-- [ ] CC7 A renewal behaves as in G2: the suggestion follows `matchKey`, also when the accounts come in another order. There
-      is no suggestion in each case that §Linking names. Until step 8 `readBankConsent` gives the earlier consent, and after
-      it the new id, the new uids and the same account ids.
-- [ ] CC8 A renewal that drops a link, or links an account to one with another `matchKey`, is saved only after `yes`; `y`
-      asks again. An earlier link of an account that is no longer configured for the bank needs no extra confirmation.
 - [ ] CC9 For each error of the exchange, `mayBeOpen` is as in step 5: empty after a 400, 429 and a session error code, and
       kept after a 500, a time-out, a body that is not JSON and an answer without a session id. A kept entry is no longer
       shown and is dropped by the next change once its time has passed.
 - [ ] CC10 A failed save in step 6 leads to `DELETE /sessions/{id}` at once (G5), and so does a failed save in step 8, null
       from `ask` at each question, and a stop signal at any point after the exchange. In each case the earlier consent is
       unchanged and the exit code is 2.
+- [ ] CC14 With distinctive markers in the session ids, code, state, uids, match keys, names, number ends, credentials, secrets
+      and paths, no line of `out` or `err` holds a marker (the bank's address aside), every line matches a form of §Output
+      or §Messages, and no file in the store directory holds a marker as UTF-8.
+
+### Renew a consent (follow-up task)
+
+Also CC21 for G2, G3, G4 and G7.
+
+- [ ] CC7 A renewal behaves as in G2: the suggestion follows `matchKey`, also when the accounts come in another order. There
+      is no suggestion in each case that §Linking names. Until step 8 `readBankConsent` gives the earlier consent, and after
+      it the new id, the new uids and the same account ids.
+- [ ] CC8 A renewal that drops a link, or links an account to one with another `matchKey`, is saved only after `yes`; `y`
+      asks again. An earlier link of an account that is no longer configured for the bank needs no extra confirmation.
 - [ ] CC11 When ending the old session fails, the new consent is in use, the old session is in `toEnd`, and the exit code is 2.
       The next `give` tries again (G4). A session error code counts as ended, and an entry whose end has passed is dropped
       without a request. Step 10 is done only after an old session was ended with a request, and an inactive new session
@@ -421,14 +485,10 @@ of its open sessions. The real adapter runs on top of it. No test uses the inter
 - [ ] CC12 With two `give` runs for one bank at the same time through two open stores, exactly one becomes `current`, the
       other gives `conflict`, and no session but the current one is open at the aggregator afterwards. A `give` whose new
       session another command has ended and removed from `toEnd` during the linking gives `conflict` too.
-- [ ] CC13 `readBankConsent` gives the consent and links as in §Reading for an import, also for an expired consent; `null` and
-      `[]` for revision 0 and after a revoke; `stored-invalid` for each broken rule of "Check on read"; and `storage` for a
-      damaged blob. Its result holds no session id and no match key.
-- [ ] CC14 With distinctive markers in the session ids, code, state, uids, match keys, names, number ends, credentials, secrets
-      and paths, no line of `out` or `err` holds a marker (the bank's address aside), every line matches a form of §Output
-      or §Messages, and no file in the store directory holds a marker as UTF-8.
 
-### Status, revoke and entry file (second follow-up task of this module)
+### Status, revoke and entry file (follow-up task)
+
+Also CC21 for S1 to S4 and R1 to R3.
 
 - [ ] CC15 `status` prints the lines of §Status for each case in S1 to S4, sends no request, reads no `credentials_ref` and
       changes no byte of the store file. Without a bank on this route it prints `no bank uses the aggregator` and gives 0.
@@ -447,10 +507,21 @@ of its open sessions. The real adapter runs on top of it. No test uses the inter
 - [ ] CC20 `terminal.ts` with fake streams: a hidden line is returned and none of its characters is written; Enter, Backspace,
       Ctrl+C, Ctrl+D, the end of the stream, a stop during the question and a line above the limit behave as in §Entry file.
       After each of them, and after a stream error, raw mode is off.
-- [ ] CC21 Every synthetic example below passes as a test in the task that builds it, and every fixture carries
-      `"_synthetic": true` where it has a place for it.
 
 ## Invariants
+
+### Stored consent, options and reading (T073)
+
+Property tests over generated documents saved through the store, generated lists of account ids and generated fact texts:
+
+- For every valid document, `consent` is null exactly when `current` is null. Otherwise it has the `id` and the instant of
+  `current`, and `links` are exactly the stored links of the ids asked for, each once, in the order of their first place.
+- For every JSON value saved as a document, `readBankConsent` resolves with a value or `stored-invalid`; it never rejects.
+- The stored revision and document are the same before and after every call.
+- For every text in the six facts, `aggregatorOptions` gives options that have the forms of the table, or an error with the
+  id of one of the six. It never throws, and `jwtLifetimeSeconds` is an integer from 1 to 3600.
+
+### The command (the tasks that build it)
 
 Property tests over generated sequences of commands with generated `ask` answers and account lists, where any one request,
 save or question fails or is stopped, or the process ends right after any one request or save:
@@ -466,6 +537,46 @@ save or question fails or is stopped, or the process ends right after any one re
 - No output line holds a session id, code, state, uid, match key, name, number end or secret.
 
 ## Synthetic examples
+
+### `aggregatorOptions` (T073)
+
+Setup: a synthetic facts file, every fact with the unit `text`:
+`base_url` `https://aggregator.example (https://old.example is deprecated)`, `jwt_issuer` `issuer.example`,
+`jwt_audience` `audience.example`, `jwt_max_lifetime_seconds` `7200`, `rate_limited_codes` `LIMIT_A`,
+`consent_expired_codes` `GONE_A GONE_B`. The config has `max_retries` 2, `retry_backoff_ms` 1000, `max_pages` 50 and `request_timeout_ms` 10000. Ids are shown without `enable_banking.api.`; errors have the full id.
+
+| # | Change to the setup | Result |
+|---|---|---|
+| O1 | none | `baseUrl` `"https://aggregator.example"`, `jwtIssuer` `"issuer.example"`, `jwtAudience` `"audience.example"`, `jwtLifetimeSeconds` 3600, `rateLimitedCodes` `["LIMIT_A"]`, `consentExpiredCodes` `["GONE_A", "GONE_B"]`, `maxRetries` 2, `retryBackoffMs` 1000, `maxPages` 50, `requestTimeoutMs` 10000 |
+| O2 | `jwt_max_lifetime_seconds` is `600` | as O1 with `jwtLifetimeSeconds` 600 |
+| O3 | `rate_limited_codes` is `unknown` | `fact-unknown`, `rate_limited_codes` |
+| O4 | the file has no `jwt_audience` | `fact-unknown`, `jwt_audience` |
+| O5 | `base_url` is `https://aggregator.example/` | `fact-invalid`, `base_url` |
+| O6 | `consent_expired_codes` is `GONE_A GONE_A` | `fact-invalid`, `consent_expired_codes` |
+| O7 | `jwt_max_lifetime_seconds` is `0`, or `7200` with the unit `days` | `fact-invalid`, `jwt_max_lifetime_seconds` |
+| O8 | `base_url` is `http://aggregator.example` and `jwt_issuer` is `unknown` | `fact-invalid`, `base_url` |
+
+### `readBankConsent` (T073)
+
+Setup: `D` is a document with `toEnd` `[]`, `mayBeOpen` `[]` and this `current`: `id` `0123456789abcdef0123456789abcdef`,
+`sessionId` `S-1`, `validUntil` `2026-05-30T10:00:00.000Z`, and the links acc-003 → u1 (match key `m1`) and acc-004 → u2
+(match key null), in that order. Each row starts with an empty store and calls the function for `bank-b`; `C` is the
+consent with the `id` of `D` and the `Date` of its `validUntil`.
+
+| # | Saved for `bank-b` | `accountIds` | Result |
+|---|---|---|---|
+| I1 | nothing | `["acc-003"]` | `consent` null, `links` `[]` |
+| I2 | `D` | `["acc-004", "acc-003"]` | `C`; acc-004 → u2, acc-003 → u1 |
+| I3 | `D` | `["acc-004", "acc-009", "acc-004"]` | `C`; acc-004 → u2 |
+| I4 | `D` | `[]` | `C`; `links` `[]` |
+| I5 | `D` with `current` null and `S-1` with its `validUntil` in `toEnd` | `["acc-003"]` | `consent` null, `links` `[]` |
+| I6 | `D` with `validUntil` `2020-01-01T00:00:00.000Z` | `["acc-003"]` | the consent with that date; acc-003 → u1 |
+| I7 | `D` with `validUntil` `2026-05-30T10:00:00Z` | `["acc-003"]` | `stored-invalid` |
+| I8 | `D` with `S-1` also in `toEnd` | `["acc-003"]` | `stored-invalid` |
+| I9 | `null` (revision 1) | `["acc-003"]` | `stored-invalid` |
+| I10 | `D`; the call is for `Bank-B` | `["acc-003"]` | rejects with `RangeError` |
+
+### The command
 
 Setup: the config has `bank-b` (route `enable-banking`, `consent_days` 90, time zone `Europe/Oslo`) with the accounts
 `acc-003` and `acc-004`, and `redirect_url` `https://app.example/consent/callback`. `now` is `2026-03-01T10:00:00Z`, so the end
@@ -508,12 +619,15 @@ for the bank's address, 8192 for a pasted one and 16384 for a hidden line.
 ## Out of scope
 
 Follow-up tasks, each tested and merged on its own, in this order:
-- Follow-up task: Store: consents table (`src/store/SPEC.md` §Consents, CO1 to CO7).
-- Follow-up task: Enable Banking adapter: account details, signer and HTTP client (A42 to A46), T072. The fact it
-  needs, `enable_banking.api.session_account_fields`, is [V] (checked 2026-12-24).
-- Follow-up task: Consent command: give and renew (CC1 to CC14, CC21 for G1 to G8). It needs the facts
-  `enable_banking.api.redirect_parameters` and `.session_end_effect` first.
-- Follow-up task: Consent command: status, revoke and entry file (CC15 to CC20, CC21 for the rest), with the check by hand.
+- T071: Store: consents table (`src/store/SPEC.md` §Consents, CO1 to CO7).
+- T072: Enable Banking adapter: account details, signer and HTTP client (A42 to A46). The fact it needs,
+  `enable_banking.api.session_account_fields`, is [V] (checked 2026-12-24).
+- T073: Consent command: stored consent, aggregator options and reading for an import (CC3, CC13, CC22, CC23, CC1 for its own
+  exports, CC21 for O1 to O8 and I1 to I10). The rule "Change" of §Stored document is not part of it.
+- T074: Consent command: give a first consent (CC2, CC4 to CC6, CC9, CC10, CC14, the rest of CC1, CC21 for G1, G5, G6 and G8).
+- Follow-up task: Consent command: renew a consent (CC7, CC8, CC11, CC12, CC21 for G2, G3, G4 and G7).
+- Follow-up task: Consent command: status, revoke and entry file (CC15 to CC20, CC21 for S1 to S4 and R1 to R3), with the
+  check by hand.
 
 Not planned here:
 - The import command, and reading stored records in the push command.
@@ -529,16 +643,17 @@ Not planned here:
 - Settled in T072: there is an id that stays the same across sessions [V] (fact `enable_banking.api.session_account_fields`,
   checked 2026-12-24). Which fields give the name, the number end and the match key is in
   `src/adapters/enable-banking/SPEC.md` §Consent. An answer without the id gives no suggestion for that account.
-- The names of the redirect parameters, and whether `state` is there after a refusal [?] (fact
-  `enable_banking.api.redirect_parameters`). If it is not, a refusal shows as `other-attempt`.
-- Whether ending an old session can end the new one, or a new approval ends the old session by itself [?] (fact
-  `enable_banking.api.session_end_effect`). Step 10 finds the first case. If the fact says that it always happens, "new
-  first, then end the old one" does not work, and the order goes back to the owner.
+- The names of the redirect parameters are [V] (fact `enable_banking.api.redirect_parameters`, checked 2026-12-24). Whether
+  `state` is there after a refusal is unknown [?] (same fact). If it is not, a refusal shows as `other-attempt`.
+- Whether ending an old session can end the new one is unknown [?] (fact `enable_banking.api.session_end_effect`). Step 10
+  finds that case; if it happens, the order of a renewal has to change (ADR 0020). A new approval ends the earlier session by itself at banks that allow only one [V] (same fact, checked
+  2026-12-24); which banks is not stated. There, imports get `consent-expired` until step 8 has succeeded [L]. The task for the
+  renewal settles whether the user must be told.
 - Which error a session gives that has already ended or does not exist [?] (same fact). An error that is not in
   `consentExpiredCodes` leaves the session in `toEnd` until its end date or `--forget`.
-- Five new facts repeat values that are already [V] in a longer text, in a form that code can read [?]: `jwt_issuer`,
+- Settled: the five facts that repeat a value in a form that code can read are [V] (checked 2026-12-24): `jwt_issuer`,
   `jwt_audience`, `jwt_max_lifetime_seconds`, `rate_limited_codes` and `consent_expired_codes` (all under
-  `enable_banking.api`). Until they are checked, every command that uses the aggregator refuses with `fact <id>: unknown`.
+  `enable_banking.api`). All six facts of `aggregatorOptions` have the form of its table (T073).
 - Whether the aggregator ever makes a session after a 4xx answer to the exchange [L: it does not], and whether a session can
   last longer than the end that was asked for [L: it cannot].
 - Whether an approval that is never exchanged leaves something open at the bank [?]. The app knows no id for it.

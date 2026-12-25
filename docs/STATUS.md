@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T072 (Enable Banking adapter: account details, signer and HTTP client): **merged**. T071 (consents table) and T070 (spec only) are merged.
+T073 (consent command: stored consent, aggregator options and reading for an import): **spec written, at the spec gate**. T070, T071 and T072 are merged.
 T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071, T072, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed once under load and passed when run again; likely timing [L].
@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): T073 (stored consent, options, reading for an import), then T074 (give a first consent), as the first unattended runs. After them the renewal, then status, revoke and entry file (no task files yet).
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): after T073, T074 (give a first consent). After it the renewal, then status, revoke and entry file (no task files yet).
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.

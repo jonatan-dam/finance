@@ -118,7 +118,8 @@ Tests use temporary directories and invented secrets only.
       `src/core/index.ts`, `src/config/index.ts`, `node:fs` and `node:path`, calls no function that
       writes, has no network access and no `console` call. Among the non-test files in `src`, only
       `src/planner-web/run.ts` and `src/push-command/command.ts` (T061) import it. Amended by T070: also the files of
-      `src/consent-command`, once its first follow-up task builds them; the test-writer updates the test.
+      `src/consent-command` that T074 builds for §Start of a command; the test-writer of T074 updates the test. The files of
+      T073 do not import it.
 - [ ] SR2 `openSecrets`: an unset and an empty variable give `not-configured`; a relative path and a path
       with `..` give `dir-invalid`; a missing directory gives `dir-not-found`; a regular file gives
       `dir-unreadable`; modes `0o770` and `0o702` give `dir-permissions`; `0o700`, `0o750` and `0o755` pass.
