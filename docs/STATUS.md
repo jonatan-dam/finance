@@ -14,7 +14,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T070's last two code tasks (`src/consent-command/SPEC.md` § Out of scope).
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): T073 (stored consent, options, reading for an import), then T074 (give a first consent), as the first unattended runs. After them the renewal, then status, revoke and entry file (no task files yet).
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
@@ -57,4 +57,4 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 | 2027-01-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
