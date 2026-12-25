@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T074 (consent command: give a first consent): implemented, waits for the reviews and the merge gate; three SPEC-QUESTION lines, built as the plan recommends [U]. One refusal test (config path) fails by chance in about 1 of 100 runs, because its helper finds a short synthetic secret in a random directory name [V]. T070 to T073 are merged.
+T074 (consent command: give a first consent): **merged**. One refusal test (config path) fails by chance in about 1 of 100 runs, because its helper finds a short synthetic secret in a random directory name [V]; run it again. T070 to T073 are merged.
 T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
-Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T073, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T074, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed three times under load (last in the implement phase of T073) and passed when run again; likely timing [L].
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): T074 (give a first consent; with SR1, its test and the rest of CC1). After it the renewal (with step 10 of `give`; settles whether to tell the user that a new approval can end the earlier one), then status, revoke and entry file (no task files yet). Each removes a refusal of T074 (CC24). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): first the renewal (with step 10 of `give`; settles whether to tell the user that a new approval can end the earlier one), then status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task files yet). Each removes a refusal of T074 (CC24). A tests phase can also stop the chance failure of T074's refusal test. Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
@@ -29,7 +29,7 @@ Store follow-ups: FIFO at the baseline path blocks the open; SQLite may clamp a 
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
-- T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U]. T072: two in its task file (a name ending in a space; text after the PEM), built as the plan recommends, untested [U].
+- T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U]. T072: two in its task file (a name ending in a space; text after the PEM), built as the plan recommends, untested [U]. T074: three in its task file, built as recommended [U].
 - T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.

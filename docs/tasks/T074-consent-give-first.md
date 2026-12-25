@@ -76,7 +76,7 @@ Not in this task:
 The invariants of SPEC § Invariants, "The command", become property tests for sequences of `give`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, unattended; all 7 steps of `docs/tasks/T074-plan.md` are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T074: lines, arguments and changes of the stored consent", "T074: check pasted addresses and ask for
   links" and "T074: give a first consent". No test, helper, fixture, SPEC or `package.json` was changed.
 - **Approved tests** (from the tests phase):
