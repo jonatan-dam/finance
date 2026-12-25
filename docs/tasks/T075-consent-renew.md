@@ -58,8 +58,9 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with renewals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests gate is next.
-- **Done:** the tests below, commit `T075: hand-off tests`. The public API does not change, so there are no new stubs.
+- **Phase and state:** plan phase done; `docs/tasks/T075-plan.md` is ready for the plan gate.
+- **Done:** the plan, 4 steps without an open question, commit `T075: hand-off plan`. Before it, the approved tests below,
+  commit `T075: hand-off tests`. The public API does not change, so there are no new stubs.
   - New `give.renew.examples.test.ts`: CC21 (G2, G3, G4, G7, G13 to G15, each after a real G1), CC7 (what imports read before
     and after step 8), CC27.
   - New `give.renew.linking.test.ts`: CC7 (suggestions, and each case without one), CC8, and CC10 for a renewal that is not
@@ -80,14 +81,12 @@ The property tests of SPEC § Invariants, "The command", now also cover sequence
 - Proof: 241 tests in 8 files pass with the throwaway implementation. Shown to fail: 86 on the stubs, 5 on 32 deliberate
   faults, 0 by the type check only. Not checked (names that existed before): 150. Slow (over 1 s): the property test of
   `give.properties.test.ts` (5.4 s; it has a time limit of its own, 120 s).
-- **Next step:** tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`, as expected until the implement phase: the tests of a renewal and of step 10 fail on the
-  existing code, which refuses a bank that has a consent. Types, lint, format, fixtures, secrets and public check pass.
-- **Files changed:** `src/consent-command/give.renew.examples.test.ts`, `src/consent-command/give.renew.linking.test.ts`,
-  `src/consent-command/give.renew.sessions.test.ts`, `src/consent-command/give.renew.concurrent.test.ts`,
-  `src/consent-command/give.refusals.test.ts`, `src/consent-command/give.sessions.test.ts`,
-  `src/consent-command/give.output.test.ts`, `src/consent-command/give.properties.test.ts`, `tests/helpers/consent-give.ts`,
-  `docs/tasks/T075-consent-renew.md`, `docs/STATUS.md`
+- **Next step:** plan gate, then the implement phase: step 1 of the plan (`start.ts`, `stored-document.ts`, `output.ts`,
+  `give.ts` in `src/consent-command/`).
+- **Failing checks:** `pnpm test`, as expected until the implement phase: 86 tests of `src/consent-command` in 8 files, because
+  the existing code refuses a bank that has a consent. Also 9 tests in `src/actual-sync` (B11, B14), inside the AI sandbox only.
+  Types pass, and so does lint for the module and the test helpers; the other checks were not run in this phase.
+- **Files changed:** `docs/tasks/T075-plan.md`, `docs/tasks/T075-consent-renew.md`, `docs/STATUS.md`
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them
@@ -181,6 +180,12 @@ Decided in the tests phase:
   another account, and a dropped link has no second key. Tested so. [L]
 - The property test has 400 sequences of up to 6 runs instead of 150 of up to 4, so that renewals, suggestions and each answer
   of step 10 occur; it counts each kind and requires at least one. [V]
+
+Decided in the plan phase:
+- "The `now` of step 4 of § Start" is passed on from the start, not read again, so the line for the user and the requested end
+  rest on the same time. [V] (SPEC § Give and renew, "Telling the user")
+- `pnpm test -- <path>` runs the whole suite; `pnpm test <path>` runs only that path. The plan uses the second form. [V] (seen
+  in a local run)
 
 Decided when the task was created:
 - There are 8 criteria, so the task is not split. [L]
