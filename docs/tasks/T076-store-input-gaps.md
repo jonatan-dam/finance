@@ -41,8 +41,9 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done** (commit "T076: hand-off tests"; the spec is in "T076: hand-off spec"):
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T076-plan.md`, 3 steps, no open questions (commit "T076: hand-off plan"). Before it, the spec ("T076: hand-off
+  spec") and the tests ("T076: hand-off tests"):
   - `src/store/scenarios.arguments.test.ts`: S4, `busyTimeoutMs` 2147483648 and 2^53 − 1 are refused, 2147483647 is accepted.
   - `src/store/scenarios.repository.test.ts`: Scenarios example 15, as the last step of the examples in order.
   - `src/store/baseline.test.ts`: S33, a named pipe without a writer (also Baseline example 8), and one that holds valid JSON, from
@@ -54,10 +55,10 @@ Not in this task:
   - `src/store/types.ts`: only the comment of `busyTimeoutMs`, as in the SPEC.
 - Proof: 220 tests in 5 files pass with the throwaway implementation. Shown to fail: 4 on the stubs, 31 on 6 deliberate faults, 0 by
   the type check only. Not checked (names that existed before): 185. Slow (over 1 s): none.
-- **Next step:** plan phase: plan gaps 1 and 2 from the SPEC and these tests; gap 3 needs no change of code.
+- **Next step:** implement phase: step 1 of the plan (`checkBusyTimeout` in `src/store/args.ts`, called in `src/store/open.ts`).
 - **Failing checks:** `pnpm test`: 4 new tests fail until gaps 1 and 2 are closed (`busyTimeoutMs` 2147483648 and 2^53 − 1, Scenarios
-  example 15, the pipe without a writer, which takes 5 s to fail). `pnpm typecheck` and `pnpm fixtures:check` pass.
-- **Files changed:** the seven files above, `docs/STATUS.md`, this file
+  example 15, the pipe without a writer, which takes 5 s to fail). The 9 tests of B11 and B14 fail in the AI sandbox only.
+- **Files changed:** in this phase `docs/tasks/T076-plan.md`, `docs/STATUS.md`, this file
 
 ## Decisions and assumptions (with labels)
 Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
@@ -98,6 +99,10 @@ Decided in the tests phase:
   end at row 15 and M10. No earlier step changed. [V]
 - `undefined` as an element of a record list is tested as "not an object"; as `putRaw` or `putBalance` it means that the field is
   absent, so it is not tested there. [L]
+
+Decided in the plan phase:
+- The busy timeout gets a check of its own in `src/store/args.ts`. The shared check of non-negative integers stays as it is, because
+  revisions and record positions use it and have no such limit. [U]
 
 Decided when the task was created:
 - Type is `bug`: gaps 1 and 2 are wrong behaviour of code that exists. [L]
