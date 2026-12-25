@@ -1,0 +1,120 @@
+{
+  "_synthetic": true,
+  "_comment": "Setup of the examples O1 to O8 (src/consent-command/SPEC.md § Synthetic examples). Every value is invented.",
+  "facts": [
+    {
+      "id": "enable_banking.api.base_url",
+      "value": "https://aggregator.example (https://old.example is deprecated)",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.api.jwt_issuer",
+      "value": "issuer.example",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.api.jwt_audience",
+      "value": "audience.example",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.api.jwt_max_lifetime_seconds",
+      "value": "7200",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.api.rate_limited_codes",
+      "value": "LIMIT_A",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    },
+    {
+      "id": "enable_banking.api.consent_expired_codes",
+      "value": "GONE_A GONE_B",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "Synthetic source",
+        "url": "https://example.com/source",
+        "publisher": "Example Publisher",
+        "published": null
+      },
+      "checked_on": "2030-01-01",
+      "next_check": null,
+      "trigger": null,
+      "notes": ""
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "_synthetic": true,
+  "_comment": "Document D of the examples I1 to I10 (src/consent-command/SPEC.md § Synthetic examples). The mark stands outside it, because a stored document may have no other key. Every value is invented.",
+  "document": {
+    "current": {
+      "id": "0123456789abcdef0123456789abcdef",
+      "sessionId": "S-1",
+      "validUntil": "2026-05-30T10:00:00.000Z",
+      "links": [
+        { "accountId": "acc-003", "uid": "u1", "matchKey": "m1" },
+        { "accountId": "acc-004", "uid": "u2", "matchKey": null }
+      ]
+    },
+    "toEnd": [],
+    "mayBeOpen": []
+  }
+}
