@@ -520,7 +520,8 @@ Also CC1 for T073's exports, and CC21 for O1 to O8 and I1 to I10.
 
 Also the rest of CC1, and CC21 for G1, G5, G6 and G8 to G12. The test-writer changes two approved tests: the export test of
 CC1 (`src/consent-command/consent-command.exports.test.ts`), and the test of SR1
-(`src/secret-refs/secret-refs.boundaries.test.ts`), which lists the files that import `src/secret-refs`.
+(`src/secret-refs/secret-refs.boundaries.test.ts`), which lists the files that import `src/secret-refs`. The files that T073
+built still do not import it.
 
 - [ ] CC2 Each refusal of §Start gives 1 with its message, sends no request and changes no row: every wrong form of the
       arguments, `give` with `interactive` false, a config that is missing or not valid, a bank that is unknown or on another

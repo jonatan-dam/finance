@@ -76,9 +76,10 @@ Not in this task:
 The invariants of SPEC § Invariants, "The command", become property tests for sequences of `give`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, unattended; waits for the spec gate.
+- **Phase and state:** spec phase done, unattended; round 1 of the spec gate is repaired; waits for round 2.
 - **Done:** `src/consent-command/SPEC.md` has the details for T074, marked "(T074)", in the sections of `give`, with CC24 to
-  CC26 and the examples G9 to G12. SR1 in `src/secret-refs/SPEC.md` names the new importer.
+  CC26 and the examples G9 to G12. After round 1 of the spec gate, SR1 in `src/secret-refs/SPEC.md` has its approved limit
+  again, with the files of T073 named (see Decisions).
 - **Next step:** the spec gate, then the tests phase. The test-writer also changes two approved tests:
   `src/consent-command/consent-command.exports.test.ts` (CC1) and `src/secret-refs/secret-refs.boundaries.test.ts` (SR1).
 - **Failing checks:** none known; no code or test changed, and `pnpm check` was not run.
@@ -113,6 +114,12 @@ Errors and gaps found in the approved text, and what was chosen:
 - A pasted address with a user name or password is `wrong-address`: the comparison of the origin does not see them. [U]
 - The texts of the prompts are fixed, so that tests can check them. They show the ids of the configured accounts only. [U]
 - When all accounts are skipped, the overview is not shown and the session is ended. [U]
+
+After round 1 of the spec gate:
+- SR1 (`src/secret-refs/SPEC.md`) is not loosened. The first draft of this task accepted any non-test file of
+  `src/consent-command`; the approved limit is back: only files that T074 builds import `src/secret-refs`, and the files of T073
+  do not. Added for the test: the five files of T073 are named, and at least one other file of the folder must import it. The
+  names of T074's new files are left to the plan. [U]
 
 Decided when the task was created:
 - Risk is `security`: the task handles session ids, one-time codes, the signing key and requests to the aggregator. [L]
