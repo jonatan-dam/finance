@@ -1,5 +1,6 @@
 // `runConsentCommand` (SPEC.md § Consent command, T074): the start, then `give`. Never rejects. Everything from the
 // process is injected; the module reaches the disk only through config, facts, secret-refs and store.
+import type { CommandRun } from "./bank-run.js";
 import { give } from "./give.js";
 import { ERR_PREFIX, safeWriter, UNEXPECTED } from "./output.js";
 import { closeQuietly, start } from "./start.js";
@@ -13,6 +14,7 @@ export async function runConsentCommand(io: ConsentCommandIo): Promise<0 | 1 | 2
   const err = safeWriter((line) => {
     io.err(line);
   }, ERR_PREFIX);
+  const command: CommandRun = { io, out, err, begun: false };
   try {
     const ready = await start(io);
     if (!ready.ok) {
@@ -20,7 +22,7 @@ export async function runConsentCommand(io: ConsentCommandIo): Promise<0 | 1 | 2
       return 1;
     }
     try {
-      return await give(io, ready.value, out, err);
+      return await give(command, ready.value);
     } finally {
       closeQuietly(ready.value.store);
     }

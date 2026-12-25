@@ -38,7 +38,7 @@ import type { StoredCurrent } from "./stored-document.js";
 import type { ConsentCommandIo } from "./types.js";
 
 /** What `give` needs after the start. The caller closes `store`. */
-export type Ready = {
+export type GiveReady = {
   readonly bankId: string;
   readonly aspsp: Aspsp;
   readonly redirectUrl: string;
@@ -83,7 +83,7 @@ function readConfig(io: ConsentCommandIo): Step<InstanceConfig> {
   return loaded.ok ? loaded : refuse(...formatConfigIssues(loaded.error).split("\n"));
 }
 
-type BankSetup = Pick<Ready, "bankId" | "aspsp" | "redirectUrl" | "accountIds"> & {
+type BankSetup = Pick<GiveReady, "bankId" | "aspsp" | "redirectUrl" | "accountIds"> & {
   readonly consentDays: number;
   readonly credentialsRef: string;
   readonly adapterConfig: EnableBankingConfig;
@@ -132,7 +132,7 @@ function readMaxDays(facts: FactIndex): Step<number> {
 function readFacts(
   io: ConsentCommandIo,
   bank: BankSetup,
-): Step<Pick<Ready, "options" | "startedAt" | "validUntil">> {
+): Step<Pick<GiveReady, "options" | "startedAt" | "validUntil">> {
   const facts = loadFacts(io.factsPath);
   if (!facts.ok) return refuse(FACTS_UNREADABLE);
   const options = aggregatorOptions(facts.value, bank.adapterConfig);
@@ -153,7 +153,7 @@ async function openWithSecrets(
   io: ConsentCommandIo,
   config: InstanceConfig,
   bank: BankSetup,
-): Promise<Step<Pick<Ready, "signer" | "store">>> {
+): Promise<Step<Pick<GiveReady, "signer" | "store">>> {
   const secrets = openSecrets(io.env, io.repoDir);
   if (!secrets.ok) return refuse(formatSecretError(secrets.error));
   const path = secrets.value.path(config.store.path_ref);
@@ -199,7 +199,7 @@ export function closeQuietly(store: Store): void {
 }
 
 /** Steps 1 to 8. After a refusal or an exception the store is closed. */
-export async function start(io: ConsentCommandIo): Promise<Step<Ready>> {
+export async function start(io: ConsentCommandIo): Promise<Step<GiveReady>> {
   const asked = readArguments(io);
   if (!asked.ok) return asked;
   const config = readConfig(io);
