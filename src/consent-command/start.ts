@@ -1,4 +1,4 @@
-// The start of `give` (SPEC.md § Start of a command, T074): steps 1 to 8 in the SPEC's order. The first failure
+// The start of `give` (SPEC.md § Start of a command, T074, T075): steps 1 to 8 in the SPEC's order. The first failure
 // is the one reported. The only file of the module that reads secrets; none of them comes into a message.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { checkBank, consentValidUntil, createSigner } from "../adapters/enable-banking/index.js";
@@ -22,7 +22,6 @@ import {
   credentialsLine,
   FACTS_UNREADABLE,
   factLine,
-  hasConsentLine,
   NEEDS_TERMINAL,
   noAccountLine,
   NOT_BUILT,
@@ -35,6 +34,7 @@ import {
   USAGE,
 } from "./output.js";
 import { type BankDocument, bankDocument } from "./stored-changes.js";
+import type { StoredCurrent } from "./stored-document.js";
 import type { ConsentCommandIo } from "./types.js";
 
 /** What `give` needs after the start. The caller closes `store`. */
@@ -42,8 +42,12 @@ export type Ready = {
   readonly bankId: string;
   readonly aspsp: Aspsp;
   readonly redirectUrl: string;
+  /** The `now` that `validUntil` was computed from. */
+  readonly startedAt: Date;
   /** The end that is asked for. */
   readonly validUntil: Date;
+  /** The consent in use at the start, also when it has expired. */
+  readonly earlier: StoredCurrent | null;
   /** The configured accounts of the bank, in config order. */
   readonly accountIds: readonly string[];
   readonly timezone: string;
@@ -128,7 +132,7 @@ function readMaxDays(facts: FactIndex): Step<number> {
 function readFacts(
   io: ConsentCommandIo,
   bank: BankSetup,
-): Step<Pick<Ready, "options" | "validUntil">> {
+): Step<Pick<Ready, "options" | "startedAt" | "validUntil">> {
   const facts = loadFacts(io.factsPath);
   if (!facts.ok) return refuse(FACTS_UNREADABLE);
   const options = aggregatorOptions(facts.value, bank.adapterConfig);
@@ -138,9 +142,10 @@ function readFacts(
   }
   const maxDays = readMaxDays(facts.value);
   if (!maxDays.ok) return maxDays;
-  const validUntil = consentValidUntil(io.now(), bank.consentDays, maxDays.value);
+  const startedAt = io.now();
+  const validUntil = consentValidUntil(startedAt, bank.consentDays, maxDays.value);
   if (!validUntil.ok) return refuse(setupLine(bank.bankId, validUntil.error.kind));
-  return { ok: true, value: { options: options.value, validUntil: validUntil.value } };
+  return { ok: true, value: { options: options.value, startedAt, validUntil: validUntil.value } };
 }
 
 /** Steps 5 and 6. The store key lives in this function only. */
@@ -174,17 +179,15 @@ async function openWithSecrets(
   }
 }
 
-/** Steps 7 and 8; null when `give` can go on. */
-async function refusalAfterOpening(
+/** Steps 7 and 8: the earlier consent, or null when there is none. */
+async function readEarlier(
   io: ConsentCommandIo,
   bankId: string,
   document: BankDocument,
-): Promise<string | null> {
+): Promise<Step<StoredCurrent | null>> {
   const stored = await document.load();
-  if (!stored.ok) return unreadableLine(bankId, stored.error);
-  // Until the renewal is built, also for a consent that has expired.
-  if (stored.value.current !== null) return hasConsentLine(bankId);
-  return io.stopped() ? STOPPED : null;
+  if (!stored.ok) return refuse(unreadableLine(bankId, stored.error));
+  return io.stopped() ? refuse(STOPPED) : { ok: true, value: stored.value.current };
 }
 
 export function closeQuietly(store: Store): void {
@@ -210,19 +213,19 @@ export async function start(io: ConsentCommandIo): Promise<Step<Ready>> {
 
   const { signer, store } = opened.value;
   const { bankId, aspsp, redirectUrl, accountIds } = bank.value;
-  const { options, validUntil } = facts.value;
+  const { options, startedAt, validUntil } = facts.value;
   const { timezone } = config.value.sync;
   const document = bankDocument(store.consents, bankId, () => io.now());
-  let refusal: string | null;
+  let earlier: Step<StoredCurrent | null>;
   try {
-    refusal = await refusalAfterOpening(io, bankId, document);
+    earlier = await readEarlier(io, bankId, document);
   } catch (e) {
     closeQuietly(store);
     throw e;
   }
-  if (refusal !== null) {
+  if (!earlier.ok) {
     closeQuietly(store);
-    return refuse(refusal);
+    return earlier;
   }
   return {
     ok: true,
@@ -230,7 +233,9 @@ export async function start(io: ConsentCommandIo): Promise<Step<Ready>> {
       bankId,
       aspsp,
       redirectUrl,
+      startedAt,
       validUntil,
+      earlier: earlier.value,
       accountIds,
       timezone,
       options,

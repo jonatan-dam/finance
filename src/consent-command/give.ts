@@ -16,6 +16,7 @@ import {
   failedLine,
   leftOutLine,
   mayBeOpenLine,
+  mayEndEarlierLine,
   notChangedLine,
   notLinkedLine,
   notSavedLine,
@@ -139,7 +140,7 @@ type Approval = { readonly code: string; readonly state: string };
 
 async function approve(run: Run): Promise<Approval | null> {
   const { io, ready, out, err, adapter } = run;
-  const { bankId, aspsp, validUntil, redirectUrl } = ready;
+  const { bankId, aspsp, validUntil, redirectUrl, earlier, startedAt } = ready;
   const state = randomText(io, STATE_BYTES, "base64url");
   const started = await adapter.startAuthorization({ aspsp, validUntil, redirectUrl, state });
   if (!started.ok) {
@@ -151,6 +152,7 @@ async function approve(run: Run): Promise<Approval | null> {
     err(failedLine(bankId, "start", { kind: "invalid-response", detail: "shape" }));
     return null;
   }
+  if (earlier !== null && isAfter(earlier.validUntil, startedAt)) out(mayEndEarlierLine(bankId));
   out(OPEN_ADDRESS);
   out(address);
 
@@ -265,16 +267,26 @@ async function link(run: Run, session: ConsentSession): Promise<StoredLinks | nu
   return null;
 }
 
-/** Step 8. */
+/** Step 8. The session of the earlier consent goes to `toEnd` in the same save, also when it has expired. */
 async function use(run: Run, session: ConsentSession, links: StoredLinks): Promise<boolean> {
   const { sessionId } = session;
+  const earlierId = run.ready.earlier?.id ?? null;
   const validUntil = session.validUntil.toISOString();
   const id = randomText(run.io, CONSENT_ID_BYTES, "hex");
   return change(run, (newest) => {
-    // Another command has saved a consent, or has ended this session.
-    if (newest.current !== null || !newest.toEnd.some((s) => s.sessionId === sessionId))
+    const { current } = newest;
+    // Another command has saved or removed a consent, or has ended this session.
+    if ((current?.id ?? null) !== earlierId || !newest.toEnd.some((s) => s.sessionId === sessionId))
       return "conflict";
-    return { ...removeSession(newest, sessionId), current: { id, sessionId, validUntil, links } };
+    const rest = removeSession(newest, sessionId);
+    // Only these two fields: the check on read refuses other keys.
+    const replaced =
+      current === null ? [] : [{ sessionId: current.sessionId, validUntil: current.validUntil }];
+    return {
+      ...rest,
+      toEnd: [...rest.toEnd, ...replaced],
+      current: { id, sessionId, validUntil, links },
+    };
   });
 }
 

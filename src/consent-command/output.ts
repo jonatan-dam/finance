@@ -39,8 +39,6 @@ export const factLine = (id: string, problem: "unknown" | "invalid"): string =>
 export const credentialsLine = (bankId: string): string =>
   `${bankId}: the credentials do not have the right form`;
 export const storeLine = (kind: string): string => `store: ${kind}`;
-export const hasConsentLine = (bankId: string): string =>
-  `${bankId}: has a consent already; renewing it is not built yet`;
 
 // ---- Lines on stderr while the command runs ----
 
@@ -94,6 +92,10 @@ export const unreadableLine = (bankId: string, kind: "storage" | "stored-invalid
   `${bankId}: the stored consent cannot be read: ${kind}`;
 
 // ---- Lines on stdout ----
+
+/** Before the address, when a consent is still usable: at some banks the approval itself ends it. */
+export const mayEndEarlierLine = (bankId: string): string =>
+  `${bankId}: approving can end the consent in use at once; finish the renewal to keep imports going`;
 
 export const OPEN_ADDRESS = "open this address in a browser and approve at the bank:";
 
