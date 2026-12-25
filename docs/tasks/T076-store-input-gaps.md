@@ -41,11 +41,12 @@ Not in this task:
       when the element comes after a valid one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** not started
-- **Done:** nothing yet
-- **Next step:** spec phase: put the additions and the rules below in `src/store/SPEC.md`
-- **Failing checks:** none known
-- **Files changed:** none
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** the rules (§ Scenarios "Arguments" and "Baseline", § Import data "Arguments"), the amendments of S4, S33 and IM6, and
+  three examples (Scenarios 15, Baseline 8, Import data M10) are in `src/store/SPEC.md`. Commit "T076: hand-off spec".
+- **Next step:** tests phase: add the cases of S4, S33 and IM6 and the three examples, as "For the tests phase" below says.
+- **Failing checks:** none known; no check was run, because only documents changed.
+- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/STATUS.md`, this file
 
 ## Decisions and assumptions (with labels)
 Checked when the task was created, with throwaway scripts on this machine (Node 26.13.1, SQLite 3.54.1, 2026-12-25):
@@ -68,6 +69,11 @@ Decided, so that no session has to ask:
   is missing; the error is a `RangeError` either way. Elements of `appendEvents` are documents and may be any JSON value. [V] (read
   in the code)
 - The message names the argument, never its value, as rule "Arguments" says. [V]
+
+Decided in the spec phase:
+- Three amended criteria, so the task is not split. No new invariant: "A commit either applies all its changes … or changes
+  nothing" and "the source never writes" already cover the new cases. [U]
+- No config option and no fact is added. [V]
 
 For the tests phase:
 - With today's code the test of the pipe would hang. It must fail by itself instead: give the read a time limit of its own, and

@@ -16,7 +16,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
 - Consent documents (T070; SPEC § Consents, ADR 0020) hold session ids: one sealed document per bank, and only the bank id
   and the revision are plain text. No call removes a row, so an old revision is never valid again.
 - Migrations other than 1 run after the key check, so a wrong key never changes the file.
-- The baseline file is read only: never created, written or followed through a symlink (T015).
+- The baseline file is read only: never created, written or followed through a symlink (T015). Opening it never waits,
+  also not for a named pipe (T076).
 - The access-link file replaces or deletes only a file that holds an access link; neither the link nor
   the path appears in an error (T032; SPEC § Access link file).
 - Withholding tables are never committed; they live only in the instance's private directory.
