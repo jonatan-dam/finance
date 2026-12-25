@@ -15,6 +15,7 @@ import {
   makeRunnerRepo,
   phaseEntry,
   pnpmDefault,
+  vitestAll,
   vitestRun,
 } from "./helpers.mjs";
 import { REPO, runnerEnv, runTask, state, writeState } from "./helpers.mjs";
@@ -43,6 +44,7 @@ const SHAPES = {
     gates: ["tests", "merge"],
     files: { ".scratch/broken.json": JSON.stringify([FAULT]), "src/core/helper.ts": "x = 1;\n" },
     pnpm: [
+      vitestAll(),
       vitestRun("src/core/helper.test.ts", { adds: true }),
       vitestRun("src/core/helper.test.ts", { adds: false }),
     ],

@@ -22,6 +22,8 @@ against its documentation on 2026-12-06 and 2026-12-07 [V unless marked]; they c
 | Piece | Where | What it does |
 |---|---|---|
 | Task runner | `scripts/task.mjs`, `pnpm task` | Starts one fresh `claude` process per phase, waits at gates, pushes and merges only after the human says yes |
+| Unattended run | `scripts/auto.mjs`, `scripts/gates.mjs`, `.claude/skills/gate-check/checklists.json` | One task without questions: fixed checklists in place of the human at the gates |
+| Box for checks | `scripts/box.mjs` | In an unattended run, checks run in `bwrap` without network, logins or private files |
 | Time limits | `scripts/limits.mjs` | Stops a session or command that hangs, with everything it started |
 | Role agents | `.claude/agents/`, `.claude/roles.json`, `.claude/roles/*.md` | Model, effort, permission mode, turn limit and write paths per role |
 | Skills | `.claude/skills/<name>/SKILL.md` | One procedure per phase or chore, invoked by the runner as a slash command |
@@ -75,7 +77,8 @@ Rules the runner enforces, not the agents:
   twice in a row stops the run. Every restart and stop is a line in `.claude/state/stops.log`.
 - **New tests are proven before their gate** (`pnpm test:prove`). In a temporary copy, they must pass with
   a throwaway implementation (or the existing code), and each must fail on the stubs or on a deliberate
-  fault. For a type-only change, the failing type check counts. The throwaway code is in the gitignored
+  fault. For a type-only change, the failing type check counts. Lint and all other tests must hold with the
+  throwaway implementation too; tests that already fail without the change do not count. The throwaway code is in the gitignored
   `.scratch/`, which the runner deletes before the next phase.
 - **package.json:** without `allow_deps` a feature or bug may only add scripts.
 - **Review loop limit.** A `BLOCK` verdict sends the task back to implement; after the configured
@@ -94,7 +97,38 @@ Rules the runner enforces, not the agents:
 
 Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
 `pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
-`pnpm task facts`, `pnpm task smoke`, `pnpm task role <role>`, `pnpm task keep-gates`.
+`pnpm task facts`, `pnpm task smoke`, `pnpm task box`, `pnpm task role <role>`, `pnpm task keep-gates`.
+
+### One task without questions
+
+`pnpm task next --auto --id T###` runs one task from its phase to the merge without asking anything. The
+phases, frozen tests, checks and privacy scan are the same. Different is:
+
+- **Gates.** A read-only reviewer session answers a fixed yes/no checklist per gate (spec, tests, plan,
+  merge), with evidence for each answer. It gives no opinion and no score. The runner decides from the
+  answers: one no on a blocking item, or a yes without evidence, sends the task back with the reasons, at
+  most twice per gate. A no on a minor item is only listed. No session can change a checklist.
+- **Test disputes** go to a reviewer with a short list of their own: either the tests are corrected, or coding
+  goes on with the reason.
+- **Reserved for the human:** dependencies, the runner and its settings, check configuration, new hosts or
+  ports, how secrets are stored, deleting stored data, accepted ADRs, and anything that needs real data or
+  a person's eyes. The runner finds changed files by itself; sessions write an `OWNER:` line with a question
+  and a recommended answer. The task is then set aside. `pnpm task unblock <id>` takes the recommended answer.
+- **Merge.** The newest `main` is merged into the branch, without a rebase. In a conflict `main`'s STATUS.md wins,
+  the facts log keeps both entries, one session may resolve other code and documents, and a conflict in
+  tests, SPECs, `data/` or locked files undoes the merge and sets the task aside. Reviews that no longer cover
+  the branch run again. GitHub merges only the exact commit that was tested.
+- **CI fails:** back to coding if `pnpm check` fails here too. Otherwise the failed job runs again once, and then
+  the tests phase gets the names of the failing test files. Text from GitHub is never given to Claude.
+- **The box.** `pnpm check` and `pnpm test:prove` run in `bwrap`: no network, an empty home folder, and only the
+  repository to write in. Only the secrets scan and the privacy scan run outside it.
+- **The record.** Decisions are in `.claude/state/approvals.log` as "automatic". Questions, choices made without
+  the human, follow-ups and checks by hand are in `.claude/state/inbox.log`.
+
+`pnpm task box` runs `pnpm check` in the box, to see that it works on a machine. Before the first use, and
+after a change of a checklist: `node scripts/gate-trial.mjs` runs the reviewer on past
+gates, on test sets that were approved but faulty and on good work. Use the unattended run only when at most
+two of the good ones are stopped.
 
 ## How each goal is met
 
@@ -179,8 +213,10 @@ primary source.
 
 ## What stays manual
 
-- The gates: spec, tests and merge, and plan when the plan has open questions or the task is a chore.
-- The spec interview, which runs interactively.
+- The gates: spec, tests and merge, and plan when the plan has open questions or the task is a chore; except
+  in an unattended run, where only the reserved decisions wait for the human.
+- The spec interview, which runs interactively (an unattended run has none).
+- Checks listed as "Before first use".
 - Adding private terms.
 - GitHub repository settings and visibility.
 - Anything in `docs/runbooks/`: steps only the person running the app can do.

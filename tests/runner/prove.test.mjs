@@ -32,6 +32,13 @@ const TSCONFIG = {
   include: ["src/**/*.ts"],
 };
 
+const ESLINT = `import tseslint from "typescript-eslint";
+export default [
+  { ignores: ["node_modules"] },
+  { files: ["**/*.ts"], languageOptions: { parser: tseslint.parser }, rules: { "no-var": "error" } },
+];
+`;
+
 /** A repository with a base commit and the given later files; returns {dir, base}. */
 function project(before, after) {
   const dir = makeRepo();
@@ -39,6 +46,7 @@ function project(before, after) {
     ".gitignore": "node_modules\n.scratch/\n",
     "package.json": JSON.stringify({ name: "synthetic", private: true, type: "module" }),
     "tsconfig.json": JSON.stringify(TSCONFIG),
+    "eslint.config.mjs": ESLINT,
     ...before,
   });
   symlinkSync(join(REPO, "node_modules"), join(dir, "node_modules"));
@@ -152,5 +160,35 @@ describe("prove-tests", () => {
       put(p.dir, faults({ ...ROUND, file }));
       assert.throws(() => readFaults(p.dir), /only implementation files may be broken/);
     }
+  });
+
+  test("lint and all tests hold with the implementation; a test broken before does not count", () => {
+    const list = 'import { expect, it } from "vitest";\nimport * as all from "./index.js";\n';
+    const names = (all) =>
+      `${list}it("lists", () => { expect(Object.keys(all)).toEqual(${JSON.stringify(all)}); });\n`;
+    const A = "export const a = 1;\n";
+    const already =
+      'import { it } from "vitest";\nit("was red", () => { throw new Error("x"); });\n';
+    const before = {
+      "src/index.ts": A,
+      "src/list.test.ts": names(["a"]),
+      "src/red.test.ts": already,
+    };
+    const files = { "src/index.ts": A + STUB, "src/half.test.ts": TESTS() };
+    const p = project(before, { ...files, ".scratch/impl/src/index.ts": A + IMPL });
+    const old = prove(p).why; // an approved test in a file that the task did not change
+    assert.match(
+      old,
+      /^1 tests fail with the throwaway .*all tests run: src\/list\.test\.ts > lists$/,
+    );
+
+    const q = project({ ...before, "src/list.test.ts": names(["a", "half"]) }, files);
+    put(q.dir, { ".scratch/impl/src/index.ts": `${A}${IMPL}export var x = 1;\n` });
+    assert.match(
+      prove(q).why,
+      /^lint fails with the throwaway implementation: src\/index\.ts; .*no-var/,
+    );
+    put(q.dir, { ".scratch/impl/src/index.ts": A + IMPL });
+    assert.equal(prove(q).why, null); // red.test.ts fails on the base commit too
   });
 });

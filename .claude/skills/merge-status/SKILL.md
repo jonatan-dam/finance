@@ -36,8 +36,12 @@ HANDOFF-COMPLETE ${CLAUDE_SESSION_ID}
    - "Waiting on the owner": drop the gate approvals for this task; keep its open fact checks.
    - "Last updated": today's date.
    - At most 60 lines (`wc -l docs/STATUS.md`); cut resolved or repeated items to fit.
+   - Checks that need a person (a browser, a login, real data): one line in "Waiting on the owner"
+     that starts with "Before first use:".
+   - If the session context gives reasons why the merge gate said no, repair those too: missing
+     follow-ups as `Follow-up task: <generic title>` lines in the task file, wrong or missing lines here.
 4. In the task file, set the Progress "Phase and state" line to "merge gate: status written as
-   merged". Leave the rest of the file as it is.
+   merged". Leave the rest of the file as it is, except for the repairs above.
 5. `git add` the files you changed, by name, and `git commit -m "$ARGUMENTS: status at merge"`.
    Normal hooks run; never `--no-verify`. If a hook rejects the text, rephrase generically.
 

@@ -5,7 +5,8 @@
 //   .scratch/broken.json   [{name, file, find, replace, signal?: "types"}]: one deliberate fault
 //                          each; find occurs exactly once in file (after the overlay)
 // Rules: with the implementation the type check and every test in the changed test files pass; and
-// every new test then fails on the committed stubs or on a fault. A fault with signal "types" must
+// every new test then fails on the committed stubs or on a fault. Lint and all other tests must hold
+// with the implementation too (tests that already fail on the base commit do not count). A fault with signal "types" must
 // break the type check of a test file, and counts for the tests of that file. In a changed file,
 // tests whose names existed before need no proof, but the file needs at least one proven test.
 // Everything runs in a temporary copy that is removed afterwards; the working tree is not changed.
@@ -41,7 +42,7 @@ export const clearScratch = (root) => rmSync(join(root, SCRATCH), { recursive: t
 function sh(cwd, env, bin, args, limitMs) {
   const r = runLimited(bin, args, { cwd, env, encoding: "utf8", maxBuffer: 1 << 30, limitMs });
   if (r.timedOut)
-    no(`${args.find((a) => /^(vitest|tsc)$/.test(a)) ?? bin} was stopped at its time limit`);
+    no(`${args.find((a) => /^(vitest|tsc|eslint)$/.test(a)) ?? bin} was stopped at its time limit`);
   return {
     status: r.error ? 127 : (r.status ?? 1),
     stdout: r.stdout ?? "",
@@ -75,14 +76,14 @@ const EXEC = ["-s", "--config.verify-deps-before-run=false", "exec"];
 const REPORT = "prove-report.json";
 
 /**
- * Run vitest on files in dir: Map(file -> Map(full test name -> result)), from its JSON report.
+ * Run vitest on files in dir (all test files if there are none): Map(file -> Map(full test name ->
+ * result)), from its JSON report. exec(dir, args) runs `pnpm exec <args>`.
  * Result: true passed, false failed, null skipped; tests that share a name count as one.
  */
-function runVitest(dir, env, pnpm, tests, limitMs) {
+function runVitest(dir, exec, tests) {
   const out = join(dir, REPORT);
   rmSync(out, { force: true });
-  const args = ["vitest", "run", "--reporter=json", `--outputFile=${REPORT}`, ...tests];
-  sh(dir, env, pnpm, [...EXEC, ...args], limitMs);
+  exec(dir, ["vitest", "run", "--reporter=json", `--outputFile=${REPORT}`, ...tests]);
   const files = new Map();
   let report;
   try {
@@ -107,9 +108,10 @@ function runVitest(dir, env, pnpm, tests, limitMs) {
 /**
  * Prove the test files changed since `base`. Returns {why, summary}: why is null when every rule
  * holds, else what is missing; summary is one line for the tests gate. limitMs: time limit per
- * vitest or tsc run (none by default).
+ * vitest, tsc or eslint run (none by default). wrap(dir, bin, args) gives {bin, args, env} for the
+ * commands that run code of the copy in `dir` (the box of an unattended run).
  */
-export function proveTests({ root, base, pnpm = "pnpm", env = process.env, limitMs }) {
+export function proveTests({ root, base, pnpm = "pnpm", env = process.env, limitMs, wrap }) {
   const temp = [];
   const tempDir = () => {
     const d = realpathSync(mkdtempSync(join(tmpdir(), "prove-tests-")));
@@ -117,7 +119,7 @@ export function proveTests({ root, base, pnpm = "pnpm", env = process.env, limit
     return d;
   };
   try {
-    return { why: null, summary: prove({ root, base, pnpm, env, limitMs, tempDir }) };
+    return { why: null, summary: prove({ root, base, pnpm, env, limitMs, wrap, tempDir }) };
   } catch (e) {
     if (e instanceof Unproven) return { why: e.message, summary: null };
     throw e;
@@ -126,7 +128,11 @@ export function proveTests({ root, base, pnpm = "pnpm", env = process.env, limit
   }
 }
 
-function prove({ root, base, pnpm, env, limitMs, tempDir }) {
+function prove({ root, base, pnpm, env, limitMs, wrap, tempDir }) {
+  const exec = (dir, args) => {
+    const c = wrap?.(dir, pnpm, [...EXEC, ...args]) ?? { bin: pnpm, args: [...EXEC, ...args], env };
+    return sh(dir, c.env, c.bin, c.args, limitMs);
+  };
   const git = (args) => {
     const r = sh(root, env, "git", args);
     if (r.status !== 0) no(`git ${args[0]} failed: ${r.stderr.trim()}`);
@@ -139,6 +145,7 @@ function prove({ root, base, pnpm, env, limitMs, tempDir }) {
     .sort();
   if (!files.length) no("no test file was added or changed");
 
+  let unpacked = null; // baseDir()
   const dir = tempDir();
   for (const f of tree) {
     // regular files only: the sandbox puts placeholder devices at some names
@@ -147,8 +154,8 @@ function prove({ root, base, pnpm, env, limitMs, tempDir }) {
   }
   const modules = join(root, "node_modules");
   if (existsSync(modules)) symlinkSync(realpathSync(modules), join(dir, "node_modules"));
-  const vitest = () => runVitest(dir, env, pnpm, files, limitMs);
-  const tsc = () => sh(dir, env, pnpm, [...EXEC, "tsc", "--noEmit", "--pretty", "false"], limitMs);
+  const vitest = () => runVitest(dir, exec, files);
+  const tsc = () => exec(dir, ["tsc", "--noEmit", "--pretty", "false"]);
 
   // 1. The committed stubs, before the throwaway implementation goes on top.
   const implDir = join(root, SCRATCH, "impl");
@@ -172,7 +179,7 @@ function prove({ root, base, pnpm, env, limitMs, tempDir }) {
   if (types.status !== 0)
     no(`the type check fails ${where}: ${list(types.stdout.trim().split("\n"), 5)}`);
   const good = vitest();
-  const old = namesAt(base, files);
+  const old = namesAtBase();
   const bad = [];
   for (const f of files) {
     if (!good.get(f)?.size) bad.push(`${f} (no test ran)`);
@@ -188,7 +195,25 @@ function prove({ root, base, pnpm, env, limitMs, tempDir }) {
     no(`${bad.length} tests do not pass ${where}${hint}: ${list(bad)}`);
   }
 
-  // 3. Every new test fails on the stubs or on a fault. A file that does not load proves nothing.
+  // 3. Lint and all tests hold as well: a change can break a test in a file it did not touch.
+  const lint = exec(dir, ["eslint", "."]);
+  if (lint.status !== 0) {
+    const lines = `${lint.stdout}\n${lint.stderr}`.split("\n").map((l) => l.trim());
+    const problems = lines.filter(Boolean).map((l) => l.replace(`${dir}/`, ""));
+    no(`lint fails ${where}: ${list(problems, 8)}`);
+  }
+  const all = runVitest(dir, exec, []);
+  if (!all.size) no(`the run of all tests ${where} gave no report`);
+  const broken = failing(all);
+  if (broken.size) {
+    const had = [...new Set(broken.values())].filter(atBase);
+    const before = failing(had.length ? runVitest(baseDir(), exec, had) : new Map());
+    const caused = [...broken.keys()].filter((name) => !before.has(name));
+    if (caused.length)
+      no(`${caused.length} tests fail ${where} when all tests run: ${list(caused)}`);
+  }
+
+  // 4. Every new test fails on the stubs or on a fault. A file that does not load proves nothing.
   const proven = { stubs: new Set(), faults: new Set(), types: new Set() };
   const count = (how, report) => {
     for (const f of files) {
@@ -256,21 +281,35 @@ function prove({ root, base, pnpm, env, limitMs, tempDir }) {
     `Not checked (names that existed before): ${same}.`
   );
 
-  /** Names of the tests that the changed files had at `rev`; no entry for a new file. */
-  function namesAt(rev, all) {
-    const names = new Map();
-    const had = all.filter(
-      (f) => sh(root, env, "git", ["cat-file", "-e", `${rev}:${f}`]).status === 0,
-    );
-    if (!had.length) return names;
+  /** The failed tests of a report, and the files that did not load: Map(name -> file). */
+  function failing(report) {
+    const out = new Map();
+    for (const [f, tests] of report) {
+      if (!tests.size) out.set(`${f} (did not load)`, f);
+      for (const [name, ok] of tests) if (ok === false) out.set(`${f} > ${name}`, f);
+    }
+    return out;
+  }
+  function atBase(f) {
+    return sh(root, env, "git", ["cat-file", "-e", `${base}:${f}`]).status === 0;
+  }
+  /** The base commit in a folder of its own, unpacked once. */
+  function baseDir() {
+    if (unpacked) return unpacked;
     const at = tempDir();
     const tar = join(at, "base.tar");
-    git(["archive", "-o", tar, rev]);
+    git(["archive", "-o", tar, base]);
     if (sh(at, env, "tar", ["-xf", tar]).status !== 0) no("tar could not unpack the base commit");
     if (existsSync(modules)) symlinkSync(realpathSync(modules), join(at, "node_modules"));
-    for (const [f, tests] of runVitest(at, env, pnpm, had, limitMs))
-      names.set(f, new Set(tests.keys()));
-    return names;
+    unpacked = at;
+    return at;
+  }
+  /** Names of the tests that the changed files had at the base commit; no entry for a new file. */
+  function namesAtBase() {
+    const had = files.filter(atBase);
+    if (!had.length) return new Map();
+    const report = runVitest(baseDir(), exec, had);
+    return new Map([...report].map(([f, tests]) => [f, new Set(tests.keys())]));
   }
 }
 

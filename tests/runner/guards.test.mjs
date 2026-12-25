@@ -25,6 +25,7 @@ import {
   state,
   T0,
   verdictStream,
+  vitestAll,
   vitestRun,
   writeState,
 } from "./helpers.mjs";
@@ -255,6 +256,8 @@ describe("phase postconditions", () => {
       `${exec} vitest run --reporter=json --outputFile=prove-report.json src/core/helper.test.ts`,
       `${exec} tsc --noEmit --pretty false`,
       `${exec} vitest run --reporter=json --outputFile=prove-report.json src/core/helper.test.ts`,
+      `${exec} eslint .`,
+      `${exec} vitest run --reporter=json --outputFile=prove-report.json`,
     ]);
   });
 
@@ -928,7 +931,7 @@ describe("lessons from the first two tasks", () => {
       ],
     };
     const file = "src/core/helper.test.ts";
-    const pnpm = [vitestRun(file, { adds: true }), vitestRun(file, { adds: false })];
+    const pnpm = [vitestAll(), vitestRun(file, { adds: true }), vitestRun(file, { adds: false })];
     const r = await runTask(dir, ["next"], { script: { claude: [passing], pnpm } });
     assert.equal(r.code, 0, r.err);
     assert.equal(state(dir).T001.phase, "[tests]");

@@ -3,11 +3,19 @@
 // private-terms list. Terms are synthetic and must never appear in the output.
 
 import assert from "node:assert/strict";
-import { symlinkSync, writeFileSync } from "node:fs";
+import { readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { genAccount, genJwt, leaksTerm, makeTermsFile, tempDir } from "../public-check/helpers.mjs";
-import { hookEnv, makeProject, put, runHook, storeScope, taskFile } from "./helpers.mjs";
+import {
+  hookEnv,
+  makeProject,
+  put,
+  ROLES_FILE,
+  runHook,
+  storeScope,
+  taskFile,
+} from "./helpers.mjs";
 
 const TERMS = makeTermsFile();
 const P = makeProject();
@@ -135,6 +143,21 @@ describe("role write rules", () => {
     allowed("pnpm-lock.yaml", { ...o, role: "implementer" });
     denied(".claude/state/tasks.json", o, /protected/);
   });
+  test("resolver: only the files that the runner stored as conflicting", () => {
+    const root = makeProject();
+    const o = { role: "resolver", task: "T904", root };
+    taskFile(root, "T904", { paths: ["docs/a.md"] });
+    denied("src/core/a.ts", o); // no conflict is open
+    storeScope(root, "T904", {
+      paths: ["docs/a.md"],
+      conflicts: ["src/core/a.ts", "scripts/x.mjs"],
+    });
+    allowed("src/core/a.ts", o);
+    for (const p of ["src/core/b.ts", "docs/a.md", "docs/STATUS.md", "docs/tasks/T904-x.md"])
+      denied(p, o);
+    denied("scripts/x.mjs", o, /protected/);
+    denied("src/core/a.ts", { ...o, role: "planner" });
+  });
   test("agent_type wins when it names a role; other agent types fall back to FINANCE_ROLE", () => {
     allowed("src/core/money.test.ts", { role: "implementer", agentType: "test-writer" });
     denied("src/core/money.test.ts", { role: "implementer", agentType: "Explore" });
@@ -157,6 +180,7 @@ describe("protected and secret paths", () => {
       ".claude/roles.json",
       ".claude/roles/implementer.md",
       ".claude/skills/x/SKILL.md",
+      ".claude/skills/gate-check/checklists.json",
       ".claude/state/tasks.json",
       "scripts/public-check.mjs",
       ".githooks/pre-commit",
@@ -165,6 +189,12 @@ describe("protected and secret paths", () => {
       "tools/patterns.mjs",
     ])
       denied(p, { role: "spec-writer" }, /protected/);
+  });
+  test("no role can change a checklist, the reviewer or the runner's decisions", () => {
+    const files = ["skills/gate-check/checklists.json", "skills/gate-check/SKILL.md"];
+    files.push("agents/gate-reviewer.md", "state/tasks.json", "state/approvals.log", "roles.json");
+    for (const role of Object.keys(JSON.parse(readFileSync(ROLES_FILE, "utf8")).roles))
+      for (const f of files) denied(`.claude/${f}`, { role }, /protected/);
   });
   test("secret paths for everyone", () => {
     for (const p of [

@@ -11,6 +11,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { frontmatter, loadRoles, matchList } from "../.claude/hooks/lib.mjs";
+import { boxed } from "./box.mjs";
 import { runLimited, runSession, TIMED_OUT } from "./limits.mjs";
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
@@ -241,32 +242,42 @@ export function claudeArgs(o) {
 
 /**
  * The session for one phase of a task: {role, mode, args, env, stream}.
- * roles: the whole roles.json; phase: a key of runner.sessions.
+ * roles: the whole roles.json; phase: a key of runner.sessions. o.auto: nobody is there, so an
+ * interactive role runs headless; o.gate: the checklist that the "gate" session answers.
  */
-export function phaseSession(roles, task, phase) {
+export function phaseSession(roles, task, phase, { auto = false, gate = null } = {}) {
   const runner = roles.runner;
   const s = runner.sessions[phase];
   if (!s) throw new Error(`no session for phase ${phase}`);
   const role = task.type === "chore" && s.chore_role ? s.chore_role : s.role;
   const cfg = role ? roles.roles[role] : null;
   if (role && !cfg) throw new Error(`role ${role} missing from roles.json`);
-  const mode = cfg?.mode ?? "headless";
-  const stream = phase === "review" || phase === "security";
-  const maxTurns =
-    phase === "status" ? runner.status_max_turns : (cfg?.maxTurns ?? runner.review_max_turns);
+  const alone = auto && cfg?.mode === "interactive";
+  const mode = alone ? "headless" : (cfg?.mode ?? "headless");
+  const stream = phase === "review" || phase === "security" || phase === "gate";
+  const maxTurns = alone
+    ? runner.auto.spec_max_turns
+    : phase === "status"
+      ? runner.status_max_turns
+      : (cfg?.maxTurns ?? runner.review_max_turns);
   const args = claudeArgs({
     agent: cfg?.agent,
     roleFile: role ? `.claude/roles/${role}.md` : null,
     rc: mode === "interactive",
-    name: `${task.id}-${phase}`,
+    name: `${task.id}-${gate ? `gate-${gate}` : phase}`,
     effort: task.effort ?? cfg?.effort,
     headless: mode === "headless",
     stream,
     maxTurns,
-    permissionMode: s.permissionMode ?? cfg?.permissionMode ?? "default",
-    prompt: `/${s.skill} ${task.id}`,
+    permissionMode: alone ? "acceptEdits" : (s.permissionMode ?? cfg?.permissionMode ?? "default"),
+    prompt: `/${s.skill} ${task.id}${gate ? ` ${gate}` : ""}`,
   });
-  const env = { FINANCE_TASK: task.id, FINANCE_PHASE: phase, FINANCE_ROLE: role ?? "" };
+  const env = {
+    FINANCE_TASK: task.id,
+    FINANCE_PHASE: phase,
+    FINANCE_ROLE: role ?? "",
+    ...(auto ? { FINANCE_AUTO: "1" } : {}),
+  };
   return { role, mode, args, env, stream };
 }
 
@@ -446,10 +457,11 @@ export const limitMs = (ctx, name) =>
   ctx.runner.time_limits[name] * (name.endsWith("_s") ? 1000 : 60_000);
 
 /** Run a command with a time limit (default command_min); stopped at the limit: status 124. */
-export function run(ctx, bin, args, { input, stdio, limit = limitMs(ctx, "command_min") } = {}) {
+export function run(ctx, bin, args, o = {}) {
+  const { input, stdio, env = ctx.io.env, limit = limitMs(ctx, "command_min") } = o;
   const r = runLimited(bin, args, {
     cwd: ctx.root,
-    env: ctx.io.env,
+    env,
     input,
     encoding: "utf8",
     maxBuffer: 1 << 30,
@@ -475,11 +487,32 @@ export function gitOut(ctx, args, raw = false) {
   return raw ? r.stdout : r.stdout.trim();
 }
 export const gh = (ctx, args, opts) => run(ctx, ctx.bins.gh, args, opts);
+/** The end of a failed command's output, as printed and as given to the next session. */
+const tail = (r) => `${r.stdout}${r.stderr}`.trim().split("\n").slice(-30).join("\n");
 export function pnpm(ctx, args) {
-  const r = run(ctx, ctx.bins.pnpm, args, { limit: limitMs(ctx, "check_min") });
-  if (r.status !== 0)
-    ctx.io.err(`${`${r.stdout}${r.stderr}`.trim().split("\n").slice(-30).join("\n")}`);
-  return r.status;
+  for (const s of checkSteps(ctx, args)) {
+    const c = s.box ? boxed(ctx.box, ctx.bins.pnpm, s.args) : { bin: ctx.bins.pnpm, args: s.args };
+    const r = run(ctx, c.bin, c.args, { limit: limitMs(ctx, "check_min"), env: c.env });
+    if (r.status === 0) continue;
+    ctx.io.err(tail(r));
+    ctx.failed = `${s.args.join(" ")}: ${tail(r)}`;
+    return r.status;
+  }
+  return 0;
+}
+/**
+ * The pnpm commands behind `pnpm <args>`: {args, box}. Without a box (an attended run) that is the
+ * command itself. With one, `pnpm check` runs step by step: the steps that run code of a session in
+ * the box, and those that need the private terms or a scanner outside it. Anything unknown is boxed.
+ */
+function checkSteps(ctx, args) {
+  if (!ctx.box) return [{ args, box: false }];
+  const { box_checks: inside, host_checks: outside } = ctx.runner.auto;
+  if (args.at(-1) !== "check") return [{ args, box: !outside.includes(args.at(-1)) }];
+  return [
+    ...inside.map((s) => ({ args: ["-s", s], box: true })),
+    ...outside.map((s) => ({ args: ["-s", s], box: false })),
+  ];
 }
 /** Why `pnpm <args>` did not pass, or null. */
 export function pnpmProblem(ctx, args, name) {
@@ -517,21 +550,22 @@ export function fetchMain(ctx) {
 }
 
 /**
- * Frozen test files that this branch changed after the gate commit. What came in by merging main is
- * not a change of the branch: HEAD is compared with a clean merge of the gate commit and the main
- * that HEAD contains. A test that was weakened, deleted, moved or reverted to main's version, and
- * a merge conflict in a test, still count.
+ * Files (that pass `keep`) that this branch itself changed after commit `rev`. What came in by
+ * merging main is not a change of the branch: HEAD is compared with a clean merge of `rev` and the
+ * main that HEAD contains. A file set back to main's version, and a merge conflict, still count.
  */
-export function frozenChanges(ctx, gate) {
-  const frozen = (rev) =>
-    diffNames(ctx, rev, "HEAD").filter((f) => matchList(f, ctx.runner.frozen_test_globs));
-  const changed = frozen(gate);
+export function ownChanges(ctx, rev, keep) {
+  const since = (r) => diffNames(ctx, r, "HEAD").filter(keep);
+  const changed = since(rev);
   if (!changed.length) return changed;
   const merged = gitOut(ctx, ["merge-base", "HEAD", fetchMain(ctx)]);
-  const r = git(ctx, ["merge-tree", "--write-tree", "--no-messages", gate, merged]);
+  const r = git(ctx, ["merge-tree", "--write-tree", "--no-messages", rev, merged]);
   if (r.status !== 0 && r.status !== 1) fail(`git merge-tree failed: ${r.stderr.trim()}`);
-  return frozen(r.stdout.split("\n")[0]); // status 1: conflicts, left as markers in the tree
+  return since(r.stdout.split("\n")[0]); // status 1: conflicts, left as markers in the tree
 }
+/** Frozen test files that this branch changed after the gate commit. */
+export const frozenChanges = (ctx, gate) =>
+  ownChanges(ctx, gate, (f) => matchList(f, ctx.runner.frozen_test_globs));
 
 /**
  * Keep every commit on record in approvals.log: a squash merge leaves it on no branch, and git
@@ -598,6 +632,15 @@ export function logStop(ctx, task, phase, kind, reason) {
   mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
   const line = [iso(ctx.io.now()), task.id, phase, kind, oneLine(reason, 1000)].join(" ");
   appendFileSync(statePath(ctx, "stops.log"), `${line}\n`);
+}
+/**
+ * One line for the owner in inbox.log: time, task, kind (question, decided, follow-up, loosened,
+ * by-hand), text.
+ */
+export function inbox(ctx, task, kind, text) {
+  mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
+  const line = [iso(ctx.io.now()), task.id, kind, oneLine(text, 2000)].join(" ");
+  appendFileSync(statePath(ctx, "inbox.log"), `${line}\n`);
 }
 export const lastRun = (ctx, task, phase, outcome, log) =>
   update(ctx, task, (t) => {
@@ -682,9 +725,9 @@ export function realIO() {
 // ---- tasks, preflight, usage, sessions, prompts, arguments ----------------------------------
 
 export const USAGE =
-  "usage: pnpm task [next [--id T###] [--once] [--dry-run] [--no-wait] | status | " +
+  "usage: pnpm task [next [--id T###] [--auto] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
-  "role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>]";
+  "role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | box | approve-skill <name>]";
 
 /** All tasks; type, risk and allow_deps are the stored ones once the runner has them. */
 export function tasks(ctx) {
@@ -838,13 +881,14 @@ export async function askGate(ctx, label, gate, branch) {
   }
 }
 export function parseArgs(argv) {
-  const opts = { once: false, dryRun: false, noWait: false, id: null };
+  const opts = { once: false, dryRun: false, noWait: false, auto: false, id: null };
   const pos = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--once") opts.once = true;
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--no-wait") opts.noWait = true;
+    else if (a === "--auto") opts.auto = true;
     else if (a === "--id" && /^T\d+$/.test(argv[i + 1] ?? "")) opts.id = argv[++i];
     else if (a.startsWith("-")) throw new Stop(2, `unknown option ${a}\n${USAGE}`);
     else pos.push(a);
@@ -868,6 +912,7 @@ export function context(io, opts) {
     claude: io.env.CLAUDE_BIN || "claude",
     gh: io.env.GH_BIN || "gh",
     pnpm: io.env.PNPM_BIN || "pnpm",
+    bwrap: io.env.BWRAP_BIN || "bwrap",
   };
   return { io, opts, root, roles, runner: roles.runner, bins };
 }
