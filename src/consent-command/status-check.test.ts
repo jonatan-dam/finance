@@ -275,6 +275,23 @@ describe("CC16 ending what is left over", () => {
     expect(ran.doc).toEqual({ ...USED, toEnd: leftOver.slice(0, 1) });
   });
 
+  it("a session that another process adds during the ending is still to be ended: exit code 2 without an error line", async () => {
+    const added = { sessionId: "S-9", validUntil: APRIL };
+    const w = await world({
+      doc: { ...USED, toEnd: leftOver.slice(0, 1) },
+      open: { "S-1": END, "S-7": APRIL },
+    });
+    w.agg.on.end = () => {
+      saveAsOther(w.setup, (doc) => ({ ...doc, toEnd: [...doc.toEnd, added] }));
+      return undefined;
+    };
+    const ran = await run(w, CHECK);
+    expect(ran.code).toBe(2);
+    expect(ran.said).toEqual([]);
+    expect(ran.out).toEqual([...USABLE, `${BANK}: sessions still to be ended: 1`, ACTIVE]);
+    expect(ran.doc).toEqual({ ...USED, toEnd: [added] });
+  });
+
   it("a session error code counts as ended", async () => {
     const w = await world({ doc: { ...USED, toEnd: leftOver.slice(0, 1) }, open: { "S-1": END } });
     const ran = await run(w, CHECK);

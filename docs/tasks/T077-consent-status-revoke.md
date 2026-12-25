@@ -81,14 +81,31 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with the four new commands.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for approval of the SPEC
-- **Done:** the SPEC for `status`, `status --check`, `revoke` and `revoke --forget`, and for the links that change at a renewal
-  (commit `T077: hand-off spec`)
-- **Next step:** tests phase: write the tests of CC8, CC15 to CC18, CC21 (G16, G17, S1 to S6, R1 to R5), CC24, CC25, CC29 and
-  CC30, and change the approved tests that SPEC § "Status and revoke (T077)" lists
-- **Failing checks:** none; `pnpm public:check` passes. No test was run, because only documents changed.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/tasks/T077-consent-status-revoke.md`,
-  `docs/STATUS.md`
+- **Phase and state:** tests phase done; waits for the tests gate
+- **Done:** the tests (commits `T077: tests of status and status --check`, `T077: tests of links that change, G16, G17, CC25 and
+  sequences of every command`, which also has those of `revoke`, and `T077: hand-off tests`). The public API does not change, so
+  there are no new stubs and no new fixtures. New files in `src/consent-command/`:
+  - `status.test.ts`: CC15, and CC21 for S1 to S3
+  - `status-check.test.ts`: CC16, and CC21 for S4 to S6
+  - `revoke.test.ts`: CC17, and CC21 for R1, R2 and R4
+  - `revoke.forget.test.ts`: CC18, and CC21 for R3 and R5
+  - `other.refusals.test.ts`: CC29
+  - `other.output.test.ts`: CC30
+- Changed files:
+  - `give.renew.linking.test.ts`: CC8 (new block for rules 2 and 3; the older tests are as they were)
+  - `give.renew.examples.test.ts`: CC21 for G16 and G17
+  - `give.renew.concurrent.test.ts`: CC25 (`current` is null at the last answer)
+  - `give.refusals.test.ts`: CC24 (the list of refused forms is gone)
+  - `give.properties.test.ts`: SPEC § Invariants, "The command", with the four new commands and the new rule for a link that changes.
+    600 sequences of at most 8 commands (was 400 of at most 6). The generated match keys repeat more often, so that each rule occurs.
+  - `tests/helpers/consent-give.ts`: any command, a second bank on this route, and the new lines. `give` and the other commands
+    each have their own list of forms, so a `give` that prints a line of another command still fails.
+- Proof: 326 tests in 11 files pass with the throwaway implementation. Shown to fail: 185 on the stubs, 55 on 27 deliberate
+  faults, 0 by the type check only. Not checked (names that existed before): 86. Slow (over 1 s): the property test of
+  `give.properties.test.ts` (8.9 s; it has a time limit of its own, 120 s).
+- **Next step:** after the tests gate, the plan phase
+- **Failing checks:** the new tests fail until the code is written. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** the files above, `docs/tasks/T077-consent-status-revoke.md`, `docs/STATUS.md`
 
 ## Decisions and assumptions (with labels)
 The questions that the approved text leaves open are answered here, so that no session has to ask. The spec phase writes them

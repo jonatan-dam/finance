@@ -231,6 +231,20 @@ describe("CC17 revoke", () => {
     expect(ran.doc).toEqual({ current: null, toEnd: [left], mayBeOpen: [APRIL] });
   });
 
+  it("a session that another process adds during the ending is still to be ended: exit code 2 without an error line", async () => {
+    const added = { sessionId: "S-9", validUntil: APRIL };
+    const w = await inUse();
+    w.agg.on.end = () => {
+      saveAsOther(w.setup, (doc) => ({ ...doc, toEnd: [...doc.toEnd, added] }));
+      return undefined;
+    };
+    const ran = await run(w, REVOKE);
+    expect(ran.code).toBe(2);
+    expect(ran.said).toEqual([]);
+    expect(ran.out).toEqual([...NONE, STILL_OPEN]);
+    expect(ran.doc).toEqual({ ...emptyDoc(), toEnd: [added] });
+  });
+
   it("a session error code counts as ended", async () => {
     const w = await world({ doc: USED });
     const ran = await run(w, REVOKE);
