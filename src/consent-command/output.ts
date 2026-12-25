@@ -1,4 +1,4 @@
-// Every line of the consent command (SPEC.md § Output, § Messages, T074). No other file builds a line. Lines hold
+// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075). No other file builds a line. Lines hold
 // configured ids, counts, kinds, rules and times only: never a session id, code, state, uid, match key, name,
 // number end or secret. The bank's address is the one text from outside, and paste.ts checks it first.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
@@ -39,8 +39,6 @@ export const factLine = (id: string, problem: "unknown" | "invalid"): string =>
 export const credentialsLine = (bankId: string): string =>
   `${bankId}: the credentials do not have the right form`;
 export const storeLine = (kind: string): string => `store: ${kind}`;
-export const hasConsentLine = (bankId: string): string =>
-  `${bankId}: has a consent already; renewing it is not built yet`;
 
 // ---- Lines on stderr while the command runs ----
 
@@ -57,7 +55,7 @@ function errorText(error: EbError): string {
 
 export const failedLine = (
   bankId: string,
-  step: "start" | "exchange" | "ending a session",
+  step: "start" | "exchange" | "ending a session" | "check",
   error: EbError,
 ): string => `${bankId}: ${step} failed: ${errorText(error)}`;
 
@@ -87,6 +85,9 @@ export const notLinkedLine = (
   why: "nothing-to-link" | "not-linked" | "stopped",
 ): string => `${bankId}: not linked: ${why}`;
 
+export const notActiveLine = (bankId: string): string =>
+  `${bankId}: the new consent is not active; give it again`;
+
 export const notChangedLine = (bankId: string): string =>
   `${bankId}: the consent that imports use was not changed`;
 
@@ -94,6 +95,10 @@ export const unreadableLine = (bankId: string, kind: "storage" | "stored-invalid
   `${bankId}: the stored consent cannot be read: ${kind}`;
 
 // ---- Lines on stdout ----
+
+/** Before the address, when a consent is still usable: at some banks the approval itself ends it. */
+export const mayEndEarlierLine = (bankId: string): string =>
+  `${bankId}: approving can end the consent in use at once; finish the renewal to keep imports going`;
 
 export const OPEN_ADDRESS = "open this address in a browser and approve at the bank:";
 

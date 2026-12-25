@@ -1,5 +1,5 @@
-// `give` (SPEC.md § Give and renew, § Ending sessions, T074), for a bank without a consent. The order of saves and
-// requests is the point of this file (ADR 0020): every session that may be open at the aggregator is in the
+// `give` (SPEC.md § Give and renew, § Ending sessions, T074, T075), first or a renewal. The order of saves and requests
+// is the point of this file (ADR 0020): every session that may be open at the aggregator is in the
 // store before the next step, first in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { createEnableBankingAdapter } from "../adapters/enable-banking/index.js";
@@ -16,6 +16,8 @@ import {
   failedLine,
   leftOutLine,
   mayBeOpenLine,
+  mayEndEarlierLine,
+  notActiveLine,
   notChangedLine,
   notLinkedLine,
   notSavedLine,
@@ -62,7 +64,7 @@ type Run = {
   readonly progress: Progress;
 };
 
-/** Steps 1 to 9 and 11. Never rejects; the caller closes the store. */
+/** Steps 1 to 11. Never rejects; the caller closes the store. */
 export async function give(
   io: ConsentCommandIo,
   ready: Ready,
@@ -94,21 +96,23 @@ export async function give(
   const run: Run = { io, ready, out, err, adapter, progress };
   try {
     const used = await getConsent(run);
-    await endSessions(run);
-    return await summary(run, used);
+    const ended = await endSessions(run);
+    // It is unknown whether ending an old session can end the new one too.
+    const works = used !== null && (!ended || (await checkSession(run, used)));
+    return await summary(run, used !== null, works);
   } catch {
     return await afterException(run);
   }
 }
 
-/** Steps 1 to 8; true when the new consent is the one that imports use. */
-async function getConsent(run: Run): Promise<boolean> {
+/** Steps 1 to 8; the id of the new session when imports now use it, else null. */
+async function getConsent(run: Run): Promise<string | null> {
   const approval = await approve(run);
-  if (approval === null || !(await noteExchange(run))) return false;
+  if (approval === null || !(await noteExchange(run))) return null;
   const session = await exchange(run, approval);
-  if (session === null || !(await saveSession(run, session))) return false;
+  if (session === null || !(await saveSession(run, session))) return null;
   const links = await link(run, session);
-  return links !== null && (await use(run, session, links));
+  return links !== null && (await use(run, session, links)) ? session.sessionId : null;
 }
 
 // ---- Injected functions with a rule of their own ----
@@ -139,7 +143,7 @@ type Approval = { readonly code: string; readonly state: string };
 
 async function approve(run: Run): Promise<Approval | null> {
   const { io, ready, out, err, adapter } = run;
-  const { bankId, aspsp, validUntil, redirectUrl } = ready;
+  const { bankId, aspsp, validUntil, redirectUrl, earlier, startedAt } = ready;
   const state = randomText(io, STATE_BYTES, "base64url");
   const started = await adapter.startAuthorization({ aspsp, validUntil, redirectUrl, state });
   if (!started.ok) {
@@ -151,6 +155,7 @@ async function approve(run: Run): Promise<Approval | null> {
     err(failedLine(bankId, "start", { kind: "invalid-response", detail: "shape" }));
     return null;
   }
+  if (earlier !== null && isAfter(earlier.validUntil, startedAt)) out(mayEndEarlierLine(bankId));
   out(OPEN_ADDRESS);
   out(address);
 
@@ -251,7 +256,8 @@ async function saveSession(run: Run, session: ConsentSession): Promise<boolean> 
 async function link(run: Run, session: ConsentSession): Promise<StoredLinks | null> {
   const { io, ready, err } = run;
   const { bankId } = ready;
-  const { usable, repeated, otherCurrency } = sortAccounts(session.accounts);
+  const sorted = sortAccounts(session.accounts);
+  const { usable, repeated, otherCurrency } = sorted;
   const withoutId = session.accountsWithoutUid + repeated;
   if (otherCurrency > 0) err(leftOutLine(bankId, otherCurrency, "in another currency"));
   if (withoutId > 0) err(leftOutLine(bankId, withoutId, "without an id"));
@@ -259,26 +265,38 @@ async function link(run: Run, session: ConsentSession): Promise<StoredLinks | nu
     err(notLinkedLine(bankId, "nothing-to-link"));
     return null;
   }
-  const links = await askForLinks(usable, ready.accountIds, (prompt) => ask(run, prompt, false));
+  const links = await askForLinks(sorted, ready.accountIds, ready.earlier?.links ?? [], (prompt) =>
+    ask(run, prompt, false),
+  );
   if (links.ok) return links.value;
   err(notLinkedLine(bankId, links.error));
   return null;
 }
 
-/** Step 8. */
+/** Step 8. The session of the earlier consent goes to `toEnd` in the same save, also when it has expired. */
 async function use(run: Run, session: ConsentSession, links: StoredLinks): Promise<boolean> {
   const { sessionId } = session;
+  const earlierId = run.ready.earlier?.id ?? null;
   const validUntil = session.validUntil.toISOString();
   const id = randomText(run.io, CONSENT_ID_BYTES, "hex");
   return change(run, (newest) => {
-    // Another command has saved a consent, or has ended this session.
-    if (newest.current !== null || !newest.toEnd.some((s) => s.sessionId === sessionId))
+    const { current } = newest;
+    // Another command has saved or removed a consent, or has ended this session.
+    if ((current?.id ?? null) !== earlierId || !newest.toEnd.some((s) => s.sessionId === sessionId))
       return "conflict";
-    return { ...removeSession(newest, sessionId), current: { id, sessionId, validUntil, links } };
+    const rest = removeSession(newest, sessionId);
+    // Only these two fields: the check on read refuses other keys.
+    const replaced =
+      current === null ? [] : [{ sessionId: current.sessionId, validUntil: current.validUntil }];
+    return {
+      ...rest,
+      toEnd: [...rest.toEnd, ...replaced],
+      current: { id, sessionId, validUntil, links },
+    };
   });
 }
 
-// ---- Steps 9 and 11 ----
+// ---- Steps 9 to 11 ----
 
 /** One request; true when the session has ended. A failure is reported. */
 async function endAtAggregator({ ready, err, adapter }: Run, sessionId: string): Promise<boolean> {
@@ -297,18 +315,35 @@ async function loadOrReport({ ready, err, progress }: Run): Promise<StoredConsen
   return null;
 }
 
-/** Step 9 (§ Ending sessions). A session that could not be ended stays in the store for the next command. */
-async function endSessions(run: Run): Promise<void> {
+/**
+ * Step 9 (§ Ending sessions). A session that could not be ended stays in the store for the next command.
+ * True when at least one session was ended with a request; one whose end has passed needs none.
+ */
+async function endSessions(run: Run): Promise<boolean> {
   run.progress.ending = true;
   const stored = await loadOrReport(run);
+  let requested = false;
   for (const { sessionId, validUntil } of stored?.toEnd ?? []) {
-    const ended = !isAfter(validUntil, run.io.now()) || (await endAtAggregator(run, sessionId));
-    if (ended) await change(run, (newest) => removeSession(newest, sessionId));
+    if (isAfter(validUntil, run.io.now())) {
+      if (!(await endAtAggregator(run, sessionId))) continue;
+      requested = true;
+    }
+    await change(run, (newest) => removeSession(newest, sessionId));
   }
+  return requested;
 }
 
-/** Step 11, and the exit code. */
-async function summary(run: Run, used: boolean): Promise<0 | 2> {
+/** Step 10: true when the new session is active. Reports the rest, and never changes what is stored. */
+async function checkSession({ ready, err, adapter }: Run, sessionId: string): Promise<boolean> {
+  const status = await adapter.sessionStatus(sessionId);
+  if (status.ok && status.value.active) return true;
+  if (status.ok || status.error.kind === "consent-expired") err(notActiveLine(ready.bankId));
+  else err(failedLine(ready.bankId, "check", status.error));
+  return false;
+}
+
+/** Step 11, and the exit code. `works` is false when there is no new consent, or step 10 found a problem. */
+async function summary(run: Run, used: boolean, works: boolean): Promise<0 | 2> {
   const { io, ready, out, err, progress } = run;
   const stored = await loadOrReport(run);
   let allEnded = false;
@@ -319,7 +354,7 @@ async function summary(run: Run, used: boolean): Promise<0 | 2> {
     allEnded = !stored.toEnd.some((session) => isAfter(session.validUntil, now));
   }
   if (!used) err(notChangedLine(ready.bankId));
-  return used && allEnded && !progress.unreadable ? 0 : 2;
+  return works && allEnded && !progress.unreadable ? 0 : 2;
 }
 
 // ---- Exceptions ----

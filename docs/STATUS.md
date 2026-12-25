@@ -6,15 +6,15 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T074 (consent command: give a first consent): **merged**. One refusal test (config path) fails by chance in about 1 of 100 runs, because its helper finds a short synthetic secret in a random directory name [V]; run it again. T070 to T073 are merged.
-T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
-Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T074, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
+T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
+T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T075, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0020 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed three times under load (last in the implement phase of T073) and passed when run again; likely timing [L].
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): first the renewal (T075, with step 10 of `give` and the chance failure of T074's refusal test), then status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task file yet). Each removes a refusal of T074 (CC24). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): status, revoke, entry file, the hidden prompt in a terminal and the check by hand (no task file yet). Still refused: `status` and `revoke`. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 2. Import command, and reading stored records in the push command.
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.

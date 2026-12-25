@@ -1,7 +1,7 @@
-// T074 consent command: nothing secret or personal in the output or in the store's files
+// T074 and T075 consent command: nothing secret or personal in the output or in the store's files
 // (src/consent-command/SPEC.md § Output, § Messages; acceptance criterion CC14). Every id, name, number, path
 // and credential of these worlds holds a distinctive marker. The forms of the lines are checked by `give` of
-// the helper after every run of every test; here the runs together must also reach every form of a first give.
+// the helper after every run of every test; here the runs together must also reach every form of a give.
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { docD, emptyDoc } from "../../tests/helpers/consent-command.js";
@@ -11,7 +11,8 @@ import {
   adapterIn,
   type Answer,
   doing,
-  ERR_FORMS,
+  END,
+  ERR_RUN_FORMS,
   failSaves,
   give,
   MARK,
@@ -21,6 +22,7 @@ import {
   REDIRECT,
   reply,
   saveAsOther,
+  statusReply,
   TIMEOUT,
   world,
   type World,
@@ -64,7 +66,20 @@ const markedWorld = async (doc: unknown = emptyDoc()): Promise<World> => {
 const good: Answer = ({ state }) => `${REDIRECT}?state=${state}&code=c-${MARK.code}`;
 const leftOver = { ...emptyDoc(), toEnd: [{ sessionId: OLD, validUntil: UNTIL }] };
 
-/** Runs that together print every line that a first `give` can print. */
+/** A consent in use, which the run renews. Its links have the accounts 1 and 3 of the new session. */
+const inUse = {
+  ...emptyDoc(),
+  current: {
+    ...docD().current,
+    sessionId: OLD,
+    links: [
+      { accountId: "acc-003", uid: `old1-${MARK.uid}`, matchKey: `m1-${MARK.matchKey}` },
+      { accountId: "acc-004", uid: `old3-${MARK.uid}`, matchKey: `m3-${MARK.matchKey}` },
+    ],
+  },
+};
+
+/** Runs that together print every line that a `give` can print. */
 const RUNS: readonly (readonly [string, (w: World) => readonly Answer[], unknown?])[] = [
   ["a consent", () => [good, "1", "1", "y"]],
   ["one account linked", () => [good, "s", "2", "y"]],
@@ -148,6 +163,36 @@ const RUNS: readonly (readonly [string, (w: World) => readonly Answer[], unknown
       }, "y"),
     ],
   ],
+  ["a renewal", () => [good, "", "", "y"], inUse],
+  ["a renewal that swaps the links", () => [good, "2", "1", "y", "yes"], inUse],
+  ["a renewal that drops a link", () => [good, "", "s", "yes"], inUse],
+  ["a renewal that is stopped", () => [good, "", null], inUse],
+  [
+    "a new session that is not active, with a status that tells secrets",
+    (w) => {
+      w.agg.on.check = () => statusReply(MARK.session, END);
+      return [good, "", "", "y"];
+    },
+    inUse,
+  ],
+  [
+    "a check that fails, with a body that tells secrets",
+    (w) => {
+      w.agg.on.check = () => reply(404, { error: MARK.code, message: MARK.session });
+      return [good, "", "", "y"];
+    },
+    inUse,
+  ],
+  [
+    "a check with an exception that tells secrets",
+    (w) => {
+      w.agg.on.check = () => {
+        throw new Error(`${MARK.session} ${MARK.code}`);
+      };
+      return [good, "", "", "y"];
+    },
+    inUse,
+  ],
   [
     "an exception that tells secrets",
     () => [
@@ -209,7 +254,7 @@ describe("CC14 markers", () => {
 });
 
 describe("CC14 every line has a form of the SPEC", () => {
-  it("and the runs together reach every form that a first give can print after its start", async () => {
+  it("and the runs together reach every form that a give can print after its start", async () => {
     const out = new Set<string>();
     const err = new Set<string>();
     for (const [, prepare, doc] of RUNS) {
@@ -223,8 +268,7 @@ describe("CC14 every line has a form of the SPEC", () => {
       forms.filter((form) => ![...lines].some((line) => form.test(line))).map(String);
     expect(out).toContain(OPEN_THIS);
     expect(missing(OUT_FORMS, out)).toEqual([]);
-    // The first ten forms of `err` are those of § Output; the others are refusals of § Messages.
-    expect(missing(ERR_FORMS.slice(0, 10), err)).toEqual([]);
+    expect(missing(ERR_RUN_FORMS, err)).toEqual([]);
   }, 20_000);
 });
 

@@ -1,4 +1,4 @@
-// T074 consent command: the refusals at the start of a command (src/consent-command/SPEC.md § Arguments,
+// T074 and T075 consent command: the refusals at the start of a command (src/consent-command/SPEC.md § Arguments,
 // § Start of a command, § Messages; acceptance criteria CC2 and CC24). Every refusal gives 1 with exactly its
 // message, asks nothing, sends no request and changes no row. The worlds are marked: paths, arguments, wrong
 // facts and credentials hold distinctive texts that no message may repeat.
@@ -19,7 +19,9 @@ import {
   profileIn,
   putSecret,
   type Ran,
+  refused,
   SESSION_1,
+  SESSION_2,
   world,
   type World,
   writeFacts,
@@ -43,7 +45,6 @@ const USAGE = "usage: give <bank> | status [--check] | revoke [--forget] <bank>"
 const NOT_BUILT = "this command is not built yet";
 const NO_BANK = "the bank is not in the config, or does not use the aggregator";
 const BAD_REDIRECT = "redirect_url must not have a parameter state, code or error";
-const HAS_CONSENT = `${BANK}: has a consent already; renewing it is not built yet`;
 
 /** What is wrong before the command starts. A later change of the same thing replaces an earlier one. */
 type Stage = {
@@ -406,7 +407,6 @@ const CAUSES: readonly (readonly [string, (s: Stage) => void, string])[] = [
     (s) => (s.doc = { ...KEPT, extra: 1 }),
     `${BANK}: the stored consent cannot be read: stored-invalid`,
   ],
-  ["a consent already", (s) => (s.doc = docD()), HAS_CONSENT],
   ["stop signal", (s) => (s.stopped = true), "stopped by a signal"],
 ];
 
@@ -438,13 +438,23 @@ describe("CC24 what is not built yet", () => {
       expect(existsSync(w.setup.storePath)).toBe(false);
     });
 
-  it("give for a bank that has a consent, usable or expired, is refused and changes no row", async () => {
+  it("give for a bank that has a consent, usable or expired, is not refused", async () => {
     for (const validUntil of ["2026-05-30T10:00:00.000Z", "2020-01-01T00:00:00.000Z"]) {
       const doc = docD();
       doc.current.validUntil = validUntil;
-      await expectRefused((s) => (s.doc = doc), HAS_CONSENT);
+      const w = await world({ doc, sessions: [SESSION_2] });
+      const ran = await give(w, [refused]);
+      expect(ran.code).toBe(2);
+      expect(ran.calls).toEqual(["POST /auth"]);
+      expect(ran.doc).toEqual(doc);
     }
   });
+
+  it("a stop signal by step 8 is still a refusal for a bank that has a consent", () =>
+    expectRefused((s) => {
+      s.doc = docD();
+      s.stopped = true;
+    }, "stopped by a signal"));
 
   it("with current null and entries in toEnd and mayBeOpen, give goes on", async () => {
     const until = "2026-04-01T00:00:00.000Z";
@@ -455,7 +465,7 @@ describe("CC24 what is not built yet", () => {
     });
     const ran = await give(w, [good, "1", "1", "y"]);
     expect(ran.code).toBe(0);
-    expect(ran.calls).toEqual(["POST /auth", "POST /sessions", "DELETE S-0"]);
+    expect(ran.calls).toEqual(["POST /auth", "POST /sessions", "DELETE S-0", "GET S-1"]);
     expect(ran.doc.current?.sessionId).toBe("S-1");
     expect(ran.doc.toEnd).toEqual([]);
     expect(ran.doc.mayBeOpen).toEqual([until]);

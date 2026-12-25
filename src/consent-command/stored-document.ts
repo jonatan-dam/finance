@@ -9,7 +9,7 @@ type StoredLink = {
   readonly matchKey: string | null;
 };
 
-type StoredCurrent = {
+export type StoredCurrent = {
   /** 32 lower-case hex digits, new for every consent. */
   readonly id: string;
   /** Secret. */
