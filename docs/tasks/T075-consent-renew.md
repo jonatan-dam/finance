@@ -58,7 +58,7 @@ Not in this task:
 The property tests of SPEC § Invariants, "The command", now also cover sequences with renewals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T075-plan.md` are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T075: start a renewal, tell the user, and replace the earlier consent` (step 1) and `T075: suggest earlier
   links, confirm changed links, and check the new session` (steps 2 to 4 in one commit). No approved test, helper or fixture
   changed. All 446 tests of `src/consent-command` pass.
