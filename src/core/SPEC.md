@@ -18,6 +18,7 @@ Decided in T001 (ADR 0002): `Money` is a **branded safe-integer `number`** of ø
 Intermediate products in rate arithmetic are computed exactly with `bigint` inside the module and
 rounded once, with a mode named at the call site. Money is NOK only and carries no currency code.
 Signed: negative means money out of the user's account (debit), positive means money in (credit).
+That is the sign of a transaction. For the sign of an account balance, see §Adapter output types, Rules.
 
 Error policy:
 - **Throws `RangeError`** only for programmer errors: a non-safe-integer passed to `ore`/`kroner`,
@@ -329,7 +330,7 @@ export type FetchBatch = {
 /** One account balance, of the balance type the bank's profile selects. */
 export type AccountBalance = {
   readonly accountId: string;
-  /** Signed øre; negative means the account owes money (for example a used credit card). */
+  /** Øre, with the sign as the bank delivered it. A debt (a used credit card) can be negative or positive; see Rules. */
   readonly amount: Money;
   /** The balance type code as delivered, equal to the profile's `balance_type`. */
   readonly balanceType: string;
@@ -350,6 +351,11 @@ Rules:
   - `src/adapters/enable-banking/index.ts` re-exports `FetchedTransaction`, `FetchBatch` and
     `AccountBalance` from core.
   - A later adapter (for example SB1) imports them from core and may re-export them the same way.
+- **Sign of a balance** (corrected in T085). An adapter never changes the sign of `AccountBalance.amount`
+  (`src/adapters/enable-banking/SPEC.md` A24), and a stored balance keeps it. So the amount alone does not say whether
+  money is owed. A reader that needs to know uses a setting: the balance check of reconcile reads
+  `profiles.<id>.balance_check.sign` (`src/reconcile/SPEC.md` §Config options). `FetchedTransaction.amount` is
+  different: there the adapter has applied the profile's sign rules.
 - **No runtime change.** The runtime export list of `src/core/index.ts` is unchanged, core still
   imports nothing from another module, and no behaviour of config, ingest or the enable-banking adapter
   changes. Date validation stays where it is today.

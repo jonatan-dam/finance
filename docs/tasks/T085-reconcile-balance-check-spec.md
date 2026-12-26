@@ -73,18 +73,21 @@ This task has no code. The task that builds the balance check takes these over (
       holds a marker.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, with the repairs after round 1 of the spec gate; waits for the spec gate.
+- **Phase and state:** spec phase done, with the repairs after rounds 1 and 2 of the spec gate; waits for the spec gate.
 - **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 18 examples, config options, follow-up tasks
   and open questions; `src/reconcile/CLAUDE.md`; references in four other specs; one fact placeholder. Repaired after round 1:
   the property about a new response (S5) with example B18; and, for S6, the import rule of alerts, the export lists of
-  `src/ingest` and a line in `src/actual-sync/SPEC.md` that this check made wrong. Commits: `T085: hand-off spec` (twice).
+  `src/ingest` and a line in `src/actual-sync/SPEC.md` that this check made wrong. Repaired after round 2, all for S6: the line
+  on an entry moved to before `start_date` and two more lines in `src/actual-sync/SPEC.md` that gave the comparison with Actual
+  to reconcile; the sign of `AccountBalance.amount` in `src/core/SPEC.md`, which now says "as delivered"; and the follow-up
+  tasks name the code comment to correct and say that no approved config test changes. Commits: `T085: hand-off spec`.
 - **Next step:** the spec gate. After the merge: T086, and the five `Follow-up task:` lines of `src/reconcile/SPEC.md`
   § Out of scope, in their order. The fact can be checked with `pnpm task facts enable_banking.balance_semantics`.
 - **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes; the tests of `src/facts`
-  passed in the first session, and `data/facts.json` was not changed in the second).
+  passed in the first session, and `data/facts.json` was not changed by hand after it).
   `pnpm check` was not run by hand. The examples were worked out by hand, not run.
 - **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`,
-  `src/push-command/SPEC.md`, `src/actual-sync/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
+  `src/push-command/SPEC.md`, `src/actual-sync/SPEC.md`, `src/core/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Spec first, because the SPEC of this module is a draft. The two parts of the module are separate spec tasks, so that each stays
@@ -127,6 +130,12 @@ Decided in the spec phase (no interview; each is the recommended answer):
   that module has no approved spec yet. [U]
 - The ninth export of `src/ingest` changes two approved export lists (D23, D28). The follow-up task names them, as T067 to T069
   did, so its tests phase may change exactly those. [U]
+- After round 2: `src/core/SPEC.md` said that a negative balance means a debt, but the adapter keeps the sign as delivered [V]
+  (its criterion A24) and nothing in the code reads the sign of a stored balance [V]. So the core text was wrong, not the
+  setting `sign`. The SPEC is corrected here; the same comment in `src/core/types.ts` is code, so the follow-up task that builds
+  the check corrects it. This replaces the proposal below that `AccountBalance` defines the sign. [U]
+- ADR 0014 says that Actual's balance is read back for reconcile. It stays as it is: the comparison is a follow-up task that
+  the SPEC of reconcile names. [U]
 - New fact placeholder `enable_banking.balance_semantics` [?]. It blocks nothing.
 
 What the task proposed for the spec phase:

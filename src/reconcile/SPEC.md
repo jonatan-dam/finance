@@ -194,7 +194,9 @@ integer ≥ 1, two balances have the same number, or `toleranceOre` is not a saf
 3. Else the rules: `balanceType` is `balance_type`, `sign` is `balance_check.sign`, `from` is the account's
    `balance_check_from` or null, and `toleranceOre` is `alerts.balance_mismatch_tolerance_ore`.
 
-Nothing is guessed from a bank, a balance type code or the kind of the account.
+Nothing is guessed from a bank, a balance type code or the kind of the account. A stored balance has the sign that the bank
+delivered (`src/core/SPEC.md` §Adapter output types, "Sign of a balance"; `src/adapters/enable-banking/SPEC.md` A24), and
+only `sign` says how to read it. No other module reads the sign of a stored balance today.
 
 #### Reading the stored data
 
@@ -401,7 +403,8 @@ Later work for the balance check, in the order in which it must be built:
 
 - Follow-up task: Config: balance check settings. It adds the new fields of §Config options to `src/config` and to the
   example config. `src/config/SPEC.md` rejects unknown keys, so its §Public API (`BankProfile`, `AccountConfig`), its
-  schema rules and its §Config options get the fields first.
+  schema rules and its §Config options get the fields first. No approved test lists all keys of a profile or an account,
+  so none has to change.
 - Follow-up task: Ingest: read the day up to which an account is imported. It adds
   `storedImportedTo(imports: ImportRepository, accountId: string): Promise<MoneyResult<IsoDate | null, RepositoryError | { readonly kind: "stored-invalid" }>>`
   to `src/ingest/index.ts`: `importedTo` of the stored fetch state, checked as in `src/ingest/SPEC.md` "Checks on read";
@@ -414,7 +417,9 @@ Later work for the balance check, in the order in which it must be built:
     then have nine names.
   - `src/ingest/CLAUDE.md` §Invariants: other modules read stored records only through `storedRecords`, and the imported
     day only through `storedImportedTo`.
-- Follow-up task: Reconcile: balance check of stored records (BC1 to BC12).
+- Follow-up task: Reconcile: balance check of stored records (BC1 to BC12). It also corrects one comment in
+  `src/core/types.ts`: that of `AccountBalance.amount` still says that negative means a debt, and gets the text of
+  `src/core/SPEC.md`. The type does not change, so no approved test does.
 - Follow-up task: Check command: run the balance check and show the result. The SPEC of `src/check-command` comes first,
   then the function, the entry file and the new script, by §What runs the check.
 - Follow-up task: Push command: compare Actual's balance with the bank's balance. A push returns `actualBalance`, which
