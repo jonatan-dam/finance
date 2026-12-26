@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 Daily balance checks (computed balance against the bank's balance) and matching transfers between the user's own accounts.
 
-§Balance check is specified by T085. §Transfer matching is not specified yet (T086).
+§Balance check is specified by T085 and §Transfer matching by T086. The code comes with the follow-up tasks in §Out of scope.
 
 ## Public API (TypeScript signatures)
 
@@ -269,7 +269,135 @@ The other direction stays forbidden (`src/reconcile/CLAUDE.md` §Imports), so th
 
 ### Transfer matching
 
-TBD (spec phase, T086)
+A transfer between two accounts in the instance config is stored as two records: money out of one account and the same
+amount into the other. This part finds the two records and gives them as a pair. It uses only account, booking date and
+amount, so a pair means "these two look like one transfer", not a proof (§Open questions). It reads and reports. It
+never changes a record or an entry in Actual, and it never writes to the store.
+
+```ts
+import type { IsoDate, Money } from "../core/index.js";
+import type { InstanceConfig } from "../config/index.js";
+import type { ImportRepository } from "../store/index.js";
+
+// ---- Match (pure) ----
+
+/** One booked record, with only what matching uses. `id` is the id of the stored record. */
+export type TransferRecord = {
+  readonly accountId: string;
+  readonly id: string;
+  readonly bookingDate: IsoDate;
+  /** Signed øre; negative is money out. */
+  readonly amount: Money;
+};
+
+/** The two sides of one transfer: `from.amount` is negative, and `to.amount` is its opposite. */
+export type TransferPair = { readonly from: TransferRecord; readonly to: TransferRecord };
+
+/** The result of matching. A record that is in neither list has no partner. */
+export type TransferMatches = {
+  readonly pairs: readonly TransferPair[];
+  /** Groups of at least three records that could be paired in more than one way; none of them is in a pair. */
+  readonly ambiguous: readonly (readonly TransferRecord[])[];
+};
+
+/** Finds the transfers among the records of all accounts. Pure. `RangeError` as in §Wrong input to matching. */
+export function matchTransfers(records: readonly TransferRecord[], maxDays: number): TransferMatches;
+
+// ---- Read and match ----
+
+/** The transfers between the configured accounts, or why they were not looked for. */
+export type TransferCheck =
+  | { readonly kind: "matched"; readonly matches: TransferMatches }
+  | { readonly kind: "not-configured" }
+  | { readonly kind: "error"; readonly accountId: string; readonly code: "storage" | "stored-invalid" };
+
+/** Matches the stored booked records of all configured accounts. Only reads the store. Never rejects. */
+export function findTransfers(imports: ImportRepository, config: InstanceConfig): Promise<TransferCheck>;
+```
+
+#### Which records can be a pair
+
+Two records are **candidates** for each other when all of this holds:
+
+1. Their `accountId`s differ. A payment and its refund in one account are never a transfer.
+2. Their amounts are exactly opposite and not zero. There is no tolerance: a transfer with a fee taken from the amount
+   is not found.
+3. Their booking dates are at most `maxDays` calendar days apart, in either order. Banks can date the two sides
+   differently, so the money may come in before it goes out.
+
+Days are counted as in `src/ingest/SPEC.md` §Dates, with an internal date helper of this module.
+
+#### Order of matching
+
+For each distance `d` = 0, 1, … up to `maxDays`:
+
+1. Take the records that are not in a pair or an ambiguous group yet. Join every two of them that are candidates and
+   whose booking dates are exactly `d` days apart. Records that are joined, directly or through others, form a
+   **group**. A record that is joined to nothing is in no group and goes on to the next distance.
+2. A group is paired when it has as many records with money out as with money in, all those with money out have the same
+   account and booking date, and so do all those with money in. Both sides are sorted by `id`, and the first is paired
+   with the first, and so on. A group of two is the usual case. In a larger one it makes no difference which records are
+   paired: for each record the other account, the other date and the amount are the same in every choice.
+3. Every other group is ambiguous, and it is reported as a whole. Its records are not used at a larger distance, because
+   that would be a guess.
+
+So a nearer partner always wins over one further away, and a tie is never settled by a guess. What is left in the end is
+in neither list. That is not an error: most records are ordinary purchases, and the other side can arrive later or
+belong to an account that is not in the config. A `maxDays` above the number of days between the first and the last
+booking date gives the same result as that number, so a very large one needs no more work.
+
+**Order of the result.** Records are compared by `bookingDate`, then `accountId`, then `id`, each by UTF-16 code unit
+(`<`), never by locale. A group is sorted this way, the groups are ordered by their first record, and the pairs by their
+`from`. The order of the input has no effect.
+
+#### Wrong input to matching
+
+`matchTransfers` throws `RangeError`, with a message that names only the argument, when `maxDays` is not a safe integer
+≥ 0, a `bookingDate` is not a valid date (`src/ingest/SPEC.md` §Dates), or two records have the same `accountId` and
+`id`. An `amount` is `Money`, as its type says, and is not checked again.
+
+#### Reading the stored records
+
+`findTransfers` takes `maxDays` from `reconcile.transfer_match_days`. Without that section the result is
+`not-configured`, and nothing is read. Else it reads each configured account once, one at a time and in config order,
+with `storedRecords` of `src/ingest/index.ts`. It keeps the `booked` records, makes a `TransferRecord` of each with
+exactly its four keys, and calls `matchTransfers` once with those of all accounts together.
+
+- A pending record is not used until it is booked, because its amount and date can still change. A vanished one is never
+  used.
+- Every account in `accounts` counts, whatever its `kind`, `on_budget` or `actual`. Stored records of an account that is
+  no longer in the config are not read.
+- **An account that cannot be read ends the whole search**, with no pairs at all: without its records, another account
+  could be taken for the other side. The result names the first such account, and no further account is read. The code
+  is `storage` when the store gives an error or the call rejects, and `stored-invalid` when `storedRecords` says so or
+  gives the same `id` twice.
+- After these checks `matchTransfers` does not throw: `src/config` has checked the number of days, and `storedRecords` the
+  dates and amounts.
+- Nothing is stored. The pairs are computed from the stored records at each call, so they can change when a record
+  arrives later, for example a nearer partner. This also covers an import that runs at the same time: a side that was
+  missed is there at the next call.
+
+#### What shows the pairs
+
+The check command that §What runs the check describes (`pnpm finance:check`) also shows the transfers. These requirements
+are added to the ones listed there:
+
+- After the balance check it calls `findTransfers` once. After the lines of the accounts it prints one line for the
+  transfers, with the kind and, for `matched`, the number of pairs and of ambiguous groups; for `error`, the account's
+  id and the code. That line has no amount and no date.
+- With a further option, `--show-transfers`, it also prints each pair (both account ids, both booking dates and the
+  amount) and each ambiguous group (account id, booking date and amount of every record). Like `--show-amounts` it is
+  refused when stdout is not a terminal. It never prints a record's `id` or text.
+- `error` gives exit code 2, also when every account is `equal`. `not-configured` and ambiguous groups do not change the
+  exit code: a group can stay ambiguous forever, and it is not a fault.
+
+Alerts do not read the transfers.
+
+#### Privacy of the transfers
+
+§Privacy and imports holds for this part too. A record's `id` can contain amounts, dates and description text
+(`src/ingest/SPEC.md` §Keys), so a result is financial data and is never logged. Matching never reads a description, a
+source field or an account number.
 
 ## Acceptance criteria
 
@@ -316,7 +444,43 @@ Tests use synthetic records and balances. BC2 to BC8 need no store; BC9 to BC12 
 
 ### Transfer matching (T086)
 
-- [ ] TBD (spec phase, T086)
+BC1 lists the exports of the balance check alone. Once this part is built, `index.ts` has those and the ones of TM1. TM2 to
+TM8 need no store; TM9 to TM12 use a fake or temporary store with synthetic records in the form of `src/ingest`.
+
+- [ ] TM1 `src/reconcile/index.ts` also exports exactly the types and the two functions of §Transfer matching, with these
+      signatures, beside those of BC1.
+- [ ] TM2 Every row of the Transfer matching examples below passes as a test of `matchTransfers`; the fixture carries
+      `"_synthetic": true`.
+- [ ] TM3 Two records alone are paired exactly when they are candidates: two with one account, with amounts that differ by
+      one øre, with the same sign, or with amount 0 give two empty lists. `maxDays` days apart is paired and one day more
+      is not, with either side first, also across the end of a month, of a year and of February in a leap year and in
+      another year.
+- [ ] TM4 With two possible partners at different distances the nearer one is paired. The other is paired when
+      exactly one candidate is left for it within `maxDays`, and is in neither list when none is left.
+- [ ] TM5 A group that §Order of matching, step 2, does not pair is in `ambiguous` as a whole. None of its records is in a
+      pair, also when a free candidate exists at a larger distance.
+- [ ] TM6 Two and three equal records on each side, each side with one account and one date, are paired in the order of
+      `id`. With one record more on either side, or one record of a side in a third account or on another date at the same
+      distance, the whole group is ambiguous.
+- [ ] TM7 The pairs, the groups and the records in a group have the order of §Order of matching, with ids for which
+      code-unit order and locale order differ. The order of `records` has no effect, and the input is not changed. An
+      empty input gives two empty lists.
+- [ ] TM8 `matchTransfers` throws `RangeError` for a `maxDays` of −1, 1.5, `NaN` and 2^53, for a `bookingDate` that is not
+      a valid date (`"2026-02-30"`, `""`), and for two records with the same `accountId` and `id`. The same `id` in two
+      accounts is accepted, and so is a `maxDays` of 2^53 − 1, with the result at once. No message holds a value of a
+      record.
+- [ ] TM9 `findTransfers` without the section `reconcile` gives `not-configured` and makes no store call. With it, it reads
+      each configured account once, in config order, and gives `matched` with the result of `matchTransfers` for the
+      booked records of all of them, each with exactly four keys. Without accounts both lists are empty. It never calls
+      `commit`, and the stored data is the same before and after.
+- [ ] TM10 Pending and vanished records, and records of an account that is not in the config, have no effect on the result.
+      A pending record that would complete a pair does so once it is stored as booked.
+- [ ] TM11 When the records of one account give a store error, a rejection, `stored-invalid` or the same `id` twice, the
+      result is `error` with that account and the code of §Reading the stored records, without pairs, and no later account
+      is read.
+- [ ] TM12 `findTransfers` never rejects and writes nothing to `console`. With distinctive markers in the description, a
+      source field and `rawRef` of the stored records and in the text of a store rejection, no result holds a marker. (The
+      `id`s in the test have none, because a result does hold those.)
 
 ## Invariants
 
@@ -344,6 +508,21 @@ Property tests for `compareBalances`, over generated balances and records:
   difference, and a confirmed gap that stays is still confirmed. When the input has a balance after `importedTo`, this
   need not hold: moving `importedTo` can then make that balance usable too (§Which balances are used, rule 2), and
   several gaps can be added at once (example B18).
+
+Property tests for `matchTransfers`, over generated records with few different accounts, dates and amounts (0 included), so
+that ties occur, and `maxDays` from 0:
+
+- Same input gives the same result, in any order of `records`.
+- A record is in at most one pair or ambiguous group, and every record in the result is in the input.
+- In every pair the two are candidates (§Which records can be a pair), and `from.amount` is negative.
+- Every ambiguous group has at least three records, of at least two accounts, all with the same absolute amount, and with
+  both signs.
+- No two records that are in neither list are candidates. A record in neither list is no candidate, at the distance of a
+  pair or nearer, for a side of that pair.
+- With `maxDays` one higher, every pair and every ambiguous group is still in the result.
+- Records with different absolute amounts have no effect on each other: matching them apart gives the same pairs and
+  groups as matching them together.
+- Turning the sign of all amounts round gives the same pairs with `from` and `to` changed over, and the same groups.
 
 ## Synthetic examples
 
@@ -378,6 +557,37 @@ is `"ITBD"`, and `newerNotCompared` is 0.
 | B17 start day | as B3 | `r0` | `rules.from` 03-02 | balance 1 is not used: `equal`, 03-02 to 03-03, compared 2, difference 0 |
 | B18 B12 after the next import | `[100000, 88000, 80000, 70000]` | as B12 | `importedTo` 03-04 | balance 3 is now used too: `mismatch`, 03-01 to 03-04, compared 4, difference −18000, gaps 03-02 to 03-03 of −8000, confirmed, and 03-03 to 03-04 of −10000, not confirmed |
 
+### Transfer matching (T086)
+
+Records `a1` and `a2` are in `acc-001`, `b1` and `b2` in `acc-002`, `c1` and `c2` in `acc-003`, with these names as ids. Dates
+are month-day of 2026. "Out" is an amount of −50000 øre and "in" one of 50000. `maxDays` is 3 unless stated. `a1→b1` is a pair
+from `a1` to `b1`, and `[…]` is an ambiguous group. A record that Expected does not name is in neither list.
+
+| # | Records | Expected |
+|---|---|---|
+| T1 same day | `a1` 03-02 out, `b1` 03-02 in | `a1→b1` |
+| T2 arrives later | `a1` 03-02 out, `b1` 03-04 in | `a1→b1` |
+| T3 money in is dated first | `a1` 03-02 out, `b1` 03-01 in | `a1→b1` |
+| T4 three days, across a month end | `a1` 02-27 out, `b1` 03-02 in | `a1→b1` |
+| T5 four days | `a1` 02-27 out, `b1` 03-03 in | none |
+| T6 `maxDays` 0, same day | as T1 | `a1→b1` |
+| T7 `maxDays` 0, next day | `a1` 03-02 out, `b1` 03-03 in | none |
+| T8 the nearer one wins | `a1` 03-02 out, `b1` 03-03 in, `c1` 03-02 in | `a1→c1` |
+| T9 two transfers near each other | `a1` 03-02 out, `a2` 03-04 out, `b1` 03-02 in, `c1` 03-04 in | `a1→b1`, `a2→c1` |
+| T10 two accounts possible | `a1` 03-02 out, `b1` 03-02 in, `c1` 03-02 in | `[a1, b1, c1]` |
+| T11 one day before and one day after | `a1` 03-02 out, `b1` 03-01 in, `b2` 03-03 in | `[b1, a1, b2]` |
+| T12 equal numbers | `a1` and `a2` 03-02 out, `b1` and `b2` 03-03 in | `a1→b1`, `a2→b2` |
+| T13 unequal numbers | `a1` and `a2` 03-02 out, `b1` 03-02 in | `[a1, a2, b1]` |
+| T14 T13, and the other side a day later | as T13, `b2` 03-03 in | `[a1, a2, b1]` |
+| T15 two senders, one receiver | `a1` and `b1` 03-02 out, `c1` and `c2` 03-02 in | `[a1, b1, c1, c2]` |
+| T16 an ambiguous record is not used later | `a1` 03-02 out, `a2` 03-03 out, `b1` 03-02 in, `c1` 03-02 in | `[a1, b1, c1]` |
+| T17 the pairs cross | `a1` 03-02 out, `a2` 03-03 out, `b1` 03-03 in, `b2` 03-05 in | `a1→b2`, `a2→b1` |
+| T18 there and back on one day | `a1` 03-02 out, `a2` 03-02 in, `b1` 03-02 in, `b2` 03-02 out | `a1→b1`, `b2→a2` |
+| T19 one account | `a1` 03-02 out, `a2` 03-02 in | none |
+| T20 one øre more | `a1` 03-02 out, `b1` 03-02 with 50001 | none |
+| T21 zero | `a1` and `b1` 03-02, both with 0 | none |
+| T22 same sign | `a1` 03-02 out, `b1` 03-02 out | none |
+
 ## Config options
 
 Options are documented generically; owner values live in the private instance config.
@@ -396,6 +606,17 @@ New fields, not in `src/config` yet (first follow-up task). They are optional, s
 | `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked | `false` |
 | `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance | `"owed_negative"` |
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent: all saved balances | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day | `"2026-03-01"` |
+
+New section for transfer matching, not in `src/config` yet (first follow-up task for transfer matching). It is optional, so
+existing configs still load:
+
+| Name | Type | Default | Description | Synthetic example |
+|---|---|---|---|---|
+| `reconcile` | object with exactly the field below | absent: transfers are `not-configured` | Settings of transfer matching | `{"transfer_match_days": 3}` |
+| `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one | `3` |
+
+The upper bound 31 is a technical range check, not a bank's limit. Fractions, strings, `null` and values out of range are
+rejected when the config is loaded, as everywhere in `src/config`.
 
 ## Out of scope
 
@@ -435,7 +656,28 @@ Not part of the balance check:
 - Accounts at banks on a route that saves no balance, loans, and balances that the user of the app enters by hand.
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
 
-Transfer matching: TBD (spec phase, T086).
+Later work for transfer matching, in the order in which it must be built. The first task can be built at any time; the second
+comes after the third task of the balance check, and the third after its fourth:
+
+- Follow-up task: Config: transfer matching settings. It adds the optional section `reconcile` of §Config options to
+  `src/config`, with an exported type `ReconcileConfig`, and to the example config. `src/config/SPEC.md` rejects unknown keys,
+  so its §Public API (`InstanceConfig`), its schema rules and its §Config options get the section first. No approved test
+  lists all keys of the config, so none has to change.
+- Follow-up task: Reconcile: match transfers between stored records (TM1 to TM12). The tests phase may change exactly one
+  check in an approved test, its title and comments included: the list of exports in the test of BC1, which then also has
+  the names of TM1.
+- Follow-up task: Check command: show the transfers, by §What shows the pairs. The SPEC of `src/check-command` gets the line,
+  the option and the exit codes first, and it names the approved tests of the command that this changes.
+
+Not part of transfer matching:
+
+- Creating or linking transfers in Actual. Push never makes a transfer (`src/actual-sync/SPEC.md` §Transfers); to change that
+  is a decision about ADR 0014.
+- Refunds and reversals, payments on loans, and transfers to or from an account that is not in the config.
+- A transfer with a fee or an exchange between currencies, where the two amounts differ, and one that a bank books in parts.
+- Using descriptions, account numbers or other source fields to choose between candidates.
+- Storing pairs, and letting the user of the app confirm, reject or settle one.
+- Saying which records have no partner, and limiting the output to a period.
 
 ## Open questions
 
@@ -459,4 +701,13 @@ Balance check:
 
 Transfer matching (T086):
 
-- Matching window in days and tolerance rules [?].
+- How many days real banks put between the booking dates of the two sides [?]. The code does not depend on the answer: the
+  number is set in the instance config, and without it nothing is matched.
+- How often two records that are no transfer look like one, for example a purchase from one account and a payment from someone
+  else into another, with the same amount within the window [?]. Such a pair is wrong, and nothing in the stored account, date
+  and amount shows it. It does no harm today, because a pair is only shown. Before anything else uses pairs, its spec must
+  decide whether that is good enough.
+- When equal amounts are sent on days near each other and the other side is always booked later, the nearest dates can
+  belong to two different transfers, so the pairs cross (example T17). One transfer can then be left without a partner [L].
+- Two equal transfers on one day whose other sides are booked on different days stay ambiguous (example T14), although both
+  are transfers [U]. This keeps the rule simple and is never a wrong pair.
