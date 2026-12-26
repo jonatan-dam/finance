@@ -68,6 +68,23 @@ export function changeKind(was, now) {
 /** Both checks read the same from a primary source. */
 export const agree = (a, b) => a.label === "V" && b?.label === "V" && core(a) === core(b);
 
+/** The numbers in a text, each once, in one order. */
+const numbers = (t) =>
+  uniq(t.match(/\d+(?:[.,:/-]\d+)*/g) ?? [])
+    .sort()
+    .join(" ");
+/**
+ * Two readings that a reviewer may compare by meaning (auto.mjs sameMeaning): both from a primary
+ * source, both a text, with the same numbers, and equal in every other field.
+ */
+export function comparable(a, b) {
+  const rest = (x) => canon(x, [...NOTES, "label", "source", "sources", "value"]);
+  const texts = [a, b].every(
+    (x) => x?.label === "V" && typeof x.value === "string" && x.value !== "unknown",
+  );
+  return texts && rest(a) === rest(b) && numbers(a.value) === numbers(b.value);
+}
+
 // ---- files and state -----------------------------------------------------------------------
 
 function dataFiles(ctx) {
@@ -130,6 +147,7 @@ async function factsSession(ctx, ids, label, files, before) {
   const args = lib.claudeArgs({
     name: label,
     headless: true,
+    unattended: true,
     maxTurns: ctx.runner.facts_max_turns,
     permissionMode: ctx.runner.facts_permission_mode,
     prompt: `/reverify-facts ${ids.join(" ")}`,
@@ -181,7 +199,20 @@ export async function checkFacts(ctx, ids, label) {
     again = allParts(files, await factsSession(ctx, asked, `${label}-second`, files, before));
     gitOut(ctx, ["checkout", "-q", "HEAD", "--", ...restorable(ctx, files)]);
   }
-  const bad = new Set(changed.filter((k) => !agree(now.get(k), again.get(k))));
+  const bad = new Set();
+  for (const k of changed) {
+    const [a, b] = [now.get(k), again.get(k)];
+    if (agree(a, b)) continue;
+    if (comparable(a, b) && (await auto.sameMeaning(ctx, k, a.value, b.value)))
+      inbox(
+        ctx,
+        FOR_FACTS,
+        "decided",
+        `${k}: two checks used other words; a reviewer found the ` +
+          `same meaning. Taken: ${shown(a)}; the other: ${shown(b)}`,
+      );
+    else bad.add(k);
+  }
   // The rest of a file cannot be put back alone: then nothing of that file is taken.
   for (const f of files)
     if (bad.has(`${f}#rest`))

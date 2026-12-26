@@ -2,6 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-06
+- Changed by: ADR 0021, which replaces the human gates in unattended runs (2026-12-26)
 
 ## Context
 

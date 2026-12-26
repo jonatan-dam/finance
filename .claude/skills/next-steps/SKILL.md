@@ -54,8 +54,9 @@ Specs not approved yet (the runner table above has the gates of every other spec
    - a spec status line "draft, not approved": future work, stale only if a merged task covers it.
    What you cannot check from here (GitHub alerts, pull request state) is "unconfirmed", never "done".
 2. Rank what is left, first match first:
-   1. a blocked task: give the reason and `pnpm task unblock <id> <phase>`;
-   2. a task waiting at a gate or between phases: `pnpm task`;
+   1. a blocked task: give the question and `pnpm task answer <id> ok`, or `pnpm task unblock <id> <phase>` to start from a phase;
+   2. a task waiting at a gate or between phases: `pnpm task auto` (the loop), `pnpm task next --auto --id <id>` (this
+      task, no questions) or `pnpm task` (asks at every gate);
    3. facts due now: `pnpm task facts`;
    4. a dependency update waiting for review;
    5. the first open "Next 3 tasks" item: `pnpm task new "<title>"`, with a generic title ready to paste.

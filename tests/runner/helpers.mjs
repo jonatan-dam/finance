@@ -121,6 +121,7 @@ export function runnerEnv(work) {
     GH_BIN: join(FAKES, "fake-gh.mjs"),
     PNPM_BIN: join(FAKES, "fake-pnpm.mjs"),
     BWRAP_BIN: join(FAKES, "fake-bwrap.mjs"),
+    FINANCE_QUEUE_FILE: join(work, "queue"), // never the real one
     FAKE_LOG: join(work, "calls.jsonl"),
     FAKE_SCRIPT: join(work, "script.json"),
   };

@@ -30,6 +30,7 @@ describe("checklists", () => {
         ["plan", 8],
         ["merge", 8],
         ["dispute", 2],
+        ["fact", 4],
       ],
     );
     assert.equal(MAX, 10);

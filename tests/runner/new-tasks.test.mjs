@@ -70,6 +70,13 @@ describe("the validator", () => {
     assert.deepEqual(problems(chore("src/core/SPEC.md, docs/runbooks/*.md")), []);
     assert.deepEqual(problems(file({ type: "tests-only" })), []);
   });
+  test("depends_on: only tasks that exist and come before it", () => {
+    const deps = (v, ids) => problems(file({ depends_on: v }), undefined, { ids });
+    assert.deepEqual(deps("[T001]", ["T001"]), []);
+    assert.deepEqual(deps("[]", ["T001"]), []);
+    for (const v of ["[T000]", "[T002]", "[T003]", "[x]", "x"])
+      assert.match(deps(v, ["T001"]).join(), /depends_on: ".+" is not the id of an earlier/, v);
+  });
   const long = `## Goal\n\ng\n\n## Acceptance criteria\n\n${"- [ ] x\n".repeat(13)}`;
   const missing = { exists: () => false };
   for (const [name, text, why, at, more] of [

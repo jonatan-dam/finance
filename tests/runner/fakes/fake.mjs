@@ -3,7 +3,7 @@
 // plays the first unused entry of $FAKE_SCRIPT[bin] whose `match` (a regular expression over
 // the arguments joined by spaces) fits. Entry fields, all optional:
 //   match, repeat (never used up), exit (default 0), stdout (string or JSON value),
-//   stream (array of objects, printed as JSON lines), actions (run in the cwd, in order):
+//   stream (array of objects, printed as JSON lines), stderr (string), actions (run in the cwd, in order):
 //   {write: [path, text]} | {append: [path, text]} | {rm: path} | {commit: message}
 //   helper: path (starts a process in its own process group that ignores SIGTERM and outlives this
 //   one; its pid goes to that absolute path), hang: true (prints its output and then never ends)
@@ -23,7 +23,7 @@ import { dirname, join } from "node:path";
 export function fake(bin) {
   const argv = process.argv.slice(2);
   const env = Object.fromEntries(
-    Object.entries(process.env).filter(([k]) => k.startsWith("FINANCE_")),
+    Object.entries(process.env).filter(([k]) => /^(?:FINANCE_|DISABLE_AUTOUPDATER$)/.test(k)),
   );
   appendFileSync(
     process.env.FAKE_LOG,
@@ -67,6 +67,7 @@ export function fake(bin) {
   if (e.stream) process.stdout.write(`${e.stream.map((m) => JSON.stringify(m)).join("\n")}\n`);
   else if (e.stdout !== undefined)
     process.stdout.write(typeof e.stdout === "string" ? e.stdout : JSON.stringify(e.stdout));
+  if (e.stderr) process.stderr.write(e.stderr);
   if (e.hang) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0);
   process.exit(e.exit ?? 0);
 }

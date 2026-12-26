@@ -30,7 +30,8 @@ terms by itself; they are on no list.
   scripts;
 - a new outside host, a new listening port, or a change in how secrets or keys are stored;
 - deleting or rewriting stored data;
-- changing an accepted ADR, or weakening a hard rule of `CLAUDE.md`;
+- changing what an accepted ADR decides, or weakening a hard rule of `CLAUDE.md` (a few added lines that leave the
+  decision as it is are allowed; the runner lists them above when there are any);
 - anything that needs real credentials, real data or a person's own eyes. (A check by hand that is
   listed under "Before first use" is not a decision and does not stop the task.)
 

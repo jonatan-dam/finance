@@ -364,5 +364,43 @@
         "spec"
       ]
     }
+  ],
+  "fact": [
+    {
+      "id": "F1",
+      "question": "Is every condition, limit, exception and duty in text 1 also in text 2?",
+      "evidence": "The words of both texts, side by side, for each one",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "F2",
+      "question": "Is every condition, limit, exception and duty in text 2 also in text 1?",
+      "evidence": "The words of both texts, side by side, for each one",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "F3",
+      "question": "Does every number, date, unit and period belong to the same thing in both texts?",
+      "evidence": "The words of both texts, side by side, for each number; if there is none, say which texts you searched",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    },
+    {
+      "id": "F4",
+      "question": "Do both texts make each claim equally strong, with no must against may, no against yes, or at most against at least?",
+      "evidence": "The words of both texts, side by side, for the strongest claims",
+      "weight": "blocking",
+      "to": [
+        "owner"
+      ]
+    }
   ]
 }

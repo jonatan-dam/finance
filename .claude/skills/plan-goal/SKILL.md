@@ -7,8 +7,9 @@ argument-hint: "roadmap G<n> | fact <id>"
 
 # Next tasks for: $ARGUMENTS
 
-If `FINANCE_RESTART_WHY` was shown at the start of this session, the runner refused the last files
-and removed them. Write them again without that problem.
+If `FINANCE_RESTART_WHY` was shown at the start of this session, it is either the owner's answer to a question
+(follow it) or the reason why the runner refused and removed the last files (write them again without that
+problem).
 
 ## 1. Find what is left
 
@@ -23,7 +24,7 @@ and removed them. Write them again without that problem.
 - Nothing left: write no file. End with `SOURCE-DONE: <where each "Done when" part is met, with paths>`.
   Checks that need a person do not keep a goal open.
 - The next step needs a decision that is reserved for the owner (a new dependency, a new outside
-  host or port, how secrets are stored, deleting stored data, an accepted ADR, real credentials or
+  host or port, how secrets are stored, deleting stored data, a decision in an accepted ADR, real credentials or
   data): write no file. End with `OWNER: <the question>. Recommended: <answer>`.
 - Otherwise: the next 1 to 3 tasks, in the order they must run. Each can be merged on its own and has
   at most 12 acceptance criteria. A module without an approved SPEC starts with a spec-only task.
@@ -41,6 +42,7 @@ type: <feature | bug | chore | spec-only | tests-only>
 risk: <money | security | normal>
 spec: src/<module>/SPEC.md#<part>
 allow_deps: false
+depends_on: []
 paths: []
 created: <today, YYYY-MM-DD>
 source: $ARGUMENTS
@@ -61,6 +63,8 @@ Not started.
 - `risk`: money when amounts, rates or tax are touched; security for tokens, network, storage or files
   with secrets; normal only for the modules in `runner.new_tasks.normal_risk_modules` (roles.json).
 - A chore and a tests-only task get their criteria now, as `- [ ]` lines.
+- `depends_on:` ids of earlier tasks that must be merged first, for example `[T081]`; other tasks may run while one
+  waits for the owner, so name every task that this one builds on.
 - `paths:` only for a chore: files, `dir/*.ext` or `dir/**` that hold no tests. A task that changes tests
   is a tests-only task.
 - A step for a person (a browser, a terminal, a login) goes under a last heading `## Before first use`.

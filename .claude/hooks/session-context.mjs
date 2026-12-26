@@ -52,7 +52,8 @@ const unattended =
       "approved plan: use the recommended answer of each. Reserved for the owner are: a new or updated " +
       "dependency; the runner, hooks, settings, CI, scanners, check configuration and existing package.json " +
       "scripts; a new outside host or listening port; how secrets or keys are stored; deleting or rewriting " +
-      "stored data; changing an accepted ADR or weakening a hard rule; anything that needs real credentials, " +
+      "stored data; changing what an accepted ADR decides (you may add a few lines to one, outside its status " +
+      "and decision, when no existing line changes) or weakening a hard rule; anything that needs real credentials, " +
       "real data or a person's eyes. If you meet one, or are in doubt, write a line \"OWNER: <question> " +
       "Recommended: <your answer>\" in the task's Decisions, commit it, and end as blocked. Checks by hand " +
       'do not stop the work: list them in the task file under "Before first use".'
