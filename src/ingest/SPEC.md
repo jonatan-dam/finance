@@ -1036,7 +1036,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading stored records in the push command, in place of the synthetic records file: T084 (`src/push-command/SPEC.md`
   §Source of the records).
 - A route for the SB1 adapter, until that adapter has a spec.
-- An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check (reconcile).
+- An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
+  (`src/reconcile/SPEC.md` §Balance check, T085).
 - Fetching on demand outside the sync times, and fetches with the person present.
 - Repairing a state after a wrong clock, and removing the data of accounts that are no longer configured.
 

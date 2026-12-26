@@ -232,8 +232,8 @@ amount is equal, for example when a pending transfer is booked.
 
 "Push balances" means reading back, never writing. The user enters the starting balance in Actual: the
 bank's booked balance at the end of the day before `start_date`. After a push, the connection reads the
-entries again and returns `actualBalance` for each account, and reconcile compares it with the bank's. The
-app never creates an opening balance or an adjustment entry.
+entries again and returns `actualBalance` for each account. Comparing it with the bank's balance is a follow-up task
+(`src/reconcile/SPEC.md` §Out of scope, T085). The app never creates an opening balance or an adjustment entry.
 
 #### Privacy
 

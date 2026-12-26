@@ -33,10 +33,55 @@ Not in this task:
 - A change to the rules of an import, or to which balance type the adapter reports.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+This task has no code. The task that builds the balance check takes these over (`src/reconcile/SPEC.md` § Acceptance criteria).
+
+- [ ] BC1 `src/reconcile/index.ts` exports exactly the types and the three functions of §Balance check, with these
+      signatures.
+- [ ] BC2 Every row of the Balance check examples below passes as a test of `compareBalances`; the fixture carries
+      `"_synthetic": true`.
+- [ ] BC3 A record counts for a balance exactly when its number is at or below that of the balance, whatever its booking
+      date: a record booked on the day of a balance, one that arrives with the next response, and one that arrives late
+      with an earlier booking date each behave as in §Which records count for a balance.
+- [ ] BC4 A balance that fails one of the four rules of §Which balances are used has no effect on `kind`, `from`, `to`,
+      `compared`, `difference` and `gaps`: they are the same as without it. Each rule is tested on both sides of its
+      limit (`day` equal to `rules.from` and to `importedTo`, `bookingDate` equal to `referenceDate`, and `bookingDate`
+      equal to `day` in rule 4). `newerNotCompared` counts every balance with a number above that of the newest one
+      used, of any type.
+- [ ] BC5 A step equal to the tolerance opens no gap, and one øre more does. Steps within the tolerance that together are
+      above it open one gap. A later step that solves one gap, or a run of gaps, within the tolerance removes exactly
+      those, chosen as in §Gaps, step 3, and the others keep their days and differences.
+- [ ] BC6 `confirmed` is false exactly for a gap that the newest used balance opened. `kind` is `equal` without gaps,
+      `mismatch` with at least one confirmed gap, and else `unconfirmed`. Fewer than two used balances give `unknown`
+      with `too-few-balances`, never `equal`.
+- [ ] BC7 `compareBalances` throws `RangeError` in each case of §Wrong input. It does not change its input, and the order
+      of `balances` and `records` has no effect on the result.
+- [ ] BC8 `balanceCheckRules` gives each result of §Rules from the config: a bank without a profile, a profile without
+      `balance_type`, one without `balance_check`, `includes_pending` true, and the rules with both values of `sign`,
+      with and without `balance_check_from`.
+- [ ] BC9 `checkBalances` returns one result per configured account, in config order, and an empty list without accounts.
+      For an account without rules it makes no store call. For every other one without a failure it reads the balances,
+      the imported day and the records once each, in that order. It never calls `commit`, and the stored data is the
+      same before and after.
+- [ ] BC10 With a store that holds records, a state and balances in the forms of `src/ingest`, `checkBalances` gives the
+      result of `compareBalances` for the same data. Pending and vanished records have no effect on it.
+- [ ] BC11 Each fault in a stored balance (a missing or extra key, another account, an amount that is not `Money`, an
+      empty type, a wrong date, a wrong `rawRef`, a number that occurs twice) and a wrong `rawRef` of a booked record
+      give `stored-invalid` for that account. An error or a rejection of each of the three reads, and an amount out of
+      range, give the code in the table of §Reading the stored data. The other accounts get their normal result.
+- [ ] BC12 `checkBalances` never rejects and writes nothing to `console`. With distinctive markers in the text of a
+      stored balance, a record and a store rejection, no `error` or `unknown` result and no message of a `RangeError`
+      holds a marker.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 17 examples, config options, follow-up tasks
+  and open questions; `src/reconcile/CLAUDE.md`; references in four other specs; one fact placeholder. Commit: `T085: hand-off spec`.
+- **Next step:** the spec gate. After the merge: T086, and the five `Follow-up task:` lines of `src/reconcile/SPEC.md`
+  § Out of scope, in their order. The fact can be checked with `pnpm task facts enable_banking.balance_semantics`.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` and the tests of `src/facts` pass).
+  `pnpm check` was not run by hand. The examples were worked out by hand, not run.
+- **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`,
+  `src/push-command/SPEC.md`, `src/actual-sync/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Spec first, because the SPEC of this module is a draft. The two parts of the module are separate spec tasks, so that each stays
@@ -56,7 +101,26 @@ Read from the specs and the code, to keep:
 - `src/reconcile/CLAUDE.md` does not allow an import of `src/ingest`, but `src/ingest/SPEC.md` names reconcile as a reader of
   `storedRecords`. [V]
 
-For the spec phase to decide, with a proposed answer:
+Decided in the spec phase (no interview; each is the recommended answer):
+- The proposals below are adopted, with the additions here. [U]
+- Records are ordered against balances by the number in `rawRef`, not by booking date. A booked record keeps the `rawRef` of
+  the response that first delivered it as booked [V] (read in `src/ingest/plan.ts`), so late records need no special rule. [U]
+- A balance is left out, not guessed, when no transactions are imported for its day, when its reference date is before the
+  booking date of a record already delivered, or when it is older than the first import of the records. [U]
+- A gap opened by the newest balance is `unconfirmed`, because the record can still arrive with the next fetch. A later step
+  that is the opposite of one gap, or of a run of gaps, solves it. [U]
+- The first rule needs `importedTo` of the fetch state. Only ingest may read that state, so a follow-up task adds a small
+  function that reads it, `storedImportedTo`. [U]
+- A balance that includes pending items is `unknown`: the store does not keep when an item was first seen as pending. [V]
+- The sign is turned round in the check and not in the adapter, so balances that are already stored are read right too. [U]
+- `accounts[].balance_check_from` is added to the proposals: the way to start again after an old gap that was looked into. [U]
+- The command is its own module, because it reads secrets and `src/reconcile` must not. Amounts and days are shown only with an
+  option that needs a terminal. [U]
+- Comparing Actual's balance with the bank's is a follow-up task: a push returns it, and it is not stored. [U]
+- 12 criteria, so no split. The examples and properties were worked out by hand; no code was run on them. [U]
+- New fact placeholder `enable_banking.balance_semantics` [?]. It blocks nothing.
+
+What the task proposed for the spec phase:
 - What is compared. Proposed: the change between two saved balances of an account, against the sum of the records that belong
   between them. An account with fewer than two saved balances gets an outcome that says so; it is never reported as equal. [U]
 - Which records belong between two balances, when a record is booked on the day of a balance or arrives late with an earlier

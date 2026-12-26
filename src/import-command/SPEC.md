@@ -604,7 +604,7 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 - Fetching on demand, importing one bank only, and a preview: the command takes no arguments.
 - Service, timer or other installation files, and a schedule inside the app.
 - Cutting off a request at a stop signal.
-- Sending an outcome or an event anywhere (alerts), and the balance check (reconcile).
+- Sending an outcome or an event anywhere (alerts), and the balance check (`src/reconcile/SPEC.md` §Balance check, T085).
 - Pushing the stored records to Actual: the push command (`src/push-command/SPEC.md` §Source of the records, T084).
 - Printing when a consent ends or an account is due next: `status` of the consent command shows the first.
 - Repairing a stored state or consent that is not valid, and removing the data of accounts that are no longer configured.
