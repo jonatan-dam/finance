@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T078 (consent command: entry file and hidden prompt): **plan written** (`docs/tasks/T078-plan.md`), waiting for the plan gate (two open questions with recommended answers [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
+T078 (consent command: entry file and hidden prompt): **implemented**, waiting for the review (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T077, T079 (spec only), T080, T081, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
@@ -15,7 +15,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Consent command (`src/consent-command/SPEC.md` § Out of scope): the entry file, the hidden prompt in a terminal and the check by hand (T078, last; implement phase next). T082 (refuse two unsafe environment variables, both entry files) comes before first use. Known limits (T077): a stored consent that the store cannot open cannot be forgotten (needs a change to the store); sessions of a bank no longer configured are only shown, not ended; the changed-link rules miss a match key that only an account outside the config had [U]. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
+1. Consent command (`src/consent-command/SPEC.md` § Out of scope): the entry file, the hidden prompt in a terminal and the check by hand (T078, last; built, review next). T082 (refuse two unsafe environment variables, both entry files) comes before first use. Known limits (T077): a stored consent that the store cannot open cannot be forgotten (needs a change to the store); sessions of a bank no longer configured are only shown, not ended; the changed-link rules miss a match key that only an account outside the config had [U]. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 2. Reading stored records in the push command, after the import command (`src/import-command/SPEC.md`; built, T080 and T081). Open: an account at a bank without a route gives exit code 2 at every run [U].
 3. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
@@ -23,8 +23,8 @@ Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines 
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
 ## Waiting on the owner
-
-- Before first use: the import command check by hand (H1 to H6 in the task file of T081) with the aggregator's test bank and a test store; it needs the entry file of the consent command (T078).
+- The temporary directory of the development machine is almost out of inodes: tests of earlier sessions left about 70,000 directories (`finance-t032-…`). Until it is cleaned, `pnpm test:tools`, and so `pnpm check`, can fail with "no space left" [V] (2026-12-26).
+- Before first use, with the aggregator's test bank and a test store: the checks by hand of the consent command (H1 to H7 in the task file of T078), after T082, and then of the import command (H1 to H6 in the task file of T081).
 - T063: restart a planner page that already runs, before first use of the push command.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
   data. It was due before merge; its results go in the task file's table.

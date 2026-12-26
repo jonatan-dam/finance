@@ -88,8 +88,12 @@ a server on localhost, with "the closing server" and "the silent server" of `src
       joined, and control characters in it stay. A line break is written only when the question ends without Enter.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan `docs/tasks/T078-plan.md` (6 steps) is ready for the plan gate.
-- **Done in the plan phase:** the plan. Its two open questions are the SPEC-QUESTION lines below, each with a recommended answer.
+- **Phase and state:** implement phase done; all 6 steps of `docs/tasks/T078-plan.md` are built, without a deviation.
+- **Done in the implement phase:** the questions in a terminal (`terminal.ts`, two constants), the entry file `main.ts` and the
+  script `finance:consent` (one added line in `package.json`, lockfile unchanged). Commits: `T078: questions in a terminal,
+  visible and hidden`, `T078: entry file of the consent command`, `T078: script finance:consent`, `T078: hand-off implement`.
+- **Open, for the user of the app:** the check by hand (H1 to H7) under "Before first use", after T082 is merged.
+- **Done in the plan phase:** the plan. Its two open questions are the SPEC-QUESTION lines below, both built as recommended.
   Commit: `T078: hand-off plan`.
 - **Done in the spec phase:** the SPEC and the module's `CLAUDE.md`. Commit: `T078: hand-off spec`.
 - **Done in the tests phase:** the tests of CC19, CC20 and CC31 to CC39, the examples E1 to E7 and Q1 to Q12, and the invariants.
@@ -116,9 +120,13 @@ a server on localhost, with "the closing server" and "the silent server" of `src
 - **Not covered by a test:** the `package.json` half of CC31 (the exact script `finance:consent`, no other changed script, no new
   dependency). The proof cannot change `package.json`, so such a test cannot be proven. **The review checks the script by reading
   it.** B15 pins the dependencies.
-- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`limits.ts` and `terminal.ts`).
-- **Failing checks:** the new tests, until `main.ts` and `terminal.ts` exist. No check was run in the plan phase.
-- **Files changed in the plan phase:** `docs/tasks/T078-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security pass.
+- **Failing checks:** `pnpm test`, inside the AI sandbox only: 9 tests of B11 and B14 (known, they need a run outside it); the
+  other 10350 pass, among them all 794 of this module. `pnpm check` was not run as one command, but each of its nine parts was.
+  `pnpm test:tools` as a whole failed here: the temporary file system has almost no free inodes, because of directories left by
+  tests of earlier sessions. Run in smaller pieces, all its tests pass (114, 310 and 50). The other seven parts pass.
+- **Files changed in the implement phase:** `src/consent-command/limits.ts`, `src/consent-command/terminal.ts`,
+  `src/consent-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 
 SPEC-QUESTION: Is a line break written when the input ends or fails before the prompt (step 2), or is not a terminal? § Terminal says only for a stop that step 5 is skipped. The tests accept both. Recommended: no, nothing is written, as for a stop.
 SPEC-QUESTION: Does a hidden line stay the answer when the write of the line break after its Enter throws (step 5)? § Terminal settles this only for step 6. The tests accept the line and null; later questions give null. Recommended: the line stays the answer, as in step 6.
