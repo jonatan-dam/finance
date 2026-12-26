@@ -1,4 +1,4 @@
-// The stored document of a bank and its check on read (SPEC.md § Stored document, T073). Internal; not exported
+// The stored document of a bank and its check on read (SPEC.md § Stored document, T073, T077). Internal; not exported
 // from index.ts. The check only answers yes or no: it never repairs, and gives no reason, because the document
 // holds secret session ids.
 import type { ConsentRecord } from "../store/index.js";
@@ -31,7 +31,11 @@ export type StoredConsent = {
   readonly mayBeOpen: readonly string[];
 };
 
-const EMPTY: StoredConsent = { current: null, toEnd: [], mayBeOpen: [] };
+export const EMPTY: StoredConsent = { current: null, toEnd: [], mayBeOpen: [] };
+
+/** True when nothing is stored. An entry that has expired still counts (SPEC.md § Stored document, "Empty"). */
+export const isEmpty = ({ current, toEnd, mayBeOpen }: StoredConsent): boolean =>
+  current === null && toEnd.length === 0 && mayBeOpen.length === 0;
 
 type Check = (value: unknown) => boolean;
 

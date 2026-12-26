@@ -1,11 +1,11 @@
-// Helpers for the tests of `give` in src/consent-command (T074, T075; src/consent-command/SPEC.md § Give and renew,
-// § Acceptance criteria, § Synthetic examples › The command). Test code only; nothing here is the
+// Helpers for the tests of the commands in src/consent-command (T074, T075, T077; src/consent-command/SPEC.md
+// § Give and renew, § Status, § Revoke, § Acceptance criteria, § Synthetic examples › The command). Test code only; nothing here is the
 // implementation. A "world" is one user's machine and the aggregator: temporary directories for the config,
 // the secrets, the facts and the store, an RSA key made by the test, a clock, a stop signal, and a fake
 // aggregator that keeps the set of its open sessions. The real adapter runs on top of it. Every value is
 // synthetic.
 //
-// `give` checks after every run, whatever the test is about: no session was open at the aggregator that the
+// `give` runs one command, and `run` one of the four that ask nothing. Both check after every run, whatever the test is about: no session was open at the aggregator that the
 // store did not cover, every line has a form of the SPEC and holds no secret, every prepared answer was asked
 // for, and the store file was closed. `takeTurns` lets two runs in one world overlap.
 import { generateKeyPairSync } from "node:crypto";
@@ -25,7 +25,7 @@ import {
   type StoredDoc,
   type StoredLink,
 } from "./consent-command.js";
-import { consentRows, openConsent, putConsentRow, sealConsent } from "./consents.js";
+import { consentRow, consentRows, openConsent, putConsentRow, sealConsent } from "./consents.js";
 import { docOf, fact } from "./facts.js";
 import { openFilesUnder, tempDir, writeWithMode } from "./files.js";
 import { clone, type Json, type JsonObject, readJson } from "./json.js";
@@ -35,6 +35,12 @@ import { withRaw } from "./scenarios.js";
 
 export const PREFIX = "finance consent: ";
 export const BANK = "bank-b";
+/** The second bank on this route, in a config changed by `withBankC` (T077). */
+export const BANK_C = "bank-c";
+export const ACCOUNT_C = "acc-005";
+/** The secret of `credentials_ref` of each bank. `setUp` writes only the one of `bank-b`. */
+export const CREDENTIALS = "enable-banking-app";
+export const CREDENTIALS_C = "other-app";
 export const REDIRECT = "https://app.example/consent/callback";
 export const ADDRESS = "https://bank.example/approve?attempt=1";
 export const NOW = "2026-03-01T10:00:00.000Z";
@@ -124,11 +130,7 @@ export function setUp(marked = false): Setup {
   writeFacts(setup);
   putSecret(setup, "store-path", `${setup.storePath}\n`);
   putSecret(setup, "store-key", `${STORE_KEY_HEX}\n`);
-  putSecret(
-    setup,
-    "enable-banking-app",
-    credentialsText(marked ? `app-${MARK.credentials}` : APP_ID),
-  );
+  putSecret(setup, CREDENTIALS, credentialsText(marked ? `app-${MARK.credentials}` : APP_ID));
   return setup;
 }
 
@@ -148,7 +150,7 @@ export function writeConfig(setup: Setup, edit: (doc: JsonObject) => void = () =
     account("acc-003", BANK),
     account("acc-004", BANK),
   ];
-  bankIn(doc).credentials_ref = "secret:enable-banking-app";
+  bankIn(doc).credentials_ref = `secret:${CREDENTIALS}`;
   edit(doc);
   writeWithMode(setup.configPath, `${JSON.stringify(doc, null, 2)}\n`);
 }
@@ -163,6 +165,35 @@ export const profileIn = (doc: JsonObject): JsonObject =>
   (doc.profiles as JsonObject)["profile-b"] as JsonObject;
 export const adapterIn = (doc: JsonObject): JsonObject =>
   (doc.adapters as JsonObject).enable_banking as JsonObject;
+
+/** Adds `bank-c` on this route, with one account, directly before or after `bank-b`. */
+export const withBankC =
+  (place: "before" | "after") =>
+  (doc: JsonObject): void => {
+    const banks = doc.banks as JsonObject[];
+    const at = banks.indexOf(bankIn(doc)) + (place === "after" ? 1 : 0);
+    const ref = `secret:${CREDENTIALS_C}`;
+    banks.splice(at, 0, { ...clone(bankIn(doc)), id: BANK_C, credentials_ref: ref });
+    const accounts = doc.accounts as JsonObject[];
+    accounts.push({
+      ...accounts.at(-1),
+      id: ACCOUNT_C,
+      nickname: `nick-${ACCOUNT_C}`,
+      bank: BANK_C,
+    });
+  };
+
+/** Takes `bank-b` and its accounts out of the config. */
+export function withoutBankB(doc: JsonObject): void {
+  doc.banks = (doc.banks as JsonObject[]).filter((b) => b.id !== BANK);
+  doc.accounts = (doc.accounts as JsonObject[]).filter((a) => a.bank !== BANK);
+}
+
+/** Leaves no bank on this route, and no settings of its adapter. */
+export function withoutRoute(doc: JsonObject): void {
+  withoutBankB(doc);
+  delete (doc.adapters as JsonObject).enable_banking;
+}
 
 /** The facts of the setup, after `edit` has changed the list. */
 export function writeFacts(
@@ -196,34 +227,60 @@ export async function withStore<T>(setup: Setup, f: (store: Store) => Promise<T>
 }
 
 /** The stored revision and document; revision 0 with the empty document when there is no row. */
-export function stored(setup: Setup): { readonly revision: number; readonly doc: StoredDoc } {
+export function stored(
+  setup: Setup,
+  bankId: string = BANK,
+): { readonly revision: number; readonly doc: StoredDoc } {
   const row = existsSync(setup.storePath)
-    ? consentRows(setup.storePath).find((r) => r.bankId === BANK)
+    ? consentRows(setup.storePath).find((r) => r.bankId === bankId)
     : undefined;
   if (row === undefined) return { revision: 0, doc: emptyDoc() };
-  const text = openConsent(storeKey(), BANK, row.revision, row.blob);
+  const text = openConsent(storeKey(), bankId, row.revision, row.blob);
   if (text === null) throw new Error("test helper: the stored blob does not open");
   return { revision: row.revision, doc: JSON.parse(text) as StoredDoc };
 }
 
 /** The document, or an empty one when the blob does not open (a test of a damaged store). */
-function storedOrNone(setup: Setup): StoredDoc {
+function storedOrNone(setup: Setup, bankId: string = BANK): StoredDoc {
   try {
-    return stored(setup).doc;
+    return stored(setup, bankId).doc;
   } catch {
     return emptyDoc();
   }
 }
 
+/** The documents of every bank that has a row. */
+const allStored = (setup: Setup): StoredDoc[] =>
+  existsSync(setup.storePath)
+    ? consentRows(setup.storePath).map(({ bankId }) => storedOrNone(setup, bankId))
+    : [];
+
 /**
  * Another process saves a document for the bank: one synchronous write with the next revision, so it can
  * happen inside `now()`, between the load and the save of a change.
  */
-export function saveAsOther(setup: Setup, edit: (doc: StoredDoc) => unknown): void {
-  const { revision, doc } = stored(setup);
+export function saveAsOther(
+  setup: Setup,
+  edit: (doc: StoredDoc) => unknown,
+  bankId: string = BANK,
+): void {
+  const { revision, doc } = stored(setup, bankId);
   const next = revision + 1;
-  const blob = sealConsent(storeKey(), BANK, next, JSON.stringify(edit(doc)));
-  putConsentRow(setup.storePath, { bankId: BANK, revision: next, blob });
+  const blob = sealConsent(storeKey(), bankId, next, JSON.stringify(edit(doc)));
+  putConsentRow(setup.storePath, { bankId, revision: next, blob });
+}
+
+/** Changes the row so that its blob does not open: every load gives `storage`. */
+export function damage(setup: Setup, bankId: string = BANK): void {
+  const row = consentRow(setup.storePath, bankId);
+  putConsentRow(setup.storePath, { ...row, revision: row.revision + 1 });
+}
+
+/** Adds a row whose bank id is not a text, so `bankIds()` gives `storage`; loads and saves still work. */
+export function breakBankIds(setup: Setup): void {
+  withRaw(setup.storePath, (db) => {
+    db.exec("INSERT INTO bank_consents (bank_id, revision, document) VALUES (x'00', 1, x'00')");
+  });
 }
 
 /** Every save of a consent document fails with `storage` from here on; loads still work. */
@@ -394,6 +451,8 @@ export type World = {
   beforeNow: (() => void) | null;
   /** Runs of `give` that have not ended, and the open files of the store before the first of them. */
   readonly running: { count: number; openBefore: number };
+  /** Open sessions that a `revoke --forget` removed from the store: the app does not know them (T077). */
+  readonly forgotten: Set<string>;
 };
 
 export type WorldOptions = {
@@ -402,6 +461,8 @@ export type WorldOptions = {
   readonly config?: (doc: JsonObject) => void;
   /** What is stored before the run; nothing by default. False: there is no store file yet. */
   readonly doc?: unknown;
+  /** Documents of other banks, by bank id. */
+  readonly others?: Readonly<Record<string, unknown>>;
   /** Sessions that are open at the aggregator from an earlier time, with their ends. */
   readonly open?: Readonly<Record<string, string>>;
 };
@@ -411,9 +472,11 @@ export async function world(o: WorldOptions = {}): Promise<World> {
   if (o.config !== undefined) writeConfig(setup, o.config);
   if (o.doc !== false)
     await withStore(setup, async (store) => {
-      if (o.doc === undefined) return;
-      const saved = await store.consents.save(BANK, 0, o.doc);
-      if (!saved.ok) throw new Error("test helper: the document was not saved");
+      const docs = { ...(o.doc === undefined ? {} : { [BANK]: o.doc }), ...o.others };
+      for (const [bankId, doc] of Object.entries(docs)) {
+        const saved = await store.consents.save(bankId, 0, doc);
+        if (!saved.ok) throw new Error("test helper: the document was not saved");
+      }
     });
   const agg = new Aggregator(o.sessions ?? [SESSION_1]);
   for (const [id, end] of Object.entries(o.open ?? {})) agg.open.set(id, end);
@@ -426,6 +489,7 @@ export async function world(o: WorldOptions = {}): Promise<World> {
     codes: [CODE],
     beforeNow: null,
     running: { count: 0, openBefore: 0 },
+    forgotten: new Set(),
   };
 }
 
@@ -522,18 +586,30 @@ export type Ran = {
   readonly doc: StoredDoc;
 };
 
-/** The sessions open at the aggregator that the store does not cover (§ Invariants, "No unknown session"). */
+/**
+ * The sessions open at the aggregator that the store does not cover (§ Invariants, "No unknown session"), without
+ * those that a `revoke --forget` removed.
+ */
 export function unknownSessions(w: World): string[] {
   const now = Date.parse(w.clock.at);
   const open = [...w.agg.open].filter(([, end]) => Date.parse(end) > now);
   if (open.length === 0) return [];
-  const { doc } = stored(w.setup);
-  const known = [doc.current?.sessionId, ...doc.toEnd.map((s) => s.sessionId)];
-  const latest = Math.max(...doc.mayBeOpen.map((t) => Date.parse(t)));
-  return open.flatMap(([id, end]) => (known.includes(id) || Date.parse(end) <= latest ? [] : [id]));
+  const docs = allStored(w.setup);
+  const known = docs.flatMap((d) => [d.current?.sessionId, ...d.toEnd.map((s) => s.sessionId)]);
+  const latest = Math.max(...docs.flatMap((d) => d.mayBeOpen.map((t) => Date.parse(t))));
+  return open.flatMap(([id, end]) =>
+    known.includes(id) || Date.parse(end) <= latest || w.forgotten.has(id) ? [] : [id],
+  );
 }
 
-/** `give bank-b` in the world, with the prepared answers. */
+const isEmpty = (doc: StoredDoc): boolean =>
+  doc.current === null && doc.toEnd.length === 0 && doc.mayBeOpen.length === 0;
+
+/** `status`, `status --check`, `revoke` or `revoke --forget`: without a terminal, and without a question. */
+export const run = (w: World, args: readonly string[], o: GiveOptions = {}): Promise<Ran> =>
+  give(w, [], { args, interactive: false, ...o });
+
+/** `give bank-b` in the world, or the command of `args`, with the prepared answers. */
 export async function give(
   w: World,
   answers: readonly Answer[],
@@ -547,7 +623,10 @@ export async function give(
   const problems: string[] = [];
   const calls: string[] = [];
   let state = "";
-  const storedBefore = secretsOfDoc(storedOrNone(setup));
+  const args = o.args ?? ["give", BANK];
+  const forgets = args[0] === "revoke" && args[1] === "--forget" ? (args[2] ?? "") : null;
+  const storedBefore = allStored(setup).flatMap(secretsOfDoc);
+  const openBefore = [...agg.open.keys()];
   // The files are counted when no other run is going, so runs that overlap do not see each other's.
   if (w.running.count === 0) w.running.openBefore = openFilesUnder(setup.dataDir).length;
   w.running.count += 1;
@@ -569,7 +648,7 @@ export async function give(
   };
 
   const io: ConsentCommandIo = {
-    args: o.args ?? ["give", BANK],
+    args,
     env: o.env ?? setup.env,
     repoDir: o.repoDir ?? setup.repoDir,
     factsPath: o.factsPath ?? setup.factsPath,
@@ -626,6 +705,9 @@ export async function give(
 
   const code = await Promise.race([runConsentCommand(io), crashed]);
   w.running.count -= 1;
+  // Only a forget that has emptied the document may leave sessions that the app does not know.
+  if (forgets !== null && code === 0 && isEmpty(storedOrNone(setup, forgets)))
+    for (const id of openBefore) w.forgotten.add(id);
 
   const unknown = unknownSessions(w);
   if (unknown.length > 0) problems.push(`at the end: not in the store: ${unknown.join()}`);
@@ -637,7 +719,7 @@ export async function give(
     problems.push("the store is still open");
   if (o.answer === undefined && asked.length < answers.length)
     problems.push(`only ${String(asked.length)} of ${String(answers.length)} answers were used`);
-  if (o.forms !== false) problems.push(...wrongLines(out, err));
+  if (o.forms !== false) problems.push(...wrongLines(args[0] === "give", out, err));
   problems.push(...leaks(w, storedBefore, out, err, asked));
   expect(problems).toEqual([]);
 
@@ -731,11 +813,8 @@ const N = "[1-9][0-9]*";
 const TIME = String.raw`\d{4}-\d{2}-\d{2} ([01]\d|2[0-3]):[0-5]\d`;
 const KIND = "(client-error [1-5][0-9]{2}|server-error 5[0-9]{2}|[a-z]+(-[a-z]+)*)";
 
-export const OUT_FORMS: readonly RegExp[] = [
-  new RegExp(
-    `^${ID}: approving can end the consent in use at once; finish the renewal to keep imports going$`,
-  ),
-  new RegExp(`^${OPEN_THIS}$`),
+/** The lines of § Status for one bank. */
+const STATUS_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: usable until ${TIME}$`),
   new RegExp(`^${ID}: expired on ${TIME}$`),
   new RegExp(`^${ID}: no consent$`),
@@ -743,7 +822,26 @@ export const OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: sessions still to be ended: ${N}$`),
   new RegExp(`^${ID}: a session that the app cannot end may be open until ${TIME}$`),
 ];
-/** The lines of § Output: those of a run that has passed § Start. */
+/** The lines of a `give`. */
+export const OUT_FORMS: readonly RegExp[] = [
+  new RegExp(
+    `^${ID}: approving can end the consent in use at once; finish the renewal to keep imports going$`,
+  ),
+  new RegExp(`^${OPEN_THIS}$`),
+  ...STATUS_FORMS,
+];
+/** The lines of `status`, `status --check`, `revoke` and `revoke --forget` (T077). */
+export const OTHER_OUT_FORMS: readonly RegExp[] = [
+  ...STATUS_FORMS,
+  new RegExp(`^${ID}: checked, active until ${TIME}$`),
+  new RegExp(`^${ID}: checked, not active$`),
+  new RegExp(`^${ID}: stored, but not in the config$`),
+  /^no bank uses the aggregator$/,
+  new RegExp(`^${ID}: nothing is stored$`),
+  new RegExp(`^${ID}: removed from the store$`),
+  new RegExp(`^${ID}: sessions that may be open until ${TIME}: ${N}$`),
+];
+/** The lines of § Output: those of a `give` that has passed § Start. */
 export const ERR_RUN_FORMS: readonly RegExp[] = [
   /^call (start-authorization|complete-authorization|revoke-session), status ([1-5][0-9]{2}|-), attempt 1$/,
   // Only a GET is sent again: `max_retries` of the config is 2.
@@ -760,11 +858,19 @@ export const ERR_RUN_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: the consent that imports use was not changed$`),
   new RegExp(`^${ID}: the stored consent cannot be read: (storage|stored-invalid)$`),
 ];
-export const ERR_FORMS: readonly RegExp[] = [
-  ...ERR_RUN_FORMS,
-  // § Messages
+/** The same for `status`, `status --check`, `revoke` and `revoke --forget` (T077). */
+export const OTHER_ERR_RUN_FORMS: readonly RegExp[] = [
+  /^call revoke-session, status ([1-5][0-9]{2}|-), attempt 1$/,
+  /^call session-status, status ([1-5][0-9]{2}|-), attempt [1-3]$/,
+  new RegExp(`^${ID}: ending a session failed: ${KIND}$`),
+  new RegExp(`^${ID}: check failed: ${KIND}$`),
+  new RegExp(`^${ID}: not saved: (conflict|storage|stored-invalid)$`),
+  new RegExp(`^${ID}: the stored consent cannot be read: (storage|stored-invalid)$`),
+  /^stopped by a signal$/,
+];
+/** § Messages. */
+const REFUSAL_FORMS: readonly RegExp[] = [
   /^usage: give <bank> \| status \[--check\] \| revoke \[--forget\] <bank>$/,
-  /^this command is not built yet$/,
   /^give needs a terminal$/,
   /^the bank is not in the config, or does not use the aggregator$/,
   new RegExp(`^${ID}: (no account is configured|the credentials do not have the right form)$`),
@@ -778,14 +884,18 @@ export const ERR_FORMS: readonly RegExp[] = [
   /^stopped by a signal$/,
   /^unexpected error$/,
 ];
+export const ERR_FORMS: readonly RegExp[] = [...ERR_RUN_FORMS, ...REFUSAL_FORMS];
+const OTHER_ERR_FORMS: readonly RegExp[] = [...OTHER_ERR_RUN_FORMS, ...REFUSAL_FORMS];
 
 /** The bank's address is the line after `OPEN_THIS`; it is the only line without a form. */
 const isAddress = (out: readonly string[], i: number): boolean => out[i - 1] === OPEN_THIS;
 
-function wrongLines(out: readonly string[], err: readonly string[]): string[] {
-  const wrongOut = out.filter((l, i) => !isAddress(out, i) && !OUT_FORMS.some((f) => f.test(l)));
+function wrongLines(isGive: boolean, out: readonly string[], err: readonly string[]): string[] {
+  const outForms = isGive ? OUT_FORMS : OTHER_OUT_FORMS;
+  const errForms = isGive ? ERR_FORMS : OTHER_ERR_FORMS;
+  const wrongOut = out.filter((l, i) => !isAddress(out, i) && !outForms.some((f) => f.test(l)));
   const wrongErr = err.filter(
-    (l) => !l.startsWith(PREFIX) || !ERR_FORMS.some((f) => f.test(l.slice(PREFIX.length))),
+    (l) => !l.startsWith(PREFIX) || !errForms.some((f) => f.test(l.slice(PREFIX.length))),
   );
   return [...wrongOut, ...wrongErr].map((l) => `no form of the SPEC: ${l}`);
 }

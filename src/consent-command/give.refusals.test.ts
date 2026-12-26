@@ -1,8 +1,8 @@
-// T074 and T075 consent command: the refusals at the start of a command (src/consent-command/SPEC.md § Arguments,
+// T074, T075 and T077 consent command: the refusals at the start of `give`, and the arguments of every command (src/consent-command/SPEC.md § Arguments,
 // § Start of a command, § Messages; acceptance criteria CC2 and CC24). Every refusal gives 1 with exactly its
 // message, asks nothing, sends no request and changes no row. The worlds are marked: paths, arguments, wrong
 // facts and credentials hold distinctive texts that no message may repeat.
-import { existsSync, rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -12,14 +12,17 @@ import {
   adapterIn,
   BANK,
   credentialsText,
+  ERR_FORMS,
   give,
   good,
   MARK,
   MAX_DAYS_ID,
+  OTHER_ERR_RUN_FORMS,
   profileIn,
   putSecret,
   type Ran,
   refused,
+  run,
   SESSION_1,
   SESSION_2,
   world,
@@ -42,7 +45,6 @@ import { formatSecretError } from "../secret-refs/index.js";
 afterEach(removeTempDirs);
 
 const USAGE = "usage: give <bank> | status [--check] | revoke [--forget] <bank>";
-const NOT_BUILT = "this command is not built yet";
 const NO_BANK = "the bank is not in the config, or does not use the aggregator";
 const BAD_REDIRECT = "redirect_url must not have a parameter state, code or error";
 
@@ -419,24 +421,34 @@ describe("CC2 with several causes, the first one in the order of § Start is rep
       }, message));
 });
 
-describe("CC24 what is not built yet", () => {
-  const later: readonly (readonly string[])[] = [
-    ["status"],
-    ["status", "--check"],
-    ["revoke", BANK],
-    ["revoke", "bank-x"],
-    ["revoke", "--forget", BANK],
-  ];
-  for (const args of later)
-    it(`${args.join(" ")} gives its own message, also without a terminal, a config and a store`, async () => {
-      await expectRefused((s) => (s.args = [...args]), NOT_BUILT);
-      const w = await world({ doc: false });
-      const ran = await give(w, [], { args, env: {}, interactive: false, factsPath: "/none" });
-      expect(ran.code).toBe(1);
-      expect(ran.err).toEqual([NOT_BUILT]);
-      expect(ran.out).toEqual([]);
-      expect(existsSync(w.setup.storePath)).toBe(false);
-    });
+describe("CC24 no valid form of the arguments is refused as not built", () => {
+  it("status, status --check, revoke and revoke --forget each do their work", async () => {
+    const first = `${BANK}: no consent`;
+    for (const [args, line] of [
+      [["status"], first],
+      [["status", "--check"], first],
+      [["revoke", BANK], `${BANK}: nothing is stored`],
+      [["revoke", "--forget", BANK], `${BANK}: nothing is stored`],
+    ] as const) {
+      const ran = await run(await world(), args);
+      expect(ran.code).toBe(0);
+      expect(ran.err).toEqual([]);
+      expect(ran.out[0]).toBe(line);
+    }
+  });
+
+  it("no file of the module and no form in the tests has such a refusal", () => {
+    const files = readdirSync("src/consent-command").filter(
+      (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
+    );
+    expect(files).toContain("index.ts");
+    const refusing = files.filter((name) =>
+      /not[- _]?built/i.test(readFileSync(join("src/consent-command", name), "utf8")),
+    );
+    expect(refusing).toEqual([]);
+    const refusal = "this command is not built yet";
+    expect([...ERR_FORMS, ...OTHER_ERR_RUN_FORMS].some((form) => form.test(refusal))).toBe(false);
+  });
 
   it("give for a bank that has a consent, usable or expired, is not refused", async () => {
     for (const validUntil of ["2026-05-30T10:00:00.000Z", "2020-01-01T00:00:00.000Z"]) {

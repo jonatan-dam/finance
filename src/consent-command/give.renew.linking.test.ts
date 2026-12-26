@@ -1,5 +1,5 @@
-// T075 consent command: linking at a renewal (src/consent-command/SPEC.md § Linking, "Details of a renewal";
-// acceptance criteria CC7 for the suggestions and CC8 for a link that changes). Prompts are compared as whole
+// T075 and T077 consent command: linking at a renewal (src/consent-command/SPEC.md § Linking, "Details of a renewal"
+// and "Details of a changed link"; acceptance criteria CC7 for the suggestions and CC8 for a link that changes). Prompts are compared as whole
 // texts. In most tests the consent of G1 is stored before the run: acc-003 has the match key m1, acc-004 has m2.
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -332,6 +332,151 @@ describe("CC8 no link changes: y saves", () => {
       expect(prompts[1]).toBe(overview(`${CARD} -> acc-003`, "not linked: acc-004"));
       expectSaved(ran, `acc-003 u4 ${delivered === noKey ? "null" : "m1"}`);
     }
+  });
+});
+
+describe("CC8 a known match key tells that an account without one is another account", () => {
+  const changed = (id: string): string => `changed: ${id} is linked to another account than before`;
+  /** An account of the answer without a match key. */
+  const NO_KEY = account("u8", "NEW", "8888", null);
+  const NEW = "account 1: NEW …8888";
+  const SECOND = "account 2: CARD …1111";
+  const ONE = [link("acc-003", "u1", "m1")];
+
+  /** After `answers` the overview has these lines, `y` shows it again, and `yes` saves. */
+  async function needsYes(
+    setting: Setting,
+    answers: readonly Answer[],
+    ...shown: string[]
+  ): Promise<Ran> {
+    const { ran, prompts } = await renewal(setting, [...answers, "y", "yes"]);
+    const text = changedOverview(...shown);
+    expect(prompts.slice(-2)).toEqual([text, text]);
+    expect(ran.code).toBe(0);
+    expect(ran.doc.current?.sessionId).toBe("S-2");
+    return ran;
+  }
+
+  it("rule 2: the earlier key is that of an account that is linked to another configured account", async () => {
+    // acc-004 had no link, so it has no line of its own.
+    await needsYes(
+      { accounts: [NO_KEY, U4], links: ONE },
+      ["1", "1"],
+      `${NEW} -> acc-003`,
+      `${SECOND} -> acc-004`,
+      changed("acc-003"),
+    );
+  });
+
+  it("rule 2: the earlier key is that of an account that is skipped, after or before the linked one", async () => {
+    await needsYes(
+      { accounts: [NO_KEY, U4], links: ONE },
+      ["1", "s"],
+      `${NEW} -> acc-003`,
+      "not linked: acc-004",
+      changed("acc-003"),
+    );
+    await needsYes(
+      { accounts: [U4, NO_KEY], links: ONE },
+      ["s", "1"],
+      "account 2: NEW …8888 -> acc-003",
+      "not linked: acc-004",
+      changed("acc-003"),
+    );
+  });
+
+  it("rule 2: the earlier key is that of an account that is not asked about, because no configured account is left", async () => {
+    const accounts = [NO_KEY, account("u9", "OTHER", "9999", "m9"), U4];
+    const ran = await needsYes(
+      { accounts, links: ONE },
+      ["1", "1"],
+      `${NEW} -> acc-003`,
+      "account 2: OTHER …9999 -> acc-004",
+      changed("acc-003"),
+    );
+    // The paste, two questions and the overview twice.
+    expect(ran.asked).toHaveLength(5);
+  });
+
+  it("rule 2: the earlier key is that of an account in another currency", async () => {
+    await needsYes(
+      { accounts: [NO_KEY, account("u5", "EURO", "5555", "m1", "EUR")], links: ONE },
+      ["1"],
+      `${NEW} -> acc-003`,
+      "not linked: acc-004",
+      changed("acc-003"),
+    );
+  });
+
+  it("rule 2: an account with a repeated uid does not count, so y saves", async () => {
+    const accounts = [NO_KEY, account("u8", "CARD", "1111", "m1")];
+    const { ran, prompts } = await renewal({ accounts, links: ONE }, ["1", "y"]);
+    expect(prompts[1]).toBe(overview(`${NEW} -> acc-003`, "not linked: acc-004"));
+    expectSaved(ran, "acc-003 u8 null");
+  });
+
+  it("rule 3: the key was that of another configured account, which now has another one or no link", async () => {
+    const links = [link("acc-003", "u1", "m1"), link("acc-004", "u2", null)];
+    // acc-003 gets m9 (rule 1), and acc-004 gets m1 (rule 3).
+    await needsYes(
+      { accounts: [account("u9", "OTHER", "9999", "m9"), U4], links },
+      ["1", "1"],
+      "account 1: OTHER …9999 -> acc-003",
+      `${SECOND} -> acc-004`,
+      changed("acc-003"),
+      changed("acc-004"),
+    );
+    await needsYes(
+      { accounts: [U4], links },
+      ["2"],
+      `${CARD} -> acc-004`,
+      "not linked: acc-003",
+      "changed: acc-003 is not linked any more",
+      changed("acc-004"),
+    );
+  });
+
+  it("rule 3: a key that only an account outside the config had gives no line, and y saves", async () => {
+    for (const gone of ["acc-009", "acc-001"]) {
+      const links = [link(gone, "u1", "m1"), link("acc-004", "u2", null)];
+      const { ran, prompts } = await renewal({ accounts: [U4], links }, ["2", "y"]);
+      expect(prompts[1]).toBe(overview(`${CARD} -> acc-004`, "not linked: acc-003"));
+      expectSaved(ran, "acc-004 u4 m1");
+    }
+  });
+
+  it("rules 2 and 3 hold as written when two accounts have the same key", async () => {
+    // Two earlier links had m1: acc-003 keeps the key, and acc-004 has none now.
+    await needsYes(
+      {
+        accounts: [NO_KEY, U4],
+        links: [link("acc-003", "u1", "m1"), link("acc-004", "u2", "m1")],
+      },
+      ["2", "1"],
+      `${NEW} -> acc-004`,
+      `${SECOND} -> acc-003`,
+      changed("acc-004"),
+    );
+    // Two accounts of the answer have m1: acc-003 keeps the key, and acc-004 had none before.
+    await needsYes(
+      {
+        accounts: [U4, account("u5", "TWIN", "5555", "m1")],
+        links: [link("acc-003", "u1", "m1"), link("acc-004", "u2", null)],
+      },
+      ["1", "1"],
+      `${CARD} -> acc-003`,
+      "account 2: TWIN …5555 -> acc-004",
+      changed("acc-004"),
+    );
+  });
+
+  it("a null key and no known key at another account: no line, also when other keys are there", async () => {
+    // Before: m1 and none. Now: none and m9, and m1 is nowhere in the answer.
+    const links = [link("acc-003", "u1", "m1"), link("acc-004", "u2", null)];
+    const accounts = [NO_KEY, account("u9", "OTHER", "9999", "m9")];
+    const { ran, prompts } = await renewal({ accounts, links }, ["1", "1", "y"]);
+    expect(prompts[2]).toBe(overview(`${NEW} -> acc-003`, "account 2: OTHER …9999 -> acc-004"));
+    expectSaved(ran, "acc-003 u8 null", "acc-004 u9 m9");
   });
 });
 

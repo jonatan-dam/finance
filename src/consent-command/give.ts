@@ -1,18 +1,26 @@
-// `give` (SPEC.md § Give and renew, § Ending sessions, T074, T075), first or a renewal. The order of saves and requests
-// is the point of this file (ADR 0020): every session that may be open at the aggregator is in the
-// store before the next step, first in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`.
-// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
-import { createEnableBankingAdapter } from "../adapters/enable-banking/index.js";
+// `give` (SPEC.md § Give and renew, T074, T075), first or a renewal. The order of saves and requests is the point of
+// this file (ADR 0020): every session that may be open at the aggregator is in the store before the next step, first
+// in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type {
   ConsentSession,
   EbError,
   EnableBankingAdapter,
 } from "../adapters/enable-banking/index.js";
+import {
+  type BankRun,
+  bankRun,
+  change,
+  type CommandRun,
+  createAdapter,
+  endAtAggregator,
+  endSessions,
+  loadOrReport,
+  showStatus,
+} from "./bank-run.js";
 import { CONSENT_ID_BYTES, MAX_PASTES, STATE_BYTES } from "./limits.js";
 import { askForLinks, PASTE_PROMPT, sortAccounts, type StoredLinks } from "./linking.js";
 import {
-  callLine,
   failedLine,
   leftOutLine,
   mayBeOpenLine,
@@ -20,83 +28,54 @@ import {
   notActiveLine,
   notChangedLine,
   notLinkedLine,
-  notSavedLine,
   OPEN_ADDRESS,
   pasteLine,
-  statusLines,
   stoppedLine,
   UNEXPECTED,
-  unreadableLine,
-  type WriteLine,
 } from "./output.js";
 import { readBankAddress, readPaste } from "./paste.js";
-import type { Ready } from "./start.js";
+import type { GiveReady } from "./start.js";
 import {
   addPossibleSession,
-  type Edit,
   isAfter,
   removePossibleSession,
   removeSession,
+  stopUsing,
 } from "./stored-changes.js";
-import type { StoredConsent } from "./stored-document.js";
 import type { ConsentCommandIo } from "./types.js";
 
 /** How far the run has come; an exception is handled by it. */
 type Progress = {
-  /** A request was sent, or was about to be. */
-  requested: boolean;
   /** The entry of step 4, while it is in the store. */
   noted: string | null;
   /** Step 6 has saved the new session. */
   saved: boolean;
   /** Step 9 has begun. */
   ending: boolean;
-  /** The user was told that the document cannot be read. */
-  unreadable: boolean;
 };
 
-type Run = {
-  readonly io: ConsentCommandIo;
-  readonly ready: Ready;
-  readonly out: WriteLine;
-  readonly err: WriteLine;
+type Run = Pick<CommandRun, "io" | "out" | "err"> & {
+  readonly ready: GiveReady;
+  readonly bank: BankRun;
   readonly adapter: EnableBankingAdapter;
   readonly progress: Progress;
 };
 
 /** Steps 1 to 11. Never rejects; the caller closes the store. */
-export async function give(
-  io: ConsentCommandIo,
-  ready: Ready,
-  out: WriteLine,
-  err: WriteLine,
-): Promise<0 | 1 | 2> {
-  const progress: Progress = {
-    requested: false,
-    noted: null,
-    saved: false,
-    ending: false,
-    unreadable: false,
+export async function give(command: CommandRun, ready: GiveReady): Promise<0 | 1 | 2> {
+  const { io, out, err } = command;
+  const run: Run = {
+    io,
+    out,
+    err,
+    ready,
+    bank: bankRun(command, ready),
+    adapter: createAdapter(command, ready.signer, ready.options),
+    progress: { noted: null, saved: false, ending: false },
   };
-  const adapter = createEnableBankingAdapter(
-    {
-      http: (req) => {
-        progress.requested = true;
-        return io.http(req);
-      },
-      signer: ready.signer,
-      now: () => io.now(),
-      sleep: (ms) => io.sleep(ms),
-      log: (entry) => {
-        err(callLine(entry));
-      },
-    },
-    ready.options,
-  );
-  const run: Run = { io, ready, out, err, adapter, progress };
   try {
     const used = await getConsent(run);
-    const ended = await endSessions(run);
+    const ended = await endStored(run);
     // It is unknown whether ending an old session can end the new one too.
     const works = used !== null && (!ended || (await checkSession(run, used)));
     return await summary(run, used !== null, works);
@@ -128,13 +107,6 @@ function randomText(io: ConsentCommandIo, count: number, encoding: "base64url" |
   const bytes = io.randomBytes(count);
   if (bytes.length !== count) throw new RangeError("randomBytes gave another number of bytes");
   return Buffer.from(bytes).toString(encoding);
-}
-
-/** Makes one change of the stored document; a failure is reported. */
-async function change({ ready, err }: Run, edit: Edit): Promise<boolean> {
-  const changed = await ready.document.change(edit);
-  if (!changed.ok) err(notSavedLine(ready.bankId, changed.error));
-  return changed.ok;
 }
 
 // ---- Steps 1 to 3 ----
@@ -183,7 +155,7 @@ async function noteExchange(run: Run): Promise<boolean> {
     return false;
   }
   const instant = ready.validUntil.toISOString();
-  if (!(await change(run, (newest) => addPossibleSession(newest, instant)))) return false;
+  if (!(await change(run.bank, (newest) => addPossibleSession(newest, instant)))) return false;
   progress.noted = instant;
   if (!io.stopped()) return true;
   err(stoppedLine(ready.bankId));
@@ -196,7 +168,7 @@ async function noteExchange(run: Run): Promise<boolean> {
 async function removeNote(run: Run): Promise<void> {
   const { noted } = run.progress;
   if (noted === null) return;
-  if (await change(run, (newest) => removePossibleSession(newest, noted)))
+  if (await change(run.bank, (newest) => removePossibleSession(newest, noted)))
     run.progress.noted = null;
 }
 
@@ -236,7 +208,7 @@ async function saveSession(run: Run, session: ConsentSession): Promise<boolean> 
   const { noted } = progress;
   const { sessionId } = session;
   const validUntil = session.validUntil.toISOString();
-  const saved = await change(run, (newest) => {
+  const saved = await change(run.bank, (newest) => {
     const rest = noted === null ? newest : removePossibleSession(newest, noted);
     return { ...rest, toEnd: [...rest.toEnd, { sessionId, validUntil }] };
   });
@@ -245,7 +217,7 @@ async function saveSession(run: Run, session: ConsentSession): Promise<boolean> 
     progress.saved = true;
     return true;
   }
-  if (await endAtAggregator(run, sessionId)) await removeNote(run);
+  if (await endAtAggregator(run.bank, run.adapter, sessionId)) await removeNote(run);
   else warnMayBeOpen(run);
   return false;
 }
@@ -279,58 +251,23 @@ async function use(run: Run, session: ConsentSession, links: StoredLinks): Promi
   const earlierId = run.ready.earlier?.id ?? null;
   const validUntil = session.validUntil.toISOString();
   const id = randomText(run.io, CONSENT_ID_BYTES, "hex");
-  return change(run, (newest) => {
+  return change(run.bank, (newest) => {
     const { current } = newest;
     // Another command has saved or removed a consent, or has ended this session.
     if ((current?.id ?? null) !== earlierId || !newest.toEnd.some((s) => s.sessionId === sessionId))
       return "conflict";
-    const rest = removeSession(newest, sessionId);
-    // Only these two fields: the check on read refuses other keys.
-    const replaced =
-      current === null ? [] : [{ sessionId: current.sessionId, validUntil: current.validUntil }];
-    return {
-      ...rest,
-      toEnd: [...rest.toEnd, ...replaced],
-      current: { id, sessionId, validUntil, links },
-    };
+    const rest = stopUsing(removeSession(newest, sessionId));
+    return { ...rest, current: { id, sessionId, validUntil, links } };
   });
 }
 
 // ---- Steps 9 to 11 ----
 
-/** One request; true when the session has ended. A failure is reported. */
-async function endAtAggregator({ ready, err, adapter }: Run, sessionId: string): Promise<boolean> {
-  const ended = await adapter.revokeSession(sessionId);
-  if (ended.ok || ended.error.kind === "consent-expired") return true;
-  err(failedLine(ready.bankId, "ending a session", ended.error));
-  return false;
-}
-
-/** The stored document, or null when it cannot be read, which is reported once per run. */
-async function loadOrReport({ ready, err, progress }: Run): Promise<StoredConsent | null> {
-  const stored = await ready.document.load();
-  if (stored.ok) return stored.value;
-  if (!progress.unreadable) err(unreadableLine(ready.bankId, stored.error));
-  progress.unreadable = true;
-  return null;
-}
-
-/**
- * Step 9 (§ Ending sessions). A session that could not be ended stays in the store for the next command.
- * True when at least one session was ended with a request; one whose end has passed needs none.
- */
-async function endSessions(run: Run): Promise<boolean> {
-  run.progress.ending = true;
-  const stored = await loadOrReport(run);
-  let requested = false;
-  for (const { sessionId, validUntil } of stored?.toEnd ?? []) {
-    if (isAfter(validUntil, run.io.now())) {
-      if (!(await endAtAggregator(run, sessionId))) continue;
-      requested = true;
-    }
-    await change(run, (newest) => removeSession(newest, sessionId));
-  }
-  return requested;
+/** Step 9; true when at least one session was ended with a request. */
+async function endStored({ bank, adapter, progress }: Run): Promise<boolean> {
+  progress.ending = true;
+  const stored = await loadOrReport(bank);
+  return endSessions(bank, adapter, stored?.toEnd ?? []);
 }
 
 /** Step 10: true when the new session is active. Reports the rest, and never changes what is stored. */
@@ -344,30 +281,24 @@ async function checkSession({ ready, err, adapter }: Run, sessionId: string): Pr
 
 /** Step 11, and the exit code. `works` is false when there is no new consent, or step 10 found a problem. */
 async function summary(run: Run, used: boolean, works: boolean): Promise<0 | 2> {
-  const { io, ready, out, err, progress } = run;
-  const stored = await loadOrReport(run);
-  let allEnded = false;
-  if (stored !== null) {
-    const now = io.now();
-    for (const line of statusLines(ready.bankId, stored, ready.accountIds, now, ready.timezone))
-      out(line);
-    allEnded = !stored.toEnd.some((session) => isAfter(session.validUntil, now));
-  }
-  if (!used) err(notChangedLine(ready.bankId));
-  return works && allEnded && !progress.unreadable ? 0 : 2;
+  const { bank, err } = run;
+  const stored = await loadOrReport(bank);
+  const allEnded = stored !== null && !showStatus(bank, stored);
+  if (!used) err(notChangedLine(bank.bankId));
+  return works && allEnded && !bank.unreadable ? 0 : 2;
 }
 
 // ---- Exceptions ----
 
 /** Says what is left behind. Nothing of the exception is read, and no question is asked. */
 async function afterException(run: Run): Promise<1 | 2> {
-  const { err, progress } = run;
+  const { bank, err, progress } = run;
   err(UNEXPECTED);
-  if (!progress.requested) return 1;
+  if (!bank.command.begun) return 1;
   warnMayBeOpen(run);
   if (progress.saved && !progress.ending) {
     try {
-      await endSessions(run);
+      await endStored(run);
     } catch {
       // one exception was reported already, and the session is still in the store
     }

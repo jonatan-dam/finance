@@ -1,5 +1,5 @@
-// The questions that link the accounts of a session to configured accounts (SPEC.md § Linking, T074, T075). Names and
-// number ends appear in the text of a prompt only; this file writes no line.
+// The questions that link the accounts of a session to configured accounts (SPEC.md § Linking, T074, T075, T077).
+// Names and number ends appear in the text of a prompt only; this file writes no line.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { SessionAccount } from "../adapters/enable-banking/index.js";
 import type { MoneyResult } from "../core/index.js";
@@ -23,6 +23,8 @@ export type StoredLinks = NonNullable<StoredConsent["current"]>["links"];
 
 type Sorted = {
   readonly usable: readonly Numbered[];
+  /** Every account but those with a repeated uid, also in another currency. */
+  readonly delivered: readonly SessionAccount[];
   /** Match keys that two accounts have, also when one of them is in another currency. */
   readonly sharedKeys: ReadonlySet<string>;
   /** Accounts with the uid of an earlier one. */
@@ -52,9 +54,11 @@ export function sortAccounts(accounts: readonly SessionAccount[]): Sorted {
     unique.push({ number: i + 1, account });
   }
   const usable = unique.filter(({ account }) => account.currency === CURRENCY);
+  const delivered = unique.map(({ account }) => account);
   return {
     usable,
-    sharedKeys: keysTwice(unique.map(({ account }) => account)),
+    delivered,
+    sharedKeys: keysTwice(delivered),
     repeated: accounts.length - unique.length,
     otherCurrency: unique.length - usable.length,
   };
@@ -122,33 +126,47 @@ async function askAll(
   return links;
 }
 
-/** One line for each configured account whose earlier link is dropped, or now has another match key. */
-function changedLines(
-  links: readonly Link[],
-  accountIds: readonly string[],
-  earlier: StoredLinks,
-): string[] {
-  return accountIds.flatMap((id) => {
-    const before = earlier.find((link) => link.accountId === id);
+/** What the new links are compared with, to find those that change. */
+type Known = {
+  readonly accountIds: readonly string[];
+  readonly earlier: StoredLinks;
+  readonly delivered: readonly SessionAccount[];
+};
+
+/**
+ * True when the match keys tell that a configured account is linked to another account than before: the three rules of
+ * SPEC.md § Linking, "Details of a changed link". `before` and `now` are its match keys in the two consents.
+ */
+function isOtherAccount(
+  before: string | null,
+  now: string | null,
+  { accountIds, earlier, delivered }: Known,
+): boolean {
+  if (before !== null && now !== null) return before !== now;
+  // The account that was linked is in the answer, so the one without a key is another one.
+  if (before !== null) return delivered.some((account) => account.matchKey === before);
+  if (now === null) return false;
+  // The account that is linked now belonged to another configured account.
+  return earlier.some((link) => link.matchKey === now && accountIds.includes(link.accountId));
+}
+
+/** One line for each configured account whose earlier link is dropped, or is to another account now. */
+function changedLines(links: readonly Link[], known: Known): string[] {
+  return known.accountIds.flatMap((id) => {
+    const before = known.earlier.find((link) => link.accountId === id);
     if (before === undefined) return [];
     const now = links.find((link) => link.accountId === id);
     if (now === undefined) return [`changed: ${id} is not linked any more`];
-    const { matchKey } = now.from.account;
-    // Without both match keys the app cannot tell whether it is another account.
-    const isOther = before.matchKey !== null && matchKey !== null && before.matchKey !== matchKey;
-    return isOther ? [`changed: ${id} is linked to another account than before`] : [];
+    return isOtherAccount(before.matchKey, now.from.account.matchKey, known)
+      ? [`changed: ${id} is linked to another account than before`]
+      : [];
   });
 }
 
 /** The overview: true for `y`, or for `yes` when a link changes; false for `n`, null after a stop. */
-async function confirm(
-  links: readonly Link[],
-  accountIds: readonly string[],
-  earlier: StoredLinks,
-  ask: Ask,
-): Promise<boolean | null> {
-  const missing = accountIds.filter((id) => !links.some((link) => link.accountId === id));
-  const changed = changedLines(links, accountIds, earlier);
+async function confirm(links: readonly Link[], known: Known, ask: Ask): Promise<boolean | null> {
+  const missing = known.accountIds.filter((id) => !links.some((link) => link.accountId === id));
+  const changed = changedLines(links, known);
   const saves = changed.length > 0 ? "yes" : "y";
   const prompt = [
     ...links.map(({ from, accountId }) => `${shown(from)} -> ${accountId}`),
@@ -169,7 +187,7 @@ async function confirm(
  * earlier consent, for the suggestions and for the links that change; it is empty for a first consent.
  */
 export async function askForLinks(
-  { usable, sharedKeys }: Pick<Sorted, "usable" | "sharedKeys">,
+  { usable, delivered, sharedKeys }: Pick<Sorted, "usable" | "delivered" | "sharedKeys">,
   accountIds: readonly string[],
   earlier: StoredLinks,
   ask: Ask,
@@ -179,7 +197,7 @@ export async function askForLinks(
     const links = await askAll(usable, accountIds, suggest, ask);
     if (links === null) return { ok: false, error: "stopped" };
     if (links.length === 0) return { ok: false, error: "not-linked" };
-    const confirmed = await confirm(links, accountIds, earlier, ask);
+    const confirmed = await confirm(links, { accountIds, earlier, delivered }, ask);
     if (confirmed === null) return { ok: false, error: "stopped" };
     if (!confirmed) continue;
     const value = links.map(({ from: { account }, accountId }) => ({

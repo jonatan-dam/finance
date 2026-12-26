@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { emptyDoc, type StoredCurrent } from "../../tests/helpers/consent-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  account,
   ADDRESS,
   type Answer,
   BANK,
@@ -36,6 +37,7 @@ import {
   type SessionPlan,
   statusReply,
   suggestedEnd,
+  U1,
   U4,
   withStore,
   world,
@@ -215,6 +217,54 @@ describe("CC21 a renewal", () => {
     expect(ran.doc.current?.sessionId).toBe("S-2");
     expect(linksOf(ran.doc.current)).toEqual(G2_LINKS);
     expect(ran.doc.toEnd).toEqual([]);
+  });
+});
+
+describe("CC21 a match key that moves to another configured account (T077)", () => {
+  const other = (id: string): string => `changed: ${id} is linked to another account than before`;
+  /** Session 2, whose first account has no match key. */
+  const NEXT: SessionPlan = { id: "S-2", accounts: [account("u3", "SAVINGS", "2222", null), U4] };
+
+  it("G16: the key of acc-003 goes to acc-004: both are named, by rule 2 and by rule 3", async () => {
+    const first: SessionPlan = {
+      id: "S-1",
+      accounts: [U1, account("u2", "SAVINGS", "2222", null)],
+    };
+    const w = await world({ sessions: [first, NEXT] });
+    expect((await give(w, [good, "1", "1", "y"])).code).toBe(0);
+    w.clock.at = RENEWAL_DAY;
+    const ran = await give(w, [good, "1", "1", "y", "yes"]);
+    expect(ran.code).toBe(0);
+    expect(ran.calls).toEqual(RENEWED);
+    expect(ran.prompts.some((prompt) => prompt.includes("empty links"))).toBe(false);
+    const shown = lines(
+      "account 1: SAVINGS …2222 -> acc-003",
+      "account 2: CARD …1111 -> acc-004",
+      other("acc-003"),
+      other("acc-004"),
+      CHANGED_END,
+    );
+    expect(ran.prompts.slice(3)).toEqual([shown, shown]);
+    expect(linksOf(ran.doc.current)).toEqual(["acc-003 u3 null", "acc-004 u4 m1"]);
+  });
+
+  it("G17: the account with the key of acc-003 is skipped: acc-003 is named, by rule 2", async () => {
+    const w = await world({ sessions: [SESSION_1, NEXT] });
+    const first = await give(w, [good, "1", "s", "y"]);
+    expect(linksOf(first.doc.current)).toEqual(["acc-003 u1 m1"]);
+    w.clock.at = RENEWAL_DAY;
+    const ran = await give(w, [good, "1", "s", "y", "yes"]);
+    expect(ran.code).toBe(0);
+    expect(ran.calls).toEqual(RENEWED);
+    expect(ran.prompts.some((prompt) => prompt.includes("empty links"))).toBe(false);
+    const shown = lines(
+      "account 1: SAVINGS …2222 -> acc-003",
+      "not linked: acc-004",
+      other("acc-003"),
+      CHANGED_END,
+    );
+    expect(ran.prompts.slice(3)).toEqual([shown, shown]);
+    expect(linksOf(ran.doc.current)).toEqual(["acc-003 u3 null"]);
   });
 });
 
