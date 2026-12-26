@@ -1031,8 +1031,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
   T069.
 - Follow-up task: Consent command, with stored sessions, consent ids and account links. The run gets these as input.
 - Follow-up task: Import command: the composition root that reads config, facts and secrets, builds the routes and
-  prints the outcomes; how an outside scheduler starts it. Specified in `src/import-command/SPEC.md` (T079), built by T080
-  and T081.
+  prints the outcomes; how an outside scheduler starts it. The function is specified in `src/import-command/SPEC.md` (T079)
+  and built by T080; T081 specifies and builds its entry file and how it is started.
 - Follow-up task: Push command: read stored records in place of the synthetic records file.
 - A route for the SB1 adapter, until that adapter has a spec.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check (reconcile).

@@ -22,22 +22,21 @@ it. It is a composition root like `src/push-command` and `src/consent-command`, 
 In scope:
 - The function behind the command, with everything from the process injected: the order of a start, the input of `runImport`,
   the output lines, the messages, the exit codes, and what a stop signal does. T080 builds it.
-- The entry file `main.ts`, the script `finance:import`, how an outside scheduler starts the command, and the check by hand.
-  T081 builds it.
 - Small matching changes in other specs, only where they list who may import a module or what is still to be built: the specs
   and `CLAUDE.md` of `src/secret-refs` (SR1), `src/ingest` and `src/consent-command`.
 
 Not in this task:
 - Code.
+- The entry file `main.ts`, the script `finance:import`, how an outside scheduler starts the command, and the check by hand.
+  They were in scope at first; T081 now specifies and builds them (see "Decisions and assumptions").
 - A change to the due rule, the order of a run, the import of a stored response, or the aggregator route (`src/ingest`).
 - A route for the SB1 adapter, until that adapter has a spec.
 - Reading stored records in the push command (roadmap G3), the balance check (G4) and alerts (G5).
 - Service or timer files for one machine: they are installation, outside this repository.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-The full text is in `src/import-command/SPEC.md` § Acceptance criteria. This task has no code; T080 and T081 meet the criteria.
+The full text is in `src/import-command/SPEC.md` § Acceptance criteria. This task has no code; T080 meets the criteria.
 
-For T080 (12):
 - [ ] IC1 Exports, imports, no new dependency, and the list of SR1 with `src/import-command/start.ts`.
 - [ ] IC2 Each refusal gives 1 with its message, no output line, no request and no changed row; the first cause is reported.
 - [ ] IC3 Nothing to import: only accounts without a route (2), or no account (0), without facts, secrets or a store.
@@ -51,24 +50,16 @@ For T080 (12):
 - [ ] IC11 A stop signal before and during the run; never rejects; the store is always closed.
 - [ ] IC12 The examples N1 to N12.
 
-For T081 (10):
-- [ ] IE1 The entry file, its imports and the script `finance:import`.
-- [ ] IE2 Refused without `--disable-sigusr1`, before anything else.
-- [ ] IE3 Refusals and accounts without a route, from another working directory.
-- [ ] IE4 The facts file and the repository come from the location of `main.ts`.
-- [ ] IE5 The real HTTP client, clock and store are used.
-- [ ] IE6 Each stop signal, once and repeated: the started account is finished, exit code 2.
-- [ ] IE7 SIGUSR1 opens no inspector.
-- [ ] IE8 Closed outputs do not end a run.
-- [ ] IE9 A program that cannot be loaded gives 1 without a path.
-- [ ] IE10 The examples M1 to M5.
-
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; it waits for the spec gate.
-- **Done:** the SPEC and `CLAUDE.md` of `src/import-command`; the amendment of SR1 for `src/import-command/start.ts`; matching
-  references in the specs of `src/ingest` and `src/consent-command`. Commit: `T079: hand-off spec`.
-- **Next step:** the spec gate. After the merge, T080 takes over IC1 to IC12, and then T081 takes over IE1 to IE10.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test). `pnpm check` was not run by hand.
+- **Done:** first session: the SPEC and `CLAUDE.md` of `src/import-command`; the amendment of SR1 for
+  `src/import-command/start.ts`; matching references in the specs of `src/ingest` and `src/consent-command`. Second session:
+  the task was above the limit of 12 criteria, so the entry file with its 10 criteria left the SPEC and is follow-up work
+  (T081). IC1 to IC12 did not change. Both commits: `T079: hand-off spec`.
+- **Next step:** the spec gate. After the merge, T080 takes over IC1 to IC12. The spec phase of T081 writes SPEC § Entry file,
+  with "Input for T081" below as a start.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not
+  run by hand.
 - **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/secret-refs/SPEC.md`,
   `src/secret-refs/CLAUDE.md`, `src/ingest/SPEC.md`, `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`,
   `docs/STATUS.md`, this file.
@@ -107,11 +98,10 @@ Decided in the spec phase, without an interview:
 - The adapter's request log goes to stderr, as in the consent command: operation, status and attempt only. [U]
 - Only `src/import-command/start.ts` imports `src/secret-refs`. The name is fixed now, because the test of SR1 lists files. [U]
 - `accountLine` and `needsAttention` are internal functions with a fixed file, so that outcomes such as `busy` can be tested. [U]
-- The tests of the entry file run a copy of the program whose synthetic facts name a port on 127.0.0.1. The base URL must be
-  `https:`, but the test servers end or hold the connection before any certificate is needed. So no test can reach the
-  aggregator. That `aggregatorOptions` accepts such a base URL is [V] (read from the code); that Node.js reports both servers
-  as a failed request is [L].
-- 22 criteria, 12 for T080 and 10 for T081. Not split further: the two tasks are the split. [U]
+- Split: the first draft had 22 criteria, above the limit of 12. This task keeps the 12 of the function (IC1 to IC12), which can
+  be merged and built without the rest. The entry file, how the command is started and the check by hand are the follow-up
+  task that already exists as T081. Its task file still says that the SPEC of T079 gives its criteria and the final steps of
+  the check by hand; its own spec phase writes them instead. [U]
 - No ADR: the scheduler and the separate command are already decided in ADR 0019. No new fact and no new config option. [V]
 
 Settled in the spec phase; these were the proposed answers:
@@ -136,3 +126,22 @@ Settled in the spec phase; these were the proposed answers:
 - The boundary test of `src/secret-refs` lists exactly which files import that module, so SR1 needs an amendment for the one
   file of this module that does; the test-writer of T080 then updates the test. [V] (read from
   `src/secret-refs/secret-refs.boundaries.test.ts`)
+
+## Input for T081 (not part of this task's SPEC, not approved by its gate)
+Worked out in the first session, for the spec phase of T081 to check and use. Everything is [U] unless stated.
+- Same steps as `src/push-command/SPEC.md` § Entry file, with the prefix `finance import: `: check `--disable-sigusr1` in
+  `process.execArgv` before anything else; ignore errors of the outputs; keep the signal handlers until the end; load the index
+  files of this module and of the adapter; run; end with the result as exit code, never by force.
+- `repoDir` and `factsPath` come from the location of `main.ts`, never from the working directory.
+- The repository's own facts name the real aggregator, so a test with them must end at or before step 3 of the SPEC's § Order
+  of a command. Every other test starts a copy of the program in a temporary directory, whose synthetic facts name
+  `https://127.0.0.1:<port>`. `aggregatorOptions` accepts such a base URL [V] (read from the code).
+- That port is a small TCP server of the test: one that ends each connection at once, or one that never answers, so that a
+  request ends at `request_timeout_ms`. No certificate is needed. Node.js reports both as a failed request [L], so the
+  accounts get `network` for both parts, and a second start at once gives `not-due`.
+- For whoever starts the command: use `node` directly, because `pnpm` can lose the exit code after a signal; no option that
+  opens the inspector; no secret in the environment or the arguments; start it often, because the time between two starts is
+  how late a fetch can be; do not start again at once after exit code 2; wait for the longest time of § Stop signal before
+  ending it by force.
+- The check by hand: the steps H1 to H6 in the task file of T081, with exit codes 0, 0, 2 and 2 for H1 to H4. H4 needs at least
+  two linked accounts.

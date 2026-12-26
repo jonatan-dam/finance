@@ -23,15 +23,9 @@ Read SPEC.md first. Public API: `src/import-command/index.ts` (nothing else is i
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts` (only in
   `start.ts`), `src/store/index.ts`, `src/adapters/enable-banking/index.ts`, `src/ingest/index.ts`,
   `src/consent-command/index.ts` (only `readBankConsent` and `aggregatorOptions`).
-- No package, no `node:` built-in. Only the entry file `main.ts` may import `node:module` and `node:path` and use the global
-  `process`, `globalThis` and `import.meta`.
-- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
-
-## Entry file `main.ts` (SPEC §Entry file)
-- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
-- Its tests run a copy of the program with a synthetic facts file whose base URL is a port on 127.0.0.1. The repository's own
-  facts name the real aggregator, so a test with them must end before the facts are read.
-
-The check by hand (SPEC §Check by hand) is done by the user of the app, never by an AI session.
+- No package, no `node:` built-in, no global `process`. T081 adds the entry file `main.ts` and its exception (SPEC §Entry
+  file); until then nothing starts the command.
+- Nothing imports this module but its tests, and later its entry file.
+- The repository's own facts name the real aggregator: tests use a synthetic facts file.
 
 Test only this module: `pnpm test -- src/import-command`
