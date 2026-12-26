@@ -103,7 +103,7 @@ request. "The silent server" keeps it open and never answers; requests are count
 - **Failing checks:** `pnpm check` was not run. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check`
   pass. `pnpm format:check` reports only a file that the AI sandbox puts in the directory and that cannot be read; no file of
   the repository. Until `main.ts` exists, the 40 new tests fail, as they should.
-- **Files changed:** the seven files under Done, `docs/STATUS.md`, this file.
+- **Files changed:** the eight files under Done, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
