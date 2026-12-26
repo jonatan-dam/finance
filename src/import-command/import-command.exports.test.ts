@@ -1,7 +1,10 @@
 // T080 import command: exports and imports (src/import-command/SPEC.md § Public API, § Imports and disk; criterion
-// IC1). Checked over the module's source files, tests excluded. The package.json half of IC1 (no new dependency) is
-// not a test here: no change in src/ could make such a test fail. The dependencies are pinned by B15
+// IC1), and T081: the entry file main.ts, the module's one exception (§ Entry file; IE1). Checked over the module's
+// source files, tests excluded. The package.json half of IC1 and IE1 (the script `finance:import`, no new dependency)
+// is not a test here: no change in src/ could make such a test fail. The dependencies are pinned by B15
 // (src/actual-sync/create-client.dependency.test.ts).
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -11,6 +14,8 @@ import {
   moduleSources,
   stripComments,
 } from "../../tests/helpers/boundaries.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { repoPath } from "../../tests/helpers/json.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { HttpClient } from "../adapters/enable-banking/index.js";
 import * as importCommand from "./index.js";
@@ -18,7 +23,10 @@ import type { ImportCommandIo } from "./index.js";
 
 const INDEX = "src/import-command/index.ts";
 const START = "src/import-command/start.ts";
-const sources = moduleSources("import-command");
+const MAIN = "src/import-command/main.ts";
+const allSources = moduleSources("import-command");
+/** Every file but the entry file, which has criteria of its own (IE1). */
+const sources = allSources.filter(({ file }) => file !== MAIN);
 const parse = (text: string) => ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
 
 /** Every name that a source file exports, types too. `export *` and a default export count as "*". */
@@ -112,6 +120,10 @@ describe("IC1 imports", () => {
       expect(stripComments(text), file).not.toMatch(
         /\bprocess\s*\.|\bconsole\s*\.|\bfetch\s*\(|\bglobalThis\b|\bgetBuiltinModule\b/,
       );
+      // Only main.ts uses the program's location, the real clock and a timer (§ Imports and disk, T081).
+      expect(stripComments(text), file).not.toMatch(
+        /\bimport\.meta\b|\bDate\.now\b|\bnew Date\(\s*\)|\bset(?:Timeout|Interval|Immediate)\b/,
+      );
     }
   });
 
@@ -125,5 +137,46 @@ describe("IC1 imports", () => {
   it("of src/consent-command, exactly readBankConsent and aggregatorOptions are used", () => {
     const names = sources.flatMap(({ text }) => namesFrom(text, "../consent-command/index.js"));
     expect([...new Set(names)].sort()).toEqual(["aggregatorOptions", "readBankConsent"]);
+  });
+});
+
+describe("IE1 the entry file main.ts", () => {
+  /** The text of main.ts; fails while there is no such file. */
+  function mainText(): string {
+    const found = allSources.find(({ file }) => file === MAIN);
+    if (found === undefined) throw new Error(`not implemented: ${MAIN} does not exist`);
+    return found.text;
+  }
+
+  it("exists and exports nothing", () => {
+    expect(exportedNames(mainText())).toEqual([]);
+  });
+
+  it("imports only the module's index file, the adapter's index file, node:module and node:path", () => {
+    const text = mainText();
+    const allowed =
+      /^(?:\.\/index\.(?:js|ts)|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:module|node:path)$/;
+    expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
+    expect(hasComputedImport(text)).toBe(false);
+    // Nor a built-in without an import.
+    expect(stripComments(text)).not.toMatch(/\bgetBuiltinModule\b/);
+  });
+
+  it("is imported by no file of src, tests or scripts", () => {
+    mainText();
+    const files = ["src", "tests", "scripts"].flatMap((dir) =>
+      readdirSync(repoPath(dir), { recursive: true, encoding: "utf8" })
+        .filter((name) => /\.[cm]?[jt]s$/.test(name))
+        .map((name) => `${dir}/${name}`),
+    );
+    expect(files).toContain(MAIN);
+    const importers = files.filter((file) =>
+      importSpecifiers(readFileSync(repoPath(file), "utf8")).some(
+        (spec) =>
+          spec.startsWith(".") &&
+          join(dirname(file), spec).replace(/(\.[jt]s)?$/, "") === MAIN.replace(/\.ts$/, ""),
+      ),
+    );
+    expect(importers).toEqual([]);
   });
 });

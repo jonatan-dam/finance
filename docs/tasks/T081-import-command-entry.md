@@ -78,18 +78,32 @@ request. "The silent server" keeps it open and never answers; requests are count
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** SPEC § Entry file with how to start the command and the check by hand; the exception for `main.ts` in § Imports and
-  disk; IE1 to IE12, E1 to E7 and the invariants of the entry file; the module's `CLAUDE.md`. Also the follow-up of T080: SPEC
-  § One bank now says that the route of a bank with a problem refuses every fetch, as the merged code does. Commit: `T081:
-  hand-off spec`.
-- **Next step:** the spec gate, then the tests phase.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not
-  run.
-- **For the tests phase:** a whole trial of `main.ts` in a copy was not possible, because this role may write only spec files.
-  What was tried: the HTTP client, the signals, closed outputs and the two ways to end, each in a small program without files.
-  `tests/helpers/push-entry.ts` has helpers for child processes, and `tests/helpers/import-command.ts` for the setup.
-- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests of IE1 to IE12 and E1 to E7. Commit: `T081: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
+  do not change, and `main.ts` exports nothing. Without `main.ts` the new tests fail with `not implemented`.
+  - `src/import-command/import-command.exports.test.ts` (changed): IE1 (`main.ts` exists, exports nothing, what it imports,
+    imported by no file). The import tests of IC1 now leave out `main.ts` only, and also refuse `import.meta`, the real clock
+    and timers in every other file.
+  - `src/import-command/entry.start.test.ts`: IE2, IE3, IE7, IE10; E1 to E3.
+  - `src/import-command/entry.server.test.ts`: IE4, IE5, IE9; E4 and E5, with the closing server.
+  - `src/import-command/entry.signals.test.ts`: IE6, IE8; E6 and E7, with the silent server.
+  - `src/import-command/entry.stand-in.test.ts`: IE11.
+  - `tests/helpers/import-entry.ts`: new helper (copies of the program, the two TCP servers, the expected output). In
+    `tests/helpers/push-entry.ts`, `startNode` takes an optional working directory; in `tests/helpers/import-command.ts`,
+    `configureFacts` needs only the path of the facts file. Neither changes an existing test.
+  - IE12 has no test of its own: the names of the tests hold E1 to E7. No new fixture file; the facts files that the tests
+    write carry `"_synthetic": true`.
+- **Proof:** `Proof: 47 tests in 5 files pass with the throwaway implementation. Shown to fail: 40 on the stubs, 1 on 20
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 6.` Seven tests take over 1 s (at most
+  12.2 s, IE8), because they wait for real time limits; each has a limit of 120 s.
+- **Not covered by a test:** the `package.json` half of IE1 (the exact script `finance:import`, no other changed script, no new
+  dependency). The proof cannot change `package.json`, so such a test cannot be proven, as for PE1 in T062. **The review checks
+  the script by reading it.** B15 pins the dependencies.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm check` was not run. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check`
+  pass. `pnpm format:check` reports only a file that the AI sandbox puts in the directory and that cannot be read; no file of
+  the repository. Until `main.ts` exists, the 40 new tests fail, as they should.
+- **Files changed:** the seven files under Done, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -122,6 +136,16 @@ Decided in the spec phase, without an interview:
   (read from `src/import-command/banks.ts`)
 - No ADR: ADR 0017 and ADR 0019 already decide the flag and the outside scheduler. No new fact, config option, dependency,
   outside host or listening port of the app. [V]
+
+Decided in the tests phase:
+- The tests compare the whole of stdout and stderr, so a warning of Node.js or any other extra line fails them. None was seen on
+  Node.js 26.13.1. [L] (from the proof run)
+- IE6 does not check directly that the silent server still holds a connection when the command ends. It checks that the process
+  is gone within 5 s after its last line. [U]
+- IE8 watches for at least 1 s, and at least five times as long as the program without the flag needed to open its inspector.
+  `request_timeout_ms` is set 5 s longer than that. [U]
+- In the 1 MiB test of IE11 the reader waits 1.5 s before it reads, so that output is still waiting when the result is there. [U]
+- The tests were not tried on a machine with every core busy, only together with all other tests. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/import-command/SPEC.md`
