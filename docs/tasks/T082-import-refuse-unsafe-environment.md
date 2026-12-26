@@ -59,23 +59,21 @@ whole of stderr.
       flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase, blocked: the tests are written, but `pnpm test:prove` cannot finish on this machine until the
-  temporary directory is cleaned up (see OWNER in the Decisions). There is no `Proof:` line yet.
-- **Done** (commit `T082: hand-off tests`):
+- **Phase and state:** tests phase, done: the tests are written and proven.
+- **Done** (commits `T082: hand-off tests`; the second one adds only the proof, no test was changed):
   - `src/import-command/entry.start.test.ts`: IE13 (E8, E9; each value of each variable, and three pairs) and IE14 (an argument, no
     `FINANCE_CONFIG`, only `main.ts`, and E10 without the flag, for each variable). 18 new tests.
   - `src/consent-command/entry.start.test.ts`: the part of CC19 that T082 adds, with the same cases for `status` (E8 to E10). 18 new
     tests.
   - `tests/helpers/import-entry.ts`: the values of the two variables, the message, and a copy with only `main.ts`, used by both.
   - The existing tests of both files are not changed. No interface stubs: the public API does not change.
-- **What has been shown:** `pnpm typecheck` and `pnpm fixtures:check` pass. On the present code 32 of the 36 new tests fail. The other
-  4 (E10) pass, because the flag is already checked; they need the deliberate faults of the proof. `pnpm test:prove` was run twice.
-  Both times the type check, both changed test files and lint passed with the throwaway implementation; then it stopped at "all
-  tests", before the deliberate faults: 5 tests of other files failed the first time and 214 the second time.
-- **Next step:** after the clean-up, a fresh session of the tests phase runs `pnpm test:prove` again and adds its `Proof:` line here.
-  What it needs is still in `.scratch/`.
-- **Failing checks:** `pnpm test:prove`: `NOT PROVEN`, for the reason above. In a full run on the present code only the 32 new tests and
-  the known B11 and B14 (sandbox) fail.
+- Proof: 72 tests in 2 files pass with the throwaway implementation. Shown to fail: 32 on the stubs, 4 on 14 deliberate faults, 0 by
+  the type check only. Not checked (names that existed before): 36. Slow (over 1 s): none.
+- The 4 tests that already pass on the present code are those of E10: the flag is checked already, and they guard the order of the two
+  checks. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the 32 new tests, as expected until the check is built. In the earlier full run on the present code only these and
+  the known B11 and B14 (sandbox) failed.
 - **Files changed:** `src/import-command/entry.start.test.ts`, `src/consent-command/entry.start.test.ts`,
   `tests/helpers/import-entry.ts`, `docs/STATUS.md`, this file.
 
@@ -112,12 +110,11 @@ Decided in the spec phase, without an interview:
 - Three criteria, so the task is not split. No ADR: this is a check at the start, and ADR 0017 is not changed. [U]
 
 Decided in the tests phase:
-- OWNER: may the old test directories (`finance-*`) in the temporary directory be deleted, so that the proof can run? Recommended: yes, delete them while no test runs, then start the tests phase again.
-- Why this is needed: the file system has no inodes left (1982 of 1048576 free, with 24 % of the space free); about 74000 such directories hold
-  about 918000 of them. The session did not delete them, because most are not its own.
-- The lack of inodes is the likely cause of the failures in other files: the second time they were mostly tests that create files. The
-  error messages were not seen, because the proof does not print them. The three files with the 5 failures of the first time
-  passed when run alone, and in a full run on the present code. [L]
+- Resolved: the first session of this phase could not finish the proof, because old test directories had used up the inodes of the
+  temporary directory (1982 of 1048576 free). When the second session started, 2 % of the inodes were in use, and the proof then
+  passed without a change to a test. It deleted no such directory itself. [V] (measured on 2026-12-26)
+- So the lack of inodes is the likely cause of the failures in other files that stopped the proof before. Their error messages were not
+  seen. [L]
 - The test helpers leave these directories behind, so this comes back. Repairing that is not part of this task. [U]
 - IE13 and IE14 use a config without an account. If the check is missing, the command then still ends before the store is opened, so
   the repository's own `main.ts` can never come near a request. [U]
