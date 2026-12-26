@@ -1,0 +1,50 @@
+{
+  "_synthetic": true,
+  "_comment": "Setup of the examples N1 to N12 (src/import-command/SPEC.md § Synthetic examples). Every value is invented, the facts too.",
+  "facts": [
+    {
+      "id": "enable_banking.api.base_url",
+      "value": "https://aggregator.example (synthetic)",
+      "unit": "text"
+    },
+    { "id": "enable_banking.api.jwt_issuer", "value": "issuer.example", "unit": "text" },
+    { "id": "enable_banking.api.jwt_audience", "value": "audience.example", "unit": "text" },
+    { "id": "enable_banking.api.jwt_max_lifetime_seconds", "value": "7200", "unit": "text" },
+    { "id": "enable_banking.api.rate_limited_codes", "value": "LIMIT_A", "unit": "text" },
+    {
+      "id": "enable_banking.api.consent_expired_codes",
+      "value": "EXPIRED_SESSION GONE_A",
+      "unit": "text"
+    },
+    { "id": "enable_banking.background_fetches_per_day", "value": "4", "unit": "fetches_per_day" },
+    { "id": "enable_banking.rate_limit_pause", "value": "60", "unit": "minutes" }
+  ],
+  "fetch": { "overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30 },
+  "sync": { "times": ["06:00", "16:00"], "timezone": "Europe/Oslo" },
+  "dedup_fields": ["entry_reference", "booking_date", "amount"],
+  "consents": {
+    "bank-b": {
+      "id": "0123456789abcdef0123456789abcdef",
+      "sessionId": "session-b-1",
+      "validUntil": "2026-12-31T00:00:00.000Z",
+      "links": [
+        { "accountId": "acc-003", "uid": "uid-3", "matchKey": null },
+        { "accountId": "acc-004", "uid": "uid-4", "matchKey": null }
+      ]
+    },
+    "bank-c": {
+      "id": "fedcba9876543210fedcba9876543210",
+      "sessionId": "session-c-1",
+      "validUntil": "2026-12-31T00:00:00.000Z",
+      "links": [{ "accountId": "acc-005", "uid": "uid-5", "matchKey": null }]
+    }
+  },
+  "coffee": {
+    "entry_reference": "ref-coffee-1",
+    "status": "BOOK",
+    "booking_date": "2026-03-09",
+    "transaction_amount": { "currency": "NOK", "amount": "45.00" },
+    "credit_debit_indicator": "DBIT",
+    "remittance_information": ["COFFEE 1"]
+  }
+}

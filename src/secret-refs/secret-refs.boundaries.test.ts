@@ -89,8 +89,9 @@ describe("SR1 who uses src/secret-refs", () => {
     .map(({ file }) => file)
     .sort();
 
-  it("outside src/consent-command, only src/planner-web/run.ts and src/push-command/command.ts import it", () => {
+  it("outside src/consent-command, only src/import-command/start.ts, src/planner-web/run.ts and src/push-command/command.ts import it", () => {
     expect(importers.filter((file) => !file.startsWith("src/consent-command/"))).toEqual([
+      "src/import-command/start.ts",
       "src/planner-web/run.ts",
       "src/push-command/command.ts",
     ]);
