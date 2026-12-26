@@ -105,8 +105,9 @@ sent for it, and a response left over from an earlier run is still imported. Eac
 found, so a bank can have two such lines. A consent that is simply not there (`consent` null without an error) is not a
 problem of the bank: its accounts get `no-consent`.
 
-Each secret and each bank's stored consent is read once per command. The adapter gets `http`, `now` and `sleep` from `io`, and its
-log writes one line per request.
+The store path and the store key are read once per command, and the credentials and the stored consent once per bank. Banks may
+name the same `credentials_ref`: it is then read for each of them, and when it cannot be used, each of them has the problem and
+its own line. The adapter gets `http`, `now` and `sleep` from `io`, and its log writes one line per request.
 
 #### Input of the run
 
@@ -121,8 +122,8 @@ log writes one line per request.
 | `rateLimitPauseMinutes` | fact `enable_banking.rate_limit_pause` |
 
 - The first of the two facts must have the unit `fetches_per_day`, the second `minutes`, and each value must be at least 1;
-  else the fact is `invalid`. A fact with the value "unknown", or that the file does not have, is `unknown`. There is no
-  default in code for either.
+  else the fact is `invalid`. A fact with the value "unknown", whatever its unit, or that the file does not have, is
+  `unknown`. There is no default in code for either.
 - `ImportDeps` are `store.imports`, `io.now`, `io.stopped` and a `report` that writes the account's line at once.
 
 #### Accounts without a route
@@ -284,15 +285,18 @@ consents are saved with `consents.save`. No test uses the internet, a real key o
       fact is the limit. After a rate limit without a time, the account is `paused` for the minutes of the fact. A raw
       response older than `raw_retention_days` is gone after a command.
 - [ ] IC5 Every request is a `GET` under the base URL of the facts, for the `uid` of a linked account. With two banks that have
-      different credentials, each request's token has the `kid` of its own bank. Retries, pages and time limits are those of
-      `adapters.enable_banking`: with `max_retries` 1, a 503 is followed by `sleep(retry_backoff_ms)` and one more request.
+      different credentials, each request's token has the `kid` of its own bank. Two banks with the same `credentials_ref` are
+      both imported. Retries, pages and time limits are those of `adapters.enable_banking`: with `max_retries` 1, a 503 is
+      followed by `sleep(retry_backoff_ms)` and one more request.
 - [ ] IC6 After N1, `storedRecords` has the records of the answers, and each balance is saved for the day. A second command at
       once sends no request and changes no record. The rows of `bank_consents` are unchanged by every command. A renewed
       consent (a new id and new uids for the same accounts) is used by the next command.
 - [ ] IC7 For each of these, the bank's line of §Output is written, its accounts get `skipped, bank-problem`, no request is
       sent for it, another bank on the route is imported as usual, and the result is 2: a `dedup_fields` entry that
-      `checkBank` refuses; a missing credentials file; credentials without a key; a stored consent that is not valid. With both
-      wrong credentials and an invalid stored consent, both lines are written, the credentials first.
+      `checkBank` refuses; a missing credentials file; credentials without a key; a stored consent that is not valid
+      (`stored-invalid`); a stored consent that the store cannot open, because its row was changed (`storage`). With both wrong
+      credentials and an invalid stored consent, both lines are written, the credentials first. When two banks name the same
+      missing credentials file, each has its line, and the accounts of both get `bank-problem`.
 - [ ] IC8 A response left over from an earlier run is imported, and shows as `leftover`, when the bank has a problem with its
       credentials or its stored consent. With a problem of `checkBank` it stays in the store unchanged, and the first command
       after the repair of the config imports it.
