@@ -3,9 +3,11 @@
 // accounts are due, so a request or a changed row would show: `command` checks both for every exit code 1.
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { putSecret, withoutRoute } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
@@ -32,6 +34,8 @@ import {
 import type { JsonObject } from "../../tests/helpers/json.js";
 import { configPathFromEnv, formatConfigIssues, loadConfig } from "../config/index.js";
 import { loadFacts } from "../facts/index.js";
+
+afterEach(removeTempDirs);
 
 /** What a cause of a refusal changes; two causes can change the same machine. */
 type Machine = {
