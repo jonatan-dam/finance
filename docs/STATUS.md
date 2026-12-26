@@ -6,7 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T084 (push command: push the stored records): **tests written** and proven, waits for the tests gate. T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
+T084 (push command: push the stored records): **plan written** (4 steps, no open question), waits for the plan gate. T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080–T083, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
@@ -15,7 +15,7 @@ B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T084: plan and code for the stored records in the push command (`src/push-command/SPEC.md` § Source of the records). Open from T081: an account at a bank without a route gives exit code 2 at every run [U].
+1. T084: code for the stored records in the push command (`src/push-command/SPEC.md` § Source of the records). Open from T081: an account at a bank without a route gives exit code 2 at every run [U].
 2. Reconcile (balance check; the SPEC is a draft), with alerts after it.
 3. T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
 Known limits of the consent command (T077): a stored consent that the store cannot open cannot be forgotten (needs a change to the store); sessions of a bank no longer configured are only shown, not ended; the changed-link rules miss a match key that only an account outside the config had [U]. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].

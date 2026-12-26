@@ -85,9 +85,10 @@ The tests phase may change exactly these checks in approved tests and their help
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** commit `T084: hand-off tests`. The public API does not change, so there are no new stubs. Test files, all in
-  `src/push-command/`:
+- **Phase and state:** plan, done; ready for the plan gate.
+- **Done:** `docs/tasks/T084-plan.md`, 4 steps in three files of `src/push-command`; commit `T084: hand-off plan`.
+- **From the tests phase:** commit `T084: hand-off tests`. The public API does not change, so there are no new stubs. Test
+  files, all in `src/push-command/`:
   - `push-command.stored-examples.test.ts` (new): PS11, the examples D1 to D10.
   - `push-command.stored.test.ts` (new): PS3 to PS9; also what `runPush` gets, which accounts are read, and a `storedRecords`
     that rejects (kind `storage`).
@@ -101,12 +102,16 @@ The tests phase may change exactly these checks in approved tests and their help
 - Proof: 156 tests in 8 files pass with the throwaway implementation. Shown to fail: 66 on the stubs, 47 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 43. Slow (over 1 s): none.
 - **Not a test:** the `package.json` half of PS1 (the script, no new dependency), as for PC1 and PE1: no change in `src/` can make
   such a test fail. The reviewer checks that `package.json` is unchanged; B15 pins the dependencies.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the new and amended tests of `src/push-command` fail until the code is written, as intended.
-  Type check, lint, format, `fixtures:check` and `public:check` pass.
-- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 75 failures, as intended before the code is written: 66 new and amended tests of
+  `src/push-command`, and 9 of B11 and B14, which fail in the AI sandbox only.
+- **Files changed:** `docs/tasks/T084-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- Plan phase: the handling of a left-out account is built before the stored records become the source, so no step pushes an account
+  that cannot be read with an empty list. [U]
+- Plan phase: records from the store get no file positions; `record <n>` then falls back to the account's own index, which the
+  code already does. [V] (read from `src/push-command/output.ts`)
 - Tests phase: the generated record ids hold the account id, as real ones do, so no two accounts share a record id. [V] (`src/ingest`
   SPEC § Keys)
 - Tests phase: "the import data is the same" is checked on the stored rows themselves, so a rewrite of equal data also fails. [U]
