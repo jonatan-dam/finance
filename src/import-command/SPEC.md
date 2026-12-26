@@ -12,8 +12,8 @@ crashes are the work of `runImport`; this module repeats none of it.
 The command comes in two parts, each specified, tested and merged on its own:
 
 1. `runImportCommand`, with everything from the process injected (§Import command). T079 specifies it, and T080 builds it.
-2. The entry file `main.ts`, the `package.json` script and how to start the command. T081 specifies and builds them
-   (§Entry file). Until then nothing starts the command.
+2. The entry file `main.ts`, the `package.json` script and how to start the command (§Entry file). T081 specifies and builds
+   them.
 
 Below, "a bank on the route" is a configured bank with `adapter: "enable-banking"`.
 
@@ -100,9 +100,9 @@ other bank on the route, in this order:
 4. **Route**: `createEnableBankingRoute` with the adapter of `createEnableBankingAdapter`, the profile of step 1, the
    config's `ingest` and the links of step 3. Each bank has its own signer.
 
-After a problem in step 2 or 3, the bank still goes to `runImport`, but with `consent` null and no links. So no request is
-sent for it, and a response left over from an earlier run is still imported. Each problem is written on `err` when it is
-found, so a bank can have two such lines. A consent that is simply not there (`consent` null without an error) is not a
+After a problem in step 2 or 3, the bank still goes to `runImport`, but with `consent` null and no links, and the adapter of its
+route refuses every fetch, because without credentials there is no signer to make the real one with. So no request is sent
+for it, and a response left over from an earlier run is still imported. Each problem is written on `err` when it is found, so a bank can have two such lines. A consent that is simply not there (`consent` null without an error) is not a
 problem of the bank: its accounts get `no-consent`.
 
 The store path and the store key are read once per command, and the credentials and the stored consent once per bank. Banks may
@@ -245,15 +245,110 @@ and the later ones that only wait give 0.
 `src/import-command` imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store`,
 `src/adapters/enable-banking`, `src/ingest` and `src/consent-command`. From the last one it uses only `readBankConsent` and
 `aggregatorOptions`. It imports no package and no `node:` built-in, and adds no dependency. Only the file
-`src/import-command/start.ts` imports `src/secret-refs` (`src/secret-refs/SPEC.md` SR1). T081 amends these rules for the entry
-file `main.ts` only.
+`src/import-command/start.ts` imports `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
+
+The one exception is the entry file `main.ts` (T081). It imports only this module's index file, the index file of
+`src/adapters/enable-banking`, `node:module` and `node:path`. It is the only file of the module that uses the global `process`,
+`import.meta`, the global `fetch`, the real clock and a timer.
 
 <a id="entry-file"></a>
 
 ### Entry file
 
-Not specified yet. T081 writes this section with its criteria, the requirements for whoever starts the command and the check by
-hand (§Out of scope). It gives `ImportCommandIo` the parts of the real process and changes nothing of §Import command.
+`main.ts` is the program behind the command (T081). It exports nothing, and no other file imports it. It holds no logic of the
+import: it gives `ImportCommandIo` the parts of the real process, and everything else is `runImportCommand`.
+
+| Command | Runs |
+|---|---|
+| `pnpm finance:import` | `node --disable-sigusr1 src/import-command/main.ts` |
+
+```ts
+// ---- main.ts: the program. It exports nothing. ----
+```
+
+It does these steps in order:
+
+1. **Check the start.** When `process.execArgv` does not hold `--disable-sigusr1`, it writes the line `finance import: start
+   Node.js with --disable-sigusr1` to stderr and ends with exit code 1 (ADR 0017: the process holds the store key and the
+   signing key). It has then read no argument, variable or file, and has loaded no other file of the app. The flag in
+   `NODE_OPTIONS` alone is refused too, because it is not in `process.execArgv` [L, `src/push-command/SPEC.md` §Entry file].
+2. **Output.** An error of the standard output or standard error, for example because the reading program is gone, is ignored.
+   Without a listener it would end the process in the middle of the run with exit code 1 [L, tried on Node.js 26.13.1 on
+   2026-12-26].
+3. **Signals.** After the first SIGINT, SIGTERM or SIGHUP, `stopped()` is true for good. The handlers are never removed, so
+   every later one of these signals is ignored: the account that has started is finished and its answer is stored (§Stop
+   signal). Only SIGKILL, or another signal without a handler, ends the command at once; that is safe (§Failures).
+4. **Load** `src/import-command/index.ts` and `src/adapters/enable-banking/index.ts`. They are loaded only now, so a signal
+   while they load counts as a stop before the run. As in `src/push-command/main.ts`, a relative `.js` specifier is retried as
+   `.ts`. When loading fails, it writes `finance import: unexpected error` and ends with exit code 1, without the error's text.
+5. **Run** `runImportCommand` with:
+
+   | Field | Value |
+   |---|---|
+   | `args` | the arguments after the program file |
+   | `env` | the process's environment |
+   | `repoDir` | the repository's directory, from the location of `main.ts` and never from the working directory |
+   | `factsPath` | `<repoDir>/data/facts.json` |
+   | `out`, `err` | one line plus a line feed to stdout and stderr |
+   | `stopped` | step 3 |
+   | `now` | the current time |
+   | `sleep` | resolves after that many milliseconds, by a timer |
+   | `http` | `createHttpClient(globalThis.fetch)` |
+
+6. **End** with its result as the exit code. Steps 1 and 4 end in the same way. The command first waits until both outputs have
+   taken everything that was written, or have failed, and then ends the process at once with `process.exit`. This differs from
+   the push command, which ends when nothing is left to do. Here that can take long: after a request that ran into its time
+   limit before the connection was made, Node.js goes on trying to connect, for about 10 s per such request [L, tried on
+   26.13.1 on 2026-12-26]. The longest time of §Stop signal would then not hold. By now the store is closed and nothing else is
+   left to finish.
+
+The base URL comes from the facts file only. No config option, argument or variable of the app names another one, and the
+command opens no listening port.
+
+<a id="starting-the-command"></a>
+
+#### Starting the command
+
+Requirements for whoever starts the command, by hand or with a scheduler. The app checks only the first one:
+
+- Node.js gets `--disable-sigusr1` on its command line. Other options that open the inspector, such as `--inspect`, are not
+  used, not even through `NODE_OPTIONS`.
+- A scheduler or service manager runs `node --disable-sigusr1 <repository>/src/import-command/main.ts` itself and does not go
+  through `pnpm`, which can lose the exit code after a stop signal [L, `src/push-command/SPEC.md` §Starting the command]. The
+  `package.json` script is for use by hand.
+- The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. No secret is put in the environment or in an argument.
+- The environment and the options hold nothing that weakens or shows the connection: not `NODE_TLS_REJECT_UNAUTHORIZED`, which
+  can turn off the check of certificates [L]; not `NODE_DEBUG`, which can print the path of each request, and so the `uid` of
+  an account, to stderr [L, tried on Node.js 26.13.1 on 2026-12-26]; and not `--tls-keylog`.
+- It is started often, for example every 15 minutes. The time between two starts is how late a fetch can be after its sync
+  time; most starts find nothing due, send no request and give 0. Starts that overlap are safe (§Failures).
+- After exit code 1 or 2 it is not started again at once, but at the next planned time. A new start does not repeat a fetch
+  that failed: that account is not due before its next sync time.
+- After its stop signal, a service manager waits longer than the longest time of §Stop signal before it sends SIGKILL. Ending
+  it earlier is safe, but the answer that was on its way is lost, and that attempt counts for the day.
+
+<a id="check-by-hand"></a>
+
+#### Check by hand
+
+The user of the app does this check once, **before first use**. It does not hold back the merge. No AI session and no automated
+test does it. It uses the aggregator's test bank with synthetic data [V] (fact `enable_banking.mock_aspsp`), a test store and a
+test config with at least two linked accounts, and a consent given with the consent command, whose entry file must exist first.
+
+The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T081:
+never a host, address, id, key, path or real value. An account that was fetched is due again once a time of `sync.times` in the
+test config has passed; the user of the app sets the times to fit the steps.
+
+| # | Step | Expected |
+|---|---|---|
+| H1 | `pnpm finance:import` when every account is due | exit 0; each account `fetched, transactions ok, balance ok` with its import |
+| H2 | The same command again at once | exit 0; each account `skipped, not-due`; no `call` line, so no request |
+| H3 | `revoke` of the consent command, then the import | exit 2; each account `skipped, no-consent`; no `call` line |
+| H4 | A new consent; when the accounts are due, start with `node` directly and press Ctrl+C at the first `call` line. When every account was done before that, repeat it once they are due again | the command ends by itself with exit 2; the account that had started is complete, a later one `skipped, stopped`; `stopped by a signal` |
+| H5 | The scheduler starts the command as §Starting the command says, once when an account is due and once when none is | the scheduler reports exit code 0 both times, and its log has the lines of H1 and H2 |
+| H6 | Read the output of every step, also in the scheduler's log | no amount, balance, description, token, address or personal detail |
+
+If a step fails, a new task repairs it before first use.
 
 ## Acceptance criteria
 
@@ -266,7 +361,8 @@ consents are saved with `consents.save`. No test uses the internet, a real key o
 - [ ] IC1 `src/import-command/index.ts` exports exactly `runImportCommand` and the type `ImportCommandIo`. The module imports
       only what §Imports and disk allows, `start.ts` is its only file that imports `src/secret-refs`, and `package.json` has
       no new dependency. The test-writer adds `src/import-command/start.ts` to the list of importers in the approved test of
-      SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
+      SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included. Amended by T081: the entry file `main.ts`
+      and its script are the exception (IE1).
 - [ ] IC2 Each of these gives 1 with its message of §Messages, nothing on `out`, no request and no changed row of the import
       data or `bank_consents`: an argument; an unset `FINANCE_CONFIG`; a config that is not valid; a config without
       `ingest.fetch`; a facts file that is missing; each of the eight facts of step 4 with the value "unknown", left out of
@@ -316,6 +412,63 @@ consents are saved with `consents.save`. No test uses the internet, a real key o
       `now` or `stopped` throws at its first call (1, `unexpected error`), and after every refusal from step 7 on.
 - [ ] IC12 The examples N1 to N12 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
+### Entry file (T081)
+
+Tests start `main.ts` as a child process from an unrelated working directory, with `--disable-sigusr1` unless stated, and with
+temporary directories, keys made by the test and synthetic values. IC2 to IC12 still hold.
+
+No test may reach the aggregator, and the repository's own facts name it. So a test starts the repository's own `main.ts` only
+where the command ends before the store is opened (IE2 and IE3). Every other test starts a **copy**: the program files in a
+temporary directory, with a link to the installed packages and a synthetic `data/facts.json` whose base URL is
+`https://127.0.0.1:<port>`. On that port, a small TCP server of the test never completes a TLS handshake, so no certificate is
+needed. "The closing server" ends each connection after the first bytes, and gets one connection per request. "The silent
+server" keeps it open and never answers; a request then ends at `request_timeout_ms`, and the next one can use the same
+connection, so requests are counted by their `call` lines there [L, both tried on Node.js 26.13.1 on 2026-12-26 with
+`createHttpClient`]. The account gets `network` for that part in both cases.
+
+- [ ] IE1 (amends IC1) `src/import-command/main.ts` exists, exports nothing and is imported by no file. It imports only what
+      §Imports and disk names for it. Every other file of the module still meets IC1, and `index.ts` exports no new name.
+      `package.json` has the script `finance:import` with exactly `node --disable-sigusr1 src/import-command/main.ts`, no other
+      changed script and no new dependency.
+- [ ] IE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
+      command gives 1, an empty stdout and on stderr only `finance import: start Node.js with --disable-sigusr1`. This also
+      holds with an argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+- [ ] IE3 The repository's own `main.ts`: a config without any account gives 0 and `no account is configured`; one with
+      accounts only at a bank on another route gives 2 and `skipped, no-route` for each; an argument and an unset
+      `FINANCE_CONFIG` each give 1 with the message of §Messages. With accounts at a bank on the route and a secrets directory
+      inside the repository, the command gives 1 and only the message of `formatSecretError` for that directory, so it has found
+      the repository's own facts file and all eight facts have the right form. No case has a `call` line.
+- [ ] IE4 A copy with the closing server gives E4: exit code 2, and the server got one connection for each `call` line. A second
+      start at once gives E5: exit code 0 and no connection. A copy without `data/facts.json` gives 1 and `facts: cannot be
+      read`, also when the working directory has a valid `data/facts.json`.
+- [ ] IE5 With the closing server, `max_retries` 1 and `retry_backoff_ms` 500, each of the four parts has a `call` line for
+      attempt 1 and one for attempt 2, and the command takes at least 4 × 500 ms.
+- [ ] IE6 While the first request waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent once, gives E6: exit
+      code 2, not ended by a signal, the first account finished with both its requests, and no request for the second one. The
+      same holds when all three signals are sent every few milliseconds until the first `call` line is on stderr (E7). In each
+      case the process is gone within 5 s after its last line, although the silent server still holds a connection open.
+- [ ] IE7 A stop signal that comes while the files are loaded gives 1, an empty stdout, `finance import: stopped by a signal
+      before the run` and no connection. The test uses a copy in which the module's index file first sends SIGTERM to its own
+      process and lets it arrive, and then gives the real `runImportCommand`.
+- [ ] IE8 While the first request waits for the silent server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`,
+      the process listens on no port, and it goes on running. After a SIGTERM it then ends by itself with exit code 2. The same
+      check on a small test program that runs without the flag does see an inspector, so the test can fail. Both use a free
+      inspector port, and `request_timeout_ms` outlasts the check.
+- [ ] IE9 When the reading ends of stdout and stderr are closed before the first line, the command with the closing server still
+      gives 2 and has sent both requests of both accounts. The next start gives E5, so the attempts were stored.
+- [ ] IE10 In a copy without the link to the packages, and in one without `src/ingest`, the command gives 1, an empty stdout and
+      on stderr only `finance import: unexpected error`, with no path.
+- [ ] IE11 In a copy whose module index file is a stand-in for `runImportCommand`, the stand-in gets exactly the fields of
+      `ImportCommandIo`: `args` are the arguments given; `env` has a variable set by the test; `repoDir` is the directory of the
+      copy, and `factsPath` its `data/facts.json`; `now()` lies between the start and the end of the child process; `sleep(300)`
+      takes at least 300 ms (less a few for the timer's rounding); `stopped()` is false before a SIGTERM and true after it; and
+      `http` gives the status and body of a plain HTTP server of the test on localhost. The results 0, 1 and 2 each become the
+      exit code. When the stand-in writes 1 MiB of lines to `out` and `err` just before its result and leaves a timer of 60 s
+      open, every line arrives and the process is gone within 5 s after the last one.
+- [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
+
+Not a test: every step of §Check by hand is done by the user of the app before first use.
+
 ## Invariants
 
 Property tests with generated configs, stored consents, answers of the fake `HttpClient`, clocks and stop signals:
@@ -330,6 +483,12 @@ Property tests with generated configs, stored consents, answers of the fake `Htt
   of its bank. No request is sent for an account whose line is `skipped`.
 - A problem of one bank changes no line of another bank's accounts.
 - No line holds a marker from an amount, a text, an id of the aggregator, a secret, an argument or an answer.
+
+For the entry file (checked by IE2 to IE11, not by property tests, because every case starts a process):
+
+- The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
+- Every line that the app writes has a form of §Output or §Messages, or is the line about `--disable-sigusr1`.
+- Without `--disable-sigusr1` in `process.execArgv`, nothing of the config, the secrets, the store or the facts is read.
 
 ## Synthetic examples
 
@@ -361,9 +520,30 @@ stated:
 | N11 broken clock | `now` gives an invalid `Date` from the start | nothing | `unexpected error`; no request | 1 |
 | N12 unknown fact | `enable_banking.rate_limit_pause` has the value "unknown" | nothing | `fact enable_banking.rate_limit_pause: unknown` | 1 |
 
+Entry file (T081). The same config, but `main.ts` is started as a child process with `--disable-sigusr1` unless stated, and:
+
+- the clock is the real one, so the stored consent of `bank-b` ends 30 days after the start of the test, and `sync.times` has
+  one time, about 12 hours from then in `sync.timezone`. An account without an attempt is due, and after an attempt it is not
+  due again while the test runs;
+- from E4 on, a copy with the closing or the silent server as base URL is used, with `request_timeout_ms` 2000 and
+  `max_retries` 0.
+
+Lines on stderr are shown without `finance import: `.
+
+| # | Situation | stdout | stderr | Exit |
+|---|---|---|---|---|
+| E1 no flag | `node src/import-command/main.ts` | nothing | `start Node.js with --disable-sigusr1` | 1 |
+| E2 flag in the environment | as E1, with `NODE_OPTIONS=--disable-sigusr1` | nothing | as E1 | 1 |
+| E3 an argument | `main.ts --now` | nothing | `the command takes no arguments` | 1 |
+| E4 no connection | the closing server | `acc-003: fetched, transactions network, balance network`; `acc-004: fetched, transactions network, balance network` | `call transactions, status -, attempt 1`; `call balances, status -, attempt 1`; the same two again | 2; four connections |
+| E5 again | E4, then the same command at once | `acc-003: skipped, not-due`; `acc-004: skipped, not-due` | nothing | 0; no connection |
+| E6 stopped | the silent server; SIGTERM once the first request has reached it | `acc-003: fetched, transactions network, balance network`; `acc-004: skipped, stopped` | `call transactions, status -, attempt 1`; `call balances, status -, attempt 1`; `stopped by a signal` | 2 |
+| E7 stopped many times | as E6, with the three signals every few milliseconds until the first `call` line | as E6 | as E6 | 2 |
+
 ## Config options
 
-No new config option and no argument. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
+No new config option and no argument, also not in T081. The command reads these existing fields (`src/config/SPEC.md`); all
+values are synthetic:
 
 | Name | Type | Default | Use here | Example |
 |---|---|---|---|---|
@@ -384,10 +564,10 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 
 ## Out of scope
 
-- Follow-up task: Import command: entry file and start by an outside scheduler. This is T081. It specifies and builds
-  `main.ts` with the check of `--disable-sigusr1` (ADR 0017), the stop signals and the real clock and HTTP client; the script
-  `finance:import`; the requirements for whoever starts the command; and the check by hand before first use. It follows
-  `src/push-command/SPEC.md` §Entry file.
+- Checking for `--inspect` and similar options, for a later option that turns `--disable-sigusr1` off again, or for the
+  variables and options that weaken or show the connection (§Starting the command states the requirements).
+- An upper limit for `retry_backoff_ms` and `request_timeout_ms`. A timer of Node.js above 2147483647 ms, about 24 days, ends
+  after 1 ms [L, tried on 26.13.1 on 2026-12-26]; the config accepts such a value.
 - A route for the SB1 adapter, until that adapter has a spec. Until then its accounts are `no-route`.
 - Any change to the due rule, the order of a run, the import of a stored response or the aggregator route (`src/ingest`).
 - Fetching on demand, importing one bank only, and a preview: the command takes no arguments.
@@ -412,3 +592,9 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
   `request_timeout_ms`, a request ends earlier, with the same kind `network`. The longest time of §Stop signal still holds.
 - Whether a scheduler or its log keeps the output for long is part of the installation [U]. The lines hold no financial data,
   but the ids of accounts and banks from the config, and when the accounts were fetched.
+- No automated test runs a complete import through `main.ts`: that needs a server with a certificate that Node.js trusts. IE4
+  shows that the real client sends the requests, IE11 that it gives an answer back, IC6 that answers are imported, and H1 that
+  it works together [U].
+- When someone starts the command by hand, a second Ctrl+C does nothing until the account in progress is finished, which can
+  take as long as §Stop signal says. SIGKILL is safe but loses the answer. Ending at the second signal would be possible; it is
+  not done, so that an answer is not lost and all commands behave the same [U].

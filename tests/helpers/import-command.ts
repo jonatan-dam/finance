@@ -155,7 +155,7 @@ export const adapterOf =
 
 /** Writes the facts of the examples, after `edit` has changed the list. */
 export function configureFacts(
-  setup: Setup,
+  setup: Pick<Setup, "factsPath">,
   edit: (facts: JsonObject[]) => JsonObject[] = (facts) => facts,
 ): void {
   const facts = SETUP.facts.map(({ id, value, unit }) => fact(id, { value, unit }));

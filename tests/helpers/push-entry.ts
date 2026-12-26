@@ -168,13 +168,17 @@ export type Command = {
 
 const commands = new Set<Command>();
 
-/** Starts Node.js with exactly these arguments and this environment, in a process group of its own. */
+/**
+ * Starts Node.js with exactly these arguments and this environment, in a process group of its own. The working
+ * directory is a new one, unrelated to the repository, unless given.
+ */
 export function startNode(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>> = {},
+  cwd: string = tempDir(),
 ): Command {
   const child = spawn(process.execPath, args, {
-    cwd: tempDir(), // unrelated to the repository
+    cwd,
     env,
     stdio: ["ignore", "pipe", "pipe"],
     detached: true,
