@@ -70,7 +70,7 @@ This task has no code. The task that builds the matching takes these over (`src/
       `id`s in the test have none, because a result does hold those.)
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Transfer matching of `src/reconcile/SPEC.md` with TM1 to TM12, property tests, 22 examples, a config section,
   three follow-up tasks and the open questions; `src/reconcile/CLAUDE.md`; references in three other specs. Commit:
   `T086: hand-off spec`.
