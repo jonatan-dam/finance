@@ -51,7 +51,7 @@ The full text is in `src/import-command/SPEC.md` § Acceptance criteria. This ta
 - [ ] IC12 The examples N1 to N12.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** first session: the SPEC and `CLAUDE.md` of `src/import-command`; the amendment of SR1 for
   `src/import-command/start.ts`; matching references in the specs of `src/ingest` and `src/consent-command`. Second session:
   the task was above the limit of 12 criteria, so the entry file with its 10 criteria left the SPEC and is follow-up work
