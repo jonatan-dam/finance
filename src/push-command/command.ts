@@ -323,6 +323,7 @@ async function runAndSave(
       p.config.accounts.map((a) => a.id),
       (id) => (p.records.get(id) ?? NO_RECORDS).positions,
       maxDeletes,
+      new Set(),
     ))
       out(line);
     for (const line of runProblemLines(run)) err(line);
