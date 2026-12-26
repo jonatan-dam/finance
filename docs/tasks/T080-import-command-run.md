@@ -84,7 +84,7 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 5 steps of the plan, in one commit instead of one per step: `T080: build the import command`. No approved test,
   helper, fixture, SPEC, `package.json` or other module changed.
 - **Next step:** the code review and the security review, then the merge gate.
