@@ -1,6 +1,6 @@
 // T080 import command: the examples N1 to N12 (src/import-command/SPEC.md § Synthetic examples; criterion IC12, and N9
 // for IC11). The whole of stdout and stderr is compared. `command` checks the general rules after every run.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   CREDENTIALS,
@@ -10,6 +10,8 @@ import {
   reply,
   withBankC,
 } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
@@ -31,6 +33,8 @@ import {
   withoutCalls,
   world,
 } from "../../tests/helpers/import-command.js";
+
+afterEach(removeTempDirs);
 
 const NOT_DUE = [skipped("acc-003", "not-due"), skipped("acc-004", "not-due")];
 

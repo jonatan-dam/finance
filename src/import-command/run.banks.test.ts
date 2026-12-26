@@ -2,7 +2,7 @@
 // earlier run (src/import-command/SPEC.md § One bank, § Accounts without a route; criteria IC6, IC7 and IC8).
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   bankIn,
@@ -16,6 +16,8 @@ import {
   withBankC,
   withStore,
 } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
@@ -38,6 +40,8 @@ import {
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import type { JsonObject } from "../../tests/helpers/json.js";
 import { storedRecords } from "../ingest/index.js";
+
+afterEach(removeTempDirs);
 
 const PROBLEMS = [skipped("acc-003", "bank-problem"), skipped("acc-004", "bank-problem")];
 

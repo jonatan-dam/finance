@@ -3,9 +3,11 @@
 // the first request, is in run.examples.test.ts.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { CREDENTIALS, withoutRoute } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
@@ -22,6 +24,8 @@ import {
   withBankA,
   world,
 } from "../../tests/helpers/import-command.js";
+
+afterEach(removeTempDirs);
 
 const fail = (): never => {
   throw new Error("synthetic failure");

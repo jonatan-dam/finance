@@ -1,7 +1,7 @@
 // T080 import command: the lines and the exit code of whole commands (src/import-command/SPEC.md § Output, § Exit codes,
 // § Accounts without a route; criteria IC9 and IC10). `command` checks the form of every line, the markers and the one
 // line per account. `busy` cannot be brought about through ImportCommandIo: output.test.ts covers it.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   bankIn,
@@ -14,6 +14,8 @@ import {
   reply,
   withBankC,
 } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   askedFor,
@@ -39,6 +41,8 @@ import {
 import type { JsonObject } from "../../tests/helpers/json.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { withRaw } from "../../tests/helpers/scenarios.js";
+
+afterEach(removeTempDirs);
 
 /** Puts the accounts of the config in this order. */
 const accountOrder =
