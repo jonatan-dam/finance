@@ -1601,7 +1601,7 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list and wiring the run: T061 (`src/store/SPEC.md` §Pushed lists and
   `src/push-command/SPEC.md`). It resolves the secrets, has a preview flag, and calls `close` when `stopped`
-  resolves. Its records come from a synthetic file until ingest stores records.
+  resolves. Its records come from the store since T084; a synthetic file stays as a test input.
 - The entry file of the push command, how it is started, and the steps of the check by hand: T062
   (`src/push-command/SPEC.md` §Entry file). T062 also adds M6 and M7 here, for two T056 points without a test.
 - Storing records and balances, the fetch and the schedule (ingest and store).

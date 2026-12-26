@@ -1194,7 +1194,8 @@ Follow-up tasks, each tested and merged on its own, in this order:
   E10). Needed before first use. Not part of T078.
 
 Not planned here:
-- The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command.
+- The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command
+  (`src/push-command/SPEC.md`, T084).
 - Alerts for an expiring consent (they can use `readBankConsent`), and the balance check.
 - A local listener or web page that receives the redirect; opening a browser; consents for the SB1 adapter.
 - Reading a bank's maximum consent length from the aggregator, and listing banks.

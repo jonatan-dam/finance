@@ -33,10 +33,56 @@ Not in this task:
 - The check of `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_DEBUG` in the push command.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/push-command/SPEC.md` § Acceptance criteria, "Stored records (T084)". The example numbers and "C1", "F", "§" are those of
+that SPEC. PC3 to PC11 and PE1 to PE9 still hold as written, with `--records` where they use a records file; only PC1, PC2 and PE3 (with
+example E3) are amended. The tests phase may change exactly these checks in approved tests: the list of allowed index files (PC1), the
+usage text (PC2, PE3, E3), the cases of PC2 with no arguments and with `--preview` alone, and the case of PE3 and E3 without
+arguments. Allowed forms of output lines in test helpers may get the two new lines. The store is a real one in a temporary directory,
+filled through `store.imports.commit` with synthetic documents. Without `--records` unless stated.
+
+- [ ] PS1 (amends PC1) The module imports only the six index files of §Imports and disk, and from `src/ingest` no value but
+      `storedRecords`. `index.ts` exports the same names as before, and the type `PushCommandIo` is unchanged. `package.json`
+      has no new dependency and the same script `finance:push`.
+- [ ] PS2 (amends PC2) No arguments, and `--preview` alone, are accepted and use the stored records. Every other refused case of
+      PC2 still gives 1, now with `usage: [--preview] [--records <absolute path>]`. A wrong argument is refused before the
+      config is read.
+- [ ] PS3 With pending, booked and vanished records stored for two mapped accounts, a push creates exactly one entry for each
+      pending or booked record from the start date on, in the Actual account of its own account, with the record's id and its
+      amount in øre unchanged. It gives 0 and saves the lists. The same command again makes no `create`, `update`, `remove` or
+      `sync` call and gives 0. With `--preview` no write or `sync` call is made and nothing is saved.
+- [ ] PS4 A mapped account without stored records gives `done` (or `planned`) with only zeros, and its saved list keeps its ids.
+      With no stored records at all the command gives 0. Stored data that is not valid for an account that is not mapped
+      changes nothing: the account is `unmapped`, and the command gives 0.
+- [ ] PS5 With `--records F`, the stored records are not used: with other records stored for `acc-001` and a record that is not
+      valid for `acc-002`, the calls, the output, the saved lists and the exit code are those of C1. Without `--records`, a
+      records file that exists changes nothing.
+- [ ] PS6 When one stored record among valid ones of `acc-001` is not valid, `err` has `finance push: acc-001: stored records not
+      read: stored-invalid` once and before the first `call` line, and `out` has `acc-001: not pushed, records not read` in
+      its place in config order. No client call names the Actual account of `acc-001`, and its saved list is unchanged.
+      `acc-002` is pushed and saved, and the result is 2. The same holds with `--preview`, where nothing is saved, and for a
+      record that the store cannot open (kind `storage`).
+- [ ] PS7 When the records of every mapped account cannot be read, the result is 1, `createClient` is not called, `out` is empty,
+      `err` has exactly one line per mapped account in config order, and no saved list changes.
+- [ ] PS8 With `acc-001` left out: a run that stops at `open` gives `not done` for `acc-002`, still `not pushed, records not read`
+      for `acc-001`, and 2; and when `stopped` has resolved before step 8 the result is 1 with `stopped by a signal before
+      the run`. A failing `pushedLists.get` gives 1 with only its own message, also when stored records are not valid.
+- [ ] PS9 With distinctive markers in the id, keys, description, `fields` and `rawRef` and a distinctive amount of stored records,
+      valid and not valid, no line of `out` or `err` holds a marker, and every line has a form of §Output or §Messages. The
+      import data of every account (state, revision, records, events, balances) is the same before and after each command.
+- [ ] PS10 (amends PE3) `main.ts` started from another working directory: `--records` without a path gives 1 and the usage
+      message (E3 as amended); no arguments with a config without a mapped account gives 0 and `no account is mapped to
+      Actual` (E8); no arguments with a stored record and the refusing server gives 2 and the output of E5 (E9).
+- [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for the spec gate.
+- **Done:** commit `T084: hand-off spec`. The SPEC of the push command describes the stored records as its normal source: § Purpose, Arguments, Source of the
+  records (new), Order of a command, Output, Messages, Exit codes, Imports, Starting the command, Check by hand (H11 to H14),
+  criteria PS1 to PS11, invariants, examples D1 to D10, E8 and E9. The other specs no longer call this work still to be done.
+- **Next step:** the spec gate, then the tests phase for PS1 to PS11 and the invariants "Also with generated stored records".
+- **Failing checks:** none known; no code or test was changed. The approved tests still describe the old behaviour.
+- **Files changed:** `src/push-command/SPEC.md`, `src/push-command/CLAUDE.md`, `src/ingest/SPEC.md`, `src/actual-sync/SPEC.md`,
+  `src/import-command/SPEC.md`, `src/consent-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - One task: the change is one new source of records in a command that exists, and no part of it is of use alone. [U]
@@ -51,6 +97,20 @@ Already fixed by approved specs, to keep:
 - Nothing is printed but the fixed forms: no record id, description, amount or date (`src/push-command/SPEC.md` § Output).
 - All reads that can lead to a refusal come before the client is made, and exit code 1 means that no client was made (§ Exit
   codes). A `pushed` list is saved only for a `done` account, and never in a preview.
+
+Decided in the spec phase (unattended, so each is the recommended answer):
+- The proposed answers below are taken over as they are. [U]
+- When the stored records of every mapped account cannot be read, the command gives 1 and makes no client, because there is
+  nothing to push. This narrows the proposed exit code 2 to the case where another account can still be pushed. [U]
+- A left-out account has two lines: one on stderr with the kind, at once, and `not pushed, records not read` in the summary. So
+  the summary still has one line per configured account, and the kind is known even when the run ends with an exception. [U]
+- A rejection of `storedRecords` counts as kind `storage`, as the command already does for the saved lists. [U]
+- An `invalid` line is not expected for stored records: `storedRecords` already checks the account, the ids, the dates and the booking
+  date that `planPush` checks. So there is no criterion for its position. [L] (read from the code of both modules)
+- The app does not check that `--records` is used with a test store only; the SPEC states it as a requirement. [U]
+- The two Node.js variables of T082 stay unchecked here: the library's process, which makes the connection, gets an empty
+  environment. [V] (read from `src/actual-sync/library-process.ts`)
+- 11 criteria, so the task is not split. [U]
 
 Proposed answers for the spec phase:
 - Without `--records` the command pushes the stored records. `--records <path>` stays as an optional test input with its present
@@ -68,6 +128,12 @@ Proposed answers for the spec phase:
 ## Before first use
 For the user of the app, with a local test server, an invented budget, a test store and synthetic data only:
 - The check by hand H1 to H10 of `src/push-command/SPEC.md` § Check by hand, if it is not done yet (table in the task file of T062).
-- After an import from the aggregator's test bank into the test store (check by hand of T081): `pnpm finance:push --preview`, then
-  `pnpm finance:push`, then the same again. Expected: a plan without changes in Actual; the entries in Actual's own app with the
-  right date, amount and cleared status; then nothing created, updated or deleted. The spec phase gives the final steps.
+- H11 to H14 of the same section, after H1 of the check by hand of the import command (T081), with the same test store. Results,
+  only `ok` or a generic description:
+
+| Step | Date | Result |
+|---|---|---|
+| H11 preview of the stored records | | |
+| H12 push of the stored records | | |
+| H13 the same push again | | |
+| H14 the output holds no financial data | | |
