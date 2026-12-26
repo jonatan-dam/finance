@@ -3,13 +3,13 @@
 import { type BaselineSource, createBaselineSource } from "../store/index.js";
 import { MAX_RECORDS_FILE_BYTES } from "./limits.js";
 
-export const USAGE_MESSAGE = "usage: [--preview] --records <absolute path>";
+export const USAGE_MESSAGE = "usage: [--preview] [--records <absolute path>]";
 export const PATH_MESSAGE = "the records file path must be absolute, without ..";
 
 export type CommandArguments = {
   readonly mode: "push" | "preview";
-  /** Reads the records file; touches no disk until called. */
-  readonly records: BaselineSource;
+  /** Reads the records file; touches no disk until called. Null: the stored records are the source. */
+  readonly records: BaselineSource | null;
 };
 
 export type ArgumentsResult =
@@ -35,12 +35,13 @@ export function parseArguments(args: readonly string[]): ArgumentsResult {
       return usage;
     }
   }
-  if (path === null) return usage;
+  const mode = preview ? "preview" : "push";
+  if (path === null) return { ok: true, value: { mode, records: null } };
   let records: BaselineSource;
   try {
     records = createBaselineSource({ path, maxBytes: MAX_RECORDS_FILE_BYTES });
   } catch {
     return { ok: false, message: PATH_MESSAGE };
   }
-  return { ok: true, value: { mode: preview ? "preview" : "push", records } };
+  return { ok: true, value: { mode, records } };
 }
