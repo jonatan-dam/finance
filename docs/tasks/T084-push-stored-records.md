@@ -85,8 +85,9 @@ The tests phase may change exactly these checks in approved tests and their help
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; ready for the plan gate.
-- **Done:** `docs/tasks/T084-plan.md`, 4 steps in three files of `src/push-command`; commit `T084: hand-off plan`.
+- **Phase and state:** implement, done; ready for review.
+- **Done:** all 4 steps of the plan, without deviations. Commits `T084: summary line of a left-out account`, `T084: run without
+  the left-out accounts` and `T084: push the stored records without a records file`.
 - **From the tests phase:** commit `T084: hand-off tests`. The public API does not change, so there are no new stubs. Test
   files, all in `src/push-command/`:
   - `push-command.stored-examples.test.ts` (new): PS11, the examples D1 to D10.
@@ -102,10 +103,12 @@ The tests phase may change exactly these checks in approved tests and their help
 - Proof: 156 tests in 8 files pass with the throwaway implementation. Shown to fail: 66 on the stubs, 47 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 43. Slow (over 1 s): none.
 - **Not a test:** the `package.json` half of PS1 (the script, no new dependency), as for PC1 and PE1: no change in `src/` can make
   such a test fail. The reviewer checks that `package.json` is unchanged; B15 pins the dependencies.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 75 failures, as intended before the code is written: 66 new and amended tests of
-  `src/push-command`, and 9 of B11 and B14, which fail in the AI sandbox only.
-- **Files changed:** `docs/tasks/T084-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** `pnpm check` outside the sandbox, then the code review and the security review.
+- **Failing checks:** in the AI sandbox only: 9 tests of B11 and B14 in `pnpm test` (10439 others pass), and `pnpm format:check`,
+  which cannot read a placeholder file that the sandbox makes (it reports nothing else). The parts of `pnpm check` were run
+  separately, side by side; types, lint, tools tests, golden, fixtures, secrets and public check pass.
+- **Files changed:** `src/push-command/arguments.ts`, `src/push-command/command.ts`, `src/push-command/output.ts`,
+  `docs/STATUS.md`, this file. `package.json` is unchanged.
 
 ## Decisions and assumptions (with labels)
 - Plan phase: the handling of a left-out account is built before the stored records become the source, so no step pushes an account
