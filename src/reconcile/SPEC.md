@@ -144,7 +144,8 @@ A balance is used when all of this holds:
 1. Its `balanceType` equals `rules.balanceType`, and its `day` is not before a non-null `rules.from`. So after a change
    of the type in the config, the comparison starts again with balances of the new type.
 2. `importedTo` is not null, and `day ≤ importedTo`. Else no transactions have been imported for that day yet, for
-   example because their import failed while the balance was saved.
+   example because their import failed while the balance was saved. When a later import moves `importedTo` to that day
+   or past it, the balance is used from then on, so one import can make several balances usable at once (example B18).
 3. `referenceDate` is null, or no record that counts for the balance has a `bookingDate` after it. Else the bank dates
    the balance earlier than a record that it had already delivered, and the stored data cannot tell whether the balance
    includes that record.
@@ -251,6 +252,10 @@ account and the `to` of a gap name one condition, so each gap can be reported on
 alert's text has no amount (`src/alerts/SPEC.md` §Invariants); it can name the command. What alerts do with `error`, and
 with an account that has been `unknown` or has had `newerNotCompared` above 0 for a long time, is decided there.
 
+Today `src/alerts/CLAUDE.md` §Imports forbids alerts to import `reconcile`. The spec task of the balance alert changes
+that rule before any code: `src/reconcile/index.ts` moves to the allowed imports, only for `checkBalances` and types.
+The other direction stays forbidden (`src/reconcile/CLAUDE.md` §Imports), so there is no import cycle.
+
 #### Privacy and imports
 
 - Results hold amounts and days and are financial data. This module logs nothing, and no error or message of it carries
@@ -329,9 +334,14 @@ Property tests for `compareBalances`, over generated balances and records:
   `equal` with difference 0, or `unknown`, whatever the booking dates (one type, `owed_negative`).
 - Adding the same amount to all balances changes nothing. So a constant credit limit in the balance has no effect.
 - Turning the sign of all balances round and choosing the other `sign` gives the same result.
-- When at least one booked record exists, adding a balance with a higher number and a later day (with `importedTo` moved
-  to that day), and records with higher numbers, never changes the days or the difference of a gap that stays; it can
-  only remove earlier gaps, confirm them, and add one at the end.
+- One new response at a time. Take an input with at least one booked record, a non-null `importedTo` and no balance whose
+  `day` is after `importedTo`. Add one balance whose number is higher than every number in the input and whose `day` is
+  on or after `importedTo`, move `importedTo` to that day, and add any records whose numbers are also higher than every
+  number in the input. Then the list of gaps stays the same, or loses one run of gaps that follow each other, or gets
+  one new gap at its end; an `unknown` result counts as an empty list. A gap that stays keeps its days and its
+  difference, and a confirmed gap that stays is still confirmed. When the input has a balance after `importedTo`, this
+  need not hold: moving `importedTo` can then make that balance usable too (§Which balances are used, rule 2), and
+  several gaps can be added at once (example B18).
 
 ## Synthetic examples
 
@@ -364,6 +374,7 @@ is `"ITBD"`, and `newerNotCompared` is 0.
 | B15 debt as a positive balance | `[20000, 25000]` | `r0`, (2, 03-02, −5000) | `sign` `owed_positive` | `equal`, compared 2, difference 0 |
 | B16 another type | `[100000, 90000, 90000]`, the first of type `"CLBD"` | none | | balance 1 is not used: `equal`, 03-02 to 03-03, compared 2, difference 0 |
 | B17 start day | as B3 | `r0` | `rules.from` 03-02 | balance 1 is not used: `equal`, 03-02 to 03-03, compared 2, difference 0 |
+| B18 B12 after the next import | `[100000, 88000, 80000, 70000]` | as B12 | `importedTo` 03-04 | balance 3 is now used too: `mismatch`, 03-01 to 03-04, compared 4, difference −18000, gaps 03-02 to 03-03 of −8000, confirmed, and 03-03 to 03-04 of −10000, not confirmed |
 
 ## Config options
 
@@ -389,11 +400,20 @@ New fields, not in `src/config` yet (first follow-up task). They are optional, s
 Later work for the balance check, in the order in which it must be built:
 
 - Follow-up task: Config: balance check settings. It adds the new fields of §Config options to `src/config` and to the
-  example config.
+  example config. `src/config/SPEC.md` rejects unknown keys, so its §Public API (`BankProfile`, `AccountConfig`), its
+  schema rules and its §Config options get the fields first.
 - Follow-up task: Ingest: read the day up to which an account is imported. It adds
   `storedImportedTo(imports: ImportRepository, accountId: string): Promise<MoneyResult<IsoDate | null, RepositoryError | { readonly kind: "stored-invalid" }>>`
   to `src/ingest/index.ts`: `importedTo` of the stored fetch state, checked as in `src/ingest/SPEC.md` "Checks on read";
-  null when nothing is saved for the account. It only reads, and changes no rule of an import.
+  null when nothing is saved for the account. It only reads, and changes no rule of an import. The new export makes these
+  existing rules and approved tests wrong, and the task amends them:
+  - `src/ingest/SPEC.md`: §Public API gets the function, and the export rules of D23, D28, F28 ("no other value"), F36
+    and F37, with the note on them at the start of the Schedule criteria, get a ninth name.
+  - The tests phase may change exactly two checks in approved tests, their titles and comments included: the lists of
+    exported functions (D23 in `src/ingest/dedup.boundaries.test.ts`, D28 in `src/ingest/dedup.amounts.test.ts`), which
+    then have nine names.
+  - `src/ingest/CLAUDE.md` §Invariants: other modules read stored records only through `storedRecords`, and the imported
+    day only through `storedImportedTo`.
 - Follow-up task: Reconcile: balance check of stored records (BC1 to BC12).
 - Follow-up task: Check command: run the balance check and show the result. The SPEC of `src/check-command` comes first,
   then the function, the entry file and the new script, by §What runs the check.

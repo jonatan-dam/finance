@@ -1719,7 +1719,9 @@ Other points:
   changed once [L]. The time between reading and writing one account is short.
 - When the user turns an entry into a transfer, Actual creates a new entry in the other account without
   looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
-  the transfer counts twice there until the user removes one; reconcile would report it [L].
+  the transfer counts twice there until the user removes one. The balance check of reconcile does not see it, because it
+  reads only stored records; comparing Actual's balance with the bank's would show it [L] and is a follow-up task
+  (`src/reconcile/SPEC.md` §Out of scope, T085).
 - `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
   ADR 0015, ADR 0016 and §Work folder settle where it may live and when it is deleted.
 - The API does not compare its version with the server's, but refuses an incompatible budget file [V] (fact

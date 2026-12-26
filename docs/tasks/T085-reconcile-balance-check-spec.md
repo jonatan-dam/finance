@@ -73,12 +73,15 @@ This task has no code. The task that builds the balance check takes these over (
       holds a marker.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 17 examples, config options, follow-up tasks
-  and open questions; `src/reconcile/CLAUDE.md`; references in four other specs; one fact placeholder. Commit: `T085: hand-off spec`.
+- **Phase and state:** spec phase done, with the repairs after round 1 of the spec gate; waits for the spec gate.
+- **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 18 examples, config options, follow-up tasks
+  and open questions; `src/reconcile/CLAUDE.md`; references in four other specs; one fact placeholder. Repaired after round 1:
+  the property about a new response (S5) with example B18; and, for S6, the import rule of alerts, the export lists of
+  `src/ingest` and a line in `src/actual-sync/SPEC.md` that this check made wrong. Commits: `T085: hand-off spec` (twice).
 - **Next step:** the spec gate. After the merge: T086, and the five `Follow-up task:` lines of `src/reconcile/SPEC.md`
   § Out of scope, in their order. The fact can be checked with `pnpm task facts enable_banking.balance_semantics`.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` and the tests of `src/facts` pass).
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes; the tests of `src/facts`
+  passed in the first session, and `data/facts.json` was not changed in the second).
   `pnpm check` was not run by hand. The examples were worked out by hand, not run.
 - **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`,
   `src/push-command/SPEC.md`, `src/actual-sync/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
@@ -118,6 +121,12 @@ Decided in the spec phase (no interview; each is the recommended answer):
   option that needs a terminal. [U]
 - Comparing Actual's balance with the bank's is a follow-up task: a push returns it, and it is not stored. [U]
 - 12 criteria, so no split. The examples and properties were worked out by hand; no code was run on them. [U]
+- After round 1 of the spec gate: the property about a new response is limited to inputs without a balance after `importedTo`,
+  and example B18 shows the other case. Rule 2 itself stays: a balance that was left out is used once its day is imported. [U]
+- Alerts may import `checkBalances`; its spec task changes the import rule in `src/alerts/CLAUDE.md`, not this task, because
+  that module has no approved spec yet. [U]
+- The ninth export of `src/ingest` changes two approved export lists (D23, D28). The follow-up task names them, as T067 to T069
+  did, so its tests phase may change exactly those. [U]
 - New fact placeholder `enable_banking.balance_semantics` [?]. It blocks nothing.
 
 What the task proposed for the spec phase:
