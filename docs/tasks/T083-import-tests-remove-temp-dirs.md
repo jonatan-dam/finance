@@ -38,7 +38,7 @@ The SPEC does not change: IC1 to IC12 of `src/import-command/SPEC.md` still hold
       whose name starts with `finance-`. The same holds after a run of all tests that ends by itself.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done** (commit `T083: hand-off tests`): each of the seven files imports `removeTempDirs` and has one line
   `afterEach(removeTempDirs);` (TD1). No test is added, removed, renamed or changed. The files cover the same criteria as before:
   - `run.banks.test.ts`: IC6, IC7, IC8. `run.examples.test.ts`: IC12, and N9 for IC11. `run.failures.test.ts`: IC11.
