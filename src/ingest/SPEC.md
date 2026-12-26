@@ -1044,8 +1044,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 Dedup and pending to booked (T004, T019, T024):
 - Fetching, the schedule and storing raw responses (§Schedule), and the store's schema and encryption.
 - Sending events anywhere (alerts) and mirroring transitions into Actual (actual-sync).
-- Matching transfers between own accounts (reconcile), refunds or reversals to their originals,
-  and dedup across accounts.
+- Matching transfers between own accounts (`src/reconcile/SPEC.md` §Transfer matching, T086), refunds or reversals to
+  their originals, and dedup across accounts.
 - Currency conversion: amounts arrive in øre from the adapter.
 - Re-keying stored records when `dedup_fields` change on a live instance (needs a migration task).
 - Detecting a booked item whose dedup-field values changed. It gets a new key and is inserted as new;

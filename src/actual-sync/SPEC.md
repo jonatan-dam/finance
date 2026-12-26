@@ -1611,8 +1611,8 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
   deleted data. Checks of access lists (ACLs), of parent directories and for a run as root.
 - Retrying within a run, and continuing with other accounts after a failed client call.
 - Comparing Actual's balance with the bank's (a follow-up task in `src/reconcile/SPEC.md` §Out of scope, T085), and
-  matching transfers (reconcile). Both sides of a transfer between own accounts are
-  pushed as two ordinary entries.
+  matching transfers (`src/reconcile/SPEC.md` §Transfer matching, T086), which only shows the pairs. Both sides of a
+  transfer between own accounts are pushed as two ordinary entries.
 - Sending the `kept` list, deletes, account issues, a stopped run or a `closeError` anywhere (alerts). `kept` repeats on every push while
   the difference exists, so limiting repeated messages belongs there.
 - Creating accounts, categories, rules or balances in Actual, and reading categories back.

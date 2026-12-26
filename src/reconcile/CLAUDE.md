@@ -13,6 +13,11 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 - Results are financial data: no log, and no amount, date, id or text from a bank or an exception in an error.
 - A transfer is matched only between accounts listed in the instance config.
 - Matching is deterministic: same input, same pairs.
+- Transfers are matched by account, booking date and exact amount only (SPEC §Transfer matching, T086); never by text or
+  account number. Only booked records count.
+- The nearest date wins. A tie is reported as ambiguous and never paired by guess.
+- One account that cannot be read ends the search for transfers: no pairs from incomplete data. Pairs are never stored.
+- `matchTransfers` is pure, and `findTransfers` only reads.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
