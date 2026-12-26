@@ -1,7 +1,10 @@
 // T073 and T074 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and
-// disk; acceptance criterion CC1). Checked over the module's source files, tests excluded. The
-// package.json half of CC1 (no new dependency) is not a test here: no change in src/ could make such a test
+// disk; acceptance criterion CC1), and T078: the entry file main.ts, the module's one exception, and terminal.ts
+// (§ Entry file; CC31). Checked over the module's source files, tests excluded. The package.json half of CC1 and CC31
+// (the script `finance:consent`, no new dependency) is not a test here: no change in src/ could make such a test
 // fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -11,6 +14,8 @@ import {
   moduleSources,
   stripComments,
 } from "../../tests/helpers/boundaries.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { repoPath } from "../../tests/helpers/json.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { AccountLink, EbOptions, HttpClient } from "../adapters/enable-banking/index.js";
 import type { EnableBankingConfig } from "../config/index.js";
@@ -21,7 +26,11 @@ import * as consentCommand from "./index.js";
 import type { BankConsent, ConsentCommandIo } from "./index.js";
 
 const INDEX = "src/consent-command/index.ts";
-const sources = moduleSources("consent-command");
+const MAIN = "src/consent-command/main.ts";
+const TERMINAL = "src/consent-command/terminal.ts";
+const allSources = moduleSources("consent-command");
+/** Every file but the entry file, which has criteria of its own (CC31). */
+const sources = allSources.filter(({ file }) => file !== MAIN);
 
 /** Every name that a source file exports, types too. `export *` and a default export count as "*". */
 function exportedNames(text: string): string[] {
@@ -139,6 +148,76 @@ describe("CC1 imports: only the six index files, no package and no node: built-i
       expect(stripComments(text), file).not.toMatch(
         /\bprocess\s*\.|\bconsole\s*\.|\bfetch\s*\(|\bglobalThis\b|\bgetBuiltinModule\b/,
       );
+      // Only main.ts uses the program's location and the real clock (§ Imports and disk, T078).
+      expect(stripComments(text), file).not.toMatch(
+        /\bimport\.meta\b|\bDate\.now\b|\bnew Date\(\s*\)/,
+      );
     }
+  });
+});
+
+/** The text of a file that T078 adds; fails while there is no such file. */
+function textOf(file: string): string {
+  const found = allSources.find((source) => source.file === file);
+  if (found === undefined) throw new Error(`not implemented: ${file} does not exist`);
+  return found.text;
+}
+
+/** The files of src, tests and scripts that import this file. */
+function importersOf(target: string): string[] {
+  const files = ["src", "tests", "scripts"].flatMap((dir) =>
+    readdirSync(repoPath(dir), { recursive: true, encoding: "utf8" })
+      .filter((name) => /\.[cm]?[jt]s$/.test(name))
+      .map((name) => `${dir}/${name}`),
+  );
+  expect(files).toContain(target);
+  return files.filter((file) =>
+    importSpecifiers(readFileSync(repoPath(file), "utf8")).some(
+      (spec) =>
+        spec.startsWith(".") &&
+        join(dirname(file), spec).replace(/(\.[jt]s)?$/, "") === target.replace(/\.ts$/, ""),
+    ),
+  );
+}
+
+describe("CC31 the entry file main.ts", () => {
+  it("exists and exports nothing", () => {
+    expect(exportedNames(textOf(MAIN))).toEqual([]);
+  });
+
+  it("imports only the module's index file and terminal.ts, the adapter's index file, node:module, node:path and node:crypto", () => {
+    const text = textOf(MAIN);
+    const allowed =
+      /^(?:\.\/(?:index|terminal)\.(?:js|ts)|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:(?:module|path|crypto))$/;
+    expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
+    expect(hasComputedImport(text)).toBe(false);
+    // Nor a built-in without an import.
+    expect(stripComments(text)).not.toMatch(/\bgetBuiltinModule\b/);
+  });
+
+  it("is imported by no file of src, tests or scripts", () => {
+    textOf(MAIN);
+    expect(importersOf(MAIN)).toEqual([]);
+  });
+});
+
+describe("CC31 terminal.ts (§ Imports and disk)", () => {
+  it("exports only createAsk and TerminalParts, and imports only the module's own files", () => {
+    const text = textOf(TERMINAL);
+    expect(exportedNames(text).sort()).toEqual(["TerminalParts", "createAsk"]);
+    expect(importSpecifiers(text).filter((spec) => !/^\.\/[^/]+\.js$/.test(spec))).toEqual([]);
+  });
+
+  it("is imported by main.ts and by no other file but tests", () => {
+    textOf(TERMINAL);
+    const importers = importersOf(TERMINAL);
+    expect(importers.filter((name) => !/^tests\/|\.test\.ts$/.test(name))).toEqual([MAIN]);
+  });
+
+  it("is, with main.ts, the only file of the module with a timer", () => {
+    const withTimer = allSources.filter(({ text }) =>
+      /\bset(?:Timeout|Interval|Immediate)\b/.test(stripComments(text)),
+    );
+    expect(withTimer.map((source) => source.file).sort()).toEqual([MAIN, TERMINAL]);
   });
 });

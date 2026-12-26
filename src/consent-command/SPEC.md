@@ -606,27 +606,129 @@ The module imports only the index files of `src/core`, `src/config`, `src/facts`
 command (`src/import-command`) may import this module's `index.ts` for `readBankConsent` and `aggregatorOptions`; nothing else
 imports it.
 
+The entry file `main.ts` (T078) imports only this module's `index.ts` and `terminal.ts`, the index file of
+`src/adapters/enable-banking`, `node:module`, `node:path` and `node:crypto`. It is the only file of the module that uses the
+global `process`, `import.meta`, the global `fetch` and the real clock. `terminal.ts` gets its streams as arguments and imports
+only the module's own files. It is the only other file with a timer.
+
 <a id="entry-file"></a>
 
 ### Entry file
 
 `main.ts` is the program: `pnpm finance:consent …` runs `node --disable-sigusr1 src/consent-command/main.ts` with the same
-arguments. It exports nothing and holds no logic of consents. It follows `src/push-command/SPEC.md` §Entry file for the
-check of `--disable-sigusr1`, closed outputs, loading, `repoDir`, the exit code and `unexpected error`, with the prefix
-`finance consent: `. What differs:
+arguments. It exports nothing, no other file imports it, and it holds no logic of consents. It takes the six steps of
+`src/import-command/SPEC.md` §Entry file (T081), with the prefix `finance consent: `:
 
-- **Signals.** The first SIGINT, SIGTERM or SIGHUP makes `stopped()` true and ends an open `ask` with null. Later ones are
-  ignored until the command is done, so the ending of sessions always finishes. The time limits of the requests bound it.
-- **Terminal** (`terminal.ts`, which exports the function behind `ask` with its streams as arguments). The prompt is written
-  to standard output. For a hidden line the terminal is in raw mode: nothing typed is shown, Enter ends the line, Backspace
-  removes a character, Ctrl+C counts as a stop signal, and Ctrl+D on an empty line is the end of input. Raw mode also avoids
-  the terminal's own limit on the length of a line [L]. A hidden line above 16384 characters is read to its end and given as
-  an empty text. The mode is always put back, also after a stop or an error, and what is left in the input is not passed on
-  to the shell [U].
-- `http` is `createHttpClient(globalThis.fetch)`, `randomBytes` is that of `node:crypto`, and `factsPath` is
-  `<repoDir>/data/facts.json`.
+1. **Check the start**: without `--disable-sigusr1` in `process.execArgv` it writes `start Node.js with --disable-sigusr1` and
+   gives 1, before it reads or loads anything else (ADR 0017).
+2. **Output**: an error of stdout or stderr is ignored.
+3. **Signals**: see below.
+4. **Load** the files of the app, relative `.js` retried as `.ts`. A failure gives `unexpected error` and 1, without a path.
+5. **Run** `runConsentCommand` with the fields below.
+6. **End** with its result as the exit code: first wait until both outputs have taken everything, then `process.exit`. The
+   input and a request that ran into its time limit then cannot keep the process alive.
 
-`main.ts` may import `node:module`, `node:path` and `node:crypto`; `terminal.ts` no built-in.
+What differs:
+
+- **Signals.** The first SIGINT, SIGTERM or SIGHUP makes `stopped()` true for good and ends an open `ask` with null. Later ones
+  are ignored until the command is done, so the ending of sessions always finishes. The time limits of the requests bound it.
+  `main.ts` has one `AbortController` for this: the handlers and `interrupt` of the terminal call its `abort`, and `stopped()`
+  reads its signal. So a signal that comes while the files are loaded counts too.
+- **Files loaded** in step 4: this module's `index.ts` and `terminal.ts`, and the index file of the adapter.
+- **Fields.** `args`, `env`, `repoDir`, `factsPath`, `out`, `err`, `now`, `sleep` and `http` are those of the import command.
+
+  | Field | Value |
+  |---|---|
+  | `interactive` | `isTTY` is true for both `process.stdin` and `process.stdout`, read in step 5 |
+  | `ask` | `createAsk` with `process.stdin`, `process.stdout` and the `AbortController` |
+  | `stopped` | true once the `AbortController` has been aborted |
+  | `randomBytes` | that of `node:crypto` |
+
+Whoever starts the command follows `src/import-command/SPEC.md` §Starting the command, as far as it is not about a scheduler. In
+particular `NODE_DEBUG` is not set: it can print the path of a request, and here that path can hold a session id [L].
+`NODE_TLS_REJECT_UNAUTHORIZED` is not set either. T082 makes the app check these two; that is needed before first use.
+
+<a id="terminal"></a>
+
+#### Terminal
+
+`terminal.ts` (T078) has the function behind `ask`. `index.ts` does not export it; only `main.ts` and its tests import it.
+
+```ts
+/** What the questions need of the process. */
+export type TerminalParts = {
+  /** `process.stdin`. Without `setRawMode` it is not a terminal, and every answer is null. */
+  readonly input: NodeJS.ReadableStream & { readonly setRawMode?: (on: boolean) => unknown };
+  /** `process.stdout`; gets the prompts and line breaks, never what is typed. */
+  readonly output: Pick<NodeJS.WritableStream, "write">;
+  /** Aborted at the first stop signal; ends an open question with null. */
+  readonly signal: AbortSignal;
+  /** Called when Ctrl+C is read as a character; `main.ts` aborts `signal` with it. */
+  readonly interrupt: () => void;
+};
+
+/** Makes the function behind `ask`. That function never rejects and is called for one question at a time. */
+export function createAsk(parts: TerminalParts): ConsentCommandIo["ask"];
+```
+
+In raw mode the terminal shows nothing that is typed and gives every key as a character, Ctrl+C too. In normal mode it shows
+what is typed, edits the line itself, and turns Ctrl+C into SIGINT.
+
+**A question** goes through these steps. The input is paused before and after it, so it never keeps the process alive.
+
+1. When `signal` is aborted already, or the input has ended or failed at any time before, the answer is null at once. Nothing is
+   written, and the mode is not touched.
+2. Raw mode goes on. Everything that was typed or pasted before the question is dropped, until the input has been quiet for
+   100 ms.
+3. For a visible question raw mode goes off again. The prompt is written as it is, without a line break after it.
+4. One line is read, by the rules below.
+5. When the question has ended, a line break is written, unless the terminal has shown the Enter of a visible line itself.
+6. Raw mode is on. Everything that is left is dropped, again until the input has been quiet for 100 ms. Then raw mode goes off,
+   and `ask` resolves.
+
+So only the first line of a paste is an answer. The rest never answers a later question, is not shown and does not reach the
+shell. A key that is held down makes steps 2 and 6 longer.
+
+**A hidden line** is read in raw mode, and nothing typed is written:
+
+| Read | Effect |
+|---|---|
+| Enter: a carriage return or a line feed | ends the line; the text can be empty |
+| Backspace: U+0008 or U+007F | removes the last code point, if there is one |
+| Ctrl+C: U+0003 | calls `interrupt`; the answer is null |
+| Ctrl+D: U+0004 | with nothing in the line the answer is null; else it is ignored |
+| any other control character (category Cc) | is dropped, the character alone |
+| anything else | is added to the line |
+
+- The bytes are read as UTF-8. A character that is cut between two pieces is read whole, and bytes that are not valid become
+  U+FFFD.
+- Once the line has more than 16384 characters (as `length` counts), its answer is an empty text, whatever follows before Enter.
+  It is not kept in memory, but read to its end. Exactly 16384 characters are given unchanged.
+- The command does not turn on the marks that some terminals put around a paste. When they come anyway, or an arrow key is
+  pressed, the rest of the mark stays in the line. The text is then refused, and the command asks again.
+
+**A visible line** is read in normal mode. The answer is the text before the first line break, with nothing else removed. The
+terminal handles Backspace, Ctrl+D and the longest line (about 4095 bytes on Linux [L]).
+
+**The end of a question without an answer**: `signal` is aborted, or the input ends, fails or is closed. The answer is null, also
+when a part of a line was typed, and every later question gives null too. Raw mode is put off in each case.
+
+- After a stop, step 6 is still done. In step 2 a stop skips steps 3 to 5.
+- Ctrl+C in step 2 or 6, or after Enter in the same piece, calls `interrupt` too. In step 2 the answer is then null. In step 6
+  the answer stays, and the command reads `stopped()` itself.
+- After an end or an error of the input there is nothing left to drop: raw mode goes off at once. When it comes in step 6, a line
+  that was read before stays the answer.
+- When raw mode cannot be turned on, or `setRawMode` or `write` throws, that counts as an error of the input. So a hidden line is
+  never read while the terminal shows it.
+
+Tried on a pseudo-terminal with Node.js 26.13.1 on Linux on 2026-12-26 [L]: a hidden line of 9000 bytes arrives whole, in pieces
+of at most 4095; steps 2 and 6 drop earlier typing and the other lines of a paste, also a line without Enter; without step 6 such a
+line is left for the shell after a stop signal; Ctrl+D on an empty visible line ends the input for good; and Node.js itself puts the
+terminal back when the process ends in raw mode. Only SIGKILL can leave the terminal in raw mode [L, not tried].
+
+A prompt holds no control character but its line breaks: the adapter removes them from an account's name (T070,
+`src/adapters/enable-banking/SPEC.md` §Consent, "Account details"), a number end has only letters and digits, and the rest is ids
+of the config and fixed text [V, read from the code]. So `terminal.ts` does not check the prompt again.
 
 #### Check by hand
 
@@ -636,12 +738,13 @@ the entry file, as in `src/push-command/SPEC.md` §Check by hand: `ok` or a gene
 
 | # | Step | Expected |
 |---|---|---|
-| H1 | `give` for the test bank, with a wrong text pasted first | the wrong text is refused, nothing pasted is visible, then exit 0 |
+| H1 | `give` for the test bank, with a wrong text of two lines pasted first | the wrong text is refused once, nothing pasted is visible, then exit 0 |
 | H2 | `status --check` | exit 0; `checked, active until …` |
 | H3 | `give` again | suggestions if the API has a stable id; exit 0; the new consent is active after the old session was ended |
 | H4 | `give`, then Ctrl+C at the first linking question | exit 2; `status` still shows the consent of H3 and nothing to be ended |
 | H5 | `revoke`, then `status` | exit 0; `no consent` |
-| H6 | After each step: type in the terminal, and look at the shell history | typing is visible again; the history holds no pasted address |
+| H6 | After each step: type in the terminal, and look at the shell history | typing is visible again; nothing pasted is waiting at the prompt of the shell; the history holds no pasted address |
+| H7 | `give`, then Ctrl+C at the hidden question | exit 2; `stopped before the exchange`; H6 holds |
 
 ## Acceptance criteria
 
@@ -661,7 +764,8 @@ load and its save, saves through a second open store.
 - [ ] CC1 `src/consent-command/index.ts` exports exactly `runConsentCommand`, `readBankConsent`, `aggregatorOptions` and the
       types `ConsentCommandIo` and `BankConsent`. The module imports only what §Imports and disk allows, and `package.json`
       has no new dependency. In T073 the exports are exactly `readBankConsent`, `aggregatorOptions` and the type
-      `BankConsent`; T074 adds the other two, and its test-writer updates the test.
+      `BankConsent`; T074 adds the other two, and its test-writer updates the test. Amended by T078: the entry file `main.ts`
+      and its script are the exception (CC31); every other file, `terminal.ts` too, still meets this.
 - [ ] CC21 Every synthetic example below passes as a test in the task that builds it, and every fixture carries
       `"_synthetic": true` where it has a place for it.
 
@@ -818,13 +922,63 @@ Also CC8, CC24 and CC25 as amended, and CC21 for G16, G17, S1 to S6 and R1 to R5
 
 ### Entry file (T078)
 
-- [ ] CC19 `main.ts` refuses to start without `--disable-sigusr1`; `package.json` has the script `finance:consent` with exactly
-      `node --disable-sigusr1 src/consent-command/main.ts`. Started as a child process with pipes, `status` works from
-      another working directory, `give` gives 1 with `give needs a terminal`, and a closed stdout does not change the exit
-      code.
-- [ ] CC20 `terminal.ts` with fake streams: a hidden line is returned and none of its characters is written; Enter, Backspace,
-      Ctrl+C, Ctrl+D, the end of the stream, a stop during the question and a line above the limit behave as in §Entry file.
-      After each of them, and after a stream error, raw mode is off.
+Also CC21 for E1 to E7 and Q1 to Q12. CC2 to CC30 still hold.
+
+Tests of `main.ts` start it as a child process with pipes, from an unrelated working directory and with `--disable-sigusr1`
+unless stated. The repository's own facts name the aggregator, and no test may reach it. So a test starts the repository's own
+`main.ts` only for a command that sends no request (CC19, CC32). Every other test starts a **copy** with a synthetic facts file and
+a server on localhost, as `src/import-command/SPEC.md` § Acceptance criteria, "Entry file (T081)" describes; "the closing server" and
+"the silent server" are those of that section. Tests of `terminal.ts` use fake streams. No test needs a real terminal: that is
+§Check by hand.
+
+- [ ] CC19 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
+      command gives 1, an empty stdout and on stderr only `finance consent: start Node.js with --disable-sigusr1`. This also
+      holds with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+- [ ] CC31 (amends CC1) `src/consent-command/main.ts` exists, exports nothing and is imported by no file. It imports only what
+      §Imports and disk names for it. Every other file of the module still meets CC1, and `index.ts` exports no new name.
+      `package.json` has the script `finance:consent` with exactly `node --disable-sigusr1 src/consent-command/main.ts`, no
+      other changed script and no new dependency.
+- [ ] CC32 The repository's own `main.ts`: `status` gives E3, also with `/dev/null` as standard input; when the reading end of
+      stdout is closed before the first line, its exit code is still 0. `give bank-b` gives E4. A wrong argument and an unset
+      `FINANCE_CONFIG` each give 1 with the message of §Messages. `revoke bank-b` with a secrets directory inside the repository
+      gives 1 and only the message of `formatSecretError` for that directory, so the repository's own facts file was found and
+      its six facts have the right form. No case has a `call` line.
+- [ ] CC33 A copy with the closing server gives E5: exit code 2, and the server got one connection. A copy without
+      `data/facts.json` gives 1 and `facts: cannot be read` for `revoke bank-b`, also when the working directory has a valid
+      `data/facts.json`. A copy without the link to the packages, and one without `src/store`, give 1, an empty stdout and on
+      stderr only `finance consent: unexpected error`, with no path.
+- [ ] CC34 While the first request of `status --check` waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent
+      once, gives E6. The same holds when all three are sent every few milliseconds until the first `call` line is on stderr
+      (E7). The process is gone within 5 s after its last line. SIGUSR1 at that moment opens no inspector, and the command goes
+      on; the same check on a small test program that runs without the flag does see an inspector. A SIGTERM that comes while the
+      files are loaded gives 1, `stopped by a signal` and no connection.
+- [ ] CC35 In a copy whose module index file is a stand-in for `runConsentCommand`, the stand-in gets exactly the fields of
+      `ConsentCommandIo`, with the values of §Entry file: `args`, `env`, `repoDir`, `factsPath`, `now`, `sleep` and `http` as
+      IE11 of the import command checks them; two calls of `randomBytes(32)` give 32 bytes each, and they differ; `stopped()` is
+      false before a SIGTERM and true after it. With pipes, `interactive` is false and `ask` gives null. The results 0, 1 and 2
+      each become the exit code. 1 MiB of lines written just before the result arrives whole, and an open timer of 60 s and an
+      open standard input do not keep the process alive for 5 s.
+- [ ] CC36 In a copy whose stand-in also makes the pipes look like a terminal while it is loaded (`isTTY` true on both,
+      `setRawMode` a function that takes notes), `interactive` is true, and it is false when only one of the two has `isTTY`. A
+      hidden `ask` gives the line that the test writes, and its text is not in stdout or stderr. The character U+0003 in a hidden
+      line gives null and makes `stopped()` true, without a signal to the process. A SIGTERM during a hidden and during a visible
+      `ask` gives null, and the last call of `setRawMode` was with false.
+- [ ] CC20 A hidden question with fake streams gives Q1 to Q6 and Q12: the line is returned, and only the prompt and one line
+      break are written. Each row of the table in §Terminal behaves as described, also when a piece of the input ends anywhere,
+      between the bytes of one character too. Lines of 16384 and 16385 characters behave as in §Terminal, also when Backspace
+      follows the longer one.
+- [ ] CC37 Every way in which a question can end gives the answer of §Terminal, for a hidden and a visible question: Enter; in
+      each of steps 2, 4 and 6 an aborted `signal` and the end, an `error` event and a `close` event of the input; a `setRawMode`
+      that throws or makes the input give an `error` event; and a `write` that throws. After each of them the last call of
+      `setRawMode` was with false (unless `setRawMode` is what fails), the input is paused, the listeners of the question are
+      gone, and `ask` has not rejected. A question after a stop, or after an end or error of the input that came during or
+      between questions, gives null at once, writes nothing and does not call `setRawMode`.
+- [ ] CC38 What is typed before the prompt is dropped (Q9), and so are the other lines of a paste, in the same piece or in
+      later ones less than 100 ms apart (Q8, Q10). None of it answers the next question or is written. The prompt is not written
+      before the input has been quiet for 100 ms, and `ask` does not resolve earlier than 100 ms after the last piece, unless the
+      input ends or fails. Raw mode is on while anything is dropped.
+- [ ] CC39 A visible question gives Q7 and Q11: the prompt is written after raw mode went off, a line in several pieces is
+      joined, and control characters in it stay. A line break is written only when the question ends without Enter.
 
 ## Invariants
 
@@ -862,6 +1016,23 @@ save or question fails or is stopped, or the process ends right after any one re
 - `runConsentCommand` resolves with 0, 1 or 2. Exit code 1 means no request and no change.
 - `POST /sessions` is sent only after `mayBeOpen` was saved, and at most once per command.
 - No output line holds a session id, code, state, uid, match key, name, number end or secret.
+
+### Entry file (T078)
+
+Property tests of `terminal.ts` with fake streams, a fake clock, and generated texts with control characters and characters of
+several bytes:
+
+- The answer to a question does not depend on how the bytes are cut into pieces that follow each other directly.
+- What is written is exactly the prompt, or nothing, and then at most one line break. Nothing of the input is written.
+- `ask` never rejects. When it has resolved, raw mode is off and the input is paused.
+- For any two questions in a row, no byte that came before the second prompt is in the second answer.
+- A hidden answer holds no control character and has at most 16384 characters.
+
+For `main.ts` (checked by CC19 and CC32 to CC36, because every case starts a process):
+
+- The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
+- Without `--disable-sigusr1` in `process.execArgv`, nothing of the config, the secrets, the store, the facts or the standard input
+  is read.
 
 ## Synthetic examples
 
@@ -944,6 +1115,40 @@ session ends when it was asked to. "Empty" is an empty answer. `GET` gives the s
 | R4 nothing stored | `revoke bank-b`, empty store | none | none | exit 0; only `bank-b: nothing is stored`; no row for `bank-b` |
 | R5 forget what is not valid | `revoke --forget bank-b`; the store holds the document of I8 (`S-1` twice) with revision 1 | none | none | exit 0; `the stored consent cannot be read: stored-invalid` on stderr; `removed from the store` and no count; the document is empty with revision 2 |
 
+### Entry file (T078)
+
+`main.ts`, started as a child process with pipes and `--disable-sigusr1` unless stated. The config is that of §The command, with
+`max_retries` 0 and `request_timeout_ms` 2000. The clock is the real one, so each stored consent ends 30 days after the start of
+the test, shown as `<end>`. Lines on stderr are shown without `finance consent: `.
+
+| # | Situation | stdout | stderr | Exit |
+|---|---|---|---|---|
+| E1 no flag | `node src/consent-command/main.ts status` | nothing | `start Node.js with --disable-sigusr1` | 1 |
+| E2 flag in the environment | as E1, with `NODE_OPTIONS=--disable-sigusr1` | nothing | as E1 | 1 |
+| E3 status | `status`, empty store | `bank-b: no consent`; `bank-b: acc-003 not linked`; `bank-b: acc-004 not linked` | nothing | 0 |
+| E4 not a terminal | `give bank-b` | nothing | `give needs a terminal` | 1 |
+| E5 no connection | `revoke bank-b`, a stored consent, the closing server | `bank-b: no consent`; both accounts `not linked`; `bank-b: sessions still to be ended: 1` | one `call` line with `status -, attempt 1`; `bank-b: ending a session failed: network` | 2 |
+| E6 stopped | `status --check`, the silent server; `bank-c`, also on this route, has the account `acc-005`; both banks have a consent; SIGTERM once the first request has reached the server | the lines of both banks as in `status`, with `usable until <end>`; no `checked` line | one `call` line with `status -, attempt 1`; `bank-b: check failed: network`; `stopped by a signal` | 2 |
+| E7 stopped many times | as E6, with the three signals every few milliseconds until the first `call` line | as E6 | as E6 | 2 |
+
+`terminal.ts` with fake streams. `⏎` is a carriage return, `|` is the border between two pieces of the input that follow each
+other directly, and the prompt is `P: `. All input comes after the prompt unless stated.
+
+| # | Question | Input | Answer | Written |
+|---|---|---|---|---|
+| Q1 | hidden | `https://app.exa`\|`mple/x⏎` | `https://app.example/x` | `P: `, a line break |
+| Q2 | hidden | `abé`, Backspace, Backspace, `c⏎` | `ac` | as Q1 |
+| Q3 | hidden | the first byte of `é`\|its second byte, `⏎` | `é` | as Q1 |
+| Q4 | hidden | `ab`, Ctrl+C | null; `interrupt` was called once | as Q1 |
+| Q5 | hidden | `a`, Ctrl+D, Backspace, Ctrl+D | null; `interrupt` was not called | as Q1 |
+| Q6 | hidden | 16385 times `x`, `⏎` | the empty text | as Q1 |
+| Q7 | visible | `1` and a line feed | `1` | `P: ` |
+| Q8 | hidden, then visible | `one⏎two`\|`⏎three`; 200 ms after the second prompt `2` and a line feed | `one`; then `2` | `P: `, a line break, `P: ` |
+| Q9 | visible | `y` and a line feed before the question; `n` and a line feed after the prompt | `n` | `P: ` |
+| Q10 | visible, then visible | `1`, a line feed\|`2`, a line feed; after the second prompt `s` and a line feed | `1`; then `s` | `P: `, `P: ` |
+| Q11 | visible | `ab`, then the signal is aborted | null | `P: `, a line break |
+| Q12 | hidden | `⏎` | the empty text | as Q1 |
+
 ## Config options
 
 No new option. The command reads `banks[]` (`id`, `adapter`, `profile`, `credentials_ref`, `aspsp`), `profiles.<id>`,
@@ -956,7 +1161,7 @@ No new option. The command reads `banks[]` (`id`, `adapter`, `profile`, `credent
 | `adapters.enable_banking.redirect_url` | the page the bank sends the user back to. It need not exist: only its address is used. A page of a server that logs requests would log the one-time code, so an address without such a server is better | `"https://app.example/consent/callback"` |
 
 Technical constants of the module, not config: `JWT_LIFETIME_SECONDS` (3600), 3 pastes, 3 tries for a change, 4096 characters
-for the bank's address, 8192 for a pasted one and 16384 for a hidden line. For `openStore`, as in the push command (T074): a
+for the bank's address, 8192 for a pasted one, 16384 for a hidden line, and 100 ms of quiet input before and after a question. For `openStore`, as in the push command (T074): a
 key of 32 bytes, a wait of 1000 ms for a locked file, and 262144 bytes for a scenario document, which this command never uses.
 
 ## Out of scope
@@ -974,8 +1179,9 @@ Follow-up tasks, each tested and merged on its own, in this order:
   earlier try. Not part of it: another order of a renewal, for a bank where ending the old session also ends the new one [?].
 - T077: Consent command: status and revoke (CC15 to CC18, CC29, CC30, CC21 for G16, G17, S1 to S6 and R1 to R5). It removes the
   refusal of what is not built, with that part of CC24, and amends CC8 and CC25.
-- T078: Consent command: entry file (CC19, CC20), with the hidden prompt in a terminal and the check by hand. Until then nothing
-  starts the command.
+- T078: Consent command: entry file (CC19, CC20, CC31 to CC39, CC1 as amended, CC21 for E1 to E7 and Q1 to Q12), with the hidden
+  prompt in a terminal and the check by hand. Until then nothing starts the command.
+- T082: the check of `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_DEBUG` at the start, also for this entry file. Not part of T078.
 
 Not planned here:
 - The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command.
@@ -989,6 +1195,9 @@ Not planned here:
   and can be forgotten.
 - Forgetting a document that the store cannot open (`storage`): that needs a change to the store, which gives no revision for it
   (T077).
+- One shared file for the start check, the resolve hook and the signals of the entry files.
+- Reading the marks that some terminals put around a paste, and editing a hidden line with other keys than Backspace (T078).
+- An automated test with a real terminal: it needs a package or a program outside Node.js (T078).
 
 ## Open questions
 
@@ -1014,7 +1223,10 @@ Not planned here:
   gives the consent again.
 - Whether an approval that is never exchanged leaves something open at the bank [?]. The app knows no id for it.
 - The bank's address stays in the terminal's scrollback. It is of no use after the approval [L].
-- Whether a paste can leave characters for the shell, for example a second line [U]. H6 looks at it.
+- Settled in T078: a paste or a half-typed line could leave characters for the shell, so §Terminal drops what is left [L, tried on
+  a pseudo-terminal]. A paste whose pieces come more than 100 ms apart, for example over a slow connection, can still leave some,
+  and a piece that comes after the next prompt can then be read as its answer [U]. H6 looks at the shell.
+- Whether 100 ms is enough on the terminal that the user of the app has [U]. H1 and H6 look at it.
 - Two commands for one bank at the same time: one can end the other's session at the same moment as the other makes it
   `current` [L]. Imports then get `consent-expired`, `status --check` shows it, and the user gives the consent again. This is
   accepted, because one person uses the command by hand.

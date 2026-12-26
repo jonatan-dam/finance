@@ -16,6 +16,7 @@
     "finance:demo": "node --disable-sigusr1 src/planner-web/demo-main.ts",
     "finance:push": "node --disable-sigusr1 src/push-command/main.ts",
     "finance:import": "node --disable-sigusr1 src/import-command/main.ts",
+    "finance:consent": "node --disable-sigusr1 src/consent-command/main.ts",
     "build:client": "node src/planner-web/build-client.ts",
     "format": "biome format --write .",
     "format:check": "biome ci .",
