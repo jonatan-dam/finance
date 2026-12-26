@@ -84,14 +84,32 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done
-- **Done:** the SPEC of T079 was compared with the merged code, three small gaps were filled (see Decisions), and IC1 to IC12
-  were copied into this file. Commit: `T080: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: IC1 to IC12, the property tests of § Invariants, and the list of
-  importers in the test of SR1.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not
-  run by hand, because only text changed.
-- **Files changed:** `src/import-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done
+- **Done:** interface stubs (`index.ts`, `types.ts`), one synthetic fixture, one helper file and the tests below. Commit:
+  `T080: hand-off tests`.
+  - `src/import-command/import-command.exports.test.ts`: IC1 (exports, types, imports).
+  - `src/secret-refs/secret-refs.boundaries.test.ts`: IC1 (`start.ts` added to the importers of SR1, and to the title).
+  - `src/import-command/run.examples.test.ts`: IC12 (N1 to N12), and N9 for IC11.
+  - `src/import-command/run.refusals.test.ts`: IC2 (each refusal, pairs of causes, each of the eight facts) and IC3.
+  - `src/import-command/run.input.test.ts`: IC4 and IC5.
+  - `src/import-command/run.banks.test.ts`: IC6, IC7 and IC8.
+  - `src/import-command/run.output.test.ts`: IC9 (order, markers) and IC10 (whole commands).
+  - `src/import-command/output.test.ts`: IC10 (`accountLine` and `needsAttention` for every kind).
+  - `src/import-command/run.failures.test.ts`: IC11.
+  - `src/import-command/run.properties.test.ts`: § Invariants.
+  - `tests/helpers/import-command.ts`: after every command it checks the code, that the store is closed, the form of every
+    line, the markers, one line per account, the unchanged consents, and that code 1 means no request and no changed row.
+- **Proof:** 208 tests in 10 files pass with the throwaway implementation. Shown to fail: 197 on the stubs, 4 on 18
+  deliberate faults, 2 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the two
+  property tests (2.8 s and 2.1 s), each with a time limit of its own.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** with the stubs, the new tests and the importer test of SR1 fail, as they must until the function is
+  built. Types, lint, format, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Not tested, because `ImportCommandIo` cannot bring it about:** the store key overwritten with zeros, an exception from
+  closing the store, `unexpected error` with exit code 2, and a whole command with `busy` (`output.test.ts` covers its line
+  and code). The review of the code must look at the first three.
+- **Files changed:** the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
+  `fixtures/import-command/setup.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -116,3 +134,10 @@ Decided in the spec phase, without an interview:
   `src/ingest` and `src/consent-command` turn it off on that line only, with a reason; this module does the same. [V] (read
   from the code)
 - No new fact, config option, dependency or ADR. [V]
+
+Decided in the tests phase:
+- `src/import-command/output.ts` has no stub, because this phase may write stubs in `index.ts` and `types.ts` only. Its test
+  loads the file when it runs, so the type checker does not compare the two signatures with the SPEC; the plan and the review
+  must. [V] (follows from the rules of the phase)
+- The half of IC1 about `package.json` has no test of its own: no change in `src/` could make it fail. The dependencies are
+  pinned by B15, as for the consent command (CC1). [L]
