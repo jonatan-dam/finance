@@ -84,54 +84,21 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T080-plan.md` is ready for the plan gate
-- **Done in the plan phase:** the plan, with 5 steps and no open question. Commit: `T080: hand-off plan`. The lines below about the
-  tests come from the tests phase.
-- **Repaired after the proof of the runner failed (round 2):** the test of PE5 in the push command that sends the signals
-  again and again failed by chance under load. It has nothing to do with the import command, and the push command is right.
-  Under load on a few cores 13 of 60 runs failed: 12 because the clean-up was done before a second round of signals, 1
-  because a signal came after the clean-up, which § Entry file, step 3 of that SPEC accepts. In
-  `src/push-command/push-command.entry-signals.test.ts` the command now stands still (SIGSTOP) while the test looks for the
-  budget copy and sends, and an attempt with only one round is checked in full but does not count, so the test tries again.
-  E7 has the same repair. What the tests expect is unchanged. After it 56 of 56 runs passed under the same load.
-- **Repaired after the tests gate said no (round 1):** IC10 had no whole command with a failed leftover and `not-due` beside
-  an account that was imported. `run.output.test.ts` now has it: "2: a failed leftover with not-due, beside a complete
-  import". Only the leftover gives the 2 there.
-- **Done:** interface stubs (`index.ts`, `types.ts`), one synthetic fixture, one helper file and the tests below. Commit:
-  `T080: hand-off tests`.
-  - `src/import-command/import-command.exports.test.ts`: IC1 (exports, types, imports).
-  - `src/secret-refs/secret-refs.boundaries.test.ts`: IC1 (`start.ts` added to the importers of SR1, and to the title).
-  - `src/import-command/run.examples.test.ts`: IC12 (N1 to N12), and N9 for IC11.
-  - `src/import-command/run.refusals.test.ts`: IC2 (each refusal, pairs of causes, each of the eight facts) and IC3.
-  - `src/import-command/run.input.test.ts`: IC4 and IC5.
-  - `src/import-command/run.banks.test.ts`: IC6, IC7 and IC8.
-  - `src/import-command/run.output.test.ts`: IC9 (order, markers) and IC10 (whole commands).
-  - `src/import-command/output.test.ts`: IC10 (`accountLine` and `needsAttention` for every kind).
-  - `src/import-command/run.failures.test.ts`: IC11.
-  - `src/import-command/run.properties.test.ts`: § Invariants.
-  - `tests/helpers/import-command.ts`: after every command it checks the code, that the store is closed, the form of every
-    line, the markers, one line per account, the unchanged consents, and that code 1 means no request and no changed row.
-- **Proof:** over the whole branch (`pnpm test:prove --base <merge base with main>`), 209 tests in 10 files pass with the
-  throwaway implementation. Shown to fail: 198 on the stubs, 4 on 19 deliberate faults, 2 by the type check only. Not
-  checked (names that existed before): 5. Slow (over 1 s): the two property tests (2.8 s and 2.1 s), each with a time limit
-  of its own.
-- **Proof of rounds 2 and 3:** the runner compares with the hand-off of round 1, so its proof covers only the two files
-  changed since. Run twice with the same result: `Proof: 32 tests in 2 files pass with the throwaway implementation. Shown
-  to fail: 25 on the stubs, 3 on 3 deliberate faults, 0 by the type check only. Not checked (names that existed before): 4.`
-  Slow (over 1 s): PE6 (1.3 s, not changed, with a time limit of its own). The list of faults holds only those that these
-  two files must notice: a failed leftover ignored, a second stop signal not caught, SIGHUP not caught. The other 18 faults
-  were part of the proof over the whole branch, which was not repeated: none of its other files changed.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** with the stubs, 162 tests of `src/import-command` and the importer test of SR1 fail, as they must until the
-  function is built. B11 and B14 fail inside the AI sandbox only. In the plan phase the type check passed, and so did lint for
-  `src/import-command` and `tests/helpers`. The other parts of `pnpm check` last passed in the tests phase; since then only
-  documents have changed.
-- **Not tested, because `ImportCommandIo` cannot bring it about:** the store key overwritten with zeros, an exception from
-  closing the store, `unexpected error` with exit code 2, and a whole command with `busy` (`output.test.ts` covers its line
-  and code). The review of the code must look at the first three.
-- **Files changed:** in the plan phase `docs/tasks/T080-plan.md`, `docs/STATUS.md` and this file. In the tests phase
-  `src/push-command/push-command.entry-signals.test.ts`, the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
-  `fixtures/import-command/setup.json`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done; ready for the review.
+- **Done:** all 5 steps of the plan, in one commit instead of one per step: `T080: build the import command`. No approved test,
+  helper, fixture, SPEC, `package.json` or other module changed.
+- **Next step:** the code review and the security review, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 tests fail, all B11 and B14 in `src/actual-sync`, the ones that fail inside the AI sandbox only;
+  10145 pass. For that reason the parts of `pnpm check` were run one by one: types, lint, format, `test:tools`, golden, fixtures,
+  secrets and `public:check` all pass.
+- **Not tested, because `ImportCommandIo` cannot bring it about, but read through in the code:** the store key overwritten with
+  zeros (`openWithKey` in `start.ts`), an exception from closing the store (`closeQuietly` in `command.ts`), and `unexpected error`
+  with exit code 2 (`begun` in `command.ts`). Both reviews must look at them. A whole command with `busy` is not tested either;
+  `output.test.ts` covers its line and code.
+- **From the tests phase:** which test file covers which criterion is in the plan. The repair of the tests of PE5 and E7 in the push
+  command is also on this branch (see Decisions).
+- **Files changed:** in this phase `src/import-command/index.ts`, `output.ts`, `limits.ts`, `start.ts`, `banks.ts` and `command.ts` in the
+  same folder, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -172,3 +139,8 @@ Decided in the plan phase:
   on it. [U]
 - The start repeats parts of the start of the consent command, because the SPEC leaves one shared file out of scope. [V]
 - The busy timeout and the largest scenario document have the same values as in the consent command. [U]
+
+Decided in the implement phase:
+- The five steps of the plan came in one commit, because the files need each other to pass the type check and the import tests. [U]
+- The test of IC1 on imports finds import statements by their text, and also took a string literal with the word import for one.
+  The code of `output.ts` avoids that literal; the test is right for every real import. [V] (seen in a test run)
