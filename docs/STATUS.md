@@ -6,18 +6,18 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T084 (push command: push the stored records): **code written**, waits for the reviews and the merge gate. T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
+T084 (push command: push the stored records): **merged** (`pnpm finance:push` reads what the import command stored; `--records` stays as a test input). T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
-Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080–T083, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080–T084, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080. Temporary directories that test runs left behind before T083 were not deleted by it.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. T084: reviews and merge of the stored records in the push command (`src/push-command/SPEC.md` § Source of the records). Open from T081: an account at a bank without a route gives exit code 2 at every run [U].
-2. Reconcile (balance check; the SPEC is a draft), with alerts after it.
-3. T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them.
+1. Reconcile (balance check, roadmap G4; the SPEC is a draft).
+2. Alerts (roadmap G5), after reconcile.
+3. T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them. Open from T081: an account at a bank without a route gives exit code 2 at every run [U].
 Known limits of the consent command (T077): a stored consent that the store cannot open cannot be forgotten (needs a change to the store); sessions of a bank no longer configured are only shown, not ended; the changed-link rules miss a match key that only an account outside the config had [U]. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
@@ -26,8 +26,8 @@ Loans follow-ups: row dates, day-count interest; a page warning for dated entrie
 ## Waiting on the owner
 - Before first use, with the aggregator's test bank and a test store: the checks by hand of the consent command (H1 to H7 in the task file of T078), and then of the import command (H1 to H6 in the task file of T081).
 - T063: restart a planner page that already runs, before first use of the push command.
-- T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic
-  data. It was due before merge; its results go in the task file's table. T084 adds H11 to H14, after H1 of the import command.
+- Before first use: the push command's checks by hand on a local test server with synthetic data: H1 to H10 (T062, was due
+  before its merge), then H11 to H14 (T084), after H1 of the import command. Results go in the two task files' tables.
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U]. T072: two in its task file (a name ending in a space; text after the PEM), built as the plan recommends, untested [U]. T074: three in its task file, built as recommended [U].
 - T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].

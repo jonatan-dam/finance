@@ -85,7 +85,7 @@ The tests phase may change exactly these checks in approved tests and their help
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 4 steps of the plan, without deviations. Commits `T084: summary line of a left-out account`, `T084: run without
   the left-out accounts` and `T084: push the stored records without a records file`.
 - **From the tests phase:** commit `T084: hand-off tests`. The public API does not change, so there are no new stubs. Test
