@@ -49,6 +49,8 @@ type Prepared = {
   readonly config: InstanceConfig;
   readonly mode: "push" | "preview";
   readonly records: ReadonlyMap<string, AccountRecords>;
+  /** Mapped accounts whose stored records cannot be read; they are not given to `runPush`. */
+  readonly leftOut: ReadonlySet<string>;
   readonly saved: ReadonlyMap<string, readonly string[]>;
   readonly lists: PushedListRepository;
 };
@@ -221,7 +223,7 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
     // 10 to 12.
     return await runAndSave(
       client,
-      { config, mode: args.value.mode, records: records.value, saved, lists },
+      { config, mode: args.value.mode, records: records.value, leftOut: new Set(), saved, lists },
       out,
       err,
       signal,
@@ -275,11 +277,14 @@ async function runAndSave(
   };
 
   try {
-    const accounts: PushRunAccount[] = p.config.accounts.map((config) => ({
-      config,
-      records: (p.records.get(config.id) ?? NO_RECORDS).records,
-      pushed: p.saved.get(config.id) ?? [],
-    }));
+    // A left-out account never reaches the run: with an empty list it would look `done`.
+    const accounts: PushRunAccount[] = p.config.accounts
+      .filter((config) => !p.leftOut.has(config.id))
+      .map((config) => ({
+        config,
+        records: (p.records.get(config.id) ?? NO_RECORDS).records,
+        pushed: p.saved.get(config.id) ?? [],
+      }));
     const maxDeletes = p.config.actual.max_deletes_per_account;
 
     let running = true;
@@ -323,7 +328,7 @@ async function runAndSave(
       p.config.accounts.map((a) => a.id),
       (id) => (p.records.get(id) ?? NO_RECORDS).positions,
       maxDeletes,
-      new Set(),
+      p.leftOut,
     ))
       out(line);
     for (const line of runProblemLines(run)) err(line);
@@ -333,6 +338,7 @@ async function runAndSave(
       run.stopped === null &&
       run.closeError === null &&
       !saveFailed &&
+      p.leftOut.size === 0 &&
       run.accounts.every((a) => a.status === expected) &&
       run.issues.every((i) => i.reason === "unmapped");
     if (signal.signalled) {
