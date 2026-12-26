@@ -620,7 +620,9 @@ arguments. It exports nothing, no other file imports it, and it holds no logic o
 `src/import-command/SPEC.md` §Entry file (T081), with the prefix `finance consent: `:
 
 1. **Check the start**: without `--disable-sigusr1` in `process.execArgv` it writes `start Node.js with --disable-sigusr1` and
-   gives 1, before it reads or loads anything else (ADR 0017).
+   gives 1, before it reads or loads anything else (ADR 0017). Then, when `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set,
+   whatever its value, it writes `unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG` and gives 1, before it reads anything but
+   these two variables or loads another file of the app (T082).
 2. **Output**: an error of stdout or stderr is ignored.
 3. **Signals**: see below.
 4. **Load** the files of the app, relative `.js` retried as `.ts`. A failure gives `unexpected error` and 1, without a path.
@@ -644,9 +646,8 @@ What differs:
   | `stopped` | true once the `AbortController` has been aborted |
   | `randomBytes` | that of `node:crypto` |
 
-Whoever starts the command follows `src/import-command/SPEC.md` §Starting the command, as far as it is not about a scheduler. In
-particular `NODE_DEBUG` is not set: it can print the path of a request, and here that path can hold a session id [L].
-`NODE_TLS_REJECT_UNAUTHORIZED` is not set either. T082 makes the app check these two; that is needed before first use.
+Whoever starts the command follows `src/import-command/SPEC.md` §Starting the command, as far as it is not about a scheduler. For
+this command, what `NODE_DEBUG` can print is worse: the path of a request can hold a session id [L]. So step 1 refuses it (T082).
 
 <a id="terminal"></a>
 
@@ -934,6 +935,11 @@ a server on localhost, as `src/import-command/SPEC.md` § Acceptance criteria, "
 - [ ] CC19 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
       command gives 1, an empty stdout and on stderr only `finance consent: start Node.js with --disable-sigusr1`. This also
       holds with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+      Amended by T082: with the flag, and with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `1` or an empty text, with `NODE_DEBUG`
+      set to `http`, `tls`, `undici` or an empty text, or with both set, `status` gives 1, an empty stdout and on stderr only
+      `finance consent: unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. For each of the two variables this also holds
+      with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`. Without the
+      flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 - [ ] CC31 (amends CC1) `src/consent-command/main.ts` exists, exports nothing and is imported by no file. It imports only what
       §Imports and disk names for it. Every other file of the module still meets CC1, and `index.ts` exports no new name.
       `package.json` has the script `finance:consent` with exactly `node --disable-sigusr1 src/consent-command/main.ts`, no
@@ -1031,8 +1037,8 @@ several bytes:
 For `main.ts` (checked by CC19 and CC32 to CC36, because every case starts a process):
 
 - The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
-- Without `--disable-sigusr1` in `process.execArgv`, nothing of the config, the secrets, the store, the facts or the standard input
-  is read.
+- Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` set (T082), nothing of
+  the config, the secrets, the store, the facts or the standard input is read, and no request is sent.
 
 ## Synthetic examples
 
@@ -1130,6 +1136,9 @@ the test, shown as `<end>`. Lines on stderr are shown without `finance consent: 
 | E5 no connection | `revoke bank-b`, a stored consent, the closing server | `bank-b: no consent`; both accounts `not linked`; `bank-b: sessions still to be ended: 1` | one `call` line with `status -, attempt 1`; `bank-b: ending a session failed: network` | 2 |
 | E6 stopped | `status --check`, the silent server; `bank-c`, also on this route, has the account `acc-005`; both banks have a consent; SIGTERM once the first request has reached the server | the lines of both banks as in `status`, with `usable until <end>`; no `checked` line | one `call` line with `status -, attempt 1`; `bank-b: check failed: network`; `stopped by a signal` | 2 |
 | E7 stopped many times | as E6, with the three signals every few milliseconds until the first `call` line | as E6 | as E6 | 2 |
+| E8 certificates not checked (T082) | `status`, with `NODE_TLS_REJECT_UNAUTHORIZED=0` | nothing | `unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG` | 1 |
+| E9 requests printed (T082) | `status`, with `NODE_DEBUG=http` | nothing | as E8 | 1 |
+| E10 no flag either (T082) | as E8, without `--disable-sigusr1` | nothing | as E1 | 1 |
 
 `terminal.ts` with fake streams. `⏎` is a carriage return, `|` is the border between two pieces of the input that follow each
 other directly, and the prompt is `P: `. All input comes after the prompt unless stated.
@@ -1181,7 +1190,8 @@ Follow-up tasks, each tested and merged on its own, in this order:
   refusal of what is not built, with that part of CC24, and amends CC8 and CC25.
 - T078: Consent command: entry file (CC19, CC20, CC31 to CC39, CC1 as amended, CC21 for E1 to E7 and Q1 to Q12), with the hidden
   prompt in a terminal and the check by hand. Until then nothing starts the command.
-- T082: the check of `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_DEBUG` at the start, also for this entry file. Not part of T078.
+- T082: both entry files refuse `NODE_TLS_REJECT_UNAUTHORIZED` and `NODE_DEBUG` at the start (CC19 as amended, CC21 for E8 to
+  E10). Needed before first use. Not part of T078.
 
 Not planned here:
 - The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command.

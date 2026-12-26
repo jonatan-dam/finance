@@ -33,6 +33,8 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 
 ## Entry file `main.ts` and `terminal.ts` (SPEC §Entry file, T078)
 - `main.ts` refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Right after that it refuses to start when `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set, whatever the value: one fixed
+  message, before any other file of the app is loaded (T082).
 - Stop signal handlers stay until the end: the ending of sessions always finishes. Ctrl+C in raw mode is a character, not a
   signal, so `terminal.ts` reports it.
 - It ends with `process.exit`, but only after both outputs have taken every line. A closed output never ends the process.
