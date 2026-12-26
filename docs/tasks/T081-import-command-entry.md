@@ -78,8 +78,9 @@ request. "The silent server" keeps it open and never answers; requests are count
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the tests of IE1 to IE12 and E1 to E7. Commit: `T081: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T081-plan.md` (five steps, no open questions). Commit: `T081: hand-off plan`.
+- **Done in the tests phase:** the tests of IE1 to IE12 and E1 to E7. Commit: `T081: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
   do not change, and `main.ts` exports nothing. Without `main.ts` the new tests fail with `not implemented`.
   - `src/import-command/import-command.exports.test.ts` (changed): IE1 (`main.ts` exists, exports nothing, what it imports,
     imported by no file). The import tests of IC1 now leave out `main.ts` only, and also refuse `import.meta`, the real clock
@@ -99,11 +100,11 @@ request. "The silent server" keeps it open and never answers; requests are count
 - **Not covered by a test:** the `package.json` half of IE1 (the exact script `finance:import`, no other changed script, no new
   dependency). The proof cannot change `package.json`, so such a test cannot be proven, as for PE1 in T062. **The review checks
   the script by reading it.** B15 pins the dependencies.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm check` was not run. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check`
-  pass. `pnpm format:check` reports only a file that the AI sandbox puts in the directory and that cannot be read; no file of
-  the repository. Until `main.ts` exists, the 40 new tests fail, as they should.
-- **Files changed:** the eight files under Done, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** no check was run in the plan phase, which changed no code. In the tests phase `pnpm typecheck`,
+  `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` passed and `pnpm check` was not run; `pnpm format:check` reported
+  only a file that the AI sandbox puts in the directory. Until `main.ts` exists, the 40 new tests fail, as they should.
+- **Files changed in the plan phase:** `docs/tasks/T081-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -146,6 +147,11 @@ Decided in the tests phase:
   `request_timeout_ms` is set 5 s longer than that. [U]
 - In the 1 MiB test of IE11 the reader waits 1.5 s before it reads, so that output is still waiting when the result is there. [U]
 - The tests were not tried on a machine with every core busy, only together with all other tests. [U]
+
+Decided in the plan phase:
+- Before `process.exit`, `main.ts` waits for the callback of an empty write on each output. It comes after all earlier lines, and
+  also when the output has failed. [L] (not tried in this phase; IE9 and IE11 check it)
+- A reader that keeps an output open but never reads can hold the command. This is accepted, as the SPEC describes it. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/import-command/SPEC.md`
