@@ -35,12 +35,43 @@ Not in this task:
 - Service or timer files for one machine: they are installation, outside this repository.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/import-command/SPEC.md` § Acceptance criteria. This task has no code; T080 and T081 meet the criteria.
 
-The SPEC gives each criterion to T080 or T081, at most 12 to each.
+For T080 (12):
+- [ ] IC1 Exports, imports, no new dependency, and the list of SR1 with `src/import-command/start.ts`.
+- [ ] IC2 Each refusal gives 1 with its message, no output line, no request and no changed row; the first cause is reported.
+- [ ] IC3 Nothing to import: only accounts without a route (2), or no account (0), without facts, secrets or a store.
+- [ ] IC4 The run gets the times, zone, limits, window, retention and pause from the config and the two facts.
+- [ ] IC5 Only `GET` requests, for linked accounts, with the credentials of their own bank and the configured limits.
+- [ ] IC6 Records and balances are stored, a second command does nothing, and stored consents are only read.
+- [ ] IC7 A problem of one bank gives its line, `bank-problem` and 2; other banks are imported.
+- [ ] IC8 A leftover response is imported when only the credentials or the stored consent have a problem.
+- [ ] IC9 Only the fixed lines, in the fixed order, one per account, with no marker in them.
+- [ ] IC10 The exit code for every outcome.
+- [ ] IC11 A stop signal before and during the run; never rejects; the store is always closed.
+- [ ] IC12 The examples N1 to N12.
+
+For T081 (10):
+- [ ] IE1 The entry file, its imports and the script `finance:import`.
+- [ ] IE2 Refused without `--disable-sigusr1`, before anything else.
+- [ ] IE3 Refusals and accounts without a route, from another working directory.
+- [ ] IE4 The facts file and the repository come from the location of `main.ts`.
+- [ ] IE5 The real HTTP client, clock and store are used.
+- [ ] IE6 Each stop signal, once and repeated: the started account is finished, exit code 2.
+- [ ] IE7 SIGUSR1 opens no inspector.
+- [ ] IE8 Closed outputs do not end a run.
+- [ ] IE9 A program that cannot be loaded gives 1 without a path.
+- [ ] IE10 The examples M1 to M5.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Done:** the SPEC and `CLAUDE.md` of `src/import-command`; the amendment of SR1 for `src/import-command/start.ts`; matching
+  references in the specs of `src/ingest` and `src/consent-command`. Commit: `T079: hand-off spec`.
+- **Next step:** the spec gate. After the merge, T080 takes over IC1 to IC12, and then T081 takes over IE1 to IE10.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test). `pnpm check` was not run by hand.
+- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/secret-refs/SPEC.md`,
+  `src/secret-refs/CLAUDE.md`, `src/ingest/SPEC.md`, `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Spec first, because the module has no SPEC yet. The code is split as for the push command (T061, T062): the function first
@@ -60,7 +91,30 @@ Already fixed by approved specs, to keep:
 - `runImport` keeps the daily limit, also with two runs at the same time (`busy`), so the command needs no lock of its own
   (`src/ingest/SPEC.md` § Order of a run, step 5).
 
-For the spec phase to settle, each with a proposed answer:
+Decided in the spec phase, without an interview:
+- Every proposed answer below is used, with the refinements that follow. [U]
+- An account of a bank with wrong credentials or a stored consent that cannot be read is shown as `bank-problem`, not as
+  `no-consent`, because giving a new consent may not be what is needed. [U]
+- Wrong credentials are treated like a stored consent that cannot be read: the bank goes to `runImport` with `consent` null, so
+  a leftover response is still imported. After an error of `checkBank` the bank is left out, because its rules cannot be
+  trusted; its responses stay in the store. [U]
+- Accounts without a route have the reason `no-route`, and their lines come last, so that a refused run prints nothing on
+  stdout. [U]
+- A bank without a configured account gets no line and none of its secrets is read. [U]
+- Without any account to import, the command ends before it reads facts and secrets, as the push command does. [U]
+- A stop signal before the run is a refusal (1), as in the push command. During the run it never cuts off a request. [U]
+- A failed import of a leftover response gives 2 at every start until it is solved, so the problem is not silent. [U]
+- The adapter's request log goes to stderr, as in the consent command: operation, status and attempt only. [U]
+- Only `src/import-command/start.ts` imports `src/secret-refs`. The name is fixed now, because the test of SR1 lists files. [U]
+- `accountLine` and `needsAttention` are internal functions with a fixed file, so that outcomes such as `busy` can be tested. [U]
+- The tests of the entry file run a copy of the program whose synthetic facts name a port on 127.0.0.1. The base URL must be
+  `https:`, but the test servers end or hold the connection before any certificate is needed. So no test can reach the
+  aggregator. That `aggregatorOptions` accepts such a base URL is [V] (read from the code); that Node.js reports both servers
+  as a failed request is [L].
+- 22 criteria, 12 for T080 and 10 for T081. Not split further: the two tasks are the split. [U]
+- No ADR: the scheduler and the separate command are already decided in ADR 0019. No new fact and no new config option. [V]
+
+Settled in the spec phase; these were the proposed answers:
 - Banks with `adapter: "sb1"`: there is no route for them. Proposed: their accounts get a line of their own that says so, no
   request is made for them, the other banks are imported, and the exit code is 2, so that missing data is never silent. [U]
 - A problem that concerns one bank only (credentials with the wrong form, an error of `checkBank`, a stored consent that cannot

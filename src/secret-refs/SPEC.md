@@ -121,6 +121,8 @@ Tests use temporary directories and invented secrets only.
       `src/consent-command` that T074 builds for §Start of a command; the test-writer of T074 updates the test. The files of
       T073 do not import it. For the test (T074): at least one non-test file of `src/consent-command` imports it, and none of
       `aggregator-options.ts`, `index.ts`, `read-bank-consent.ts`, `stored-document.ts` and `types.ts`, the files of T073.
+      Amended by T079: also `src/import-command/start.ts`, the only file of that module that does. The test-writer of T080
+      adds it to the list in the test.
 - [ ] SR2 `openSecrets`: an unset and an empty variable give `not-configured`; a relative path and a path
       with `..` give `dir-invalid`; a missing directory gives `dir-not-found`; a regular file gives
       `dir-unreadable`; modes `0o770` and `0o702` give `dir-permissions`; `0o700`, `0o750` and `0o755` pass.

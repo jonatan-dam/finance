@@ -26,7 +26,7 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts`,
   `src/store/index.ts`, `src/adapters/enable-banking/index.ts`.
 - No package. No `node:` built-in, except `node:module`, `node:path` and `node:crypto` in the entry file `main.ts`.
-- Only the import command may import this module, through `index.ts`. Nothing imports `main.ts`.
+- Only the import command (`src/import-command`) may import this module, through `index.ts`. Nothing imports `main.ts`.
 
 The check by hand (SPEC §Check by hand) is done by the user of the app, never by an AI session.
 

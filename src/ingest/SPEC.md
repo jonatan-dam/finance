@@ -233,8 +233,8 @@ Keys are canonical strings: `JSON.stringify` of an array of strings, numbers and
 
 ### Schedule
 
-One import run (T064, ADR 0019). An outside scheduler starts a short command often. The command (a separate module, see
-§Out of scope) resolves config, facts and secrets, builds one route per bank and calls `runImport`. For each account,
+One import run (T064, ADR 0019). An outside scheduler starts a short command often. The command (a separate module,
+`src/import-command/SPEC.md`) resolves config, facts and secrets, builds one route per bank and calls `runImport`. For each account,
 the run decides whether a fetch is due, fetches through the route, stores the raw response, plans the import and stores
 the result. What it stores goes through `imports` of `src/store/SPEC.md` §Import data.
 
@@ -1031,7 +1031,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
   T069.
 - Follow-up task: Consent command, with stored sessions, consent ids and account links. The run gets these as input.
 - Follow-up task: Import command: the composition root that reads config, facts and secrets, builds the routes and
-  prints the outcomes; how an outside scheduler starts it.
+  prints the outcomes; how an outside scheduler starts it. Specified in `src/import-command/SPEC.md` (T079), built by T080
+  and T081.
 - Follow-up task: Push command: read stored records in place of the synthetic records file.
 - A route for the SB1 adapter, until that adapter has a spec.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check (reconcile).

@@ -603,7 +603,8 @@ Details (T077):
 
 The module imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store` and
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. The import
-command may import this module's `index.ts` for `readBankConsent` and `aggregatorOptions`; nothing else imports it.
+command (`src/import-command`) may import this module's `index.ts` for `readBankConsent` and `aggregatorOptions`; nothing else
+imports it.
 
 <a id="entry-file"></a>
 
@@ -977,7 +978,7 @@ Follow-up tasks, each tested and merged on its own, in this order:
   starts the command.
 
 Not planned here:
-- The import command, and reading stored records in the push command.
+- The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command.
 - Alerts for an expiring consent (they can use `readBankConsent`), and the balance check.
 - A local listener or web page that receives the redirect; opening a browser; consents for the SB1 adapter.
 - Reading a bank's maximum consent length from the aggregator, and listing banks.
