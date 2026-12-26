@@ -84,7 +84,9 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, third round
+- **Phase and state:** plan phase done; `docs/tasks/T080-plan.md` is ready for the plan gate
+- **Done in the plan phase:** the plan, with 5 steps and no open question. Commit: `T080: hand-off plan`. The lines below about the
+  tests come from the tests phase.
 - **Repaired after the proof of the runner failed (round 2):** the test of PE5 in the push command that sends the signals
   again and again failed by chance under load. It has nothing to do with the import command, and the push command is right.
   Under load on a few cores 13 of 60 runs failed: 12 because the clean-up was done before a second round of signals, 1
@@ -119,14 +121,16 @@ The property tests of SPEC § Invariants belong to this task too.
   Slow (over 1 s): PE6 (1.3 s, not changed, with a time limit of its own). The list of faults holds only those that these
   two files must notice: a failed leftover ignored, a second stop signal not caught, SIGHUP not caught. The other 18 faults
   were part of the proof over the whole branch, which was not repeated: none of its other files changed.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** with the stubs, the new tests and the importer test of SR1 fail, as they must until the function is
-  built. Types, lint, format, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** with the stubs, 162 tests of `src/import-command` and the importer test of SR1 fail, as they must until the
+  function is built. B11 and B14 fail inside the AI sandbox only. In the plan phase the type check passed, and so did lint for
+  `src/import-command` and `tests/helpers`. The other parts of `pnpm check` last passed in the tests phase; since then only
+  documents have changed.
 - **Not tested, because `ImportCommandIo` cannot bring it about:** the store key overwritten with zeros, an exception from
   closing the store, `unexpected error` with exit code 2, and a whole command with `busy` (`output.test.ts` covers its line
   and code). The review of the code must look at the first three.
-- **Files changed:** in this round `src/push-command/push-command.entry-signals.test.ts`, `docs/STATUS.md` and this file.
-  Before it: the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
+- **Files changed:** in the plan phase `docs/tasks/T080-plan.md`, `docs/STATUS.md` and this file. In the tests phase
+  `src/push-command/push-command.entry-signals.test.ts`, the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
   `fixtures/import-command/setup.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -161,3 +165,10 @@ Decided in the tests phase:
   pinned by B15, as for the consent command (CC1). [L]
 - The approved test of PE5 and E7 belongs to another task, but it is repaired here: its chance failure stopped the proof of
   this task, and the push command and its SPEC need no change. The tests gate looks at the change. [U]
+
+Decided in the plan phase:
+- A bank with a problem in its credentials or its stored consent gets an adapter that always rejects. The SPEC names the real
+  adapter for every route, but without credentials there is no signer to make it with. No line, request or exit code depends
+  on it. [U]
+- The start repeats parts of the start of the consent command, because the SPEC leaves one shared file out of scope. [V]
+- The busy timeout and the largest scenario document have the same values as in the consent command. [U]
