@@ -88,7 +88,9 @@ a server on localhost, with "the closing server" and "the silent server" of `src
       joined, and control characters in it stay. A line break is written only when the question ends without Enter.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Phase and state:** plan phase done; the plan `docs/tasks/T078-plan.md` (6 steps) is ready for the plan gate.
+- **Done in the plan phase:** the plan. Its two open questions are the SPEC-QUESTION lines below, each with a recommended answer.
+  Commit: `T078: hand-off plan`.
 - **Done in the spec phase:** the SPEC and the module's `CLAUDE.md`. Commit: `T078: hand-off spec`.
 - **Done in the tests phase:** the tests of CC19, CC20 and CC31 to CC39, the examples E1 to E7 and Q1 to Q12, and the invariants.
   Commit: `T078: hand-off tests`. No stub was written: `index.ts` and `types.ts` do not change, `main.ts` exports nothing, and
@@ -114,10 +116,9 @@ a server on localhost, with "the closing server" and "the silent server" of `src
 - **Not covered by a test:** the `package.json` half of CC31 (the exact script `finance:consent`, no other changed script, no new
   dependency). The proof cannot change `package.json`, so such a test cannot be proven. **The review checks the script by reading
   it.** B15 pins the dependencies.
-- **Next step:** after the tests gate, the plan phase (`docs/tasks/T078-consent-command-entry-plan.md`).
-- **Failing checks:** the new tests, until `main.ts` and `terminal.ts` exist. `pnpm typecheck`, `pnpm fixtures:check`, and lint and
-  format of the changed folders pass. The whole `pnpm check` was not run in this phase.
-- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
+- **Next step:** after the plan gate, the implement phase: step 1 of the plan (`limits.ts` and `terminal.ts`).
+- **Failing checks:** the new tests, until `main.ts` and `terminal.ts` exist. No check was run in the plan phase.
+- **Files changed in the plan phase:** `docs/tasks/T078-plan.md`, `docs/STATUS.md`, this file.
 
 SPEC-QUESTION: Is a line break written when the input ends or fails before the prompt (step 2), or is not a terminal? § Terminal says only for a stop that step 5 is skipped. The tests accept both. Recommended: no, nothing is written, as for a stop.
 SPEC-QUESTION: Does a hidden line stay the answer when the write of the line break after its Enter throws (step 5)? § Terminal settles this only for step 6. The tests accept the line and null; later questions give null. Recommended: the line stays the answer, as in step 6.
@@ -170,6 +171,14 @@ Decided in the tests phase, unattended:
 - "The input is paused" is not asked of a stream that was destroyed: Node.js then ignores `pause()`. [V] (tried on 26.13.1 on
   2026-12-26)
 - A carriage return in a visible line is not tested: the terminal gives it as a line feed in normal mode. [L]
+
+Decided in the plan phase, unattended:
+- The two SPEC-QUESTION lines are built as recommended: nothing is written without a prompt, and a line that was read stays the
+  answer. The tests accept both. [U]
+- A visible line ends at a line feed or a carriage return. Normally the terminal gives only line feeds. [L]
+- When the process stands still for over 100 ms right after a question starts, a line typed early can still answer it. Accepted,
+  because nothing else runs while a question is open. [L]
+- The plan was not tried as code: this role writes only plan files, and running small programs was refused. [V]
 
 ## Before first use
 The check by hand of `src/consent-command/SPEC.md` § Check by hand, done by the user of the app in a terminal and a browser, with the
