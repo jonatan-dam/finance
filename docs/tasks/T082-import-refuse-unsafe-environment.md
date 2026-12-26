@@ -59,7 +59,7 @@ whole of stderr.
       flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase, done: all three steps of the plan are built and committed, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T082: import command refuses an unsafe environment` and `T082: consent command refuses an unsafe environment`. The 72
   tests of the two entry files pass (IE13, IE14, CC19 as amended).
 - Approved tests, from the tests phase (commits `T082: hand-off tests`): `src/import-command/entry.start.test.ts` (IE13, IE14),
