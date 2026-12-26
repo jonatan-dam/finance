@@ -59,17 +59,18 @@ whole of stderr.
       flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase, done: the plan is ready for the plan gate.
-- **Done** (commit `T082: hand-off plan`): `docs/tasks/T082-plan.md`, three steps: the check in `src/import-command/main.ts`, the same
-  in `src/consent-command/main.ts`, then all checks. No open questions.
+- **Phase and state:** implement phase, done: all three steps of the plan are built and committed, without a deviation.
+- **Done:** `T082: import command refuses an unsafe environment` and `T082: consent command refuses an unsafe environment`. The 72
+  tests of the two entry files pass (IE13, IE14, CC19 as amended).
 - Approved tests, from the tests phase (commits `T082: hand-off tests`): `src/import-command/entry.start.test.ts` (IE13, IE14),
   `src/consent-command/entry.start.test.ts` (CC19 as amended) and the helper `tests/helpers/import-entry.ts`. 36 new tests, of which
   32 fail until the check is built. The other 4 (E10) guard the order of the two checks and pass already.
 - Proof, from the tests phase: 72 tests in 2 files pass with the throwaway implementation. Shown to fail: 32 on the stubs, 4 on 14
   deliberate faults, 0 by the type check only. Not checked (names that existed before): 36. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 41 tests, namely the 32 new ones, as expected, and 9 of B11 and B14 (sandbox only).
-- **Files changed:** `docs/tasks/T082-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the reviews and the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 10395 tests, all of B11 and B14, which fail in the AI sandbox only. So `pnpm check` as one
+  command stops there in the sandbox; its nine parts were run separately, and the other eight pass.
+- **Files changed:** `src/import-command/main.ts`, `src/consent-command/main.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - This reverses a decision of T081, which left both variables as a requirement for whoever starts the command. The security
