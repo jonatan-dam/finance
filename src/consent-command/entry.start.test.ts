@@ -2,6 +2,7 @@
 // § Messages; acceptance criteria CC19, CC32, CC33 and the last sentence of CC34; examples E1 to E5). Each test starts
 // main.ts as a child process from a new, unrelated working directory, with pipes, and compares the whole output. The
 // repository's own main.ts, whose facts name the real aggregator, is only started for a command that sends no request.
+// T082 adds the refusal of an unsafe environment: CC19 as amended, examples E8 to E10.
 import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -25,9 +26,13 @@ import { UNEXPECTED } from "../../tests/helpers/consent-give.js";
 import { tempDir } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  ALL_UNSAFE,
   closingServer,
+  copyOnlyMain,
+  EACH_UNSAFE,
   installTcpCleanup,
   NEEDS_FLAG,
+  UNSET,
   writeFactsFor,
 } from "../../tests/helpers/import-entry.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -87,6 +92,43 @@ describe("CC19 started without --disable-sigusr1", { timeout: GENEROUS_MS }, () 
     for (const args of [[FLAG], [FLAG, ...STATUS], [...STATUS, FLAG]])
       expect(await runConsent(setUpEntry(), { nodeOptions: [], args })).toEqual(ONLY_NEEDS_FLAG);
   });
+});
+
+describe("CC19 as amended by T082: started with an unsafe environment", {
+  timeout: GENEROUS_MS,
+}, () => {
+  for (const { how, env } of ALL_UNSAFE) {
+    it(`${how}: \`status\` with the flag gives 1, an empty stdout and on stderr only the line that names both variables`, async () => {
+      const setup = setUpEntry();
+      const ran = await runConsent(setup, { env: { ...setup.env, ...env }, args: STATUS });
+      expect(ran).toEqual(refusedWith(UNSET));
+    });
+  }
+
+  for (const { how, env } of EACH_UNSAFE) {
+    it(`${how}: the same with a wrong argument, so the check comes first`, async () => {
+      const setup = setUpEntry();
+      const ran = await runConsent(setup, { env: { ...setup.env, ...env }, args: ["--now"] });
+      expect(ran).toEqual(refusedWith(UNSET));
+    });
+
+    it(`${how}: the same without FINANCE_CONFIG, so the check comes first`, async () => {
+      const ran = await runConsent(setUpEntry(), { env, args: STATUS });
+      expect(ran).toEqual(refusedWith(UNSET));
+    });
+
+    it(`${how}: it has loaded no other file of the app: a copy with only main.ts gives the same`, async () => {
+      const setup = setUpEntry();
+      const start = { main: copyOnlyMain(MAIN), env: { ...setup.env, ...env }, args: STATUS };
+      expect(await runConsent(setup, start)).toEqual(refusedWith(UNSET));
+    });
+
+    it(`E10 ${how}, without --disable-sigusr1: only the line about the flag`, async () => {
+      const setup = setUpEntry();
+      const start = { nodeOptions: [], env: { ...setup.env, ...env }, args: STATUS };
+      expect(await runConsent(setup, start)).toEqual(refusedWith(NEEDS_FLAG));
+    });
+  }
 });
 
 describe("CC32 the repository's own main.ts, started from another working directory", {

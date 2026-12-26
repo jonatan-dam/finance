@@ -59,14 +59,25 @@ whole of stderr.
       flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the check in both SPECs (§ Entry file, criteria, invariants, examples E8 to E10, § Out of scope), § Starting the command
-  of the import command, and one line in the `CLAUDE.md` of both modules. Commit: `T082: hand-off spec`.
-- **Next step:** after the spec gate, the tests phase: IE13 and IE14 in `src/import-command/entry.start.test.ts`, and the new part of
-  CC19 in `src/consent-command/entry.start.test.ts`. The existing tests stay as they are.
-- **Failing checks:** none known; only documents changed, and no tests were run in this phase.
-- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/consent-command/SPEC.md`,
-  `src/consent-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase, blocked: the tests are written, but `pnpm test:prove` cannot finish on this machine until the
+  temporary directory is cleaned up (see OWNER in the Decisions). There is no `Proof:` line yet.
+- **Done** (commit `T082: hand-off tests`):
+  - `src/import-command/entry.start.test.ts`: IE13 (E8, E9; each value of each variable, and three pairs) and IE14 (an argument, no
+    `FINANCE_CONFIG`, only `main.ts`, and E10 without the flag, for each variable). 18 new tests.
+  - `src/consent-command/entry.start.test.ts`: the part of CC19 that T082 adds, with the same cases for `status` (E8 to E10). 18 new
+    tests.
+  - `tests/helpers/import-entry.ts`: the values of the two variables, the message, and a copy with only `main.ts`, used by both.
+  - The existing tests of both files are not changed. No interface stubs: the public API does not change.
+- **What has been shown:** `pnpm typecheck` and `pnpm fixtures:check` pass. On the present code 32 of the 36 new tests fail. The other
+  4 (E10) pass, because the flag is already checked; they need the deliberate faults of the proof. `pnpm test:prove` was run twice.
+  Both times the type check, both changed test files and lint passed with the throwaway implementation; then it stopped at "all
+  tests", before the deliberate faults: 5 tests of other files failed the first time and 214 the second time.
+- **Next step:** after the clean-up, a fresh session of the tests phase runs `pnpm test:prove` again and adds its `Proof:` line here.
+  What it needs is still in `.scratch/`.
+- **Failing checks:** `pnpm test:prove`: `NOT PROVEN`, for the reason above. In a full run on the present code only the 32 new tests and
+  the known B11 and B14 (sandbox) fail.
+- **Files changed:** `src/import-command/entry.start.test.ts`, `src/consent-command/entry.start.test.ts`,
+  `tests/helpers/import-entry.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - This reverses a decision of T081, which left both variables as a requirement for whoever starts the command. The security
@@ -99,6 +110,19 @@ Decided in the spec phase, without an interview:
 - Node.js is expected to warn about `NODE_TLS_REJECT_UNAUTHORIZED=0` only when it makes a TLS connection, so not before the refusal.
   Not tried either; IE13 checks it. [U]
 - Three criteria, so the task is not split. No ADR: this is a check at the start, and ADR 0017 is not changed. [U]
+
+Decided in the tests phase:
+- OWNER: may the old test directories (`finance-*`) in the temporary directory be deleted, so that the proof can run? Recommended: yes, delete them while no test runs, then start the tests phase again.
+- Why this is needed: the file system has no inodes left (1982 of 1048576 free, with 24 % of the space free); about 74000 such directories hold
+  about 918000 of them. The session did not delete them, because most are not its own.
+- The lack of inodes is the likely cause of the failures in other files: the second time they were mostly tests that create files. The
+  error messages were not seen, because the proof does not print them. The three files with the 5 failures of the first time
+  passed when run alone, and in a full run on the present code. [L]
+- The test helpers leave these directories behind, so this comes back. Repairing that is not part of this task. [U]
+- IE13 and IE14 use a config without an account. If the check is missing, the command then still ends before the store is opened, so
+  the repository's own `main.ts` can never come near a request. [U]
+- An empty `NODE_DEBUG` and `NODE_TLS_REJECT_UNAUTHORIZED=0` print nothing before the check: the tests that compare the whole of stderr
+  pass with the throwaway implementation. This settles the two "not tried" lines above. [L]
 
 ## Before first use
 This task is merged before the check by hand of the import command (`src/import-command/SPEC.md` § Check by hand, table in the

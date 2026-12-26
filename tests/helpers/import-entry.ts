@@ -8,7 +8,7 @@
 // TLS handshake, so no certificate is needed, and it never gives an answer.
 import { cpSync, existsSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { type AddressInfo, createServer, type Server, type Socket } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, expect } from "vitest";
 import { type Setup, setUp } from "./consent-give.js";
 import { tempDir } from "./files.js";
@@ -32,7 +32,9 @@ import { type Command, type Ended, FLAG, startNode, waitUntil } from "./push-ent
 /** The entry file, relative to the repository or to a copy of it. */
 export const MAIN = "src/import-command/main.ts";
 export const NEEDS_FLAG = `start Node.js with ${FLAG}`;
-/** `request_timeout_ms` of the examples from E4 on. */
+/** The one line about the environment, whichever variable is set and whatever its value (T082). */
+export const UNSET = "unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG";
+/** `request_timeout_ms` of the examples E4 to E7. */
 const REQUEST_TIMEOUT_MS = 2_000;
 /** The most that may pass between the last line of the command and its end (IE6, IE11). */
 export const GONE_WITHIN_MS = 5_000;
@@ -219,6 +221,15 @@ export function copyProgram(server: TcpServer, o: CopyOptions = {}): Copy {
   return { root, main: join(root, module, "main.ts") };
 }
 
+/** Copies an entry file, given relative to the repository, to a new directory that holds no other file of the app. */
+export function copyOnlyMain(main: string = MAIN): string {
+  const root = tempDir("t082-only-main-");
+  mkdirSync(dirname(join(root, main)), { recursive: true });
+  cpSync(mainFile(main), join(root, main));
+  cpSync(repoPath("package.json"), join(root, "package.json"));
+  return join(root, main);
+}
+
 /**
  * The text of an index file with a stand-in for `runImportCommand`. `body` is its JavaScript: it can use `io`,
  * `pause(ms)`, and `say(value)`, which writes the value as one line of JSON on `io.out`.
@@ -230,6 +241,33 @@ export async function runImportCommand(io) {
   ${body}
 }
 `;
+
+// ---- The unsafe environment (T082) ----
+
+export type Unsafe = { readonly how: string; readonly env: Readonly<Record<string, string>> };
+const unsafe = (env: Readonly<Record<string, string>>): Unsafe => ({
+  how: Object.entries(env)
+    .map(([name, value]) => `${name}=${value === "" ? "(empty)" : value}`)
+    .join(" and "),
+  env,
+});
+/** Each of the two variables alone, as in the examples E8 and E9 of both SPECs. */
+export const EACH_UNSAFE: readonly Unsafe[] = [
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "0" }),
+  unsafe({ NODE_DEBUG: "http" }),
+];
+/** Every value that the criteria name, and both variables together. Node.js itself prints nothing with these. */
+export const ALL_UNSAFE: readonly Unsafe[] = [
+  ...EACH_UNSAFE,
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "1" }),
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "" }),
+  unsafe({ NODE_DEBUG: "tls" }),
+  unsafe({ NODE_DEBUG: "undici" }),
+  unsafe({ NODE_DEBUG: "" }),
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "0", NODE_DEBUG: "http" }),
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "1", NODE_DEBUG: "" }),
+  unsafe({ NODE_TLS_REJECT_UNAUTHORIZED: "", NODE_DEBUG: "" }),
+];
 
 // ---- The command ----
 
