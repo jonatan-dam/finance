@@ -2,7 +2,7 @@
 // acceptance criterion PC1), and T062: the entry file main.ts, the only file that may read process and import.meta
 // (§ Entry file; PE1). Checked statically over the module's source files (tests excluded). The package.json half
 // of PC1 and PE1 (the script `finance:push`, no new dependency) is not a test here: no change in src/ could make
-// such a test fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
+// such a test fail; the same holds for PS1 (T084: src/ingest is the sixth index file, only for storedRecords). The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import ts from "typescript";
@@ -21,7 +21,7 @@ import * as pushCommand from "./index.js";
 import type { PushCommandIo } from "./index.js";
 
 /** The only modules that src/push-command may import, besides its own files. */
-const ALLOWED_INDEXES = ["core", "config", "secret-refs", "store", "actual-sync"];
+const ALLOWED_INDEXES = ["core", "config", "secret-refs", "store", "actual-sync", "ingest"];
 
 function isAllowed(spec: string): boolean {
   if (/^\.\/[^/]+\.(js|ts)$/.test(spec)) return true;
@@ -54,12 +54,12 @@ describe("PC1 exports", () => {
 
 const MAIN = "src/push-command/main.ts";
 
-describe("PC1 imports: only the five index files, no node: built-in, no package", () => {
+describe("PC1 imports: only the six index files, no node: built-in, no package", () => {
   // The entry file is the one exception (PE1).
   const sources = moduleSources("push-command").filter(({ file }) => file !== MAIN);
 
   for (const { file, text } of sources) {
-    it(`${file}: every import is the module's own file or one of the five index files`, () => {
+    it(`${file}: every import is the module's own file or one of the six index files`, () => {
       for (const spec of importSpecifiers(text))
         expect(isAllowed(spec), `import "${spec}"`).toBe(true);
     });
@@ -76,6 +76,42 @@ describe("PC1 imports: only the five index files, no node: built-in, no package"
       expect(code).not.toMatch(/\bimport\.meta\b/);
     });
   }
+});
+
+describe("PS1 from src/ingest the module takes no value but storedRecords", () => {
+  const isIngest = (node: ts.Node | undefined): boolean =>
+    node !== undefined && ts.isStringLiteralLike(node) && /^\.\.\/ingest(\/|$)/.test(node.text);
+
+  /** Every value that a file takes from src/ingest; "*" where that could be any value. */
+  function ingestValues(file: string, text: string): string[] {
+    const values: string[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isImportDeclaration(node) && isIngest(node.moduleSpecifier)) {
+        const clause = node.importClause;
+        const bindings = clause?.namedBindings;
+        if (clause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
+          if (clause === undefined || clause.name !== undefined) values.push("*");
+          if (bindings !== undefined && ts.isNamespaceImport(bindings)) values.push("*");
+          if (bindings !== undefined && ts.isNamedImports(bindings))
+            for (const e of bindings.elements)
+              if (!e.isTypeOnly) values.push((e.propertyName ?? e.name).text);
+        }
+      }
+      if (ts.isExportDeclaration(node) && isIngest(node.moduleSpecifier) && !node.isTypeOnly)
+        values.push("*");
+      if (ts.isCallExpression(node) && isIngest(node.arguments[0])) values.push("*");
+      ts.forEachChild(node, visit);
+    };
+    visit(ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true));
+    return values;
+  }
+
+  it("the module imports storedRecords, and no other value of src/ingest", () => {
+    const values = moduleSources("push-command").flatMap(({ file, text }) =>
+      ingestValues(file, text),
+    );
+    expect([...new Set(values)]).toEqual(["storedRecords"]);
+  });
 });
 
 describe("PE1 the entry file main.ts", () => {

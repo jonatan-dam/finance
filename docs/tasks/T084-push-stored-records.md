@@ -85,19 +85,33 @@ The tests phase may change exactly these checks in approved tests and their help
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; repaired after round 1 of the spec gate, waits for the next round.
-- **Done in the repair:** commit `T084: hand-off spec` (second one). The list of approved checks that may change is now one line per
-  test file and has the PC10 test that the gate found, in the SPEC and here. The SPEC says in both places that H1 to H10 belong
-  to the merge of T062 and that H11 to H14 hold back no merge.
-- **Done before:** commit `T084: hand-off spec` (first one). The SPEC of the push command describes the stored records as its normal source: § Purpose, Arguments, Source of the
-  records (new), Order of a command, Output, Messages, Exit codes, Imports, Starting the command, Check by hand (H11 to H14),
-  criteria PS1 to PS11, invariants, examples D1 to D10, E8 and E9. The other specs no longer call this work still to be done.
-- **Next step:** the spec gate, then the tests phase for PS1 to PS11 and the invariants "Also with generated stored records".
-- **Failing checks:** none known; no code or test was changed. The approved tests still describe the old behaviour.
-- **Files changed:** `src/push-command/SPEC.md`, `src/push-command/CLAUDE.md`, `src/ingest/SPEC.md`, `src/actual-sync/SPEC.md`,
-  `src/import-command/SPEC.md`, `src/consent-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** commit `T084: hand-off tests`. The public API does not change, so there are no new stubs. Test files, all in
+  `src/push-command/`:
+  - `push-command.stored-examples.test.ts` (new): PS11, the examples D1 to D10.
+  - `push-command.stored.test.ts` (new): PS3 to PS9; also what `runPush` gets, which accounts are read, and a `storedRecords`
+    that rejects (kind `storage`).
+  - `push-command.stored-properties.test.ts` (new): the invariants "Also with generated stored records".
+  - `push-command.arguments.test.ts` (amended): PS2. Two cases left the list of refused ones; new tests for the accepted ones.
+  - `push-command.exports.test.ts` (amended): PS1, six index files, and from `src/ingest` only the value `storedRecords`.
+  - `push-command.entry-start.test.ts` (amended): PS10, E3 as amended and E8.
+  - `push-command.entry-server.test.ts` (one test added): PS10, E9.
+  - `push-command.exit-codes.test.ts` (amended): PC10, only the refused argument.
+  - Helpers: `tests/helpers/push-stored.ts` (new); `tests/helpers/push-command.ts` (`USAGE` and the two new line forms).
+- Proof: 156 tests in 8 files pass with the throwaway implementation. Shown to fail: 66 on the stubs, 47 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 43. Slow (over 1 s): none.
+- **Not a test:** the `package.json` half of PS1 (the script, no new dependency), as for PC1 and PE1: no change in `src/` can make
+  such a test fail. The reviewer checks that `package.json` is unchanged; B15 pins the dependencies.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new and amended tests of `src/push-command` fail until the code is written, as intended.
+  Type check, lint, format, `fixtures:check` and `public:check` pass.
+- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- Tests phase: the generated record ids hold the account id, as real ones do, so no two accounts share a record id. [V] (`src/ingest`
+  SPEC § Keys)
+- Tests phase: "the import data is the same" is checked on the stored rows themselves, so a rewrite of equal data also fails. [U]
+- Tests phase: when every mapped account is left out and `stopped` has also resolved, step 7 ends the command first; this case
+  has no test. [U]
 - One task: the change is one new source of records in a command that exists, and no part of it is of use alone. [U]
 - The risk is security: the command reads financial data from the encrypted store and handles the store key and the API key.
   Amounts are passed on unchanged. [U]
