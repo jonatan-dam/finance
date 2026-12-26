@@ -5,6 +5,12 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 
 ## Invariants
 - A mismatch is reported with the difference in øre; it is never auto-corrected.
+- The balance check compares changes between saved balances, never the sum of all records (SPEC §Balance check, T085).
+- A record counts for a balance by the number in its `rawRef`, never by its booking date. Only booked records count.
+- What cannot be compared is `unknown`, never `equal`. Nothing is guessed from a bank, a balance type or a kind of account.
+- `compareBalances` is pure: no clock, no store. `checkBalances` only reads: it never calls `commit`.
+- It reads the balances first, then the imported day, then the records, so an import at the same time does no harm.
+- Results are financial data: no log, and no amount, date, id or text from a bank or an exception in an error.
 - A transfer is matched only between accounts listed in the instance config.
 - Matching is deterministic: same input, same pairs.
 - Money is integer øre; never a float for money.
@@ -12,8 +18,9 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
-- May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`.
-- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `loans`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
-- No direct I/O; reads and writes through store.
+- May import: `src/core/index.ts`, `src/config/index.ts`, `src/store/index.ts`, `src/ingest/index.ts` (only `storedRecords`,
+  `storedImportedTo` and types).
+- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `loans`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
+- No package and no `node:` built-in. No direct I/O; reads through store.
 
 Test only this module: `pnpm test -- src/reconcile`

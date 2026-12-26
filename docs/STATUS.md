@@ -6,16 +6,16 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T084 (push command: push the stored records): **merged** (`pnpm finance:push` reads what the import command stored; `--records` stays as a test input). T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
+T085 (reconcile: balance check, spec only): **merged** (`src/reconcile/SPEC.md` § Balance check; no code yet). T084 (push command: push the stored records): **merged** (`pnpm finance:push` reads what the import command stored; `--records` stays as a test input). T082 (the consent and import commands refuse to start with two unsafe environment variables set): **merged**. T083 (tests of the import command remove their temporary directories): **merged**. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
-Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080–T084, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
+Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080–T084, T085 (spec only), runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
 B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080. Temporary directories that test runs left behind before T083 were not deleted by it.
 
 ## Next 3 tasks
 
 First, a short browser check with `pnpm finance:demo` (synthetic data only): T043 to T046 pages, dark mode, narrow window [U], two label wordings (T039) [U].
-1. Reconcile (balance check, roadmap G4; the SPEC is a draft).
+1. Reconcile (roadmap G4): T086 (transfer matching, spec only), then the five follow-up tasks of the balance check (`src/reconcile/SPEC.md` § Out of scope), in their order.
 2. Alerts (roadmap G5), after reconcile.
 3. T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for the SB1 adapter and repair of a stored state that is not valid among them. Open from T081: an account at a bank without a route gives exit code 2 at every run [U].
 Known limits of the consent command (T077): a stored consent that the store cannot open cannot be forgotten (needs a change to the store); sessions of a bank no longer configured are only shown, not ended; the changed-link rules miss a match key that only an account outside the config had [U]. Whether ending an old session can end the new one at some bank is unknown [?] (ADR 0020). Out of date: comments on two fact names in the adapter's SPEC and `types.ts` [V].
@@ -28,15 +28,15 @@ Loans follow-ups: row dates, day-count interest; a page warning for dated entrie
 - T063: restart a planner page that already runs, before first use of the push command.
 - Before first use: the push command's checks by hand on a local test server with synthetic data: H1 to H10 (T062, was due
   before its merge), then H11 to H14 (T084), after H1 of the import command. Results go in the two task files' tables.
+- Before first use of the balance check with a bank (T085): check whether it gives a balance as of an earlier day without a reference date; that would cause false gaps [?].
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U]. T072: two in its task file (a name ending in a space; text after the PEM), built as the plan recommends, untested [U]. T074: three in its task file, built as recommended [U].
 - T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
-- T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
-- T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
-- T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: its eight facts under `enable_banking.api` are now [V] (2026-12-24); some details in them stay unknown [?].
+- T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L]. T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
+- T085: fact `enable_banking.balance_semantics` [?], not blocking. T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: its eight facts under `enable_banking.api` are now [V] (2026-12-24); some details in them stay unknown [?].
 
 ## Assumptions to watch
 - 2027 tax values in `data/tax/2027.json` were adopted on 2026-12-14 [V] (checked 2026-12-21); values set in
@@ -57,4 +57,4 @@ Loans follow-ups: row dates, day-count interest; a page warning for dated entrie
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 | 2027-01-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27

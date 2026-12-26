@@ -1229,3 +1229,29 @@ from these pages. All eight: status current, next_check 2027-06-24 (no trigger).
   caused by user starting a new session)".
   Not stated: whether DELETE on an older session can affect a newer one at the same bank, and which code and HTTP status
   DELETE gives for a session that has already ended or does not exist.
+
+## 2026-12-26 — reverify enable_banking.balance_semantics (T085 placeholder)
+Checked 2026-12-26 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes.
+- enable_banking.balance_semantics: "unknown"/? -> "unknown"/?, status unknown. next_check 2027-03-26 (no trigger).
+  Sources reached but silent on what the fact asks: no page read says which balance types include pending items or what
+  sign the amount has when the account owes money, and reference_date has only a label, not a meaning.
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated), read in two parts.
+  reference_date (optional): "Reference date for the balance". balance_type: CLBD "(ISO20022 ClosingBooked) Accounting
+  Balance"; ITBD "(ISO20022 InterimBooked) Booked balance calculated in the course of the day"; ITAV "(ISO20022
+  InterimAvailable) Available balance calculated in the course of the day"; XPCD "(ISO20022 Expected) Instant Balance";
+  CLAV "(ISO20022 Closing Available) Closing available balance"; VALU "Value-date balance"; OTHR "Other Balance".
+  last_committed_transaction (optional): "Entry reference of the last transaction contributing to the balance value".
+  AmountType amount: "Represented as a decimal number, using . (dot) as a decimal separator."; no rule for negative
+  amounts, and BalanceResource has no credit/debit field. The transaction status PDNG has nearly the same text as XPCD,
+  "Instant Balance Transaction (ISO20022 Expected)", but no sentence says that XPCD includes PDNG items.
+  Source: https://enablebanking.com/docs/faq/ (Enable Banking, undated). Quote: "Each ASPSP supports only a limited number
+  of balance types. The most common are CLBD, ITAV and XPCD." Nothing on the three questions.
+  Also read: https://enablebanking.com/docs/core/latest (undated; characters 0 to 400000 of 456543), the same
+  descriptions; https://enablebanking.com/docs/tppapi/latest (undated), another API, whose balances have a
+  creditDebitIndicator ("Indicates whether the balance is a credit or a debit balance"), not used for this fact;
+  https://enablebanking.com/accounts-api/ and https://enablebanking.com/docs/markets/no/ (undated), nothing on this.
+  Not read: the ISO 20022 definitions of the codes that the reference names. The fetch of
+  https://www.iso20022.org/message/mdr/12666/download/111 (a 2009 document) was refused by the session's permissions. A
+  search summary said that Expected includes pending items and that the booked types do not; it is not used. ISO text
+  would also not show how a given bank fills a type.

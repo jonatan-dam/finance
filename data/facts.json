@@ -1906,6 +1906,20 @@
       "notes": "Every ErrorCode that means that the session has expired, been closed or been revoked, separated by one space and with no other text. The text of enable_banking.api.error_responses describes them (T070, option consentExpiredCodes)."
     },
     {
+      "id": "enable_banking.balance_semantics",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": "2026-12-26",
+      "next_check": "2027-03-26",
+      "trigger": null,
+      "notes": "Placeholder from T085 (balance check). For the balance_type codes of enable_banking.api.balances: which ones include pending items, what sign the amount has when the account owes money, and what reference_date means."
+    },
+    {
       "id": "lending.regulation.in_force",
       "value": "Forskrift om finansforetakenes utlånspraksis (utlånsforskriften), FOR-2020-12-09-2648, Finansdepartementet, hjemmel finansforetaksloven § 1-7. In force 2021-01-01; last amended by FOR-2024-12-04-2925 (in force 2024-12-31). No end date in the regulation text.",
       "unit": "text",

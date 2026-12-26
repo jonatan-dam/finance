@@ -634,7 +634,8 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
   which makes the connection, gets an empty environment (ADR 0017).
 - Closing inherited file descriptors in the app or through a launcher (decided against in the T061 spec phase).
 - Sending `kept`, deletes, issues, a stopped run, a failed save or a `closeError` anywhere (alerts).
-- Printing balances; comparing them and matching transfers (reconcile).
+- Printing balances, and matching transfers (reconcile). The balance check of the stored records is in `src/reconcile/SPEC.md`
+  §Balance check (T085); comparing Actual's balance with the bank's is a follow-up task there.
 - Removing the saved lists of accounts that are no longer in the config.
 - Retrying a run or a save.
 

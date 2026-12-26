@@ -5,7 +5,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 ## Purpose
 
 Pushes clean transactions to a self-hosted Actual Budget through `@actual-app/api`, using an API key
-scoped to one budget, and reads Actual's balances back for reconcile. It never writes a balance.
+scoped to one budget, and reads Actual's balances back, so that they can be compared later (§Balances). It never writes
+a balance.
 
 The module has three parts:
 
@@ -232,8 +233,8 @@ amount is equal, for example when a pending transfer is booked.
 
 "Push balances" means reading back, never writing. The user enters the starting balance in Actual: the
 bank's booked balance at the end of the day before `start_date`. After a push, the connection reads the
-entries again and returns `actualBalance` for each account, and reconcile compares it with the bank's. The
-app never creates an opening balance or an adjustment entry.
+entries again and returns `actualBalance` for each account. Comparing it with the bank's balance is a follow-up task
+(`src/reconcile/SPEC.md` §Out of scope, T085). The app never creates an opening balance or an adjustment entry.
 
 #### Privacy
 
@@ -1609,7 +1610,8 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - Creating the work directory or changing its permissions, checking that it is memory-backed, and overwriting
   deleted data. Checks of access lists (ACLs), of parent directories and for a run as root.
 - Retrying within a run, and continuing with other accounts after a failed client call.
-- Comparing balances and matching transfers (reconcile). Both sides of a transfer between own accounts are
+- Comparing Actual's balance with the bank's (a follow-up task in `src/reconcile/SPEC.md` §Out of scope, T085), and
+  matching transfers (reconcile). Both sides of a transfer between own accounts are
   pushed as two ordinary entries.
 - Sending the `kept` list, deletes, account issues, a stopped run or a `closeError` anywhere (alerts). `kept` repeats on every push while
   the difference exists, so limiting repeated messages belongs there.
@@ -1719,7 +1721,9 @@ Other points:
   changed once [L]. The time between reading and writing one account is short.
 - When the user turns an entry into a transfer, Actual creates a new entry in the other account without
   looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
-  the transfer counts twice there until the user removes one; reconcile would report it [L].
+  the transfer counts twice there until the user removes one. The balance check of reconcile does not see it, because it
+  reads only stored records; comparing Actual's balance with the bank's would show it [L] and is a follow-up task
+  (`src/reconcile/SPEC.md` §Out of scope, T085).
 - `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
   ADR 0015, ADR 0016 and §Work folder settle where it may live and when it is deleted.
 - The API does not compare its version with the server's, but refuses an incompatible budget file [V] (fact
@@ -1727,4 +1731,6 @@ Other points:
 - A split entry is never changed, so an item that the user splits while it is pending stays uncleared after
   booking. It stays in `kept` until the user corrects it [L]. The same holds for a transfer whose amount changes.
 - A bank that gives a booking date before the purchase date could move an existing entry to before
-  `start_date`, where it is also part of the starting balance [U]. Reconcile would show the difference.
+  `start_date`, where it is also part of the starting balance [U]. The balance check of reconcile does not see it, because
+  it reads only stored records; comparing Actual's balance with the bank's would show it [L] and is a follow-up task
+  (`src/reconcile/SPEC.md` §Out of scope, T085).
