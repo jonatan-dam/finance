@@ -38,7 +38,24 @@ The SPEC does not change: IC1 to IC12 of `src/import-command/SPEC.md` still hold
       whose name starts with `finance-`. The same holds after a run of all tests that ends by itself.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done** (commit `T083: hand-off tests`): each of the seven files imports `removeTempDirs` and has one line
+  `afterEach(removeTempDirs);` (TD1). No test is added, removed, renamed or changed. The files cover the same criteria as before:
+  - `run.banks.test.ts`: IC6, IC7, IC8. `run.examples.test.ts`: IC12, and N9 for IC11. `run.failures.test.ts`: IC11.
+  - `run.input.test.ts`: IC4, IC5. `run.output.test.ts`: IC9, IC10. `run.refusals.test.ts`: IC2, IC3.
+  - `run.properties.test.ts`: the invariants of the SPEC.
+- Proof: 161 tests in 7 files pass on the existing code. Shown to fail: 0 on the stubs, 141 on 2 deliberate faults, 0 by the type
+  check only. Not checked (names that existed before): 20. Slow (over 1 s): two tests of `run.properties.test.ts` (3.0 s and 2.2 s).
+- **TD2, measured by counting `finance-*` in the default temporary directory, not with a `TMPDIR` of its own** (see Decisions):
+  - A run of all tests that ended by itself: 0 before, 0 after.
+  - Control: the proof also runs the seven files as they were before the change. After it there were 783, so the count does see them.
+  - A run of only the seven changed files after that: still 783, so it left none.
+- **Next step:** the tests gate. There is no code to write in this task.
+- **Failing checks:** none from this task. In a run of all tests only the known B11 and B14 (sandbox) fail. `pnpm typecheck`,
+  `pnpm fixtures:check` and `pnpm format:check` pass; lint passes as part of the proof.
+- **Files changed:** the seven test files above (all in `src/import-command/`), `docs/STATUS.md`, this file.
+- **For T082:** `.scratch/` still held what the blocked proof of T082 needs. It was moved to `.scratch/T082/`, unchanged. The runner
+  deletes all of `.scratch/` when the next phase starts, so the next tests session of T082 may have to write it again.
 
 ## Decisions and assumptions (with labels)
 - The seven files are the only source of the directories that stay behind: a run of all tests left 783, and the seven files, each
@@ -56,3 +73,12 @@ Not started.
   directory for several tests. [U]
 - `risk: security`, because `normal` is not allowed for this module; the change itself touches no code of the app. [U]
 - No new dependency, config option, fact, outside host or listening port. [U]
+
+Decided in the tests phase:
+- TD2 was checked in the default temporary directory, which held no `finance-*` entry before the run. A run with `TMPDIR` set needs
+  an approval that an unattended session cannot get. The control in Progress shows that the count is a valid measure. [V] (measured
+  on 2026-12-26)
+- `pnpm test -- src/import-command/run` runs all tests, not only the seven files; `pnpm exec vitest run src/import-command/run` runs
+  only those. [V] (seen on 2026-12-26)
+- The 783 directories that the control left were not deleted: deleting directories of earlier runs is not in this task. Every proof
+  before the merge leaves as many again, because it runs the old files too. [U]

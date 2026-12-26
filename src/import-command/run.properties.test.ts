@@ -6,7 +6,7 @@
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   bankIn,
@@ -19,6 +19,8 @@ import {
   type Reply,
   reply,
 } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   askedFor,
@@ -39,6 +41,8 @@ import {
 } from "../../tests/helpers/import-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { clone, type Json, type JsonObject } from "../../tests/helpers/json.js";
+
+afterEach(removeTempDirs);
 
 const TEXT = "TEXTMARK-P9X";
 const ARGUMENT = "argmark-p9x";

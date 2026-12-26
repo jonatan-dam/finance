@@ -6,11 +6,11 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Setup done (public gate G4, A20 PASS 2026-12-07; see `docs/tooling.md`, `docs/ai-workflow.md`). `main` takes changes by PR only.
 
 ## Current task
-T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
+T083 (tests of the import command remove their temporary directories): **tests done**, waits for the tests gate; no code to write. T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **merged** (two SPEC-QUESTION lines, built as recommended [U]). T081 (import command: the entry file, `pnpm finance:import`): **merged**. T080 (the function): **merged**. T079 (import command, spec only): **merged**. T077 (consent command: status and revoke): **merged**.
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080, T081, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
-B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080. Test helpers can leave temporary directories behind.
+B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080. Until T083 is merged, each run of all tests leaves 783 temporary directories behind.
 
 ## Next 3 tasks
 

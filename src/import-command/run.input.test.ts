@@ -1,6 +1,6 @@
 // T080 import command: what the run gets and what it asks for (src/import-command/SPEC.md § Input of the run, § One
 // bank; criteria IC4 and IC5).
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   bankIn,
@@ -13,6 +13,8 @@ import {
   withBankC,
   withStore,
 } from "../../tests/helpers/consent-give.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   adapterOf,
@@ -40,6 +42,8 @@ import {
   type World,
   world,
 } from "../../tests/helpers/import-command.js";
+
+afterEach(removeTempDirs);
 
 const NOT_DUE = [skipped("acc-003", "not-due"), skipped("acc-004", "not-due")];
 const IMPORTED_AGAIN = [done("acc-003"), done("acc-004")];
