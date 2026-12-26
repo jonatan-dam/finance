@@ -59,23 +59,17 @@ whole of stderr.
       flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase, done: the tests are written and proven.
-- **Done** (commits `T082: hand-off tests`; the second one adds only the proof, no test was changed):
-  - `src/import-command/entry.start.test.ts`: IE13 (E8, E9; each value of each variable, and three pairs) and IE14 (an argument, no
-    `FINANCE_CONFIG`, only `main.ts`, and E10 without the flag, for each variable). 18 new tests.
-  - `src/consent-command/entry.start.test.ts`: the part of CC19 that T082 adds, with the same cases for `status` (E8 to E10). 18 new
-    tests.
-  - `tests/helpers/import-entry.ts`: the values of the two variables, the message, and a copy with only `main.ts`, used by both.
-  - The existing tests of both files are not changed. No interface stubs: the public API does not change.
-- Proof: 72 tests in 2 files pass with the throwaway implementation. Shown to fail: 32 on the stubs, 4 on 14 deliberate faults, 0 by
-  the type check only. Not checked (names that existed before): 36. Slow (over 1 s): none.
-- The 4 tests that already pass on the present code are those of E10: the flag is checked already, and they guard the order of the two
-  checks. `pnpm typecheck` and `pnpm fixtures:check` pass.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the 32 new tests, as expected until the check is built. In the earlier full run on the present code only these and
-  the known B11 and B14 (sandbox) failed.
-- **Files changed:** `src/import-command/entry.start.test.ts`, `src/consent-command/entry.start.test.ts`,
-  `tests/helpers/import-entry.ts`, `docs/STATUS.md`, this file.
+- **Phase and state:** plan phase, done: the plan is ready for the plan gate.
+- **Done** (commit `T082: hand-off plan`): `docs/tasks/T082-plan.md`, three steps: the check in `src/import-command/main.ts`, the same
+  in `src/consent-command/main.ts`, then all checks. No open questions.
+- Approved tests, from the tests phase (commits `T082: hand-off tests`): `src/import-command/entry.start.test.ts` (IE13, IE14),
+  `src/consent-command/entry.start.test.ts` (CC19 as amended) and the helper `tests/helpers/import-entry.ts`. 36 new tests, of which
+  32 fail until the check is built. The other 4 (E10) guard the order of the two checks and pass already.
+- Proof, from the tests phase: 72 tests in 2 files pass with the throwaway implementation. Shown to fail: 32 on the stubs, 4 on 14
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 36. Slow (over 1 s): none.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 41 tests, namely the 32 new ones, as expected, and 9 of B11 and B14 (sandbox only).
+- **Files changed:** `docs/tasks/T082-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - This reverses a decision of T081, which left both variables as a requirement for whoever starts the command. The security
@@ -120,6 +114,10 @@ Decided in the tests phase:
   the repository's own `main.ts` can never come near a request. [U]
 - An empty `NODE_DEBUG` and `NODE_TLS_REJECT_UNAUTHORIZED=0` print nothing before the check: the tests that compare the whole of stderr
   pass with the throwaway implementation. This settles the two "not tried" lines above. [L]
+
+Decided in the plan phase:
+- The few lines of the check are repeated in both entry files, because one shared file is not in this task and the check has to run
+  before any other file of the app is loaded. [U]
 
 ## Before first use
 This task is merged before the check by hand of the import command (`src/import-command/SPEC.md` § Check by hand, table in the
