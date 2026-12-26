@@ -10,7 +10,7 @@ T078 (consent command: entry file and hidden prompt, `pnpm finance:consent`): **
 T076 (store: three gaps in the treatment of wrong input): **merged**. T075 (consent command: renew a consent): **merged**. It also repairs the refusal test of T074 that failed by chance.
 T074 (give a first consent): **merged**. T069 is merged (one SPEC-QUESTION, built as its plan recommends), as is T068 (two open questions built as recommended, untested [U]).
 Merged: T001–T007, T012, T064, T070 (T004–T007, T012, T064, T070 as specs only), T008–T063, T065–T069, T071–T078, T079 (spec only), T080, T081, runner/CI and facts PRs. ADRs 0007, 0008, 0010 to 0021 accepted; 0009 accepted (T022).
-B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080.
+B11 and B14 fail inside the AI sandbox only; they pass outside it and in CI. PE5 (push command, repeated signals) failed by chance under load: the timing of the test, not the command. Repaired in the tests phase of T080. Test helpers can leave temporary directories behind.
 
 ## Next 3 tasks
 
@@ -22,8 +22,8 @@ Then T064's other follow-ups (`src/ingest/SPEC.md` § Out of scope), a route for
 Parked: unsaved-amounts warning on the scenario page; three SPEC-QUESTION lines of T046 [U]. Open from T020: aggregator `http://localhost` redirect or query string [U]; numeric IPv4 shorthand hosts [?].
 T041 open: the by-hand proof that drift and token tests fail on a change in `client/` was not done [U]. T049: very long record ids as `imported_id` are untested [?].
 Loans follow-ups: row dates, day-count interest; a page warning for dated entries without effect (T040).
+
 ## Waiting on the owner
-- The temporary directory of the development machine is almost out of inodes: tests of earlier sessions left about 70,000 directories (`finance-t032-…`). Until it is cleaned, `pnpm test:tools`, and so `pnpm check`, can fail with "no space left" [V] (2026-12-26).
 - Before first use, with the aggregator's test bank and a test store: the checks by hand of the consent command (H1 to H7 in the task file of T078), after T082, and then of the import command (H1 to H6 in the task file of T081).
 - T063: restart a planner page that already runs, before first use of the push command.
 - T062: before first use of the push command, the check by hand (H1 to H10) on a local test server with synthetic

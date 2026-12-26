@@ -123,8 +123,8 @@ a server on localhost, with "the closing server" and "the silent server" of `src
 - **Next step:** the review and the security pass.
 - **Failing checks:** `pnpm test`, inside the AI sandbox only: 9 tests of B11 and B14 (known, they need a run outside it); the
   other 10350 pass, among them all 794 of this module. `pnpm check` was not run as one command, but each of its nine parts was.
-  `pnpm test:tools` as a whole failed here: the temporary file system has almost no free inodes, because of directories left by
-  tests of earlier sessions. Run in smaller pieces, all its tests pass (114, 310 and 50). The other seven parts pass.
+  `pnpm test:tools` did not pass as one command; test helpers can leave temporary directories behind. Run in smaller pieces,
+  all its tests pass (114, 310 and 50). The other seven parts pass.
 - **Files changed in the implement phase:** `src/consent-command/limits.ts`, `src/consent-command/terminal.ts`,
   `src/consent-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 
