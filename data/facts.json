@@ -1915,7 +1915,7 @@
       "label": "?",
       "source": null,
       "checked_on": "2026-12-26",
-      "next_check": "2026-12-26",
+      "next_check": "2027-03-26",
       "trigger": null,
       "notes": "Placeholder from T085 (balance check). For the balance_type codes of enable_banking.api.balances: which ones include pending items, what sign the amount has when the account owes money, and what reference_date means."
     },
