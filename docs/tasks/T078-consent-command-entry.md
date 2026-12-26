@@ -88,14 +88,39 @@ a server on localhost, with "the closing server" and "the silent server" of `src
       joined, and control characters in it stay. A line break is written only when the question ends without Enter.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
-- **Done:** § Entry file (with the new part § Terminal), § Imports and disk, § Check by hand (H1, H6, H7), CC1, CC19, CC20, CC31 to
-  CC39, the invariants, the examples E1 to E7 and Q1 to Q12, § Out of scope and § Open questions of
-  `src/consent-command/SPEC.md`; the entry file rules in `src/consent-command/CLAUDE.md`. Commit: `T078: hand-off spec`.
-- **Next step:** after the spec gate, the tests phase. `terminal.ts` needs a stub of `createAsk`; `main.ts` exports nothing, so it
-  needs none. `tests/helpers/import-entry.ts` has the copies and the two servers to follow.
-- **Failing checks:** none known; no code changed, and `pnpm check` was not run in this phase.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waiting for the tests gate.
+- **Done in the spec phase:** the SPEC and the module's `CLAUDE.md`. Commit: `T078: hand-off spec`.
+- **Done in the tests phase:** the tests of CC19, CC20 and CC31 to CC39, the examples E1 to E7 and Q1 to Q12, and the invariants.
+  Commit: `T078: hand-off tests`. No stub was written: `index.ts` and `types.ts` do not change, `main.ts` exports nothing, and
+  this role may not write `terminal.ts`. The tests load `terminal.ts` when they run, and fail with `not implemented` until then.
+  - `src/consent-command/consent-command.exports.test.ts` (changed): CC31 (`main.ts` and `terminal.ts`: exports, imports, who
+    imports them, timers). The import tests of CC1 now leave out `main.ts` only, and also refuse `import.meta` and the real clock.
+  - `src/consent-command/entry.start.test.ts`: CC19, CC32, CC33, and the signal during loading of CC34; E1 to E5.
+  - `src/consent-command/entry.signals.test.ts`: the rest of CC34; E6 and E7.
+  - `src/consent-command/entry.stand-in.test.ts`: CC35 and CC36.
+  - `src/consent-command/terminal.hidden.test.ts`: CC20; Q1 to Q6 and Q12.
+  - `src/consent-command/terminal.visible.test.ts`: CC39; Q7 and Q11; the types of `terminal.ts`.
+  - `src/consent-command/terminal.ends.test.ts`: CC37.
+  - `src/consent-command/terminal.drops.test.ts`: CC38; Q8 to Q10.
+  - `src/consent-command/terminal.properties.test.ts`: the property tests of § Invariants, "Entry file (T078)".
+  - `tests/helpers/terminal.ts` (fake streams and clock) and `tests/helpers/consent-entry.ts` are new. In
+    `tests/helpers/import-entry.ts` a copy can be of another module, and in `tests/helpers/push-entry.ts` standard input can be a
+    pipe. Neither changes an existing test.
+  - CC21 has no test of its own: the names of the tests hold the examples. No new fixture file; the facts files that the tests
+    write carry `"_synthetic": true`.
+- **Proof:** `Proof: 171 tests in 9 files pass with the throwaway implementation. Shown to fail: 165 on the stubs, 0 on 10
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 6.` Each fault was noticed. Six tests take
+  over 1 s (at most 6.2 s, SIGUSR1), because they wait for real time limits; each has a limit of 120 s.
+- **Not covered by a test:** the `package.json` half of CC31 (the exact script `finance:consent`, no other changed script, no new
+  dependency). The proof cannot change `package.json`, so such a test cannot be proven. **The review checks the script by reading
+  it.** B15 pins the dependencies.
+- **Next step:** after the tests gate, the plan phase (`docs/tasks/T078-consent-command-entry-plan.md`).
+- **Failing checks:** the new tests, until `main.ts` and `terminal.ts` exist. `pnpm typecheck`, `pnpm fixtures:check`, and lint and
+  format of the changed folders pass. The whole `pnpm check` was not run in this phase.
+- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
+
+SPEC-QUESTION: Is a line break written when the input ends or fails before the prompt (step 2), or is not a terminal? § Terminal says only for a stop that step 5 is skipped. The tests accept both. Recommended: no, nothing is written, as for a stop.
+SPEC-QUESTION: Does a hidden line stay the answer when the write of the line break after its Enter throws (step 5)? § Terminal settles this only for step 6. The tests accept the line and null; later questions give null. Recommended: the line stays the answer, as in step 6.
 
 ## Decisions and assumptions (with labels)
 - The type is feature and the risk security: the entry file handles a one-time code, stop signals and the terminal, and is the
@@ -135,6 +160,16 @@ on 2026-12-26; nothing was sent anywhere.
 - Step H7 is new, and H1 now pastes a wrong text of two lines, to see the two new rules on a real terminal. [U]
 - No ADR: ADR 0017 and ADR 0020 already decide the flag and the order of the sessions. No new fact or config option. [V]
 - What is left open: a paste whose pieces come more than 100 ms apart (§ Open questions of the SPEC). [U]
+
+Decided in the tests phase, unattended:
+- The line break that `terminal.ts` writes is one line feed, as in the prompts and in `out`. [U]
+- "The listeners of the question are gone" means that no more listeners are left than `createAsk` had added before the first
+  question. It needs some of its own, to see an end or error between questions. [U]
+- A `close` event between two questions counts like an end: every later question gives null. [U] (§ Terminal, "is closed")
+- The tests allow a prompt or an answer to come up to 50 ms later than the 100 ms of quiet input, never earlier. [U]
+- "The input is paused" is not asked of a stream that was destroyed: Node.js then ignores `pause()`. [V] (tried on 26.13.1 on
+  2026-12-26)
+- A carriage return in a visible line is not tested: the terminal gives it as a line feed in normal mode. [L]
 
 ## Before first use
 The check by hand of `src/consent-command/SPEC.md` § Check by hand, done by the user of the app in a terminal and a browser, with the

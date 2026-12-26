@@ -176,10 +176,10 @@ export async function setUpDue(...edits: readonly Edit[]): Promise<Setup> {
 
 // ---- The program files ----
 
-/** Absolute path of the entry file in the repository; "not implemented" while there is no such file. */
-export function mainFile(): string {
-  const path = repoPath(MAIN);
-  if (!existsSync(path)) throw new Error(`not implemented: ${MAIN} does not exist`);
+/** Absolute path of an entry file in the repository; "not implemented" while there is no such file. */
+export function mainFile(main: string = MAIN): string {
+  const path = repoPath(main);
+  if (!existsSync(path)) throw new Error(`not implemented: ${main} does not exist`);
   return path;
 }
 
@@ -192,6 +192,8 @@ export function writeFactsFor(server: TcpServer, root: string): void {
 
 export type Copy = { readonly root: string; readonly main: string };
 export type CopyOptions = {
+  /** The module whose entry file is started; `import-command` unless given. */
+  readonly module?: string;
   /** False leaves out the link to the installed packages. */
   readonly packages?: boolean;
   /** False leaves out `data/facts.json`. */
@@ -202,7 +204,8 @@ export type CopyOptions = {
 
 /** The program files in a new directory, with the server of the test as the aggregator. */
 export function copyProgram(server: TcpServer, o: CopyOptions = {}): Copy {
-  mainFile();
+  const module = `src/${o.module ?? "import-command"}`;
+  mainFile(`${module}/main.ts`);
   const root = tempDir("t081-program-");
   cpSync(repoPath("src"), join(root, "src"), {
     recursive: true,
@@ -212,8 +215,8 @@ export function copyProgram(server: TcpServer, o: CopyOptions = {}): Copy {
   if (o.packages !== false)
     symlinkSync(realpathSync(repoPath("node_modules")), join(root, "node_modules"));
   if (o.facts !== false) writeFactsFor(server, root);
-  if (o.index !== undefined) writeFileSync(join(root, "src/import-command/index.ts"), o.index);
-  return { root, main: join(root, MAIN) };
+  if (o.index !== undefined) writeFileSync(join(root, module, "index.ts"), o.index);
+  return { root, main: join(root, module, "main.ts") };
 }
 
 /**
@@ -238,6 +241,8 @@ export type StartOptions = {
   /** Node's options; only the needed flag unless given. */
   readonly nodeOptions?: readonly string[] | undefined;
   readonly cwd?: string;
+  /** Standard input: /dev/null unless given, or a pipe that stays open. */
+  readonly stdin?: "ignore" | "pipe";
 };
 
 export type EntryCommand = Command & {
@@ -249,13 +254,14 @@ export type EntryCommand = Command & {
   readonly took: () => number;
 };
 
-/** Starts the entry file with the setup. */
+/** Starts an entry file with the setup; the one of the import command unless given. */
 export function startImport(setup: Pick<Setup, "env">, o: StartOptions = {}): EntryCommand {
   const since = performance.now();
   const command = startNode(
     [...(o.nodeOptions ?? [FLAG]), o.main ?? mainFile(), ...(o.args ?? [])],
     o.env ?? setup.env,
     o.cwd,
+    o.stdin,
   );
   let lastOutput = Number.NaN;
   let gone = Number.NaN;

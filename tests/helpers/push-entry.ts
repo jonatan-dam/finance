@@ -170,19 +170,20 @@ const commands = new Set<Command>();
 
 /**
  * Starts Node.js with exactly these arguments and this environment, in a process group of its own. The working
- * directory is a new one, unrelated to the repository, unless given.
+ * directory is a new one, unrelated to the repository, unless given. Standard input is /dev/null, or a pipe that the
+ * test writes to and that stays open.
  */
 export function startNode(
   args: readonly string[],
   env: Readonly<Record<string, string | undefined>> = {},
   cwd: string = tempDir(),
+  stdin: "ignore" | "pipe" = "ignore",
 ): Command {
-  const child = spawn(process.execPath, args, {
-    cwd,
-    env,
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
-  });
+  const options = { cwd, env, detached: true };
+  const child =
+    stdin === "pipe"
+      ? spawn(process.execPath, args, { ...options, stdio: ["pipe", "pipe", "pipe"] })
+      : spawn(process.execPath, args, { ...options, stdio: ["ignore", "pipe", "pipe"] });
   const { pid } = child;
   if (pid === undefined) throw new Error("the command could not be started");
   let out = "";
@@ -191,7 +192,7 @@ export function startNode(
   child.stdout.setEncoding("utf8").on("data", (text: string) => (out += text));
   child.stderr.setEncoding("utf8").on("data", (text: string) => (err += text));
   const ended = new Promise<Ended>((resolve) => {
-    child.on("close", (code, signal) => {
+    child.on("close", (code: number | null, signal: NodeJS.Signals | null) => {
       done = true;
       resolve({ code, signal });
     });
