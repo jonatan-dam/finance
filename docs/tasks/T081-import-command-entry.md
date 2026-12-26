@@ -78,8 +78,12 @@ request. "The silent server" keeps it open and never answers; requests are count
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done in the plan phase:** `docs/tasks/T081-plan.md` (five steps, no open questions). Commit: `T081: hand-off plan`.
+- **Phase and state:** implement phase done; ready for the review.
+- **Done in the implement phase:** all five steps of the plan. Commits: `T081: entry file of the import command` (steps 1 to 3)
+  and `T081: script finance:import` (step 4). `git diff main -- package.json pnpm-lock.yaml` shows exactly one added line. All
+  tests of `src/import-command` pass.
+- **Still open, not for a session:** the check by hand (H1 to H6, § Before first use) belongs to the user of the app. It needs
+  the entry file of the consent command first.
 - **Done in the tests phase:** the tests of IE1 to IE12 and E1 to E7. Commit: `T081: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
   do not change, and `main.ts` exports nothing. Without `main.ts` the new tests fail with `not implemented`.
   - `src/import-command/import-command.exports.test.ts` (changed): IE1 (`main.ts` exists, exports nothing, what it imports,
@@ -100,11 +104,12 @@ request. "The silent server" keeps it open and never answers; requests are count
 - **Not covered by a test:** the `package.json` half of IE1 (the exact script `finance:import`, no other changed script, no new
   dependency). The proof cannot change `package.json`, so such a test cannot be proven, as for PE1 in T062. **The review checks
   the script by reading it.** B15 pins the dependencies.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** no check was run in the plan phase, which changed no code. In the tests phase `pnpm typecheck`,
-  `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` passed and `pnpm check` was not run; `pnpm format:check` reported
-  only a file that the AI sandbox puts in the directory. Until `main.ts` exists, the 40 new tests fail, as they should.
-- **Files changed in the plan phase:** `docs/tasks/T081-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security review of the branch, then the merge gate.
+- **Failing checks:** inside the AI sandbox only. Every part of `pnpm check` was run on its own, because the whole command stops
+  at the first failure. `pnpm test`: 10185 tests pass and 9 fail, all of B11 and B14 (known to fail in the sandbox).
+  `pnpm format:check`: one error, on a placeholder file that the sandbox puts in the directory and Biome cannot read. The other
+  seven parts pass. `pnpm check` as a whole must still be seen to pass outside the sandbox or in CI.
+- **Files changed in the implement phase:** `src/import-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -152,6 +157,11 @@ Decided in the plan phase:
 - Before `process.exit`, `main.ts` waits for the callback of an empty write on each output. It comes after all earlier lines, and
   also when the output has failed. [L] (not tried in this phase; IE9 and IE11 check it)
 - A reader that keeps an output open but never reads can hold the command. This is accepted, as the SPEC describes it. [U]
+
+Decided in the implement phase:
+- Steps 1 to 3 of the plan are one commit, not three, and were tested together: they are one file of about 100 lines. The code
+  itself follows the plan. [V] (read from the branch)
+- The wait for the empty write works with closed outputs and with a slow reader: IE9 and IE11 pass. [L] (test run on 2026-12-26)
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/import-command/SPEC.md`
