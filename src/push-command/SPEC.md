@@ -418,10 +418,19 @@ uses a real server, the real library, the instance config or a real key.
 
 ### Stored records (T084)
 
-PC3 to PC11 and PE1 to PE9 still hold as written, with `--records` where they use a records file. Only PC1, PC2 and PE3 are
-amended (PS1, PS2 and PS10), and with them the example E3. The tests phase may change exactly these checks in approved tests:
-the list of allowed index files (PC1), the usage text (PC2, PE3, E3), the cases of PC2 with no arguments and with `--preview`
-alone, and the case of PE3 and E3 without arguments. Allowed forms of output lines in test helpers may get the two new lines.
+The other criteria of PC1 to PC11 and PE1 to PE9 still hold as written, with `--records` where they use a records file. Only
+PC1, PC2 and PE3 are amended (PS1, PS2 and PS10), and with them the example E3. For PC10 only the input of one test changes, not
+the criterion. The tests phase may change exactly these checks in approved tests and their helpers:
+
+- PC1 (`push-command.exports.test.ts`): the list of allowed index files, and the titles that say "five".
+- The usage text of PC2, PE3 and E3: the constant `USAGE` in `tests/helpers/push-command.ts`.
+- PC2 (`push-command.arguments.test.ts`): the cases "no arguments" and "--preview without --records" are no longer refused. The
+  test that arguments come before the config uses no arguments with an empty environment; it gets a refused argument instead.
+- PC10 (`push-command.exit-codes.test.ts`): the test "when out and err throw on every line, a refusal still resolves with 1"
+  uses no arguments as its refusal. That command now pushes an empty store and gives 0. The test gets a refused argument
+  instead, for example `--records` without a path, and still expects 1.
+- PE3 and E3 (`push-command.entry-start.test.ts`): the case without arguments gets `--records` as its only argument.
+- The allowed forms of output lines (`OUT_FORMS` and `ERR_FORMS` in `tests/helpers/push-command.ts`) may get the two new lines.
 
 The tests use the setup of PC1 to PC11. The store is a real one in a temporary directory, filled through `store.imports.commit`
 with synthetic documents of the form `IngestRecord`. Without `--records` unless stated.
@@ -502,8 +511,8 @@ accepts requests and never answers. Tests with a server run the real library wit
 
 T062 also adds M6 and M7 of `src/actual-sync/SPEC.md` (§The client: message channel).
 
-Not a test, but needed before merge: every step of §Check by hand is done by the user of the app, and its result is in
-the task file.
+Not a test, but needed before the merge of T062: H1 to H10 of §Check by hand are done by the user of the app, and their results
+are in the task file of T062. H11 to H14 (T084) are done before first use and hold back no merge.
 
 ## Invariants
 

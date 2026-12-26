@@ -34,11 +34,21 @@ Not in this task:
 
 ## Acceptance criteria (copied from the approved SPEC section)
 From `src/push-command/SPEC.md` § Acceptance criteria, "Stored records (T084)". The example numbers and "C1", "F", "§" are those of
-that SPEC. PC3 to PC11 and PE1 to PE9 still hold as written, with `--records` where they use a records file; only PC1, PC2 and PE3 (with
-example E3) are amended. The tests phase may change exactly these checks in approved tests: the list of allowed index files (PC1), the
-usage text (PC2, PE3, E3), the cases of PC2 with no arguments and with `--preview` alone, and the case of PE3 and E3 without
-arguments. Allowed forms of output lines in test helpers may get the two new lines. The store is a real one in a temporary directory,
-filled through `store.imports.commit` with synthetic documents. Without `--records` unless stated.
+that SPEC. The other criteria of PC1 to PC11 and PE1 to PE9 still hold as written, with `--records` where they use a records file; only
+PC1, PC2 and PE3 (with example E3) are amended. For PC10 only the input of one test changes, not the criterion. The store is a real one
+in a temporary directory, filled through `store.imports.commit` with synthetic documents. Without `--records` unless stated.
+
+The tests phase may change exactly these checks in approved tests and their helpers:
+
+- PC1 (`push-command.exports.test.ts`): the list of allowed index files, and the titles that say "five".
+- The usage text of PC2, PE3 and E3: the constant `USAGE` in `tests/helpers/push-command.ts`.
+- PC2 (`push-command.arguments.test.ts`): the cases "no arguments" and "--preview without --records" are no longer refused. The
+  test that arguments come before the config uses no arguments with an empty environment; it gets a refused argument instead.
+- PC10 (`push-command.exit-codes.test.ts`): the test "when out and err throw on every line, a refusal still resolves with 1"
+  uses no arguments as its refusal. That command now pushes an empty store and gives 0. The test gets a refused argument
+  instead, for example `--records` without a path, and still expects 1.
+- PE3 and E3 (`push-command.entry-start.test.ts`): the case without arguments gets `--records` as its only argument.
+- The allowed forms of output lines (`OUT_FORMS` and `ERR_FORMS` in `tests/helpers/push-command.ts`) may get the two new lines.
 
 - [ ] PS1 (amends PC1) The module imports only the six index files of §Imports and disk, and from `src/ingest` no value but
       `storedRecords`. `index.ts` exports the same names as before, and the type `PushCommandIo` is unchanged. `package.json`
@@ -75,8 +85,11 @@ filled through `store.imports.commit` with synthetic documents. Without `--recor
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** commit `T084: hand-off spec`. The SPEC of the push command describes the stored records as its normal source: § Purpose, Arguments, Source of the
+- **Phase and state:** spec, done; repaired after round 1 of the spec gate, waits for the next round.
+- **Done in the repair:** commit `T084: hand-off spec` (second one). The list of approved checks that may change is now one line per
+  test file and has the PC10 test that the gate found, in the SPEC and here. The SPEC says in both places that H1 to H10 belong
+  to the merge of T062 and that H11 to H14 hold back no merge.
+- **Done before:** commit `T084: hand-off spec` (first one). The SPEC of the push command describes the stored records as its normal source: § Purpose, Arguments, Source of the
   records (new), Order of a command, Output, Messages, Exit codes, Imports, Starting the command, Check by hand (H11 to H14),
   criteria PS1 to PS11, invariants, examples D1 to D10, E8 and E9. The other specs no longer call this work still to be done.
 - **Next step:** the spec gate, then the tests phase for PS1 to PS11 and the invariants "Also with generated stored records".
@@ -111,6 +124,11 @@ Decided in the spec phase (unattended, so each is the recommended answer):
 - The two Node.js variables of T082 stay unchecked here: the library's process, which makes the connection, gets an empty
   environment. [V] (read from `src/actual-sync/library-process.ts`)
 - 11 criteria, so the task is not split. [U]
+- After round 1 of the spec gate: the list of approved checks that may change is complete for the uses of `args`, `USAGE`, the
+  line forms and the import lists in the tests of `src/push-command`, their helpers and the boundary tests of other modules. The
+  gate found the missing PC10 test. [V] (searched in the code)
+- In the PC10 test only the refused argument changes: a refusal while `out` and `err` throw must still give 1. [U]
+- H1 to H10 belong to the merge of T062, and H11 to H14 to first use; the SPEC now says so in both places. [U]
 
 Proposed answers for the spec phase:
 - Without `--records` the command pushes the stored records. `--records <path>` stays as an optional test input with its present
