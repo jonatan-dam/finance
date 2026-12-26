@@ -96,6 +96,38 @@ export function setAside(ctx, task, question, keys = [question]) {
   );
 }
 
+const adrText = (l) => l.trim() !== "";
+/**
+ * The lines that a change adds to an accepted ADR, when it only adds a few and the decision stays as
+ * it is (the owner allowed this on 2026-12-26); else null. Nothing may be removed or changed, the
+ * lines before the first section and the status, decision and amendment sections stay the same, and
+ * no heading or status is added.
+ */
+export function adrAddition(was, now, max) {
+  const [a, b] = [was, now].map((t) => t.split(/\r?\n/));
+  const fixed = (lines) => {
+    const parts = [[]];
+    for (const l of lines) /^## /.test(l) ? parts.push([l]) : parts.at(-1).push(l);
+    const kept = parts.filter((p, i) => !i || /^## +(?:status|decision|amend)/i.test(p[0]));
+    return kept.map((p) => p.filter(adrText).join("\n")).join("\n\n");
+  };
+  if (fixed(a) !== fixed(b)) return null;
+  const left = a.filter(adrText);
+  const added = b.filter(adrText).filter((l) => (l === left[0] ? (left.shift(), false) : true));
+  const bad = added.some((l) => /^\s*#/.test(l) || /^\W*status\b/i.test(l));
+  return left.length || bad || !added.length || added.length > max ? null : added;
+}
+const addition = (ctx, base, rev, f) =>
+  adrAddition(show(ctx, base, f), show(ctx, rev, f), ctx.runner.auto.adr_added_lines_max);
+/** "<file>: <added lines>" for each accepted ADR that the branch adds a little to. */
+function adrAdditions(ctx, task) {
+  const base = gitOut(ctx, ["merge-base", "main", task.branch]);
+  return diffNames(ctx, `main...${task.branch}`, "--", "docs/adr").flatMap((f) => {
+    const added = show(ctx, base, f) ? addition(ctx, base, task.branch, f) : null;
+    return added ? [`${f}: ${added.join(" ")}`] : [];
+  });
+}
+
 /** Changed files that only the owner may decide on, each with its content's id. */
 function reservedFiles(ctx, task) {
   const base = gitOut(ctx, ["merge-base", "main", task.branch]);
@@ -112,7 +144,7 @@ function reservedFiles(ctx, task) {
     .filter(
       (f) =>
         matchList(f, ctx.runner.auto.owner_globs) ||
-        accepted(f) ||
+        (accepted(f) && !addition(ctx, base, task.branch, f)) ||
         (f === "package.json" && lib.packageProblem(pkg(base), pkg(task.branch))),
     )
     .map((f) => {
@@ -177,6 +209,27 @@ async function review(ctx, task, gate, facts) {
     if (j && !j.unusable) return j;
   }
   return fail(`${task.id}: the ${gate} reviewer gave no usable answer twice (see .claude/runs/)`);
+}
+
+/**
+ * Whether two readings of one fact say the same in other words, by a fixed checklist. Used only when
+ * code has found the numbers and all other fields equal (facts.mjs). No usable answer is a no.
+ */
+export async function sameMeaning(ctx, key, one, two) {
+  ctx.checklists ??= loadChecklists(ctx.root, ctx.runner.auto.checklist_max);
+  const items = ctx.checklists.fact;
+  const quote = (t) => t.replace(/^/gm, "  > ");
+  const evidence = `Fact ${key}\n\nText 1:\n${quote(one)}\n\nText 2:\n${quote(two)}`;
+  const s = lib.phaseSession(ctx.roles, { id: "facts" }, "fact", { auto: true });
+  const more = { FINANCE_CHECKLIST: checklistText(items), FINANCE_TASK: "", FINANCE_PHASE: "gate" };
+  for (let n = 1; n <= 2; n++) {
+    ctx.io.out(`facts: ${key}: do both checks mean the same? -> reviewer`);
+    const r = await autoSession(ctx, s, { evidence, more }, "facts-compare");
+    if (dirtyFiles(ctx).length) fail(`facts: the reviewer left changes (${r.log})`);
+    const j = r.isError ? null : judge(items, r.review, r.verdict);
+    if (j && !j.unusable) return j.pass;
+  }
+  return false;
 }
 
 /** Text blocks of "- [ ] ..." items: the line and its indented lines, spaces reduced. */
@@ -245,6 +298,11 @@ export function gateFacts(ctx, task, gate, loose) {
     facts.push(`pnpm check: passed`);
     facts.push(`changed files outside src/${task.module}/: ${outside.join(", ") || "none"}`);
     facts.push(`files changed after the reviews: ${later.join(", ") || "none"}`);
+    for (const l of adrAdditions(ctx, task))
+      facts.push(
+        `small addition to an accepted ADR, which the owner allows only when it leaves the decision as it is; ` +
+          `write an OWNER: line if it changes what was decided: ${l}`,
+      );
     for (const [phase, text] of Object.entries(st.findings ?? {}))
       facts.push(`the ${phase} session's reply, with its findings:\n${text.slice(0, 20_000)}`);
   }
@@ -293,6 +351,9 @@ function tellOwner(ctx, task, gate) {
     const open = lib.section(plan, "Open questions");
     if (open && !lib.noOpenQuestions(plan)) inbox(ctx, task, "decided", `plan questions: ${open}`);
   }
+  if (gate === "merge")
+    for (const l of adrAdditions(ctx, task))
+      inbox(ctx, task, "decided", `added to an accepted ADR, ${l}`);
   if (gate === "merge")
     for (const l of lib.section(text, "Before first use").split("\n"))
       if (l.trim()) inbox(ctx, task, "by-hand", l);

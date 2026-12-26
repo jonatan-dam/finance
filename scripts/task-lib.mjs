@@ -5,7 +5,8 @@
 // .claude/roles.json ("runner"); ctx is {io, opts, root, roles, runner, bins} (see task.mjs).
 
 import { spawnSync } from "node:child_process";
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -43,11 +44,17 @@ export function parseTask(name, text) {
     spec: fm.spec ?? "",
     effort: typeof fm.effort === "string" && fm.effort ? fm.effort : null,
     allowDeps: fm.allow_deps === "true",
+    dependsOn: [fm.depends_on ?? []].flat().filter(Boolean),
+    source: fm.source ?? "",
     goal: section(text, "Goal"),
     acceptance: section(text, "Acceptance criteria"),
     progress: section(text, "Progress"),
   };
 }
+
+/** The ids in the task's depends_on: that are not merged yet. state: all of tasks.json. */
+export const waitsFor = (task, state) =>
+  task.dependsOn.filter((id) => state[id]?.phase !== "merged");
 
 /**
  * What a task file says about its own access and checks. The runner stores it when it starts the
@@ -235,6 +242,7 @@ export function claudeArgs(o) {
     if (o.stream) a.push("--forward-subagent-text");
     if (o.maxTurns != null) a.push("--max-turns", String(o.maxTurns));
     if (o.permissionMode) a.push("--permission-mode", o.permissionMode);
+    if (o.unattended) a.push("--permission-prompts", "none"); // refused at once, nobody can answer
   }
   if (o.prompt) a.push(o.prompt);
   return assertSafeArgs(a);
@@ -254,7 +262,7 @@ export function phaseSession(roles, task, phase, { auto = false, gate = null } =
   if (role && !cfg) throw new Error(`role ${role} missing from roles.json`);
   const alone = auto && cfg?.mode === "interactive";
   const mode = alone ? "headless" : (cfg?.mode ?? "headless");
-  const stream = phase === "review" || phase === "security" || phase === "gate";
+  const stream = ["review", "security", "gate", "fact"].includes(phase);
   const maxTurns = alone
     ? runner.auto.spec_max_turns
     : phase === "status"
@@ -267,6 +275,7 @@ export function phaseSession(roles, task, phase, { auto = false, gate = null } =
     name: `${task.id}-${gate ? `gate-${gate}` : phase}`,
     effort: task.effort ?? cfg?.effort,
     headless: mode === "headless",
+    unattended: auto,
     stream,
     maxTurns,
     permissionMode: alone ? "acceptEdits" : (s.permissionMode ?? cfg?.permissionMode ?? "default"),
@@ -658,6 +667,7 @@ export function alive(pid) {
 }
 /** Take .claude/state/runner.lock (a dead holder's lock is taken over); returns release(). */
 export function lock(ctx) {
+  if (ctx.locked) return () => {}; // the loop holds it for all its rounds
   const p = statePath(ctx, "runner.lock");
   mkdirSync(dirname(p), { recursive: true });
   const body = `${JSON.stringify({ pid: process.pid, start: iso(ctx.io.now()) })}\n`;
@@ -725,7 +735,8 @@ export function realIO() {
 // ---- tasks, preflight, usage, sessions, prompts, arguments ----------------------------------
 
 export const USAGE =
-  "usage: pnpm task [next [--id T###] [--auto] [--once] [--dry-run] [--no-wait] | status | " +
+  "usage: pnpm task [auto [--check] | inbox [--all] | answer <T###|facts|plan|loop> <ok|text> | stop | " +
+  "next [--id T###] [--auto] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
   "role <role> | keep-gates | plan [--auto] | facts [--auto] [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | box | approve-skill <name>]";
 
@@ -800,8 +811,42 @@ export function preflight(ctx, branch) {
 export async function pause(ctx, until, msg) {
   if (ctx.opts.noWait) throw new Stop(3, `${msg}; not waiting (--no-wait)`);
   ctx.io.out(`${msg}; waiting until ${iso(until)}`);
-  await ctx.io.sleep(Math.max(0, until - ctx.io.now()));
+  await wait(ctx, Math.max(0, until - ctx.io.now()));
 }
+
+/** Written by `pnpm task stop`; the loop ends at its next look. */
+export const STOP_FILE = "stop";
+export function stopIfAsked(ctx) {
+  if (ctx.loop && existsSync(statePath(ctx, STOP_FILE))) throw new Stop(0, "stopped, as you asked");
+}
+/** Sleep; in the loop in steps of loop.idle_min, so that a stop request is seen. */
+export async function wait(ctx, ms) {
+  if (!ctx.loop) return ctx.io.sleep(ms);
+  const end = ctx.io.now() + ms;
+  for (;;) {
+    stopIfAsked(ctx);
+    const left = end - ctx.io.now();
+    if (left <= 0) return;
+    await ctx.io.sleep(Math.min(left, ctx.runner.loop.idle_min * 60_000));
+  }
+}
+/** Wait number n (from 0) for a service that is down: runner.auto.outage_waits_min, last repeats. */
+export async function outageWait(ctx, n, why) {
+  const waits = ctx.runner.auto.outage_waits_min;
+  const min = waits[Math.min(n, waits.length - 1)];
+  ctx.io.out(`${oneLine(why, 300)}; trying again in ${min} minutes`);
+  await wait(ctx, min * 60_000);
+}
+
+/** Error texts of claude (docs, errors page, 2026-12-26): the service or the network is down. */
+const OUTAGE =
+  /API Error: (?:5\d\d\b|Repeated 529|No response|Connection|Stream idle)|\b529\b.{0,20}overloaded|experiencing high load|Unable to connect to|Can't reach the API server|No internet route|Couldn't connect through|Connection (?:refused|dropped|lost|closed)|Request timed out|Socket is closed|mid-response|mid-stream|stopped arriving|empty or malformed response/i;
+const LOGIN_ENDED =
+  /please run \/login|login (?:has )?expired|login reached its time limit|not logged in|sign in again to continue|OAuth token revoked|401 Invalid authentication|invalid api key/i;
+export const isOutage = (text) => OUTAGE.test(text ?? "") && !LOGIN_ENDED.test(text ?? "");
+export const isLoginEnd = (text) => LOGIN_ENDED.test(text ?? "");
+/** The exit code when a login has ended: no task can go on, so the loop stops. */
+export const NO_LOGIN = 4;
 /** Plan usage: usage.json (status line) and usage-headless.json (session() below) as one. */
 export const planUsage = (ctx) =>
   newestUsage(
@@ -814,10 +859,27 @@ export async function usageOk(ctx) {
   if (d.wait) await pause(ctx, d.until, `plan usage ${d.which} is at ${d.pct}%`);
 }
 /**
- * Run claude. A headless session has a time limit (timedOut: true when it was stopped); its output
+ * Run claude (oneSession). In an unattended run an outage is no result: what the session left is
+ * saved as a patch, and after a wait it starts again. Not when the tree had changes before it (a
+ * merge conflict), because those would be lost.
+ */
+export async function session(ctx, s) {
+  const again = ctx.opts.auto && s.mode !== "interactive" && !dirtyFiles(ctx).length;
+  for (let n = 0; ; n++) {
+    const r = await oneSession(ctx, s);
+    if (!ctx.opts.auto || !r.isError || r.timedOut) return r;
+    if (isLoginEnd(r.text))
+      throw new Stop(NO_LOGIN, `the Claude login has ended (${r.log}); run: claude auth login`);
+    if (!again || !isOutage(r.text)) return r;
+    saveLeftovers(ctx, r.log);
+    await outageWait(ctx, n, `Claude cannot be reached (${r.log})`);
+  }
+}
+/**
+ * A headless session has a time limit (timedOut: true when it was stopped); its output
  * goes straight to .claude/runs/, and the plan usage in it to .claude/state/usage-headless.json.
  */
-export async function session(ctx, { args, env, mode, label }) {
+async function oneSession(ctx, { args, env, mode, label }) {
   const opts = { cwd: ctx.root, env: { ...ctx.io.env, ...env } };
   if (mode === "interactive") {
     ctx.io.pauseInput?.();
@@ -882,6 +944,8 @@ export async function askGate(ctx, label, gate, branch) {
 }
 export function parseArgs(argv) {
   const opts = { once: false, dryRun: false, noWait: false, auto: false, id: null };
+  opts.check = false;
+  opts.all = false;
   const pos = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
@@ -889,6 +953,8 @@ export function parseArgs(argv) {
     else if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--no-wait") opts.noWait = true;
     else if (a === "--auto") opts.auto = true;
+    else if (a === "--check") opts.check = true;
+    else if (a === "--all") opts.all = true;
     else if (a === "--id" && /^T\d+$/.test(argv[i + 1] ?? "")) opts.id = argv[++i];
     else if (a.startsWith("-")) throw new Stop(2, `unknown option ${a}\n${USAGE}`);
     else pos.push(a);

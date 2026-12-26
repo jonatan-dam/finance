@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 export const CHECKLISTS = ".claude/skills/gate-check/checklists.json";
 /** Every list the runner needs. */
-export const LISTS = ["spec", "tests", "plan", "merge", "dispute"];
+export const LISTS = ["spec", "tests", "plan", "merge", "dispute", "fact"];
 const TARGETS = ["spec", "tests", "plan", "implement", "status", "owner"];
 
 /** Why the checklists cannot be used, or null. max: the most items a list may have. */

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { agree, changeKind, parts } from "../../scripts/facts.mjs";
+import { agree, changeKind, comparable, parts } from "../../scripts/facts.mjs";
 import { gateEntry, ghMerge, git, inboxLines, jsonResult } from "./helpers.mjs";
 import { makeRunnerRepo, phaseEntry, runTask, state } from "./helpers.mjs";
 import { tempDir } from "../public-check/helpers.mjs";
@@ -71,6 +71,71 @@ const pushed = (origin, f = FACTS) => {
 };
 const factState = (dir) => JSON.parse(readFileSync(join(dir, ".claude/state/facts.json"), "utf8"));
 const questions = (dir) => inboxLines(dir).filter((l) => / question /.test(l));
+
+describe("two readings in other words", () => {
+  const one = "At most 5 times income, from 2026-01-01.";
+  const two = "From 2026-01-01: no more than 5 times income.";
+  const words = (value, more = {}) => fact("x.a", { value, unit: null, ...later, ...more });
+  test("may be compared by meaning only when numbers and other fields are the same", () => {
+    assert.equal(comparable(words(one), words(two)), true);
+    for (const [a, b] of [
+      [words(one), words(two.replace("5", "6"))],
+      [words(one), words(two.replace("5 times", "times"))],
+      [words(one), words(two.replace("01-01", "01-02"))],
+      [words(one), words(two, { label: "L" })],
+      [words(one, { label: "L" }), words(two)],
+      [words(one), words(two, { unit: "factor" })],
+      [words(one), words(two, { status: "superseded" })],
+      [words(one), words("unknown")],
+      [words("unknown"), words("not known")],
+      [words(1), words("1")],
+      [words(one)],
+    ])
+      assert.equal(comparable(a, b), false, JSON.stringify([a, b]));
+  });
+
+  const old = fact("x.a", { value: "At most 4 times income.", unit: null });
+  const compare = (answers) => ({
+    ...gateEntry({ id: "x" }, "fact", answers),
+    match: "-n facts-fact( |$)",
+  });
+  const run = async (second, reviewer) => {
+    const { dir, origin } = repo([old]);
+    const r = await auto(dir, [
+      session(DATE, { [FACTS]: doc(words(one)) }),
+      session(`${DATE}-second`, { [FACTS]: doc(words(second)) }),
+      ...reviewer,
+    ]);
+    assert.equal(r.code, 0, r.err);
+    const reviews = claudes(r).filter((c) => c.argv.at(-1) === "/compare-facts facts");
+    return { dir, value: pushed(origin)["x.a"].value, reviews };
+  };
+  test("the same meaning: the first reading is taken and both are listed", async () => {
+    const { dir, value, reviews } = await run(two, [compare()]);
+    assert.equal(value, one);
+    assert.equal(reviews.length, 1);
+    assert.match(reviews[0].env.FINANCE_CHECKLIST, /F1 \(blocking/);
+    assert.equal(reviews[0].env.FINANCE_PHASE, "gate"); // the stop hook asks no hand-off of it
+    for (const t of [one, two]) assert.ok(reviews[0].env.FINANCE_EVIDENCE.includes(`  > ${t}`));
+    assert.deepEqual(questions(dir), []);
+    const listed = inboxLines(dir).find((l) => /other words/.test(l));
+    assert.ok(listed.includes(one) && listed.includes(two));
+  });
+  test("another meaning, or no usable answer: the old value stays, with a question", async () => {
+    const none = { ...compare(), stream: undefined, stdout: jsonResult("I cannot say") };
+    for (const reviewer of [[compare({ F4: "no | must against may" })], [none, none]]) {
+      const { dir, value } = await run(two, reviewer);
+      assert.equal(value, old.value);
+      assert.equal(questions(dir).length, 1);
+    }
+  });
+  test("other numbers: no reviewer is asked", async () => {
+    const { dir, value, reviews } = await run(two.replace("5", "6"), []);
+    assert.equal(value, old.value);
+    assert.equal(reviews.length, 0);
+    assert.equal(questions(dir).length, 1);
+  });
+});
 
 describe("what kind of change it is", () => {
   const a = fact("x.a");

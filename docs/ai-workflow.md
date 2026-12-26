@@ -22,6 +22,7 @@ against its documentation on 2026-12-06 and 2026-12-07 [V unless marked]; they c
 | Piece | Where | What it does |
 |---|---|---|
 | Task runner | `scripts/task.mjs`, `pnpm task` | Starts one fresh `claude` process per phase, waits at gates, pushes and merges only after the human says yes |
+| The loop | `scripts/loop.mjs`, `pnpm task auto` | Task after task without questions, in a clone of its own; questions go to an inbox |
 | Unattended run | `scripts/auto.mjs`, `scripts/gates.mjs`, `.claude/skills/gate-check/checklists.json` | One task without questions: fixed checklists in place of the human at the gates |
 | Box for checks | `scripts/box.mjs` | In an unattended run, checks run in `bwrap` without network, logins or private files |
 | Time limits | `scripts/limits.mjs` | Stops a session or command that hangs, with everything it started |
@@ -97,6 +98,7 @@ Rules the runner enforces, not the agents:
 
 Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
 `pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
+`pnpm task auto [--check]`, `pnpm task inbox [--all]`, `pnpm task answer <id> <ok|text>`, `pnpm task stop`,
 `pnpm task facts [--auto]`, `pnpm task plan [--auto]`, `pnpm task smoke`, `pnpm task box`, `pnpm task role <role>`, `pnpm task keep-gates`.
 
 ### One task without questions
@@ -112,8 +114,11 @@ phases, frozen tests, checks and privacy scan are the same. Different is:
   goes on with the reason.
 - **Reserved for the human:** dependencies, the runner and its settings, check configuration, new hosts or
   ports, how secrets are stored, deleting stored data, accepted ADRs, and anything that needs real data or
-  a person's eyes. The runner finds changed files by itself; sessions write an `OWNER:` line with a question
-  and a recommended answer. The task is then set aside. `pnpm task unblock <id>` takes the recommended answer.
+  a person's eyes. One exception: a task may add a few lines to an accepted ADR
+  (`runner.auto.adr_added_lines_max`) when its status, its decision and every existing line stay the same; the
+  inbox lists them. The runner finds changed files by itself; sessions write an `OWNER:` line with a question
+  and a recommended answer. The task is then set aside. `pnpm task answer <id> ok` takes the recommended answer;
+  any other text goes to the next session.
 - **Merge.** The newest `main` is merged into the branch, without a rebase. In a conflict `main`'s STATUS.md wins,
   the facts log keeps both entries, one session may resolve other code and documents, and a conflict in
   tests, SPECs, `data/` or locked files undoes the merge and sets the task aside. Reviews that no longer cover
@@ -136,6 +141,30 @@ after a change of a checklist: `node scripts/gate-trial.mjs` runs the reviewer o
 gates, on test sets that were approved but faulty and on good work. After a change take work that was not used
 before: `--sample 2`. Use the unattended run only when at most two of the good ones are stopped without a real
 gap; the trial prints every reason, so that a person can judge it.
+
+### The loop
+
+`pnpm task auto` repeats: stop request? login? `main` green? facts that are due (once a day), then the task in
+progress or the next one whose `depends_on` tasks are merged, else new tasks for the next goal, else wait.
+Settings: `runner.loop` in `.claude/roles.json`. Decision: `docs/adr/0021-unattended-loop.md`.
+
+| Event | What the loop does |
+|---|---|
+| A task needs the human, or fails in a way the rules do not cover | It is set aside with one question; the next task starts. Three in a row stop the loop |
+| Claude, GitHub or the network is down | Waits 5, 15, then 60 minutes and repeats; this is no failure. A network error inside a task is tried three times |
+| Plan usage at the limit | Waits for the reset |
+| CI on `main` is red | Runs it again once; still red stops the loop |
+| The Claude login ends | An inbox line three days before; at the end the loop stops with exit 4 |
+| Restart or crash | The same command goes on. Uncommitted changes are saved as a patch in `.claude/runs/` |
+| Six tasks started today | Waits until the next day |
+
+It runs in a clone that nobody works in, because an open session leaves files that make the tree unclean. The
+first start asks whether the folder is the queue, and writes its path to
+`~/.local/state/finance-runner/queue`. In every other folder `status`, `inbox`, `answer`, `stop`, `approve`,
+`reject` and `unblock` then use that folder's state, and commands that run tasks are refused. Delete the file to
+give the queue up. `pnpm task auto --check` names what is missing: the project's git hooks (git's hooks path must be
+`.githooks`), author, private terms, folder trust, logins, the box, and the state of merged tasks. Claude Code does not
+update itself while the loop runs; update by hand, then run `pnpm task smoke`.
 
 ## How each goal is met
 
@@ -210,13 +239,14 @@ primary source.
 `pnpm task facts --auto` does this without questions. The runner sorts the changes itself: dates, notes and a
 lower label pass. A changed value, unit, period or status, or a higher label, passes only when a second session,
 which does not see the first answer, reads exactly the same from a primary source. Otherwise the old entry
-stays and there is one question in the inbox. A fact is not tried again before its next check date. Texts are
-compared word by word, so a changed text nearly always becomes a question.
+stays and there is one question in the inbox. A fact is not tried again before its next check date. When both
+readings are texts from a primary source with the same numbers and all other fields equal, but in other words, a
+reviewer answers a fixed checklist on whether they mean the same; the inbox then lists both texts.
 
 ## New tasks
 
 `docs/ROADMAP.md` holds the goals in order; only the human changes it. `pnpm task plan` works when no task is
-open. A planning session writes 1 to 3 task files for a changed fact that code uses, or else for the first
+open; the loop also plans while tasks wait for the human, for goals that have no open task. A planning session writes 1 to 3 task files for a changed fact that code uses, or else for the first
 unfinished goal. The runner checks every file (`scripts/new-tasks.mjs`): number, type, source, no new
 dependency, no lower risk than the module allows, and no locked files or tests in a chore's `paths:`. A
 refused file goes back with the reason, at most twice. The files reach `main` in one pull request, and the runner

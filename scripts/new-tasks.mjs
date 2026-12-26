@@ -19,7 +19,7 @@ import * as runner from "./task.mjs";
 const ROADMAP = "docs/ROADMAP.md";
 const FOR_PLAN = { id: "plan" }; // the "task" of an inbox line about planning
 const KEYS = ["id", "title", "module", "type", "risk", "spec", "effort", "allow_deps", "paths"];
-const ALL_KEYS = [...KEYS, "created", "source"];
+const ALL_KEYS = [...KEYS, "created", "source", "depends_on"];
 
 /** The goals in order: "## G1: title", a "Done when:" line, and "Status: done" when finished. */
 export function parseRoadmap(text) {
@@ -81,6 +81,8 @@ export function taskProblems(name, text, k) {
   const odd = Object.keys(fm).filter((x) => !ALL_KEYS.includes(x));
   no(odd.length, `unknown settings: ${odd.join(", ")}`);
   no(!task.title, "title: is missing");
+  for (const d of task.dependsOn)
+    no(!k.ids.includes(d), `depends_on: "${d}" is not the id of an earlier task`);
 
   const known = phases[`${task.type}:${task.risk}`] ?? phases[`${task.type}:*`];
   no(!known, `type "${task.type}" with risk "${task.risk}" is not known`);
@@ -143,13 +145,15 @@ export function taskProblems(name, text, k) {
 const planState = (ctx) => ({ done: {}, ...readJson(statePath(ctx, "plan.json"), {}) });
 
 /** What to plan for: a changed fact that code uses, else the first unfinished goal, else null. */
-export function nextSource(ctx) {
-  const [fact] = Object.keys(factState(ctx).changed);
+export function nextSource(ctx, skip = []) {
+  const [fact] = Object.keys(factState(ctx).changed).filter((f) => !skip.includes(`fact ${f}`));
   if (fact) return { source: `fact ${fact}`, fact };
   const p = join(ctx.root, ROADMAP);
   if (!existsSync(p)) fail(`${ROADMAP} is missing`);
   const { done } = planState(ctx);
-  const goal = parseRoadmap(readFileSync(p, "utf8")).find((g) => !g.done && !done[g.id]);
+  const goal = parseRoadmap(readFileSync(p, "utf8")).find(
+    (g) => !g.done && !done[g.id] && !skip.includes(`roadmap ${g.id}`),
+  );
   return goal ? { source: `roadmap ${goal.id}`, goal } : null;
 }
 
@@ -183,7 +187,7 @@ function resultProblem(ctx, files, source, r, head) {
 }
 
 /** Sessions until the runner accepts the files: {files}, or {done: reason} for a finished source. */
-async function planSession(ctx, { source }, branch) {
+async function planSession(ctx, { source }, branch, told = null) {
   const cfg = ctx.roles.roles["goal-planner"];
   const args = lib.claudeArgs({
     agent: cfg.agent,
@@ -191,13 +195,14 @@ async function planSession(ctx, { source }, branch) {
     name: branch.replace("/", "-"),
     effort: cfg.effort,
     headless: true,
+    unattended: true,
     maxTurns: cfg.maxTurns,
     permissionMode: cfg.permissionMode,
     prompt: `/plan-goal ${source}`,
   });
   const head = gitOut(ctx, ["rev-parse", "HEAD"]);
   const base = { FINANCE_TASK: "", FINANCE_PHASE: "goal", FINANCE_ROLE: "goal-planner" };
-  let why = null;
+  let why = told;
   for (let n = 0; n <= ctx.runner.auto.rounds_max; n++) {
     ctx.io.out(`plan: ${source} -> planning session${n ? " (again)" : ""}`);
     const s = { args, env: { ...base, FINANCE_AUTO: "1" } };
@@ -222,8 +227,12 @@ async function planSession(ctx, { source }, branch) {
   return fail(`plan: no usable task files for ${source}: ${why}`);
 }
 
-/** Write the next task files and bring them to main; with --auto without a question. */
-export async function planTasks(ctx) {
+/**
+ * Write the next task files and bring them to main; with --auto without a question. True when there
+ * are new tasks. The loop may plan while tasks wait for the owner: o.skip has the sources that wait,
+ * o.told(source) the owner's answer for one, and o.onSource(source) hears what is planned.
+ */
+export async function planTasks(ctx, o = {}) {
   const release = lock(ctx);
   try {
     const dirty = dirtyFiles(ctx);
@@ -233,20 +242,26 @@ export async function planTasks(ctx) {
     auto.newestMain(ctx);
     const state = loadState(ctx);
     const open = tasks(ctx).filter((t) => state[t.id]?.phase !== "merged");
-    if (open.length)
-      return ctx.io.out(`plan: tasks are still open (${open.map((t) => t.id).join(", ")})`);
-    for (let next; (next = nextSource(ctx)); ) {
+    if (open.length && !ctx.loop)
+      return void ctx.io.out(`plan: tasks are still open (${open.map((t) => t.id).join(", ")})`);
+    const skip = [...(o.skip ?? []), ...open.map((t) => t.source)];
+    for (let next; (next = nextSource(ctx, skip)); ) {
+      o.onSource?.(next.source);
       const branch = runner.unusedBranch(ctx, `plan/${today(ctx)}`);
       preflight(ctx, branch);
-      const res = await planSession(ctx, next, branch);
-      if (res.files) return await landTasks(ctx, next, branch, res.files);
+      const res = await planSession(ctx, next, branch, o.told?.(next.source));
+      if (res.files) {
+        await landTasks(ctx, next, branch, res.files);
+        return true;
+      }
       gitOut(ctx, ["checkout", "-q", "main"]);
       gitOut(ctx, ["branch", "-q", "-D", branch]);
       settled(ctx, next);
       inbox(ctx, FOR_PLAN, "decided", `${next.source} needs no more tasks: ${res.done}`);
       ctx.io.out(`plan: ${next.source} is done: ${res.done}`);
     }
-    ctx.io.out(`plan: every goal in ${ROADMAP} is done; add a goal to go on`);
+    if (!ctx.loop) ctx.io.out(`plan: every goal in ${ROADMAP} is done; add a goal to go on`);
+    return false;
   } finally {
     release();
   }

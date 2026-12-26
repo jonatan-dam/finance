@@ -49,7 +49,9 @@ on purpose: do not try them, and do not look for another way to do them.
    git switch main && git pull --ff-only
    ```
 
-5. Add one line: the PR merges when its checks pass, and `pnpm task` picks the task up from `main`.
+5. Add one line: the PR merges when its checks pass, and then the loop
+   (`pnpm task auto`) picks the task up from `main`. Without the loop: `pnpm task next --auto --id T###` runs it without
+   questions; plain `pnpm task` asks at every gate.
 
 ## Rules
 

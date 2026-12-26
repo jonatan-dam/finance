@@ -3,7 +3,8 @@
 // postconditions checked here, not by Claude; push, PR and merge only after the owner's "y".
 // Commands: next [--id T###] [--once] [--dry-run] [--no-wait] (default) | status |
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
-//   next --auto --id T### (one task without questions: scripts/auto.mjs) | box (pnpm check in its box) |
+//   auto [--check] (the loop: task after task without questions) | inbox [--all] | answer <id> <ok|text> |
+//   stop (scripts/loop.mjs) | next --auto --id T### (one task without questions: scripts/auto.mjs) | box (pnpm check in its box) |
 //   plan [--auto] (task files for the next goal of docs/ROADMAP.md: scripts/new-tasks.mjs) |
 //   facts --auto (no questions; a changed value needs two checks: scripts/facts.mjs) |
 //   role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>
@@ -14,7 +15,7 @@
 // Every process it starts, except an interactive session, has a time limit (runner.time_limits).
 // Binaries: CLAUDE_BIN, GH_BIN, PNPM_BIN (defaults claude, gh, pnpm); git is real git.
 // GitHub content is never passed to claude. Never bypass permissions, auto mode or --bare.
-// Exit: 0 ok or waiting at a gate, 1 failure, 2 usage error, 3 paused for plan usage.
+// Exit: 0 ok or waiting at a gate, 1 failure, 2 usage error, 3 paused for plan usage, 4 a login ended.
 
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -25,6 +26,7 @@ import { matchList } from "../.claude/hooks/lib.mjs";
 import * as auto from "./auto.mjs";
 import { boxed } from "./box.mjs";
 import { autoFacts, dueFacts } from "./facts.mjs";
+import { answerCmd, autoLoop, inboxCmd, queueContext, stopCmd } from "./loop.mjs";
 import { planTasks } from "./new-tasks.mjs";
 import { clearScratch, proveTests } from "./prove-tests.mjs";
 import * as lib from "./task-lib.mjs";
@@ -720,16 +722,25 @@ function ownerOnlyChanges(ctx, task) {
   );
 }
 
-async function next(ctx) {
+export async function next(ctx) {
   const all = tasks(ctx);
   const state = loadState(ctx);
+  const ready = (t) => !lib.waitsFor(t, state).length;
   let task = ctx.opts.id
     ? all.find((t) => t.id === ctx.opts.id)
-    : all.find((t) => state[t.id]?.phase !== "merged");
+    : all.find((t) => state[t.id]?.phase !== "merged" && ready(t));
   if (ctx.opts.id && !task) throw new Stop(2, `no task ${ctx.opts.id} in docs/tasks/`);
   if (!task) return ctx.io.out("no open tasks");
+  if (!ready(task))
+    throw new Stop(2, `${task.id} waits for ${lib.waitsFor(task, state).join(", ")} (depends_on)`);
   if (ctx.opts.auto && !ctx.opts.id) throw new Stop(2, "--auto works on one task: add --id T###");
   if (ctx.opts.dryRun) return dryRun(ctx, task);
+  if (!ctx.loop)
+    ctx.io.out(
+      ctx.opts.auto
+        ? "This run asks no questions; what needs you is in: pnpm task inbox"
+        : "This run asks you at every gate. For a run without questions, add --auto.",
+    );
   const release = lock(ctx);
   let at = "-";
   try {
@@ -765,6 +776,7 @@ async function next(ctx) {
       if (gate) await gateStep(ctx, task, gate);
       else await phaseStep(ctx, task, st.phase);
       if (ctx.opts.once) return;
+      lib.stopIfAsked(ctx);
     }
   } catch (e) {
     const kind = e instanceof Stop ? ({ 0: "waiting", 3: "paused" }[e.code] ?? "stopped") : "error";
@@ -848,7 +860,7 @@ function approveCmd(ctx, [id, gate, ...reason], decision) {
   decide(ctx, task, gate, decision, reason.join(" "));
 }
 
-function unblock(ctx, [id, phase]) {
+export function unblock(ctx, [id, phase]) {
   const task = findTask(ctx, id ?? "");
   if (phase && !steps(ctx, task).includes(phase))
     throw new Stop(2, `${phase} is not a step of ${id}`);
@@ -962,7 +974,7 @@ function branchUsed(ctx, branch) {
   return git(ctx, ["ls-remote", "--exit-code", "--heads", "origin", branch]).status === 0;
 }
 
-async function facts(ctx, ids = []) {
+export async function facts(ctx, ids = []) {
   // Facts are read from main, the branch the facts session starts from, so the id check,
   // the due check and the session all see the same data/facts.json.
   const release = lock(ctx);
@@ -1094,8 +1106,12 @@ async function approveSkill(ctx, [name]) {
 export async function main(argv, io = realIO()) {
   try {
     const { cmd, pos, opts } = parseArgs(argv);
-    const ctx = context(io, opts);
+    const ctx = queueContext(context(io, opts), cmd);
     const commands = {
+      auto: () => autoLoop(ctx),
+      inbox: () => inboxCmd(ctx),
+      answer: () => answerCmd(ctx, pos),
+      stop: () => stopCmd(ctx),
       next: () => next(ctx),
       status: () => status(ctx),
       approve: () => approveCmd(ctx, pos, "approved"),
