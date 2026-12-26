@@ -73,7 +73,7 @@ This task has no code. The task that builds the balance check takes these over (
       holds a marker.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, with the repairs after rounds 1 and 2 of the spec gate; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 18 examples, config options, follow-up tasks
   and open questions; `src/reconcile/CLAUDE.md`; references in four other specs; one fact placeholder. Repaired after round 1:
   the property about a new response (S5) with example B18; and, for S6, the import rule of alerts, the export lists of
