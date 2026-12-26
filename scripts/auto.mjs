@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { matchList } from "../.claude/hooks/lib.mjs";
 import { boxProblem } from "./box.mjs";
 import { checklistText, judge, loadChecklists, ownerLines } from "./gates.mjs";
+import { factLines, overdueFor, specFacts } from "./facts.mjs";
 import * as lib from "./task-lib.mjs";
 import {
   branchHead,
@@ -40,8 +41,11 @@ const show = (ctx, rev, file) => {
 };
 const planFile = (task) => `docs/tasks/${task.id}-plan.md`;
 
-/** Before the first step: the checklists are usable, the box works, and main is the newest one. */
-export function prepareAuto(ctx, task) {
+/**
+ * Before the first step: the checklists are usable, the box works, main is the newest one, and the
+ * overdue facts that the task relies on are checked.
+ */
+export async function prepareAuto(ctx, task) {
   if (task.allowDeps)
     throw new Stop(
       2,
@@ -53,7 +57,9 @@ export function prepareAuto(ctx, task) {
     throw new Stop(2, e.message);
   }
   openBox(ctx);
-  if (!branchHead(ctx, task.branch)) newestMain(ctx);
+  if (branchHead(ctx, task.branch)) return;
+  newestMain(ctx);
+  await overdueFor(ctx, task);
 }
 
 /** From here on the runner's checks run in the box; fails if it does not work on this machine. */
@@ -65,7 +71,7 @@ export function openBox(ctx) {
 }
 
 /** Local main at origin's main (never rewritten: it only moves forward). */
-function newestMain(ctx) {
+export function newestMain(ctx) {
   const onMain = gitOut(ctx, ["branch", "--show-current"]) === "main";
   const r = onMain
     ? git(ctx, ["merge", "-q", "--ff-only", fetchMain(ctx)])
@@ -133,7 +139,7 @@ export function stopForOwner(ctx, task) {
 // ---- the reviewer --------------------------------------------------------------------------
 
 /** One session, tried again after a usage limit that says when it ends. */
-async function autoSession(ctx, s, env, label) {
+export async function autoSession(ctx, s, env, label) {
   for (let n = 0; ; n++) {
     await usageOk(ctx);
     const r = await session(ctx, {
@@ -223,6 +229,7 @@ export function gateFacts(ctx, task, gate, loose) {
       : "approved criteria and tests that were removed or changed: none",
   ];
   if (st.proof) facts.push(st.proof);
+  if (gate === "spec") facts.push(...factLines(st));
   if (gate === "plan") {
     const work = lib.phaseSession(ctx.roles, task, "implement").role;
     const role = ctx.roles.roles[work];
@@ -247,6 +254,11 @@ export function gateFacts(ctx, task, gate, loose) {
 /** A gate without the owner. True when it passed; else the task was sent back. */
 export async function autoGate(ctx, task, gate) {
   preflight(ctx, task.branch);
+  const repair = gate === "spec" ? await specFacts(ctx, task) : null;
+  if (repair) {
+    sendBack(ctx, task, gate, ["spec"], repair, "fact step");
+    return false;
+  }
   const loose = loosened(ctx, task);
   const j = await review(ctx, task, gate, gateFacts(ctx, task, gate, loose));
   for (const m of j.minor) inbox(ctx, task, "follow-up", m);
@@ -301,10 +313,10 @@ function countRound(ctx, task, what, why) {
 }
 
 /** A gate said no: record it and go back to the earliest phase that must repair something. */
-function sendBack(ctx, task, gate, to, why) {
+function sendBack(ctx, task, gate, to, why, by = "gate-reviewer") {
   const n = countRound(ctx, task, `the ${gate} gate`, why);
   const goal = ORDER.find((p) => to.includes(p));
-  runner.record(ctx, task, gate, "rejected", `automatic: gate-reviewer, round ${n}: ${why}`);
+  runner.record(ctx, task, gate, "rejected", `automatic: ${by}, round ${n}: ${why}`);
   if (goal !== "status")
     return moveTo(ctx, task, goal, `the ${gate} gate said no (round ${n}). Repair this: ${why}`);
   update(ctx, task, (t) => {
@@ -543,6 +555,44 @@ async function resolveConflict(ctx, task, files) {
     return existsSync(p) && /^(?:<{7} |>{7} )/m.test(readFileSync(p, "utf8"));
   });
   return marked.length ? `conflict markers are left in ${marked.join(", ")}` : null;
+}
+
+/**
+ * Merge a branch that only changes data or documents (facts, new tasks), without a question: the
+ * newest main, pnpm check, privacy scan, PR, CI, and the squash merge of exactly that commit.
+ * Null when it is merged, or why pnpm check failed (nothing was pushed then).
+ */
+export async function shipDocs(ctx, m) {
+  for (let moved = 0; moved <= ctx.runner.auto.main_moves_max; moved++) {
+    newestMain(ctx);
+    if (!isAncestor(ctx, "main", "HEAD")) {
+      const r = git(ctx, ["merge", "-q", "--no-ff", "-m", "Merge main", "main"]);
+      if (r.status !== 0) {
+        git(ctx, ["merge", "--abort"]);
+        fail(
+          `${m.label}: main changed the same lines; delete the branch ${m.branch} and start again`,
+        );
+      }
+    }
+    const why = pnpmProblem(ctx, ["check"], "pnpm check");
+    if (why) return why;
+    if (!publicCheck(ctx, ["--range", `main..${m.branch}`, "--branch", m.branch]))
+      fail(`${m.label}: public-check failed on main..${m.branch}; nothing was pushed`);
+    if (!publicCheck(ctx, ["--stdin", "--label", "pr-text"], `${m.title}\n\n${m.body}`))
+      fail(`${m.label}: the PR title or body failed public-check; nothing was pushed`);
+    const head = branchHead(ctx, m.branch);
+    const num = runner.openPr(ctx, m, runner.findPr(ctx, m.branch).open ?? "");
+    const failed = await runner.watchChecks(ctx, m.branch);
+    if (failed) fail(`${m.label}: ${failed}; not merging PR ${num}`);
+    if (!isAncestor(ctx, fetchMain(ctx), "HEAD")) continue;
+    const how = ["--squash", "--delete-branch", "--match-head-commit", head];
+    const mg = gh(ctx, ["pr", "merge", num || m.branch, ...how]);
+    if (mg.status !== 0) fail(`gh pr merge failed: ${mg.stderr.trim()}`);
+    runner.toMergedMain(ctx);
+    ctx.io.out(`${m.label}: merged without a question`);
+    return null;
+  }
+  return fail(`${m.label}: main kept changing while its PR was tested; not merged`);
 }
 
 /** Privacy scan, push, PR, CI, and the squash merge of exactly the commit that was tested. */

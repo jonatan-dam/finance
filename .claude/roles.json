@@ -10,6 +10,7 @@
     "subagents: write-limited subagents, matched by the hook input's agent_type.",
     "runner: every number and list the task runner uses (the guard ignores this key). usage: plan-usage limits in percent and the margin in seconds added to a reset time. time_limits: minutes after which a process is stopped with everything it started (session_min: a headless session; check_min: one pnpm command; ci_min: the wait for the PR checks; command_min: one git or gh command), and the seconds it gets to end by itself (grace_s). timeout_restarts_max: restarts of a phase whose session was stopped. phases: steps per '<type>:<risk>' (or '<type>:*'); '[gate]' is a gate. sessions: which role and skill run each phase; role null = no --agent (review, security). review_max_turns, facts_max_turns, smoke_max_turns, status_max_turns: --max-turns for sessions without a role maxTurns. frozen_test_globs: files the implement phase may not change after the tests (or plan) gate. turn_warn_margin: turns before --max-turns at which the turn hook asks for a hand-off. verdict_ignore_globs: files (<id> = task id) that may change after a review PASS without voiding it. owner_only_globs: files a task branch may never change. plan_gate_auto_types: task types whose plan gate passes by itself when the plan's Open questions section says none (empty list: always ask).",
     "runner.auto: pnpm task next --auto. checklist_max: items per checklist. rounds_max: times one gate (or the disputes) may send a task back. main_moves_max: merges of a newer main before one PR is given up. criteria_max: acceptance criteria per task. spec_max_turns: the spec session without an interview. box_checks and host_checks: the steps of pnpm check, in the bwrap box without network and logins, or outside it because they need the private terms or a scanner. owner_globs: files whose change is reserved for the owner. conflict_globs: files a resolver session may merge; take_main: files where main's version wins; keep_both: files that only grow. after_review_globs: files (<id> = task id) that may change after a review PASS in an unattended run.",
+    "runner.facts_retry_days: days before a fact whose check gave no next check date is tried again without the owner. runner.new_tasks: pnpm task plan. max: task files per planning session. normal_risk_modules: modules where a new task may have risk normal (any other module: money or security). efforts: allowed effort values. path_roots: where a new chore's paths: may point. locked_paths: paths it may not include, besides owner_only_globs and runner.auto.owner_globs.",
     "package.json: the implementer may add scripts; the runner refuses any other change without allow_deps. .scratch/ (gitignored): the test-writer's throwaway implementation and faults for pnpm test:prove; the runner deletes it before the next phase."
   ],
   "common_write": ["docs/STATUS.md"],
@@ -80,6 +81,15 @@
       "maxTurns": 60,
       "write": [],
       "write_from_task_paths": true
+    },
+    "goal-planner": {
+      "agent": "goal-planner",
+      "model": "opus",
+      "effort": "high",
+      "mode": "headless",
+      "permissionMode": "acceptEdits",
+      "maxTurns": 60,
+      "write": ["docs/tasks/T*.md", "!docs/tasks/T*-plan.md"]
     },
     "resolver": {
       "agent": "implementer",
@@ -157,6 +167,22 @@
     "plan_gate_auto_types": ["feature", "bug"],
     "review_max_turns": 50,
     "facts_max_turns": 40,
+    "facts_retry_days": 30,
+    "new_tasks": {
+      "max": 3,
+      "normal_risk_modules": [
+        "core",
+        "config",
+        "ingest",
+        "planner",
+        "planner-web",
+        "facts",
+        "loans"
+      ],
+      "efforts": ["low", "medium", "high"],
+      "path_roots": ["src/**", "docs/**", "config/**", "fixtures/**", "tests/**"],
+      "locked_paths": ["docs/adr/**", "docs/facts-log.md"]
+    },
     "smoke_max_turns": 2,
     "status_max_turns": 15,
     "facts_permission_mode": "acceptEdits",

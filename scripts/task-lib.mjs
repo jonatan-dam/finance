@@ -727,7 +727,7 @@ export function realIO() {
 export const USAGE =
   "usage: pnpm task [next [--id T###] [--auto] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
-  "role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | box | approve-skill <name>]";
+  "role <role> | keep-gates | plan [--auto] | facts [--auto] [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | box | approve-skill <name>]";
 
 /** All tasks; type, risk and allow_deps are the stored ones once the runner has them. */
 export function tasks(ctx) {
