@@ -84,10 +84,17 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, second round
+- **Phase and state:** tests phase done, third round
+- **Repaired after the proof of the runner failed (round 2):** the test of PE5 in the push command that sends the signals
+  again and again failed by chance under load. It has nothing to do with the import command, and the push command is right.
+  Under load on a few cores 13 of 60 runs failed: 12 because the clean-up was done before a second round of signals, 1
+  because a signal came after the clean-up, which § Entry file, step 3 of that SPEC accepts. In
+  `src/push-command/push-command.entry-signals.test.ts` the command now stands still (SIGSTOP) while the test looks for the
+  budget copy and sends, and an attempt with only one round is checked in full but does not count, so the test tries again.
+  E7 has the same repair. What the tests expect is unchanged. After it 56 of 56 runs passed under the same load.
 - **Repaired after the tests gate said no (round 1):** IC10 had no whole command with a failed leftover and `not-due` beside
   an account that was imported. `run.output.test.ts` now has it: "2: a failed leftover with not-due, beside a complete
-  import". Only the leftover gives the 2 there. No other test changed.
+  import". Only the leftover gives the 2 there.
 - **Done:** interface stubs (`index.ts`, `types.ts`), one synthetic fixture, one helper file and the tests below. Commit:
   `T080: hand-off tests`.
   - `src/import-command/import-command.exports.test.ts`: IC1 (exports, types, imports).
@@ -106,16 +113,20 @@ The property tests of SPEC § Invariants belong to this task too.
   throwaway implementation. Shown to fail: 198 on the stubs, 4 on 19 deliberate faults, 2 by the type check only. Not
   checked (names that existed before): 5. Slow (over 1 s): the two property tests (2.8 s and 2.1 s), each with a time limit
   of its own.
-- **Proof of this round:** the runner now compares with the last hand-off, so its proof covers only the changed file: 25
-  tests in 1 file pass, all 25 fail on the stubs. For that run the list of faults was cut to the one that this file must
-  notice (a failed leftover is ignored); the other 18 were part of the proof over the whole branch.
+- **Proof of rounds 2 and 3:** the runner compares with the hand-off of round 1, so its proof covers only the two files
+  changed since. Run twice with the same result: `Proof: 32 tests in 2 files pass with the throwaway implementation. Shown
+  to fail: 25 on the stubs, 3 on 3 deliberate faults, 0 by the type check only. Not checked (names that existed before): 4.`
+  Slow (over 1 s): PE6 (1.3 s, not changed, with a time limit of its own). The list of faults holds only those that these
+  two files must notice: a failed leftover ignored, a second stop signal not caught, SIGHUP not caught. The other 18 faults
+  were part of the proof over the whole branch, which was not repeated: none of its other files changed.
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** with the stubs, the new tests and the importer test of SR1 fail, as they must until the function is
   built. Types, lint, format, `fixtures:check`, `secrets:scan` and `public:check` pass.
 - **Not tested, because `ImportCommandIo` cannot bring it about:** the store key overwritten with zeros, an exception from
   closing the store, `unexpected error` with exit code 2, and a whole command with `busy` (`output.test.ts` covers its line
   and code). The review of the code must look at the first three.
-- **Files changed:** in this round `src/import-command/run.output.test.ts` and this file. Before it: the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
+- **Files changed:** in this round `src/push-command/push-command.entry-signals.test.ts`, `docs/STATUS.md` and this file.
+  Before it: the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
   `fixtures/import-command/setup.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -148,3 +159,5 @@ Decided in the tests phase:
   must. [V] (follows from the rules of the phase)
 - The half of IC1 about `package.json` has no test of its own: no change in `src/` could make it fail. The dependencies are
   pinned by B15, as for the consent command (CC1). [L]
+- The approved test of PE5 and E7 belongs to another task, but it is repaired here: its chance failure stopped the proof of
+  this task, and the push command and its SPEC need no change. The tests gate looks at the change. [U]
