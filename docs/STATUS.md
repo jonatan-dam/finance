@@ -28,14 +28,14 @@ Loans follow-ups: row dates, day-count interest; a page warning for dated entrie
 - T063: restart a planner page that already runs, before first use of the push command.
 - Before first use: the push command's checks by hand on a local test server with synthetic data: H1 to H10 (T062, was due
   before its merge), then H11 to H14 (T084), after H1 of the import command. Results go in the two task files' tables.
+- Before first use of the balance check with a bank (T085): check whether it gives a balance as of an earlier day without a reference date; that would cause false gaps [?].
 - T061: two SPEC-QUESTION lines in the task file (order of key check and migration 2; the record in example C10).
 - T069: one SPEC-QUESTION line in the task file (whether a stopped account's state may be read at the start of its bank) [U]. T072: two in its task file (a name ending in a space; text after the PEM), built as the plan recommends, untested [U]. T074: three in its task file, built as recommended [U].
 - T068: the lint rule on imports refuses an adapter import that the module rules allow (turned off on that line) [V].
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
-- T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L].
-- T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
+- T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L]. T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T085: fact `enable_banking.balance_semantics` [?], not blocking. T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: its eight facts under `enable_banking.api` are now [V] (2026-12-24); some details in them stay unknown [?].
 
 ## Assumptions to watch

@@ -72,6 +72,11 @@ This task has no code. The task that builds the balance check takes these over (
       stored balance, a record and a store rejection, no `error` or `unknown` result and no message of a `RangeError`
       holds a marker.
 
+## Before first use
+- With each bank that gets `balance_check`, once the check is built: check whether the bank gives a balance as of an earlier
+  day without a reference date. That would cause false gaps [?] (`src/reconcile/SPEC.md` § Open questions). Needs a person with
+  a real bank connection.
+
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** merge gate: status written as merged
 - **Done:** § Balance check of `src/reconcile/SPEC.md` with BC1 to BC12, invariants, 18 examples, config options, follow-up tasks
