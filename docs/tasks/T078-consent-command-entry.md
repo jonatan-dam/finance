@@ -88,7 +88,7 @@ a server on localhost, with "the closing server" and "the silent server" of `src
       joined, and control characters in it stay. A line break is written only when the question ends without Enter.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of `docs/tasks/T078-plan.md` are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** the questions in a terminal (`terminal.ts`, two constants), the entry file `main.ts` and the
   script `finance:consent` (one added line in `package.json`, lockfile unchanged). Commits: `T078: questions in a terminal,
   visible and hidden`, `T078: entry file of the consent command`, `T078: script finance:consent`, `T078: hand-off implement`.
