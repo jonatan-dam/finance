@@ -78,7 +78,7 @@ request. "The silent server" keeps it open and never answers; requests are count
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the review.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** all five steps of the plan. Commits: `T081: entry file of the import command` (steps 1 to 3)
   and `T081: script finance:import` (step 4). `git diff main -- package.json pnpm-lock.yaml` shows exactly one added line. All
   tests of `src/import-command` pass.
