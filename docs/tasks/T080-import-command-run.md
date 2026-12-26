@@ -84,7 +84,10 @@ From `src/import-command/SPEC.md` § Acceptance criteria, "Import command (T080)
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done
+- **Phase and state:** tests phase done, second round
+- **Repaired after the tests gate said no (round 1):** IC10 had no whole command with a failed leftover and `not-due` beside
+  an account that was imported. `run.output.test.ts` now has it: "2: a failed leftover with not-due, beside a complete
+  import". Only the leftover gives the 2 there. No other test changed.
 - **Done:** interface stubs (`index.ts`, `types.ts`), one synthetic fixture, one helper file and the tests below. Commit:
   `T080: hand-off tests`.
   - `src/import-command/import-command.exports.test.ts`: IC1 (exports, types, imports).
@@ -99,16 +102,20 @@ The property tests of SPEC § Invariants belong to this task too.
   - `src/import-command/run.properties.test.ts`: § Invariants.
   - `tests/helpers/import-command.ts`: after every command it checks the code, that the store is closed, the form of every
     line, the markers, one line per account, the unchanged consents, and that code 1 means no request and no changed row.
-- **Proof:** 208 tests in 10 files pass with the throwaway implementation. Shown to fail: 197 on the stubs, 4 on 18
-  deliberate faults, 2 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the two
-  property tests (2.8 s and 2.1 s), each with a time limit of its own.
+- **Proof:** over the whole branch (`pnpm test:prove --base <merge base with main>`), 209 tests in 10 files pass with the
+  throwaway implementation. Shown to fail: 198 on the stubs, 4 on 19 deliberate faults, 2 by the type check only. Not
+  checked (names that existed before): 5. Slow (over 1 s): the two property tests (2.8 s and 2.1 s), each with a time limit
+  of its own.
+- **Proof of this round:** the runner now compares with the last hand-off, so its proof covers only the changed file: 25
+  tests in 1 file pass, all 25 fail on the stubs. For that run the list of faults was cut to the one that this file must
+  notice (a failed leftover is ignored); the other 18 were part of the proof over the whole branch.
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** with the stubs, the new tests and the importer test of SR1 fail, as they must until the function is
   built. Types, lint, format, `fixtures:check`, `secrets:scan` and `public:check` pass.
 - **Not tested, because `ImportCommandIo` cannot bring it about:** the store key overwritten with zeros, an exception from
   closing the store, `unexpected error` with exit code 2, and a whole command with `busy` (`output.test.ts` covers its line
   and code). The review of the code must look at the first three.
-- **Files changed:** the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
+- **Files changed:** in this round `src/import-command/run.output.test.ts` and this file. Before it: the files above, `src/import-command/index.ts`, `src/import-command/types.ts`,
   `fixtures/import-command/setup.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)

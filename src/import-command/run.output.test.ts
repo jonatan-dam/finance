@@ -325,6 +325,22 @@ describe("IC10 the exit code of whole commands", () => {
     }
   });
 
+  it("2: a failed leftover with not-due, beside a complete import", async () => {
+    const w = await world();
+    w.agg.items["uid-3"] = [
+      { ...COFFEE, transaction_amount: { currency: "EUR", amount: "45.00" } },
+    ];
+    expect(await command(w, at("06:05"))).toMatchObject({ code: 2 });
+    const ran = await besideAnImport(w, at("06:20"));
+    // The leftover is the only thing that needs attention: the other two accounts alone would give 0.
+    expect(ran.out).toEqual([
+      "acc-003: skipped, not-due; leftover: transactions failed unsupported-currency, balance none",
+      skipped("acc-004", "not-due"),
+      done("acc-005"),
+    ]);
+    expect(ran.code).toBe(2);
+  });
+
   it("2: a balance that cannot be imported, although the transactions are", async () => {
     const w = await world();
     w.agg.on = (uid, part) =>
