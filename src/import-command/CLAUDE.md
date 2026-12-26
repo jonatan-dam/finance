@@ -23,9 +23,20 @@ Read SPEC.md first. Public API: `src/import-command/index.ts` (nothing else is i
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts` (only in
   `start.ts`), `src/store/index.ts`, `src/adapters/enable-banking/index.ts`, `src/ingest/index.ts`,
   `src/consent-command/index.ts` (only `readBankConsent` and `aggregatorOptions`).
-- No package, no `node:` built-in, no global `process`. T081 adds the entry file `main.ts` and its exception (SPEC §Entry
-  file); until then nothing starts the command.
-- Nothing imports this module but its tests, and later its entry file.
+- No package, no `node:` built-in, no global `process`. Only the entry file `main.ts` may import `node:module` and `node:path`
+  and use the global `process`, `import.meta` and `fetch`; of the app it imports only this module's and the adapter's index file.
+- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
 - The repository's own facts name the real aggregator: tests use a synthetic facts file.
+
+## Entry file `main.ts` (SPEC §Entry file, T081)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Stop signal handlers stay until the end: the account that has started is always finished.
+- It ends with `process.exit`, but only after both outputs have taken every line: a timed-out request can otherwise keep the
+  process alive for long.
+- A closed stdout or stderr never ends the process.
+- `repoDir` and the facts file come from the location of `main.ts`, never from the working directory.
+- It holds no import logic. Its tests start the repository's own `main.ts` only where the command ends before the store is
+  opened; every other test starts a copy with a synthetic facts file and a server on localhost (SPEC § Acceptance criteria).
+- The check by hand (SPEC §Check by hand) is done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/import-command`

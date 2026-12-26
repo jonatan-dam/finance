@@ -25,10 +25,71 @@ Not in this task:
 - The push command, the balance check and alerts.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/import-command/SPEC.md` § Acceptance criteria, "Entry file (T081)". Section names and example numbers are those of
+that SPEC. IC2 to IC12 still hold.
+
+Tests start `main.ts` as a child process from an unrelated working directory, with `--disable-sigusr1` unless stated, and with
+temporary directories, keys made by the test and synthetic values. No test may reach the aggregator, and the repository's own
+facts name it. So a test starts the repository's own `main.ts` only where the command ends before the store is opened (IE2 and
+IE3). Every other test starts a **copy**: the program files in a temporary directory, with a link to the installed packages and
+a synthetic `data/facts.json` whose base URL is `https://127.0.0.1:<port>`. On that port, a small TCP server of the test never
+completes a TLS handshake. "The closing server" ends each connection after the first bytes, and gets one connection per
+request. "The silent server" keeps it open and never answers; requests are counted by their `call` lines there.
+
+- [ ] IE1 (amends IC1) `src/import-command/main.ts` exists, exports nothing and is imported by no file. It imports only what
+      §Imports and disk names for it. Every other file of the module still meets IC1, and `index.ts` exports no new name.
+      `package.json` has the script `finance:import` with exactly `node --disable-sigusr1 src/import-command/main.ts`, no other
+      changed script and no new dependency.
+- [ ] IE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
+      command gives 1, an empty stdout and on stderr only `finance import: start Node.js with --disable-sigusr1`. This also
+      holds with an argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+- [ ] IE3 The repository's own `main.ts`: a config without any account gives 0 and `no account is configured`; one with
+      accounts only at a bank on another route gives 2 and `skipped, no-route` for each; an argument and an unset
+      `FINANCE_CONFIG` each give 1 with the message of §Messages. With accounts at a bank on the route and a secrets directory
+      inside the repository, the command gives 1 and only the message of `formatSecretError` for that directory, so it has found
+      the repository's own facts file and all eight facts have the right form. No case has a `call` line.
+- [ ] IE4 A copy with the closing server gives E4: exit code 2, and the server got one connection for each `call` line. A second
+      start at once gives E5: exit code 0 and no connection. A copy without `data/facts.json` gives 1 and `facts: cannot be
+      read`, also when the working directory has a valid `data/facts.json`.
+- [ ] IE5 With the closing server, `max_retries` 1 and `retry_backoff_ms` 500, each of the four parts has a `call` line for
+      attempt 1 and one for attempt 2, and the command takes at least 4 × 500 ms.
+- [ ] IE6 While the first request waits for the silent server, each of SIGINT, SIGTERM and SIGHUP, sent once, gives E6: exit
+      code 2, not ended by a signal, the first account finished with both its requests, and no request for the second one. The
+      same holds when all three signals are sent every few milliseconds until the first `call` line is on stderr (E7). In each
+      case the process is gone within 5 s after its last line, although the silent server still holds a connection open.
+- [ ] IE7 A stop signal that comes while the files are loaded gives 1, an empty stdout, `finance import: stopped by a signal
+      before the run` and no connection. The test uses a copy in which the module's index file first sends SIGTERM to its own
+      process and lets it arrive, and then gives the real `runImportCommand`.
+- [ ] IE8 While the first request waits for the silent server, SIGUSR1 opens no inspector: stderr has no `Debugger listening`,
+      the process listens on no port, and it goes on running. After a SIGTERM it then ends by itself with exit code 2. The same
+      check on a small test program that runs without the flag does see an inspector, so the test can fail. Both use a free
+      inspector port, and `request_timeout_ms` outlasts the check.
+- [ ] IE9 When the reading ends of stdout and stderr are closed before the first line, the command with the closing server still
+      gives 2 and has sent both requests of both accounts. The next start gives E5, so the attempts were stored.
+- [ ] IE10 In a copy without the link to the packages, and in one without `src/ingest`, the command gives 1, an empty stdout and
+      on stderr only `finance import: unexpected error`, with no path.
+- [ ] IE11 In a copy whose module index file is a stand-in for `runImportCommand`, the stand-in gets exactly the fields of
+      `ImportCommandIo`: `args` are the arguments given; `env` has a variable set by the test; `repoDir` is the directory of the
+      copy, and `factsPath` its `data/facts.json`; `now()` lies between the start and the end of the child process; `sleep(300)`
+      takes at least 300 ms (less a few for the timer's rounding); `stopped()` is false before a SIGTERM and true after it; and
+      `http` gives the status and body of a plain HTTP server of the test on localhost. The results 0, 1 and 2 each become the
+      exit code. When the stand-in writes 1 MiB of lines to `out` and `err` just before its result and leaves a timer of 60 s
+      open, every line arrives and the process is gone within 5 s after the last one.
+- [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** SPEC § Entry file with how to start the command and the check by hand; the exception for `main.ts` in § Imports and
+  disk; IE1 to IE12, E1 to E7 and the invariants of the entry file; the module's `CLAUDE.md`. Also the follow-up of T080: SPEC
+  § One bank now says that the route of a bank with a problem refuses every fetch, as the merged code does. Commit: `T081:
+  hand-off spec`.
+- **Next step:** the spec gate, then the tests phase.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not
+  run.
+- **For the tests phase:** a whole trial of `main.ts` in a copy was not possible, because this role may write only spec files.
+  What was tried: the HTTP client, the signals, closed outputs and the two ways to end, each in a small program without files.
+  `tests/helpers/push-entry.ts` has helpers for child processes, and `tests/helpers/import-command.ts` for the setup.
+- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase only takes over the criteria that the SPEC of T079 gives to this task. It changes the SPEC only where a gap
@@ -42,9 +103,29 @@ Not started.
   without a consent. The spec phase settles how far the tests go. [L]
 - The boundary tests of this module need an exception for `main.ts` only, as PE1 made for the push command. [L]
 
+Decided in the spec phase, without an interview:
+- T079 left § Entry file open, so its criteria are written here, from "Input for T081" in the task file of T079 and the entry
+  file of the push command. There are 12, so the task is not split. [U]
+- The command ends with `process.exit` once its output is written, unlike the push command. Without it the process stayed alive
+  about 10 s for a request that had timed out before the connection was made. With it, 20000 lines arrived and the process was
+  gone in 13 ms, with the right exit code. [L] (tried on Node.js 26.13.1 on 2026-12-26)
+- Later stop signals are ignored, as in the push command. Ending at the second one would be safe, but loses an answer. [U]
+- The variables and options that weaken or show the connection are a requirement for whoever starts the command, not a check in
+  the app, like `--inspect` in the other commands. `NODE_DEBUG` was seen to print the paths of requests. [L] (tried, as above)
+- Tests reach the network code only in a copy of the program with a synthetic facts file, against a TCP server on localhost. No
+  test certificate or key is committed. A complete import through `main.ts` is therefore step H1 of the check by hand; the
+  parts are covered by IE4, IE11 and IC6. [U]
+- The repository's own `main.ts` is started only where the command ends before the store is opened. The refusal of a secrets
+  directory inside the repository comes after the facts are read, so it also checks the eight real facts. [V] (read from the
+  code)
+- The amendment of § One bank is included, because it only describes merged code and changes no line, request or exit code. [V]
+  (read from `src/import-command/banks.ts`)
+- No ADR: ADR 0017 and ADR 0019 already decide the flag and the outside scheduler. No new fact, config option, dependency,
+  outside host or listening port of the app. [V]
+
 ## Before first use
-Done by the user of the app, never by an AI session or a test. It does not hold back the merge. The SPEC of T079 has the final
-list of steps. It uses the aggregator's test bank, a test store and a test config, and needs a consent given with the consent
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/import-command/SPEC.md`
+§ Check by hand has the steps in full, with what to expect. It uses the aggregator's test bank, a test store and a test config, and needs a consent given with the consent
 command. Generic results only: `ok`, or what went wrong. Never a host, address, id, key, path or real value.
 
 | Step | Date | Result |
