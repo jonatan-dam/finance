@@ -2,6 +2,7 @@
 // § Messages; acceptance criteria IE2, IE3, IE7 and IE10; examples E1 to E3). Each test starts main.ts as a child
 // process from a new, unrelated working directory and compares the whole output. The repository's own main.ts, whose
 // facts name the real aggregator, is only started where the command ends before the store is opened.
+// T082 adds the refusal of an unsafe environment: IE13 and IE14, examples E8 to E10.
 import { cpSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -19,8 +20,11 @@ import {
 } from "../../tests/helpers/import-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  ALL_UNSAFE,
   closingServer,
+  copyOnlyMain,
   copyProgram,
+  EACH_UNSAFE,
   installTcpCleanup,
   MAIN,
   mainFile,
@@ -30,6 +34,7 @@ import {
   runImportEntry,
   setUpDue,
   setUpEntry,
+  UNSET,
 } from "../../tests/helpers/import-entry.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { clone, type JsonObject, repoPath } from "../../tests/helpers/json.js";
@@ -87,6 +92,47 @@ describe("IE2 started without --disable-sigusr1", { timeout: GENEROUS_MS }, () =
     const ran = await runImportEntry(setUpEntry(), { nodeOptions: [], args: [FLAG] });
     expect(ran).toEqual(ONLY_NEEDS_FLAG);
   });
+});
+
+/** Without an account, the command ends before the store is opened even if the check of the environment is missing. */
+const setUpNoAccount = () => setUpEntry((doc) => (doc.accounts = []));
+
+describe("IE13 started with the flag and with an unsafe environment", {
+  timeout: GENEROUS_MS,
+}, () => {
+  for (const { how, env } of ALL_UNSAFE) {
+    it(`${how}: gives 1, an empty stdout and on stderr only the line that names both variables`, async () => {
+      const setup = setUpNoAccount();
+      const ran = await runImportEntry(setup, { env: { ...setup.env, ...env } });
+      expect(ran).toEqual(refusedWith(UNSET));
+    });
+  }
+});
+
+describe("IE14 the place of the check of the environment", { timeout: GENEROUS_MS }, () => {
+  for (const { how, env } of EACH_UNSAFE) {
+    it(`${how}: the same with an argument, so the check comes first`, async () => {
+      const setup = setUpNoAccount();
+      const ran = await runImportEntry(setup, { env: { ...setup.env, ...env }, args: ["--now"] });
+      expect(ran).toEqual(refusedWith(UNSET));
+    });
+
+    it(`${how}: the same without FINANCE_CONFIG, so the check comes first`, async () => {
+      expect(await runImportEntry(setUpNoAccount(), { env })).toEqual(refusedWith(UNSET));
+    });
+
+    it(`${how}: it has loaded no other file of the app: a copy with only main.ts gives the same`, async () => {
+      const setup = setUpNoAccount();
+      const start = { main: copyOnlyMain(), env: { ...setup.env, ...env } };
+      expect(await runImportEntry(setup, start)).toEqual(refusedWith(UNSET));
+    });
+
+    it(`E10 ${how}, without --disable-sigusr1: only the line about the flag`, async () => {
+      const setup = setUpNoAccount();
+      const ran = await runImportEntry(setup, { nodeOptions: [], env: { ...setup.env, ...env } });
+      expect(ran).toEqual(refusedWith(NEEDS_FLAG));
+    });
+  }
 });
 
 describe("IE3 the repository's own main.ts, started from another working directory", {

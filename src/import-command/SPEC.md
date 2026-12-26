@@ -268,10 +268,21 @@ import: it gives `ImportCommandIo` the parts of the real process, and everything
 
 It does these steps in order:
 
-1. **Check the start.** When `process.execArgv` does not hold `--disable-sigusr1`, it writes the line `finance import: start
-   Node.js with --disable-sigusr1` to stderr and ends with exit code 1 (ADR 0017: the process holds the store key and the
-   signing key). It has then read no argument, variable or file, and has loaded no other file of the app. The flag in
-   `NODE_OPTIONS` alone is refused too, because it is not in `process.execArgv` [L, `src/push-command/SPEC.md` §Entry file].
+1. **Check the start.** Two checks, in this order. Each one that fails writes one line to stderr and ends with exit code 1, so
+   there is never more than one line. No other file of the app has been loaded then.
+   - **The flag.** When `process.execArgv` does not hold `--disable-sigusr1`, the line is `finance import: start Node.js with
+     --disable-sigusr1` (ADR 0017: the process holds the store key and the signing key). It has then read no argument, variable
+     or file. The flag in `NODE_OPTIONS` alone is refused too, because it is not in `process.execArgv` [L,
+     `src/push-command/SPEC.md` §Entry file].
+   - **The environment** (T082). When `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set, the line is `finance import: unset
+     NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. The first can turn off the check of certificates, so that the signed token
+     and the bank data could go to another server [L]. The second can print the path of each request, and so the `uid` of an
+     account, to stderr [L]. "Set" means that the variable exists, whatever its value: `1` and an empty text are refused too.
+     The line is always the same: it does not tell which of the two is set, and never repeats a value. It has then read only
+     these two variables, and no argument or file.
+
+   With `NODE_DEBUG` set to `module`, `esm` or `*`, Node.js itself writes lines to stderr before `main.ts` runs [L, tried on
+   Node.js 26.13.1 on 2026-12-26]. The app cannot prevent that. It still refuses, and no request has been made by then.
 2. **Output.** An error of the standard output or standard error, for example because the reading program is gone, is ignored.
    Without a listener it would end the process in the middle of the run with exit code 1 [L, tried on Node.js 26.13.1 on
    2026-12-26].
@@ -309,7 +320,8 @@ command opens no listening port.
 
 #### Starting the command
 
-Requirements for whoever starts the command, by hand or with a scheduler. The app checks only the first one:
+Requirements for whoever starts the command, by hand or with a scheduler. The app checks only `--disable-sigusr1` and the two
+variables of §Entry file, step 1:
 
 - Node.js gets `--disable-sigusr1` on its command line. Other options that open the inspector, such as `--inspect`, are not
   used, not even through `NODE_OPTIONS`.
@@ -317,9 +329,12 @@ Requirements for whoever starts the command, by hand or with a scheduler. The ap
   through `pnpm`, which can lose the exit code after a stop signal [L, `src/push-command/SPEC.md` §Starting the command]. The
   `package.json` script is for use by hand.
 - The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. No secret is put in the environment or in an argument.
-- The environment and the options hold nothing that weakens or shows the connection: not `NODE_TLS_REJECT_UNAUTHORIZED`, which
-  can turn off the check of certificates [L]; not `NODE_DEBUG`, which can print the path of each request, and so the `uid` of
-  an account, to stderr [L, tried on Node.js 26.13.1 on 2026-12-26]; and not `--tls-keylog`.
+- The environment and the options hold nothing that weakens or shows the connection:
+  - not `NODE_TLS_REJECT_UNAUTHORIZED`, which can turn off the check of certificates [L]. The app refuses to start with it;
+  - not `NODE_DEBUG`, which can print the path of each request, and so the `uid` of an account, to stderr [L, tried on Node.js
+    26.13.1 on 2026-12-26]. The app refuses to start with it;
+  - not `NODE_EXTRA_CA_CERTS`, which makes Node.js trust more certificates [L]. The app does not check it;
+  - not `--tls-keylog`. The app does not check it.
 - It is started often, for example every 15 minutes. The time between two starts is how late a fetch can be after its sync
   time; most starts find nothing due, send no request and give 0. Starts that overlap are safe (§Failures).
 - After exit code 1 or 2 it is not started again at once, but at the next planned time. A new start does not repeat a fetch
@@ -467,6 +482,17 @@ connection, so requests are counted by their `call` lines there [L, both tried o
       open, every line arrives and the process is gone within 5 s after the last one.
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
+Unsafe environment (T082). IE1 to IE12 still hold. These tests start the repository's own `main.ts`, or a directory that holds
+only that file: it ends before a file of the app is loaded, as in IE2. They compare the whole of stderr, so they use values of
+`NODE_DEBUG` with which Node.js itself prints nothing before the check: `http`, `tls` and `undici` [L], and an empty text [U].
+
+- [ ] IE13 Started with `--disable-sigusr1` and with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `1` or an empty text, with
+      `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty text, or with both variables set, the command gives 1, an empty
+      stdout and on stderr only `finance import: unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. This covers E8 and E9.
+- [ ] IE14 The result of IE13 is the same, for each of the two variables, with an argument, without `FINANCE_CONFIG`, and in a
+      directory that holds no file of the app but `main.ts`. Without `--disable-sigusr1`, with either variable set, the
+      command gives the result of IE2: the line about the flag, and no other (E10).
+
 Not a test: every step of §Check by hand is done by the user of the app before first use.
 
 ## Invariants
@@ -484,11 +510,12 @@ Property tests with generated configs, stored consents, answers of the fake `Htt
 - A problem of one bank changes no line of another bank's accounts.
 - No line holds a marker from an amount, a text, an id of the aggregator, a secret, an argument or an answer.
 
-For the entry file (checked by IE2 to IE11, not by property tests, because every case starts a process):
+For the entry file (checked by IE2 to IE11, IE13 and IE14, not by property tests, because every case starts a process):
 
 - The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
-- Every line that the app writes has a form of §Output or §Messages, or is the line about `--disable-sigusr1`.
-- Without `--disable-sigusr1` in `process.execArgv`, nothing of the config, the secrets, the store or the facts is read.
+- Every line that the app writes has a form of §Output or §Messages, or is one of the two lines of §Entry file, step 1.
+- Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` set, nothing of the
+  config, the secrets, the store or the facts is read, and no request is sent.
 
 ## Synthetic examples
 
@@ -525,8 +552,8 @@ Entry file (T081). The same config, but `main.ts` is started as a child process 
 - the clock is the real one, so the stored consent of `bank-b` ends 30 days after the start of the test, and `sync.times` has
   one time, about 12 hours from then in `sync.timezone`. An account without an attempt is due, and after an attempt it is not
   due again while the test runs;
-- from E4 on, a copy with the closing or the silent server as base URL is used, with `request_timeout_ms` 2000 and
-  `max_retries` 0.
+- in E4 to E7, a copy with the closing or the silent server as base URL is used, with `request_timeout_ms` 2000 and
+  `max_retries` 0. E8 to E10 are those of T082.
 
 Lines on stderr are shown without `finance import: `.
 
@@ -539,6 +566,9 @@ Lines on stderr are shown without `finance import: `.
 | E5 again | E4, then the same command at once | `acc-003: skipped, not-due`; `acc-004: skipped, not-due` | nothing | 0; no connection |
 | E6 stopped | the silent server; SIGTERM once the first request has reached it | `acc-003: fetched, transactions network, balance network`; `acc-004: skipped, stopped` | `call transactions, status -, attempt 1`; `call balances, status -, attempt 1`; `stopped by a signal` | 2 |
 | E7 stopped many times | as E6, with the three signals every few milliseconds until the first `call` line | as E6 | as E6 | 2 |
+| E8 certificates not checked | the repository's own `main.ts`, with `NODE_TLS_REJECT_UNAUTHORIZED=0` | nothing | `unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG` | 1 |
+| E9 requests printed | as E8, with `NODE_DEBUG=http` instead | nothing | as E8 | 1 |
+| E10 no flag either | as E8, without `--disable-sigusr1` | nothing | as E1 | 1 |
 
 ## Config options
 
@@ -564,8 +594,9 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 
 ## Out of scope
 
-- Checking for `--inspect` and similar options, for a later option that turns `--disable-sigusr1` off again, or for the
-  variables and options that weaken or show the connection (§Starting the command states the requirements).
+- Checking for `--inspect` and similar options, for a later option that turns `--disable-sigusr1` off again, for
+  `NODE_EXTRA_CA_CERTS` or `--tls-keylog`, or for the content of `NODE_OPTIONS` (§Starting the command states the requirements).
+- The check of the two variables in the push command and the planner page (T082 covers this command and the consent command).
 - An upper limit for `retry_backoff_ms` and `request_timeout_ms`. A timer of Node.js above 2147483647 ms, about 24 days, ends
   after 1 ms [L, tried on 26.13.1 on 2026-12-26]; the config accepts such a value.
 - A route for the SB1 adapter, until that adapter has a spec. Until then its accounts are `no-route`.

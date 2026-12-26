@@ -38,10 +38,39 @@ Not in this task:
 - A change to `runImportCommand`, the config, the facts or an ADR.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+IE13 and IE14 are from `src/import-command/SPEC.md` § Acceptance criteria, "Entry file (T081)"; IE1 to IE12 still hold. CC19 is from
+`src/consent-command/SPEC.md` § Acceptance criteria, "Entry file (T078)"; only its part "Amended by T082" is new. The example numbers
+are those of each SPEC. The tests start the repository's own `main.ts`, or a directory that holds only that file, and compare the
+whole of stderr.
+
+- [ ] IE13 Started with `--disable-sigusr1` and with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `1` or an empty text, with
+      `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty text, or with both variables set, the command gives 1, an empty
+      stdout and on stderr only `finance import: unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. This covers E8 and E9.
+- [ ] IE14 The result of IE13 is the same, for each of the two variables, with an argument, without `FINANCE_CONFIG`, and in a
+      directory that holds no file of the app but `main.ts`. Without `--disable-sigusr1`, with either variable set, the
+      command gives the result of IE2: the line about the flag, and no other (E10).
+- [ ] CC19 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
+      command gives 1, an empty stdout and on stderr only `finance consent: start Node.js with --disable-sigusr1`. This also
+      holds with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
+      Amended by T082: with the flag, and with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `1` or an empty text, with `NODE_DEBUG`
+      set to `http`, `tls`, `undici` or an empty text, or with both set, `status` gives 1, an empty stdout and on stderr only
+      `finance consent: unset NODE_TLS_REJECT_UNAUTHORIZED and NODE_DEBUG`. For each of the two variables this also holds
+      with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`. Without the
+      flag, with either variable set, only the line about the flag is written. This covers E8 to E10.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** `T082: import command refuses an unsafe environment` and `T082: consent command refuses an unsafe environment`. The 72
+  tests of the two entry files pass (IE13, IE14, CC19 as amended).
+- Approved tests, from the tests phase (commits `T082: hand-off tests`): `src/import-command/entry.start.test.ts` (IE13, IE14),
+  `src/consent-command/entry.start.test.ts` (CC19 as amended) and the helper `tests/helpers/import-entry.ts`. 36 new tests, of which
+  32 fail until the check is built. The other 4 (E10) guard the order of the two checks and pass already.
+- Proof, from the tests phase: 72 tests in 2 files pass with the throwaway implementation. Shown to fail: 32 on the stubs, 4 on 14
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 36. Slow (over 1 s): none.
+- **Next step:** the reviews and the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 10395 tests, all of B11 and B14, which fail in the AI sandbox only. So `pnpm check` as one
+  command stops there in the sandbox; its nine parts were run separately, and the other eight pass.
+- **Files changed:** `src/import-command/main.ts`, `src/consent-command/main.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - This reverses a decision of T081, which left both variables as a requirement for whoever starts the command. The security
@@ -58,6 +87,38 @@ Not started.
 - The tests of the refusal can start the repository's own `main.ts`: it ends before a file of the app is loaded, as in IE2. They
   never reach the aggregator. [L]
 - No new dependency, config option, fact, outside host or listening port. [U]
+
+Decided in the spec phase, without an interview:
+- The entry file of the consent command is merged (T078), so its check and tests are part of this task, as § Goal says. [V] (read from
+  the branch)
+- The four recommendations above are taken over as they are: "set" means that the variable exists, the check comes right after the
+  one for the flag, there is one message for both variables, and it never repeats a value. [U]
+- In the SPEC of the consent command the rule is in step 1 of § Entry file and not under "What differs", because both commands do the
+  same. [U]
+- The CLAUDE.md of the consent command gets the same line as that of the import command, because its `main.ts` gets the check too. [U]
+- Without the flag and with a variable set, only the line about the flag is written. The user of the app then sees the second problem
+  at the next start. This keeps IE2 and CC19 as they were. [U]
+- An empty `NODE_DEBUG` is expected to print nothing before the check. This was not tried: the session could not run its small test
+  program. If a test shows otherwise, the tests phase records it as a question about the SPEC. [U]
+- Node.js is expected to warn about `NODE_TLS_REJECT_UNAUTHORIZED=0` only when it makes a TLS connection, so not before the refusal.
+  Not tried either; IE13 checks it. [U]
+- Three criteria, so the task is not split. No ADR: this is a check at the start, and ADR 0017 is not changed. [U]
+
+Decided in the tests phase:
+- Resolved: the first session of this phase could not finish the proof, because old test directories had used up the inodes of the
+  temporary directory (1982 of 1048576 free). When the second session started, 2 % of the inodes were in use, and the proof then
+  passed without a change to a test. It deleted no such directory itself. [V] (measured on 2026-12-26)
+- So the lack of inodes is the likely cause of the failures in other files that stopped the proof before. Their error messages were not
+  seen. [L]
+- The test helpers leave these directories behind, so this comes back. Repairing that is not part of this task. [U]
+- IE13 and IE14 use a config without an account. If the check is missing, the command then still ends before the store is opened, so
+  the repository's own `main.ts` can never come near a request. [U]
+- An empty `NODE_DEBUG` and `NODE_TLS_REJECT_UNAUTHORIZED=0` print nothing before the check: the tests that compare the whole of stderr
+  pass with the throwaway implementation. This settles the two "not tried" lines above. [L]
+
+Decided in the plan phase:
+- The few lines of the check are repeated in both entry files, because one shared file is not in this task and the check has to run
+  before any other file of the app is loaded. [U]
 
 ## Before first use
 This task is merged before the check by hand of the import command (`src/import-command/SPEC.md` § Check by hand, table in the

@@ -1,11 +1,12 @@
 // Entry for `finance:import`: `node --disable-sigusr1 src/import-command/main.ts` (SPEC § Entry file, T081). Runs on
 // Node's native type stripping without a build step. Only Node's own modules are imported statically: the rest of
-// the app is loaded after the start check, the signal handlers and the resolve hook are in place.
+// the app is loaded after the start checks, the signal handlers and the resolve hook are in place.
 
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 
 const NEEDED_FLAG = "--disable-sigusr1";
+const UNSAFE_VARIABLES = ["NODE_TLS_REJECT_UNAUTHORIZED", "NODE_DEBUG"] as const;
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 const JS = ".js";
 const TS = ".ts";
@@ -61,6 +62,12 @@ async function main(): Promise<0 | 1 | 2> {
   // First of all: without the flag, SIGUSR1 opens the inspector (ADR 0017). NODE_OPTIONS does not count.
   if (!process.execArgv.includes(NEEDED_FLAG)) {
     problem(`start Node.js with ${NEEDED_FLAG}`);
+    return 1;
+  }
+  // The first can turn off the check of certificates, the second can print the paths of requests (T082). Any value
+  // is refused, also an empty text. The line never tells which one is set, nor its value.
+  if (UNSAFE_VARIABLES.some((name) => process.env[name] !== undefined)) {
+    problem(`unset ${UNSAFE_VARIABLES.join(" and ")}`);
     return 1;
   }
 
