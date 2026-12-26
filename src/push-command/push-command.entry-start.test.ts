@@ -1,5 +1,5 @@
 // T062 entry file of the push command: starting it (src/push-command/SPEC.md § Entry file, steps 1, 4, 5 and 6,
-// § Messages; acceptance criteria PE2, PE3 and PE8; examples E1 to E4). Each test starts main.ts as a child process
+// § Messages; acceptance criteria PE2, PE3, PE8 and PS10; examples E1 to E4 and E8). Each test starts main.ts as a child process
 // from a new, unrelated working directory. No test here needs a server: the command ends before it makes a client.
 import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -102,6 +102,14 @@ describe("PE3 started from another working directory", { timeout: GENEROUS_MS },
     expect(ownLines(ran.err)).toEqual([]);
   });
 
+  it("PS10 E8 no arguments and a config without a mapped account give 0 and `no account is mapped to Actual`", async () => {
+    const setup = setUpEntry();
+    unmapAll(setup);
+    const ran = await runPush(setup, { args: [] });
+    expect(ran).toMatchObject({ code: 0, signal: null, out: `${NOTHING_MAPPED}\n` });
+    expect(ownLines(ran.err)).toEqual([]);
+  });
+
   it("an unset FINANCE_CONFIG gives 1 with its message", async () => {
     const setup = setUpEntry();
     const ran = await runPush(setup, { env: { FINANCE_SECRETS_DIR: setup.secretsDir } });
@@ -109,8 +117,8 @@ describe("PE3 started from another working directory", { timeout: GENEROUS_MS },
     expect(ownLines(ran.err)).toEqual([`${PREFIX}FINANCE_CONFIG is not set`]);
   });
 
-  it("E3 no argument gives 1 with the usage message", async () => {
-    const ran = await runPush(setUpEntry(), { args: [] });
+  it("E3 --records without a path gives 1 with the usage message", async () => {
+    const ran = await runPush(setUpEntry(), { args: ["--records"] });
     expect(ran).toMatchObject({ code: 1, signal: null, out: "" });
     expect(ownLines(ran.err)).toEqual([USAGE]);
   });

@@ -51,7 +51,7 @@ export const ALL_MARKS: readonly string[] = [...Object.values(MARK), MARK_AMOUNT
 // ---- Messages (§ Messages, § Output) ----
 
 export const PREFIX = "finance push: ";
-export const USAGE = `${PREFIX}usage: [--preview] --records <absolute path>`;
+export const USAGE = `${PREFIX}usage: [--preview] [--records <absolute path>]`;
 export const PATH_MESSAGE = `${PREFIX}the records file path must be absolute, without ..`;
 export const UNEXPECTED = `${PREFIX}unexpected error`;
 export const NOTHING_MAPPED = "no account is mapped to Actual";
@@ -460,11 +460,15 @@ export const OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: too many deletes, delete ${N}, limit ${N}$`),
   new RegExp(`^${ID}: not done$`),
   new RegExp(`^${ID}: not pushed, (unmapped|not-found|closed)$`),
+  new RegExp(`^${ID}: not pushed, records not read$`),
   /^no account is mapped to Actual$/,
 ];
 
-/** Every allowed form of a line on `err` after a client was made. */
+/** Every allowed form of a line on `err` after a client was made, and of the line for records that cannot be read. */
 export const ERR_FORMS: readonly RegExp[] = [
+  new RegExp(
+    `^finance push: ${ID}: stored records not read: (stored-invalid|not-found|already-exists|revision-conflict|storage)$`,
+  ),
   new RegExp(`^finance push: call ${STEP}, account (${ID}|-), count (${N}|-), error (${KIND}|-)$`),
   new RegExp(`^finance push: run stopped at ${STEP}, account (${ID}|-): ${KIND}$`),
   new RegExp(

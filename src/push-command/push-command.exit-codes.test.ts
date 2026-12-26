@@ -323,7 +323,7 @@ describe("PC10 runPushCommand never rejects", () => {
     const thrower = () => {
       throw new Error("synthetic output failure");
     };
-    const ran = await runCommand(setup, { args: [], out: thrower, err: thrower });
+    const ran = await runCommand(setup, { args: ["--records"], out: thrower, err: thrower });
     expect(ran.code).toBe(1);
   });
 

@@ -74,7 +74,8 @@ function outcomeLine(
       const index = e.index;
       if (index === null || (e.kind === "invalid-date" && e.source === "target"))
         return `${id}: invalid, invalid-date, start date`;
-      // The position in the file's `records`; the account's own index only if it has none.
+      // The position in the file's `records`. A record from the store has no file position, so its
+      // index in the account's own list is used.
       const position = positions[index] ?? index;
       return `${id}: invalid, ${e.kind}, record ${String(position)}`;
     }
@@ -88,16 +89,24 @@ function outcomeLine(
 const issueLine = (issue: PushAccountIssue): string =>
   `${issue.accountId}: not pushed, ${issue.reason}`;
 
-/** The summary: the server version, then one line per configured account in config order. */
+/**
+ * The summary: the server version, then one line per configured account in config order. An account in
+ * `leftOut` was not given to the run, so it has its own line whatever the run's result.
+ */
 export function summaryLines(
   run: PushRun,
   accountIds: readonly string[],
   positionsOf: (accountId: string) => readonly number[],
   maxDeletes: number,
+  leftOut: ReadonlySet<string>,
 ): string[] {
   const lines: string[] = [];
   if (run.serverVersion !== null) lines.push(`server version ${run.serverVersion}`);
   for (const id of accountIds) {
+    if (leftOut.has(id)) {
+      lines.push(`${id}: not pushed, records not read`);
+      continue;
+    }
     const outcome = run.accounts.find((a) => a.accountId === id);
     if (outcome !== undefined) {
       lines.push(outcomeLine(outcome, positionsOf(id), maxDeletes));

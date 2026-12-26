@@ -1,6 +1,7 @@
-// `runPushCommand` (SPEC.md § Push command): arguments, config, records file, secrets, store, saved
-// lists, client, `runPush`, saves, summary and exit code. Never rejects. Everything from the process is
-// injected; the module reaches the disk only through config, secret-refs and store.
+// `runPushCommand` (SPEC.md § Push command): arguments, config, records file (only with `--records`),
+// secrets, store, saved lists, stored records (only without it), client, `runPush`, saves, summary and
+// exit code. Never rejects. Everything from the process is injected; the module reaches the disk only
+// through config, secret-refs and store.
 import {
   type ActualClient,
   type PushLogEntry,
@@ -16,6 +17,7 @@ import {
   type InstanceConfig,
   loadConfig,
 } from "../config/index.js";
+import { storedRecords } from "../ingest/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import { openStore, type PushedListRepository, type Store } from "../store/index.js";
 import { parseArguments } from "./arguments.js";
@@ -49,13 +51,18 @@ type Prepared = {
   readonly config: InstanceConfig;
   readonly mode: "push" | "preview";
   readonly records: ReadonlyMap<string, AccountRecords>;
+  /** Mapped accounts whose stored records cannot be read; they are not given to `runPush`. */
+  readonly leftOut: ReadonlySet<string>;
   readonly saved: ReadonlyMap<string, readonly string[]>;
   readonly lists: PushedListRepository;
 };
 
 const NO_RECORDS: AccountRecords = { records: [], positions: [] };
 
-/** Pushes or previews the records of the file; resolves with the exit code. Never rejects. */
+/**
+ * Pushes or previews the stored records, or those of the records file with `--records`; resolves with
+ * the exit code. Never rejects.
+ */
 export async function runPushCommand(io: PushCommandIo): Promise<Code> {
   const out = safeWriter((line) => {
     io.out(line);
@@ -108,19 +115,24 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
   if (!loaded.ok) return refuseConfig(err, loaded.error);
   const config = loaded.value;
 
-  // 3. Records file.
-  const file = await args.value.records();
-  if (!file.ok) {
-    err(`records file: ${file.error.kind}`);
-    return 1;
-  }
-  const records = readRecords(
-    file.value,
-    config.accounts.map((a) => a.id),
-  );
-  if (!records.ok) {
-    err(records.message);
-    return 1;
+  // 3. Records file, only with `--records`.
+  const source = args.value.records;
+  let records: ReadonlyMap<string, AccountRecords> = new Map();
+  if (source !== null) {
+    const file = await source();
+    if (!file.ok) {
+      err(`records file: ${file.error.kind}`);
+      return 1;
+    }
+    const read = readRecords(
+      file.value,
+      config.accounts.map((a) => a.id),
+    );
+    if (!read.ok) {
+      err(read.message);
+      return 1;
+    }
+    records = read.value;
   }
 
   // 4. Nothing to do.
@@ -195,6 +207,28 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
       saved.set(account.id, got.value);
     }
 
+    // Then the stored records of the mapped accounts, in config order, only without `--records`.
+    const leftOut = new Set<string>();
+    if (source === null) {
+      const stored = new Map<string, AccountRecords>();
+      for (const { id } of mapped) {
+        let got: Awaited<ReturnType<typeof storedRecords>>;
+        try {
+          got = await storedRecords(store.imports, id);
+        } catch {
+          got = { ok: false, error: { kind: "storage" } };
+        }
+        if (got.ok) {
+          stored.set(id, { records: got.value, positions: [] });
+        } else {
+          leftOut.add(id);
+          err(`${id}: stored records not read: ${got.error.kind}`);
+        }
+      }
+      if (leftOut.size === mapped.length) return 1;
+      records = stored;
+    }
+
     // 8. Stop before the run.
     if (signal.signalled) {
       err(STOPPED_BEFORE_RUN);
@@ -221,7 +255,7 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
     // 10 to 12.
     return await runAndSave(
       client,
-      { config, mode: args.value.mode, records: records.value, saved, lists },
+      { config, mode: args.value.mode, records, leftOut, saved, lists },
       out,
       err,
       signal,
@@ -275,11 +309,14 @@ async function runAndSave(
   };
 
   try {
-    const accounts: PushRunAccount[] = p.config.accounts.map((config) => ({
-      config,
-      records: (p.records.get(config.id) ?? NO_RECORDS).records,
-      pushed: p.saved.get(config.id) ?? [],
-    }));
+    // A left-out account never reaches the run: with an empty list it would look `done`.
+    const accounts: PushRunAccount[] = p.config.accounts
+      .filter((config) => !p.leftOut.has(config.id))
+      .map((config) => ({
+        config,
+        records: (p.records.get(config.id) ?? NO_RECORDS).records,
+        pushed: p.saved.get(config.id) ?? [],
+      }));
     const maxDeletes = p.config.actual.max_deletes_per_account;
 
     let running = true;
@@ -323,6 +360,7 @@ async function runAndSave(
       p.config.accounts.map((a) => a.id),
       (id) => (p.records.get(id) ?? NO_RECORDS).positions,
       maxDeletes,
+      p.leftOut,
     ))
       out(line);
     for (const line of runProblemLines(run)) err(line);
@@ -332,6 +370,7 @@ async function runAndSave(
       run.stopped === null &&
       run.closeError === null &&
       !saveFailed &&
+      p.leftOut.size === 0 &&
       run.accounts.every((a) => a.status === expected) &&
       run.issues.every((i) => i.reason === "unmapped");
     if (signal.signalled) {

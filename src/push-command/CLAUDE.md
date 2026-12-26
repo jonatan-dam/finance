@@ -1,7 +1,7 @@
 # src/push-command
 
-Purpose: Composition root of a push to Actual Budget: config, records file, secrets, store, client, `runPush`, saving
-the `pushed` lists, and the summary.
+Purpose: Composition root of a push to Actual Budget: config, secrets, store, stored records (or a synthetic records file),
+client, `runPush`, saving the `pushed` lists, and the summary.
 Read SPEC.md first. Public API: `src/push-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants
@@ -12,14 +12,18 @@ Read SPEC.md first. Public API: `src/push-command/index.ts` (nothing else is imp
 - Output holds only configured account ids, counts, steps, kinds and reasons: never a record id, description, amount,
   date, balance, Actual account id, budget id, server address, path or secret.
 - A refusal never repeats an argument or a value from a file.
-- The records file must be marked `"_synthetic": true`. The command reads no bank and does no fetch.
+- Without `--records` the source is the store, read only through `storedRecords` of `src/ingest`; with it, only the file. Never
+  both (SPEC §Source of the records, T084). The command only reads the import data.
+- An account whose stored records cannot be read is left out of the run and gives exit code 2, or 1 when that is every mapped
+  account. Never push it with an empty or partial list: it would look `done`.
+- The records file is a test input and must be marked `"_synthetic": true`. The command contacts no bank and does no fetch.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts`, `src/store/index.ts`,
-  `src/actual-sync/index.ts`.
+  `src/actual-sync/index.ts`, `src/ingest/index.ts` (only `storedRecords` and types).
 - No `node:` built-in, no package. Disk only through those modules. Only the entry file `main.ts` may import `node:module`
   and `node:path` and use the global `process` and `import.meta`.
 - Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
