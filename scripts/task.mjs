@@ -4,6 +4,8 @@
 // Commands: next [--id T###] [--once] [--dry-run] [--no-wait] (default) | status |
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
 //   next --auto --id T### (one task without questions: scripts/auto.mjs) | box (pnpm check in its box) |
+//   plan [--auto] (task files for the next goal of docs/ROADMAP.md: scripts/new-tasks.mjs) |
+//   facts --auto (no questions; a changed value needs two checks: scripts/facts.mjs) |
 //   role <role> | keep-gates | facts [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | approve-skill <name>
 // Numbers and phase lists: .claude/roles.json "runner". State (gitignored, runner-only):
 // .claude/state/tasks.json, approvals.log, stops.log (every restart and stop with its reason),
@@ -22,6 +24,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { matchList } from "../.claude/hooks/lib.mjs";
 import * as auto from "./auto.mjs";
 import { boxed } from "./box.mjs";
+import { autoFacts, dueFacts } from "./facts.mjs";
+import { planTasks } from "./new-tasks.mjs";
 import { clearScratch, proveTests } from "./prove-tests.mjs";
 import * as lib from "./task-lib.mjs";
 import { acceptScope, askGate, branchHead, checkScope, context, diffNames } from "./task-lib.mjs";
@@ -275,6 +279,11 @@ function postcondition(ctx, task, phase, base, r, end) {
       !readFileSync(join(root, file), "utf8").includes("Acceptance criteria")
     )
       return `${file} has no "Acceptance criteria"`;
+    const others = diffNames(ctx, "main...HEAD").filter(
+      (f) => /^docs\/tasks\/T\d+-/.test(f) && !f.startsWith(`docs/tasks/${task.id}-`),
+    );
+    if (ctx.opts.auto && others.length)
+      return `the branch changes files of other tasks: ${others.join(", ")}. Undo that; name follow-up work in the SPEC, a planning session makes the task files`;
     const max = ctx.runner.auto.criteria_max;
     const n = [...reload(ctx, task).acceptance.matchAll(/^\s*[-*] \[[ xX]\] /gm)].length;
     if (ctx.opts.auto && n > max)
@@ -669,7 +678,7 @@ export function openPr(ctx, m, num) {
 }
 
 /** public-check range -> owner's y -> PR text check -> merged already? -> push -> gh -> checks -> y -> merge. */
-async function mergeFlow(ctx, m) {
+export async function mergeFlow(ctx, m) {
   if (!publicCheck(ctx, ["--range", `main..${m.branch}`, "--branch", m.branch]))
     fail(`${m.label}: public-check failed on main..${m.branch}; nothing was pushed`);
   if (!m.approved) {
@@ -725,7 +734,7 @@ async function next(ctx) {
   let at = "-";
   try {
     keepGates(ctx);
-    if (ctx.opts.auto) auto.prepareAuto(ctx, task);
+    if (ctx.opts.auto) await auto.prepareAuto(ctx, task);
     for (;;) {
       task = reload(ctx, task);
       const st = taskState(ctx, task);
@@ -928,6 +937,13 @@ async function smoke(ctx) {
   }
 }
 /** A branch name that has had a PR (any state) or exists on origin is not reused. */
+/** `name`, or the first of name-2, name-3 ... that is free; also not a local branch. */
+export function unusedBranch(ctx, name) {
+  let branch = name;
+  for (let n = 2; branchHead(ctx, branch) || branchUsed(ctx, branch); n++) branch = `${name}-${n}`;
+  return branch;
+}
+
 function branchUsed(ctx, branch) {
   const prs = gh(ctx, [
     "pr",
@@ -954,6 +970,12 @@ async function facts(ctx, ids = []) {
     const dirty = dirtyFiles(ctx);
     if (dirty.length)
       fail(`the working tree is not clean; commit or stash first: ${dirty.join(", ")}`);
+    if (ctx.opts.auto) {
+      auto.openBox(ctx);
+      if (gitOut(ctx, ["branch", "--show-current"]) !== "main")
+        gitOut(ctx, ["checkout", "-q", "main"]);
+      auto.newestMain(ctx);
+    }
     const from = gitOut(ctx, ["branch", "--show-current"]);
     if (from !== "main") gitOut(ctx, ["checkout", "-q", "main"]);
     if (ids.length) {
@@ -969,7 +991,9 @@ async function facts(ctx, ids = []) {
           from && from !== "main" ? ` (on main; it may exist only on ${from}: merge it first)` : "";
         throw new Stop(2, `unknown fact id or tax file: ${a}${elsewhere}\n${USAGE}`);
       }
-    } else {
+    }
+    if (ctx.opts.auto) return await autoFacts(ctx, ids.length ? ids : dueFacts(ctx));
+    if (!ids.length) {
       const due = run(ctx, process.execPath, [join(SCRIPTS, "..", "src", "facts", "due-main.ts")]);
       if (due.status !== 0) fail(`facts:due failed: ${due.stderr.trim()}`);
       ctx.io.out(due.stdout.trim());
@@ -1080,6 +1104,7 @@ export async function main(argv, io = realIO()) {
       new: () => newTask(ctx, pos),
       role: () => roleCmd(ctx, pos),
       facts: () => facts(ctx, pos),
+      plan: () => planTasks(ctx),
       "keep-gates": () => keepGatesCmd(ctx),
       smoke: () => smoke(ctx),
       box: () => boxCmd(ctx),

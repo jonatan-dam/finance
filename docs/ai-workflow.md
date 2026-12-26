@@ -97,7 +97,7 @@ Rules the runner enforces, not the agents:
 
 Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
 `pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
-`pnpm task facts`, `pnpm task smoke`, `pnpm task box`, `pnpm task role <role>`, `pnpm task keep-gates`.
+`pnpm task facts [--auto]`, `pnpm task plan [--auto]`, `pnpm task smoke`, `pnpm task box`, `pnpm task role <role>`, `pnpm task keep-gates`.
 
 ### One task without questions
 
@@ -122,6 +122,10 @@ phases, frozen tests, checks and privacy scan are the same. Different is:
   or to coding, by the file it is in; if it is still there after that, the task is set aside. Otherwise the
   failed job runs again once, and then the tests phase gets the names of the failing test files. Text from
   GitHub is never given to Claude, only names of files that exist here and an alert's line and rule id.
+- **Facts.** Before a task starts, overdue facts that it relies on are checked on `main`. After the spec
+  phase, unknown facts that the spec adds or cites are checked on the task's branch, before the spec gate.
+  A spec session may only add a fact as unknown (see "Facts and tax values").
+- **Other tasks.** A task branch may not add or change another task's file.
 - **The box.** `pnpm check` and `pnpm test:prove` run in `bwrap`: no network, an empty home folder, and only the
   repository to write in. Only the secrets scan and the privacy scan run outside it.
 - **The record.** Decisions are in `.claude/state/approvals.log` as "automatic". Questions, choices made without
@@ -202,6 +206,22 @@ No rate, limit or tax value is a literal in code. They live in `data/facts.json`
 check date has passed; `pnpm task facts` runs a fact-checker subagent that may write only `data/` and
 `docs/facts-log.md`, and the runner commits its changes. A label is never upgraded without a dated
 primary source.
+
+`pnpm task facts --auto` does this without questions. The runner sorts the changes itself: dates, notes and a
+lower label pass. A changed value, unit, period or status, or a higher label, passes only when a second session,
+which does not see the first answer, reads exactly the same from a primary source. Otherwise the old entry
+stays and there is one question in the inbox. A fact is not tried again before its next check date. Texts are
+compared word by word, so a changed text nearly always becomes a question.
+
+## New tasks
+
+`docs/ROADMAP.md` holds the goals in order; only the human changes it. `pnpm task plan` works when no task is
+open. A planning session writes 1 to 3 task files for a changed fact that code uses, or else for the first
+unfinished goal. The runner checks every file (`scripts/new-tasks.mjs`): number, type, source, no new
+dependency, no lower risk than the module allows, and no locked files or tests in a chore's `paths:`. A
+refused file goes back with the reason, at most twice. The files reach `main` in one pull request, and the runner
+stores their settings, so a later change of them stops the task. Without `--auto` the human approves the
+merge. When every goal is done, nothing is planned.
 
 ## CI and GitHub
 
