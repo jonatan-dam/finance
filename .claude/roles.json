@@ -168,7 +168,7 @@
       ]
     },
     "loop": {
-      "tasks_per_day": 6,
+      "tasks_per_day": 12,
       "set_aside_max": 3,
       "idle_min": 5,
       "login_warn_days": 3
