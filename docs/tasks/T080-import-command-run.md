@@ -95,6 +95,9 @@ The property tests of SPEC § Invariants belong to this task too.
   zeros (`openWithKey` in `start.ts`), an exception from closing the store (`closeQuietly` in `command.ts`), and `unexpected error`
   with exit code 2 (`begun` in `command.ts`). Both reviews must look at them. A whole command with `busy` is not tested either;
   `output.test.ts` covers its line and code.
+- **Follow-ups:**
+  - Follow-up task: Import command: amend SPEC § One bank, step 4, for a bank with a problem in its credentials or stored consent
+    (the code gives its route an adapter that rejects every request, not the one of `createEnableBankingAdapter`).
 - **From the tests phase:** which test file covers which criterion is in the plan. The repair of the tests of PE5 and E7 in the push
   command is also on this branch (see Decisions).
 - **Files changed:** in this phase `src/import-command/index.ts`, `output.ts`, `limits.ts`, `start.ts`, `banks.ts` and `command.ts` in the
