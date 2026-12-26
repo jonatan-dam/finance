@@ -3,7 +3,7 @@
 // postconditions checked here, not by Claude; push, PR and merge only after the owner's "y".
 // Commands: next [--id T###] [--once] [--dry-run] [--no-wait] (default) | status |
 //   approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" |
-//   auto [--check] (the loop: task after task without questions) | inbox [--all] | answer <id> <ok|text> |
+//   auto [--check] [--max <n>] (the loop: task after task without questions) | inbox [--all] | answer <id> <ok|text> |
 //   stop (scripts/loop.mjs) | next --auto --id T### (one task without questions: scripts/auto.mjs) | box (pnpm check in its box) |
 //   plan [--auto] (task files for the next goal of docs/ROADMAP.md: scripts/new-tasks.mjs) |
 //   facts --auto (no questions; a changed value needs two checks: scripts/facts.mjs) |

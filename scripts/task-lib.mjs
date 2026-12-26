@@ -735,7 +735,7 @@ export function realIO() {
 // ---- tasks, preflight, usage, sessions, prompts, arguments ----------------------------------
 
 export const USAGE =
-  "usage: pnpm task [auto [--check] | inbox [--all] | answer <T###|facts|plan|loop> <ok|text> | stop | " +
+  "usage: pnpm task [auto [--check] [--max <n>] | inbox [--all] | answer <T###|facts|plan|loop> <ok|text> | stop | " +
   "next [--id T###] [--auto] [--once] [--dry-run] [--no-wait] | status | " +
   'approve <id> <gate> | reject <id> <gate> "<reason>" | unblock <id> [phase] | new "<title>" | ' +
   "role <role> | keep-gates | plan [--auto] | facts [--auto] [--no-wait] [<fact-id>... | data/tax/<year>.json] | smoke [--no-wait] | box | approve-skill <name>]";
@@ -955,6 +955,7 @@ export function parseArgs(argv) {
     else if (a === "--auto") opts.auto = true;
     else if (a === "--check") opts.check = true;
     else if (a === "--all") opts.all = true;
+    else if (a === "--max" && /^[1-9]\d?$/.test(argv[i + 1] ?? "")) opts.max = Number(argv[++i]);
     else if (a === "--id" && /^T\d+$/.test(argv[i + 1] ?? "")) opts.id = argv[++i];
     else if (a.startsWith("-")) throw new Stop(2, `unknown option ${a}\n${USAGE}`);
     else pos.push(a);

@@ -98,7 +98,7 @@ Rules the runner enforces, not the agents:
 
 Commands: `pnpm task status`, `pnpm task next [--dry-run]`, `pnpm task approve <id> <gate>`,
 `pnpm task reject <id> <gate> "<reason>"`, `pnpm task unblock <id>`, `pnpm task new "<title>"`,
-`pnpm task auto [--check]`, `pnpm task inbox [--all]`, `pnpm task answer <id> <ok|text>`, `pnpm task stop`,
+`pnpm task auto [--check] [--max <n>]`, `pnpm task inbox [--all]`, `pnpm task answer <id> <ok|text>`, `pnpm task stop`,
 `pnpm task facts [--auto]`, `pnpm task plan [--auto]`, `pnpm task smoke`, `pnpm task box`, `pnpm task role <role>`, `pnpm task keep-gates`.
 
 ### One task without questions
@@ -156,7 +156,8 @@ Settings: `runner.loop` in `.claude/roles.json`. Decision: `docs/adr/0021-unatte
 | CI on `main` is red | Runs it again once; still red stops the loop |
 | The Claude login ends | An inbox line three days before; at the end the loop stops with exit 4 |
 | Restart or crash | The same command goes on. Uncommitted changes are saved as a patch in `.claude/runs/` |
-| Six tasks started today | Waits until the next day |
+| Six tasks started today (the day changes at midnight UTC) | Waits until the next day |
+| `--max <n>`: that many tasks were merged or set aside in this run | Stops with exit 0; it plans no new tasks after them |
 
 It runs in a clone that nobody works in, because an open session leaves files that make the tree unclean. The
 first start asks whether the folder is the queue, and writes its path to

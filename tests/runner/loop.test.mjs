@@ -66,9 +66,12 @@ const blocked = (t, why = "synthetic reason") => ({
   stdout: jsonResult(`SESSION-END: blocked - ${why}`),
 });
 /** Run the loop; it is stopped from the outside in wait number `waits`. */
-function loop(r, { claude = [], gh = [], waits = 1, answers = ["y"], auth = login() } = {}) {
+function loop(
+  r,
+  { claude = [], gh = [], waits = 1, answers = ["y"], auth = login(), more = [] } = {},
+) {
   let n = 0;
-  return runTask(r.dir, ["auto"], {
+  return runTask(r.dir, ["auto", ...more], {
     script: { claude: [auth, ...claude], gh, pnpm: pnpmDefault() },
     answers,
     env: r.env,
@@ -195,6 +198,48 @@ describe("the loop: tasks", () => {
     assert.equal(state(r0.dir).T002.phase, "merged");
     assert.match(state(r0.dir).T002.last_run.at, /^2026-12-07T00:0/);
     assert.deepEqual(loopJson(r0.dir).started, ["T002"]);
+  });
+
+  test("--max: it ends after that many tasks, merged or set aside, without waiting", async () => {
+    const r0 = ready([A, B, C]);
+    const claude = [blocked(A), ...whole(B), ...whole(C)];
+    const r = await loop(r0, { claude, gh: merges(2), more: ["--max", "2"] });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /ends after 2 task\(s\)[\s\S]*stopped after 2 task\(s\)/);
+    assert.equal(state(r0.dir).T002.phase, "merged");
+    assert.equal(names(r).includes("T003-spec"), false);
+    assert.deepEqual(r.sleeps, []);
+    assert.equal(questions(r0.dir).length, 1); // the task set aside; the end is no question
+    assert.equal(existsSync(join(r0.dir, ".claude/state/runner.lock")), false);
+    const again = await loop(r0, { claude: whole(C), gh: merges(1), answers: [] });
+    assert.equal(again.code, 0, again.err); // the count is per run
+    assert.equal(state(r0.dir).T003.phase, "merged");
+  });
+  test("--max: after the last task no new tasks are planned", async () => {
+    const roadmap = "# R\n\n## G1: One\nDone when: a.\n";
+    const r0 = ready([A], { "docs/ROADMAP.md": roadmap });
+    const r = await loop(r0, { claude: whole(A), gh: merges(1), more: ["--max", "1"] });
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /stopped after 1 task/);
+    assert.equal(names(r).filter((n) => /^plan-/.test(n)).length, 0);
+  });
+  test("--max: a task that met an outage is finished first", async () => {
+    const r0 = ready([A, B]);
+    const lost = { match: "^pr create", exit: 1, stderr: "error connecting to api" };
+    const gh = [{ match: "^pr view", exit: 1 }, lost, ...merges(1)];
+    const r = await loop(r0, { claude: whole(A), gh, waits: 9, more: ["--max", "1"] });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(state(r0.dir).T001.phase, "merged");
+    assert.match(r.out, /stopped after 1 task/);
+    assert.equal(names(r).includes("T002-spec"), false);
+  });
+  test("--max takes a whole number above 0; anything else is refused", async () => {
+    const r0 = ready([A]);
+    for (const bad of [["--max"], ["--max", "0"], ["--max", "x"], ["--max", "1.5"]]) {
+      const r = await cmd(r0, ["auto", ...bad]);
+      assert.equal(r.code, 2, bad.join(" "));
+      assert.match(r.err, /unknown option --max/);
+    }
   });
 });
 

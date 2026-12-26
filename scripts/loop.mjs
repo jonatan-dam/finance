@@ -192,7 +192,7 @@ export function checkLoop(ctx) {
 
 // ---- the loop -------------------------------------------------------------------------------
 
-/** pnpm task auto [--check] */
+/** pnpm task auto [--check] [--max <n>]: with --max it ends after work on that many tasks. */
 export async function autoLoop(ctx) {
   const { problems, notes } = checkLoop(ctx);
   for (const n of notes) ctx.io.out(`note: ${n}`);
@@ -203,11 +203,13 @@ export async function autoLoop(ctx) {
   ctx.io.env = { ...ctx.io.env, DISABLE_AUTOUPDATER: "1" };
   const release = lock(ctx);
   ctx.locked = true;
-  ctx.loop = { aside: 0, network: 0, idle: null };
+  ctx.loop = { aside: 0, network: 0, idle: null, ran: new Set() };
   const stopFile = statePath(ctx, lib.STOP_FILE);
   rmSync(stopFile, { force: true });
+  const { max } = ctx.opts;
+  const end = max ? `ends after ${max} task(s), or at` : "goes on until";
   ctx.io.out(
-    "This run asks no questions and goes on until: pnpm task stop. What needs you: pnpm task inbox",
+    `This run asks no questions and ${end}: pnpm task stop. What needs you: pnpm task inbox`,
   );
   try {
     for (;;) await round(ctx);
@@ -232,9 +234,18 @@ async function round(ctx) {
   await mainIsGreen(ctx);
   await dailyFacts(ctx);
   const task = pick(ctx);
+  maxReached(ctx, task);
   if (task) return runOne(ctx, task);
   if (!dayIsFull(ctx) && (await planMore(ctx))) return;
   await idle(ctx);
+}
+
+/** With --max: ends the loop when that many tasks were merged or set aside in this run. */
+function maxReached(ctx, task) {
+  const { ran } = ctx.loop;
+  if (!ctx.opts.max || ran.size < ctx.opts.max) return;
+  if (task && ran.has(task.id)) return; // not finished: a service was down
+  throw new Stop(0, `stopped after ${ran.size} task(s) (--max); what needs you: pnpm task inbox`);
 }
 
 /** On main with a clean tree; changes that a stopped session or a crash left become a patch. */
@@ -358,6 +369,7 @@ export function pick(ctx) {
 
 /** One task until it is merged or set aside. */
 async function runOne(ctx, task) {
+  ctx.loop.ran.add(task.id);
   const { started } = loopState(ctx);
   if (!started.includes(task.id) && !branchHead(ctx, task.branch))
     save(ctx, { started: [...started, task.id] });
