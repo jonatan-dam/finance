@@ -25,3 +25,9 @@ export const MAX_SCENARIO_BYTES = 262_144;
 
 /** Length of the store's data key in bytes (src/store/SPEC.md § Encryption). */
 export const STORE_KEY_BYTES = 32;
+
+/** How long the terminal's input must be quiet before a prompt and before the end of a question, in milliseconds. */
+export const QUIET_INPUT_MS = 100;
+
+/** Longest hidden line that is an answer, in characters. */
+export const MAX_HIDDEN_LINE_LENGTH = 16_384;
