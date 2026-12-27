@@ -1,4 +1,5 @@
-// Types of src/alerts (SPEC.md § Public API › Alert conditions, T098).
+// Types of src/alerts (SPEC.md § Public API › Alert conditions, T098; › Import that fails or stops, T108).
+import type { IsoDate } from "../core/index.js";
 
 /** One alert. `key` names its condition for the app and is never sent. `text` is one fixed line for the message. */
 export type Alert = { readonly key: string; readonly text: string };
@@ -25,4 +26,27 @@ export type AlertPlan = {
   readonly keysIfSent: readonly string[];
   /** The keys to remember when there was no message, or when it was not sent. */
   readonly keysIfNotSent: readonly string[];
+};
+
+/** How far the import of one account has come, from what is stored. */
+export type ImportProgress =
+  /** Transactions are imported up to this day. */
+  | { readonly kind: "imported"; readonly to: IsoDate }
+  /** Tried, but no transactions were ever imported. `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  | {
+      readonly kind: "never-imported";
+      readonly lastTried: IsoDate;
+      readonly triedOnOtherDay: boolean;
+    }
+  /** No attempt was ever made. */
+  | { readonly kind: "never-tried" }
+  /** The stored state is not valid, so the import refuses the account until it is repaired. */
+  | { readonly kind: "stored-invalid" };
+
+/** One account at a bank with a route. */
+export type AccountImport = {
+  readonly accountId: string;
+  /** When the consent of its bank ends; null without a consent; "unreadable" when the stored consent cannot be read. */
+  readonly consentEnd: Date | null | "unreadable";
+  readonly progress: ImportProgress;
 };

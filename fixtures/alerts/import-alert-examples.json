@@ -1,0 +1,331 @@
+{
+  "_synthetic": true,
+  "description": "Examples I1 to I24 and Q1 to Q6 of src/alerts/SPEC.md (Synthetic examples, Import that fails or stops). Every value is invented. The account, max_age_days, timezone, consent_end and now are those at the top when an example has none. `result` says where the key of the account is: in `due`, in `over` or in none. In `runs`, `as` names the example whose progress the account has, and `lines` holds the full lines of the message, or null when there is no message.",
+  "source": "src/alerts/SPEC.md, Synthetic examples, Import that fails or stops (T103)",
+  "account": "acc-001",
+  "max_age_days": 3,
+  "timezone": "Europe/Oslo",
+  "consent_end": "2028-12-01T12:00:00.000Z",
+  "now": "2026-03-10T11:00:00.000Z",
+  "examples": [
+    {
+      "name": "I1 imported today",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-10"
+      },
+      "result": "over"
+    },
+    {
+      "name": "I2 at the limit",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-07"
+      },
+      "result": "over"
+    },
+    {
+      "name": "I3 one day more",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "result": "due"
+    },
+    {
+      "name": "I4 before midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "now": "2026-03-09T22:59:59.999Z",
+      "result": "over"
+    },
+    {
+      "name": "I5 midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "now": "2026-03-09T23:00:00.000Z",
+      "result": "due"
+    },
+    {
+      "name": "I6 other time zone",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "now": "2026-03-09T23:00:00.000Z",
+      "timezone": "UTC",
+      "result": "over"
+    },
+    {
+      "name": "I7 clock forward, before midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-27"
+      },
+      "now": "2026-03-30T21:59:59.999Z",
+      "result": "over"
+    },
+    {
+      "name": "I8 clock forward, midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-27"
+      },
+      "now": "2026-03-30T22:00:00.000Z",
+      "result": "due"
+    },
+    {
+      "name": "I9 clock back, before midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-10-23"
+      },
+      "now": "2026-10-26T22:59:59.999Z",
+      "result": "over"
+    },
+    {
+      "name": "I10 clock back, midnight",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-10-23"
+      },
+      "now": "2026-10-26T23:00:00.000Z",
+      "result": "due"
+    },
+    {
+      "name": "I11 leap year",
+      "progress": {
+        "kind": "imported",
+        "to": "2028-02-27"
+      },
+      "now": "2028-03-02T11:00:00.000Z",
+      "result": "due"
+    },
+    {
+      "name": "I12 a little after today",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-13"
+      },
+      "result": "over"
+    },
+    {
+      "name": "I13 far after today",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-14"
+      },
+      "result": "due"
+    },
+    {
+      "name": "I14 higher limit",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "max_age_days": 4,
+      "result": "over"
+    },
+    {
+      "name": "I15 never tried",
+      "progress": {
+        "kind": "never-tried"
+      },
+      "result": "due"
+    },
+    {
+      "name": "I16 first day",
+      "progress": {
+        "kind": "never-imported",
+        "lastTried": "2026-03-10",
+        "triedOnOtherDay": false
+      },
+      "result": "none"
+    },
+    {
+      "name": "I17 second day",
+      "progress": {
+        "kind": "never-imported",
+        "lastTried": "2026-03-10",
+        "triedOnOtherDay": true
+      },
+      "result": "due"
+    },
+    {
+      "name": "I18 one day, at the limit",
+      "progress": {
+        "kind": "never-imported",
+        "lastTried": "2026-03-07",
+        "triedOnOtherDay": false
+      },
+      "result": "none"
+    },
+    {
+      "name": "I19 one day, then nothing",
+      "progress": {
+        "kind": "never-imported",
+        "lastTried": "2026-03-06",
+        "triedOnOtherDay": false
+      },
+      "result": "due"
+    },
+    {
+      "name": "I20 state not valid",
+      "progress": {
+        "kind": "stored-invalid"
+      },
+      "result": "due"
+    },
+    {
+      "name": "I21 no consent",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-01-01"
+      },
+      "consent_end": null,
+      "result": "none"
+    },
+    {
+      "name": "I22 last millisecond of the consent",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-01-01"
+      },
+      "consent_end": "2026-06-01T12:00:00.000Z",
+      "now": "2026-06-01T11:59:59.999Z",
+      "result": "due"
+    },
+    {
+      "name": "I23 consent ended",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-01-01"
+      },
+      "consent_end": "2026-06-01T12:00:00.000Z",
+      "now": "2026-06-01T12:00:00.000Z",
+      "result": "none"
+    },
+    {
+      "name": "I24 consent cannot be read",
+      "progress": {
+        "kind": "imported",
+        "to": "2026-03-06"
+      },
+      "consent_end": "unreadable",
+      "result": "due"
+    }
+  ],
+  "runs": [
+    {
+      "name": "Q1 both stop",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I3"
+        },
+        {
+          "id": "acc-003",
+          "as": "I15"
+        }
+      ],
+      "sentKeys": [],
+      "lines": [
+        "The import of at least one account fails or has stopped, so new transactions are missing. To see which: pnpm finance:check --show-imports"
+      ],
+      "keysIfSent": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "keysIfNotSent": []
+    },
+    {
+      "name": "Q2 next run, other cause",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I20"
+        },
+        {
+          "id": "acc-003",
+          "as": "I17"
+        }
+      ],
+      "sentKeys": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "lines": null,
+      "keysIfSent": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "keysIfNotSent": ["import-stopped:acc-001", "import-stopped:acc-003"]
+    },
+    {
+      "name": "Q3 one works again",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I1"
+        },
+        {
+          "id": "acc-003",
+          "as": "I17"
+        }
+      ],
+      "sentKeys": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "lines": null,
+      "keysIfSent": ["import-stopped:acc-003"],
+      "keysIfNotSent": ["import-stopped:acc-003"]
+    },
+    {
+      "name": "Q4 the consent of acc-003 has ended",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I1"
+        },
+        {
+          "id": "acc-003",
+          "as": "I3",
+          "consent_end": "2026-03-10T11:00:00.000Z"
+        }
+      ],
+      "sentKeys": ["import-stopped:acc-003"],
+      "lines": null,
+      "keysIfSent": ["import-stopped:acc-003"],
+      "keysIfNotSent": ["import-stopped:acc-003"]
+    },
+    {
+      "name": "Q5 it stops again",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I3"
+        },
+        {
+          "id": "acc-003",
+          "as": "I17"
+        }
+      ],
+      "sentKeys": ["import-stopped:acc-003"],
+      "lines": [
+        "The import of at least one account fails or has stopped, so new transactions are missing. To see which: pnpm finance:check --show-imports"
+      ],
+      "keysIfSent": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "keysIfNotSent": ["import-stopped:acc-003"]
+    },
+    {
+      "name": "Q6 both work",
+      "accounts": [
+        {
+          "id": "acc-001",
+          "as": "I1"
+        },
+        {
+          "id": "acc-003",
+          "as": "I1"
+        }
+      ],
+      "sentKeys": ["import-stopped:acc-001", "import-stopped:acc-003"],
+      "lines": null,
+      "keysIfSent": [],
+      "keysIfNotSent": []
+    }
+  ]
+}
