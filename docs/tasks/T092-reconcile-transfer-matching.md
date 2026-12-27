@@ -64,8 +64,10 @@ Not in this task:
       `id`s in the test have none, because a result does hold those.)
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** interface stubs and tests for TM1 to TM12. Commit: `T092: hand-off tests`. The test files, all in `src/reconcile/`:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T092-plan.md`, 5 steps, no open questions. Commit: `T092: hand-off plan`.
+- **Done before:** interface stubs and tests for TM1 to TM12. Commit: `T092: hand-off tests`. The approved test files, all in
+  `src/reconcile/`:
   - `balance-check.exports.test.ts` (approved, changed): the list of exports now also has the names of TM1. Only that check and
     its title changed.
   - `transfer-matching.exports.test.ts`: TM1, the types and signatures.
@@ -75,14 +77,13 @@ Not in this task:
   - `find-transfers.test.ts`: TM9 (also T1 to T22 through a real store) and TM10.
   - `find-transfers.failures.test.ts`: TM11 and TM12. Both `find-transfers` files check in every test that nothing is written to
     `console`.
-- **Proof:** 155 tests in 7 files pass with the throwaway implementation. Shown to fail: 146 on the stubs, 1 on 26 deliberate
-  faults, 3 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail on the stubs (`not implemented`), as expected until the implementation. `pnpm typecheck`,
-  `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass. `pnpm check` was not run as a whole. The lint exception at the
-  top of `src/reconcile/index.ts` is for the stubs only and goes away with them.
-- **Files changed:** the test files above, `src/reconcile/index.ts`, `src/reconcile/types.ts`, `tests/helpers/transfers.ts`,
-  `fixtures/reconcile/transfer-examples.json`, `docs/STATUS.md`, this file.
+- **Proof (tests phase):** 155 tests in 7 files pass with the throwaway implementation. Shown to fail: 146 on the stubs, 1 on 26
+  deliberate faults, 3 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
+- **Next step:** the plan gate, then the implement phase: step 1 of `docs/tasks/T092-plan.md`.
+- **Failing checks:** `pnpm exec vitest run src/reconcile`: 146 tests fail on the stubs (`not implemented`), as expected until the
+  implementation. `pnpm typecheck` passes. This phase ran no other checks. The lint exception at the top of
+  `src/reconcile/index.ts` is for the stubs only and goes away with them.
+- **Files changed (plan phase):** `docs/tasks/T092-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T086). The spec phase changes no rule: it copies TM1 to TM12 to this file and corrects the lines that
@@ -94,6 +95,13 @@ Not in this task:
 - Days are counted with an internal date helper of the module, without a dependency. `src/reconcile/dates.ts` has only a check for
   valid dates today. [V] (read from the SPEC and the code)
 - The invariants for `matchTransfers` in § Invariants get property tests, beside the examples T1 to T22. [V] (read from the SPEC)
+
+Decided in the plan phase:
+- The helper in `src/reconcile/check.ts` that turns a failing store call into a code moves to an internal file, so that
+  `findTransfers` uses it too. The behaviour of the balance check does not change. [U]
+- Matching goes only through the distances that occur between records, never through every number up to `maxDays`. [U]
+- No `try` around `matchTransfers` in `findTransfers`: the SPEC says that it does not throw after the checks, and gives no code for
+  it. [U]
 
 Decided in the tests phase:
 - The same `id` twice in one account gives `stored-invalid` whatever the status of the two records, because §Reading the stored
