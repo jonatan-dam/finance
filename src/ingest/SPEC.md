@@ -1170,17 +1170,16 @@ not name it in `stable_id_field` or `dedup_fields`; `entry_reference` is the doc
 ## Out of scope
 
 Schedule (T064). T064 is a spec only; each follow-up task is tested and merged on its own:
-- Follow-up task: Store: import data tables (`src/store/SPEC.md` §Import data, IM1 to IM7).
-- Follow-up task: Config: fetch settings for ingest (the new fields of §Config options).
-- Follow-up task: Ingest: due rule, fetch window and stored state (F1 to F6, F24, F26 to F28 and its part of F25). This
-  is T067.
-- Follow-up task: Ingest: aggregator route and import of a stored response (F11, F17, F23, F29 to F36 and its part of
-  F25), with the check of a stored `FetchState` and raw response. This is T068.
-- Follow-up task: Ingest: import run (F7 to F10, F12 to F16, F18 to F22, F37 and its part of F25): `runImport`, with
-  attempts, the daily limit, pauses, expired consents, deleting old raw responses, crashes and overlapping runs. This is
-  T069.
-- Follow-up task: Consent command, with stored sessions, consent ids and account links. The run gets these as input.
-- Follow-up task: Import command: the composition root that reads config, facts and secrets, builds the routes and
+- T065: Store: import data tables (`src/store/SPEC.md` §Import data, IM1 to IM7).
+- T066: Config: fetch settings for ingest (the new fields of §Config options).
+- T067: Ingest: due rule, fetch window and stored state (F1 to F6, F24, F26 to F28 and its part of F25).
+- T068: Ingest: aggregator route and import of a stored response (F11, F17, F23, F29 to F36 and its part of
+  F25), with the check of a stored `FetchState` and raw response.
+- T069: Ingest: import run (F7 to F10, F12 to F16, F18 to F22, F37 and its part of F25): `runImport`, with
+  attempts, the daily limit, pauses, expired consents, deleting old raw responses, crashes and overlapping runs.
+- T070 to T075, T077, T078 and T082: Consent command, with stored sessions, consent ids and account links. The run gets
+  these as input.
+- T079 to T081: Import command: the composition root that reads config, facts and secrets, builds the routes and
   prints the outcomes; how an outside scheduler starts it. The function is specified in `src/import-command/SPEC.md` (T079)
   and built by T080; T081 specifies and builds its entry file and how it is started.
 - Reading stored records in the push command, in place of the synthetic records file: T084 (`src/push-command/SPEC.md`

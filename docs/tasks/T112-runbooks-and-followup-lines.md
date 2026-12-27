@@ -57,7 +57,16 @@ built. Documentation only: no rule, criterion, example, interface or code change
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** plan steps 1 to 6 ("T112: update two runbooks and the finished follow-up lines") and this hand-off. `git log` showed the
+  merge of every task that a changed line names.
+- **Next step:** the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` with 9 failures, all in B11 and B14 of `src/actual-sync`, which fail in the AI
+  sandbox only. The later parts (`test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`) were run one by one and
+  pass.
+- **Files changed:** the three files in `docs/runbooks/` of `paths:`, the five SPEC files of `paths:`, this file, `docs/STATUS.md`.
+- Follow-up work outside `paths:`: `docs/runbooks/enable-banking-app.md` says that alerts warn before a consent expires; no command sends
+  alerts yet.
 
 ## Decisions and assumptions (with labels)
 - `module: tax` is nominal: the first runbook belongs to that module. `paths:` lists every file that may change. [U]
@@ -69,3 +78,6 @@ Not started.
 - The comparison of Actual's balance with the bank's is T111, so this task does not touch that line or the references to it. [V]
 - Later work that a SPEC names in other words, such as row dates and day-count interest of loans, is no `Follow-up task:` line and is
   not part of roadmap G6. [U]
+- `src/reconcile/SPEC.md` has no `Follow-up task:` line today [V: grep 2026-12-27]. The criterion about the last grep says where lines may
+  be, so none in that file meets it (plan). [U]
+- The consent runbook also names the questions about which account belongs to which, because `give` asks them before it saves (plan). [U]

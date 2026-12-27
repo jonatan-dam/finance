@@ -717,8 +717,7 @@ Later work, in the order in which it must be built:
 - Follow-up task: Alert command: the function that runs the alerts. It is the second user of `readBankConsent` and gets a line in the list
   of files that may import `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 - Follow-up task: Alert command: entry file and script.
-- Follow-up task: Docs: the runbook `docs/runbooks/consent-renewal.md`. Its first step reads the account and the route from the alert; it
-  should run `pnpm finance:consent status` instead.
+- T112: Docs: the runbook `docs/runbooks/consent-renewal.md`. It starts with `pnpm finance:consent status`.
 
 The tasks from the store onwards do not need the tax-card gap or the import alert, so each of these can also be built later. If the alert
 command is there first, the task for the gap or the import also adds it to that command. Both rules give `AlertConditions` too, so
