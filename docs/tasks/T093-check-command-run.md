@@ -74,9 +74,12 @@ From `src/check-command/SPEC.md` § Acceptance criteria, "Check command (T090)".
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; `docs/tasks/T093-plan.md` is ready for the plan gate (4 steps, no open questions).
-- **Done:** the plan. Commit: `T093: hand-off plan`. Earlier: `T093: hand-off spec`, and `T093: hand-off tests` with the interface
-  stubs, the tests of CK1 to CK12 and of § Invariants, and the changed test of SR1:
+- **Phase and state:** implement, done; all four steps of the plan are built, without deviations. Ready for the reviews.
+- **Done:** `T093: lines and exit code of one account`, `T093: arguments, config, secrets and store` and
+  `T093: run the balance check and print the result`. No test, helper, fixture, SPEC or `package.json` was changed.
+- For the reviews, without a test: the store key overwritten with zeros (`openConfiguredStore` in `start.ts`) and an exception from
+  closing the store (`closeQuietly` in `command.ts`).
+- The approved tests (tests phase):
   - `src/check-command/check-command.exports.test.ts`: CK1 (exports, imports, `start.ts` alone reads secrets, only `checkBalances`
     and types of `src/reconcile`).
   - `src/check-command/output.test.ts`: CK7, CK8 and CK10 for `accountLines` and `needsAttention`.
@@ -90,10 +93,12 @@ The property tests of SPEC § Invariants belong to this task too.
 - Proof (tests phase): 187 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 4 on 35
   deliberate faults, 1 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the first property test
   (2.3 s; its own limit is 120 s).
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/check-command/output.ts`).
-- **Failing checks:** `pnpm test`: the new tests and the changed test of SR1 fail on the stubs, as they must until the function is
-  built (139 fail, 38 are skipped). `pnpm typecheck` passes. The other parts of `pnpm check` were not run in the plan phase.
-- **Files changed (plan phase):** `docs/tasks/T093-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the code review and the security review, then the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` inside the AI sandbox: 9 of 11146 tests fail, all B11 and B14 of
+  `src/actual-sync` (known, see `docs/STATUS.md`). They were not run outside the sandbox in this session. Types, lint and format
+  passed before it; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` were run one by one and pass.
+- **Files changed (implement phase):** `src/check-command/command.ts`, `index.ts`, `limits.ts`, `output.ts` and `start.ts` there,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T090) and has 12 criteria. The spec phase only takes them over, and changes the SPEC only where a gap
