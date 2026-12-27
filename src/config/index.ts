@@ -28,6 +28,7 @@ export type {
   PendingMatchOverride,
   PlannerConfig,
   PlannerWebConfig,
+  ReconcileConfig,
   SavingsTargetConfig,
   SecretRef,
   StoreConfig,
