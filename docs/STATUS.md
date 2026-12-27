@@ -34,8 +34,7 @@ Loans follow-ups: row dates, day-count interest; a page warning for dated entrie
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
 - T014: one test helper line changed despite PL preamble (D14).
-- Alerts: how a mail is sent (`src/alerts/SPEC.md` § Open questions), to decide before the e-mail spec task [?].
-- T104: one SPEC-QUESTION line in the task file (the threshold in the last property of § Invariants), recommended reading taken [U].
+- Alerts: how a mail is sent (`src/alerts/SPEC.md` § Open questions), to decide before the e-mail spec task [?]. T104: one SPEC-QUESTION line in the task file (the threshold in the last property of § Invariants), recommended reading taken [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L]. T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T085: fact `enable_banking.balance_semantics` [?], not blocking. T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: its eight facts under `enable_banking.api` are now [V] (2026-12-24); some details in them stay unknown [?].
 
