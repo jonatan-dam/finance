@@ -53,6 +53,14 @@ export type InstanceConfig = {
   readonly planner?: PlannerConfig;
   /** Local planner page settings (T014, `src/planner-web/SPEC.md` § Config options); absent when the input has none. */
   readonly planner_web?: PlannerWebConfig;
+  /** Absent when the input has none; transfers are then not looked for (T091). */
+  readonly reconcile?: ReconcileConfig;
+};
+
+/** Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options). */
+export type ReconcileConfig = {
+  /** Most calendar days between the booking dates of the two sides of a transfer; integer 0–31. */
+  readonly transfer_match_days: number;
 };
 
 /** Planner settings; required when `planner_web` is present (T014). */

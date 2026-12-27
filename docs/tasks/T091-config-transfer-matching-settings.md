@@ -57,12 +57,20 @@ path.
       generators cover `reconcile` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/config/SPEC.md` has the new section § Transfer matching options with its validation rules, the criteria RC1 to RC9,
-  the T091 invariants, examples, config options, out of scope and open questions (commit "T091: hand-off spec").
-- **Next step:** the spec gate, then the tests phase: tests for RC2 to RC9, with the type and its export as stubs.
-- **Failing checks:** none known; the spec phase changed only documents and ran no tests.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the type `ReconcileConfig`, its export and `InstanceConfig.reconcile`, and three test files (commit "T091: hand-off tests"):
+  - `src/config/config.transfer-matching.test.ts`: RC2 to RC7.
+  - `src/config/config.transfer-matching-types.test.ts`: RC8.
+  - `src/config/config.transfer-matching.properties.test.ts`: RC9, one property for each of the six T091 invariants.
+  - RC1 needs no test of its own: no approved test, helper or fixture changed, and the proof run found no approved test that the
+    change breaks.
+- Proof: 45 tests in 3 files pass with the throwaway implementation. Shown to fail: 37 on the stubs, 8 on 17 deliberate faults, 0 by
+  the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: 37 of the 45 new tests fail until the section is built, as intended. `pnpm typecheck` and
+  `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files above,
+  `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, the type, the range and what happens without the section come from `src/reconcile/SPEC.md` § Config options and are not
@@ -86,3 +94,5 @@ path.
     2026-12-27)
 - 9 acceptance criteria (RC1 to RC9), so the task is not split. [U]
 - No new fact and no ADR is needed. [L]
+- Tests phase: the SPEC does not name the JSON number `-0`. It equals 0 by value, so the property tests do not treat it as invalid,
+  and no test covers it on purpose. [U]
