@@ -23,10 +23,43 @@ Not in this task:
 - A change to the behaviour of `src/reconcile`, `src/consent-command`, `src/config` or `src/store`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+§ Alert conditions, its invariants and the examples A1 to A17, B1 to B6 and P1 to P8 are in `src/alerts/SPEC.md`. No criterion needs a
+store, a config or a network.
+
+- [ ] AL1 `src/alerts/index.ts` exports exactly the functions `consentAlerts`, `balanceAlerts` and `planAlerts` and the types `Alert`,
+      `AlertConditions`, `ConsentEnd`, `AlertMessage` and `AlertPlan`. The module's files import, apart from each other, only types
+      from `src/reconcile/index.ts`; they use no package, `node:` built-in, network, timer or clock, and there is no new dependency.
+- [ ] AL2 A consent that has not ended gives no alert when it has more days left than every warning day, or when the day of its end in
+      `timezone` is after the year 9999. Else exactly one is due, for the lowest warning day that is not below the days left, whatever
+      the order of `warnDays` and with repeated numbers.
+- [ ] AL3 At `validUntil` and after it, only "consent ended" is due, also for an end before 1970. One millisecond before an end up to the
+      year 9999, only "consent ends soon" is due. Null gives no alert, and the other entries keep their order. `over` is empty.
+- [ ] AL4 Days left are calendar days in `timezone`: the result changes at midnight there, also in a week in which the clock changes in
+      either direction, and it differs between two time zones where their calendar days differ.
+- [ ] AL5 A consent with a new id gives alerts with new keys, so `planAlerts` plans them although those of the old id were sent.
+- [ ] AL6 `mismatch` gives one alert per confirmed gap, in order, with the key from the account and `to`, and none for a gap that is not
+      confirmed. `equal`, `unconfirmed` and `unknown` with each reason give none, whatever `newerNotCompared` is.
+- [ ] AL7 `error` with each code gives the one alert "check failed" of the account and no `over`. Every other kind gives exactly that key
+      in `over`.
+- [ ] AL8 Every text and the subject are exactly those of §Texts, with `1 day` and `2 days`. No id, day, code or amount of the input is
+      in a message.
+- [ ] AL9 `planAlerts` plans no alert whose key is in `sentKeys` and is not over. Without new alerts the message is null and the two
+      lists are equal. Several new alerts give one message with each different text once, and all their keys are in `keysIfSent` and
+      none in `keysIfNotSent`.
+- [ ] AL10 A key that is over is missing from `keysIfNotSent`, and from `keysIfSent` too, and is planned when it is due in a later run.
+      A key that is both over and due counts as not over. A key of an unknown form stays. Both lists are ascending and without repeats.
+- [ ] AL11 Each wrong input of §Wrong input throws `RangeError`, also with an empty consent list where it is not about a consent, and
+      the message holds no value. No valid `Date` as `validUntil` throws, up to the first and the last one that JavaScript has.
+- [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits at the spec gate.
+- **Done:** AL1 to AL12 copied to this file, word for word. Three lines in `src/alerts/SPEC.md` now say that T098 builds § Alert
+  conditions. No rule, criterion, invariant or example changed. Commit: `T098: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for AL1 to AL12, the examples as a synthetic fixture, and the property tests
+  for the alert conditions in § Invariants.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no test is affected; `pnpm public:check` passes). `pnpm check` was not run.
+- **Files changed:** `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 12 criteria, so the spec phase only copies them and corrects lines that say that
@@ -35,3 +68,9 @@ Not started.
 - The tax-card gap stays apart, because AL1 to AL12 are already 12 criteria. Its later task extends the lists of exports and imports in
   the tests of AL1, as TA1 says. [V] (read in `src/alerts/SPEC.md` § Out of scope)
 - How a mail is sent is still open and is the owner's decision. The three functions do not depend on it. [V] (read in § Open questions)
+
+Decided in the spec phase (no interview; each is the recommended answer):
+- 12 criteria, so no split. [U]
+- The approved section was read again beside the types of `src/reconcile` and the end of a consent in `src/ingest/schedule.ts`. It fits
+  them and needs no new rule, fact, config option or ADR. [U]
+- The first follow-up line in `src/alerts/SPEC.md` § Out of scope now names this task. The others stay. [U]

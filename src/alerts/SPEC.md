@@ -8,7 +8,7 @@ Alerts for consent expiry, balance mismatch and tax-card interest gap. The deliv
 
 The module comes in parts, each tested and merged on its own:
 
-1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it; nothing is built yet.
+1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it and T098 builds it.
 2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it; nothing is built yet.
 3. Sending a message (§What the sending part must do has the requirements). Not specified yet.
 
@@ -302,7 +302,9 @@ no wrong input: it comes from `taxCardGap`.
 
 ## Acceptance criteria
 
-### Alert conditions
+### Alert conditions (T096)
+
+Specified in T096, built in T098.
 
 - [ ] AL1 `src/alerts/index.ts` exports exactly the functions `consentAlerts`, `balanceAlerts` and `planAlerts` and the types `Alert`,
       `AlertConditions`, `ConsentEnd`, `AlertMessage` and `AlertPlan`. The module's files import, apart from each other, only types
@@ -474,7 +476,7 @@ and the zone are options of `tax` (`src/tax/SPEC.md` §Config options). One of t
 
 Later work, in the order in which it must be built:
 
-- Follow-up task: Alerts: decide which alerts are due (AL1 to AL12).
+- T098: decide which alerts are due (AL1 to AL12).
 - Follow-up task: Alerts: the alert for the tax-card gap (TA1 to TA4). Before it come the three tasks for config, tax and the check command
   in `src/tax/SPEC.md` §Out of scope, because it needs their type and its text names what the check command shows. The tests of AL1 list
   every export and import, so they get the new ones.
