@@ -1,0 +1,192 @@
+{
+  "_synthetic": true,
+  "description": "Examples T1 to T22 of src/reconcile/SPEC.md (Synthetic examples, Transfer matching). Every value is invented; amounts in øre. A record is [id, booking date, amount]; ids that start with a are in acc-001, with b in acc-002 and with c in acc-003. `maxDays` is 3 when the key is absent. A pair is [id of from, id of to]. A record that neither `pairs` nor `ambiguous` names is in neither list.",
+  "source": "src/reconcile/SPEC.md, Synthetic examples, Transfer matching (T086)",
+  "examples": [
+    {
+      "name": "T1 same day",
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-02", 50000]],
+      "pairs": [["a1", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T2 arrives later",
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-04", 50000]],
+      "pairs": [["a1", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T3 money in is dated first",
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-01", 50000]],
+      "pairs": [["a1", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T4 three days, across a month end",
+      "records": [["a1", "2026-02-27", -50000], ["b1", "2026-03-02", 50000]],
+      "pairs": [["a1", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T5 four days",
+      "records": [["a1", "2026-02-27", -50000], ["b1", "2026-03-03", 50000]],
+      "pairs": [],
+      "ambiguous": []
+    },
+    {
+      "name": "T6 maxDays 0, same day",
+      "maxDays": 0,
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-02", 50000]],
+      "pairs": [["a1", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T7 maxDays 0, next day",
+      "maxDays": 0,
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-03", 50000]],
+      "pairs": [],
+      "ambiguous": []
+    },
+    {
+      "name": "T8 the nearer one wins",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["b1", "2026-03-03", 50000],
+        ["c1", "2026-03-02", 50000]
+      ],
+      "pairs": [["a1", "c1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T9 two transfers near each other",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-04", -50000],
+        ["b1", "2026-03-02", 50000],
+        ["c1", "2026-03-04", 50000]
+      ],
+      "pairs": [["a1", "b1"], ["a2", "c1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T10 two accounts possible",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["b1", "2026-03-02", 50000],
+        ["c1", "2026-03-02", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["a1", "b1", "c1"]]
+    },
+    {
+      "name": "T11 one day before and one day after",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["b1", "2026-03-01", 50000],
+        ["b2", "2026-03-03", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["b1", "a1", "b2"]]
+    },
+    {
+      "name": "T12 equal numbers",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-02", -50000],
+        ["b1", "2026-03-03", 50000],
+        ["b2", "2026-03-03", 50000]
+      ],
+      "pairs": [["a1", "b1"], ["a2", "b2"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T13 unequal numbers",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-02", -50000],
+        ["b1", "2026-03-02", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["a1", "a2", "b1"]]
+    },
+    {
+      "name": "T14 T13, and the other side a day later",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-02", -50000],
+        ["b1", "2026-03-02", 50000],
+        ["b2", "2026-03-03", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["a1", "a2", "b1"]]
+    },
+    {
+      "name": "T15 two senders, one receiver",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["b1", "2026-03-02", -50000],
+        ["c1", "2026-03-02", 50000],
+        ["c2", "2026-03-02", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["a1", "b1", "c1", "c2"]]
+    },
+    {
+      "name": "T16 an ambiguous record is not used later",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-03", -50000],
+        ["b1", "2026-03-02", 50000],
+        ["c1", "2026-03-02", 50000]
+      ],
+      "pairs": [],
+      "ambiguous": [["a1", "b1", "c1"]]
+    },
+    {
+      "name": "T17 the pairs cross",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-03", -50000],
+        ["b1", "2026-03-03", 50000],
+        ["b2", "2026-03-05", 50000]
+      ],
+      "pairs": [["a1", "b2"], ["a2", "b1"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T18 there and back on one day",
+      "records": [
+        ["a1", "2026-03-02", -50000],
+        ["a2", "2026-03-02", 50000],
+        ["b1", "2026-03-02", 50000],
+        ["b2", "2026-03-02", -50000]
+      ],
+      "pairs": [["a1", "b1"], ["b2", "a2"]],
+      "ambiguous": []
+    },
+    {
+      "name": "T19 one account",
+      "records": [["a1", "2026-03-02", -50000], ["a2", "2026-03-02", 50000]],
+      "pairs": [],
+      "ambiguous": []
+    },
+    {
+      "name": "T20 one øre more",
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-02", 50001]],
+      "pairs": [],
+      "ambiguous": []
+    },
+    {
+      "name": "T21 zero",
+      "records": [["a1", "2026-03-02", 0], ["b1", "2026-03-02", 0]],
+      "pairs": [],
+      "ambiguous": []
+    },
+    {
+      "name": "T22 same sign",
+      "records": [["a1", "2026-03-02", -50000], ["b1", "2026-03-02", -50000]],
+      "pairs": [],
+      "ambiguous": []
+    }
+  ]
+}
