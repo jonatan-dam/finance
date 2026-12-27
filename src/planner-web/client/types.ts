@@ -4,10 +4,10 @@
 // satisfy them, and the tests pass a fake DOM written against them. They leave out HTML-string
 // setters, inline presentation, event-handler properties and the like on purpose (SPEC W48).
 
-/** An `input` or `change` event, as the client reads it. */
+/** An `input`, `change` or `submit` event, as the client reads it. */
 export interface EventLike {
   readonly type: string;
-  /** The element the event happened on (an input of the form); events bubble to the form. */
+  /** The element the event happened on (an input of the form, or the form); events bubble to the form. */
   readonly target: ElementLike | null;
 }
 
@@ -74,4 +74,15 @@ export type ClientEnv = {
   readonly clearTimeout: (handle: unknown) => void;
   /** The form's fields, form-encoded in document order (`new URLSearchParams(new FormData(form))`). */
   readonly formBody: (form: FormLike) => string;
+  /**
+   * Calls the listener each time the page is about to be left (`beforeunload` of the window; T110).
+   * Required in the SPEC. Optional here only until the entry file passes it (a W115 test checks this).
+   */
+  readonly addLeaveListener?: (listener: (event: LeaveEventLike) => void) => void;
 };
+
+/** A `beforeunload` event: the browser asks the user when it is prevented or has a return value (T110). */
+export interface LeaveEventLike {
+  preventDefault(): void;
+  returnValue: unknown;
+}

@@ -61,15 +61,24 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
       W46 to W48 and W92 to W103 still hold.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** `src/planner-web/SPEC.md` has the rules (§ Live updates, Warning about unsaved amounts), the addition to `ClientEnv`, the
-  criteria W107 to W115, two invariants, the examples R1 to R10, a manual check, and the changed line in § Out of scope. Commit
-  "T110: hand-off spec".
-- **Next step:** after the gate, the tests phase: a fake `addLeaveListener` in the shared client test helpers, `addEventListener` in the
-  list of browser globals of the W1 test, then tests for W107 to W115.
-- **Failing checks:** none known; no check was run, since only documents changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `docs/tasks/T110-planner-unsaved-warning.md`,
-  `docs/STATUS.md`.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** the tests, the shared test helpers and the interface stub. Commit "T110: hand-off tests". Test files:
+  - `src/planner-web/planner-web.unsaved.test.ts` (new): W107 to W115 and the examples R1 to R10. Its test of the entry file runs
+    `client/planner.ts` with fake browser globals. For W115, the unchanged markup, headers, routes, wire format, exports, W46 to W48
+    and W92 to W103 are covered by the existing tests of those criteria, which are not changed.
+  - `src/planner-web/planner-web.unsaved-properties.test.ts` (new): the two (T110) invariants, over generated sequences.
+  - `src/planner-web/planner-web.exports.test.ts`: W1, `addEventListener` added to the list of browser globals.
+  - Helpers: `tests/helpers/fake-dom.ts` (`FakeLeave`, and `submit` in `fire`), `tests/helpers/planner-web-live.ts` (`startOn`),
+    `tests/helpers/planner-web-client.ts`.
+- **Proof:** 116 tests in 3 files pass with the throwaway implementation. Shown to fail: 93 on the stubs, 8 on 18 deliberate faults,
+  0 by the type check only. Not checked (names that existed before): 15. Slow (over 1 s): the two property tests (1.8 s and 2.1 s),
+  each with a time limit of 30 s.
+- **Next step:** after the gate, the plan phase. The implementation makes `addLeaveListener` in `client/types.ts` required, as in the
+  SPEC (a W115 test checks it), and runs `pnpm build:client`.
+- **Failing checks:** `pnpm test`: only the new tests, on the stubs, as intended. `pnpm typecheck`, `pnpm lint` and
+  `pnpm fixtures:check` pass.
+- **Files changed:** the test files and helpers above, `src/planner-web/client/types.ts`, `src/planner-web/client/index.ts` (types only),
+  `docs/tasks/T110-planner-unsaved-warning.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The first version of the page left the warning out on purpose, as a possible follow-up task (T046). Roadmap G6 now asks for it, so
@@ -93,6 +102,8 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
 - `ClientEnv` gets one function, `addLeaveListener`, and the type `LeaveEventLike`. The listener stays for the life of the page: adding
   and removing it would need more state for no gain, since pages are `no-store`. [U]
 - The client sets `returnValue` as well as calling `preventDefault()`, for browsers that need it. [L]
+- In the stub `addLeaveListener` is optional, because `client/planner.ts` does not pass it yet and the type check must pass. T035 did
+  the same with a new field. [U]
 - ADR 0013 is not changed: the script still never saves, navigates or uses browser storage. [V: ADR 0013, read 2026-12-27]
 
 ## Before first use

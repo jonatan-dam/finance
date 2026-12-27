@@ -13,6 +13,7 @@ import {
   FakeDocument,
   FakeElement,
   FakeFetch,
+  FakeLeave,
   FakeText,
   type FetchCall,
   fire,
@@ -284,12 +285,34 @@ export type Live = {
   readonly doc: FakeDocument;
   readonly clock: FakeClock;
   readonly net: FakeFetch;
+  /** The leave listeners the client added (T110). */
+  readonly leaving: FakeLeave;
   /** The page, its live parts and the rest of it as the server sent them. */
   readonly sent: { readonly page: Shape; readonly parts: unknown; readonly rest: Shape };
   readonly input: (name: string) => FakeElement;
   /** Sets the value and fires the event, as typing does. */
   readonly type: (name: string, value: string, event?: "input" | "change") => void;
 };
+
+/** Starts the client on any page of the handler, also one without live updates. */
+export function startOn(doc: FakeDocument): Pick<Live, "clock" | "net" | "leaving"> {
+  const clock = new FakeClock();
+  const net = new FakeFetch(clock);
+  const leaving = new FakeLeave();
+  const env: ClientEnv = {
+    document: doc,
+    fetch: net.fetch,
+    setTimeout: clock.setTimeout,
+    clearTimeout: clock.clearTimeout,
+    formBody: (form: FormLike) => {
+      if (!(form instanceof FakeElement)) throw new Error("fake DOM: formBody needs a fake form");
+      return formBody(form);
+    },
+    addLeaveListener: leaving.addLeaveListener,
+  };
+  startPlannerClient(env);
+  return { clock, net, leaving };
+}
 
 /** Starts the client on this page; `before` changes the page first, as a browser or the user would. */
 export function startLive(
@@ -301,19 +324,7 @@ export function startLive(
   const doc = domOf(html);
   before(doc);
   const sent = { page: pageShape(doc), parts: liveParts(doc), rest: restOfPage(doc) };
-  const clock = new FakeClock();
-  const net = new FakeFetch(clock);
-  const env: ClientEnv = {
-    document: doc,
-    fetch: net.fetch,
-    setTimeout: clock.setTimeout,
-    clearTimeout: clock.clearTimeout,
-    formBody: (form: FormLike) => {
-      if (!(form instanceof FakeElement)) throw new Error("fake DOM: formBody needs a fake form");
-      return formBody(form);
-    },
-  };
-  startPlannerClient(env);
+  const { clock, net, leaving } = startOn(doc);
   const input = (name: string): FakeElement => {
     const found = lineInputs(doc).find((e) => e.getAttribute("name") === name);
     if (found === undefined) throw new Error(`no input ${name}`);
@@ -325,6 +336,7 @@ export function startLive(
     doc,
     clock,
     net,
+    leaving,
     sent,
     input,
     type: (name, value, event = "input") => {
