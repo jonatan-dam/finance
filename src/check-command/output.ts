@@ -1,8 +1,9 @@
 // Every line of the check command (SPEC.md § Output, § Messages), and what a result means for the exit code. No other
-// file builds a line. Without `showAmounts` and `showTransfers`, a line on `out` holds account ids, kinds, reasons, codes
-// and counts only: never an amount or a day, and of the tax card never the size or direction of the gap, the income year
-// or the source of an unknown value.
+// file builds a line. Without the three options, a line on `out` holds account ids, kinds, reasons, codes and counts
+// only: never an amount or a day, and of the tax card never the size or direction of the gap, the income year or the
+// source of an unknown value. `importLine` holds a day, and is used only for `--show-imports`.
 import { type IsoDate, type Money, toDecimalString } from "../core/index.js";
+import type { StoredImportProgress } from "../ingest/index.js";
 import type { AccountBalanceCheck, TransferCheck, TransferRecord } from "../reconcile/index.js";
 import type { TaxCardGap } from "../tax/index.js";
 
@@ -58,6 +59,31 @@ export function accountLines(
       return [`${accountId}: unknown, ${result.reason}`];
     case "error":
       return [`${accountId}: error, ${result.code}`];
+  }
+}
+
+// ---- Imports (§ Output, on `out`) ----
+
+/** How far the import of one account has come, or why that could not be read. */
+export type AccountImportCheck = {
+  readonly accountId: string;
+  readonly result:
+    | StoredImportProgress
+    | { readonly kind: "error"; readonly code: "storage" | "stored-invalid" };
+};
+
+/** The one line of the import of an account (§Output); only for `--show-imports`. Pure. */
+export function importLine({ accountId, result }: AccountImportCheck): string {
+  const start = `import of ${accountId}:`;
+  switch (result.kind) {
+    case "imported":
+      return `${start} transactions up to ${result.to}`;
+    case "never-imported":
+      return `${start} never imported, last tried on ${result.lastTried}`;
+    case "never-tried":
+      return `${start} never tried`;
+    case "error":
+      return `${start} error, ${result.code}`;
   }
 }
 
@@ -152,10 +178,10 @@ export function needsAttention({ result }: AccountBalanceCheck): boolean {
 // ---- Refusals and exceptions (§ Messages, on `err`) ----
 
 /** The only arguments of the command. */
-export type ShowOption = "--show-amounts" | "--show-transfers";
+export type ShowOption = "--show-amounts" | "--show-transfers" | "--show-imports";
 
 /** Fixed text: it never repeats an argument, which could be a pasted secret. */
-export const USAGE = "usage: [--show-amounts] [--show-transfers]";
+export const USAGE = "usage: [--show-amounts] [--show-transfers] [--show-imports]";
 /** Takes only one of the fixed names, so no other argument can come into the message. */
 export const needsTerminal = (option: ShowOption): string =>
   `${option} needs a terminal as standard output`;
