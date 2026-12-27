@@ -68,14 +68,24 @@ still hold.
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Entry file in `src/check-command/SPEC.md` (steps, terminal, stop signal, § Starting the command, § Check by hand), CE1 to
-  CE12, the examples K13 to K17, and the texts there that called this part still to be built. The rules for `main.ts` in the
-  module's `CLAUDE.md`. Commit: `T094: hand-off spec`.
-- **Next step:** after approval, the tests phase writes the tests of CE1 to CE12. `tests/helpers/push-entry.ts` (`startNode`) and
-  `tests/helpers/import-entry.ts` (copies and stand-ins) have models for them.
-- **Failing checks:** none known; `pnpm check` was not run, because only documents changed.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress. The tests are written, but not proven: the session reached its context limit while
+  `pnpm test:prove` was running. No test of the entry file has been seen to pass yet.
+- **Done:** the tests of CE1 to CE12, with K13 to K17. Commit: `T094: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
+  do not change, and `main.ts` exports nothing. Without `main.ts`, the 80 new tests fail with `not implemented`.
+  - `src/check-command/check-command.exports.test.ts` (changed): CE1 (`main.ts` exists, exports nothing, what it imports and uses,
+    imported by no file). The import tests of CK1 now leave out `main.ts`, and nothing else in them changed.
+  - `src/check-command/entry.start.test.ts`: CE2, CE3, CE4, CE5, CE10, CE11, and the examples K13 to K17 of CE12.
+  - `src/check-command/entry.stand-in.test.ts`: CE6, and the rest of CE12 (fields, exit codes, 1 MiB on each output).
+  - `src/check-command/entry.signals.test.ts`: CE7, CE8, CE9.
+  - `tests/helpers/check-entry.ts`: new helper (the outcome of an example, copies, stand-ins, stdout to a file).
+  - `fixtures/check-command/entry-examples.json`: new fixture with K13 to K17.
+- **Not covered by a test:** the `package.json` half of CE1. The proof cannot change `package.json`, so the review checks the script
+  by reading it, as for T081.
+- **Next step:** run `pnpm test:prove` in the background with a long time limit; `.scratch/` is ready for it. It runs every test, and
+  then the changed test files once for each of 19 faults. Correct what it names, put the `Proof:` line here, and end the phase.
+- **Failing checks:** `pnpm test:prove` has no result yet. `pnpm typecheck` and `pnpm fixtures:check` pass, and so do lint and format
+  for the changed files. `pnpm check` was not run.
+- **Files changed:** the six files above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC had no section "Entry file" before this task. The spec phase wrote it, with the anchor `entry-file` and 12 criteria, and
@@ -107,6 +117,10 @@ Decided in the spec phase, without an interview:
   temporary files, and the sandbox refused the inline programs. What rests on them is marked [L] or [?] in the SPEC. [V]
 - For the reviews: the `package.json` half of CE1 can have no proven test, as in T081, so the review checks the script by
   reading it. [L]
+
+Decided in the tests phase:
+- CE5 with `/dev/null`: what is written there cannot be read back, so the test compares the exit code and stderr only. [V]
+- CE8 uses 12 moments. A command that has ended before its moment comes is not counted, and that moment is tried again. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`

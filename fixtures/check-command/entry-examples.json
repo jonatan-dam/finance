@@ -1,0 +1,49 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples K13 to K17 of src/check-command/SPEC.md (Synthetic examples, Entry file). Every value is invented. Each is a start of the entry file as a process, with stdout as a pipe and with the setup of K2 (examples.json). `flag` tells whether Node.js gets --disable-sigusr1. A key that is absent means: no extra variable, no arguments. `err` is shown without its prefix.",
+  "source": "src/check-command/SPEC.md, Synthetic examples (T094)",
+  "examples": [
+    {
+      "name": "K13 no flag",
+      "flag": false,
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "K14 Node.js would print",
+      "flag": true,
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["unset NODE_DEBUG"],
+      "exit": 1
+    },
+    {
+      "name": "K15 both",
+      "flag": false,
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "K16 to a pipe",
+      "flag": true,
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K17 amounts to a pipe",
+      "flag": true,
+      "args": ["--show-amounts"],
+      "out": [],
+      "err": ["--show-amounts needs a terminal as standard output"],
+      "exit": 1
+    }
+  ]
+}
