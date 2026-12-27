@@ -79,22 +79,19 @@ The comment in `src/core/types.ts` (see Goal) has no test; the code review check
   That would cause false gaps [?] (from T085; `src/reconcile/SPEC.md` § Open questions). Needs a person with a real bank connection.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T089-plan.md`, with 6 steps and no open question. Commits: `T089: hand-off spec`, `T089: hand-off tests`,
-  `T089: hand-off plan`. From the tests phase: interface stubs with the types and signatures of the SPEC, and the approved tests:
-  - `src/reconcile/balance-check.exports.test.ts`: BC1 (exports in one check, signatures, types, allowed imports).
-  - `src/reconcile/compare-balances.test.ts`: BC2 (B1 to B18), BC3, BC4 (both sides of each limit, `newerNotCompared`), BC5, BC6.
-  - `src/reconcile/compare-balances.input.test.ts`: BC7, and the messages of a `RangeError` (BC12).
-  - `src/reconcile/compare-balances.properties.test.ts`: the seven properties of § Invariants, and BC4 as a property for each rule.
-  - `src/reconcile/balance-check-rules.test.ts`: BC8.
-  - `src/reconcile/check-balances.test.ts`: BC9, BC10 (B1 to B18 again, through a real temporary store).
-  - `src/reconcile/check-balances.failures.test.ts`: BC11, BC12.
+- **Phase and state:** implement phase done; all six steps of the plan are finished.
+- **Done:** commits `T089: compare saved balances with booked records`, `T089: read the rules of the balance check from the config`,
+  `T089: check stored balances and raw references`, `T089: check the balances of every configured account`,
+  `T089: correct the comment on the sign of a balance`. All 183 tests in `src/reconcile` pass. No test file, helper, fixture or SPEC
+  changed in this phase.
 - `Proof: 183 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 3 on 101 deliberate faults,
-  3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.`
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`compareBalances` in `src/reconcile/compare.ts`).
-- **Failing checks:** `pnpm exec vitest run src/reconcile`: 177 of 183 tests fail on the stubs, as intended. `pnpm typecheck`
-  passes. `pnpm check` was not run: this phase changed only documents.
-- **Files changed:** `docs/tasks/T089-plan.md`, `docs/STATUS.md`, this file.
+  3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.` (from the tests phase)
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` inside the AI sandbox: 9 of 10771 tests fail, all B11 and B14 of
+  `src/actual-sync`, which are known to fail there (`docs/STATUS.md`). Types, lint and format passed before it. The later parts were
+  run one by one and pass: `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`.
+- **Files changed:** `src/reconcile/compare.ts`, `src/reconcile/rules.ts`, `src/reconcile/dates.ts`, `src/reconcile/stored.ts`,
+  `src/reconcile/check.ts`, `src/reconcile/index.ts`, `src/core/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - § Balance check is already approved with 12 criteria, so the spec phase copies BC1 to BC12 and changes the SPEC only where T087 or
@@ -141,3 +138,8 @@ Decided in the plan phase:
 - `checkBalances` gives `amount-out-of-range` for anything that `compareBalances` throws, because it must never reject. For checked
   data that is only a `RangeError`. [U]
 - The comment in `src/core/types.ts` gets the text of `src/core/SPEC.md` word for word, "see Rules" included. [U]
+
+Decided in the implement phase:
+- All files were written before the first commit, and then committed by plan step. So the checks ran on the whole, and not on each
+  commit alone. No other deviation from the plan. [V] (this session)
+- A profile is looked up only among the own keys of `config.profiles`, so a name that every object has gives `not-configured`. [U]
