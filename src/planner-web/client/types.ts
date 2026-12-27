@@ -74,11 +74,8 @@ export type ClientEnv = {
   readonly clearTimeout: (handle: unknown) => void;
   /** The form's fields, form-encoded in document order (`new URLSearchParams(new FormData(form))`). */
   readonly formBody: (form: FormLike) => string;
-  /**
-   * Calls the listener each time the page is about to be left (`beforeunload` of the window; T110).
-   * Required in the SPEC. Optional here only until the entry file passes it (a W115 test checks this).
-   */
-  readonly addLeaveListener?: (listener: (event: LeaveEventLike) => void) => void;
+  /** Calls the listener each time the page is about to be left (`beforeunload` of the window; T110). */
+  readonly addLeaveListener: (listener: (event: LeaveEventLike) => void) => void;
 };
 
 /** A `beforeunload` event: the browser asks the user when it is prevented or has a return value (T110). */

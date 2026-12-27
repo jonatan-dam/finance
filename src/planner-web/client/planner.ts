@@ -3,12 +3,16 @@
 // it hands them to startPlannerClient and does nothing else.
 
 import { startPlannerClient } from "./index.js";
-import type { DocumentLike, FormLike } from "./types.js";
+import type { DocumentLike, FormLike, LeaveEventLike } from "./types.js";
 
 // The root tsconfig has no DOM library; these declarations describe the browser's globals by the
 // client's structural types. They are types only and vanish from the served JavaScript.
 declare const document: DocumentLike;
 declare const FormData: new (form: FormLike) => object;
+declare const addEventListener: (
+  type: "beforeunload",
+  listener: (event: LeaveEventLike) => void,
+) => void;
 
 startPlannerClient({
   document,
@@ -19,4 +23,7 @@ startPlannerClient({
   },
   formBody: (form) =>
     new URLSearchParams(new FormData(form) as unknown as Record<string, string>).toString(),
+  addLeaveListener: (listener) => {
+    addEventListener("beforeunload", listener);
+  },
 });

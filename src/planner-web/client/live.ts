@@ -2,6 +2,7 @@
 // While the user types in the edits form, the results that an edit can change are replaced where they stand,
 // always with a mark. Every text and position is the server's; without new results the server's own content
 // comes back. Nothing here compares amounts, changes an input's value or opens or closes a section.
+// Leaving the page asks first unless the last shown answer says the amounts are saved (T110).
 
 import type { PreviewResponse, WireBar, WireCell, WireLine, WireLive } from "../wire.js";
 import { html, svg } from "./dom.js";
@@ -291,6 +292,16 @@ function outcomeOf(answer: PreviewResponse | null, baseline: string, parts: Part
   }
 }
 
+/**
+ * Whether the server says that the amounts in the form are saved. Not read from the outcome: a saved
+ * answer for another baseline, or one that does not fit the page, gives no new results either.
+ */
+function saysSaved(answer: PreviewResponse | null): boolean {
+  if (answer?.kind !== "result") return false;
+  const live: unknown = answer.live;
+  return isLive(live) && live.saved;
+}
+
 // ---- Start ----
 
 /** Wires the live updates of the compare page; does nothing on a page without their markup. */
@@ -321,7 +332,13 @@ export function startLive(env: ClientEnv): void {
     }
   };
 
+  /** Whether the form may have amounts that are not saved. */
+  let warning = false;
+  /** Whether the edits form was submitted; excuses one leaving, until a field changes. */
+  let submitted = false;
+
   const show = (answer: PreviewResponse | null): void => {
+    warning = !saysSaved(answer);
     const outcome = outcomeOf(answer, baseline, parts);
     parts.put(outcome.kind === "unsaved" ? outcome.view : parts.own);
     showMessages(answer);
@@ -354,6 +371,8 @@ export function startLive(env: ClientEnv): void {
     const now = env.formBody(form);
     if (now === fields) return;
     fields = now;
+    warning = true;
+    submitted = false;
     current += 1;
     status.updating();
     if (timer !== undefined) env.clearTimeout(timer);
@@ -364,5 +383,15 @@ export function startLive(env: ClientEnv): void {
   };
   form.addEventListener("input", changed);
   form.addEventListener("change", changed);
+  form.addEventListener("submit", () => {
+    submitted = true;
+  });
+  env.addLeaveListener((event) => {
+    const asks = warning && !submitted;
+    submitted = false;
+    if (!asks) return;
+    event.preventDefault();
+    event.returnValue = true;
+  });
   post();
 }
