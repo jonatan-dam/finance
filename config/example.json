@@ -27,7 +27,8 @@
       "amount_sign": "debit_negative",
       "booking_date_field": "booking_date",
       "pending_match": { "window_days": 3 },
-      "balance_type": "ITAV"
+      "balance_type": "ITAV",
+      "balance_check": { "includes_pending": false, "sign": "owed_negative" }
     },
     "example-stable-id-profile": {
       "consent_days": 90,
@@ -60,7 +61,8 @@
       "nickname": "card",
       "kind": "credit_card",
       "on_budget": true,
-      "actual": { "account_id": "example-actual-account-2", "start_date": "2026-01-01" }
+      "actual": { "account_id": "example-actual-account-2", "start_date": "2026-01-01" },
+      "balance_check_from": "2026-03-01"
     }
   ],
   "loans": [
