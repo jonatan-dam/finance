@@ -73,8 +73,10 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T102-plan.md` is ready for the plan gate: 4 steps, no open questions.
-- **Done in the plan phase** (`T102: hand-off plan`): the plan. The code changes are in `types.ts`, `output.ts`, `command.ts` and `main.ts`.
+- **Phase and state:** implement phase done: all 4 steps of `docs/tasks/T102-plan.md`, without a deviation.
+- **Done in the implement phase** (`T102: show the line of the tax card in the check command`): `taxCardLine` and `TaxCardCheck`, the required
+  field `dataDir`, one call each of `loadData` and `taxCardGap` after the store is closed, the last line and the exit code. No approved test,
+  helper, fixture, SPEC or `package.json` changed.
 - **Done in the tests phase** (`T102: tests for the line of the tax card`). Test files in `src/check-command/`:
   - `output.tax-card.test.ts` (new): CG2, CG3.
   - `run.tax-card.test.ts` (new): CG4, CG5, CG7, CG8, CG9.
@@ -88,12 +90,14 @@ The property tests of SPEC § Invariants that name the tax card belong to this t
     only the last line and the numbers of lines, as the table in the SPEC lists.
 - Proof: 409 tests in 14 files pass with the throwaway implementation. Shown to fail: 241 on the stubs, 141 on 3 deliberate faults, 0 by the
   type check only. Not checked (names that existed before): 27.
-- **Next step:** the plan gate, then the implement phase: steps 1 to 3 of the plan in one session, then the full check of step 4.
-- **Failing checks:** `pnpm test`: 247 tests in `src/check-command` and 9 in the chain test fail until the line of the tax card exists, as
-  they must. 9 more fail in two files `src/actual-sync/create-client.*.test.ts`, most likely B11 and B14, which fail in the AI sandbox only
-  [L]. `pnpm typecheck` and `pnpm public:check` pass; the other parts of `pnpm check` were not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T102-plan.md`, `docs/STATUS.md`, this file. In the tests phase the test files above,
-  `src/check-command/types.ts`, `tests/helpers/check-tax-card.ts`, `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`,
+- **Next step:** the review and the merge gate. `pnpm check` has to run once outside the AI sandbox, where the 9 tests below should pass.
+- **Failing checks:** `pnpm test`, in the AI sandbox: 9 tests in two files `src/actual-sync/create-client.*.test.ts`. The same number in the
+  same two files failed before this phase; most likely B11 and B14, which fail in the sandbox only [L]. So `pnpm check` as one command does
+  not pass there. Its parts were run one by one: all 824 tests of `src/check-command` and `src/push-command` pass, 10952 of the 10961 others
+  pass, and typecheck, lint, format:check, test:tools (474), test:golden (11), fixtures:check, secrets:scan and public:check pass.
+  format:check also prints a "permission denied" message about a placeholder file that the sandbox makes.
+- **Files changed:** in the implement phase `src/check-command/command.ts`, `src/check-command/main.ts`, `src/check-command/output.ts`,
+  `src/check-command/types.ts`, `docs/STATUS.md`, this file. In the tests phase the test files above, `src/check-command/types.ts`, `tests/helpers/check-tax-card.ts`, `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`,
   `fixtures/check-command/examples.json`, `fixtures/check-command/entry-examples.json`.
 
 ## Before first use
