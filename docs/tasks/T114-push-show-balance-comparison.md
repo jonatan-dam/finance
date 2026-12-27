@@ -49,12 +49,16 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
       the module imports no value but `readStoredBalances` and `checkActualBalance`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T114-plan.md`, five steps, no open questions. Commit: `T114: hand-off plan`.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/push-command`: 150 of 409 tests fail, in 14 files, because T114 is not built yet.
-  `pnpm typecheck` passes. `pnpm check` was not run in the plan phase, which changes no code.
-- **Files changed:** `docs/tasks/T114-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement, done. All five steps of the plan are built.
+- **Done:** commits `T114: take --show-amounts and refuse it without a terminal`, `T114: compare each pushed account with the bank's stored
+  balance` and `T114: give the type of a compared balance its own name`. All tests of `src/push-command` pass.
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** `vitest run`: 9 of 12677 tests fail, all B11 and B14 in `src/actual-sync`, the ones that fail inside the AI sandbox only
+  (`docs/STATUS.md`). `biome ci .` stops on a placeholder file of the sandbox; it passes on `src`, `docs`, `tests`, `fixtures`, `scripts`,
+  `config`, `data` and `package.json`. Because of these two, `pnpm check` was not run as one command: its parts were run separately, the
+  test suite in three shards. Types, lint, tool tests, golden, fixtures, secrets and public check pass.
+- **Files changed:** in `src/push-command`: `arguments.ts`, `balances.ts` (new), `command.ts`, `main.ts`, `output.ts`, `types.ts`;
+  `docs/STATUS.md`, this file. No test, helper, fixture, SPEC or `CLAUDE.md`, and nothing in `src/reconcile`.
 
 From the tests phase, which is done:
 - **Done in the tests phase:** (two commits `T114: hand-off tests`) the interface stub `src/push-command/types.ts`; the changes to approved
@@ -127,6 +131,11 @@ Decided in the plan phase:
 - All results of the comparison are worked out before the first line of the summary is written. [U]
 - The two failing tests in `push-command.entry-start.test.ts`, which the tests phase did not change, are expected: they use the new usage
   message through the helper `USAGE`. [V: run 2026-12-27]
+
+Decided in the implement phase:
+- The comparison of all accounts is in the internal file `src/push-command/balances.ts`, without I/O, as step 4 of the plan allows. [U]
+- `main.ts` reads `process.stdout.isTTY` as `unknown` before it compares it with `true`, as the check command does, because the lint rules
+  refuse the direct comparison. The meaning is that of the SPEC. [V: lint run 2026-12-27]
 
 ## Before first use
 - H15 and H16 of `src/push-command/SPEC.md` § Balance in Actual, "Check by hand of the comparison", after H14 and with the same test store and
