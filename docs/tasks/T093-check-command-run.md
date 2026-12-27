@@ -74,7 +74,7 @@ From `src/check-command/SPEC.md` § Acceptance criteria, "Check command (T090)".
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all four steps of the plan are built, without deviations. Ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T093: lines and exit code of one account`, `T093: arguments, config, secrets and store` and
   `T093: run the balance check and print the result`. No test, helper, fixture, SPEC or `package.json` was changed.
 - For the reviews, without a test: the store key overwritten with zeros (`openConfiguredStore` in `start.ts`) and an exception from
