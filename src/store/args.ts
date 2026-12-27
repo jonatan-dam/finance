@@ -148,6 +148,27 @@ export function checkRecordId(id: unknown, name: string): asserts id is string {
     throw new RangeError(`${name} must be a non-empty, well-formed string`);
 }
 
+/**
+ * An array of strings in strictly ascending code-unit order (sorted, no repeats). Also used on stored lists
+ * (§ Pushed lists, § Sent alerts). A hole reads as `undefined`, so it is refused.
+ */
+export function isAscendingStrings(list: unknown): list is readonly string[] {
+  if (!Array.isArray(list)) return false;
+  let previous: string | null = null;
+  for (const item of list as readonly unknown[]) {
+    if (typeof item !== "string") return false;
+    if (previous !== null && !(previous < item)) return false;
+    previous = item;
+  }
+  return true;
+}
+
+/** Throws `RangeError` unless `keys` is a valid list of alert keys (§ Sent alerts, T109). */
+export function checkAlertKeys(keys: unknown): asserts keys is readonly string[] {
+  if (!isAscendingStrings(keys))
+    throw new RangeError("keys must be an array of strings in strictly ascending order");
+}
+
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
