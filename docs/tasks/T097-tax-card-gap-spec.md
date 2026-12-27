@@ -56,7 +56,7 @@ build the functions meet the criteria.
 - [ ] TA4 A wrong threshold throws `RangeError` without the value; the examples T1 to T10.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Tax-card gap of `src/tax/SPEC.md` (TG1 to TG8, invariants, G1 to G20, config options, later work, open questions) and of
   `src/alerts/SPEC.md` (TA1 to TA4, invariants, T1 to T10, what the alert command does with it); both `CLAUDE.md` files. Commit:
   `T097: hand-off spec`.
