@@ -261,6 +261,17 @@ const pendingMatch = z.strictObject({
   amount_tolerance_ore: money.exactOptional(),
 });
 
+/** How to read the bank's balance (T087); no default, because a guessed sign turns an amount round. */
+const balanceCheck = z.strictObject(
+  {
+    includes_pending: z.boolean({ error: "must be true or false" }),
+    sign: z.enum(["owed_negative", "owed_positive"], {
+      error: "sign must be owed_negative or owed_positive",
+    }),
+  },
+  { error: "balance_check must be an object with includes_pending and sign" },
+);
+
 const profile = z.strictObject({
   consent_days: int(1, undefined, "consent_days must be an integer ≥ 1"),
   dedup_fields: z
@@ -274,6 +285,7 @@ const profile = z.strictObject({
   stable_id_field: nonEmpty("stable_id_field").exactOptional(),
   pending_match: pendingMatch.exactOptional(),
   balance_type: nonEmpty("balance_type").exactOptional(),
+  balance_check: balanceCheck.exactOptional(),
 });
 
 /** Where an account goes in Actual (T060); a repeated account_id is checked in rules.ts. */
@@ -291,6 +303,7 @@ const account = z.strictObject({
   }),
   on_budget: z.boolean({ error: "must be true or false" }),
   actual: accountActual.exactOptional(),
+  balance_check_from: isoDate.exactOptional(),
 });
 
 const loanRate = z.discriminatedUnion(
