@@ -24,7 +24,8 @@ transfers between the user's own accounts are matched.
 
 ## G5: Alerts
 Done when: the SPEC is approved, and the user of the app is warned about a consent that ends soon, a
-balance that does not match and a gap in the tax card.
+balance that does not match, a gap in the tax card, and an account whose import fails or brings no new
+data for too long.
 
 ## G6: Small follow-ups
 Done when: the scenario page warns about unsaved amounts, and every `Follow-up task:` line in the specs
