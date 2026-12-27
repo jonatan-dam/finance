@@ -72,7 +72,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, all 4 steps of the plan, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T095: lines of the transfers`, `T095: the option --show-transfers`, `T095: find the transfers and print their lines`.
   All 355 tests of `src/check-command` pass. No test, helper, fixture, SPEC or `package.json` was changed.
 - **Next step:** the review and the security pass, then the merge gate.
