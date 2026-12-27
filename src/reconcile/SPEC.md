@@ -248,16 +248,20 @@ for it:
 
 - It reads the config and the two store secrets, opens the store, calls `checkBalances` once and prints the result. It
   contacts no bank and no Actual server, opens no port and changes no import data. It can run at any time, also during
-  an import.
+  an import. Amended by T102: it also reads the public files in `data/`, for the line of the tax card.
 - By default it prints one line per account with the account's id, the kind, the reason or code, and the counts
   `compared`, `newerNotCompared` and the number of gaps. As with the import command, it prints no amount and no date, so
   the output can go to a log.
 - With `--show-amounts` it also prints `from`, `to` and `difference` of the account and of each gap. That is how the
   user of the app sees the difference itself. The option is refused when stdout is not a terminal, so amounts do not end
-  up in a log file or a mail of the scheduler.
+  up in a log file or a mail of the scheduler. Amended by T102: the option also adds the amounts of the tax card to its line.
 - Exit codes: 0 when every account is `equal`, `unconfirmed` or `unknown`; 1 when the command was refused; 2 when an
   account is `mismatch` or `error`. An `unknown` account is always named as such in its line. Amended by T095: 2 and never 0
-  when the transfers are `error` (§What shows the pairs).
+  when the transfers are `error` (§What shows the pairs). Amended by T102: also 2 and never 0 when the tax card is `error`, because
+  `data/` cannot be loaded, whatever the accounts and the transfers give and also when no account is configured. A tax-card gap of
+  any size and an `unknown` one do not change the code (`src/check-command/SPEC.md` §Exit codes, CG5 to CG7).
+
+The line of the tax card is no result of this module. `src/check-command/SPEC.md` §Output, Tax card, specifies it.
 
 #### What alerts read
 

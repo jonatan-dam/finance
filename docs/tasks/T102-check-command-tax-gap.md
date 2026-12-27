@@ -73,14 +73,16 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done.
-- **Done:** two commits `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to
-  K35, H8 and the list of approved tests that change. The last session read it in full and compared it with `taxCardGap`, `loadData` and
-  the existing tests. It added one sentence before K26 (where the line of the transfers stands), and the references to T102 in
-  `src/tax/SPEC.md` and `docs/STATUS.md`.
-- **Next step:** the spec gate, then the tests phase, by CG1 to CG12 and the table of approved tests under them.
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate.
+- **Done:** three commits `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to
+  K35, H8 and the list of approved tests that change. `src/tax/SPEC.md` and `docs/STATUS.md` refer to T102.
+- **Repair (round 1):** `src/reconcile/SPEC.md` § What runs the check still gave exit code 0 for a `data/` that cannot be loaded. It now has
+  the exception of T102, that the command reads `data/`, and what `--show-amounts` adds. The summary of the exit codes in
+  `src/check-command/CLAUDE.md` says the same. A text search for the check command in `src/`, `docs/` and `tests/` found no other rule that
+  disagrees.
+- **Next step:** the spec gate (round 2), then the tests phase, by CG1 to CG12 and the table of approved tests under them.
 - **Failing checks:** none. Only `pnpm public:check` was run, as no code changed.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/tax/SPEC.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/tax/SPEC.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
