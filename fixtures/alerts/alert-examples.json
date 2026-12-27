@@ -1,0 +1,262 @@
+{
+  "_synthetic": true,
+  "description": "Examples A1 to A17, B1 to B6 and P1 to P8 of src/alerts/SPEC.md (Synthetic examples). Every value is invented; amounts in øre. In `consents`, warnDays is [14, 3] and timezone is Europe/Oslo when absent, and a consent is [id, validUntil] or null. In `balances`, a gap is [from, to, confirmed] with a difference of 5000 øre. In `plans`, `due` holds the keys of the alerts and `lines` the full lines of the message, or null when there is no message.",
+  "source": "src/alerts/SPEC.md, Synthetic examples, Consent alerts, Balance alerts and Plan (T096)",
+  "consents": [
+    {
+      "name": "A1 15 days",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-02-28T22:59:59.999Z",
+      "due": []
+    },
+    {
+      "name": "A2 midnight",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-02-28T23:00:00.000Z",
+      "due": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "A3 between two warning days",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-11T22:59:59.999Z",
+      "due": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "A4 both have passed",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-11T23:00:00.000Z",
+      "due": ["consent-ending:3:c1"]
+    },
+    {
+      "name": "A5 last millisecond",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-15T22:29:59.999Z",
+      "due": ["consent-ending:3:c1"]
+    },
+    {
+      "name": "A6 the end",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-15T22:30:00.000Z",
+      "due": ["consent-ended:c1"]
+    },
+    {
+      "name": "A7 clock forward, before midnight",
+      "consents": [["c1", "2026-03-30T22:30:00.000Z"]],
+      "now": "2026-03-27T22:59:59.999Z",
+      "due": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "A8 clock forward, 71.5 hours left",
+      "consents": [["c1", "2026-03-30T22:30:00.000Z"]],
+      "now": "2026-03-27T23:00:00.000Z",
+      "due": ["consent-ending:3:c1"]
+    },
+    {
+      "name": "A9 clock back, before midnight",
+      "consents": [["c1", "2026-10-27T22:30:00.000Z"]],
+      "now": "2026-10-23T21:59:59.999Z",
+      "due": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "A10 clock back, 96.5 hours left",
+      "consents": [["c1", "2026-10-27T22:30:00.000Z"]],
+      "now": "2026-10-23T22:00:00.000Z",
+      "due": ["consent-ending:3:c1"]
+    },
+    {
+      "name": "A11 other time zone",
+      "timezone": "UTC",
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-02-28T23:00:00.000Z",
+      "due": []
+    },
+    {
+      "name": "A12 other order",
+      "warnDays": [3, 14, 3],
+      "consents": [["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-02-28T23:00:00.000Z",
+      "due": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "A13 no consent",
+      "consents": [null],
+      "now": "2026-03-01T12:00:00.000Z",
+      "due": []
+    },
+    {
+      "name": "A14 several banks",
+      "consents": [["c2", "2026-03-01T12:00:00.000Z"], null, ["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-12T12:00:00.000Z",
+      "due": ["consent-ended:c2", "consent-ending:3:c1"]
+    },
+    {
+      "name": "A15 end after the year 9999",
+      "consents": [["c2", "9999-12-31T23:59:59.000Z"], ["c1", "2026-03-15T22:30:00.000Z"]],
+      "now": "2026-03-12T12:00:00.000Z",
+      "due": ["consent-ending:3:c1"]
+    },
+    {
+      "name": "A16 the same end, now near it",
+      "consents": [["c2", "9999-12-31T23:59:59.000Z"]],
+      "now": "9999-12-31T12:00:00.000Z",
+      "due": []
+    },
+    {
+      "name": "A16 with UTC",
+      "timezone": "UTC",
+      "consents": [["c2", "9999-12-31T23:59:59.000Z"]],
+      "now": "9999-12-31T12:00:00.000Z",
+      "due": ["consent-ending:3:c2"]
+    },
+    {
+      "name": "A17 end before 1970",
+      "consents": [["c1", "1969-06-01T12:00:00.000Z"]],
+      "now": "2026-03-01T12:00:00.000Z",
+      "due": ["consent-ended:c1"]
+    }
+  ],
+  "balances": [
+    {
+      "name": "B1 equal",
+      "checks": [{ "account": "acc-001", "kind": "equal" }],
+      "due": [],
+      "over": ["balance-check-failed:acc-001"]
+    },
+    {
+      "name": "B2 mismatch with two confirmed gaps",
+      "checks": [
+        {
+          "account": "acc-001",
+          "kind": "mismatch",
+          "gaps": [
+            ["2026-03-02", "2026-03-03", true],
+            ["2026-03-05", "2026-03-06", true],
+            ["2026-03-08", "2026-03-09", false]
+          ]
+        }
+      ],
+      "due": ["balance-gap:2026-03-03:acc-001", "balance-gap:2026-03-06:acc-001"],
+      "over": ["balance-check-failed:acc-001"]
+    },
+    {
+      "name": "B3 unconfirmed",
+      "checks": [
+        {
+          "account": "acc-001",
+          "kind": "unconfirmed",
+          "gaps": [["2026-03-08", "2026-03-09", false]]
+        }
+      ],
+      "due": [],
+      "over": ["balance-check-failed:acc-001"]
+    },
+    {
+      "name": "B4 unknown",
+      "checks": [
+        { "account": "acc-001", "kind": "unknown", "reason": "not-configured" },
+        { "account": "acc-003", "kind": "unknown", "reason": "too-few-balances" }
+      ],
+      "due": [],
+      "over": ["balance-check-failed:acc-001", "balance-check-failed:acc-003"]
+    },
+    {
+      "name": "B5 error, and newer balances that are not compared",
+      "checks": [
+        { "account": "acc-001", "kind": "error", "code": "stored-invalid" },
+        { "account": "acc-003", "kind": "equal", "newerNotCompared": 40 }
+      ],
+      "due": ["balance-check-failed:acc-001"],
+      "over": ["balance-check-failed:acc-003"]
+    },
+    { "name": "B6 no account", "checks": [], "due": [], "over": [] }
+  ],
+  "plans": [
+    {
+      "name": "P1 first time",
+      "due": ["consent-ending:14:c1"],
+      "over": [],
+      "sentKeys": [],
+      "lines": [
+        "The consent of at least one bank ends in 14 days or less. To see which: pnpm finance:consent status"
+      ],
+      "keysIfSent": ["consent-ending:14:c1"],
+      "keysIfNotSent": []
+    },
+    {
+      "name": "P2 next run",
+      "due": ["consent-ending:14:c1"],
+      "over": [],
+      "sentKeys": ["consent-ending:14:c1"],
+      "lines": null,
+      "keysIfSent": ["consent-ending:14:c1"],
+      "keysIfNotSent": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "P3 next warning day",
+      "due": ["consent-ending:3:c1"],
+      "over": [],
+      "sentKeys": ["consent-ending:14:c1"],
+      "lines": [
+        "The consent of at least one bank ends in 3 days or less. To see which: pnpm finance:consent status"
+      ],
+      "keysIfSent": ["consent-ending:14:c1", "consent-ending:3:c1"],
+      "keysIfNotSent": ["consent-ending:14:c1"]
+    },
+    {
+      "name": "P4 two gaps, one line",
+      "due": ["balance-gap:2026-03-03:acc-001", "balance-gap:2026-03-06:acc-001"],
+      "over": ["balance-check-failed:acc-001"],
+      "sentKeys": [],
+      "lines": [
+        "The stored transactions of at least one account do not explain a change of its balance. To see it: pnpm finance:check --show-amounts"
+      ],
+      "keysIfSent": ["balance-gap:2026-03-03:acc-001", "balance-gap:2026-03-06:acc-001"],
+      "keysIfNotSent": []
+    },
+    {
+      "name": "P5 a second gap",
+      "due": ["balance-gap:2026-03-03:acc-001", "balance-gap:2026-03-06:acc-001"],
+      "over": ["balance-check-failed:acc-001"],
+      "sentKeys": ["balance-gap:2026-03-03:acc-001"],
+      "lines": [
+        "The stored transactions of at least one account do not explain a change of its balance. To see it: pnpm finance:check --show-amounts"
+      ],
+      "keysIfSent": ["balance-gap:2026-03-03:acc-001", "balance-gap:2026-03-06:acc-001"],
+      "keysIfNotSent": ["balance-gap:2026-03-03:acc-001"]
+    },
+    {
+      "name": "P6 check failed",
+      "due": ["consent-ending:3:c1", "balance-check-failed:acc-001"],
+      "over": [],
+      "sentKeys": ["balance-gap:2026-03-03:acc-001"],
+      "lines": [
+        "The consent of at least one bank ends in 3 days or less. To see which: pnpm finance:consent status",
+        "The balance of at least one account could not be checked. To see which: pnpm finance:check"
+      ],
+      "keysIfSent": [
+        "balance-check-failed:acc-001",
+        "balance-gap:2026-03-03:acc-001",
+        "consent-ending:3:c1"
+      ],
+      "keysIfNotSent": ["balance-gap:2026-03-03:acc-001"]
+    },
+    {
+      "name": "P7 can be checked again",
+      "due": [],
+      "over": ["balance-check-failed:acc-001"],
+      "sentKeys": ["balance-check-failed:acc-001", "balance-gap:2026-03-03:acc-001"],
+      "lines": null,
+      "keysIfSent": ["balance-gap:2026-03-03:acc-001"],
+      "keysIfNotSent": ["balance-gap:2026-03-03:acc-001"]
+    },
+    {
+      "name": "P8 unknown key, wrong order",
+      "due": [],
+      "over": [],
+      "sentKeys": ["other:x", "balance-gap:2026-03-03:acc-001"],
+      "lines": null,
+      "keysIfSent": ["balance-gap:2026-03-03:acc-001", "other:x"],
+      "keysIfNotSent": ["balance-gap:2026-03-03:acc-001", "other:x"]
+    }
+  ]
+}

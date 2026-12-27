@@ -53,13 +53,21 @@ store, a config or a network.
 - [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** AL1 to AL12 copied to this file, word for word. Three lines in `src/alerts/SPEC.md` now say that T098 builds § Alert
-  conditions. No rule, criterion, invariant or example changed. Commit: `T098: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for AL1 to AL12, the examples as a synthetic fixture, and the property tests
-  for the alert conditions in § Invariants.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no test is affected; `pnpm public:check` passes). `pnpm check` was not run.
-- **Files changed:** `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done:** interface stubs, a synthetic fixture with the examples, and the tests below. Commit: `T098: hand-off tests`.
+  - `src/alerts/alert-conditions.exports.test.ts`: AL1 (exports, signatures, imports, no network, timer or clock).
+  - `src/alerts/consent-alerts.test.ts`: AL2, AL3, AL4, AL5, and A1 to A17 of AL12.
+  - `src/alerts/consent-alerts.input.test.ts`: AL11 (each wrong input, the first and last accepted value, no value in a message).
+  - `src/alerts/balance-alerts.test.ts`: AL6, AL7, and B1 to B6 of AL12.
+  - `src/alerts/plan-alerts.test.ts`: AL8, AL9, AL10, and P1 to P8 of AL12.
+  - `src/alerts/alert-conditions.properties.test.ts`: 12 property tests for the ten invariants of § Invariants, Alert conditions; also AL2, AL3, AL8.
+- Proof: 116 tests in 6 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 4 on 40 deliberate faults, 1 by
+  the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the tests above fail on the stubs, as they should until the code is there. `pnpm typecheck`, `pnpm lint` for the new
+  files, `pnpm fixtures:check` and `pnpm public:check` pass. `pnpm check` was not run.
+- **Files changed:** `src/alerts/index.ts`, `src/alerts/types.ts`, the six test files, `tests/helpers/alerts.ts`,
+  `fixtures/alerts/alert-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 12 criteria, so the spec phase only copies them and corrects lines that say that
@@ -74,3 +82,10 @@ Decided in the spec phase (no interview; each is the recommended answer):
 - The approved section was read again beside the types of `src/reconcile` and the end of a consent in `src/ingest/schedule.ts`. It fits
   them and needs no new rule, fact, config option or ADR. [U]
 - The first follow-up line in `src/alerts/SPEC.md` § Out of scope now names this task. The others stay. [U]
+
+Decided in the tests phase:
+- "No new dependency" of AL1 is tested through the imports: no file of the module may import a package. The list of dependencies in
+  `package.json` is not frozen by a test, because later tasks may change it for other modules. [U]
+- A message about a wrong consent may name the field (`validUntil`, `id`) or the argument `consents`; the tests accept both. [U]
+- The rule that no message holds a value is also tested for the message of an error's `cause`, which would be printed with it. [U]
+- When several arguments are wrong at once, the SPEC does not say which one is named, so no test depends on it. [U]
