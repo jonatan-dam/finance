@@ -74,12 +74,27 @@ From `src/check-command/SPEC.md` § Acceptance criteria, "Check command (T090)".
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done
-- **Done:** the SPEC of T090 compared with the merged code that the command joins; CK4 extended with two kinds of store error; the
-  criteria copied here; references to this task updated. Commit: `T093: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase. It adds `src/check-command/start.ts` to the approved test of SR1 (CK1).
-- **Failing checks:** none known; only documents changed, and `pnpm check` was not run by hand.
-- **Files changed:** `src/check-command/SPEC.md`, `src/secret-refs/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done
+- **Done:** the interface stubs, the tests of CK1 to CK12 and of § Invariants, and the changed test of SR1. Commit:
+  `T093: hand-off tests`. Earlier: `T093: hand-off spec`.
+  - `src/check-command/check-command.exports.test.ts`: CK1 (exports, imports, `start.ts` alone reads secrets, only `checkBalances`
+    and types of `src/reconcile`).
+  - `src/check-command/output.test.ts`: CK7, CK8 and CK10 for `accountLines` and `needsAttention`.
+  - `src/check-command/run.refusals.test.ts`: CK2, CK3, CK4 (every cause, and every pair of causes in the order of the SPEC), CK5.
+  - `src/check-command/run.results.test.ts`: CK6, CK7, CK8, CK9, CK10 and CK11 for whole commands on a real store.
+  - `src/check-command/run.examples.test.ts`: CK12, the examples K1 to K12 of `fixtures/check-command/examples.json`.
+  - `src/check-command/run.properties.test.ts`: § Invariants.
+  - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1 with `src/check-command/start.ts` in its list and title, as CK1 says.
+  - `tests/helpers/check-command.ts` (helper): after every command it also checks the code, the form of every line, the markers,
+    the line per account, the unchanged rows and the closed store (CK9 to CK11 and most of § Invariants).
+- Proof: 187 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 4 on 35 deliberate faults, 1
+  by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the first property test (2.3 s; its own limit
+  is 120 s).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests and the changed test of SR1 fail on the stubs, as they must until the function is
+  built. `pnpm typecheck`, `lint`, `format:check`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/check-command/index.ts`, `src/check-command/types.ts`, the test files, the helper and the fixture above,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T090) and has 12 criteria. The spec phase only takes them over, and changes the SPEC only where a gap
@@ -103,3 +118,13 @@ Decided in the spec phase, without an interview:
 - For the tests phase: `output.ts` is internal, so its test may have to load it at run time, as in T080. The half of CK1 about
   `package.json` is covered by B15, as for the earlier commands. [L]
 - No new fact, config option, dependency or ADR. [V] (read from the SPEC)
+
+Decided in the tests phase, without an interview:
+- `output.ts` has no stub, because it is internal; its test loads it at run time, as in T080. The file names `output.ts` and `start.ts`
+  are those of the SPEC. [V] (read from the SPEC)
+- The `package.json` half of CK1 has no test of its own: no change in `src/` could make it fail. B15 pins the dependencies. [U]
+- The read beside an open write transaction (CK6) worked in the test, with the second connection in the same process. Two processes
+  were not tried [L]. While that connection is open, SQLite keeps files of the store open in the test process, so there the test checks
+  that the store is closed only after the connection has ended. [L]
+- Which store error comes first when two of them apply (for example a wrong key and a newer version) is decided by `src/store`, so no
+  test here fixes it. [U]

@@ -1,0 +1,17 @@
+// Types of the check command (SPEC.md § Check command).
+
+/** Everything the check command takes from the process; injected so tests need no real one. */
+export type CheckCommandIo = {
+  /** The command-line arguments after the program, for example ["--show-amounts"]. */
+  readonly args: readonly string[];
+  /** Only FINANCE_CONFIG and FINANCE_SECRETS_DIR are read. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Absolute path of this repository; a secrets directory inside it is refused. */
+  readonly repoDir: string;
+  /** Whether stdout is a terminal. Amounts are printed only when it is. */
+  readonly stdoutIsTerminal: boolean;
+  /** Writes one line to stdout: the result of an account. */
+  readonly out: (line: string) => void;
+  /** Writes one line to stderr: refusals. */
+  readonly err: (line: string) => void;
+};
