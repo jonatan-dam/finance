@@ -19,10 +19,13 @@ import {
 } from "../config/index.js";
 import { storedRecords } from "../ingest/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
+import { readStoredBalances } from "../reconcile/index.js";
 import { openStore, type PushedListRepository, type Store } from "../store/index.js";
 import { parseArguments } from "./arguments.js";
+import { compareBalancesInActual, needsAttention, type ReadForBalance } from "./balances.js";
 import { MAX_SCENARIO_BYTES, STORE_BUSY_TIMEOUT_MS, STORE_KEY_BYTES } from "./limits.js";
 import {
+  balanceLine,
   callLine,
   ERR_PREFIX,
   NOTHING_MAPPED,
@@ -55,6 +58,9 @@ type Prepared = {
   readonly leftOut: ReadonlySet<string>;
   readonly saved: ReadonlyMap<string, readonly string[]>;
   readonly lists: PushedListRepository;
+  /** What the balances are compared with; null when nothing is compared (a preview, or `--records`). */
+  readonly balances: ReadonlyMap<string, ReadForBalance> | null;
+  readonly showAmounts: boolean;
 };
 
 const NO_RECORDS: AccountRecords = { records: [], positions: [] };
@@ -207,11 +213,18 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
       saved.set(account.id, got.value);
     }
 
-    // Then the stored records of the mapped accounts, in config order, only without `--records`.
+    // Then the stored records of the mapped accounts, in config order, only without `--records`. In a
+    // push, the stored balances of an account come right before its records, so an import at the same
+    // time cannot give balances that are newer than the records. Their result holds nothing back.
+    const { mode, showAmounts } = args.value;
     const leftOut = new Set<string>();
+    const balances = source === null && mode === "push" ? new Map<string, ReadForBalance>() : null;
     if (source === null) {
       const stored = new Map<string, AccountRecords>();
-      for (const { id } of mapped) {
+      for (const account of mapped) {
+        const { id } = account;
+        const storedBalances =
+          balances === null ? null : await readStoredBalances(store.imports, account, config);
         let got: Awaited<ReturnType<typeof storedRecords>>;
         try {
           got = await storedRecords(store.imports, id);
@@ -220,6 +233,8 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
         }
         if (got.ok) {
           stored.set(id, { records: got.value, positions: [] });
+          if (storedBalances !== null)
+            balances?.set(id, { stored: storedBalances, records: got.value });
         } else {
           leftOut.add(id);
           err(`${id}: stored records not read: ${got.error.kind}`);
@@ -255,7 +270,7 @@ async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal):
     // 10 to 12.
     return await runAndSave(
       client,
-      { config, mode: args.value.mode, records, leftOut, saved, lists },
+      { config, mode, records, leftOut, saved, lists, balances, showAmounts },
       out,
       err,
       signal,
@@ -354,15 +369,21 @@ async function runAndSave(
       }
     }
 
-    // 12. Summary and exit code.
-    for (const line of summaryLines(
-      run,
-      p.config.accounts.map((a) => a.id),
-      (id) => (p.records.get(id) ?? NO_RECORDS).positions,
-      maxDeletes,
-      p.leftOut,
-    ))
-      out(line);
+    // 12. Summary and exit code. Every line is worked out before the first is written, so an exception
+    // never leaves half a summary.
+    const compared =
+      p.balances === null ? [] : compareBalancesInActual(p.config.accounts, run, p.balances);
+    const lines = [
+      ...summaryLines(
+        run,
+        p.config.accounts.map((a) => a.id),
+        (id) => (p.records.get(id) ?? NO_RECORDS).positions,
+        maxDeletes,
+        p.leftOut,
+      ),
+      ...compared.map((b) => balanceLine(b.accountId, b.result, p.showAmounts)),
+    ];
+    for (const line of lines) out(line);
     for (const line of runProblemLines(run)) err(line);
 
     const expected = p.mode === "push" ? "done" : "planned";
@@ -372,7 +393,8 @@ async function runAndSave(
       !saveFailed &&
       p.leftOut.size === 0 &&
       run.accounts.every((a) => a.status === expected) &&
-      run.issues.every((i) => i.reason === "unmapped");
+      run.issues.every((i) => i.reason === "unmapped") &&
+      !compared.some((b) => needsAttention(b.result));
     if (signal.signalled) {
       err(STOPPED);
       return 2;

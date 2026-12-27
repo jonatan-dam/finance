@@ -1,7 +1,8 @@
 // Output lines of the push command (SPEC.md § Output, § Messages). Every line is one of the fixed
 // forms: configured account ids, counts, steps, kinds and reasons only. Never a record id, a
 // description, an amount, a date, a balance, an Actual account id, a budget id, an address, a path or
-// a secret.
+// a secret. The one exception is `--show-amounts`: the lines about the balances then have a day and a
+// difference, and still no balance.
 import type {
   KeptEntry,
   PushAccountIssue,
@@ -9,6 +10,11 @@ import type {
   PushLogEntry,
   PushRun,
 } from "../actual-sync/index.js";
+import { toDecimalString } from "../core/index.js";
+import type { ActualCheckError, ActualComparison, ActualUnknown } from "../reconcile/index.js";
+
+/** What the line about one balance tells. "not-pushed": the account is not `done`, so nothing was compared. */
+export type BalanceResult = ActualComparison | ActualUnknown | ActualCheckError | "not-pushed";
 
 /** Start of every line on stderr. */
 export const ERR_PREFIX = "finance push: ";
@@ -116,6 +122,24 @@ export function summaryLines(
     if (issue !== undefined) lines.push(issueLine(issue));
   }
   return lines;
+}
+
+/** The line about the balance of one mapped account (SPEC § Balance in Actual, "Lines"). */
+export function balanceLine(id: string, result: BalanceResult, showAmounts: boolean): string {
+  const start = `balance of ${id}: `;
+  if (result === "not-pushed") return `${start}unknown, not-pushed`;
+  switch (result.kind) {
+    case "unknown":
+      return `${start}unknown, ${result.reason}`;
+    case "error":
+      return `${start}error, ${result.code}`;
+    case "equal":
+    case "mismatch":
+    case "unconfirmed":
+      return showAmounts
+        ? `${start}${result.kind}, bank's balance of ${result.day}, difference ${toDecimalString(result.difference)} kr`
+        : `${start}${result.kind}`;
+  }
 }
 
 /** Problem lines of the run, without the prefix. */
