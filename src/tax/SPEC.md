@@ -249,7 +249,7 @@ TBD (spec phase)
 
 The tax card counts on an amount of deductible interest for the income year. When the user of the app
 expects another amount, the tax card withholds too much or too little over the year. This pure function
-says how much yearly tax that is. T097 specifies it; nothing is built yet.
+says how much yearly tax that is. Specified in T097, built in T100.
 
 ```ts
 import type { TaxConfig } from "../config/index.js";
@@ -286,8 +286,7 @@ export function taxCardGap(
 ): TaxCardGap;
 ```
 
-`card_interest_ore` is a new config field (§Config options), which a follow-up task of `src/config` adds
-first.
+`card_interest_ore` is the config field of T099 (`src/config/SPEC.md` §Tax card interest).
 
 #### How the gap is computed
 
@@ -454,6 +453,9 @@ Config (src/config, T003 change)
 
 ### Tax-card gap (T097)
 
+Specified in T097, built in T100. One approved test changes: `src/tax/withholding.exports.test.ts` lists every exported
+function, so its list and the wording about their number get `taxCardGap`. No other approved test changes.
+
 - [ ] TG1 `src/tax/index.ts` exports, next to the Withholding names, exactly the function `taxCardGap` and the
       types `TaxCardGap` and `TaxCardGapUnknown`. The rules for imports, I/O and literals of T003 hold for the
       new code too, and there is no new dependency.
@@ -599,8 +601,7 @@ Required, not defaulted, where a wrong default would silently misstate a month. 
 options: `tax.withholding`, `tax.table_number`, `tax.withholding_percent`, `tax.income_year`. Real
 values live in the private instance config.
 
-Tax-card gap (T097). The first option is new; a follow-up task of `src/config` adds it to the schema, to
-`src/config/SPEC.md` and to `config/example.json`:
+Tax-card gap (T097). All four options exist; T099 added the first one (`src/config/SPEC.md` §Tax card interest):
 
 | Option | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -638,10 +639,8 @@ Tax-card gap (T097). The first option is new; a follow-up task of `src/config` a
 
 Tax-card gap. Later work, in the order in which it must be built:
 
-- Follow-up task: Config: the interest that the tax card counts on (`tax.card_interest_ore`, by §Config options). The
-  type `TaxConfig` gets a field, so tests that build one need it too.
-- Follow-up task: Tax: compute the tax-card gap (TG1 to TG8). The export test of T003 lists every name, so it gets the
-  new function.
+- T099: Config: the interest that the tax card counts on (`tax.card_interest_ore`, by §Config options).
+- T100: Tax: compute the tax-card gap (TG1 to TG8).
 - Follow-up task: Check command: show the tax-card gap (spec and code), by §What uses the gap. The command does not read
   `data/` today and ends early when no account is configured; its spec decides both, the exact lines and the exit code.
 - The rule for the alert is a follow-up task in `src/alerts/SPEC.md` §Out of scope. It comes after the three above.

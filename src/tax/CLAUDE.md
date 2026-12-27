@@ -1,6 +1,6 @@
 # src/tax
 
-Purpose: Withholding (Skatteetaten's trekktabell logic; the published tables are fetched for tests, never committed), a yearly tax projection, and the gap in yearly tax between the interest of the tax card and the expected interest (SPEC §Tax-card gap; not built yet).
+Purpose: Withholding (Skatteetaten's trekktabell logic; the published tables are fetched for tests, never committed), a yearly tax projection, and the gap in yearly tax between the interest of the tax card and the expected interest (SPEC §Tax-card gap).
 Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported from outside).
 
 ## Invariants
