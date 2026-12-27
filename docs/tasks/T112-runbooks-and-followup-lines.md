@@ -57,7 +57,13 @@ built. Documentation only: no rule, criterion, example, interface or code change
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T112-plan.md` (commit "T112: hand-off plan"). `git log` shows that every task the changed lines will name is merged.
+- **Next step:** the implement phase follows the plan from step 1.
+- **Failing checks:** none; only `pnpm public:check` was run, because the plan changes no code.
+- **Files changed:** `docs/tasks/T112-plan.md`, this file, `docs/STATUS.md`.
+- Follow-up work outside `paths:`: `docs/runbooks/enable-banking-app.md` says that alerts warn before a consent expires; no command sends
+  alerts yet.
 
 ## Decisions and assumptions (with labels)
 - `module: tax` is nominal: the first runbook belongs to that module. `paths:` lists every file that may change. [U]
@@ -69,3 +75,6 @@ Not started.
 - The comparison of Actual's balance with the bank's is T111, so this task does not touch that line or the references to it. [V]
 - Later work that a SPEC names in other words, such as row dates and day-count interest of loans, is no `Follow-up task:` line and is
   not part of roadmap G6. [U]
+- `src/reconcile/SPEC.md` has no `Follow-up task:` line today [V: grep 2026-12-27]. The criterion about the last grep says where lines may
+  be, so none in that file meets it (plan). [U]
+- The consent runbook also names the questions about which account belongs to which, because `give` asks them before it saves (plan). [U]
