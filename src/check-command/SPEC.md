@@ -609,7 +609,7 @@ Not part of the command:
 - Creating or linking transfers in Actual, storing pairs, and letting the user of the app confirm, reject or settle one.
 - Naming records without a partner, and a shorter list of transfers, for example of one account, of a period or up to a number.
 - Comparing Actual's balance with the bank's balance: the push command, with a spec of its own.
-- Alerts (roadmap G5): they call `checkBalances` themselves, not this command.
+- Alerts (`src/alerts/SPEC.md` §What runs the alerts): their own command calls `checkBalances` itself, not this command.
 - Checking one account only, a period, and output in another format such as JSON.
 - Opening the store without creating or migrating its file: that needs a change to `src/store`.
 - Remembering earlier results: each command computes them again.
@@ -631,8 +631,8 @@ Not part of the command:
 
 - With a wrong store path in the secret, the command makes an empty store there, and every account is `unknown` with exit code 0. The
   lines show it, but the exit code does not [U]. The import command and the push command create a store in the same way.
-- An account that stays `unknown` for a long time never changes the exit code. Whether that needs attention is for the alerts to
-  decide (`src/reconcile/SPEC.md` §What alerts read) [U].
+- An account that stays `unknown` for a long time never changes the exit code and gives no alert (`src/alerts/SPEC.md`
+  §Balance that does not match) [U]. Only its line shows it.
 - A terminal can keep what it shows, for example in its scroll-back or in a recording. The two options cannot prevent that; the check
   for a terminal only keeps amounts out of files and pipes [U].
 - `--show-transfers` prints every pair that the stored records give, so the list grows with the store [L]. Whether a limit to a period

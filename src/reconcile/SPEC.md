@@ -261,14 +261,14 @@ for it:
 
 #### What alerts read
 
-Alerts (roadmap G5) call `checkBalances` and use only `mismatch`, and in it only the gaps with `confirmed: true`. An
-account and the `to` of a gap name one condition, so each gap can be reported once. `unconfirmed` is never an alert. The
-alert's text has no amount (`src/alerts/SPEC.md` §Invariants); it can name the command. What alerts do with `error`, and
-with an account that has been `unknown` or has had `newerNotCompared` above 0 for a long time, is decided there.
+Alerts (`src/alerts/SPEC.md` §Balance that does not match, T096) get the result of `checkBalances`. They report the gaps of
+a `mismatch` with `confirmed: true`. An account and the `to` of a gap name one condition, so each gap is reported once. An
+`error` is one alert until the account can be checked again. `unconfirmed` is never an alert, and neither is an account that
+has been `unknown` or has had `newerNotCompared` above 0 for a long time. The alert's text has no amount; it names the
+command.
 
-Today `src/alerts/CLAUDE.md` §Imports forbids alerts to import `reconcile`. The spec task of the balance alert changes
-that rule before any code: `src/reconcile/index.ts` moves to the allowed imports, only for `checkBalances` and types.
-The other direction stays forbidden (`src/reconcile/CLAUDE.md` §Imports), so there is no import cycle.
+`src/alerts` imports only types from `src/reconcile/index.ts`. The alert command (`src/alert-command`, not built yet) calls
+`checkBalances` and gives the result to alerts (`src/alerts/SPEC.md` §What runs the alerts). The other direction stays forbidden (`src/reconcile/CLAUDE.md` §Imports), so there is no import cycle.
 
 #### Privacy and imports
 
@@ -656,7 +656,7 @@ Not part of the balance check:
 - Correcting a record, a balance or an entry in Actual, and proposing a correction.
 - Finding which record is missing, doubled or changed.
 - Checking a balance that includes pending items.
-- Sending an alert, and remembering which gaps were reported (alerts, roadmap G5).
+- Sending an alert, and remembering which gaps were reported (`src/alerts/SPEC.md`, T096).
 - Storing results: they are computed again at each call.
 - Accounts at banks on a route that saves no balance, loans, and balances that the user of the app enters by hand.
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
