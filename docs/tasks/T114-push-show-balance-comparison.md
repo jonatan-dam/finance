@@ -62,8 +62,15 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
   - `push-command.balance-privacy.test.ts`: BA12, the markers.
   - `push-command.balance-imports.test.ts`: BA12, the values taken from `src/reconcile`; and that `stdoutIsTerminal` is not optional (BA10).
   - `push-command.balance-properties.test.ts`: the invariants "For the command with generated stored balances".
-- Proof: 233 tests in 15 files pass with the throwaway implementation. Shown to fail: 148 on the stubs, 40 on 11 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 45. Slow (over 1 s): none.
+- **Repaired after round 1 of the tests gate** (T6; third commit `T114: hand-off tests`): in `push-command.exports.test.ts` the type test
+  compares the seven older fields of `PushCommandIo` exactly as they are, without `Required`, so an optional mark on any of them fails the
+  type check again. The new field `stdoutIsTerminal` is checked apart. No other test changed.
+- Proof of all tests since `main`, run after the repair: 233 tests in 15 files pass with the throwaway implementation. Shown to fail: 148 on
+  the stubs, 40 on 11 deliberate faults, 6 by the type check only. Not checked (names that existed before): 39. Slow (over 1 s): none.
+- Proof: 27 tests in 1 files pass with the throwaway implementation. Shown to fail: 0 on the stubs, 21 on 7 deliberate faults, 6 by the type
+  check only. Not checked (names that existed before): 0. Slow (over 1 s): none. This is the file changed in the repair only. Four faults
+  that only the unchanged files notice were left out of it; they are in the proof above. Eight type faults are new: an optional mark on each
+  of the seven fields, and `stdoutIsTerminal` that may be undefined.
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** `pnpm typecheck` and `pnpm fixtures:check` pass. The new and changed tests fail until T114 is built, as they should.
 - **Files changed in the tests phase:** `src/push-command/types.ts`, `tests/helpers/push-command.ts`, `tests/helpers/chain.ts`, and in
@@ -100,7 +107,8 @@ Decided in the spec phase, which was unattended, so without an interview:
 
 Decided in the tests phase:
 - `stdoutIsTerminal` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet, as with
-  `dataDir` in T102. The type test compares `Required<PushCommandIo>`, and a test that reads the source will refuse an optional field. [U]
+  `dataDir` in T102. The type test uses `Required` for this one field only, and a test that reads the source refuses it as optional. The
+  other seven fields are compared as they are. [U]
 - In the chain, the two starting balances have ids of their own, `start-acc-003` and `start-acc-004`, and `entriesOf` leaves them out. [U]
 - The new tests go in new files, so that the approved files change only as far as the SPEC's table asks. [U]
 - The outcome `invalid` of BA8 is put in place of the real one by a stand-in for `runPush`, because § Output says that stored records are not

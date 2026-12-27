@@ -43,17 +43,20 @@ describe("PC1 exports", () => {
     expectTypeOf(pushCommand.runPushCommand).toEqualTypeOf<
       (io: PushCommandIo) => Promise<0 | 1 | 2>
     >();
-    // `Required`, because the interface stub of T114 leaves stdoutIsTerminal optional; the first test of
-    // push-command.balance-imports.test.ts refuses an optional field.
-    expectTypeOf<Required<PushCommandIo>>().toEqualTypeOf<{
+    // Seven fields exactly as they are: an optional mark, a lost `readonly` or a further field fails.
+    expectTypeOf<Omit<PushCommandIo, "stdoutIsTerminal">>().toEqualTypeOf<{
       readonly args: readonly string[];
       readonly env: Readonly<Record<string, string | undefined>>;
       readonly repoDir: string;
       readonly out: (line: string) => void;
       readonly err: (line: string) => void;
-      readonly stdoutIsTerminal: boolean;
       readonly stopped: Promise<void>;
       readonly createClient: (options: ActualClientOptions) => ActualClient;
+    }>();
+    // The eighth apart, and only this one with `Required`: the interface stub of T114 leaves it optional. The first
+    // test of push-command.balance-imports.test.ts refuses an optional stdoutIsTerminal.
+    expectTypeOf<Required<Pick<PushCommandIo, "stdoutIsTerminal">>>().toEqualTypeOf<{
+      readonly stdoutIsTerminal: boolean;
     }>();
   });
 });
