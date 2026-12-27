@@ -37,13 +37,27 @@ their wording get `taxCardAlerts`, `src/core/index.ts` and the types of `src/tax
       hold the value. The examples T1 to T10 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; at the spec gate.
-- **Done:** the criteria TA1 to TA4 copied without a change, the approved test that changes named in the SPEC, and the lines corrected
-  that said that the alert has no task yet (commit "T104: hand-off spec").
-- **Next step:** the spec gate, then the tests phase: tests for TA1 to TA4 with the examples T1 to T10, the property tests of
-  `src/alerts/SPEC.md` § Invariants (Tax-card gap), and the new names in `src/alerts/alert-conditions.exports.test.ts`.
-- **Failing checks:** none known; only documents changed, and no test was run.
-- **Files changed:** `src/alerts/SPEC.md`, `src/tax/SPEC.md`, `docs/tasks/T104-alerts-tax-card-gap.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; at the tests gate.
+- **Done:** the tests for TA1 to TA4 and the interface stub of `taxCardAlerts` in `src/alerts/index.ts` (commit "T104: hand-off tests"):
+  - `src/alerts/alert-conditions.exports.test.ts` (approved file, changed as the SPEC says): TA1 with AL1, the names, the signature, and
+    imports only from `src/core` and types of `src/reconcile` and `src/tax`. The other tests of AL1 are unchanged.
+  - `src/alerts/tax-card-alerts.test.ts`: TA2 (both limits and 1 øre outside them, the ends of Money, each reason of `unknown`), TA3 (key
+    and texts written out, what changes the key and what does not), TA4 (wrong thresholds with every kind of result, 0 and the largest
+    Money accepted, no value in the message, T1 to T10), and that nothing is logged (§ Tax-card gap, Imports).
+  - `src/alerts/tax-card-alerts.properties.test.ts`: the property tests of § Invariants (Tax-card gap), and that the function is pure and
+    that the key differs exactly when the year or an amount does (TA2, TA3).
+  - `tests/helpers/tax-card-alerts.ts` and `fixtures/alerts/tax-card-alert-examples.json`: helpers and the examples T1 to T10.
+- Proof: 54 tests in 3 files pass with the throwaway implementation. Shown to fail: 47 on the stubs, 4 on 18 deliberate faults, 3 by the
+  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test -- src/alerts` fails on the stub, as intended until the implement phase. Type check, lint and
+  `pnpm fixtures:check` pass.
+- **Files changed:** the test, helper and fixture files above, `src/alerts/index.ts`, `docs/tasks/T104-alerts-tax-card-gap.md`,
+  `docs/STATUS.md`.
+
+SPEC-QUESTION: The last property of § Invariants (Tax-card gap) says that planning again with `keysIfSent` gives no message "whatever the
+threshold is". When no alert was due with the first threshold and a lower one makes it due, there is a message. Does the property mean the
+same threshold, and any threshold once an alert was sent? Recommended: yes, as in the paragraph **Key**; the tests check these two cases.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 4 criteria, so the spec phase only copies them and corrects lines that say that nothing is
@@ -60,4 +74,7 @@ their wording get `taxCardAlerts`, `src/core/index.ts` and the types of `src/tax
   `-0`. [L]
 - The runbook `docs/runbooks/tax-card-check.md` is still to be corrected. This task does not wait for it, because neither text names it;
   `docs/STATUS.md` had it first in the order. [U]
+- The tests also refuse `-0`, `undefined` and a text as the threshold, by "Wrong input" of the section, and require that the message of
+  the error holds the word `threshold`. [L]
+- The generated gaps have the sign of the difference in interest and are at most that difference, as `src/tax` returns them. [L]
 - 4 acceptance criteria (TA1 to TA4), so the task is not split. No new fact, config option or ADR is needed. [L]

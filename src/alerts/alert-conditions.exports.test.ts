@@ -1,6 +1,6 @@
-// T098 alerts: exports, signatures and imports of the alert conditions (src/alerts/SPEC.md § Public API › Alert
-// conditions, § Privacy and imports; acceptance criterion AL1). Read from the source files, checked by the type
-// checker, or run with another time on the clock.
+// T098, T104 alerts: exports, signatures and imports of the module (src/alerts/SPEC.md § Public API › Alert conditions,
+// § Privacy and imports, § Tax-card gap; acceptance criteria AL1 and TA1). Read from the source files, checked by the
+// type checker, or run with another time on the clock.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -14,11 +14,15 @@ import {
 } from "../../tests/helpers/boundaries.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { repoPath } from "../../tests/helpers/json.js";
+import type { Money } from "../core/index.js";
 import type { AccountBalanceCheck } from "../reconcile/index.js";
+import type { TaxCardGap } from "../tax/index.js";
 import type { Alert, AlertConditions, AlertMessage, AlertPlan, ConsentEnd } from "./index.js";
-import { balanceAlerts, consentAlerts, planAlerts } from "./index.js";
+import { balanceAlerts, consentAlerts, planAlerts, taxCardAlerts } from "./index.js";
 
-const RECONCILE = "../reconcile/index.js";
+/** The files of other modules that the module may import: values only from src/core. */
+const CORE = "../core/index.js";
+const TYPES_ONLY = { reconcile: "../reconcile/index.js", tax: "../tax/index.js" } as const;
 
 const sourceOf = (file: string, text: string) =>
   ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -53,8 +57,8 @@ function nodesOf(file: string, text: string): ts.Node[] {
   return nodes;
 }
 
-describe("AL1 src/alerts/index.ts exports the alert conditions of § Public API", () => {
-  it("exports exactly the three functions and the five types", () => {
+describe("AL1, TA1 src/alerts/index.ts exports the functions and types of § Public API", () => {
+  it("exports exactly the four functions and the five types", () => {
     expect(exportedNames()).toEqual([
       "Alert",
       "AlertConditions",
@@ -64,6 +68,7 @@ describe("AL1 src/alerts/index.ts exports the alert conditions of § Public API"
       "balanceAlerts",
       "consentAlerts",
       "planAlerts",
+      "taxCardAlerts",
     ]);
   });
 
@@ -80,6 +85,9 @@ describe("AL1 src/alerts/index.ts exports the alert conditions of § Public API"
     >();
     expectTypeOf(planAlerts).toEqualTypeOf<
       (found: readonly AlertConditions[], sentKeys: readonly string[]) => AlertPlan
+    >();
+    expectTypeOf(taxCardAlerts).toEqualTypeOf<
+      (gap: TaxCardGap, threshold: Money) => AlertConditions
     >();
     expectTypeOf<Alert>().toEqualTypeOf<{ readonly key: string; readonly text: string }>();
     expectTypeOf<AlertConditions>().toEqualTypeOf<{
@@ -99,17 +107,18 @@ describe("AL1 src/alerts/index.ts exports the alert conditions of § Public API"
   });
 });
 
-describe("AL1 the source files of src/alerts import only types of src/reconcile", () => {
+describe("AL1, TA1 the source files of src/alerts import only src/core and types of src/reconcile and src/tax", () => {
   const SOURCES = moduleSources("alerts");
 
-  it("only their own files and src/reconcile/index.ts: no package, no node: built-in", () => {
+  it("only their own files and the index.ts of src/core, src/reconcile and src/tax: no package, no node: built-in", () => {
     const specifiers = SOURCES.flatMap(({ file, text }) =>
       importSpecifiers(text).map((specifier) => ({ file, specifier })),
     );
+    const allowed: readonly string[] = [CORE, ...Object.values(TYPES_ONLY)];
     expect(specifiers.length).toBeGreaterThan(0);
     expect(
       specifiers.filter(
-        ({ specifier }) => specifier !== RECONCILE && !/^\.\/[a-z0-9-]+\.js$/.test(specifier),
+        ({ specifier }) => !allowed.includes(specifier) && !/^\.\/[a-z0-9-]+\.js$/.test(specifier),
       ),
     ).toEqual([]);
     expect(SOURCES.filter(({ text }) => hasComputedImport(text)).map(({ file }) => file)).toEqual(
@@ -117,7 +126,7 @@ describe("AL1 the source files of src/alerts import only types of src/reconcile"
     );
   });
 
-  it("from src/reconcile only types", () => {
+  it.each(["reconcile", "tax"] as const)("from src/%s only types", (module) => {
     const values: string[] = [];
     let found = 0;
     for (const { file, text } of SOURCES) {
@@ -127,7 +136,8 @@ describe("AL1 the source files of src/alerts import only types of src/reconcile"
           values.push(`${file}: import()`);
         if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
         const from = node.moduleSpecifier;
-        if (from === undefined || !ts.isStringLiteral(from) || from.text !== RECONCILE) continue;
+        if (from === undefined || !ts.isStringLiteral(from) || from.text !== TYPES_ONLY[module])
+          continue;
         found += 1;
         const typeOnly = ts.isImportDeclaration(node)
           ? node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
