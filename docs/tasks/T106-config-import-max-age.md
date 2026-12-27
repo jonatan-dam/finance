@@ -57,20 +57,17 @@ issue, `invalid-schema`, at that path.
       cover `import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done in the plan phase:** `docs/tasks/T106-plan.md`, 3 steps, no open questions (commit "T106: hand-off plan").
-- **Done in the tests phase:** the tests and the type stub (commit "T106: hand-off tests"). No approved test, helper or fixture changed (MA1).
-  - `src/config/config.import-age.test.ts`: MA2 to MA8.
-  - `src/config/config.import-age-types.test.ts`: MA9.
-  - `src/config/config.import-age.properties.test.ts`: MA10, one test for each of the six T106 invariants.
-  - `src/config/types.ts`: the field in `AlertsConfig`, optional in the stub only (see Decisions).
-- Proof: 47 tests in 3 files pass with the throwaway implementation. Shown to fail: 25 on the stubs, 22 on 15 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/config/schema.ts` and `src/config/types.ts` together).
-- **Failing checks:** all tests at plan time: 34 fail. 25 are new T106 tests that fail until the field is built, as intended. 9 are B11 and
-  B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm typecheck` passes. The other parts of `pnpm check`
-  were not run in the plan phase, which changed only documents.
-- **Files changed in the plan phase:** `docs/tasks/T106-plan.md`, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all three steps of the plan are built, without deviations. Ready for the review and the merge gate.
+- **Done:**
+  - Step 1: "T106: add alerts.import_max_age_days to the config schema and type" (integer from 1 to 3650, default 3; the type stub is gone).
+  - Step 2: "T106: add import_max_age_days to the example config" (synthetic value 5).
+  - Step 3: the full check, see below. The implement phase changed no test, helper, fixture or SPEC (MA1), shown by the diff.
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 11957 tests fail, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only
+  (`docs/STATUS.md`). They would stop `pnpm check` at that part, so each part was run separately. All other parts pass: `typecheck`, `lint`,
+  `format:check`, `test:tools` (474), `test:golden` (11), `fixtures:check`, `secrets:scan` and `public:check`.
+- **Files changed:** `src/config/schema.ts`, `src/config/types.ts`, `config/example.json`, `docs/tasks/T106-config-import-max-age.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, the limits, the default and the synthetic example `5` come from `src/alerts/SPEC.md` § Config options and are not chosen again
