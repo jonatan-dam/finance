@@ -53,7 +53,7 @@ meets the criteria.
 - [ ] CK12 The examples K1 to K12.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; the spec gate is next.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the SPEC and `CLAUDE.md` of `src/check-command` (CK1 to CK12, invariants, examples K1 to K12); the amendment of SR1 for
   `src/check-command/start.ts`; matching references in `src/reconcile/SPEC.md`. Commit: `T090: hand-off spec`.
 - **Next step:** the spec gate. After the merge, add a task for the function (first `Follow-up task:` line in
