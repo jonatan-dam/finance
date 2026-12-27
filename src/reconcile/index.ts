@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs until the implement phase */
 import type { InstanceConfig } from "../config/index.js";
 import type { ImportRepository } from "../store/index.js";
-import type { TransferCheck, TransferMatches, TransferRecord } from "./types.js";
+import type { TransferCheck } from "./types.js";
 
 export type {
   AccountBalanceCheck,
@@ -21,15 +21,8 @@ export type {
 
 export { checkBalances } from "./check.js";
 export { compareBalances } from "./compare.js";
+export { matchTransfers } from "./match.js";
 export { balanceCheckRules } from "./rules.js";
-
-/** Finds the transfers among the records of all accounts. Pure. `RangeError` as in §Wrong input to matching. */
-export function matchTransfers(
-  records: readonly TransferRecord[],
-  maxDays: number,
-): TransferMatches {
-  throw new Error("not implemented");
-}
 
 /** Matches the stored booked records of all configured accounts. Only reads the store. Never rejects. */
 export function findTransfers(
