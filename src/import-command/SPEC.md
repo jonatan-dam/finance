@@ -606,7 +606,7 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 - Cutting off a request at a stop signal.
 - Sending an outcome or an event anywhere (alerts), and the balance check (`src/reconcile/SPEC.md` §Balance check, T085). The alert for
   an import that fails or stops for too long reads the store and not this command's output (`src/alerts/SPEC.md` §Import that fails or
-  stops, T103, not built yet).
+  stops, T103, built by T108).
 - Pushing the stored records to Actual: the push command (`src/push-command/SPEC.md` §Source of the records, T084).
 - Printing when a consent ends or an account is due next: `status` of the consent command shows the first.
 - Repairing a stored state or consent that is not valid, and removing the data of accounts that are no longer configured.

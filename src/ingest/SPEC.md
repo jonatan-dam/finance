@@ -1191,7 +1191,7 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - A route for the SB1 adapter, until that adapter has a spec.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
-  `src/alerts/SPEC.md` §Import that fails or stops (T103, not built yet). What this module offers for it is §Import progress.
+  `src/alerts/SPEC.md` §Import that fails or stops (T103, built by T108). What this module offers for it is §Import progress.
 - Fetching on demand outside the sync times, and fetches with the person present.
 - Repairing a state after a wrong clock, and removing the data of accounts that are no longer configured.
 

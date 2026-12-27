@@ -25,10 +25,39 @@ Not in this task:
 - An alert for one failed fetch, or for an account of which only the balance fails.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export of the module, so its lists and their
+wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other approved test changes.
+
+- [ ] IA1 `src/alerts/index.ts` exports the function `importAlerts` and the types `ImportProgress` and `AccountImport` next to the other names
+      of this module. The code of the section imports, apart from the module's own files, only types from `src/core/index.ts`. The rest
+      of AL1 still holds.
+- [ ] IA2 With `consentEnd` null, and with `now` at or after `consentEnd`, an account gives nothing in `due` or `over`, for each kind of
+      progress. One millisecond before the end, rules 3 to 8 apply.
+- [ ] IA3 `imported` gives the alert and no `over` when the age of `to` is `maxAgeDays` + 1 or more, or −(`maxAgeDays` + 1) or less. For
+      every age from −`maxAgeDays` to `maxAgeDays`, it gives no alert and exactly the key of the account in `over`.
+- [ ] IA4 The age counts calendar days in `timezone`: the result changes at midnight there, also in a week in which the clock changes in
+      either direction and across 29 February, and it differs between two time zones where their calendar days differ.
+- [ ] IA5 `never-tried` gives the alert. `never-imported` gives it when `triedOnOtherDay` is true, whatever `lastTried` is, or when
+      `lastTried` is too far away in either direction; else it gives neither an alert nor `over`.
+- [ ] IA6 `stored-invalid` gives the alert and no `over`. An `"unreadable"` consent gives, for each kind of progress, the same result as a
+      consent that has not ended.
+- [ ] IA7 The key and the text are exactly those of §Import that fails or stops, the same for every cause. No account id, day or number of
+      the input is in the text. `due` and `over` follow the order of the accounts.
+- [ ] IA8 With `planAlerts`: an import that stays stopped is planned once, also when its cause changes. After a run in which it is over it
+      is planned again. Several stopped accounts give one line, and all their keys are in `keysIfSent`.
+- [ ] IA9 Each wrong input of "Wrong input" throws `RangeError`, also for an account without a consent, and for `maxAgeDays`, `timezone` and
+      `now` also without any account. The message does not hold the value. The days 0000-01-01 and 9999-12-31 do not throw.
+- [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** IA1 to IA10 copied into this file, the section compared with the code of T105 and T107, and the lines corrected that were out of
+  date (commit "T108: hand-off spec"). No rule, criterion or example changed.
+- **Next step:** after the spec gate, the tests phase: tests for IA1 to IA10 and the invariants under "Import that fails or stops", and the
+  change to `src/alerts/alert-conditions.exports.test.ts`.
+- **Failing checks:** none known; only documents changed, and no tests were run.
+- **Files changed:** `src/alerts/SPEC.md`, `src/config/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`,
+  `docs/tasks/T108-alerts-import-stopped.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 10 criteria, so the spec phase only copies them and corrects lines that are out of date. [U]
@@ -41,3 +70,12 @@ Not started.
   [V] (read in the SPEC section)
 - The risk is security: a message leaves the machine, so neither the text nor an error may hold an account id or a day. No amount is touched.
   [U]
+- The spec run was unattended, so there was no interview. The section was compared with the code: `StoredImportProgress` of `src/ingest` has
+  exactly the first three kinds of `ImportProgress`, and `pnpm finance:check` takes `--show-imports` and prints a line for each kind and for
+  `stored-invalid`. No rule, criterion or example changed. [V] (read there)
+- `src/config/SPEC.md` § Import age also called `importAlerts` a follow-up task, so that line is corrected too. No code or test of
+  `src/config` changes. [V] (read there)
+- Years below 100 are accepted for `to` and `lastTried` (IA9), and `Date.UTC` reads those as 1900 and later. The code and the tests need
+  another way to number such days. [L]
+- An empty account id is not a wrong input: the section does not list it. The tests do not need a case for it. [U]
+- 10 acceptance criteria (IA1 to IA10), so the task is not split. No new fact, config option or ADR is needed. [L]
