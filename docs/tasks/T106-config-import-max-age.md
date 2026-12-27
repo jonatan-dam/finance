@@ -57,18 +57,20 @@ issue, `invalid-schema`, at that path.
       cover `import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; at the tests gate.
-- **Done:** the tests and the type stub (commit "T106: hand-off tests"). No approved test, helper or fixture changed (MA1).
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T106-plan.md`, 3 steps, no open questions (commit "T106: hand-off plan").
+- **Done in the tests phase:** the tests and the type stub (commit "T106: hand-off tests"). No approved test, helper or fixture changed (MA1).
   - `src/config/config.import-age.test.ts`: MA2 to MA8.
   - `src/config/config.import-age-types.test.ts`: MA9.
   - `src/config/config.import-age.properties.test.ts`: MA10, one test for each of the six T106 invariants.
   - `src/config/types.ts`: the field in `AlertsConfig`, optional in the stub only (see Decisions).
 - Proof: 47 tests in 3 files pass with the throwaway implementation. Shown to fail: 25 on the stubs, 22 on 15 deliberate faults, 0 by the
   type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The implementation covers the schema, the required type and `config/example.json`.
-- **Failing checks:** 25 of the 47 new tests fail until the field is built, as intended. `pnpm typecheck`, `pnpm exec eslint src/config` and
-  `pnpm fixtures:check` pass.
-- **Files changed:** `src/config/types.ts`, the three test files above, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/config/schema.ts` and `src/config/types.ts` together).
+- **Failing checks:** all tests at plan time: 34 fail. 25 are new T106 tests that fail until the field is built, as intended. 9 are B11 and
+  B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm typecheck` passes. The other parts of `pnpm check`
+  were not run in the plan phase, which changed only documents.
+- **Files changed in the plan phase:** `docs/tasks/T106-plan.md`, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, the limits, the default and the synthetic example `5` come from `src/alerts/SPEC.md` § Config options and are not chosen again
@@ -91,3 +93,5 @@ issue, `invalid-schema`, at that path.
 - The field is optional in the type stub only, because the loader returns the schema's output and a required field would fail
   `pnpm typecheck` before the schema has it. The type test of MA9 fails until the field is required. T099 did the same. [U]
 - The proof ran all other tests with the new field: no approved test fails because of it, so MA1 rightly names no file. [L]
+- Plan: the upper bound gets its own constant in the schema, not the one of `ingest.fetch` with the same value, because the two bounds are
+  independent. [U]
