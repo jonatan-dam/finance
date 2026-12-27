@@ -14,7 +14,7 @@ import type {
 const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
 /** A used balance with the exact sum of the records that count for it. */
-type UsedBalance = { readonly balance: SavedBalance; readonly records: bigint };
+export type UsedBalance = { readonly balance: SavedBalance; readonly records: bigint };
 
 /** An open gap, from the day of the used balance before the one that opened it to the day of that one. */
 type OpenGap = {
@@ -26,7 +26,7 @@ type OpenGap = {
 };
 
 /** Throws `RangeError` for the faults of SPEC § Wrong input that do not depend on which balances are used. */
-function checkInput({ balances, records, rules }: BalanceCheckInput): void {
+export function checkInput({ balances, records, rules }: BalanceCheckInput): void {
   const isNumber = (n: number) => Number.isSafeInteger(n) && n >= 1;
   if (!balances.every(({ number }) => isNumber(number)))
     throw new RangeError("balances: a number is not a safe integer of at least 1");
@@ -38,16 +38,21 @@ function checkInput({ balances, records, rules }: BalanceCheckInput): void {
     throw new RangeError("toleranceOre: not a safe integer of at least 0");
 }
 
-/** The value as `Money`; throws `RangeError` outside the safe range. */
-function exactMoney(value: bigint): Money {
+/** The value as `Money`; throws `RangeError` outside the safe range, with a message that names only the arguments. */
+export function exactMoney(value: bigint, names = "balances and records"): Money {
   if (value < -MAX_SAFE || value > MAX_SAFE)
-    throw new RangeError("balances and records: a result is outside the safe integer range");
+    throw new RangeError(`${names}: a result is outside the safe integer range`);
   return ore(Number(value));
+}
+
+/** The amount of a balance, with the sign turned round for "owed_positive" (SPEC § Gaps). */
+export function signedAmount({ amount }: SavedBalance, sign: BalanceCheckRules["sign"]): bigint {
+  return sign === "owed_positive" ? -BigInt(amount) : BigInt(amount);
 }
 
 type Numbered = { readonly number: number };
 
-function byNumber<T extends Numbered>(items: readonly T[]): readonly T[] {
+export function byNumber<T extends Numbered>(items: readonly T[]): readonly T[] {
   return [...items].sort((a, b) => a.number - b.number);
 }
 
@@ -66,7 +71,7 @@ function firstImport(
 }
 
 /** The balances that pass the four rules of SPEC § Which balances are used. Both lists are sorted by number. */
-function usedBalances(
+export function usedBalances(
   balances: readonly SavedBalance[],
   records: readonly BookedAmount[],
   importedTo: IsoDate | null,
@@ -93,7 +98,7 @@ function usedBalances(
   return used;
 }
 
-function within(value: bigint, tolerance: bigint): boolean {
+export function within(value: bigint, tolerance: bigint): boolean {
   return value >= -tolerance && value <= tolerance;
 }
 
@@ -127,8 +132,7 @@ function openGaps(
   let previous: { readonly day: IsoDate; readonly start: bigint } | null = null;
   let newestDrift = exactMoney(0n);
   for (const [index, { balance, records }] of used.entries()) {
-    const amount = BigInt(balance.amount);
-    const unexplained = (sign === "owed_positive" ? -amount : amount) - records;
+    const unexplained = signedAmount(balance, sign) - records;
     // Only these values, the drift and the step must be in the safe range (SPEC § Wrong input).
     exactMoney(records);
     exactMoney(unexplained);

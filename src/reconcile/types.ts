@@ -1,5 +1,7 @@
-// Types of src/reconcile (SPEC.md § Public API › Balance check, T089; › Transfer matching, T092).
+// Types of src/reconcile (SPEC.md § Public API › Balance check, T089; › Transfer matching, T092;
+// › Balance in Actual, T113, with its text in src/push-command/SPEC.md § Balance in Actual).
 import type { IsoDate, Money } from "../core/index.js";
+import type { IngestRecord } from "../ingest/index.js";
 
 // ---- Compare ----
 
@@ -120,3 +122,60 @@ export type TransferCheck =
       readonly accountId: string;
       readonly code: "storage" | "stored-invalid";
     };
+
+// ---- Compare with Actual ----
+
+/** What the store and the config say about the balances of one account. */
+export type StoredBalances = {
+  readonly balances: readonly SavedBalance[];
+  /** The latest day up to which transactions were imported; null when none were. */
+  readonly importedTo: IsoDate | null;
+  readonly rules: BalanceCheckRules;
+};
+
+/** Everything the comparison of one account needs. */
+export type ActualComparisonInput = StoredBalances & {
+  /** The booked records that were pushed, those from before `startDate` included. */
+  readonly records: readonly BookedAmount[];
+  /** `actual.start_date` of the account. */
+  readonly startDate: IsoDate;
+  /** `cleared` of the balance read back from Actual. */
+  readonly cleared: Money;
+};
+
+/** The result when a stored balance could be used. */
+export type ActualComparison = {
+  /** "unconfirmed": there is a difference, but the balance before the newest one does not show it, or there is none. */
+  readonly kind: "equal" | "mismatch" | "unconfirmed";
+  /** The day of the stored balance that was used. */
+  readonly day: IsoDate;
+  /** Positive when the bank's balance is higher than Actual's. Also given when it is within the tolerance. */
+  readonly difference: Money;
+};
+
+/** Nothing could be compared. It never means that the balance is right. */
+export type ActualUnknown = {
+  readonly kind: "unknown";
+  readonly reason: "not-configured" | "balance-includes-pending" | "no-usable-balance";
+};
+
+// ---- Read and check for Actual ----
+
+/** The stored data could not be read or compared. */
+export type ActualCheckError = {
+  readonly kind: "error";
+  readonly code: "storage" | "stored-invalid" | "amount-out-of-range";
+};
+
+/** What reading the stored balances of one account gives. */
+export type StoredBalancesResult =
+  { readonly kind: "read"; readonly value: StoredBalances } | ActualUnknown | ActualCheckError;
+
+/** What was pushed for one account, and what Actual then held. */
+export type PushedAccount = {
+  readonly accountId: string;
+  readonly startDate: IsoDate;
+  /** The records given to the push, as `storedRecords` gave them. */
+  readonly records: readonly IngestRecord[];
+  readonly cleared: Money;
+};

@@ -20,6 +20,9 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 - The nearest date wins. A tie is reported as ambiguous and never paired by guess.
 - One account that cannot be read ends the search for transfers: no pairs from incomplete data. Pairs are never stored.
 - `matchTransfers` is pure, and `findTransfers` only reads.
+- The comparison with Actual (SPEC §Balance in Actual, T113) has its rules in `src/push-command/SPEC.md` §Balance in Actual, and only
+  there. Actual's balance comes in as an amount.
+- `compareWithActual` and `checkActualBalance` are pure. `readStoredBalances` only reads, and never the records.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.

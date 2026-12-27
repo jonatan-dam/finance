@@ -27,8 +27,8 @@ The command is built in three tasks, each tested and merged on its own:
 3. T084: the stored records as the source, and `--records` as an option. `main.ts`, the `package.json` script and the
    types of the public API stay as they are.
 
-T111 specified a further part, which is not built yet: comparing the balance that is read back from Actual with the bank's stored balance
-(§Balance in Actual).
+T111 specified a further part: comparing the balance that is read back from Actual with the bank's stored balance (§Balance in Actual).
+T113 builds its functions in `src/reconcile`; the command's part is not built yet.
 
 ## Public API (TypeScript signatures)
 
@@ -374,7 +374,8 @@ inherited descriptors only for the machine where it is done, so it is repeated w
 
 ### Balance in Actual
 
-Specified by T111, **not built yet** (§Out of scope has the tasks). Until then the rest of this SPEC describes the command as it is;
+Specified by T111. T113 builds the functions in `src/reconcile`; the command's part is **not built yet** (§Out of scope has the tasks).
+Until then the rest of this SPEC describes the command as it is;
 "What this changes" below lists what the section changes there.
 
 After a push of stored records, the command compares the balance that it read back from Actual with the bank's stored balance, for
@@ -787,10 +788,10 @@ T062 also adds M6 and M7 of `src/actual-sync/SPEC.md` (§The client: message cha
 Not a test, but needed before the merge of T062: H1 to H10 of §Check by hand are done by the user of the app, and their results
 are in the task file of T062. H11 to H14 (T084) are done before first use and hold back no merge.
 
-### Balance in Actual (T111, not built yet)
+### Balance in Actual (T111)
 
-BA1 to BA7 belong to the task for `src/reconcile`, with its tests in that module; BA8 to BA12 to the task for the command. BA2 to BA5
-and BA7 need no store. The command's tests use the setup of PS3 to PS9.
+BA1 to BA7 belong to T113, for `src/reconcile`, with its tests in that module; BA8 to BA12 to the task for the command, which is not
+built yet. BA2 to BA5 and BA7 need no store. The command's tests use the setup of PS3 to PS9.
 
 - [ ] BA1 `src/reconcile/index.ts` also exports exactly the seven types and three functions of §Balance in Actual, with these signatures.
       The module imports only what `src/reconcile/SPEC.md` §Privacy and imports allows, so nothing of `src/actual-sync`.
@@ -856,7 +857,7 @@ Also with generated stored records (T084). In some accounts one record is made n
   its saved list is unchanged, and the exit code is not 0.
 - No command changes the import data in the store.
 
-For `compareWithActual` (T111, not built yet), with generated balances and records whose amounts are small enough that no value leaves the
+For `compareWithActual` (T111, built by T113), with generated balances and records whose amounts are small enough that no value leaves the
 safe range:
 
 - Same input gives the same result, in any order of `balances` and `records`.
@@ -938,7 +939,7 @@ work directory, `step_timeout_ms` 60000, and `main.ts` started with `--disable-s
 | E8 stored, nothing mapped (T084) | no arguments, no account has `actual` | as E4 | nothing from the command | 0 |
 | E9 stored, key refused (T084) | no arguments, `A` stored for `acc-001`, the refusing server | as E5 | as E5 | 2 |
 
-Balance in Actual, `compareWithActual` (T111, not built yet). Amounts are in øre. As in `src/reconcile/SPEC.md` §Synthetic examples, balance `n` has
+Balance in Actual, `compareWithActual` (T111, built by T113). Amounts are in øre. As in `src/reconcile/SPEC.md` §Synthetic examples, balance `n` has
 number `n`, day 2026-03-0n, the type `"ITBD"` and no reference date, and a record is `(number, booking date, amount)`. `r0` is
 (1, 02-20, −5000) and `r2` is (2, 03-02, −12000). Unless stated, `importedTo` is the day of the last balance, `startDate` is 03-01, the
 tolerance is 0, `sign` is `owed_negative`, `rules.from` is null and `rules.balanceType` is `"ITBD"`.
@@ -1014,7 +1015,7 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
 
 §Balance in Actual (T111) is built in two parts, in this order, each with its own task:
 
-- Follow-up task: Reconcile: compare Actual's cleared balance with the bank's stored balance. The types and the three functions of §Balance in
+- T113: Reconcile: compare Actual's cleared balance with the bank's stored balance. The types and the three functions of §Balance in
   Actual in `src/reconcile` (BA1 to BA7, J1 to J20). Nothing calls them yet.
 - Follow-up task: Push command: show how Actual's balance compares with the bank's. The lines, the exit code and `--show-amounts` (BA8 to BA12,
   D11 to D21, H15 and H16), with the changes that "What this changes" lists.

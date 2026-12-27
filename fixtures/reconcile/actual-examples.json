@@ -1,0 +1,157 @@
+{
+  "_synthetic": true,
+  "description": "Examples J1 to J20 of src/push-command/SPEC.md (Synthetic examples, Balance in Actual, `compareWithActual`). Every value is invented; amounts in øre. Balance n is the nth amount in `balances`: number n, day 2026-03-0n, type ITBD and no reference date, unless `types` or `referenceDates` says otherwise. A record is [number, booking date, amount]. A key that is absent has the default of the SPEC: importedTo is the day of the last balance, startDate 2026-03-01, tolerance 0 and sign owed_negative. rules.from is always null.",
+  "source": "src/push-command/SPEC.md, Synthetic examples, Balance in Actual (T111)",
+  "examples": [
+    {
+      "name": "J1 all the same",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "expected": { "kind": "equal", "day": "2026-03-02", "difference": 0 }
+    },
+    {
+      "name": "J2 record after the balance",
+      "balances": [100000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "importedTo": "2026-03-02",
+      "expected": { "kind": "equal", "day": "2026-03-01", "difference": 0 }
+    },
+    {
+      "name": "J3 an expense counts twice",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 76000,
+      "expected": { "kind": "mismatch", "day": "2026-03-02", "difference": 12000 }
+    },
+    {
+      "name": "J4 the bank's list is behind",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 100000,
+      "expected": { "kind": "unconfirmed", "day": "2026-03-02", "difference": -12000 }
+    },
+    {
+      "name": "J5 still behind",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 100000,
+      "expected": { "kind": "mismatch", "day": "2026-03-03", "difference": -12000 }
+    },
+    {
+      "name": "J6 the record arrives late",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "expected": { "kind": "equal", "day": "2026-03-03", "difference": 0 }
+    },
+    {
+      "name": "J7 no starting balance",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": -12000,
+      "expected": { "kind": "mismatch", "day": "2026-03-02", "difference": 100000 }
+    },
+    {
+      "name": "J8 the same with one balance",
+      "balances": [100000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 0,
+      "expected": { "kind": "unconfirmed", "day": "2026-03-01", "difference": 100000 }
+    },
+    {
+      "name": "J9 an old difference and a new one",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 95000,
+      "expected": { "kind": "mismatch", "day": "2026-03-02", "difference": -7000 }
+    },
+    {
+      "name": "J10 equal to the tolerance",
+      "balances": [100000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 99900,
+      "tolerance": 100,
+      "expected": { "kind": "equal", "day": "2026-03-01", "difference": 100 }
+    },
+    {
+      "name": "J11 one øre more",
+      "balances": [100000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 99899,
+      "tolerance": 100,
+      "expected": { "kind": "unconfirmed", "day": "2026-03-01", "difference": 101 }
+    },
+    {
+      "name": "J12 debt as a positive balance",
+      "balances": [20000, 25000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -5000]],
+      "cleared": -25000,
+      "sign": "owed_positive",
+      "expected": { "kind": "equal", "day": "2026-03-02", "difference": 0 }
+    },
+    {
+      "name": "J13 transactions not imported",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 100000,
+      "importedTo": "2026-03-01",
+      "expected": { "kind": "equal", "day": "2026-03-01", "difference": 0 }
+    },
+    {
+      "name": "J14 earlier reference date",
+      "balances": [100000, 88000],
+      "referenceDates": ["2026-03-01", "2026-03-01"],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "expected": { "kind": "equal", "day": "2026-03-01", "difference": 0 }
+    },
+    {
+      "name": "J15 first import failed",
+      "balances": [100000, 88000],
+      "records": [[2, "2026-02-10", -40000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "expected": { "kind": "equal", "day": "2026-03-02", "difference": 0 }
+    },
+    {
+      "name": "J16 starts later",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "startDate": "2026-03-03",
+      "expected": { "kind": "unknown", "reason": "no-usable-balance" }
+    },
+    {
+      "name": "J17 starts on the day of a balance",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "startDate": "2026-03-02",
+      "expected": { "kind": "equal", "day": "2026-03-02", "difference": 0 }
+    },
+    {
+      "name": "J18 also in the starting balance",
+      "balances": [100000, 97000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-02-28", -3000]],
+      "cleared": 94000,
+      "expected": { "kind": "mismatch", "day": "2026-03-02", "difference": 3000 }
+    },
+    {
+      "name": "J19 no balance",
+      "balances": [],
+      "records": [[1, "2026-02-20", -5000]],
+      "cleared": 0,
+      "importedTo": "2026-03-02",
+      "expected": { "kind": "unknown", "reason": "no-usable-balance" }
+    },
+    {
+      "name": "J20 another type",
+      "balances": [100000, 90000],
+      "types": ["ITBD", "CLBD"],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "cleared": 88000,
+      "expected": { "kind": "equal", "day": "2026-03-01", "difference": 0 }
+    }
+  ]
+}
