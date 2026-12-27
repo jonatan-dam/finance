@@ -57,8 +57,9 @@ path.
       generators cover `reconcile` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the type `ReconcileConfig`, its export and `InstanceConfig.reconcile`, and three test files (commit "T091: hand-off tests"):
+- **Phase and state:** plan phase done; the plan `docs/tasks/T091-plan.md` (3 steps, no open question) is ready for the plan gate.
+- **Done:** the plan (commit "T091: hand-off plan"). Before it, in the tests phase, the type `ReconcileConfig`, its export and
+  `InstanceConfig.reconcile`, and three test files (commit "T091: hand-off tests"):
   - `src/config/config.transfer-matching.test.ts`: RC2 to RC7.
   - `src/config/config.transfer-matching-types.test.ts`: RC8.
   - `src/config/config.transfer-matching.properties.test.ts`: RC9, one property for each of the six T091 invariants.
@@ -66,11 +67,10 @@ path.
     change breaks.
 - Proof: 45 tests in 3 files pass with the throwaway implementation. Shown to fail: 37 on the stubs, 8 on 17 deliberate faults, 0 by
   the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: 37 of the 45 new tests fail until the section is built, as intended. `pnpm typecheck` and
-  `pnpm fixtures:check` pass.
-- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files above,
-  `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
+- **Failing checks:** `pnpm test`: 46 tests fail. 37 of the 45 new tests fail until the section is built, as intended; the other 9
+  are B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only. `pnpm typecheck` passes.
+- **Files changed:** `docs/tasks/T091-plan.md`, `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, the type, the range and what happens without the section come from `src/reconcile/SPEC.md` § Config options and are not
