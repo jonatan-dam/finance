@@ -44,8 +44,9 @@ The full text is in `src/alerts/SPEC.md` § Acceptance criteria. This task has n
 criteria.
 
 - [ ] AL1 Exports, imports (only types of `src/reconcile`), no clock or network, no new dependency.
-- [ ] AL2 Before the end of a consent: at most one alert, for the lowest warning day not below the days left.
-- [ ] AL3 At the end and after it, only "consent ended"; null gives none.
+- [ ] AL2 Before the end of a consent: at most one alert, for the lowest warning day not below the days left; none for an end after the
+      year 9999.
+- [ ] AL3 At the end and after it, only "consent ended", also for an end before 1970; null gives none.
 - [ ] AL4 Days left are calendar days in the time zone, also around a change of the clock.
 - [ ] AL5 A new consent id starts again.
 - [ ] AL6 One alert per confirmed gap; none for the other gaps, `equal`, `unconfirmed` and `unknown`.
@@ -53,14 +54,18 @@ criteria.
 - [ ] AL8 The exact texts and subject, with nothing of the input but the warning day.
 - [ ] AL9 Nothing already sent is planned again; one message, each text once, with the keys for both outcomes.
 - [ ] AL10 Keys that are over are forgotten; unknown keys stay; the lists are sorted without repeats.
-- [ ] AL11 Wrong input throws `RangeError` without a value.
-- [ ] AL12 The examples A1 to A14, B1 to B6 and P1 to P8.
+- [ ] AL11 Wrong input throws `RangeError` without a value; every valid `Date` is accepted as the end of a consent.
+- [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** `src/alerts/SPEC.md` § Alert conditions (AL1 to AL12, invariants, examples A1 to A14, B1 to B6, P1 to P8), what the app
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; waits at the spec gate.
+- **Done:** `src/alerts/SPEC.md` § Alert conditions (AL1 to AL12, invariants, examples A1 to A17, B1 to B6, P1 to P8), what the app
   remembers, what runs the alerts and what the sending part must do; the import rules of `src/alerts`; matching references in the specs
-  of `src/reconcile`, `src/consent-command` and `src/check-command`. Commit: `T096: hand-off spec`.
+  of `src/reconcile`, `src/consent-command` and `src/check-command`. Commits: `T096: hand-off spec` (two).
+- **Repaired after round 1 (S7):** the SPEC said that a stored consent never has an end that `consentAlerts` refuses, which was wrong.
+  Every valid `Date` is now accepted: an end after the year 9999 gives no alert, and one before 1970 has ended (rules 2 and 3, AL2, AL3,
+  AL11, A15 to A17). § What runs the alerts now also says what happens with a wrong clock, a consent call that rejects, and any answer
+  of the sending part other than `sent`.
 - **Next step:** the spec gate. After the merge, T097; then a task for the first `Follow-up task:` line in `src/alerts/SPEC.md` § Out of
   scope.
 - **Failing checks:** none (`pnpm check:fast`: types pass, no test is affected; `pnpm public:check` passes). `pnpm check` was not run by
@@ -98,6 +103,12 @@ Decided in the spec phase, without an interview:
 - `src/alerts` gets the result of the check and imports only types. The new module `src/alert-command` calls `checkBalances` and
   `readBankConsent`. That is narrower than what `src/reconcile/SPEC.md` allowed, so its text was changed. [U]
 - A consent counts as ended from `validUntil` on, as for an import. [V] (read from `src/ingest/schedule.ts`)
+- The end of a stored consent has no limit on its year: the adapter takes what `Date.parse` accepts, and the stored document is only
+  checked for a valid instant. [V] (read from the code)
+- An end whose day is after the year 9999 gives no alert, instead of an error or a line. One odd value must not stop the alerts of the
+  other banks. The check of the stored consents stays as it is, because changing it is not in this task. [U]
+- A wrong clock ends the alert command with exit code 1, and nothing is sent or saved. The import command also gives 1 for a clock that
+  is wrong from the start. [U]
 - The days left in the examples were calculated with the time zone data of Node.js in this session. [V]
 - 12 criteria, so no split. No ADR (ADR 0003 already covers the network and the disk), no new fact and no new config option. [U]
 - How a mail is sent is an open question in the SPEC, for a later planning session to put to the owner. [?]

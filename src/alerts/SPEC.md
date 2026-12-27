@@ -75,10 +75,14 @@ For each consent, in the order of the input, at most one alert is due. The first
 1. The entry is null: no alert. A bank without a consent was never linked, or the user of the app revoked it.
 2. `now` is at or after `validUntil`: the alert **consent ended**. That is the same limit as for an import, which uses a consent only
    while `now` is before `validUntil` (`src/ingest/schedule.ts`) [V].
-3. Else the **days left** are the calendar day of `validUntil` minus the calendar day of `now`, both in `rules.timezone`, as a number
+3. The day of `validUntil` in `rules.timezone` is after the year 9999: no alert. The end comes from the aggregator and is stored
+   without a limit on its year, so this can happen; it must not stop the alerts of the other banks.
+4. Else the **days left** are the calendar day of `validUntil` minus the calendar day of `now`, both in `rules.timezone`, as a number
    of whole days. Hours do not count, so a change of the clock has no effect. It is 0 on the last day.
-4. The **nearest warning day** is the lowest number in `warnDays` that is not below the days left. When there is one, the alert **consent
+5. The **nearest warning day** is the lowest number in `warnDays` that is not below the days left. When there is one, the alert **consent
    ends soon** for that number is due. Else there is no alert.
+
+So every valid `Date` is accepted as `validUntil`. An end before 1970 has always passed, so rule 2 applies to it.
 
 The order of `warnDays` and repeated numbers have no effect. When the app did not run for some days and several warning days have
 passed, only the nearest one is due, and after the end only "consent ended". A renewal gives a new id, so the new consent starts
@@ -153,12 +157,14 @@ Both lists of keys are ascending in code-unit order (`<`) and without repeats, w
 
 - `warnDays` is empty or holds something other than a safe integer ≥ 1;
 - `timezone` is not a time zone that the runtime accepts;
-- `now` or a `validUntil` is not a valid `Date`, or its day in the time zone is not in the years 1970 to 9999, as in `src/ingest`;
+- `now` is not a valid `Date`, or its day in the time zone is not in the years 1970 to 9999, as in `src/ingest`;
+- a `validUntil` is not a valid `Date` (its year is no reason: rules 2 and 3 of §Consent that ends soon);
 - the `id` of a consent is empty.
 
-All of this is checked before any rule, so also when the consent list is empty or no alert would be due. `src/config` and
-`readBankConsent` never give such values. `balanceAlerts` and `planAlerts` have no wrong input: what they get comes from
-`checkBalances`, from these rules and from the store, which checks its own document.
+All of this is checked before any rule, so also when the consent list is empty or no alert would be due. In use, only `now` can be
+wrong, when the clock of the machine is; §What runs the alerts says what happens then. `src/config` refuses such `warnDays` and time
+zones, and `readBankConsent` gives `stored-invalid` for a stored consent without a valid end or id. `balanceAlerts` and `planAlerts`
+have no wrong input: what they get comes from `checkBalances`, from these rules and from the store, which checks its own document.
 
 #### What the app remembers
 
@@ -195,15 +201,19 @@ messages and entry file. These are the requirements for it:
 1. It reads the config and the secrets and opens the store, as `src/check-command` does. A failure there is exit code 1.
 2. It reads the list of sent keys. If that fails, it sends nothing and gives exit code 2.
 3. For every configured bank it calls `readBankConsent(store.consents, bank.id, [])` of `src/consent-command`. With an empty list of
-   accounts the result holds no links. A bank whose consent cannot be read gets a line on stderr and gives exit code 2; it is no alert,
-   and the other banks and the balances still count.
+   accounts the result holds no links. A bank whose consent cannot be read (`storage`, `stored-invalid`, or a call that rejects) gets a
+   line on stderr and gives exit code 2; it is no alert, and the other banks and the balances still count.
 4. It calls `checkBalances(store.imports, config)` of `src/reconcile` once.
 5. It calls `consentAlerts` with `alerts.consent_warn_days`, `sync.timezone` and a `now` that it reads after step 3, then
-   `balanceAlerts`, and then `planAlerts` once with both results.
-6. When there is a message, it gives it to the sending part once, and never tries again in the same run.
+   `balanceAlerts`, and then `planAlerts` once with both results. When reading `now` throws, or `consentAlerts` refuses it, the clock
+   is wrong: the command sends and saves nothing, writes a fixed line on stderr and gives exit code 1. The next run does everything
+   again.
+6. When there is a message, it gives it to the sending part once, and never tries again in the same run. Any answer other than `sent`,
+   and a call that rejects, count as not sent.
 7. It saves `keysIfSent` when the message was sent, else `keysIfNotSent`, and only when the list differs from the one that was read.
-8. Exit codes: 0 when nothing was new, or when everything was sent and saved; 1 when the command was refused; 2 when a consent or the
-   list could not be read, the message was not sent, or the list was not saved. An alert that was sent and saved is no reason for 2.
+8. Exit codes: 0 when nothing was new, or when everything was sent and saved; 1 when the command was refused or the clock is wrong; 2
+   when a consent or the list could not be read, the message was not sent, or the list was not saved. An alert that was sent and saved
+   is no reason for 2.
 
 It writes nothing else to the store, contacts no bank and no Actual server, and never prints a key, an address, an amount or a day. An
 outside scheduler starts it after the import command, so that it sees what is stored then.
@@ -237,10 +247,11 @@ TBD (spec phase)
 - [ ] AL1 `src/alerts/index.ts` exports exactly the functions `consentAlerts`, `balanceAlerts` and `planAlerts` and the types `Alert`,
       `AlertConditions`, `ConsentEnd`, `AlertMessage` and `AlertPlan`. The module's files import, apart from each other, only types
       from `src/reconcile/index.ts`; they use no package, `node:` built-in, network, timer or clock, and there is no new dependency.
-- [ ] AL2 A consent that has not ended gives no alert when it has more days left than every warning day. Else exactly one is due, for
-      the lowest warning day that is not below the days left, whatever the order of `warnDays` and with repeated numbers.
-- [ ] AL3 At `validUntil` and after it, only "consent ended" is due; one millisecond before it, only "consent ends soon". Null gives no
-      alert, and the other entries keep their order. `over` is empty.
+- [ ] AL2 A consent that has not ended gives no alert when it has more days left than every warning day, or when the day of its end in
+      `timezone` is after the year 9999. Else exactly one is due, for the lowest warning day that is not below the days left, whatever
+      the order of `warnDays` and with repeated numbers.
+- [ ] AL3 At `validUntil` and after it, only "consent ended" is due, also for an end before 1970. One millisecond before an end up to the
+      year 9999, only "consent ends soon" is due. Null gives no alert, and the other entries keep their order. `over` is empty.
 - [ ] AL4 Days left are calendar days in `timezone`: the result changes at midnight there, also in a week in which the clock changes in
       either direction, and it differs between two time zones where their calendar days differ.
 - [ ] AL5 A consent with a new id gives alerts with new keys, so `planAlerts` plans them although those of the old id were sent.
@@ -256,8 +267,8 @@ TBD (spec phase)
 - [ ] AL10 A key that is over is missing from `keysIfNotSent`, and from `keysIfSent` too, and is planned when it is due in a later run.
       A key that is both over and due counts as not over. A key of an unknown form stays. Both lists are ascending and without repeats.
 - [ ] AL11 Each wrong input of §Wrong input throws `RangeError`, also with an empty consent list where it is not about a consent, and
-      the message holds no value.
-- [ ] AL12 The examples A1 to A14, B1 to B6 and P1 to P8 give the results shown.
+      the message holds no value. No valid `Date` as `validUntil` throws, up to the first and the last one that JavaScript has.
+- [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
 ### Tax-card gap
 
@@ -275,6 +286,7 @@ Alert conditions (property tests):
 
 - The functions are pure: the same input gives the same result, and no argument is changed.
 - For every consent, time and set of warning days, at most one alert is due.
+- Whatever valid `Date` one consent has as `validUntil`, `consentAlerts` gives a result, and the alerts of the other consents stay the same.
 - As `now` moves forward for one consent, the alerts that become due have ever lower warning days and then "consent ended"; none comes
   back.
 - Two different conditions never have the same key, and the same condition always has the same key and text.
@@ -309,6 +321,9 @@ Every example and fixture carries `"_synthetic": true`.
 | A12 other order | as A1, `warnDays` `[3, 14, 3]` | 2026-02-28T23:00:00.000Z | 14 | `consent-ending:14:c1` |
 | A13 no consent | null | 2026-03-01T12:00:00.000Z | – | none |
 | A14 several banks | `c2` 2026-03-01T12:00:00.000Z; null; `c1` as A1 | 2026-03-12T12:00:00.000Z | –; –; 3 | `consent-ended:c2`, `consent-ending:3:c1` |
+| A15 end after the year 9999 | `c2` 9999-12-31T23:59:59.000Z; `c1` as A1 | 2026-03-12T12:00:00.000Z | –; 3 | `consent-ending:3:c1` |
+| A16 the same end, `now` near it | `c2` as A15 | 9999-12-31T12:00:00.000Z | – (with `UTC`: 0) | none (with `UTC`: `consent-ending:3:c2`) |
+| A17 end before 1970 | `c1` 1969-06-01T12:00:00.000Z | 2026-03-01T12:00:00.000Z | – | `consent-ended:c1` |
 
 ### Balance alerts
 
