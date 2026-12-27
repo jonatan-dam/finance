@@ -5,18 +5,17 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 ## Purpose
 
 The composition root of one balance check. The user of the app or an outside scheduler starts it. It reads the instance config
-and the two store secrets, opens the store, calls `checkBalances` (`src/reconcile/SPEC.md` §Balance check) and prints one line
-per configured account, by default without amounts and dates, and gives an exit code. How balances are compared is the work of
-`checkBalances`; this module repeats none of it.
+and the two store secrets, opens the store, calls `checkBalances` (`src/reconcile/SPEC.md` §Balance check) and `findTransfers`
+(§Transfer matching there), prints one line per configured account and one for the transfers, by default without amounts and dates,
+and gives an exit code. How balances are compared and transfers are matched is the work of these two functions; this module repeats
+none of it.
 
 The command comes in parts, each tested and merged on its own:
 
 1. `runCheckCommand`, with everything from the process injected (§Check command). T090 specifies it, T093 builds it.
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§Entry file). T094
    specifies and builds them.
-3. The line of the transfers, after transfer matching is built.
-
-§Out of scope lists the tasks in this order.
+3. The line of the transfers and `--show-transfers` (§Output, CT1 to CT11). T095 specifies and builds them.
 
 ## Public API (TypeScript signatures)
 
@@ -35,15 +34,15 @@ export type CheckCommandIo = {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Absolute path of this repository; a secrets directory inside it is refused. */
   readonly repoDir: string;
-  /** Whether stdout is a terminal. Amounts are printed only when it is. */
+  /** Whether stdout is a terminal. Amounts and single transfers are printed only when it is. */
   readonly stdoutIsTerminal: boolean;
-  /** Writes one line to stdout: the result of an account. */
+  /** Writes one line to stdout: the result of an account or of the transfers. */
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals. */
   readonly err: (line: string) => void;
 };
 
-/** Checks the stored balances of every configured account; resolves with the exit code. Never rejects. */
+/** Checks the stored balances and finds the transfers of the configured accounts; resolves with the exit code. Never rejects. */
 export function runCheckCommand(io: CheckCommandIo): Promise<0 | 1 | 2>;
 ```
 
@@ -56,6 +55,9 @@ export function accountLines(check: AccountBalanceCheck, showAmounts: boolean): 
 
 /** Whether the result gives exit code 2 (§Exit codes). Pure. */
 export function needsAttention(check: AccountBalanceCheck): boolean;
+
+/** The lines of the transfers (§Output): one, and with `showTransfers` those of the pairs and the groups. Pure. */
+export function transferLines(check: TransferCheck, showTransfers: boolean): readonly string[];
 ```
 
 #### Order of a command
@@ -63,20 +65,22 @@ export function needsAttention(check: AccountBalanceCheck): boolean;
 A failure in steps 1 to 3, 5 or 6 is a refusal: exit code 1 and its message (§Messages). The first one is reported, and nothing
 has been written on `out`.
 
-1. **Arguments.** The only argument is `--show-amounts`, at most once. Anything else, a repeated `--show-amounts` included, is
-   refused without being repeated in the message, because it could be a pasted secret.
-2. **Terminal.** With `--show-amounts`, `stdoutIsTerminal` must be true, so that amounts do not end up in a log file or in a
-   mail of the scheduler. Nothing of the config, the secrets or the store has been read yet. Without the option,
-   `stdoutIsTerminal` has no effect.
+1. **Arguments.** The only arguments are the two options `--show-amounts` and `--show-transfers`, each at most once, alone or
+   together, in any order. Anything else, a repeated option included, is refused without being repeated in the message, because it
+   could be a pasted secret.
+2. **Terminal.** With one of the options, or both, `stdoutIsTerminal` must be true, so that amounts do not end up in a log file or
+   in a mail of the scheduler. The message names the option; with both, the one that comes first in `args`. Nothing of the config,
+   the secrets or the store has been read yet. Without an option, `stdoutIsTerminal` has no effect.
 3. **Config**: `configPathFromEnv(env)`, then `loadConfig`.
-4. **No account.** When no account is configured, the command prints `no account is configured` and gives 0. It reads no secret
-   and opens no store.
+4. **No account.** When no account is configured, the command prints only `no account is configured` and gives 0, with every
+   option. It reads no secret and opens no store, and there is no line of the transfers.
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes.
 6. **Store**: `openStore`. The key is overwritten with zeros once `openStore` has returned. From here on the store is closed
    before the command resolves, whatever happens.
-7. **Check**: `checkBalances(store.imports, config)`, called once.
-8. **Lines** of every account, in config order (§Output), then the exit code (§Exit codes). All lines are made before the first
-   one is written.
+7. **Check**: `checkBalances(store.imports, config)`, called once. When it is done, `findTransfers(store.imports, config)`, also
+   called once, whatever the first one gave and with or without an option.
+8. **Lines** of every account, in config order, then those of the transfers (§Output), then the exit code (§Exit codes). All lines
+   are made before the first one is written.
 
 The command reads no fact, sends no request and contacts no bank and no Actual server.
 
@@ -93,8 +97,11 @@ The command writes no row of the store. Opening the store can create or migrate 
 The command can run at any time, also during an import, and has no lock of its own. `checkBalances` reads in an order in which an
 import at the same time does no harm (`src/reconcile/SPEC.md` §Reading the stored data). SQLite lets it read while another
 connection has begun to write, but not in the short moment in which that write is completed [L]. It then waits, at most for the
-store's busy timeout. After that the store gives an error: `store: open-failed` in step 6, or `error, storage` for the account in
-step 7.
+store's busy timeout. After that the store gives an error: `store: open-failed` in step 6, or in step 7 `error, storage` for the
+account or `error, <account>, storage` for the transfers.
+
+The two calls of step 7 read one after the other. An import that commits in between can add records that only the transfers see.
+That does no harm: the lines of the accounts say nothing about single records, and the next command sees both.
 
 #### Stop signal
 
@@ -105,9 +112,9 @@ there leaves a file that the next command can open [L]. So the entry file handle
 #### Output
 
 Every line of `out` and `err` is one of the forms below. `<account>` is an id from the config, `<n>` is a decimal integer, and
-`<reason>` and `<code>` are values of the types in `src/reconcile`. Nothing else is printed: no balance, record, description,
-record id, `rawRef`, nickname, bank, secret or path. The one path is that of the config file, in the lines of
-`formatConfigIssues`.
+`<reason>` and `<code>` are values of the types in `src/reconcile`. Nothing else is printed: no balance, description, record id,
+`rawRef`, nickname, bank, secret or path, and of a record only what `--show-transfers` adds. The one path is that of the config
+file, in the lines of `formatConfigIssues`.
 
 On `out`, for each configured account, by the `kind` of its result:
 
@@ -132,6 +139,33 @@ no separators, with `-` when it is negative and no sign otherwise. It is made fr
 floating point. A positive difference means that the bank's balance is higher than the records explain
 (`src/reconcile/SPEC.md` §Balance check). `unknown` and `error` have the same line with and without the option.
 
+<a id="transfers"></a>
+
+**Transfers** (T095). After the lines of all accounts comes one line for the result of `findTransfers`, by its `kind`. It is the
+same with and without the options and has no amount and no day:
+
+| `kind` | Line |
+|---|---|
+| `matched` | `transfers: matched, pairs <n>, ambiguous groups <n>` |
+| `not-configured` | `transfers: not-configured` |
+| `error` | `transfers: error, <account>, <code>` |
+
+The numbers are the lengths of `pairs` and `ambiguous`. With `--show-transfers`, more lines follow for `matched`, in this order:
+
+- One line for each pair, in the order of `pairs`:
+  `transfer from <account> on <day> to <account> on <day>, <amount> kr`. The first account and day are those of `from`, the second
+  those of `to`. The one amount is that of `to`, so it is positive and has no sign.
+- For each ambiguous group, in the order of `ambiguous`, one line for each of its records, in the order of the group:
+  `ambiguous group <n>: <account> on <day>, <amount> kr`. `<n>` counts the groups from 1. The amount is that of the record: with `-`
+  when money went out.
+
+`<day>` is the record's `bookingDate`, and `<amount>` is as above. For `not-configured` and `error`, `--show-transfers` adds nothing.
+There is no limit on the number of lines, and no line says that something was left out.
+
+The two options do not depend on each other: `--show-amounts` changes only the lines of the accounts, and `--show-transfers` only
+adds lines after that of the transfers. A pair means "these two look like one transfer", not a proof (`src/reconcile/SPEC.md`
+§Transfer matching).
+
 #### Messages
 
 On `err`, each line starts with `finance check: `. A message of several lines is one call of `err` per line. Nothing but these
@@ -139,8 +173,8 @@ messages is written on `err`.
 
 | Cause | Rest of the line |
 |---|---|
-| Arguments | `usage: [--show-amounts]` |
-| Terminal | `--show-amounts needs a terminal as standard output` |
+| Arguments | `usage: [--show-amounts] [--show-transfers]` |
+| Terminal | `<option> needs a terminal as standard output`, with `--show-amounts` or `--show-transfers` (step 2) |
 | Config | the lines of `formatConfigIssues` |
 | Secrets | the text of `formatSecretError` |
 | Store | `store: <kind>`, with the kind of `StoreOpenError` |
@@ -148,12 +182,14 @@ messages is written on `err`.
 
 #### Exit codes
 
-- **0**: every account is `equal`, `unconfirmed` or `unknown`. Also 0 when no account is configured.
+- **0**: every account is `equal`, `unconfirmed` or `unknown`, and the transfers are `matched` or `not-configured`. Also 0 when no
+  account is configured.
 - **1**: refused (§Order of a command), or ended by an exception. No line was written on `out`.
-- **2**: at least one account is `mismatch` or `error`.
+- **2**: at least one account is `mismatch` or `error`, or the transfers are `error`, also when every account is `equal`.
 
-Neither `--show-amounts` nor the counts change the code. So 0 does not mean that every balance is right: an account of which
-nothing could be compared is named `unknown` in its line.
+Neither the options nor the counts change the code. So 0 does not mean that every balance is right: an account of which
+nothing could be compared is named `unknown` in its line. Nor does it mean that every transfer was paired: a group can stay
+ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows the pairs).
 
 #### Failures
 
@@ -164,6 +200,9 @@ nothing could be compared is named `unknown` in its line.
 - An exception from closing the store is ignored.
 - A failure of one account is its `error` line; the other accounts are still checked (`src/reconcile/SPEC.md` §Reading the stored
   data).
+- When the records of one account cannot be read, the transfers are `error` with that account, without any pair. The lines of the
+  accounts stay as they are. An account without balance check settings can have this failure too: the balance check does not read
+  its records, so its own line is still `unknown, not-configured`.
 
 #### Input from outside
 
@@ -171,12 +210,12 @@ nothing could be compared is named `unknown` in its line.
 |---|---|
 | Arguments | refused (step 1) |
 | Config, secrets, store file | refused (§Messages); the limits are those of `src/config`, `src/secret-refs` and `src/store`. A missing store file is created (§Effect on the store) |
-| Stored balances, state and records | `error` for that account; nothing is skipped or repaired. Their number has no limit here, as in `src/reconcile` |
+| Stored balances, state and records | `error` for that account, or for the transfers; nothing is skipped or repaired. Their number has no limit here, as in `src/reconcile` |
 
 #### Imports and disk
 
 `src/check-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store` and `src/reconcile`.
-From the last one it uses only `checkBalances` and types. It imports no package and no `node:` built-in, adds no dependency and
+From the last one it uses only `checkBalances`, `findTransfers` and types. It imports no package and no `node:` built-in, adds no dependency and
 does not use the global `process`. Disk is reached only through those modules. Only the file `src/check-command/start.ts` imports
 `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
@@ -261,8 +300,8 @@ Requirements for whoever starts the command, by hand or with a scheduler. The ap
   its own [L].
 - A scheduler or service manager runs `node --disable-sigusr1 <repository>/src/check-command/main.ts` itself and does not go
   through `pnpm`. It then sees the exit code, or the signal, of the command itself. The `package.json` script is for use by hand.
-- A scheduler gives no arguments. `--show-amounts` is for use by hand, and a scheduler that gives the command a terminal would get
-  the amounts in its log.
+- A scheduler gives no arguments. `--show-amounts` and `--show-transfers` are for use by hand, and a scheduler that gives the command
+  a terminal would get the amounts in its log.
 - The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. No secret is put in the environment or in an argument.
 - It is best started after the import command has ended, because it checks what is stored at that moment. Starting it during an
   import is safe (§Effect on the store).
@@ -280,16 +319,22 @@ test does it. It uses synthetic data only: the test store and the test config of
 `balance_check`. A comparison needs balances of two days, so the import has run on two days. When the test bank's data
 give no comparison, H2 can only show that the lines are the same as in H1; the result then says so.
 
-The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T094: never
-an amount, date of a balance, account, path or real value. Lines that `pnpm` itself adds do not count in any step.
+For H6, the test config also has the section `reconcile` (§Config options). When the test bank's data give no pair and no group, H6
+can only show that the lines are the same as in H1; the result then says so.
+
+The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T094 for H1
+to H5 and of T095 for H6 and H7: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
+itself adds do not count in any step.
 
 | # | Step | Expected |
 |---|---|---|
-| H1 | `pnpm finance:check` in a terminal | one line for each configured account, in the order of the config, without an amount or a day |
+| H1 | `pnpm finance:check` in a terminal | one line for each configured account, in the order of the config, then the line of the transfers, all without an amount or a day |
 | H2 | `pnpm finance:check --show-amounts` in a terminal | the lines of H1; an account that was compared also has its days and its difference, and its gaps follow |
 | H3 | `node --disable-sigusr1 src/check-command/main.ts --show-amounts`, once with stdout to a file and once through a pipe to `cat` | both times only `finance check: --show-amounts needs a terminal as standard output`; the file is empty |
 | H4 | The scheduler starts the command as §Starting the command says | the scheduler reports 0, or 2 when a line of H1 says `mismatch` or `error`; its log has the lines of H1 |
 | H5 | Read the output of H1, H3 and H4, also in the scheduler's log | no amount, day, balance, description, nickname or path |
+| H6 | `pnpm finance:check --show-transfers` in a terminal | the lines of H1, then as many pairs and ambiguous groups as the line of the transfers says; each has its accounts, booking dates and amounts, and no description or record id |
+| H7 | H3 with `--show-transfers` | both times only `finance check: --show-transfers needs a terminal as standard output`; the file is empty |
 
 If a step fails, a new task repairs it before first use.
 
@@ -305,8 +350,8 @@ uses the internet, a real key or the instance config.
       module's source files (not its tests) finds only the imports that §Imports and disk allows, and `start.ts` is the only one
       that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/check-command/start.ts` to
       the list of importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
-- [ ] CK2 Each of these `args` gives 1, the line `finance check: usage: [--show-amounts]` and nothing on `out`:
-      `["--show-amount"]`, `["--show-amounts", "--show-amounts"]`, `["--show-amounts=1"]`, `[""]`, `["--show-transfers"]`,
+- [ ] CK2 (amended by CT2) Each of these `args` gives 1, the usage line of §Messages and nothing on `out`:
+      `["--show-amount"]`, `["--show-amounts", "--show-amounts"]`, `["--show-amounts=1"]`, `[""]`,
       `["--show-amounts", "x"]` and an argument with a marker, which is in no line. The result is the same with
       `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
 - [ ] CK3 `["--show-amounts"]` with `stdoutIsTerminal` false gives 1, the terminal message of §Messages and nothing on `out`, also
@@ -386,20 +431,84 @@ still hold.
       lines to `out` and to `err` just before its result, every line arrives, also with a slow reader. The examples K13 to K17 pass
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
-Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2).
+### Transfers (T095)
+
+Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, with the line of the
+transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
+
+- [ ] CT1 (amends CK1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
+      exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
+- [ ] CT2 (amends CK2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers]`. Besides the `args` of CK2, each
+      of these gives 1, that line and nothing on `out`: `["--show-transfer"]`, `["--show-transfers=1"]`,
+      `["--show-transfers", "--show-transfers"]`, `["--show-transfers", "x"]`,
+      `["--show-amounts", "--show-transfers", "--show-amounts"]` and `["--show-transfers", <marker>]`, with the marker in no line. The
+      result is the same with `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
+- [ ] CT3 With `stdoutIsTerminal` false, `["--show-transfers"]` gives 1, only the terminal message with `--show-transfers`, and
+      nothing on `out`. With both options the message names the first one in `args`, in both orders. This also holds with
+      `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` unset. With a valid config and secrets, no store file has been made.
+- [ ] CT4 With no account in the config, the command prints exactly `no account is configured` and gives 0, with
+      `--show-transfers` and with both options in a terminal, also with `FINANCE_SECRETS_DIR` unset. No store file is made.
+- [ ] CT5 `transferLines` without `showTransfers` gives exactly the one line of §Output for `matched` with different numbers of pairs
+      and groups, 0 of each included, for `not-configured`, and for `error` with each code. With `showTransfers` it gives the same
+      line first. For `not-configured`, `error` and `matched` with two empty lists nothing follows.
+- [ ] CT6 With `showTransfers`, the lines of two pairs and of two groups, one with three and one with four records, follow as in
+      §Output: pairs first, each list in the order of the result, and the groups counted from 1. The amounts 5, 123456 and
+      `Number.MAX_SAFE_INTEGER` øre of a pair give `0.05`, `1234.56` and `90071992547409.91`, never with a sign. A record in a group
+      with −12000 øre gives `-120.00`.
+- [ ] CT7 A command prints the line of the transfers once, after the lines of all accounts and their gaps, for the result that
+      `findTransfers` gives for the stored data: with the section, without it, and with an account whose records cannot be read
+      (`storage` and `stored-invalid`). `stdoutIsTerminal` true and false give the same lines when there is no option.
+- [ ] CT8 For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
+      orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
+      `--show-transfers` only adds the lines of the pairs and groups at the end.
+- [ ] CT9 The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and without the
+      options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
+      and 2.
+- [ ] CT10 With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+      without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
+      amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
+      `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
+      those of a record that is in no pair and no group.
+- [ ] CT11 With `--show-transfers` and with stdout as a pipe, a regular file and `/dev/null`, the repository's own `main.ts` gives K22:
+      exit code 1, nothing on stdout and only the terminal message on stderr; when the store path names no file, none has been made.
+      In a copy that sets `isTTY` as in CE6, K20 gives its lines and exit code. The examples K18 to K25 pass as tests, and every
+      fixture carries `"_synthetic": true` where it has a place for it.
+
+**Approved tests that this part changes.** The test-writer changes them only as listed. Everything else in them stays:
+
+| File | Change |
+|---|---|
+| `src/check-command/check-command.exports.test.ts` | the values used from `src/reconcile`, with the title of that test (CT1) |
+| `tests/helpers/check-command.ts` | the text of the usage message; the forms of lines on stdout and stderr; the checks after each command and the functions that read lines, so that they know the lines of the transfers and their `error` with exit code 2 |
+| `src/check-command/run.refusals.test.ts` | `["--show-transfers"]` leaves the list of CK2; one line more in the numbers of lines of a complete command |
+| `src/check-command/run.results.test.ts` | the line `transfers: not-configured` at the end of the lines of a complete command; one more in the numbers of lines |
+| `src/check-command/run.properties.test.ts` | only what the lines of the transfers need, and the invariants below |
+| `fixtures/check-command/examples.json` | the same last line in K1 to K3, K5 to K8 and K11; the usage message in K10; its comment |
+| `fixtures/check-command/entry-examples.json` | the same last line in K16; its comment |
+
+`src/check-command/run.examples.test.ts` and `tests/helpers/check-entry.ts` change only if K18 to K25 are put in these two fixtures,
+and then only to read them.
+
+Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6).
 
 ## Invariants
 
-Property tests with generated configs and stored data, with and without `--show-amounts`:
+Property tests with generated configs, with and without the section `reconcile`, and stored data, with every combination of
+`--show-amounts` and `--show-transfers`:
 
 - `runCheckCommand` resolves with 0, 1 or 2 and never rejects.
 - With code 1 nothing is written on `out`. With code 0 or 2 nothing is written on `err`.
-- With code 0 or 2 every configured account has exactly one line that is not the line of a gap, in config order (or there is the
-  one line `no account is configured`).
-- The code is 2 exactly when a line of an account says `mismatch` or `error`.
+- With code 0 or 2 every configured account has exactly one line that is not the line of a gap, in config order, and after all of
+  them comes exactly one line that starts with `transfers: ` and has a form of §Output for the transfers (or there is only the line
+  `no account is configured`).
+- The code is 2 exactly when a line of an account says `mismatch` or `error`, or the line of the transfers says `error`.
 - An account of which nothing could be compared is never shown as `equal`.
-- The output without the option is the output with it, without the lines of the gaps and without everything from `, from ` on.
-- Reading each `<amount>` back with `parseMoney` gives the øre of the result.
+- The output without `--show-amounts` is the output with it, without the lines of the gaps and without everything from `, from ` on
+  in the lines of the accounts.
+- The output without `--show-transfers` is the output with it, without the lines after that of the transfers.
+- With `--show-transfers`, the numbers of pairs and of different groups that are shown are those in the line of the transfers.
+- Reading each `<amount>` back with `parseMoney` gives the øre of the result, and the lines of the transfers read back are the result
+  of `findTransfers` without the record ids.
 - The rows of the store are the same before and after a command.
 - The same stored data and config give the same output.
 
@@ -407,7 +516,7 @@ Of the entry file (T094; CE2, CE3, CE5 and CE6 test these, no property test is n
 
 - Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the app but `main.ts` is loaded and no
   file of the instance is read.
-- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result is printed.
+- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result or a record is printed (also CT11).
 
 Money is integer øre; no floating point for money. No rate, limit or tax literal in code.
 
@@ -421,6 +530,8 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 - "as B3" means that the store holds the balances, the records and the imported day of example B3 of `src/reconcile/SPEC.md`
   §Synthetic examples for that account.
 - The first line on stdout is always `acc-001: unknown, not-configured`. The table leaves it out where another line is shown.
+- For K1 to K17 the config has no section `reconcile`. So the last line on stdout is always `transfers: not-configured` when a line of
+  an account is shown, and the table leaves it out.
 - `stdoutIsTerminal` is true. Lines on stderr are shown without `finance check: `.
 
 | # | Situation | stdout | stderr | Exit |
@@ -434,7 +545,7 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 | K7 pending in the balance | K2 with `includes_pending` true | `acc-003: unknown, balance-includes-pending`; `acc-004: unknown, balance-includes-pending` | nothing | 0 |
 | K8 wrong stored data | `acc-003` as B1, but the `rawRef` of its record of 03-02 is `raw:acc-004:2`; `acc-004` as B1 | `acc-003: error, stored-invalid`; `acc-004: equal, compared 2, newer not compared 0, gaps 0` | nothing | 2 |
 | K9 no account | `accounts` is `[]` | only `no account is configured` | nothing | 0 |
-| K10 unknown argument | `--show-amount` | nothing, also not for `acc-001` | `usage: [--show-amounts]` | 1 |
+| K10 unknown argument | `--show-amount` | nothing, also not for `acc-001` | `usage: [--show-amounts] [--show-transfers]` | 1 |
 | K11 no store file | the store path names a file that does not exist | `acc-003: unknown, too-few-balances`; `acc-004: unknown, too-few-balances` | nothing; an empty store has been made | 0 |
 | K12 wrong key | K1 with another store key of 32 bytes | nothing, also not for `acc-001` | `store: wrong-key` | 1 |
 
@@ -448,6 +559,23 @@ Entry file (T094), started as a process with the setup of K2; stderr is shown wi
 | K16 to a pipe | with the flag | the lines of K2 | nothing | 2 |
 | K17 amounts to a pipe | with the flag and `--show-amounts` | nothing | as K4 | 1 |
 
+Transfers (T095). The setup is the same, but the config has `reconcile` `{ "transfer_match_days": 3 }` unless stated. A record is
+`(booking date, amount in øre)`, with dates as month-day of 2026; all are booked and have the number 1 in their `rawRef`. "The records
+of K19" are, without any stored balance: `acc-001` (03-10, 20000); `acc-003` (03-02, −50000) and (03-10, −20000); `acc-004`
+(03-03, 50000) and (03-10, 20000). Here the table shows all lines, `acc-001` included; "the lines of K1" are those of its three
+accounts.
+
+| # | Situation | stdout | stderr | Exit |
+|---|---|---|---|---|
+| K18 no transfer | K1 | the lines of K1; `transfers: matched, pairs 0, ambiguous groups 0` | nothing | 0 |
+| K19 a pair and a group | the records of K19 | `acc-001: unknown, not-configured`; `acc-003: unknown, too-few-balances`; `acc-004: unknown, too-few-balances`; `transfers: matched, pairs 1, ambiguous groups 1` | nothing | 0 |
+| K20 K19 with the transfers | K19 with `--show-transfers` | the lines of K19; `transfer from acc-003 on 2026-03-02 to acc-004 on 2026-03-03, 500.00 kr`; `ambiguous group 1: acc-001 on 2026-03-10, 200.00 kr`; `ambiguous group 1: acc-003 on 2026-03-10, -200.00 kr`; `ambiguous group 1: acc-004 on 2026-03-10, 200.00 kr` | nothing | 0 |
+| K21 both options | K2 and two more records, `acc-003` (03-01, −50000) and `acc-004` (02-28, 50000), with `["--show-transfers", "--show-amounts"]` | the lines of K3 (`acc-001` first); `transfers: matched, pairs 1, ambiguous groups 0`; `transfer from acc-003 on 2026-03-01 to acc-004 on 2026-02-28, 500.00 kr` | nothing | 2 |
+| K22 no terminal | K20 with `stdoutIsTerminal` false | nothing | `--show-transfers needs a terminal as standard output` | 1 |
+| K23 both, no terminal | K21 with `stdoutIsTerminal` false | nothing | as K22 | 1 |
+| K24 records that cannot be read | K1, and `acc-001` has a stored document that is not a record | the lines of K1; `transfers: error, acc-001, stored-invalid` | nothing | 2 |
+| K25 no section | K1 without `reconcile`, with `--show-transfers` | the lines of K1; `transfers: not-configured` | nothing | 0 |
+
 ## Config options
 
 No new config option and no fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
@@ -457,28 +585,27 @@ No new config option and no fact. The command reads these existing fields (`src/
 | `accounts[]` | list | required | one line per account, in this order | see `config/example.json` |
 | `store.path_ref`, `store.key_ref` | secret references | required | the store | `"secret:store-path"` |
 
-`checkBalances` reads the settings of the balance check itself (`src/reconcile/SPEC.md` §Config options). The two environment
-variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The one argument:
+`checkBalances` reads the settings of the balance check itself, and `findTransfers` the optional section `reconcile`
+(`src/reconcile/SPEC.md` §Config options). The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The two
+arguments:
 
 | Name | Default | Description |
 |---|---|---|
-| `--show-amounts` | absent: no amounts and no days | also prints the days and the differences; only when stdout is a terminal |
+| `--show-amounts` | absent: no amounts and no days in the lines of the accounts | also prints the days and the differences; only when stdout is a terminal |
+| `--show-transfers` | absent: only the numbers of pairs and groups | also prints each pair and each ambiguous group; only when stdout is a terminal |
 
 The store's busy timeout and `maxScenarioBytes` are technical constants that the plan chooses, as in the other commands.
 
 ## Out of scope
 
-Built later, in this order:
-
-- The function that runs the balance check (CK1 to CK12): T093.
-- The entry file and the script `finance:check` (§Entry file, CE1 to CE12): T094.
-- T095: Check command: show the transfers, by `src/reconcile/SPEC.md` §What shows the pairs. It comes after the config
-  section (T091) and the matching (T092). Its spec phase adds the line, `--show-transfers` and the exit codes here, and names the
-  approved tests that this changes, such as the usage message and `["--show-transfers"]` in CK2.
+The three parts of the command (§Purpose) have their own tasks: T093, T094 and T095. No part is left for a later task.
 
 Not part of the command:
 
-- Any change to the rules or the results of the balance check, and correcting a record, a balance or an entry in Actual.
+- Any change to the rules or the results of the balance check or the matching, and correcting a record, a balance or an entry in
+  Actual.
+- Creating or linking transfers in Actual, storing pairs, and letting the user of the app confirm, reject or settle one.
+- Naming records without a partner, and a shorter list of transfers, for example of one account, of a period or up to a number.
 - Comparing Actual's balance with the bank's balance: the push command, with a spec of its own.
 - Alerts (roadmap G5): they call `checkBalances` themselves, not this command.
 - Checking one account only, a period, and output in another format such as JSON.
@@ -504,7 +631,11 @@ Not part of the command:
   lines show it, but the exit code does not [U]. The import command and the push command create a store in the same way.
 - An account that stays `unknown` for a long time never changes the exit code. Whether that needs attention is for the alerts to
   decide (`src/reconcile/SPEC.md` §What alerts read) [U].
-- A terminal can keep what it shows, for example in its scroll-back or in a recording. `--show-amounts` cannot prevent that; it only
-  keeps amounts out of files and pipes [U].
+- A terminal can keep what it shows, for example in its scroll-back or in a recording. The two options cannot prevent that; the check
+  for a terminal only keeps amounts out of files and pipes [U].
+- `--show-transfers` prints every pair that the stored records give, so the list grows with the store [L]. Whether a limit to a period
+  is needed shows in use [U]; it would be a new task.
+- How often a pair that is shown is no real transfer is unknown [?] (`src/reconcile/SPEC.md` §Open questions). The command only shows
+  it.
 - That a read works while another connection has begun to write follows from how SQLite locks its file with the default journal
   mode [L]. CK6 tests it.

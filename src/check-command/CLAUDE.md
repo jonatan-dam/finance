@@ -1,18 +1,21 @@
 # src/check-command
 
-Purpose: Composition root of one balance check: config, the two store secrets, store, one call of `checkBalances`, and one line
-per account.
+Purpose: Composition root of one balance check: config, the two store secrets, store, one call each of `checkBalances` and
+`findTransfers`, one line per account and one for the transfers.
 Read SPEC.md first. Public API: `src/check-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants
 - `runCheckCommand` never rejects. Exit codes: 0 every account `equal`, `unconfirmed` or `unknown`; 1 refused; 2 an account is
-  `mismatch` or `error`.
-- How balances are compared belongs to `src/reconcile`: never repeat or adjust it here.
-- Every configured account has its line, and an `unknown` one is always named as such, never as `equal`.
-- Without `--show-amounts`, output holds only configured account ids, kinds, reasons, codes and counts: never an amount or a date.
-- `--show-amounts` adds only days and differences, and is refused when stdout is not a terminal, before the config is read.
-- Never a balance, record, description, record id, `rawRef`, nickname, secret or path in the output (only the lines of
-  `formatConfigIssues` name the config file). A refusal never repeats an argument.
+  `mismatch` or `error`, or the transfers are `error`. Transfers `not-configured` and ambiguous groups never change the code (T095).
+- How balances are compared and transfers are matched belongs to `src/reconcile`: never repeat or adjust it here.
+- Every configured account has its line, and an `unknown` one is always named as such, never as `equal`. The line of the transfers
+  comes after them.
+- Without an option, output holds only configured account ids, kinds, reasons, codes and counts: never an amount or a date.
+- `--show-amounts` adds only days and differences. `--show-transfers` adds only the account ids, booking dates and amounts of pairs and
+  ambiguous groups. They are independent. Each is refused when stdout is not a terminal, before the config is read.
+- Never a balance, description, record id, `rawRef`, nickname, secret or path in the output (only the lines of
+  `formatConfigIssues` name the config file). A record's `id` can hold its text, so it is never printed. A refusal never repeats an
+  argument.
 - The command writes no row of the store. Only `openStore` can create or migrate the file (SPEC §Effect on the store).
 - It contacts no bank and no Actual server, reads no fact and opens no port.
 - Money is integer øre; never a float for money. Amounts are printed with core's `toDecimalString`.
@@ -21,7 +24,7 @@ Read SPEC.md first. Public API: `src/check-command/index.ts` (nothing else is im
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts` (only in `start.ts`), `src/store/index.ts`,
-  `src/reconcile/index.ts` (only `checkBalances` and types).
+  `src/reconcile/index.ts` (only `checkBalances`, `findTransfers` and types).
 - No package, no `node:` built-in, no global `process`. Only the entry file `main.ts` may import `node:module` and `node:path` and use
   the global `process` and `import.meta`; of the app it imports only this module's index file.
 - Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.

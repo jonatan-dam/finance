@@ -25,10 +25,61 @@ Not in this task:
 - The push command's balance comparison, and alerts (roadmap G5), which do not read the transfers.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/check-command/SPEC.md` § Acceptance criteria, "Transfers (T095)". Section names and example numbers are those of that SPEC.
+The table under the criteria there names the approved tests that change.
+
+Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, with the line of the
+transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
+
+- [ ] CT1 (amends CK1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
+      exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
+- [ ] CT2 (amends CK2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers]`. Besides the `args` of CK2, each
+      of these gives 1, that line and nothing on `out`: `["--show-transfer"]`, `["--show-transfers=1"]`,
+      `["--show-transfers", "--show-transfers"]`, `["--show-transfers", "x"]`,
+      `["--show-amounts", "--show-transfers", "--show-amounts"]` and `["--show-transfers", <marker>]`, with the marker in no line. The
+      result is the same with `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
+- [ ] CT3 With `stdoutIsTerminal` false, `["--show-transfers"]` gives 1, only the terminal message with `--show-transfers`, and
+      nothing on `out`. With both options the message names the first one in `args`, in both orders. This also holds with
+      `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` unset. With a valid config and secrets, no store file has been made.
+- [ ] CT4 With no account in the config, the command prints exactly `no account is configured` and gives 0, with
+      `--show-transfers` and with both options in a terminal, also with `FINANCE_SECRETS_DIR` unset. No store file is made.
+- [ ] CT5 `transferLines` without `showTransfers` gives exactly the one line of §Output for `matched` with different numbers of pairs
+      and groups, 0 of each included, for `not-configured`, and for `error` with each code. With `showTransfers` it gives the same
+      line first. For `not-configured`, `error` and `matched` with two empty lists nothing follows.
+- [ ] CT6 With `showTransfers`, the lines of two pairs and of two groups, one with three and one with four records, follow as in
+      §Output: pairs first, each list in the order of the result, and the groups counted from 1. The amounts 5, 123456 and
+      `Number.MAX_SAFE_INTEGER` øre of a pair give `0.05`, `1234.56` and `90071992547409.91`, never with a sign. A record in a group
+      with −12000 øre gives `-120.00`.
+- [ ] CT7 A command prints the line of the transfers once, after the lines of all accounts and their gaps, for the result that
+      `findTransfers` gives for the stored data: with the section, without it, and with an account whose records cannot be read
+      (`storage` and `stored-invalid`). `stdoutIsTerminal` true and false give the same lines when there is no option.
+- [ ] CT8 For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
+      orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
+      `--show-transfers` only adds the lines of the pairs and groups at the end.
+- [ ] CT9 The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and without the
+      options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
+      and 2.
+- [ ] CT10 With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+      without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
+      amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
+      `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
+      those of a record that is in no pair and no group.
+- [ ] CT11 With `--show-transfers` and with stdout as a pipe, a regular file and `/dev/null`, the repository's own `main.ts` gives K22:
+      exit code 1, nothing on stdout and only the terminal message on stderr; when the store path names no file, none has been made.
+      In a copy that sets `isTTY` as in CE6, K20 gives its lines and exit code. The examples K18 to K25 pass as tests, and every
+      fixture carries `"_synthetic": true` where it has a place for it.
+
+The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done, waits for the spec gate.
+- **Done:** `src/check-command/SPEC.md` has the line of the transfers, `--show-transfers`, the order, messages and exit codes, CT1 to
+  CT11, the approved tests that change, the invariants, the examples K18 to K25 and the checks by hand H6 and H7. The import rule in
+  `src/check-command/CLAUDE.md` allows `findTransfers`, and `src/reconcile/SPEC.md` names this task. Commit: `T095: hand-off spec`.
+- **Next step:** after the spec gate, the tests phase: the tests of CT1 to CT11, and the changes in the table "Approved tests that this
+  part changes" only.
+- **Failing checks:** none. No code changed, and the tests were not run in this session.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase writes at most 12 criteria of its own for this part. It names the approved tests of T093 and T094 that change, such
@@ -45,13 +96,32 @@ Already fixed by the approved SPEC of `src/reconcile`, to keep:
   ambiguous group shows account id, booking date and amount of every record. A record's `id` or text is never printed.
 - `error` gives exit code 2, also when every account is `equal`. `not-configured` and ambiguous groups do not change the exit code.
 
-For the spec phase to settle, with the proposed answer:
-- `--show-amounts` and `--show-transfers` together. Proposed: allowed in any order, each at most once and independent of the other. [U]
-- A config without accounts. Proposed: still only the line `no account is configured`, without opening a store. [U]
-- How an amount is printed. Proposed: with `toDecimalString` of `src/core` and `kr`, as for the balance check; one amount per pair,
-  without a sign. [U]
+Decided in the spec phase, without an interview:
+- `--show-amounts` and `--show-transfers` are allowed together, in any order, each at most once and independent of the other. [U]
+- Without a terminal the message names the option; with both, the first one in the arguments. So the message of `--show-amounts` stays
+  as it is. [U]
+- A config without accounts still gives only the line `no account is configured`, without opening a store. [U]
+- An amount is printed with `toDecimalString` of `src/core` and `kr`, as for the balance check. A pair has one amount, that of the
+  side that receives, so without a sign. A record in an ambiguous group has its own amount with its sign, because the group has both
+  directions. [U]
+- One line per pair, and one line per record of an ambiguous group with the number of the group. These lines do not start with an
+  account id and a colon, so they cannot be taken for the line of an account. [U]
+- Without the section `reconcile`, every command prints `transfers: not-configured`: it says that nothing was looked for. [U]
+- `findTransfers` runs after `checkBalances`, whatever that gave. An import in between does no harm. [V] (read from
+  `src/reconcile/SPEC.md` § Reading the stored records)
+- `transferLines` is internal in `output.ts`, like `accountLines`, so that amounts and codes can be tested without a store. [U]
+- The examples K1 to K17 keep their meaning: their config has no section `reconcile`, so only their last line is new. [V] (read from
+  `fixtures/config/valid.json` and `tests/helpers/check-command.ts`)
+- No limit on the number of lines. A limit to a period stays out of scope. [U]
+- The two new checks by hand are H6 and H7, with their results in this file, so that the merged task file of T094 does not change. [U]
+- 11 criteria, so the task is not split. No ADR, fact or config option is needed. [V]
 
 ## Before first use
-Done by the user of the app, never by an AI session or a test. It does not hold back the merge. With a test store of synthetic data,
-run the command with `--show-transfers` in a terminal and look at the pairs. The spec phase adds the step to the check by hand of
-T094. Generic results only: never an amount, date, account or real value.
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
+§ Check by hand has the steps in full, with what to expect: after H1 to H5 (task file of T094), with the same test store and
+synthetic data. Generic results only: `ok`, or what went wrong. Never an amount, date, account, path or real value.
+
+| Step | Date | Result |
+|---|---|---|
+| H6 with `--show-transfers` in a terminal: the pairs and ambiguous groups follow | | |
+| H7 with `--show-transfers` to a file and through a pipe: refused | | |

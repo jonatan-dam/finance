@@ -390,8 +390,8 @@ exactly its four keys, and calls `matchTransfers` once with those of all account
 
 #### What shows the pairs
 
-The check command that §What runs the check describes (`pnpm finance:check`) also shows the transfers. These requirements
-are added to the ones listed there:
+The check command that §What runs the check describes (`pnpm finance:check`) also shows the transfers (T095;
+`src/check-command/SPEC.md` §Output gives the exact lines). These requirements are added to the ones listed there:
 
 - After the balance check it calls `findTransfers` once. After the lines of the accounts it prints one line for the
   transfers, with the kind and, for `matched`, the number of pairs and of ambiguous groups; for `error`, the account's
@@ -645,8 +645,8 @@ The balance check is built in parts, in this order. The first three have their o
 - T089, reconcile: the balance check of stored records (BC1 to BC12). It also corrects one comment in
   `src/core/types.ts`: that of `AccountBalance.amount` still says that negative means a debt, and gets the text of
   `src/core/SPEC.md`. The type does not change, so no approved test does.
-- The check command, by §What runs the check: T090 wrote its SPEC. `src/check-command/SPEC.md` §Out of scope lists the
-  tasks that build it: first the function, then the entry file and the new script.
+- The check command, by §What runs the check: T090 wrote its SPEC. T093 built the function, and T094 the entry file and the
+  new script.
 - Follow-up task: Push command: compare Actual's balance with the bank's balance. A push returns `actualBalance`, which
   is not stored, so this comparison belongs to a run of the push and needs its own spec.
 
@@ -660,16 +660,15 @@ Not part of the balance check:
 - Accounts at banks on a route that saves no balance, loans, and balances that the user of the app enters by hand.
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
 
-Transfer matching is also built in parts, in this order. The first two have their own task; the third comes after the tasks
-that build the check command:
+Transfer matching is also built in parts, each with its own task, in this order:
 
 - T091, config: the section `reconcile` of §Config options, with the type `ReconcileConfig` (`src/config/SPEC.md` §Transfer
   matching options).
 - T092, reconcile: matching transfers between stored records (TM1 to TM12). The tests phase may change exactly one check in an
   approved test, its title and comments included: the list of exports in the test of BC1, which then also has the names of
   TM1.
-- Follow-up task: Check command: show the transfers, by §What shows the pairs. The SPEC of `src/check-command` gets the line,
-  the option and the exit codes first, and it names the approved tests of the command that this changes.
+- T095, check command: show the transfers, by §What shows the pairs. `src/check-command/SPEC.md` has the line, the option and the
+  exit codes (CT1 to CT11), and it names the approved tests of the command that this changes.
 
 Not part of transfer matching:
 
