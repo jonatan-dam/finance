@@ -58,7 +58,7 @@ that path.
       invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done, ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 3 plan steps, without deviations: the field in the schema and required in the type (commit "T099: accept
   tax.card_interest_ore in the config schema and type"), and the example (commit "T099: add the tax card's interest to the example
   config"). No test file, helper, fixture or SPEC changed in this phase (checked with `git diff`). The approved tests all pass:
