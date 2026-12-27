@@ -68,7 +68,7 @@ still hold.
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, all 5 steps of the plan.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T094: add the entry file of the check command` and `T094: add the script finance:check`. No deviation from the plan. No
   test, helper, fixture, SPEC, dependency or other script was changed.
 - **Proof: 87 tests in 4 files pass with the throwaway implementation. Shown to fail: 80 on the stubs, 2 on 19 deliberate faults, 0
