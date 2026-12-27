@@ -1,12 +1,14 @@
 # src/tax
 
-Purpose: Withholding (Skatteetaten's trekktabell logic; the published tables are fetched for tests, never committed), a yearly tax projection, and the tax-card interest gap alert (threshold from config).
+Purpose: Withholding (Skatteetaten's trekktabell logic; the published tables are fetched for tests, never committed), a yearly tax projection, and the gap in yearly tax between the interest of the tax card and the expected interest (SPEC §Tax-card gap; not built yet).
 Read SPEC.md first. Public API: `src/tax/index.ts` (nothing else is imported from outside).
 
 ## Invariants
 - Every rate, threshold and allowance is read from `data/tax/<year>.json` or facts by id.
 - Never copy Skatteetaten's trekktabell Java code (no licence file [V]); implement from published rules.
 - The projection is a forecast and a check, never a source of budget money.
+- Tax-card gap: above 0 means that too much is withheld. A missing amount or value gives `unknown` with a reason, never a gap of 0.
+  The threshold and the decision whether it is an alert belong to `src/alerts`.
 - Golden tests use synthetic or illustrative profiles only, never real income.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.

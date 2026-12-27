@@ -5,8 +5,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 ## Purpose
 
 Withholding (by lookup in Skatteetaten's published withholding tables, which are fetched and never
-committed; ADR 0008), a yearly tax projection, and the tax-card interest gap alert (threshold from
-config).
+committed; ADR 0008), a yearly tax projection, and the gap in yearly tax between the interest that the
+tax card counts on and the expected interest. Whether a gap is an alert is decided in `src/alerts`.
 
 ## Public API (TypeScript signatures)
 
@@ -243,9 +243,107 @@ config loader), `halfTaxMonth = tax.half_tax_month`, `holidayPayRule = tax.holid
 
 TBD (spec phase)
 
+<a id="tax-card-gap"></a>
+
 ### Tax-card gap
 
-TBD (spec phase)
+The tax card counts on an amount of deductible interest for the income year. When the user of the app
+expects another amount, the tax card withholds too much or too little over the year. This pure function
+says how much yearly tax that is. T097 specifies it; nothing is built yet.
+
+```ts
+import type { TaxConfig } from "../config/index.js";
+import type { Money } from "../core/index.js";
+import type { FactsData } from "../facts/index.js";
+
+/** Why the gap cannot be computed. `source` names the unknown value as in §Withholding. */
+export type TaxCardGapUnknown =
+  | { readonly kind: "no-card-interest" }
+  | { readonly kind: "no-expected-interest" }
+  | { readonly kind: "missing-year" }
+  | { readonly kind: "proposal-year" }
+  | { readonly kind: "unknown-value"; readonly source: string };
+
+/** The gap for one income year, or why it is unknown. */
+export type TaxCardGap =
+  | {
+      readonly kind: "gap";
+      readonly year: number;
+      /** The interest that the tax card counts on. */
+      readonly cardInterest: Money;
+      readonly expectedInterest: Money;
+      /** Yearly tax, in øre. Above 0: the card withholds too much. Below 0: too little. */
+      readonly gap: Money;
+      /** Every value relied on, sorted and unique, as in `WithholdingBasis`. */
+      readonly sources: readonly string[];
+    }
+  | { readonly kind: "unknown"; readonly year: number; readonly reason: TaxCardGapUnknown };
+
+/** The yearly tax on the difference between the expected interest and that of the tax card. Pure. `RangeError` for wrong input. */
+export function taxCardGap(
+  data: FactsData,
+  tax: Pick<TaxConfig, "income_year" | "finnmark_zone" | "card_interest_ore" | "expected_interest_ore">,
+): TaxCardGap;
+```
+
+`card_interest_ore` is a new config field (§Config options), which a follow-up task of `src/config` adds
+first.
+
+#### How the gap is computed
+
+`gap` = (`expected_interest_ore` − `card_interest_ore`) × rate, where the rate is that on ordinary
+income in `data/tax/<income_year>.json`:
+
+- `ordinary_income.rate_finnmark_nord_troms` when `finnmark_zone` is true, else `ordinary_income.rate`.
+- Only this rate counts, because interest is deducted from ordinary income only (fact
+  `tax.interest_deduction.scope` [V]).
+
+The product is exact and is rounded once, to whole øre, toward zero (`multiply` of `src/core`). So a gap
+is never larger than the exact amount, and both directions round alike.
+
+| Interest | Tax on the card's assumption | `gap` |
+|---|---|---|
+| more expected than on the card | higher than the expected tax | above 0: too much is withheld |
+| less expected than on the card | lower than the expected tax | below 0: too little is withheld |
+| the same | the same | 0 |
+
+A small difference can round to a gap of 0. It is then 0 and never −0.
+
+The gap is an estimate of the yearly **tax**. It does not say what an employer withholds in a month, and
+it does not count what has already been withheld (§Open questions).
+
+#### When the gap is unknown
+
+The first reason that applies is returned, in this order:
+
+1. `card_interest_ore` is null: `no-card-interest`.
+2. `expected_interest_ore` is null: `no-expected-interest`.
+3. `data` has no tax file for `income_year`: `missing-year`.
+4. The `status` of that file is `"proposal"`: `proposal-year`, as for the withholding.
+5. The rate that is needed is unknown: `unknown-value` with
+   `data/tax/<income_year>.json#ordinary_income.<rate or rate_finnmark_nord_troms>`.
+6. The fact `tax.interest_deduction.scope` has the label `?` or is not in `data`: `unknown-value` with that
+   id.
+
+An interest of 0 is a known amount: the tax card counts on no interest, or none is expected. Unknown is
+never treated as 0 and never reported as a gap of 0. An unknown rate for the other zone has no effect.
+
+`sources` of a gap are `data/tax/<income_year>.json#status`, the path of the rate that was used, and
+`tax.interest_deduction.scope`.
+
+#### Wrong input
+
+`taxCardGap` throws `RangeError` when an interest amount is neither null nor a core `Money` ≥ 0. The message
+names the field and never holds the value. This is checked before anything else, so also when the gap would be
+unknown. In use it cannot happen, because `src/config` refuses such amounts.
+
+#### What uses the gap
+
+- `src/alerts` decides whether a gap is an alert, with the threshold `alerts.tax_card_gap_ore`
+  (`src/alerts/SPEC.md` §Tax-card gap). This module does not know the threshold.
+- The check command has to show the gap, because the text of the alert sends the user of the app there. A
+  follow-up task specifies and builds that. Requirements: `pnpm finance:check` names the kind of the result,
+  and for `unknown` its reason, without an amount; amounts are printed only with `--show-amounts`.
 
 ## Acceptance criteria
 
@@ -354,6 +452,27 @@ Config (src/config, T003 change)
 - [ ] `config/example.json` carries all three fields with synthetic values and still loads with
       `ok: true`.
 
+### Tax-card gap (T097)
+
+- [ ] TG1 `src/tax/index.ts` exports, next to the Withholding names, exactly the function `taxCardGap` and the
+      types `TaxCardGap` and `TaxCardGapUnknown`. The rules for imports, I/O and literals of T003 hold for the
+      new code too, and there is no new dependency.
+- [ ] TG2 With known values, `gap` is (expected − card) × rate, computed exactly and rounded once toward zero to
+      whole øre: above 0 when more interest is expected than on the card, below 0 when less is expected, and 0
+      when they are equal. It is never −0.
+- [ ] TG3 The rate is `rate_finnmark_nord_troms` with `finnmark_zone` true and `rate` with false. When only the
+      other one is unknown, the result does not change.
+- [ ] TG4 A null interest amount gives `unknown` with `no-card-interest` or `no-expected-interest`. An amount of 0
+      on either side, or on both, gives a gap.
+- [ ] TG5 A missing tax file, a proposal, an unknown rate, and the scope fact when it is unknown or absent, each
+      give `unknown` with the reason of §When the gap is unknown. With several reasons, the first in that order
+      is returned.
+- [ ] TG6 A gap carries the income year, both interest amounts as given and exactly the three `sources`, sorted.
+      An unknown result carries the income year.
+- [ ] TG7 Each interest amount that is negative, a fraction or not a safe integer throws `RangeError`, also when
+      the gap would be unknown. The message names the field and does not hold the value.
+- [ ] TG8 The examples G1 to G20 give the results shown.
+
 ## Invariants
 
 - Every rate, threshold and allowance is read from `data/tax/<year>.json` or facts by id.
@@ -377,6 +496,14 @@ Withholding (property tests, over synthetic tables and random non-negative gross
 - `yearWithholding(...).total` equals the sum of its 12 month amounts.
 - In ordinary months `monthWithholding` equals the monthly `periodWithholding` for the same wages.
 - Under `"holiday-pay-exempt"`, `holidayPay` never changes the holiday-month amount.
+
+Tax-card gap (property tests, over random interest amounts ≥ 0 and synthetic rates from 0 to 100 %):
+- Every `gap` is a core `Money`, and its size is at most the size of the difference in interest.
+- The size of `gap` is at most the exact amount and less than 1 øre below it, compared in integers.
+- Swapping the two interest amounts gives the same size with the other sign.
+- With the same card, more expected interest never gives a lower `gap`.
+- The result is a gap exactly when none of the six reasons of §When the gap is unknown applies.
+- Pure and deterministic: the same arguments give the same result; the arguments are not mutated.
 
 ## Synthetic examples
 
@@ -426,6 +553,38 @@ holidayPayRule: "holiday-pay-exempt"` unless stated. `r` = rules for 2026 with t
 
 Expected amounts from the real 2026 file come only from the golden test, never from this table.
 
+### Tax-card gap
+
+The synthetic tax file for 2030 is adopted, with the invented rates `ordinary_income.rate` 20 % and
+`rate_finnmark_nord_troms` 15 %, and the scope fact is known. `finnmark_zone` is false and `income_year` is 2030
+unless stated. Amounts in øre.
+
+| # | `card_interest_ore` | `expected_interest_ore` | Change | Result |
+|---|---|---|---|---|
+| G1 more expected | 10_000_000 | 15_000_000 | – | `gap` 1_000_000 |
+| G2 less expected | 15_000_000 | 10_000_000 | – | `gap` −1_000_000 |
+| G3 equal | 10_000_000 | 10_000_000 | – | `gap` 0 |
+| G4 other zone | 10_000_000 | 15_000_000 | `finnmark_zone` true | `gap` 750_000 |
+| G5 no interest on the card | 0 | 5_000_000 | – | `gap` 1_000_000 |
+| G6 none expected | 5_000_000 | 0 | – | `gap` −1_000_000 |
+| G7 both 0 | 0 | 0 | – | `gap` 0 |
+| G8 rounding, 1.8 øre | 0 | 9 | – | `gap` 1 |
+| G9 rounding, −1.8 øre | 9 | 0 | – | `gap` −1 |
+| G10 rounding, −0.8 øre | 4 | 0 | – | `gap` 0 |
+| G11 rate with decimals, 125.125 øre | 0 | 1_001 | `rate` 12.5 % | `gap` 125 |
+| G12 largest amount | 0 | 9_007_199_254_740_991 | – | `gap` 1_801_439_850_948_198 |
+| G13 card not entered | null | 15_000_000 | – | unknown, `no-card-interest` |
+| G14 nothing entered, no file | null | null | `income_year` 2031 | unknown, `no-card-interest`, year 2031 |
+| G15 no estimate | 10_000_000 | null | – | unknown, `no-expected-interest` |
+| G16 no tax file | 10_000_000 | 10_000_000 | `income_year` 2031 | unknown, `missing-year`, year 2031 |
+| G17 proposal | 10_000_000 | 15_000_000 | `status` `"proposal"`, `rate` unknown | unknown, `proposal-year` |
+| G18 unknown rate | 10_000_000 | 15_000_000 | `rate` and scope fact unknown | unknown, `unknown-value`, `data/tax/2030.json#ordinary_income.rate` |
+| G19 other rate unknown | 10_000_000 | 15_000_000 | `rate_finnmark_nord_troms` unknown | `gap` 1_000_000 |
+| G20 unknown scope | 10_000_000 | 15_000_000 | scope fact `?` | unknown, `unknown-value`, `tax.interest_deduction.scope` |
+
+G1 in full: `{ kind: "gap", year: 2030, cardInterest: 10_000_000, expectedInterest: 15_000_000, gap: 1_000_000,
+sources: ["data/tax/2030.json#ordinary_income.rate", "data/tax/2030.json#status", "tax.interest_deduction.scope"] }`.
+
 ## Config options
 
 New in T003 (`src/config` schema, `src/config/SPEC.md`, `config/example.json`):
@@ -439,6 +598,23 @@ New in T003 (`src/config` schema, `src/config/SPEC.md`, `config/example.json`):
 Required, not defaulted, where a wrong default would silently misstate a month. Used from existing
 options: `tax.withholding`, `tax.table_number`, `tax.withholding_percent`, `tax.income_year`. Real
 values live in the private instance config.
+
+Tax-card gap (T097). The first option is new; a follow-up task of `src/config` adds it to the schema, to
+`src/config/SPEC.md` and to `config/example.json`:
+
+| Option | Type | Default | Description | Synthetic example |
+|---|---|---|---|---|
+| `tax.card_interest_ore` | Money or null | `null` | The deductible interest that the tax card for `tax.income_year` counts on, typed in from the card by the user of the app. Null means unknown, 0 means that the card counts on none | `10000000` |
+| `tax.expected_interest_ore` | Money or null | required (exists) | The deductible interest that the user of the app expects for the same whole year; null when unknown | `15000000` |
+| `tax.income_year` | integer 2000–2100 | required (exists) | The income year of both amounts and of the rate | `2030` |
+| `tax.finnmark_zone` | boolean | required (exists) | Which of the two rates on ordinary income applies | `false` |
+
+- `tax.card_interest_ore` is optional, so an instance config from before it still loads. The loader then returns
+  null, so `TaxConfig` always has the field, as `Money | null`.
+- The two amounts and `income_year` belong together. When the year changes, all three have to be changed; the app
+  cannot see that an amount still belongs to the year before.
+- The app does not compute the card's amount from the factor of the facts `tax.card.interest_factor.<year>`. The
+  card itself is the better source, and the factor for a new year is not needed.
 
 ## Out of scope
 
@@ -458,7 +634,30 @@ values live in the private instance config.
 - Benefits in kind and one-off payments outside the pay period.
 - Checking `tax.finnmark_zone` against the table number (open question).
 - Income years other than 2026; 2027 once its text tables are used (a new task).
-- The yearly tax projection and the tax-card gap alert (their own sections, later tasks).
+- The yearly tax projection (its own section, a later task).
+
+Tax-card gap. Later work, in the order in which it must be built:
+
+- Follow-up task: Config: the interest that the tax card counts on (`tax.card_interest_ore`, by §Config options). The
+  type `TaxConfig` gets a field, so tests that build one need it too.
+- Follow-up task: Tax: compute the tax-card gap (TG1 to TG8). The export test of T003 lists every name, so it gets the
+  new function.
+- Follow-up task: Check command: show the tax-card gap (spec and code), by §What uses the gap. The command does not read
+  `data/` today and ends early when no account is configured; its spec decides both, the exact lines and the exit code.
+- The rule for the alert is a follow-up task in `src/alerts/SPEC.md` §Out of scope. It comes after the three above.
+- Follow-up task: Docs: the runbook `docs/runbooks/tax-card-check.md`. These lines no longer fit: step 2 opens a tax
+  projection that is not built (it should run the check command); step 4 enters only the expected interest, and names an
+  app UI (it should enter the card's interest, the expected interest and the income year in the instance config, before
+  the comparison); step 5 says that the app reminds again when rates change (it alerts again only after one of the
+  entered values changes).
+
+Not planned here for the tax-card gap:
+
+- Computing the expected interest from the configured loans, or the card's interest from the factor.
+- Reading a tax card from Skatteetaten, or changing one.
+- The gap from anything but interest: income, other deductions, wealth tax.
+- What was already withheld this year, the gap per month, and which table number or percentage would fit better.
+- Several tax cards in one income year.
 
 ## Open questions
 
@@ -484,3 +683,17 @@ values live in the private instance config.
   use a binary search per series.
 - 2027 values are a proposal [V] with budget-deal changes [L]; Trekktabell 2027 was published on
   2026-12-07 [V] (fact `tax.trekktabell.2027_available`); its text tables are a new task.
+
+Tax-card gap:
+
+- Where the tax card shows its interest, whether as one amount or as several, and which of them are
+  deductible interest [U]. The user of the app enters the sum of what the card counts on. The function does
+  not depend on it.
+- The gap assumes that the whole difference in interest changes the tax. With little or no ordinary income
+  left after the other deductions, the effect is smaller [L].
+- The withheld amount follows the table or percentage of the card, which moves in steps, so it can differ
+  somewhat from the yearly tax [L].
+- After a change of the tax card during the year, the new card probably takes into account what was already
+  withheld [L]. The gap compares whole years, so it follows only the interest that is entered.
+- A gap for a proposal year is `unknown` [U: decision]. A new card can come before the file for its year is
+  adopted; the gap then has to wait for that.

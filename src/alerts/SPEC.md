@@ -9,7 +9,7 @@ Alerts for consent expiry, balance mismatch and tax-card interest gap. The deliv
 The module comes in parts, each tested and merged on its own:
 
 1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it; nothing is built yet.
-2. The tax-card gap (§Tax-card gap). T097 specifies it.
+2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it; nothing is built yet.
 3. Sending a message (§What the sending part must do has the requirements). Not specified yet.
 
 A separate small command reads the config, the secrets and the store and calls these functions (§What runs the alerts).
@@ -173,7 +173,8 @@ module specifies and builds this. The store must offer:
 
 - **Read** the whole list with its revision. Nothing saved gives an empty list and revision 0.
 - **Replace** the whole list in one transaction, only if the revision is still the one that was read.
-- The list as one sealed document. The keys hold ids and days, so none of them is plain text in the file, a log or an error.
+- The list as one sealed document. The keys hold ids and days, and that of the tax-card gap holds amounts, so none of them is plain text
+  in the file, a log or an error.
 - A check on read and on write: strings, ascending, without repeats. A document that cannot be opened or is not valid is an error. It is
   never read as an empty list and never repaired.
 
@@ -215,6 +216,8 @@ messages and entry file. These are the requirements for it:
    when a consent or the list could not be read, the message was not sent, or the list was not saved. An alert that was sent and saved
    is no reason for 2.
 
+What it does for the tax card comes on top of these steps (§Tax-card gap, "What the alert command does with it").
+
 It writes nothing else to the store, contacts no bank and no Actual server, and never prints a key, an address, an amount or a day. An
 outside scheduler starts it after the import command, so that it sees what is stored then.
 
@@ -236,9 +239,66 @@ to the outside is open (§Open questions). Whatever the choice:
   is used only for the time zone.
 - `src/reconcile` never imports this module, so there is no import cycle.
 
+<a id="tax-card-gap"></a>
+
 ### Tax-card gap
 
-TBD (spec phase)
+A pure function that turns the gap of `src/tax` (`src/tax/SPEC.md` §Tax-card gap) into an alert. Its result goes to `planAlerts` like
+the other two.
+
+```ts
+import type { Money } from "../core/index.js";
+import type { TaxCardGap } from "../tax/index.js";
+
+/** The alert for a gap in yearly tax that is larger than `threshold`, in either direction. Pure. `RangeError` for a wrong threshold. */
+export function taxCardAlerts(gap: TaxCardGap, threshold: Money): AlertConditions;
+```
+
+At most one alert is due:
+
+| Result of `src/tax` | `due` |
+|---|---|
+| `gap` above `threshold` | **too much withheld** |
+| `gap` below −`threshold` | **too little withheld** |
+| `gap` from −`threshold` to `threshold`, both included | none |
+| `unknown`, with any reason | none |
+
+- A gap that equals the threshold is no alert, as with the tolerance of the balance check. With a threshold of 0, every gap other than 0
+  is an alert.
+- `unknown` is no alert, because often the user of the app has not entered an amount. It does not mean that there is no gap. The check
+  command names it (`src/tax/SPEC.md` §What uses the gap).
+- `over` is always empty.
+
+**Key.** Both alerts have the key `tax-card-gap:<year>:<interest of the card>:<expected interest>`, with the three numbers of the result
+in decimal digits. The two amounts decide the direction, so it is not in the key. A new tax card, a new estimate or a new year gives a
+new key, so a gap that is still there is reported again. A change of only the threshold, the rate or the zone gives no second
+alert for the same amounts, and neither does going back to amounts that were reported before.
+
+The key holds amounts. That is allowed only because keys are never sent, printed or logged, and are stored sealed (§What the app
+remembers).
+
+**Texts.** They are fixed. The subject is that of §Texts.
+
+| Condition | `text` |
+|---|---|
+| too much withheld | `The tax card counts on less interest than expected, so it may withhold too much tax. To see it: pnpm finance:check --show-amounts` |
+| too little withheld | `The tax card counts on more interest than expected, so it may withhold too little tax. To see it: pnpm finance:check --show-amounts` |
+
+**Wrong input.** `taxCardAlerts` throws `RangeError` when `threshold` is not a core `Money` ≥ 0, also when the gap is `unknown`. The
+message names the argument and never holds the value. In use it cannot happen, because `src/config` refuses such a threshold. The gap has
+no wrong input: it comes from `taxCardGap`.
+
+**What the alert command does with it.** This adds to §What runs the alerts:
+
+1. It loads `data/` with `loadData` of `src/facts`, and calls `taxCardGap` once with the section `tax` of the config.
+2. It calls `taxCardAlerts` with the result and `alerts.tax_card_gap_ore`, and gives `planAlerts` its result after those of the consents
+   and the balances.
+3. When `data/` cannot be loaded, it writes a line on stderr and gives exit code 2. There is then no alert for the tax card, and the
+   consents and the balances still count.
+4. `unknown` gives no line and does not change the exit code.
+
+**Imports.** The code of this section imports from `src/core/index.ts`, and only types from `src/tax/index.ts`. It logs nothing.
+`src/tax` never imports this module, so there is no import cycle.
 
 ## Acceptance criteria
 
@@ -270,9 +330,16 @@ TBD (spec phase)
       the message holds no value. No valid `Date` as `validUntil` throws, up to the first and the last one that JavaScript has.
 - [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
-### Tax-card gap
+### Tax-card gap (T097)
 
-- [ ] TBD (spec phase)
+- [ ] TA1 `src/alerts/index.ts` exports the function `taxCardAlerts` next to the names of AL1. Next to what AL1 allows, the module's files
+      import only from `src/core/index.ts` and types from `src/tax/index.ts`. The rest of AL1 still holds.
+- [ ] TA2 One alert is due when the gap is above the threshold or below its negative, with the text for that direction. None is due for a
+      gap that equals either limit or lies between them, or for `unknown` with each reason. `over` is always empty.
+- [ ] TA3 The key and the two texts are exactly those of §Tax-card gap. No year or amount of the input is in a text. Another year, card
+      interest or expected interest gives another key; another gap or threshold with the same three does not.
+- [ ] TA4 A threshold that is negative, a fraction or not a safe integer throws `RangeError`, also with `unknown`, and the message does not
+      hold the value. The examples T1 to T10 give the results shown.
 
 ## Invariants
 
@@ -295,6 +362,13 @@ Alert conditions (property tests):
 - Planning again with the same `found` and with `keysIfNotSent` as `sentKeys` gives the same message.
 - `keysIfNotSent` holds only keys from `sentKeys`, and `keysIfSent` holds all of `keysIfNotSent`.
 - No message is lost: every due alert is in `keysIfNotSent`, or its text is in the message.
+
+Tax-card gap (property tests):
+
+- For every result and threshold, at most one alert is due, and its text is one of the two fixed texts.
+- A higher threshold never makes an alert due that was not due with a lower one.
+- The same size of gap with the other sign gives the other text, or none in both cases.
+- Planning again with `keysIfSent` as `sentKeys` gives no message for the same result, whatever the threshold is.
 
 ## Synthetic examples
 
@@ -361,27 +435,49 @@ The consent of at least one bank ends in 3 days or less. To see which: pnpm fina
 The balance of at least one account could not be checked. To see which: pnpm finance:check
 ```
 
+### Tax-card gap
+
+The year is 2030 and the threshold is 200_000 øre unless stated. "Card" and "expected" are the interest amounts of the result. `gap` is
+given as `src/tax` would return it with an invented rate of 20 %, except in T9.
+
+| # | Card | Expected | `gap` | Change | Key of `due` | Text |
+|---|---|---|---|---|---|---|
+| T1 too much | 10_000_000 | 15_000_000 | 1_000_000 | – | `tax-card-gap:2030:10000000:15000000` | too much withheld |
+| T2 too little | 15_000_000 | 10_000_000 | −1_000_000 | – | `tax-card-gap:2030:15000000:10000000` | too little withheld |
+| T3 equal to the threshold | 10_000_000 | 11_000_000 | 200_000 | – | none | – |
+| T4 just above | 10_000_000 | 11_000_005 | 200_001 | – | `tax-card-gap:2030:10000000:11000005` | too much withheld |
+| T5 equal, other direction | 11_000_000 | 10_000_000 | −200_000 | – | none | – |
+| T6 just below | 11_000_005 | 10_000_000 | −200_001 | – | `tax-card-gap:2030:11000005:10000000` | too little withheld |
+| T7 threshold 0, no gap | 10_000_000 | 10_000_000 | 0 | threshold 0 | none | – |
+| T8 threshold 0, 1 øre | 0 | 5 | 1 | threshold 0 | `tax-card-gap:2030:0:5` | too much withheld |
+| T9 other rate, same key as T1 | 10_000_000 | 15_000_000 | 750_000 | – | `tax-card-gap:2030:10000000:15000000` | too much withheld |
+| T10 unknown | – | – | – | `unknown`, `no-card-interest` | none | – |
+
 ## Config options
 
-Options are documented generically; owner values live in the private instance config. §Alert conditions needs no new option. The command
-reads these existing ones:
+Options are documented generically; owner values live in the private instance config. This module needs no new option of its own. The
+command reads these existing ones:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
 | `alerts.consent_warn_days` | list of different integers ≥ 1, in any order | required | Calendar days before the end of a consent on which an alert becomes due | `[14, 3]` |
 | `sync.timezone` | IANA zone | required | The time zone in which those days are counted | `"Europe/Oslo"` |
 | `alerts.balance_mismatch_tolerance_ore` | Money, ≥ 0 | required | Read by the balance check only: the largest difference that is not a gap | `0` |
+| `alerts.tax_card_gap_ore` | Money, ≥ 0 | required | The largest gap in yearly tax, in either direction, that is not an alert | `200000` |
 | `alerts.channel` | `"email"` | required | How alerts are sent | `"email"` |
 | `alerts.to` | e-mail address | required | Where alerts are sent | `"alerts@example.com"` |
 
-The fixed texts, the subject and the forms of the keys are constants of the module, not config. The options for the tax-card gap: TBD
-(spec phase, T097).
+The fixed texts, the subject and the forms of the keys are constants of the module, not config. The two interest amounts, the income year
+and the zone are options of `tax` (`src/tax/SPEC.md` §Config options). One of them, `tax.card_interest_ore`, does not exist yet.
 
 ## Out of scope
 
 Later work, in the order in which it must be built:
 
 - Follow-up task: Alerts: decide which alerts are due (AL1 to AL12).
+- Follow-up task: Alerts: the alert for the tax-card gap (TA1 to TA4). Before it come the three tasks for config, tax and the check command
+  in `src/tax/SPEC.md` §Out of scope, because it needs their type and its text names what the check command shows. The tests of AL1 list
+  every export and import, so they get the new ones.
 - Follow-up task: Store: remember the keys of sent alerts, by §What the app remembers (spec and code; a new migration).
 - Follow-up task: Alerts: send a message by e-mail (spec), by §What the sending part must do. It needs the choices of §Open questions
   first, which are the owner's.
@@ -394,7 +490,8 @@ Later work, in the order in which it must be built:
 - Follow-up task: Docs: the runbook `docs/runbooks/consent-renewal.md`. Its first step reads the account and the route from the alert; it
   should run `pnpm finance:consent status` instead.
 
-The tax-card gap can be built at any time after the first of these. Its rule gives `AlertConditions` too, so `planAlerts` needs no change.
+The tasks from the store onwards do not need the tax-card gap, so it can also be built later. If the alert command is there first, the task
+for the gap also adds it to that command. Its rule gives `AlertConditions` too, so `planAlerts` needs no change.
 
 Not planned here:
 
@@ -411,7 +508,7 @@ Not planned here:
 - Which channels besides email [?].
 - How a mail is sent [?]: through which kind of server, whether the app speaks to it with a package or with Node.js alone, and where its
   secret is stored. A new outside host, a new dependency and a new secret are the owner's decision. It has to be put to the owner before
-  the third follow-up task. The functions of §Alert conditions do not depend on it.
+  the follow-up task that specifies the e-mail. The functions of §Alert conditions do not depend on it.
 - Whether a message without the bank and the account is clear enough in use [U: decision]. If not, a config option could add the
   configured ids; the default would stay without them.
 - An `error` with the code `storage` can also come from a store that another command holds for a moment (`src/check-command/SPEC.md`
@@ -423,4 +520,6 @@ Not planned here:
   does `status --check` of the consent command [L].
 - While the list of sent keys cannot be read, no alert is sent, and only exit code 2 says so. Whether the user of the app needs a way to
   start again with an empty list is for the spec of the store to decide [U].
+- The text for the tax-card gap says in which direction the tax card is wrong, but no amount [U: decision]. If that is too much for a mail,
+  one text for both directions would do.
 - An alert depends on the command being started. When the scheduler stops, nothing is sent and nothing says so [U].
