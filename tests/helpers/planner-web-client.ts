@@ -13,6 +13,7 @@ import {
   FakeDocument,
   FakeElement,
   FakeFetch,
+  FakeLeave,
   type FetchCall,
   fire,
   settle,
@@ -283,6 +284,8 @@ export type Client = {
   readonly doc: FakeDocument;
   readonly clock: FakeClock;
   readonly net: FakeFetch;
+  /** The leave listeners the client added (T110). */
+  readonly leaving: FakeLeave;
   readonly panel: () => FakeElement;
   readonly form: () => FakeElement;
   readonly input: (name: string) => FakeElement;
@@ -295,6 +298,7 @@ export function startClient(over: PageOver = {}, tree: Tree = comparePage(over))
   const doc = new FakeDocument(tree);
   const clock = new FakeClock();
   const net = new FakeFetch(clock);
+  const leaving = new FakeLeave();
   const env: ClientEnv = {
     document: doc,
     fetch: net.fetch,
@@ -304,6 +308,7 @@ export function startClient(over: PageOver = {}, tree: Tree = comparePage(over))
       if (!(form instanceof FakeElement)) throw new Error("fake DOM: formBody needs a fake form");
       return formBody(form);
     },
+    addLeaveListener: leaving.addLeaveListener,
   };
   startPlannerClient(env);
   const input = (name: string): FakeElement => doc.one(`input[name="${name}"]`);
@@ -311,6 +316,7 @@ export function startClient(over: PageOver = {}, tree: Tree = comparePage(over))
     doc,
     clock,
     net,
+    leaving,
     panel: () => doc.one("#preview"),
     form: () => doc.one("form"),
     input,

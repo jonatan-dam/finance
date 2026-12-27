@@ -381,10 +381,68 @@ export class FakeDocument {
   }
 }
 
-/** Dispatches a bubbling event on `target`, as typing in or changing a control does. */
-export function fire(target: FakeElement, type: "input" | "change"): void {
+/** Dispatches a bubbling event on `target`, as typing in or changing a control or submitting a form does. */
+export function fire(target: FakeElement, type: "input" | "change" | "submit"): void {
   const event: FakeEvent = { type, target };
   for (let e: FakeElement | null = target; e !== null; e = e.parent) e.notify(event);
+}
+
+// ---- Leaving the page (T110) ----
+
+/** The browser's `beforeunload` event as the client sees it. */
+type LeaveEvent = { preventDefault(): void; returnValue: unknown };
+export type Leaving = "asks" | "does not ask";
+
+/** A `beforeunload` event that records what the client does with it. Sealed, as the elements are. */
+class FakeLeaveEvent implements LeaveEvent {
+  #prevented = 0;
+  readonly #values: unknown[] = [];
+
+  constructor() {
+    Object.seal(this);
+  }
+
+  preventDefault(): void {
+    this.#prevented += 1;
+  }
+
+  /** The empty string at first, as in a browser. */
+  get returnValue(): unknown {
+    return this.#values.length === 0 ? "" : this.#values.at(-1);
+  }
+
+  set returnValue(value: unknown) {
+    this.#values.push(value);
+  }
+
+  /** Asks: `preventDefault()` and `returnValue = true`. Does not ask: neither. Anything else throws. */
+  outcome(): Leaving {
+    if (this.#prevented > 0 && this.returnValue === true) return "asks";
+    if (this.#prevented === 0 && this.#values.length === 0) return "does not ask";
+    throw new Error(
+      `the client did only a part of asking: preventDefault() ${String(this.#prevented)} times, ` +
+        `returnValue set to ${JSON.stringify(this.#values)}`,
+    );
+  }
+}
+
+/** A fake `addLeaveListener`, and the leavings of the page. */
+export class FakeLeave {
+  readonly listeners: ((event: LeaveEvent) => void)[] = [];
+
+  readonly addLeaveListener = (listener: (event: LeaveEvent) => void): void => {
+    this.listeners.push(listener);
+  };
+
+  /** One leaving: calls the client's one listener with a new event. Throws when there is not exactly one. */
+  leave(): Leaving {
+    const [listener] = this.listeners;
+    if (listener === undefined || this.listeners.length > 1)
+      throw new Error(`expected one leave listener, found ${String(this.listeners.length)}`);
+    const event = new FakeLeaveEvent();
+    listener(event);
+    return event.outcome();
+  }
 }
 
 // ---- Clock and fetch ----

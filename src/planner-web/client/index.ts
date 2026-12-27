@@ -18,6 +18,7 @@ export type {
   EventLike,
   FetchInitLike,
   FormLike,
+  LeaveEventLike,
   ResponseLike,
 } from "./types.js";
 
