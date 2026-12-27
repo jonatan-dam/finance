@@ -3,7 +3,7 @@
 // store. Deterministic: fast-check with fixed seeds. `command` checks after every run that the code is 0, 1 or 2 and is 2
 // exactly when a line says so, that every account has its line of an import, in config order and directly before that of
 // the transfers, only with --show-imports, and that the rows are unchanged; the tests here count what they saw.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

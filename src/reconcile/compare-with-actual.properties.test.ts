@@ -2,7 +2,7 @@
 // `compareWithActual`; also BA3 and BA4). Few different days, amounts and numbers, so that differences meet the
 // tolerance, days are equal and records arrive late. All amounts are small, so no value leaves the safe range. A
 // property counts the kinds it met and requires each. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { NO_USABLE } from "../../tests/helpers/actual-comparison.js";

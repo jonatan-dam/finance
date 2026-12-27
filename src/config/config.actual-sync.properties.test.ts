@@ -3,7 +3,7 @@
 // fixture. Generated accounts: 1–4, on bank-a and bank-b, each mapped or not, with account_id values from
 // a small set so that repeats occur, and valid and invalid start_date values. Generated work_dir strings
 // are built from "/", ".", "..", "*", letters, non-ASCII letters, whitespace and control characters.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig, valueOf } from "../../tests/helpers/config.js";

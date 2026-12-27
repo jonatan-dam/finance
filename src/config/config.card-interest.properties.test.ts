@@ -2,7 +2,7 @@
 // (src/config/SPEC.md § Invariants › Property-test invariants (T099)). The generators cover
 // `tax.card_interest_ore` absent, null, 0, other valid amounts up to the largest safe integer, and invalid
 // values. Every value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig, valueOf } from "../../tests/helpers/config.js";

@@ -1,7 +1,7 @@
 // T003 withholding: parsing the text-format wage tables with synthetic text fixtures
 // (src/tax/SPEC.md § Acceptance criteria › Withholding (T003) › Parsing; § Rules › Parsing;
 // synthetic examples 22 and 23).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

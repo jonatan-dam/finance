@@ -3,7 +3,7 @@
 // works on a real directory.
 import { existsSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import "../../tests/helpers/money.js"; // fixed fast-check seed (fc.configureGlobal)

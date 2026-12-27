@@ -2,7 +2,7 @@
 // Amortisation; acceptance criterion A15, with A2, A3, A4, A6, A8, A9, A10 over generated terms).
 // Ranges from A15: principal 0–10¹⁰ øre, rate 0–30 % in steps of 0.01 %, termMonths 1–600, every
 // rounding mode, fee 0–10⁵ øre. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { allocate } from "../core/index.js";
 import type { Amortisation, LoanTerms } from "./index.js";

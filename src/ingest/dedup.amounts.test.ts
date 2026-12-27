@@ -4,7 +4,7 @@
 // MAX_INGEST_AMOUNT is internal (not exported), so the test states the SPEC's definition:
 // Math.floor(Number.MAX_SAFE_INTEGER / 2) øre. All data synthetic; amounts in øre.
 // fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

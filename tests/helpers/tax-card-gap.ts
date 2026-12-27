@@ -1,7 +1,7 @@
 // Helpers for the tests of the tax-card gap (T100; src/tax/SPEC.md § Tax-card gap). Test code only; nothing here is
 // the implementation. Builders for synthetic data and settings, the expected results as the SPEC states them, and the
 // examples G1 to G20. Importing money.ts gives the property tests a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import { type Money, ore } from "../../src/core/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/facts

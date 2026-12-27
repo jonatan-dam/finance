@@ -1,7 +1,7 @@
 // T057 Library calls: the invariants of src/actual-sync/SPEC.md § Invariants, "Property tests for the library
 // calls", with a stand-in library in memory and a recorded `fetch`. fast-check runs with the fixed seed of
 // tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { m } from "../../tests/helpers/actual-sync.js";

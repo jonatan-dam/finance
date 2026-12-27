@@ -1,5 +1,5 @@
 // T002 facts: property-test invariants (src/facts/SPEC.md § Invariants › Property-test invariants).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseMoney, parsePercent, parseRate } from "../core/index.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module

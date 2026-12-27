@@ -1,7 +1,7 @@
 // T028 config: property-test invariants for adapters.enable_banking.redirect_url
 // (src/config/SPEC.md § Invariants › Property-test invariants (T028)). Only the URL strings are
 // generated; the rest of each config is the synthetic valid fixture. Hosts are *.example or localhost.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { expectIssueAt, validConfig } from "../../tests/helpers/config.js";

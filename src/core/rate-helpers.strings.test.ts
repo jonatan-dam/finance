@@ -1,6 +1,6 @@
 // T013 Rate helpers: canonical decimal and percent strings and their round trips
 // (SPEC.md § Money › Rate helpers, "Canonical string" and "Round trip"; acceptance criteria R4–R7).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Rate } from "./index.js";
 import {

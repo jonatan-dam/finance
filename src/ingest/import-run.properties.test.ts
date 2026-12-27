@@ -1,7 +1,7 @@
 // T069 ingest: invariants of the import run over sequences of runs with crashes, clock steps and failing
 // requests (src/ingest/SPEC.md § Invariants; the T064 and T069 lines about runs). A real store in a temporary
 // directory; a crash is a store call or a request that never answers. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

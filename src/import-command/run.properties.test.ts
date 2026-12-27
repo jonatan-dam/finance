@@ -5,7 +5,7 @@
 // holds a marker and that the store is closed; the tests here count what they saw, so none of it is empty.
 import { rmSync } from "node:fs";
 import { join } from "node:path";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

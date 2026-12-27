@@ -8,7 +8,7 @@
 // and the pending items of a batch have distinct transaction dates. The SPEC leaves open which of
 // two items with equal fingerprints gets which rawRef, and how step 3.1 and 3.2 interact when two
 // pending items of one batch share a date with one stored record.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

@@ -1,6 +1,6 @@
 // T001 Money: no module function returns -0 or a non-safe-integer Money
 // (SPEC.md § Money, acceptance criterion 20 and the property-test invariants).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Money } from "./index.js";
 import {

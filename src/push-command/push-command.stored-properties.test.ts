@@ -3,7 +3,7 @@
 // with saved lists, fake budgets, modes, delete limits and disturbances, in a marked setup. `runPush` is wrapped in a
 // spy that calls the real function, so the test sees each run's outcomes. Every property counts the cases it is about
 // and requires at least one of each. Deterministic: fast-check with a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

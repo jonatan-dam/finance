@@ -1,7 +1,7 @@
 // T031 planner-web: display formatting and form input (src/planner-web/SPEC.md § Display formatting and
 // form input, § Synthetic examples › Formatting and input; criterion W20 and the round-trip invariant),
 // and the whole-krone and difference forms of T043 (§ Scenario page; W63 to W65 and the invariants).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { MAX, orRangeError, rateStringArb, safeIntArb, unwrap } from "../../tests/helpers/money.js";

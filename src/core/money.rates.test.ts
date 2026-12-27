@@ -1,7 +1,7 @@
 // T001 Money: rates, percentages and rounding (SPEC.md § Money, rounding definitions;
 // acceptance criteria 10–14 and the bigint criterion).
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Money, Rate, RateParseError, RoundingMode } from "./index.js";
 import {

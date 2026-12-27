@@ -2,7 +2,7 @@
 // synthetic examples X31–X36). Shared setup: account acc-001, window 2026-03-01..2026-03-31, profile p1
 // (amount_sign debit_negative, booking_date_field booking_date, balance_type ITAV). Every input is
 // synthetic. These criteria describe merged T021 behaviour: a failure here is a SPEC/code mismatch.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

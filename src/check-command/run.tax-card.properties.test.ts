@@ -3,7 +3,7 @@
 // `data`, with every combination of the two options. Deterministic: fast-check with a fixed seed. `command` checks after
 // every run that the last line, and no other, is that of the tax card, that the code is 2 exactly when a line says so,
 // and that the rows of the store and the files of `data` are unchanged; the test here counts what it saw.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

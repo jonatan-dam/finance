@@ -1,7 +1,7 @@
 // T042 planner-web: property tests for the invariants marked (T039) in src/planner-web/SPEC.md §
 // Invariants, for the client scripts: answer order (P1), chart geometry (P2, P3), texts (P4),
 // attributes (P5) and paths (P6). Every answer, text and value is invented.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeAll, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { FakeText, type FakeElement, settle } from "../../tests/helpers/fake-dom.js";

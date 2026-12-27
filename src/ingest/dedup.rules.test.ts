@@ -1,7 +1,7 @@
 // T019 ingest dedup: effective rules from a bank profile and the `ingest` config section
 // (src/ingest/SPEC.md § Public API › Rules, § Config options; acceptance criterion D1). Synthetic
 // config values only. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { BankProfile, IngestConfig } from "../config/index.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module

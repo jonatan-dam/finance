@@ -1,6 +1,6 @@
 // T003 withholding: property tests for the SPEC's invariants over generated synthetic tables and
 // random non-negative gross (src/tax/SPEC.md § Invariants › Withholding (property tests)).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

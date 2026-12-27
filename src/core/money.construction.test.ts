@@ -1,5 +1,5 @@
 // T001 Money: construction and conversion (SPEC.md § Money; acceptance criteria 1–3).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { isMoney, kroner, ore, toOre, ZERO } from "./index.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module

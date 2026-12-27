@@ -4,7 +4,7 @@
 // of 0.01 %, termMonths 1–600, every rounding mode, fee 0–10⁵ øre) with 0–5 changes, fromRow 2 to
 // termMonths + 2, rates 0–30 % in steps of 0.01 %, some changes to the value in force. Every value is
 // synthetic. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { RoundingMode } from "../core/index.js";
 import { allocate } from "../core/index.js";

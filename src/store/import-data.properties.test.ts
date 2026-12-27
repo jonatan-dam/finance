@@ -2,7 +2,7 @@
 // model test against in-memory maps, also with the store closed and reopened; a commit applies everything or
 // nothing; event numbers have no gaps; and different record ids never share a row. Deterministic: the fixed
 // seed of tests/helpers/scenarios.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { dumpStore, importRows } from "../../tests/helpers/import-data.js";

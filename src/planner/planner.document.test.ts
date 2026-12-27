@@ -2,7 +2,7 @@
 // acceptance criteria P2, P3, P4, from T027 P28 and P30, and the round-trip invariant).
 // Issue paths follow the convention of src/config and src/facts: `changes[0].principal_ore`; a
 // missing key and an unknown key are reported at the key's own path.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

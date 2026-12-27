@@ -1,6 +1,6 @@
 // T048 Actual push: which accounts are pushed, and the balance read back (src/actual-sync/SPEC.md
 // § Push, § Balances; acceptance criteria P1 and P12). Example values are synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { entry, m } from "../../tests/helpers/actual-sync.js";

@@ -7,7 +7,7 @@
 //
 // D26's "a key whose plain id is free gets no suffix" for all earlier examples is covered by the
 // unchanged T019 example tests (src/ingest/dedup.examples.test.ts), which expect plain ids.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

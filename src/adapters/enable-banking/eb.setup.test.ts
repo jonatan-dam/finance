@@ -2,7 +2,7 @@
 // acceptance criteria A25 and A26; synthetic examples X23 and X24). Shared setup: bank bank-syn-1
 // on the enable-banking route with profile p1. The PSD2 maximum is passed in as an argument (fact
 // `psd2.consent.max_days` at the composition root); the examples use their own synthetic maxima.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

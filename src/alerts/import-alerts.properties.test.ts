@@ -1,6 +1,6 @@
 // T108 alerts: property tests for importAlerts (src/alerts/SPEC.md § Invariants, the list "Import that fails or
 // stops"). Each property counts what it met, and requires every kind at least once. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { at, FIRST_MS, LAST_MS, later, messageOf, tally } from "../../tests/helpers/alerts.js";

@@ -5,7 +5,7 @@
 // a log collector, and an RSA key pair generated at test time. No helper touches the network.
 // Test code only; nothing here is implementation.
 import { generateKeyPairSync, sign as rsaSign, verify as rsaVerify } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/config
 import type { BankConfig, BankProfile, IsoDate } from "../../src/config/index.js";

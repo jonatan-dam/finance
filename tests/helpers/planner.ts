@@ -2,7 +2,7 @@
 // Builders for the synthetic baseline B, change A and change O of src/planner/SPEC.md § Synthetic
 // examples, the synthetic facts, and expected debt costs computed from the public API of src/loans,
 // which is how the SPEC defines them. Every value is invented.
-import fc from "fast-check";
+import * as fc from "fast-check";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import {
   addRates,

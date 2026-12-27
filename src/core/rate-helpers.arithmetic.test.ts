@@ -1,6 +1,6 @@
 // T013 Rate helpers: exact sum and difference, comparison, sign, maximum and minimum
 // (SPEC.md § Money › Rate helpers; acceptance criteria R1, R2, R3 and the property-test invariants).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Rate } from "./index.js";
 import {

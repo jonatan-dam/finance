@@ -2,7 +2,7 @@
 // parseConfig never throws; valid configs round-trip through JSON; any unknown key makes a config invalid.
 // T010: the generator also covers `ingest`, `pending_match` and `stable_id_field` (SPEC § Property-test
 // invariants (T010)); the T010 invariants themselves are in config.ingest-matching.properties.test.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { validConfig, valueOf } from "../../tests/helpers/config.js";

@@ -2,7 +2,7 @@
 // parsing is pure and clock-independent; booked ⇔ bookingDate ≠ null; amount is an integer; fields has
 // exactly the keys of ENABLE_BANKING_FIELDS; the sign rule; balances keep the delivered sign).
 // fast-check runs with the fixed seed set in the shared helpers; every generated value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

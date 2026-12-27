@@ -3,7 +3,7 @@
 // balances and without any. The property counts the cases it is about and requires at least one of each. Deterministic:
 // fast-check with a fixed seed. An interrupted command that runs again is in push-command.stored-properties.test.ts: that
 // the calls and the saved lists do not depend on the balances is checked here.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { type Fault, isWriteOrSync } from "../../tests/helpers/actual-run.js";

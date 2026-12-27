@@ -3,7 +3,7 @@
 //
 // The T002 generator in config.properties.test.ts runs on the shared fixture, which now carries
 // `adapters`, `aspsp` and `balance_type`; the generators here vary those fields and the banks' routes.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { expectIssueAt, validConfig, valueOf } from "../../tests/helpers/config.js";

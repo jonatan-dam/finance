@@ -15,7 +15,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, expect, type MockInstance, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/store
 import type {

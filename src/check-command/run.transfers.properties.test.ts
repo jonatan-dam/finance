@@ -5,7 +5,7 @@
 // stderr, that every account has its one line in config order and after them comes the one line of the transfers, that
 // the numbers in it are those of the pairs and groups shown, and that the rows are unchanged; the tests here count what
 // they saw, so none of it is empty.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

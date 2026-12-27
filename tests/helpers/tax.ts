@@ -1,6 +1,6 @@
 // Helpers for the src/tax withholding tests (T003). Test code only; the oracles here follow the
 // SPEC's rules directly (src/tax/SPEC.md § Withholding › Rules) and are not the implementation.
-import fc from "fast-check";
+import * as fc from "fast-check";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import {
   type Money,

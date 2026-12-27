@@ -4,7 +4,7 @@
 // and 0–4 holidays that config accepts, under the four option pairs. The reference composition lists the
 // rows' payment days one by one. Every value is synthetic. fast-check runs with the fixed seed of
 // tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
 import type { Rate } from "../core/index.js";

@@ -1,7 +1,7 @@
 // T031 planner-web: property tests for the invariants of src/planner-web/SPEC.md § Invariants, over
 // generated requests, baselines, scenarios and clocks. Seeds are fixed (tests/helpers/planner.ts). The
 // formatMoney round trip is in planner-web.formatting.test.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

@@ -1,6 +1,6 @@
 // T026 planner Scenarios: the suggested budget (src/planner/SPEC.md § Rules › Budget; acceptance
 // criteria P11, P12, P13, P14, and from T027 P31 and P33). Amounts are øre.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { bpRate, errorOf, m, optionsB, pct, unwrap } from "../../tests/helpers/planner.js";

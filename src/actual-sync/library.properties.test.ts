@@ -2,7 +2,7 @@
 // library process", with a process in memory and fake timers. fast-check runs with the fixed seed of
 // tests/helpers/money.ts.
 import { existsSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

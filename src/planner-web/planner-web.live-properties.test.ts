@@ -2,7 +2,7 @@
 // Invariants, and W95 and W96 over generated input. The seed is fixed, so that the checks on how often a
 // case came up give the same answer in every run. Every value is invented. Each test makes many pages, so it
 // has its own time limit: the default is too short when all test files run in parallel.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { settle } from "../../tests/helpers/fake-dom.js";

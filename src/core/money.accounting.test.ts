@@ -1,5 +1,5 @@
 // T001 Money: accounting helpers (SPEC.md § Money; acceptance criteria 17–19).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   add,

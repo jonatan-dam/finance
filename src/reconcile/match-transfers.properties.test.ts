@@ -1,7 +1,7 @@
 // T092 reconcile: property tests for matchTransfers (src/reconcile/SPEC.md § Invariants, the list for
 // `matchTransfers`; also TM7). Few different accounts, dates and amounts, 0 included, so that ties occur. Each
 // property counts what it met, and requires every kind at least once. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { addDays, daysBetween, m } from "../../tests/helpers/ingest.js";

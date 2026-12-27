@@ -4,7 +4,7 @@
 //
 // Generated data is synthetic: one to four accounts that are mapped, unmapped, closed or unknown in Actual.
 // Each has up to four record ids, with or without a record, and zero to two entries per id.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

@@ -1,7 +1,7 @@
 // T070 amendment, built by T072: the name, number end and match key of each account of a new session
 // (SPEC.md § Consent › Account details; acceptance criteria A42 and A43; synthetic examples X41 to X45).
 // Every answer is invented and goes through the fake HTTP client; nothing touches the network.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

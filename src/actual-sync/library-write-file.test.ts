@@ -2,7 +2,7 @@
 // SPEC.md § The client › Library calls, "Writing files without fsync"; ADR 0018; acceptance criterion B17, the
 // invariant on `withoutFlush`, examples W18 and W19). The test under the limits of § Library process (W20) and the
 // order in library-main.ts are in library-write-file.limits.test.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { typeErrors } from "../../tests/helpers/type-check.js";

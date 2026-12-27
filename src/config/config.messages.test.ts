@@ -1,7 +1,7 @@
 // T002 config: no issue message echoes a value from the input file
 // (src/config/SPEC.md § Instance config › Acceptance criterion 10 and the property-test invariant
 // "No issue.message contains a value from the input (fuzzed string and number values)").
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig } from "../../tests/helpers/config.js";

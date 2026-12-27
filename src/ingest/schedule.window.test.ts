@@ -1,7 +1,7 @@
 // T067 ingest schedule: which dates to ask for (src/ingest/SPEC.md § Which dates; acceptance criterion F6;
 // examples W1 to W4; the invariant on fetchWindow). Shared rules: 10 days of overlap, 90 days for the
 // first fetch. All values are synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { addDays, daysBetween } from "../../tests/helpers/ingest.js";

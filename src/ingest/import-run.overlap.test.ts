@@ -1,7 +1,7 @@
 // T069 ingest: two runs at the same time, and commits of another run in between (src/ingest/SPEC.md § Order of
 // a run, steps 3, 5 and 6; acceptance criterion F18). A real store in a temporary directory; fast-check
 // chooses the order in which the store calls of two runs are done. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

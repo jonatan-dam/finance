@@ -3,7 +3,7 @@
 // run that the code is 0, 1 or 2, that code 1 has nothing on stdout and the others nothing on stderr, that every
 // account has its one line in config order, that the code is 2 exactly when a line says mismatch or error, that the
 // rows are unchanged and that the store is closed; the tests here count what they saw, so none of it is empty.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
