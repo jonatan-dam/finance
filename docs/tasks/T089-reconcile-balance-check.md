@@ -28,10 +28,65 @@ Not in this task:
 - A change to the behaviour of `src/ingest`, `src/config` or `src/store`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+§ Balance check, § Privacy and imports, the invariants for `compareBalances` and the examples B1 to B18 are in
+`src/reconcile/SPEC.md`. BC2 to BC8 need no store; BC9 to BC12 use a fake or temporary store.
+
+- [ ] BC1 `src/reconcile/index.ts` exports exactly the types and the three functions of §Balance check, with these
+      signatures. A test that reads the module's source files (not its tests) finds only the imports that §Privacy and
+      imports allows.
+- [ ] BC2 Every row of the Balance check examples below passes as a test of `compareBalances`; the fixture carries
+      `"_synthetic": true`.
+- [ ] BC3 A record counts for a balance exactly when its number is at or below that of the balance, whatever its booking
+      date: a record booked on the day of a balance, one that arrives with the next response, and one that arrives late
+      with an earlier booking date each behave as in §Which records count for a balance.
+- [ ] BC4 A balance that fails one of the four rules of §Which balances are used has no effect on `kind`, `from`, `to`,
+      `compared`, `difference` and `gaps`: they are the same as without it. Each rule is tested on both sides of its
+      limit (`day` equal to `rules.from` and to `importedTo`, `bookingDate` equal to `referenceDate`, and `bookingDate`
+      equal to `day` in rule 4). `newerNotCompared` counts every balance with a number above that of the newest one
+      used, of any type.
+- [ ] BC5 A step equal to the tolerance opens no gap, and one øre more does. Steps within the tolerance that together are
+      above it open one gap. A later step that solves one gap, or a run of gaps, within the tolerance removes exactly
+      those, chosen as in §Gaps, step 3, and the others keep their days and differences.
+- [ ] BC6 `confirmed` is false exactly for a gap that the newest used balance opened. `kind` is `equal` without gaps,
+      `mismatch` with at least one confirmed gap, and else `unconfirmed`. Fewer than two used balances give `unknown`
+      with `too-few-balances`, never `equal`.
+- [ ] BC7 `compareBalances` throws `RangeError` in each case of §Wrong input, a wrong number of a balance that is not used
+      included. It does not change its input, and the order of `balances` and `records` has no effect on the result. With
+      `M` = `Number.MAX_SAFE_INTEGER`, records with number 1 and the amounts `M`, 1 and −1 do not throw in any order,
+      with two balances of 0 (`equal`, difference 0); the amounts `M` and 1 throw in both orders.
+- [ ] BC8 `balanceCheckRules` gives each result of §Rules from the config: a bank without a profile, a bank and a profile
+      that are not in the config, a profile without `balance_type`, one without `balance_check`, `includes_pending`
+      true, and the rules with both values of `sign`, with and without `balance_check_from`.
+- [ ] BC9 `checkBalances` returns one result per configured account, in config order, and an empty list without accounts.
+      For an account without rules it makes no store call. For every other one without a failure it reads the balances,
+      the imported day and the records once each, in that order. It never calls `commit`, and the stored data is the
+      same before and after.
+- [ ] BC10 With a store that holds records, a state and balances in the forms of `src/ingest`, `checkBalances` gives the
+      result of `compareBalances` for the same data. Pending and vanished records have no effect on it.
+- [ ] BC11 Each fault in a stored balance (a missing or extra key, another account, an amount that is not `Money`, an
+      empty type, a wrong date, a wrong `rawRef`, a number that occurs twice) and a wrong `rawRef` of a booked record
+      give `stored-invalid` for that account. An error or a rejection of each of the three reads, and an amount out of
+      range, give the code in the table of §Reading the stored data. After a failure there is no further read for that
+      account. The other accounts get their normal result.
+- [ ] BC12 `checkBalances` never rejects and writes nothing to `console`. With distinctive markers in the text of a
+      stored balance, a record and a store rejection, no `error` or `unknown` result and no message of a `RangeError`
+      holds a marker.
+
+The comment in `src/core/types.ts` (see Goal) has no test; the code review checks it.
+
+## Before first use
+- With each bank that gets `balance_check`: check whether the bank gives a balance as of an earlier day without a reference date.
+  That would cause false gaps [?] (from T085; `src/reconcile/SPEC.md` § Open questions). Needs a person with a real bank connection.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Balance check of `src/reconcile/SPEC.md`: the lines that T087 and T088 made out of date, one contradiction in § Wrong
+  input repaired, and a few cases said explicitly (see Decisions). BC1, BC7, BC8 and BC11 became stricter; none was removed or
+  loosened. BC1 to BC12 copied here. Commit: `T089: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not run by
+  hand. The last line of Decisions says what was checked by hand only.
+- **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - § Balance check is already approved with 12 criteria, so the spec phase copies BC1 to BC12 and changes the SPEC only where T087 or
@@ -40,3 +95,21 @@ Not started.
   transfer matching do not. [V] (read from the SPEC)
 - BC1 lists the exports of the balance check alone. The later task for transfer matching may extend that list. [V] (read from the SPEC)
 - The risk is money: the check adds and compares amounts. [U]
+
+Decided in the spec phase (no interview; each is the recommended answer):
+- § Wrong input said both that a sum out of range throws "as core `sum` does" and that the order of the records has no effect. Core
+  `sum` throws on a partial sum [V] (read in `src/core/money.ts`), so the two cannot both hold. Order without effect is kept: the
+  values are exact, and the SPEC names the ones that throw when they are outside the safe range. BC7 has an example. This
+  goes further than the first line above allows, because the contradiction would have reached the tests. [U]
+- The checks of numbers and tolerance come first and cover every balance and record; amounts are only added with two used balances. [U]
+- `compareBalances` does not check whether dates are valid: it only compares them, and `checkBalances` checks what it reads. [U]
+- A bank or profile that is not in the config gives `not-configured`, not an exception. The types allow it; a loaded config never
+  has it. [U]
+- Each read of `checkBalances` is checked before the next one starts, so an invalid balance is reported before a later store error.
+  A store call that throws counts as one that rejects: `storage`. [U]
+- BC1 also covers the allowed imports, which no criterion tested. The date check that a stored balance needs is an internal helper of
+  this module, because `src/ingest` does not export its own and only `storedRecords`, `storedImportedTo` and types may be used. [U]
+- The two finished follow-up tasks in § Out of scope are replaced by references to T087 and T088, whose SPEC sections hold the rules. [U]
+- Not split: 12 criteria, approved as one part. No new config option, public fact, dependency or ADR, and no new open question. The
+  fact `enable_banking.balance_semantics` stays [?]; the code does not depend on it. [U]
+- The examples B1 to B18 were followed by hand again and agree with the rules; no code was run on them or on the invariants. [U]
