@@ -50,25 +50,35 @@ function exportedNames(): string[] {
 }
 
 describe("BC1 src/reconcile/index.ts exports the balance check of § Public API", () => {
-  it("exports exactly the types and functions of § Balance check and, for TM1, of § Transfer matching", () => {
+  it("exports exactly the types and functions of § Balance check, for TM1 of § Transfer matching and for BA1 of § Balance in Actual", () => {
     expect(exportedNames()).toEqual([
       "AccountBalanceCheck",
+      "ActualCheckError",
+      "ActualComparison",
+      "ActualComparisonInput",
+      "ActualUnknown",
       "BalanceCheckInput",
       "BalanceCheckRules",
       "BalanceComparison",
       "BalanceGap",
       "BalanceUnknown",
       "BookedAmount",
+      "PushedAccount",
       "SavedBalance",
+      "StoredBalances",
+      "StoredBalancesResult",
       "TransferCheck",
       "TransferMatches",
       "TransferPair",
       "TransferRecord",
       "balanceCheckRules",
+      "checkActualBalance",
       "checkBalances",
       "compareBalances",
+      "compareWithActual",
       "findTransfers",
       "matchTransfers",
+      "readStoredBalances",
     ]);
   });
 

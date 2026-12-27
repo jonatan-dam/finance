@@ -56,14 +56,26 @@ and BA7 need no store. The tests are in `src/reconcile`.
       the records no `unknown` or `error` result holds one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done.
-- **Done:** § Balance in Actual in `src/reconcile/SPEC.md`, which refers to the approved rules; BA1 to BA7 copied into this file; the lines
-  that called the part of `src/reconcile` not built yet corrected. Commit "T113: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: tests for BA1 to BA7, the examples J1 to J20 and the invariants for
-  `compareWithActual`, and the one allowed change in `src/reconcile/balance-check.exports.test.ts`.
-- **Failing checks:** none. `pnpm public:check` passes; no code changed, so no tests were run.
-- **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `src/push-command/SPEC.md`,
-  `docs/tasks/T113-reconcile-actual-comparison.md`, `docs/STATUS.md`.
+- **Phase and state:** tests, done. The spec phase was done before it (commit "T113: hand-off spec").
+- **Done:** the interface stubs in `src/reconcile/index.ts` and `types.ts`, and the tests. Commit "T113: hand-off tests". Per test file in
+  `src/reconcile`:
+  - `balance-check.exports.test.ts` (approved before): BA1, the list of all exports. Only that check and its title changed, as the SPEC allows.
+    Its unchanged import check covers the second sentence of BA1.
+  - `actual-comparison.exports.test.ts`: BA1, the seven types and three signatures.
+  - `compare-with-actual.test.ts`: BA2 (J1 to J20, and which records count), BA3 (each rule on both sides of its limit, and
+    `no-usable-balance`), BA4.
+  - `compare-with-actual.input.test.ts`: BA5.
+  - `compare-with-actual.properties.test.ts`: the six invariants for `compareWithActual`, and BA3 and BA4 for generated input.
+  - `read-stored-balances.test.ts`: BA6.
+  - `check-actual-balance.test.ts`: BA7, and the two functions together with a real store.
+- Proof: 156 tests in 7 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 1 on 26 deliberate faults, 3 by the
+  type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The implementation replaces the three stubs in `index.ts`, and the
+  `eslint-disable` line above them goes with them.
+- **Failing checks:** the new tests fail on the stubs, as they must. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check` pass, and
+  so does `eslint` on the changed files.
+- **Files changed:** the seven test files above, `src/reconcile/index.ts`, `src/reconcile/types.ts`, `tests/helpers/actual-comparison.ts`,
+  `fixtures/reconcile/actual-examples.json`, `docs/tasks/T113-reconcile-actual-comparison.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The approved rules stay in `src/push-command/SPEC.md`, and `src/reconcile/SPEC.md` refers to them, because one rule in two places can
@@ -76,3 +88,6 @@ and BA7 need no store. The tests are in `src/reconcile`.
 - The spec run was unattended, so there was no interview. The approved section was compared with the code of `src/reconcile` as it is: the
   existing checks of a stored balance, of a `rawRef` and of the config fit it. No rule, criterion or example changed. [V: read 2026-12-27]
 - The lines of `src/actual-sync/SPEC.md` that say "not built yet" stay, because they are about what the command shows. [U]
+- The tests read "A `RangeError` gives `amount-out-of-range`" as it stands, so `checkActualBalance` gives that code also for a `cleared` that
+  is not a safe integer. A booked record with a fault gives `stored-invalid` also when no balance is usable, because the records are taken
+  before the comparison. [U]
