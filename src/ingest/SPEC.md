@@ -399,6 +399,9 @@ export function runImport(deps: ImportDeps, input: ImportRunInput): Promise<Mone
 
 /** The stored records of one account, checked; for the modules that read them (push, reconcile). */
 export function storedRecords(imports: ImportRepository, accountId: string): Promise<MoneyResult<readonly IngestRecord[], RepositoryError | { readonly kind: "stored-invalid" }>>;
+
+/** The day up to which the transactions of one account are imported, from its checked state; null when there is none. */
+export function storedImportedTo(imports: ImportRepository, accountId: string): Promise<MoneyResult<IsoDate | null, RepositoryError | { readonly kind: "stored-invalid" }>>;
 ```
 
 Internal (T068), in `src/ingest/import-stored.ts`. It is not exported from `index.ts`; the run and this module's own tests
@@ -479,6 +482,22 @@ A record is valid when all of this holds:
 
 Every record that `planImport` makes from valid input satisfies this. The form of the keys, `rawRef` and `lastSeen` is
 not checked, and neither are date and amount texts inside `fields`.
+
+#### Imported day
+
+`storedImportedTo` (T088) reads the state of one account with one call of `imports.state` and returns its `importedTo`.
+Other modules get no other part of the fetch state. The value is the latest `window.to` of an imported transactions
+response; more transactions of that day can still come, since a window ends on the day of its fetch.
+
+- Revision 0 (nothing is saved for the account) gives null. So does a valid state whose `importedTo` is null: no
+  transactions have been imported yet. The caller cannot tell these two apart.
+- Any other state is checked as a whole, by the rules for the state in "Checks on read" (§Import of a stored response).
+  A state that breaks any of them gives `stored-invalid`, also when its `importedTo` is a valid date. A saved `null` (at
+  a revision above 0) is such a state. Nothing is repaired or written, and the error carries nothing but its kind.
+- Only the state is read. A raw response or a record that is missing or not valid does not matter here, and the day is
+  not compared with today's.
+- The store's error is returned as it is. An account id that the store refuses rejects with the store's `RangeError`,
+  and any other rejection of the store is passed on, as in `storedRecords`.
 
 #### Order of a run
 
@@ -687,7 +706,8 @@ Built by the follow-up tasks in §Out of scope, not by T064. Tests use a fake ro
 temporary directory, or a fake `ImportRepository` where a store error is needed. All data are synthetic. The
 export rules of D23 and D28 are amended: `index.ts` also exports the names of §Schedule. Each follow-up task exports
 only the names it builds (F28 for T067; F36 for T068, which adds one function to the list of F28; F37 for T069, which
-adds the last one).
+adds the eighth; F42 for T088, which adds the ninth). The lists and counts in D23, D28, F28, F36 and F37 are those of
+their own task; since T088, the list of F42 is the one that holds.
 
 When and which dates (T067):
 - [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
@@ -808,12 +828,33 @@ The run (T069). F11 and F17 above also hold in a run; F25 is for all parts:
       response, a link uid, a consent id or a thrown error. The module writes nothing to `console`.
 - [ ] F25 Every Schedule example below passes as a test; every fixture carries `"_synthetic": true`. The boundary test
       of D18 still passes. T067 covers the examples R1 to R15, W1 to W4 and S1 to S6, T068 covers A1 to A5 and I1 to
-      I9, and T069 covers X1 to X9.
+      I9, T069 covers X1 to X9, and T088 covers L1 to L9.
 - [ ] F37 (T069) `index.ts` also exports the function `runImport` and the types `ImportBank`, `ImportRunInput`,
       `ImportDeps`, `ImportOutcome`, `FetchOutcome`, `AccountOutcome` and `ImportRunError`, and still not `importStored`.
       The boundary test of D18 passes without a change to its source checks. The tests phase may change exactly two
       checks in approved tests, their titles and comments included: the lists of exported functions (D23 in
       `dedup.boundaries.test.ts`, D28 in `dedup.amounts.test.ts`), which then have eight names.
+
+The imported day (T088). The tests use a real store in a temporary directory, or a fake `ImportRepository` where a store
+error or a count of calls is needed:
+- [ ] F38 `storedImportedTo` returns the `importedTo` of a valid state unchanged. It returns null for an account for which
+      nothing is saved, and for a valid state whose `importedTo` is null, with and without attempts. The state of another
+      account, valid or not, does not change the answer.
+- [ ] F39 A state that breaks any rule for the state in "Checks on read" gives exactly
+      `{ ok: false, error: { kind: "stored-invalid" } }`. Tested with the cases that F31 names, a saved `null` included.
+      In each case with an object as state, `importedTo` is a valid date, unless the case is about `importedTo` itself.
+- [ ] F40 The store's error is returned as it is, for `storage` and `not-found`; a closed store gives `storage`. A wrong
+      account id rejects with `RangeError`, and another rejection of the store rejects with the same error.
+- [ ] F41 `storedImportedTo` only reads: its one call to the repository is `state` with the account id, once, for a valid
+      state, an invalid one and none. The stored bytes and the revision are unchanged. No result contains a marker placed
+      in `expiredConsent`, in `pausedUntil` or in an extra key, and nothing is written to `console`.
+- [ ] F42 `index.ts` also exports the function `storedImportedTo`, with the signature in §Public API, and no new type. Its
+      exported functions are then exactly these nine: `applyPlan`, `createEnableBankingRoute`, `decideFetch`,
+      `fetchWindow`, `ingestRules`, `planImport`, `runImport`, `storedImportedTo` and `storedRecords`. The boundary test
+      of D18 passes without a change to its source checks. The tests phase may change exactly two checks in approved
+      tests, their titles and comments included: the lists of exported functions (D23 in `dedup.boundaries.test.ts`, D28
+      in `dedup.amounts.test.ts`), which then have nine names.
+- [ ] F43 The examples L1 to L9 pass as tests (the T088 part of F25), and property tests check both T088 invariants.
 
 ## Invariants
 
@@ -851,6 +892,10 @@ The run (T069). F11 and F17 above also hold in a run; F25 is for all parts:
 - For any sequence of valid batches, each stored as a raw response and imported with `importStored`, the stored records
   equal those of `planImport` and `applyPlan` alone, a repeated call changes nothing, and the state that `importStored`
   writes always passes "Checks on read" (T068).
+- After each import in any sequence of valid batches, each stored as a raw response and imported with `importStored`,
+  `storedImportedTo` gives the latest `window.to` imported so far (T088).
+- For any valid saved state, `storedImportedTo` gives exactly its `importedTo`, whatever the other fields hold. The same
+  state without one of its keys, or with one more key, gives `stored-invalid` (T088).
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
 
@@ -935,6 +980,22 @@ the record of a booked item 03-06 −9900 "BOOKS 1", both of `acc-001`:
 | S4 | A with `transactionDate` `"2026-02-30"`; A with `amount` −120.5 | `stored-invalid`; `stored-invalid` |
 | S5 | A stored under the id of B; A with `accountId` `"acc-002"` | `stored-invalid`; `stored-invalid` |
 | S6 | B with `bookedKey` null; A with status `vanished` and `bookedKey` null | `stored-invalid`; the record |
+
+`storedImportedTo` (T088), asked for `acc-001` unless stated. V is the valid state with `attempts` 2, last attempt 03-10
+06:05 (1), `pausedUntil` null, `expiredConsent` null, `importedTo` `"2026-03-10"`, `raws`
+`[{ number: 2, day: "2026-03-10" }]` and both pointers null:
+
+| # | Saved | Expected |
+|---|---|---|
+| L1 | nothing; V for `acc-002` only | null; null |
+| L2 | V | `"2026-03-10"` |
+| L3 | V with `importedTo` null and `pendingTransactions` 2 (its import failed) | null |
+| L4 | V with `pendingTransactions` 2, and no raw response 2 in the store | `"2026-03-10"` |
+| L5 | V with `importedTo` `"2026-02-30"` | `stored-invalid` |
+| L6 | V with `pausedUntil` `"2026-03-10T15:30:00Z"` (no milliseconds); V with an extra key `note` | `stored-invalid`; `stored-invalid` |
+| L7 | V with `pendingBalance` 1, which is not in `raws` | `stored-invalid` |
+| L8 | `null`, at revision 1 | `stored-invalid` |
+| L9 | V, but the account asked for is `"ACC 001"` | rejects with `RangeError` |
 
 `createEnableBankingRoute` (T068), with the links `acc-001` to `uid-1` and `acc-002` to `uid-2`. `W` is the window
 2026-02-28 to 2026-03-10:
@@ -1035,6 +1096,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
   and built by T080; T081 specifies and builds its entry file and how it is started.
 - Reading stored records in the push command, in place of the synthetic records file: T084 (`src/push-command/SPEC.md`
   §Source of the records).
+- Reading the day up to which an account is imported, for the balance check: T088 (§Imported day). Not part of it: any
+  other part of the fetch state for other modules, and a change to the state, its checks or the rules of an import.
 - A route for the SB1 adapter, until that adapter has a spec.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085).

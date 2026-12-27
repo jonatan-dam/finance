@@ -16,7 +16,9 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - Strings are compared in code-unit order (`<`), never with `localeCompare`. `Intl` is used only as
   `Intl.DateTimeFormat`, to get the local day and minute (SPEC §When a fetch is due, T067).
 - `decideFetch` and `fetchWindow` are pure (pass `now` or `today`). Input that cannot be read never leads to a fetch (T067).
-- Other modules read stored records only through `storedRecords`, which checks them (SPEC §Stored records, T067).
+- Other modules read stored records only through `storedRecords`, which checks them (SPEC §Stored records, T067), and the
+  imported day only through `storedImportedTo`, which checks the whole state (SPEC §Imported day, T088). They get no other
+  part of the fetch state.
 - A stored state or raw response is checked before use and never repaired; the import saves records, events, balance and
   state in one commit (SPEC §Import of a stored response, T068). Codes are kind names, never text from a bank or an error.
 - `importStored` is internal: only this module and its tests import it, from `import-stored.ts` (T068).
