@@ -650,6 +650,24 @@ const plannerWeb = z.strictObject({
     .exactOptional(),
 });
 
+/**
+ * Largest `reconcile.transfer_match_days` (T091): a technical range bound from the SPEC. Like
+ * MAX_FETCH_DAYS, not a bank's limit, a rate or a tax value.
+ */
+const MAX_TRANSFER_MATCH_DAYS = 31;
+
+/** Settings of transfer matching (T091); no default, because a guessed number decides what matches. */
+const reconcile = z.strictObject(
+  {
+    transfer_match_days: int(
+      0,
+      MAX_TRANSFER_MATCH_DAYS,
+      "transfer_match_days must be an integer from 0 to 31",
+    ),
+  },
+  { error: "reconcile must be an object with transfer_match_days" },
+);
+
 export const configSchema = z.strictObject({
   _comment: z.string({ error: "_comment must be a string" }).exactOptional(),
   _synthetic: z.literal(true, { error: "_synthetic must be true" }).exactOptional(),
@@ -671,4 +689,5 @@ export const configSchema = z.strictObject({
   store,
   planner: planner.exactOptional(),
   planner_web: plannerWeb.exactOptional(),
+  reconcile: reconcile.exactOptional(),
 });
