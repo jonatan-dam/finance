@@ -49,7 +49,7 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
       the module imports no value but `readStoredBalances` and `checkActualBalance`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All five steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T114: take --show-amounts and refuse it without a terminal`, `T114: compare each pushed account with the bank's stored
   balance` and `T114: give the type of a compared balance its own name`. All tests of `src/push-command` pass.
 - **Next step:** the review of the branch, then the merge gate.
