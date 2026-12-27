@@ -61,9 +61,9 @@ test that names 5 as the version that is too new uses 6. The implementer changes
 - [ ] SA8 Every Sent alerts example (N1 to N11) passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the spec phase (commit `T109: hand-off spec`), and tests for SA1 to SA8 and the invariants, the amended approved tests, and
-  the interface stub (commit `T109: hand-off tests`). New test files:
+- **Phase and state:** plan phase done; `docs/tasks/T109-plan.md` (5 steps) is ready for the plan gate.
+- **Done:** the spec phase (commit `T109: hand-off spec`); tests for SA1 to SA8 and the invariants, the amended approved tests, and
+  the interface stub (commit `T109: hand-off tests`); the plan (commit `T109: hand-off plan`). New test files:
   - `src/store/sent-alerts.open.test.ts`: SA1 (exports, required field, the repositories do not touch each other) and SA2 (migration 5,
     stores of version 1 to 4, a version that is too new, a table in the way, another key).
   - `src/store/sent-alerts.test.ts`: SA3 (unusual keys, copies, no size limit), SA4 (two stores, the highest revision, a write lock) and
@@ -77,12 +77,12 @@ test that names 5 as the version that is too new uses 6. The implementer changes
   in `tests/helpers/import-data.ts`. The version-2 store with a table in the way (CO2) stops at version 3, without `sent_alerts`.
 - Proof: 235 tests in 11 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 110 on 31 deliberate faults, 3 by
   the type check only. Not checked (names that existed before): 11. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The stub to replace is at the end of `src/store/index.ts`: `sentAlerts` becomes a
-  required field of `Store` in `types.ts`, `openStore` in `open.ts` sets it, and `index.ts` exports both names plainly again.
-- **Failing checks:** none. `typecheck`, `lint` and `fixtures:check` pass. Until the task is built, the new and amended tests fail on the
-  stub, as they should. In the AI sandbox `format:check` reports only an empty placeholder file of the sandbox, which is not in the repository.
-- **Files changed:** the test files above, `tests/helpers/sent-alerts.ts` (new), `tests/helpers/import-data.ts`, `src/store/index.ts`,
-  `src/store/types.ts`, this file and `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase: start with step 1 of the plan and do steps 1 to 4 in one session. The stub to
+  replace is at the end of `src/store/index.ts`.
+- **Failing checks:** `pnpm test`: 111 tests of `src/store` and `src/check-command` fail on the stub, as they should until the task is
+  built; the other 1490 of these two modules pass. `typecheck` and `lint` pass. The rest of `pnpm check` was not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T109-plan.md` (new), this file and `docs/STATUS.md`; in the tests phase the test files
+  above, `tests/helpers/sent-alerts.ts` (new), `tests/helpers/import-data.ts`, `src/store/index.ts` and `src/store/types.ts`.
 - For the review: that `save` takes the write lock before it reads the revision cannot be shown inside one process [L]. The tests show only
   that a held lock gives `storage` and that a late `save` gives `revision-conflict`.
 
@@ -128,3 +128,7 @@ Decided in the tests phase (unattended):
 - `get` still reads while another connection holds a write lock, because the SPEC makes it a plain read. [U]
 - A version-3 store with a table `sent_alerts` in the way keeps migration 4 and stops at version 4, by the rule that each migration is one
   transaction (as CO2 does for migration 4). [U]
+
+Decided in the plan phase (unattended):
+- The check for a sorted list without repeats moves from `pushed-lists.ts` to `args.ts`, so that both lists use one rule. The behaviour of the
+  pushed lists does not change, so this is not the change to other repositories that the task leaves out. [U]
