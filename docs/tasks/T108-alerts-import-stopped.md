@@ -50,7 +50,7 @@ wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other appro
 - [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of the plan are finished, without a deviation. Ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `importAlerts` replaces the stub (IA1 to IA10). Commits "T108: key and text of the import alert", "T108: shared day helpers for the
   alerts" and "T108: decide when an import that fails or stops is an alert". No test, helper, fixture, SPEC or `package.json` changed.
 - **Next step:** the code review and the security review of the branch.
