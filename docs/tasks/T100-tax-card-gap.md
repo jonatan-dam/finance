@@ -48,7 +48,9 @@ number get `taxCardGap`. No other approved test changes.
 - [ ] TG8 The examples G1 to G20 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Done in the implement phase:** `taxCardGap` in its own file, exported by `src/tax/index.ts` in place of the stub (commits "T100: share
+  the status source, unknown label and source sorting in src/tax" and "T100: compute the tax-card gap").
 - **Done in the plan phase:** `docs/tasks/T100-plan.md`, 3 steps, no open questions (commit "T100: hand-off plan").
 - **Done in the tests phase:** the stub of `taxCardGap` with its two types, and the tests of TG1 to TG8 and of the invariants (commit
   "T100: hand-off tests"):
@@ -63,11 +65,13 @@ number get `taxCardGap`. No other approved test changes.
     module, so also of the new code (TG1).
 - Proof: 119 tests in 5 files pass with the throwaway implementation. Shown to fail: 113 on the stubs, 2 on 25 deliberate faults, 4 by
   the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/tax`: 113 of 350 tests fail on the stub, as they must until the function is built.
-  `pnpm typecheck` passes. The full `pnpm check` was not run in the plan phase. In the tests phase, B11 and B14 of `src/actual-sync`
-  failed in the AI sandbox only, as before.
-- **Files changed in the plan phase:** `docs/tasks/T100-plan.md`, `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm test`: 9 of 11596 tests fail, all in B11 (7) and B14 (2) of `src/actual-sync`, the known failures of the AI
+  sandbox; this task does not touch that module. All 353 tests of `src/tax` pass. The parts of `pnpm check` were run one by one, and
+  every other part passes: types, lint, format, `test:tools` (474), golden (11), fixtures, secrets, `public:check`. A full `pnpm check`
+  outside the sandbox was not run.
+- **Files changed in the implement phase:** `src/tax/tax-card-gap.ts`, `src/tax/rules.ts`, `src/tax/index.ts`,
+  `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`. No test, helper, fixture, SPEC, file in `data/` or `package.json` changed.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 8 criteria, so the spec phase only copies them and corrects lines that say that nothing
