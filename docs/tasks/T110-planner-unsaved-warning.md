@@ -61,7 +61,7 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
       W46 to W48 and W92 to W103 still hold.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 4 steps of the plan, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the warning in `client/live.ts`, the browser's `beforeunload` passed in by `client/planner.ts`, `addLeaveListener` required in
   `client/types.ts`, and the served scripts built again. Commit "T110: warn before leaving the scenario page with unsaved amounts".
   No test, helper, SPEC, server file or `package.json` was changed in this phase.
