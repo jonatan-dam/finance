@@ -57,9 +57,10 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
 - [ ] F43 The examples L1 to L9 pass as tests (the T088 part of F25), and property tests check both T088 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** the plan `docs/tasks/T088-plan.md` (3 steps, no open questions). Commit "T088: hand-off plan". Before it, commit
-  "T088: hand-off tests": the stub of `storedImportedTo` in `src/ingest/index.ts` and these tests:
+- **Phase and state:** implement phase done, all 3 plan steps, without a deviation; ready for the reviews.
+- **Done:** commit "T088: read the imported day of an account from its checked state": `storedImportedTo` in the new file
+  `src/ingest/imported-day.ts`, and its export in place of the stub. Before it, "T088: hand-off plan" and
+  "T088: hand-off tests", with these tests:
   - `src/ingest/imported-day.test.ts`: the examples L1 to L9 (F43); F38 (dates unchanged, null, another account's state, raw
     responses and records that are not valid); F40; F41; F42 (the signature, and the list of exported types).
   - `src/ingest/imported-day.state.test.ts`: F39, every case that F31 names, each with a valid `importedTo` unless the case is about
@@ -69,11 +70,12 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
     functions, with title and comment, now nine names (F42).
 - Proof: 173 tests in 5 files pass with the throwaway implementation. Shown to fail: 65 on the stubs, 4 on 14 deliberate faults, 1 by
   the type check only. Not checked (names that existed before): 103. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/ingest`: 65 of 1015 tests fail with "not implemented" on the stub, as expected
-  before the implementation. `pnpm typecheck` passes. The full `pnpm check` was not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T088-plan.md`, `docs/tasks/T088-ingest-stored-imported-day.md` and
-  `docs/STATUS.md`; in the tests phase also `src/ingest/index.ts` and the five test files above.
+- **Next step:** the code review and the security review of the branch.
+- **Failing checks:** `pnpm test`: 9 of 10588 tests fail, all B11 and B14 of `src/actual-sync`, which are known to fail inside the
+  AI sandbox only. So `pnpm check` as one command stops there; its nine parts were each run separately, and the other eight
+  pass. All 1020 tests of `src/ingest` pass.
+- **Files changed:** in this phase `src/ingest/imported-day.ts`, `src/ingest/index.ts`,
+  `docs/tasks/T088-ingest-stored-imported-day.md` and `docs/STATUS.md`. No test file, fixture or SPEC.
 
 ## Decisions and assumptions (with labels)
 - The signature is the one in `src/reconcile/SPEC.md` § Out of scope. [V] (read there)
