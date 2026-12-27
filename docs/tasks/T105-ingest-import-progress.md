@@ -57,22 +57,15 @@ tests use a real store in a temporary directory, or a fake `ImportRepository` wh
 - [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T105-plan.md` is ready for the plan gate (3 steps, no open question).
-- **Done:** the plan. Commit: `T105: hand-off plan`. Before it, in the tests phase (`T105: hand-off tests`): the stub of
-  `storedImportProgress` in `src/ingest/index.ts`, the type `StoredImportProgress` in `src/ingest/types.ts`, and these tests:
-  - `src/ingest/import-progress.test.ts`: the examples N1 to N12 (F49); F44 (each row, `triedOnOtherDay` at its boundary, another account's
-    state); F46; F47; F48 (the signature and the type, by the type checker).
-  - `src/ingest/import-progress.state.test.ts`: F45, every case that F31 names, each with a date and with null as `importedTo` unless the
-    case is about that field; and for F44 the valid states at the limits of the same rules, also with both.
-  - `src/ingest/import-progress.properties.test.ts`: the three T105 invariants (F49).
-  - `src/ingest/dedup.boundaries.test.ts` (D23), `src/ingest/dedup.amounts.test.ts` (D28) and `src/ingest/imported-day.test.ts` (F42): only
-    the three lists of exported names that F48 allows, with title and comment: ten functions, and one type more.
-- Proof: 205 tests in 6 files pass with the throwaway implementation. Shown to fail: 70 on the stubs, 3 on 17 deliberate faults, 2 by the
-  type check only. Not checked (names that existed before): 130. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the new file `src/ingest/import-progress.ts`.
-- **Failing checks:** `pnpm exec vitest run src/ingest`: 70 of 1092 tests fail, all in the three `import-progress` files, because of the
-  stub, as expected before the implementation. `pnpm typecheck` passes. `pnpm check` was not run: this phase changed no code.
-- **Files changed:** `docs/tasks/T105-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done; all three steps of `docs/tasks/T105-plan.md` are finished, without a deviation.
+- **Done:** the function `storedImportProgress` in its own file, exported in place of the stub. Commits: `T105: add storedImportProgress,
+  which reads the checked fetch state` and `T105: export storedImportProgress in place of the stub`. No test, helper or SPEC changed.
+- **Next step:** the code review and the security review of the branch, then the merge gate.
+- **Failing checks:** 9 tests, all of B11 and B14 in `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` as
+  one command was not run: it stops at those tests, so each of its parts was run by itself, at the same time, the full test suite in two
+  shards. All other tests pass (all of `src/ingest` among them), and so do the type check, lint, format, tool tests, golden tests,
+  fixtures, secrets scan and public check.
+- **Files changed:** `src/ingest/import-progress.ts`, `src/ingest/index.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The three kinds of the result, their fields and the rule that chooses one are those of `src/alerts/SPEC.md` § Import that fails or stops and
