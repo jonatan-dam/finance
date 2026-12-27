@@ -74,8 +74,12 @@ test" and "unchanged" are in that file.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** merge gate: status written as merged
-- **Done:** `writeStoreBackup`. Commits: `T115: shared checks and sealing for the backup`, `T115: write an encrypted backup of the store`.
+- **Phase and state:** implement: done, repaired after round 1 of the merge gate. A page in use that cannot be read now gives `store-unreadable`
+  and never `ok`; the reason, the proof and the follow-up are at the end of "Decisions and assumptions".
+- **Done:** `writeStoreBackup`. Commits: `T115: shared checks and sealing for the backup`, `T115: write an encrypted backup of the store`,
+  `T115: refuse a backup when a page of the store cannot be read`.
+- **Not tested automatically:** the read error itself. It was tried by hand on SQLite's own calls, not through `writeStoreBackup`; the approved
+  tests are frozen in this phase, so a test is part of the follow-up task.
 - **From the tests phase:** interface stubs in `src/store/index.ts` (`writeStoreBackup`, not implemented) and `src/store/types.ts` (the three types), and the tests:
   - `src/store/backup.exports.test.ts`: BU1. The import rules and dependencies of S3 are checked by the existing `tables.boundaries.test.ts` and
     `scenarios.exports.test.ts`, which read every source file of the module, new ones included.
@@ -88,13 +92,13 @@ test" and "unchanged" are in that file.
     BU11's rule about `console` is checked in every test by the guards of `tests/helpers/scenarios.ts`.
 - **Proof:** 87 tests in 6 files pass with the throwaway implementation. Shown to fail: 84 on the stubs, 1 on 19 deliberate faults, 2 by the type
   check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the review and the security pass of the branch.
-- **Failing checks:** `src/store` is green (1044 tests, BU9 included). Each part of `pnpm check` was run on its own and passes, except two that fail
+- **Next step:** the review and the security pass of the branch, for the repair in `src/store/backup.ts`.
+- **Failing checks:** (run again after the repair, same result) `src/store` is green (1044 tests, BU9 included). Each part of `pnpm check` was run on its own and passes, except two that fail
   only in the AI sandbox: 9 tests of B11 and B14 in `src/actual-sync` (12760 others pass), and `format:check`, whose one error is an unreadable
   placeholder file (`.mcp.json`) that is not in the repository; the formatter passes on `src`, `tests` and `docs`. `pnpm check` as one command was
   not run, because it stops at that error.
 - **Files changed:** `src/store/backup.ts` (new), `src/store/args.ts`, `src/store/seal.ts`, `src/store/open.ts`, `src/store/index.ts`,
-  `docs/STATUS.md` and this file. No test, helper, SPEC or `package.json` changed in this phase.
+  `docs/STATUS.md` and this file; the repair changed only `src/store/backup.ts` and these two documents. No test, helper, SPEC or `package.json` changed in this phase.
 
 ## Decisions and assumptions (with labels)
 - The backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -162,4 +166,21 @@ Decided in the plan phase:
 
 Decided in the implement phase:
 - `serialize()` inside the read transaction gives one state of the store beside a process that writes: the test of BU9 passes [V] (local run,
-  2026-12-28). No deviation from the plan.
+  2026-12-28).
+
+Decided in the repair after round 1 of the merge gate:
+- The fault was real: with only the last page of a long document unreadable, `serialize()` gave zeros for it, and the check of the copy did not
+  name the page. [V] (local run, 2026-12-28: a synthetic temporary database of SQLite itself, whose file descriptor was closed under it)
+- Deviation from the plan: `PRAGMA integrity_check` also runs on the store itself, in the read transaction and before `serialize()`, with a page
+  cache larger than the store. It names a page that it cannot read, which gives `store-unreadable`; any other fault gives `damaged`. After a
+  clean check, `serialize()` took every page in use from the cache, also when no read of the file worked any more; with a small cache it lost
+  pages. So the cache size is part of the repair. [V] (same run) The check of the copy (step 6) stays.
+- An unreadable page is recognised by two texts of SQLite's report. If a later version words them differently, the result is `damaged`, so
+  there is still no backup. [U: decision]
+- Cost: the check runs twice, and the cache holds the store once more during the copy, up to `maxStoreBytes`. The cache is freed before the
+  check of the copy. [L]
+- Accepted difference from § Backup, step 4: an unused (free) page that cannot be read is still copied as zeros and gives `ok`. SQLite reports no error
+  for it [V] (same run). It holds no current row or document, only remains of replaced or deleted ones, so a restored store lacks nothing. [L]
+- Follow-up task: "Store: unreadable pages in the SPEC of the backup". § Backup, steps 4 and 6, and the line on zeros under the open questions of
+  `src/store/SPEC.md` should describe the check of the store itself and the exception for free pages. The same task adds an automated test with a
+  read error in the last page of a document; the implement phase may write neither the SPEC nor tests. [U]
