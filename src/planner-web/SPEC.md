@@ -842,7 +842,8 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
   `client/dom.ts` declares the few structural interfaces the code needs, so the existing `pnpm typecheck`
   checks them [V: decision, T039 spec; see Decisions in the task file]. Only the entry file
   `client/planner.ts` refers to browser globals (`document`, `fetch`, `setTimeout`, `clearTimeout`,
-  `FormData`, `URLSearchParams`). It calls `startPlannerClient` with them and does nothing else.
+  `FormData`, `URLSearchParams`, and since T110 `addEventListener`, for `beforeunload` only). It calls
+  `startPlannerClient` with them and does nothing else.
 - **Build**: `pnpm build:client` runs `node src/planner-web/build-client.ts`. It strips the types from
   each client file, using a tool already in the repository (`node:module` `stripTypeScriptTypes` or the
   pinned `typescript`; chosen in the plan) [U]. It then writes `src/planner-web/client-files.ts`, which
@@ -875,7 +876,14 @@ kroner as § Wire format says (T043; the compare page's tables show the same val
     readonly clearTimeout: (handle: unknown) => void;
     /** The form's fields, form-encoded in document order (`new URLSearchParams(new FormData(form))`). */
     readonly formBody: (form: FormLike) => string;
+    /** Calls the listener each time the page is about to be left (`beforeunload` of the window; T110). */
+    readonly addLeaveListener: (listener: (event: LeaveEventLike) => void) => void;
   };
+  /** A `beforeunload` event: the browser asks the user when it is prevented or has a return value (T110). */
+  export interface LeaveEventLike {
+    preventDefault(): void;
+    returnValue: unknown;
+  }
   /** Wires the preview panel or the live updates (T046) of the current page; does nothing without either. */
   export function startPlannerClient(env: ClientEnv): void;
   /** Wait after the last input before a preview request. */
@@ -953,7 +961,8 @@ These are interface timings and geometry, not financial values [V: decision, T03
 
 The scenario page is the compare page. Its redesign comes in four tasks [V: decision, owner, T043 and
 T044]. T043 changed how amounts are shown. T044 added the layout (§ Layout below). T045 added the bars and
-the lending badges (§ Bars and badges below). T046 adds the live updates (§ Live updates below).
+the lending badges (§ Bars and badges below). T046 adds the live updates (§ Live updates below). T110 adds a
+warning about unsaved amounts to them (§ Live updates, Warning about unsaved amounts).
 
 **Where each form is used** [V: decision, owner, T043 spec]:
 
@@ -1323,6 +1332,42 @@ arithmetic and compares no amounts: `saved` is the server's answer.
 content. `html` has a `scroll-padding-bottom`, so that the bar does not cover a field that gets the focus.
 `.live-mark` has normal font size and weight, also inside a heading. A hidden mark or bar is not shown. There
 is no new colour, and the mark's words, not a colour, carry the meaning.
+
+**Warning about unsaved amounts** (T110). When the user of the app leaves the page while typed amounts may be
+unsaved, the browser asks first, with its own dialog and its own text. Leaving is everything that fires
+`beforeunload`: a link, another form of the page, reloading, going back, closing the tab [L]. The client keeps
+one yes-or-no value, the **warning**, next to the states above. It never compares amounts: only `live.saved`
+says that the amounts are saved [V: decision, T046].
+
+| Event | Warning |
+|---|---|
+| The client starts | off, until a field changes or the first answer is shown |
+| An `input` or `change` event that changes a field, so "updating" | on, at once |
+| An answer is shown: a `result` with a valid `live` and `live.saved` true, also with another `live.baseline` or one that does not fit the page | off |
+| Any other answer is shown: `live.saved` false, `field-errors`, `planner-error`, `baseline-error`, `refused`, or an answer that cannot be used | on |
+| An answer is ignored (rule 4 above), or an event changes no field | as it was |
+
+- **Not known means on.** An answer that does not say whether the amounts are saved gives the warning, because
+  a warning too many is better than lost amounts [U: decision]. Only the short time before the first answer is
+  an exception: a page that nobody typed in would otherwise ask when a link is followed quickly [U: decision].
+- **Text left in the form** by a refused write or by the browser is covered by the first request: its answer
+  turns the warning on when the text is not the stored amounts.
+- **Asking**: at each leaving with the warning on, the client calls `preventDefault()` and sets `returnValue` to
+  `true` on the event. With the warning off it does neither. In both cases it changes nothing on the page and
+  sends nothing. So when the user stays, the page is as it was, and the next leaving asks again.
+- **Saving**: a `submit` event of the edits form, from its button or the Enter key, means that the next leaving
+  does not ask, whatever the warning is. That holds for one leaving only, and ends early when a field changes.
+  So if the page stays after all, for example because the user stops the loading, the next leaving asks again.
+  Submitting any other form of the page is an ordinary leaving.
+- **Refused saving**: a 422 answer is a new page with the typed text in the form, so the first request there
+  decides. If that page has no evaluation, it has no live updates and so no warning. A 401, 403, 409 or 413
+  answer is a page without the form, and the typed text is not on it; that is as before T110 [U: decision].
+- **Back from the browser's history**: a page that is loaded again starts again, and its first request
+  decides. A page that the browser kept in memory goes on with the warning and the state it had. After a
+  saving, such a page may ask although the amounts are saved [U: decision]. It should be rare, since every
+  page has `cache-control: no-store` [L].
+- `startPlannerClient` calls `addLeaveListener` exactly once on a page where the live updates start, and never
+  on another page.
 
 ## Acceptance criteria
 
@@ -1765,6 +1810,37 @@ Stylesheet and the other pages
       (W56 to W61). Every form still works by a plain form post (W62), and no request of the live updates
       writes (W51).
 
+### Unsaved amounts (T110)
+
+Client tests as for T046, with a fake `addLeaveListener`. A "leaving" is one call of its listener with a fake
+event. It "asks" when the client called `preventDefault()` and set `returnValue` to `true`, and "does not ask"
+when it did neither. "Shown" and "ignored" answers are those of § Live updates.
+
+- [ ] W107 On a compare page with live updates the client calls `addLeaveListener` exactly once, when it starts.
+      On the change-form page, on a compare page without an evaluation, and where W56 says that no request is
+      sent, it never does.
+- [ ] W108 A page that nobody typed in does not ask before the first answer, nor after a first answer with
+      `live.saved` true.
+- [ ] W109 From the first event that changes a field, a leaving asks: before the request is sent, while an answer
+      is awaited, and after an ignored answer, also one with `live.saved` true. An event that changes no field
+      leaves the warning as it was.
+- [ ] W110 After a shown `result` with `live.saved` true, a leaving does not ask, also when `live.baseline` is
+      another one or `live` names an element the page does not have. After one with `live.saved` false it asks,
+      in the same three cases.
+- [ ] W111 After each other shown answer in the table of § Live updates, a leaving asks: `field-errors`,
+      `planner-error`, `baseline-error`, each `refused` reason, an answer that is not JSON, a failed request and
+      a `result` without a valid `live`. This also holds when it is the first answer.
+- [ ] W112 On the page of a refused `edits` post (422), and on a page where the browser left other text in the
+      form, a leaving asks after the first answer, without any event in the form.
+- [ ] W113 After a `submit` event of the edits form the next leaving does not ask, in each state of § Live
+      updates. The leaving after that one asks when the warning is on. A field change between the `submit` and
+      the leaving makes that leaving ask. A `submit` event of any other form of the page changes nothing.
+- [ ] W114 Two leavings in a row with the warning on both ask. A leaving, asked or not, sends no request and
+      changes nothing on the page, and an answer that arrives after it is shown as usual.
+- [ ] W115 `beforeunload` is in `client/planner.ts` and in no other client file. The compare page's markup, the
+      security headers, the routes, the wire format and the exports of `index.ts` are as before T110, and
+      W46 to W48 and W92 to W103 still hold.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -1804,6 +1880,12 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   server's page, never mixed.
 - (T046) For any such sequence that ends with an answer that gives the state "saved" or "no new results", the
   live parts equal those the server sent.
+- (T110) For any sequence of field changes, answers, failures, `submit` events and leavings, in any order: when a
+  field has changed or an answer has been shown, a leaving does not ask exactly in two cases: the last shown
+  answer has `live.saved` true and no field has changed since its request was sent, or it is the first leaving
+  after a `submit` event of the edits form with no field change in between.
+- (T110) Leavings never change what the page shows or which requests are sent: the same sequence without them
+  gives the same page and the same requests.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -2005,6 +2087,28 @@ spaces inside the amounts are U+00A0.
 | T9 | savings and food both `90071992547409,91` | `planner-error`: message `The results are for the saved amounts. The typed amounts give no result: Amounts are too large to calculate` |
 | T10 | T1, after the baseline's fixed cost changed since the page was loaded | The saved results, message `The results are for the saved amounts. The baseline has changed. Save the amounts or reload the page.` |
 
+Unsaved amounts (T110). The same scenario and conventions as T1 to T10; the first answer has been shown unless
+stated.
+
+| # | Steps | Expected |
+|---|---|---|
+| R1 | nothing typed; leave | does not ask |
+| R2 | food `10000`; leave at once, after the request is sent, and after its answer | asks three times |
+| R3 | T1, then food emptied; leave before the answer and after it | asks, then does not ask: `live.saved` is true |
+| R4 | stored food edit 10 000,50; typed `10000.5`; leave after the answer | does not ask (T4) |
+| R5 | food `x`; leave after the answer | asks, with the message of T8 |
+| R6 | T1; `submit` of the edits form; leave; leave again | does not ask, then asks |
+| R7 | T1; `submit` of the "Rename" form; leave | asks |
+| R8 | T1; `submit` of the edits form; food `11000`; leave | asks |
+| R9 | the page of a refused post with savings `x`; leave before the first answer and after it | does not ask, then asks |
+| R10 | T10, with food emptied again after the baseline changed; leave after the answer | does not ask: the baseline is another one, but `live.saved` is true |
+
+Manual check for T110 (not a test): with `pnpm finance:demo` in a current browser: type an amount, then follow a
+link, use another form, reload, go back and close the tab. The browser asks each time, and after "stay" the
+page is as it was. Save the amount: it does not ask, also with the Enter key. Save a text that is not an amount: it
+does not ask, and on the page that comes back a link asks. A page without typed text never asks. Go back to the page
+after a saving, and note whether the browser loads it again.
+
 Manual check for T046 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at
 full width, in light and dark mode: while typing, the field being typed in does not jump, also when a row of
 the bars comes or goes above it; the bar at the bottom covers neither that field nor the end of the page;
@@ -2047,6 +2151,7 @@ T039 adds no config option. The preview is always on, and the forms work the sam
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
 start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
 none: live updates are always on where scripts run. T063 adds none: the check of the start cannot be turned off.
+T110 adds none: the warning is always on where the live updates run.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -2062,9 +2167,13 @@ the port is part of the private instance setup (ADR 0010).
   stay on the compare page); the loans, tax and status pages of ADR 0013; renaming or splitting
   `src/planner-web`; a UI framework, a bundler or any new dependency; tests in a real browser.
 - T046: redrawing the parts an edit cannot change (available money, incomes, fixed and debt costs, debts,
-  lending checks, deduction); live updates on a page without an evaluation; saving from the bar or by itself;
-  a warning about unsaved amounts when the user leaves the page or uses another form on it (possible
-  follow-up task) [V: decision, owner, T046]; any change to the change forms and their preview panel.
+  lending checks, deduction); live updates on a page without an evaluation; saving from the bar or by itself
+  [V: decision, owner, T046]; any change to the change forms and their preview panel. The warning about unsaved
+  amounts, left out in T046, is added by T110 (§ Live updates).
+- T110: keeping typed amounts in browser storage, or bringing them back after a saving that was refused with a
+  page without the form; a warning on the change forms, on other pages, or on a page without scripts or without
+  live updates; a text of the app's own in the browser's dialog; checking again when the browser shows a page
+  from its memory.
 - T045: bars for income, available money, single incomes and debts, and past averages; differences in the
   bars; new names for the rules and subjects of the checks; badges in the preview panel.
 - T044: remembering which sections are open, a switch for light and dark mode, stacked table rows on narrow
@@ -2130,6 +2239,14 @@ the port is part of the private instance setup (ADR 0010).
 - T046: whether browsers put typed text back into the form before or after the script starts when the page
   is reloaded [U]. If after, that text stays without a message until the next change. The inputs have
   `autocomplete="off"`, which should prevent it [L]. The manual check covers this, so it does not block.
+- T110: browsers show the dialog only after the user has clicked or typed in the page [L]. So a page with text
+  left by a refused write may close without a question when nothing on it was touched. The app cannot change
+  that.
+- T110: whether every current browser asks after `preventDefault()` alone [L]. `returnValue` is set too, for
+  browsers that need it, so this does not block the task.
+- T110: whether `beforeunload` comes right after the `submit` event and once for each saving, in every current
+  browser [L]. The manual check covers this. If it came twice, the browser would ask once too often; no amount
+  would be lost without a question.
 - T046: whether every current browser keeps the scroll position steady when a row of the bars comes or goes
   above the form [L]. The manual check covers this.
 - T046: the wording of the marks and messages, and "Same as the saved amounts." when the typed amounts are the

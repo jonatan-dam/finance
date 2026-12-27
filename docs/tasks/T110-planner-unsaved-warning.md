@@ -32,10 +32,44 @@ Not in this task:
 - Tests in a real browser: the repository has none, and a tool for it would be a new dependency.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/planner-web/SPEC.md` § Acceptance criteria, Unsaved amounts (T110). A "leaving" is one call of the leave listener with a fake
+event. It "asks" when the client called `preventDefault()` and set `returnValue` to `true`, and "does not ask" when it did neither.
+
+- [ ] W107 On a compare page with live updates the client calls `addLeaveListener` exactly once, when it starts.
+      On the change-form page, on a compare page without an evaluation, and where W56 says that no request is
+      sent, it never does.
+- [ ] W108 A page that nobody typed in does not ask before the first answer, nor after a first answer with
+      `live.saved` true.
+- [ ] W109 From the first event that changes a field, a leaving asks: before the request is sent, while an answer
+      is awaited, and after an ignored answer, also one with `live.saved` true. An event that changes no field
+      leaves the warning as it was.
+- [ ] W110 After a shown `result` with `live.saved` true, a leaving does not ask, also when `live.baseline` is
+      another one or `live` names an element the page does not have. After one with `live.saved` false it asks,
+      in the same three cases.
+- [ ] W111 After each other shown answer in the table of § Live updates, a leaving asks: `field-errors`,
+      `planner-error`, `baseline-error`, each `refused` reason, an answer that is not JSON, a failed request and
+      a `result` without a valid `live`. This also holds when it is the first answer.
+- [ ] W112 On the page of a refused `edits` post (422), and on a page where the browser left other text in the
+      form, a leaving asks after the first answer, without any event in the form.
+- [ ] W113 After a `submit` event of the edits form the next leaving does not ask, in each state of § Live
+      updates. The leaving after that one asks when the warning is on. A field change between the `submit` and
+      the leaving makes that leaving ask. A `submit` event of any other form of the page changes nothing.
+- [ ] W114 Two leavings in a row with the warning on both ask. A leaving, asked or not, sends no request and
+      changes nothing on the page, and an answer that arrives after it is shown as usual.
+- [ ] W115 `beforeunload` is in `client/planner.ts` and in no other client file. The compare page's markup, the
+      security headers, the routes, the wire format and the exports of `index.ts` are as before T110, and
+      W46 to W48 and W92 to W103 still hold.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for the spec gate.
+- **Done:** `src/planner-web/SPEC.md` has the rules (§ Live updates, Warning about unsaved amounts), the addition to `ClientEnv`, the
+  criteria W107 to W115, two invariants, the examples R1 to R10, a manual check, and the changed line in § Out of scope. Commit
+  "T110: hand-off spec".
+- **Next step:** after the gate, the tests phase: a fake `addLeaveListener` in the shared client test helpers, `addEventListener` in the
+  list of browser globals of the W1 test, then tests for W107 to W115.
+- **Failing checks:** none known; no check was run, since only documents changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `docs/tasks/T110-planner-unsaved-warning.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The first version of the page left the warning out on purpose, as a possible follow-up task (T046). Roadmap G6 now asks for it, so
@@ -44,7 +78,23 @@ Not started.
   page. Its text is the browser's. [L]
 - When it is not known whether the typed amounts are saved, a warning too many is better than lost amounts. [U]
 - `risk: money`, as in T046: the task changes the code that shows whether amounts are saved, though it computes none. [U]
+- Nine acceptance criteria, so the task is not split. [U]
+- The warning is on from the first change of a field and after every shown answer, except a `result` whose `live.saved` is true. That
+  also holds for a first answer that says nothing about saving (for example a failed request), so an untouched page can then ask. [U]
+- Before the first answer an untouched page does not ask. Text that a refused write left there is not covered for that short time;
+  otherwise every page would ask when a link is followed quickly. [U]
+- `live.saved` counts also when the baseline has changed or the answer does not fit the page: it compares only stored and typed edits.
+  [V: `src/planner-web/SPEC.md` § Live updates, `WireLive`, read 2026-12-27]
+- A `submit` of the edits form excuses one leaving only, and a field change ends that. So a stopped saving does not turn the warning
+  off for good. [U]
+- After a refused saving the new page decides with its own first request. A 401, 403, 409 or 413 page has no form; the typed text is
+  then not on it, as before this task. [U]
+- A page shown again from the browser's memory keeps its state and is not checked again; after a saving it may ask once too often. [U]
+- `ClientEnv` gets one function, `addLeaveListener`, and the type `LeaveEventLike`. The listener stays for the life of the page: adding
+  and removing it would need more state for no gain, since pages are `no-store`. [U]
+- The client sets `returnValue` as well as calling `preventDefault()`, for browsers that need it. [L]
+- ADR 0013 is not changed: the script still never saves, navigates or uses browser storage. [V: ADR 0013, read 2026-12-27]
 
 ## Before first use
 - With `pnpm finance:demo` (synthetic data only) in a browser: type an amount and then leave the page, reload it, and use another form
-  on it. The browser asks each time. Save the amount: it does not ask.
+  on it. The browser asks each time. Save the amount: it does not ask. All steps: `src/planner-web/SPEC.md`, "Manual check for T110".
