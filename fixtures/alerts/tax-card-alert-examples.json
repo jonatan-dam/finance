@@ -1,0 +1,75 @@
+{
+  "_synthetic": true,
+  "description": "Examples T1 to T10 of src/alerts/SPEC.md (Synthetic examples, Tax-card gap). Every value is invented; amounts in øre. The threshold is the one at the top when an example has none. `gap` is the result of src/tax, given and not computed here. `alert` is the key and the direction of the one alert that is due, or null when none is. `unknown` is the reason when there is no gap.",
+  "source": "src/alerts/SPEC.md, Synthetic examples, Tax-card gap (T097)",
+  "year": 2030,
+  "threshold_ore": 200000,
+  "examples": [
+    {
+      "name": "T1 too much",
+      "card_ore": 10000000,
+      "expected_ore": 15000000,
+      "gap_ore": 1000000,
+      "alert": { "key": "tax-card-gap:2030:10000000:15000000", "withheld": "too much" }
+    },
+    {
+      "name": "T2 too little",
+      "card_ore": 15000000,
+      "expected_ore": 10000000,
+      "gap_ore": -1000000,
+      "alert": { "key": "tax-card-gap:2030:15000000:10000000", "withheld": "too little" }
+    },
+    {
+      "name": "T3 equal to the threshold",
+      "card_ore": 10000000,
+      "expected_ore": 11000000,
+      "gap_ore": 200000,
+      "alert": null
+    },
+    {
+      "name": "T4 just above",
+      "card_ore": 10000000,
+      "expected_ore": 11000005,
+      "gap_ore": 200001,
+      "alert": { "key": "tax-card-gap:2030:10000000:11000005", "withheld": "too much" }
+    },
+    {
+      "name": "T5 equal, other direction",
+      "card_ore": 11000000,
+      "expected_ore": 10000000,
+      "gap_ore": -200000,
+      "alert": null
+    },
+    {
+      "name": "T6 just below",
+      "card_ore": 11000005,
+      "expected_ore": 10000000,
+      "gap_ore": -200001,
+      "alert": { "key": "tax-card-gap:2030:11000005:10000000", "withheld": "too little" }
+    },
+    {
+      "name": "T7 threshold 0, no gap",
+      "threshold_ore": 0,
+      "card_ore": 10000000,
+      "expected_ore": 10000000,
+      "gap_ore": 0,
+      "alert": null
+    },
+    {
+      "name": "T8 threshold 0, 1 øre",
+      "threshold_ore": 0,
+      "card_ore": 0,
+      "expected_ore": 5,
+      "gap_ore": 1,
+      "alert": { "key": "tax-card-gap:2030:0:5", "withheld": "too much" }
+    },
+    {
+      "name": "T9 other rate, same key as T1",
+      "card_ore": 10000000,
+      "expected_ore": 15000000,
+      "gap_ore": 750000,
+      "alert": { "key": "tax-card-gap:2030:10000000:15000000", "withheld": "too much" }
+    },
+    { "name": "T10 unknown", "unknown": "no-card-interest", "alert": null }
+  ]
+}

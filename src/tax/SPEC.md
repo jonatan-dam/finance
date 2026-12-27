@@ -643,7 +643,7 @@ Tax-card gap. Later work, in the order in which it must be built:
 - T099: Config: the interest that the tax card counts on (`tax.card_interest_ore`, by §Config options).
 - T100: Tax: compute the tax-card gap (TG1 to TG8).
 - T102: Check command: show the tax-card gap (spec and code), by §What uses the gap (`src/check-command/SPEC.md`, CG1 to CG12).
-- The rule for the alert is a follow-up task in `src/alerts/SPEC.md` §Out of scope. It comes after the three above.
+- T104: Alerts: the alert for the tax-card gap (`src/alerts/SPEC.md` §Tax-card gap, TA1 to TA4). It comes after the three above.
 - Follow-up task: Docs: the runbook `docs/runbooks/tax-card-check.md`. These lines no longer fit: step 2 opens a tax
   projection that is not built (it should run the check command); step 4 enters only the expected interest, and names an
   app UI (it should enter the card's interest, the expected interest and the income year in the instance config, before

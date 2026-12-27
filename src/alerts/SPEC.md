@@ -10,7 +10,7 @@ option.
 The module comes in parts, each tested and merged on its own:
 
 1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it and T098 builds it.
-2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it; nothing is built yet.
+2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it and T104 builds it.
 3. The alert for an account whose import fails or stops (§Import that fails or stops). T103 specifies it; nothing is built yet.
 4. Sending a message (§What the sending part must do has the requirements). Not specified yet.
 
@@ -467,6 +467,10 @@ Specified in T096, built in T098.
 
 ### Tax-card gap (T097)
 
+Specified in T097, built in T104. One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export and
+import of the module, so its lists and their wording get `taxCardAlerts`, `src/core/index.ts` and the types of `src/tax/index.ts`. No
+other approved test changes.
+
 - [ ] TA1 `src/alerts/index.ts` exports the function `taxCardAlerts` next to the names of AL1. Next to what AL1 allows, the module's files
       import only from `src/core/index.ts` and types from `src/tax/index.ts`. The rest of AL1 still holds.
 - [ ] TA2 One alert is due when the gap is above the threshold or below its negative, with the text for that direction. None is due for a
@@ -692,9 +696,8 @@ and the zone are options of `tax` (`src/tax/SPEC.md` §Config options).
 Later work, in the order in which it must be built:
 
 - T098: decide which alerts are due (AL1 to AL12).
-- Follow-up task: Alerts: the alert for the tax-card gap (TA1 to TA4). Before it come the three tasks for config, tax and the check command
-  in `src/tax/SPEC.md` §Out of scope, because it needs their type and its text names what the check command shows. The tests of AL1 list
-  every export and import, so they get the new ones.
+- T104: Alerts: the alert for the tax-card gap (TA1 to TA4). It needs the type of T100, and its texts name what the check command shows
+  since T102.
 - Follow-up task: Ingest: read how far the import of an account has come, by §Import that fails or stops, "What `src/ingest` must offer" (spec
   and code). It also changes the lines there that say that other modules get only the imported day.
 - Follow-up task: Config: the number of days without an import, `alerts.import_max_age_days`, by §Config options (spec and code).
