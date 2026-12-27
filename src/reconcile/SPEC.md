@@ -657,8 +657,9 @@ The balance check is built in parts, in this order. The first three have their o
   `src/core/SPEC.md`. The type does not change, so no approved test does.
 - The check command, by §What runs the check: T090 wrote its SPEC. T093 built the function, and T094 the entry file and the
   new script.
-- Follow-up task: Push command: compare Actual's balance with the bank's balance. A push returns `actualBalance`, which
-  is not stored, so this comparison belongs to a run of the push and needs its own spec.
+- Comparing Actual's balance with the bank's balance: T111 wrote its spec, `src/push-command/SPEC.md` §Balance in Actual. A push
+  returns `actualBalance`, which is not stored, so the comparison belongs to a run of the push. Its types and functions will be in
+  this module and reuse the rules above; §Out of scope there lists the tasks that build it.
 
 Not part of the balance check:
 

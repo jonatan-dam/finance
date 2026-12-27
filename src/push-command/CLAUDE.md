@@ -23,7 +23,8 @@ Read SPEC.md first. Public API: `src/push-command/index.ts` (nothing else is imp
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts`, `src/store/index.ts`,
-  `src/actual-sync/index.ts`, `src/ingest/index.ts` (only `storedRecords` and types).
+  `src/actual-sync/index.ts`, `src/ingest/index.ts` (only `storedRecords` and types). The task that builds the command's part of
+  SPEC §Balance in Actual (T111) adds `src/reconcile/index.ts` (only `readStoredBalances`, `checkActualBalance` and types).
 - No `node:` built-in, no package. Disk only through those modules. Only the entry file `main.ts` may import `node:module`
   and `node:path` and use the global `process` and `import.meta`.
 - Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
