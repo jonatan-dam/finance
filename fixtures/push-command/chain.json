@@ -1,0 +1,168 @@
+{
+  "_synthetic": true,
+  "_comment": "Three days of the chain import, check, push (T101). Every value is invented. `days` of an item are the indexes of the days on which the fake bank delivers it; `ore` is its signed amount in øre. `balances` has the booked balance of each day, which the booked items explain; those of `left_out` differ by an item that the bank never delivers.",
+  "days": ["2026-03-10", "2026-03-11", "2026-03-12"],
+  "accounts": {
+    "acc-003": { "uid": "uidmark-chain-3", "actual_id": "actmark-chain-3" },
+    "acc-004": { "uid": "uidmark-chain-4", "actual_id": "actmark-chain-4" }
+  },
+  "secrets": {
+    "session": "sessmark-chain",
+    "budget": "budgetmark-chain",
+    "api_key": "apimark-chain",
+    "server": "servermark-chain"
+  },
+  "balances": {
+    "acc-003": ["10000.00", "19436.05", "19434.90"],
+    "acc-004": ["5000.00", "7149.40", "7157.60"]
+  },
+  "left_out": {
+    "account": "acc-003",
+    "ore": -77777,
+    "amount": "-777.77",
+    "balances": ["10000.00", "18658.28", "18657.13"]
+  },
+  "items": [
+    {
+      "name": "groceries",
+      "account": "acc-003",
+      "days": [0, 1, 2],
+      "ore": -84535,
+      "item": {
+        "entry_reference": "refmark-same",
+        "status": "BOOK",
+        "booking_date": "2026-03-09",
+        "transaction_amount": { "currency": "NOK", "amount": "845.35" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK GROCERIES"]
+      }
+    },
+    {
+      "name": "same reference in the other account",
+      "account": "acc-004",
+      "days": [0, 1, 2],
+      "ore": -84535,
+      "item": {
+        "entry_reference": "refmark-same",
+        "status": "BOOK",
+        "booking_date": "2026-03-09",
+        "transaction_amount": { "currency": "NOK", "amount": "845.35" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK GROCERIES"]
+      }
+    },
+    {
+      "name": "cafe, pending",
+      "account": "acc-003",
+      "days": [0],
+      "ore": -6415,
+      "item": {
+        "entry_reference": "refmark-cafe-pending",
+        "status": "PDNG",
+        "transaction_date": "2026-03-10",
+        "transaction_amount": { "currency": "NOK", "amount": "64.15" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK CAFE"]
+      }
+    },
+    {
+      "name": "cafe, booked",
+      "account": "acc-003",
+      "days": [1, 2],
+      "ore": -6415,
+      "item": {
+        "entry_reference": "refmark-cafe-booked",
+        "status": "BOOK",
+        "booking_date": "2026-03-11",
+        "transaction_date": "2026-03-10",
+        "transaction_amount": { "currency": "NOK", "amount": "64.15" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK CAFE"]
+      }
+    },
+    {
+      "name": "salary",
+      "account": "acc-003",
+      "days": [1, 2],
+      "ore": 1200020,
+      "item": {
+        "entry_reference": "refmark-salary",
+        "status": "BOOK",
+        "booking_date": "2026-03-11",
+        "transaction_amount": { "currency": "NOK", "amount": "12000.20" },
+        "credit_debit_indicator": "CRDT",
+        "remittance_information": ["DESCMARK SALARY"]
+      }
+    },
+    {
+      "name": "transfer out",
+      "account": "acc-003",
+      "days": [1, 2],
+      "ore": -250000,
+      "item": {
+        "entry_reference": "refmark-transfer-out",
+        "status": "BOOK",
+        "booking_date": "2026-03-10",
+        "transaction_amount": { "currency": "NOK", "amount": "2500.00" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK TO SAVINGS"]
+      }
+    },
+    {
+      "name": "transfer in",
+      "account": "acc-004",
+      "days": [1, 2],
+      "ore": 250000,
+      "item": {
+        "entry_reference": "refmark-transfer-in",
+        "status": "BOOK",
+        "booking_date": "2026-03-11",
+        "transaction_amount": { "currency": "NOK", "amount": "2500.00" },
+        "credit_debit_indicator": "CRDT",
+        "remittance_information": ["DESCMARK FROM EVERYDAY"]
+      }
+    },
+    {
+      "name": "fuel",
+      "account": "acc-004",
+      "days": [1, 2],
+      "ore": -35060,
+      "item": {
+        "entry_reference": "refmark-fuel",
+        "status": "BOOK",
+        "booking_date": "2026-03-11",
+        "transaction_amount": { "currency": "NOK", "amount": "350.60" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK FUEL"]
+      }
+    },
+    {
+      "name": "stamp",
+      "account": "acc-003",
+      "days": [2],
+      "ore": -115,
+      "item": {
+        "entry_reference": "refmark-stamp",
+        "status": "BOOK",
+        "booking_date": "2026-03-12",
+        "transaction_amount": { "currency": "NOK", "amount": "1.15" },
+        "credit_debit_indicator": "DBIT",
+        "remittance_information": ["DESCMARK STAMP"]
+      }
+    },
+    {
+      "name": "refund",
+      "account": "acc-004",
+      "days": [2],
+      "ore": 820,
+      "item": {
+        "entry_reference": "refmark-refund",
+        "status": "BOOK",
+        "booking_date": "2026-03-12",
+        "transaction_amount": { "currency": "NOK", "amount": "8.20" },
+        "credit_debit_indicator": "CRDT",
+        "remittance_information": ["DESCMARK REFUND"]
+      }
+    }
+  ]
+}

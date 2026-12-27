@@ -52,9 +52,27 @@ config has at least two accounts on the aggregator route, both mapped to Actual.
       and the new test files remove their temporary directories.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** commit "T101: hand-off tests". No code of the app, SPEC, approved test, `index.ts` or `types.ts` was changed.
+  - `src/push-command/push-command.chain.test.ts`: CH1 to CH8, one test each and two for CH5.
+  - `tests/helpers/chain.ts`: the one config, the fake bank, one function per command, and what the store and the fake Actual server
+    hold afterwards. The lines of every command without an option that shows amounts or transfers are checked for markers here (CH8).
+  - `fixtures/push-command/chain.json`: two accounts and three days, `"_synthetic": true`.
+- Proof: 9 tests in 1 files pass on the existing code. Shown to fail: 0 on the stubs, 9 on 10 deliberate faults, 0 by the type check
+  only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate.
+- **Failing checks:** none from this task. In the AI sandbox nine tests of B11 and B14 (`src/actual-sync/create-client.*`) fail, as
+  `docs/STATUS.md` describes. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check` pass.
+- **Files changed:** `src/push-command/push-command.chain.test.ts`, `tests/helpers/chain.ts`, `fixtures/push-command/chain.json`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- The test stores the consent before the first command, because the consent command is not in this task. After that only the commands
+  write to the store; the tests read it between commands. [U]
+- CH3 compares the records, balances, events and saved lists after they are opened, not as encrypted bytes, since saving an equal list
+  again may give other bytes. CH7 compares the rows byte for byte. [U]
+- CH5 makes the fetch fail with a server error (status 500) and no retries; the balance of that account is still saved that day. Other
+  kinds of failure are covered by the tests of the import command. [U]
 - `module: push-command`, because the push is the last command of the chain and reads what the first one stored. No module owns the
   chain. The tests go in `src/push-command/`, since Vitest collects tests only from `src/` and `tests/golden/`. [U]
 - The module rules say that nothing imports a command but its entry file and its tests. This is read as a rule for code of the app: the
