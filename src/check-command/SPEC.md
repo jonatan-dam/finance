@@ -7,8 +7,9 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 The composition root of one balance check. The user of the app or an outside scheduler starts it. It reads the instance config
 and the two store secrets, opens the store, calls `checkBalances` (`src/reconcile/SPEC.md` §Balance check) and `findTransfers`
 (§Transfer matching there), prints one line per configured account and one for the transfers, by default without amounts and dates,
-and gives an exit code. How balances are compared and transfers are matched is the work of these two functions; this module repeats
-none of it.
+and gives an exit code. It also reads the public facts and tax rules in `data/`, calls `taxCardGap` (`src/tax/SPEC.md` §Tax-card gap)
+and prints one line for the tax card. How balances are compared, transfers are matched and the gap is computed is the work of these
+three functions; this module repeats none of it.
 
 The command comes in parts, each tested and merged on its own:
 
@@ -16,6 +17,7 @@ The command comes in parts, each tested and merged on its own:
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§Entry file). T094
    specifies and builds them.
 3. The line of the transfers and `--show-transfers` (§Output, CT1 to CT11). T095 specifies and builds them.
+4. The line of the tax card (§Output, CG1 to CG12). T102 specifies and builds it.
 
 ## Public API (TypeScript signatures)
 
@@ -34,15 +36,17 @@ export type CheckCommandIo = {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Absolute path of this repository; a secrets directory inside it is refused. */
   readonly repoDir: string;
+  /** Absolute path of the repository's `data` directory, with the facts and the tax files. Only read. */
+  readonly dataDir: string;
   /** Whether stdout is a terminal. Amounts and single transfers are printed only when it is. */
   readonly stdoutIsTerminal: boolean;
-  /** Writes one line to stdout: the result of an account or of the transfers. */
+  /** Writes one line to stdout: the result of an account, of the transfers or of the tax card. */
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals. */
   readonly err: (line: string) => void;
 };
 
-/** Checks the stored balances and finds the transfers of the configured accounts; resolves with the exit code. Never rejects. */
+/** Checks the stored balances, finds the transfers and computes the tax-card gap; resolves with the exit code. Never rejects. */
 export function runCheckCommand(io: CheckCommandIo): Promise<0 | 1 | 2>;
 ```
 
@@ -58,6 +62,12 @@ export function needsAttention(check: AccountBalanceCheck): boolean;
 
 /** The lines of the transfers (§Output): one, and with `showTransfers` those of the pairs and the groups. Pure. */
 export function transferLines(check: TransferCheck, showTransfers: boolean): readonly string[];
+
+/** The result of `taxCardGap`, or that `data/` could not be loaded. */
+export type TaxCardCheck = TaxCardGap | { readonly kind: "error"; readonly code: "data-not-loaded" };
+
+/** The one line of the tax card (§Output). Pure. */
+export function taxCardLine(check: TaxCardCheck, showAmounts: boolean): string;
 ```
 
 #### Order of a command
@@ -72,17 +82,22 @@ has been written on `out`.
    in a mail of the scheduler. The message names the option; with both, the one that comes first in `args`. Nothing of the config,
    the secrets or the store has been read yet. Without an option, `stdoutIsTerminal` has no effect.
 3. **Config**: `configPathFromEnv(env)`, then `loadConfig`.
-4. **No account.** When no account is configured, the command prints only `no account is configured` and gives 0, with every
-   option. It reads no secret and opens no store, and there is no line of the transfers.
+4. **No account.** When no account is configured, the command prints `no account is configured` and then the line of the tax card
+   (step 8), because the tax card does not depend on an account. It reads no secret and opens no store, and there is no line of the
+   transfers. The code is 0, or 2 when the tax card is `error`.
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes.
 6. **Store**: `openStore`. The key is overwritten with zeros once `openStore` has returned. From here on the store is closed
    before the command resolves, whatever happens.
 7. **Check**: `checkBalances(store.imports, config)`, called once. When it is done, `findTransfers(store.imports, config)`, also
    called once, whatever the first one gave and with or without an option.
-8. **Lines** of every account, in config order, then those of the transfers (§Output), then the exit code (§Exit codes). All lines
-   are made before the first one is written.
+8. **Tax card**: `loadData(dataDir)` of `src/facts`, called once. When it succeeds, `taxCardGap` is called once with its result and the
+   config's `tax`. When it fails, the tax card is `error, data-not-loaded`. That is no refusal: all other lines are still printed. The
+   store can be closed before this step.
+9. **Lines** of every account, in config order, then those of the transfers, then that of the tax card (§Output), then the exit code
+   (§Exit codes). All lines are made before the first one is written.
 
-The command reads no fact, sends no request and contacts no bank and no Actual server.
+`data/` is not looked at before every refusal is ruled out, so a refusal has the same message with a broken `data/`. The files hold
+only public facts. The command does not write to them, sends no request and contacts no bank and no Actual server.
 
 #### Effect on the store
 
@@ -112,9 +127,10 @@ there leaves a file that the next command can open [L]. So the entry file handle
 #### Output
 
 Every line of `out` and `err` is one of the forms below. `<account>` is an id from the config, `<n>` is a decimal integer, and
-`<reason>` and `<code>` are values of the types in `src/reconcile`. Nothing else is printed: no balance, description, record id,
-`rawRef`, nickname, bank, secret or path, and of a record only what `--show-transfers` adds. The one path is that of the config
-file, in the lines of `formatConfigIssues`.
+`<reason>` and `<code>` are values of the types in `src/reconcile`, or for the tax card those of §Tax card below. Nothing else is
+printed: no balance, description, record id, `rawRef`, nickname, bank, secret or path, of a record only what `--show-transfers` adds,
+and of the config's `tax` only what `--show-amounts` adds. The one path of the machine is that of the config file, in the lines of
+`formatConfigIssues`.
 
 On `out`, for each configured account, by the `kind` of its result:
 
@@ -124,8 +140,8 @@ On `out`, for each configured account, by the `kind` of its result:
 | `unknown` | `<account>: unknown, <reason>` |
 | `error` | `<account>: error, <code>` |
 
-The numbers are `compared`, `newerNotCompared` and the length of `gaps`. When no account is configured, the only line is
-`no account is configured`.
+The numbers are `compared`, `newerNotCompared` and the length of `gaps`. When no account is configured, the only lines are
+`no account is configured` and, after it, that of the tax card.
 
 With `--show-amounts`, more is printed for `equal`, `mismatch` and `unconfirmed`:
 
@@ -162,9 +178,34 @@ The numbers are the lengths of `pairs` and `ambiguous`. With `--show-transfers`,
 `<day>` is the record's `bookingDate`, and `<amount>` is as above. For `not-configured` and `error`, `--show-transfers` adds nothing.
 There is no limit on the number of lines, and no line says that something was left out.
 
-The two options do not depend on each other: `--show-amounts` changes only the lines of the accounts, and `--show-transfers` only
-adds lines after that of the transfers. A pair means "these two look like one transfer", not a proof (`src/reconcile/SPEC.md`
-§Transfer matching).
+The two options do not depend on each other: `--show-amounts` changes only the lines of the accounts and that of the tax card, and
+`--show-transfers` only adds lines between that of the transfers and that of the tax card. A pair means "these two look like one
+transfer", not a proof (`src/reconcile/SPEC.md` §Transfer matching).
+
+<a id="tax-card"></a>
+
+**Tax card** (T102). The last line on `out` is always that of the tax card, one line by the `kind` of its result:
+
+| `kind` | Line | With `--show-amounts` |
+|---|---|---|
+| `gap`, `gap` above 0 | `tax card: gap computed` | that, then `<amounts>, too much is withheld` |
+| `gap`, `gap` below 0 | `tax card: gap computed` | that, then `<amounts>, too little is withheld` |
+| `gap`, `gap` 0 | `tax card: gap computed` | that, then `<amounts>` |
+| `unknown`, reason `unknown-value` | `tax card: unknown, unknown-value` | that, then `, <source>` |
+| `unknown`, any other reason | `tax card: unknown, <reason>` | the same line |
+| `error` | `tax card: error, data-not-loaded` | the same line |
+
+`<amounts>` is `, income year <year>, interest on the card <amount> kr, expected interest <amount> kr, gap <amount> kr in yearly tax`,
+with the result's `year`, `cardInterest`, `expectedInterest` and `gap`. `<amount>` is as above, so only a gap below 0 has a sign.
+`<reason>` is the `kind` of the result's `reason`, and `<source>` its `source`: a fact id, or a place in a tax file such as
+`data/tax/2030.json#ordinary_income.rate`. That is a fixed name and never a path of the machine.
+
+- Without the option the line is the same for every gap, 0 included, so it tells no size and no direction. `computed` is there because
+  the gap can be 0.
+- The source of an unknown value is shown only with the option, because it names the income year and which of the two zone rates applies.
+- The command shows the gap and does not judge it: it does not read `alerts.tax_card_gap_ore`. The gap is an estimate
+  (`src/tax/SPEC.md` §How the gap is computed).
+- `data-not-loaded` does not say what is wrong. `pnpm facts:due` loads the same files and names each problem.
 
 #### Messages
 
@@ -182,12 +223,14 @@ messages is written on `err`.
 
 #### Exit codes
 
-- **0**: every account is `equal`, `unconfirmed` or `unknown`, and the transfers are `matched` or `not-configured`. Also 0 when no
-  account is configured.
+- **0**: every account is `equal`, `unconfirmed` or `unknown`, the transfers are `matched` or `not-configured`, and the tax card is
+  `gap` or `unknown`. Without a configured account only the tax card counts.
 - **1**: refused (§Order of a command), or ended by an exception. No line was written on `out`.
-- **2**: at least one account is `mismatch` or `error`, or the transfers are `error`, also when every account is `equal`.
+- **2**: at least one account is `mismatch` or `error`, or the transfers or the tax card are `error`, also when every account is
+  `equal`.
 
-Neither the options nor the counts change the code. So 0 does not mean that every balance is right: an account of which
+A gap of any size and an `unknown` tax card do not change the code, as in `src/alerts/SPEC.md` §Tax-card gap: judging the gap is the
+work of the alert. Neither the options nor the counts change the code. So 0 does not mean that every balance is right: an account of which
 nothing could be compared is named `unknown` in its line. Nor does it mean that every transfer was paired: a group can stay
 ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows the pairs).
 
@@ -203,6 +246,8 @@ ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows
 - When the records of one account cannot be read, the transfers are `error` with that account, without any pair. The lines of the
   accounts stay as they are. An account without balance check settings can have this failure too: the balance check does not read
   its records, so its own line is still `unknown, not-configured`.
+- When a file of `data/` is missing or not valid, the tax card is `error, data-not-loaded`, also when the config has no interest amounts.
+  The other lines stay as they are. Neither the issues of `loadData` nor a path is printed.
 
 #### Input from outside
 
@@ -211,11 +256,13 @@ ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows
 | Arguments | refused (step 1) |
 | Config, secrets, store file | refused (§Messages); the limits are those of `src/config`, `src/secret-refs` and `src/store`. A missing store file is created (§Effect on the store) |
 | Stored balances, state and records | `error` for that account, or for the transfers; nothing is skipped or repaired. Their number has no limit here, as in `src/reconcile` |
+| Files of `data/` | `error` for the tax card; the checks are those of `src/facts`. They are files of the repository, so their size has no limit here |
 
 #### Imports and disk
 
-`src/check-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store` and `src/reconcile`.
-From the last one it uses only `checkBalances`, `findTransfers` and types. It imports no package and no `node:` built-in, adds no dependency and
+`src/check-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store`, `src/reconcile`,
+`src/facts` and `src/tax`. From `src/reconcile` it uses only `checkBalances`, `findTransfers` and types, from `src/facts` only
+`loadData` and types, and from `src/tax` only `taxCardGap` and types. It imports no package and no `node:` built-in, adds no dependency and
 does not use the global `process`. Disk is reached only through those modules. Only the file `src/check-command/start.ts` imports
 `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
@@ -264,6 +311,7 @@ It does these steps in order:
    | `args` | the arguments after the program file |
    | `env` | the process's environment |
    | `repoDir` | the repository's directory, from the location of `main.ts` and never from the working directory |
+   | `dataDir` | the directory `data` in `repoDir` |
    | `stdoutIsTerminal` | `process.stdout.isTTY === true`, read in this step |
    | `out`, `err` | one line plus a line feed to stdout and stderr |
 
@@ -322,19 +370,23 @@ give no comparison, H2 can only show that the lines are the same as in H1; the r
 For H6, the test config also has the section `reconcile` (§Config options). When the test bank's data give no pair and no group, H6
 can only show that the lines are the same as in H1; the result then says so.
 
+For H8, the test config has invented amounts in `tax.card_interest_ore` and `tax.expected_interest_ore`, with the expected one higher,
+and an `income_year` whose tax file is adopted.
+
 The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T094 for H1
-to H5 and of T095 for H6 and H7: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
+to H5, of T095 for H6 and H7, and of T102 for H8: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
 itself adds do not count in any step.
 
 | # | Step | Expected |
 |---|---|---|
-| H1 | `pnpm finance:check` in a terminal | one line for each configured account, in the order of the config, then the line of the transfers, all without an amount or a day |
-| H2 | `pnpm finance:check --show-amounts` in a terminal | the lines of H1; an account that was compared also has its days and its difference, and its gaps follow |
+| H1 | `pnpm finance:check` in a terminal | one line for each configured account, in the order of the config, then the line of the transfers and that of the tax card, all without an amount or a day |
+| H2 | `pnpm finance:check --show-amounts` in a terminal | the lines of H1; an account that was compared also has its days and its difference, and its gaps follow. The line of the tax card can say more (H8) |
 | H3 | `node --disable-sigusr1 src/check-command/main.ts --show-amounts`, once with stdout to a file and once through a pipe to `cat` | both times only `finance check: --show-amounts needs a terminal as standard output`; the file is empty |
 | H4 | The scheduler starts the command as §Starting the command says | the scheduler reports 0, or 2 when a line of H1 says `mismatch` or `error`; its log has the lines of H1 |
 | H5 | Read the output of H1, H3 and H4, also in the scheduler's log | no amount, day, balance, description, nickname or path |
-| H6 | `pnpm finance:check --show-transfers` in a terminal | the lines of H1, then as many pairs and ambiguous groups as the line of the transfers says; each has its accounts, booking dates and amounts, and no description or record id |
+| H6 | `pnpm finance:check --show-transfers` in a terminal | the lines of H1, and after that of the transfers as many pairs and ambiguous groups as it says; each has its accounts, booking dates and amounts, and no description or record id |
 | H7 | H3 with `--show-transfers` | both times only `finance check: --show-transfers needs a terminal as standard output`; the file is empty |
+| H8 | `pnpm finance:check` and `pnpm finance:check --show-amounts` in a terminal | the last line is `tax card: gap computed`; with the option it goes on with the year, the two amounts as typed in, a gap without a sign, and `too much is withheld` |
 
 If a step fails, a new task repairs it before first use.
 
@@ -346,7 +398,7 @@ Specified in T090, built by T093. Tests use temporary directories for the config
 and the store, and a real store that is filled through `imports.commit` with synthetic data in the forms of `src/ingest`. No test
 uses the internet, a real key or the instance config.
 
-- [ ] CK1 `src/check-command/index.ts` exports exactly `runCheckCommand` and the type `CheckCommandIo`. A test that reads the
+- [ ] CK1 (amended by CE1, CT1 and CG1) `src/check-command/index.ts` exports exactly `runCheckCommand` and the type `CheckCommandIo`. A test that reads the
       module's source files (not its tests) finds only the imports that §Imports and disk allows, and `start.ts` is the only one
       that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/check-command/start.ts` to
       the list of importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
@@ -362,7 +414,7 @@ uses the internet, a real key or the instance config.
       store key of 31 bytes; a wrong store key (`wrong-key`); a store file that is not a database (`open-failed`); one of a newer
       schema version (`schema-too-new`); and one of version 0 that has a table (`corrupt`). With two causes, the first one in
       §Order of a command is reported.
-- [ ] CK5 With no account in the config, the command prints exactly `no account is configured`, writes nothing on `err` and gives 0,
+- [ ] CK5 (amended by CG5) With no account in the config, the command prints exactly `no account is configured`, writes nothing on `err` and gives 0,
       with and without `--show-amounts` in a terminal. This also holds with `FINANCE_SECRETS_DIR` unset, and no store file is made.
 - [ ] CK6 A command changes no row of a store that holds import data, a consent, a pushed list and a scenario. Without a store file,
       one is made, each account with balance check settings has the line `unknown, too-few-balances`, and the code is 0. While
@@ -376,12 +428,12 @@ uses the internet, a real key or the instance config.
       differences 0, 5, −5, 123456, −12000 and ±`Number.MAX_SAFE_INTEGER` øre, which give `0.00`, `0.05`, `-0.05`, `1234.56`,
       `-120.00` and `±90071992547409.91` (the positive one without a sign), and with a confirmed and a not confirmed gap. The lines
       of `unknown` and `error` are the same as without the option.
-- [ ] CK9 (amended by CT10) Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
+- [ ] CK9 (amended by CT10 and CG8) Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
       types, the records' amounts, ids and descriptions, the nicknames, the institution, the secrets, the arguments and every path
       but that of the config file, no line holds a marker, with and without `--show-amounts`. With
       `--show-transfers`, CT10 says which amounts of records are shown. Without `--show-amounts`, and with differences of at least five digits in øre, no line on `out` holds a day or a difference of a result, in øre or in
       kroner.
-- [ ] CK10 (amended by CT9) `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
+- [ ] CK10 (amended by CT9 and CG7) `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
       `reason` of `unknown`. A command gives 2 when one account needs attention, whatever its place in the config, or when the
       transfers are `error`, and else 0. The code is the same with and without `--show-amounts`.
 - [ ] CK11 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every line, the code is the same as
@@ -426,7 +478,7 @@ still hold.
 - [ ] CE10 When the reading ends of stdout and stderr are closed before the first line, K1 still gives 0, K2 gives 2 and K10 gives 1.
 - [ ] CE11 In a copy without the link to the packages, and in one without `src/reconcile`, the command gives 1, an empty stdout and on
       stderr only `finance check: unexpected error`, with no path.
-- [ ] CE12 A stand-in gets exactly the fields of `CheckCommandIo`: `args` are the arguments given, `env` has a variable set by the
+- [ ] CE12 (amended by CG1) A stand-in gets exactly the fields of `CheckCommandIo`: `args` are the arguments given, `env` has a variable set by the
       test, and `repoDir` is the directory of the copy. Its results 0, 1 and 2 each become the exit code. When it writes 1 MiB of
       lines to `out` and to `err` just before its result, every line arrives, also with a slow reader. The examples K13 to K17 pass
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
@@ -436,7 +488,7 @@ still hold.
 Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, CK9 and CK10 as
 amended by CT10 and CT9, with the line of the transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
 
-- [ ] CT1 (amends CK1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
+- [ ] CT1 (amends CK1; amended by CG1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
       exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
 - [ ] CT2 (amends CK2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers]`. Besides the `args` of CK2, each
       of these gives 1, that line and nothing on `out`: `["--show-transfer"]`, `["--show-transfers=1"]`,
@@ -446,7 +498,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 - [ ] CT3 With `stdoutIsTerminal` false, `["--show-transfers"]` gives 1, only the terminal message with `--show-transfers`, and
       nothing on `out`. With both options the message names the first one in `args`, in both orders. This also holds with
       `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` unset. With a valid config and secrets, no store file has been made.
-- [ ] CT4 With no account in the config, the command prints exactly `no account is configured` and gives 0, with
+- [ ] CT4 (amended by CG5) With no account in the config, the command prints exactly `no account is configured` and gives 0, with
       `--show-transfers` and with both options in a terminal, also with `FINANCE_SECRETS_DIR` unset. No store file is made.
 - [ ] CT5 `transferLines` without `showTransfers` gives exactly the one line of §Output for `matched` with different numbers of pairs
       and groups, 0 of each included, for `not-configured`, and for `error` with each code. With `showTransfers` it gives the same
@@ -458,13 +510,13 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 - [ ] CT7 A command prints the line of the transfers once, after the lines of all accounts and their gaps, for the result that
       `findTransfers` gives for the stored data: with the section, without it, and with an account whose records cannot be read
       (`storage` and `stored-invalid`). `stdoutIsTerminal` true and false give the same lines when there is no option.
-- [ ] CT8 For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
+- [ ] CT8 (amended by CG9) For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
       orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
       `--show-transfers` only adds the lines of the pairs and groups at the end.
-- [ ] CT9 (amends CK10) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
+- [ ] CT9 (amends CK10; amended by CG7) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
       without the options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
       and 2.
-- [ ] CT10 (amends CK9) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+- [ ] CT10 (amends CK9; amended by CG8) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
       without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
       amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
       `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
@@ -474,7 +526,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
       In a copy that sets `isTTY` as in CE6, K20 gives its lines and exit code. The examples K18 to K25 pass as tests, and every
       fixture carries `"_synthetic": true` where it has a place for it.
 
-**Approved tests that this part changes.** The test-writer changes them only as listed. Everything else in them stays:
+**Approved tests that this part (T095) changes.** The test-writer changes them only as listed. Everything else in them stays:
 
 | File | Change |
 |---|---|
@@ -491,34 +543,101 @@ When K18 to K25 are put in `fixtures/check-command/examples.json`, two more file
 They do not go in `entry-examples.json`: `src/check-command/entry.start.test.ts` checks that it holds exactly K13 to K17, and that
 check stays. New tests can be added to the module's test files; that changes no approved test.
 
-Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6).
+### Tax card (T102)
+
+Tests as in §Check command (T090). `dataDir` is a directory with synthetic facts and tax files, unless a criterion says otherwise.
+The criteria above still hold with the line of the tax card as the last line on `out`, and as amended here. "Nothing on `out`" in them
+stays as it is. "A copy" of T094 now also has a directory `data`.
+
+- [ ] CG1 (amends CK1, CT1 and CE12) `CheckCommandIo` has the field `dataDir` of §Check command and no other new one, and `main.ts` gives
+      exactly these fields. The module also imports the index files of `src/facts` and `src/tax`: from the first only `loadData` and
+      types, from the second only `taxCardGap` and types. `index.ts` exports no new name, every other import rule of CK1, CT1 and CE1
+      still holds, and there is no new dependency.
+- [ ] CG2 `taxCardLine` without `showAmounts` gives exactly `tax card: gap computed` for a gap above 0, below 0 and of 0,
+      `tax card: unknown, <reason>` for each of the five reasons, without the source, and `tax card: error, data-not-loaded`.
+- [ ] CG3 `taxCardLine` with `showAmounts` gives the lines of §Output. The gaps 5, −5, 0, 123456 and ±`Number.MAX_SAFE_INTEGER` øre give
+      `0.05`, `-0.05`, `0.00`, `1234.56` and `±90071992547409.91` (the positive one without a sign). Above 0 the line ends with
+      `, too much is withheld`, below 0 with `, too little is withheld`, and at 0 with ` kr in yearly tax`, also when the two interest
+      amounts differ. `unknown-value` goes on with its source; the other reasons and `error` have the same line as without the option.
+- [ ] CG4 A command prints the line of the tax card once, as the last line, with every combination of the two options, also after pairs and
+      ambiguous groups. It says what `taxCardGap` gives for the loaded data and the config's `tax`: for a gap in both directions, with
+      `finnmark_zone` true and false and different rates, and for each reason of `unknown`.
+- [ ] CG5 (amends CK5 and CT4) With no account in the config, the command prints exactly `no account is configured` and the line of the
+      tax card, with every combination of the options in a terminal, also with `FINANCE_SECRETS_DIR` unset. The code is 0 for a gap and
+      for `unknown`, and 2 when `data/` cannot be loaded. No store file is made.
+- [ ] CG6 `data/` cannot be loaded when `dataDir` does not exist, has no `facts.json`, has no directory `tax`, or has a tax file that is
+      not JSON or not valid. Each gives `tax card: error, data-not-loaded` and code 2, with and without interest amounts in the config.
+      The other lines are the same as with good data. With markers in the path and in the wrong file, no line holds one.
+- [ ] CG7 (amends CK10 and CT9) The code is 2 when the tax card is `error`, also when nothing else needs attention. A gap in either
+      direction, one of 0, one larger than `alerts.tax_card_gap_ore`, and `unknown` with each reason leave the code as the accounts and
+      the transfers give it, 0 and 2.
+- [ ] CG8 (amends CK9 and CT10) With interest amounts and a gap of at least five digits in øre, all different from each other and from every other
+      amount, no line without `--show-amounts` holds one of them, in øre or in kroner, or the income year, a source, `too much` or
+      `too little`; also with `--show-transfers` alone. With `--show-amounts`, no line holds the table number, the holiday pay rate or
+      the threshold `alerts.tax_card_gap_ore` of the config.
+- [ ] CG9 (amends CT8) For the same data with a gap in an account, a pair, an ambiguous group and a tax-card gap, `--show-amounts` changes
+      only the lines of the accounts and that of the tax card and adds those of the gaps. `--show-transfers` only adds the lines of the
+      pairs and groups, directly after the line of the transfers. All combinations give the same exit code.
+- [ ] CG10 With a `dataDir` that does not exist, each refusal of CK2, CK3, CK4 and CT3 still gives 1, only its own message and nothing on
+      `out`. When reading `io.dataDir` throws, the result is 1 with `unexpected error` and nothing on `out`. A command changes no file in
+      `dataDir`.
+- [ ] CG11 `main.ts` gives as `dataDir` the directory `data` of its own repository, also when it is started from another working directory:
+      a copy whose `data` is the synthetic data gives K26 through a pipe, and K27 when it sets `isTTY` as in CE6. A copy without `data`
+      gives K32. The repository's own `main.ts` gives K1 with its last line `tax card: unknown, no-card-interest`.
+- [ ] CG12 The examples K26 to K35 pass as tests, and K1 to K25 with the line of the tax card. Every fixture carries
+      `"_synthetic": true` where it has a place for it. No expected amount comes from the real files in `data/`.
+
+**Approved tests that this part (T102) changes.** The test-writer changes them only as listed. Everything else in them stays. "The last
+line" is `tax card: unknown, no-card-interest`, because `fixtures/config/valid.json` has no interest amounts and does not change:
+
+| File | Change |
+|---|---|
+| `src/check-command/check-command.exports.test.ts` | the field `dataDir`; the allowed index files and the values used from the two new ones, with the titles of those tests (CG1) |
+| `src/check-command/entry.stand-in.test.ts` | `dataDir` in the list of fields (CG1) |
+| `tests/helpers/check-command.ts` | `dataDir` in `io`; the forms of the line of the tax card; the checks after each command and the functions that read or cut lines, so that they know this line, its `error` with exit code 2, and two lines when there is no account |
+| `tests/helpers/check-entry.ts` | a copy also has `data`; the setup of the new examples |
+| `tests/helpers/check-transfers.ts` | only what the setup of the new examples needs |
+| `src/check-command/run.refusals.test.ts`, `src/check-command/run.transfers.refusals.test.ts` | the last line where no account is configured (CG5); one line more in the numbers of lines of a complete command |
+| `src/check-command/run.results.test.ts`, `src/check-command/run.transfers.test.ts` | the last line of a complete command and where no account is configured; one more in the numbers of lines |
+| `src/check-command/run.properties.test.ts`, `src/check-command/run.transfers.properties.test.ts` | only what the line of the tax card needs, one more in the numbers of lines, and the invariants below |
+| `src/check-command/run.examples.test.ts` | the list of examples, with K26 to K35, and their setup |
+| `src/push-command/push-command.chain.test.ts` | the last line in the expected lines of the check command, and the place of the line of the transfers before it |
+| `fixtures/check-command/examples.json` | the last line in every example with lines on stdout; K26 to K35; its comment |
+| `fixtures/check-command/entry-examples.json` | the last line in K16; its comment |
+
+Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6, H8).
 
 ## Invariants
 
-Property tests with generated configs, with and without the section `reconcile`, and stored data, with every combination of
-`--show-amounts` and `--show-transfers`:
+Property tests with generated configs, with and without the section `reconcile` and the two interest amounts, stored data and synthetic
+tax files, with every combination of `--show-amounts` and `--show-transfers`:
 
 - `runCheckCommand` resolves with 0, 1 or 2 and never rejects.
 - With code 1 nothing is written on `out`. With code 0 or 2 nothing is written on `err`.
 - With code 0 or 2 every configured account has exactly one line that is not the line of a gap, in config order, and after all of
   them comes exactly one line that starts with `transfers: ` and has a form of §Output for the transfers (or there is only the line
-  `no account is configured`).
-- The code is 2 exactly when a line of an account says `mismatch` or `error`, or the line of the transfers says `error`.
-- An account of which nothing could be compared is never shown as `equal`.
-- The output without `--show-amounts` is the output with it, without the lines of the gaps and without everything from `, from ` on
-  in the lines of the accounts.
-- The output without `--show-transfers` is the output with it, without the lines after that of the transfers.
+  `no account is configured` instead of all these).
+- With code 0 or 2 the last line, and no other, starts with `tax card: `, and it has a form of §Output for the tax card.
+- The code is 2 exactly when a line of an account says `mismatch` or `error`, or the line of the transfers or of the tax card says
+  `error`.
+- An account of which nothing could be compared is never shown as `equal`, and an unknown gap is never shown as a gap.
+- The output without `--show-amounts` is the output with it, without the lines of the gaps, without everything from `, from ` on
+  in the lines of the accounts, and without everything after `gap computed` or `unknown-value` in the line of the tax card.
+- The output without `--show-transfers` is the output with it, without the lines between that of the transfers and that of the tax card.
+- Without `--show-amounts`, two configs that differ only in interest amounts that are not null give the same output.
 - With `--show-transfers`, the numbers of pairs and of different groups that are shown are those in the line of the transfers.
 - Reading each `<amount>` back with `parseMoney` gives the øre of the result, and the lines of the transfers read back are the result
-  of `findTransfers` without the record ids.
+  of `findTransfers` without the record ids. The line of the tax card with `--show-amounts` read back is the result of `taxCardGap`, for
+  a gap without its `sources` and for `unknown` without its `year`.
 - The rows of the store are the same before and after a command.
-- The same stored data and config give the same output.
+- The same stored data, config and files of `data/` give the same output.
 
 Of the entry file (T094; CE2, CE3, CE5 and CE6 test these, no property test is needed):
 
 - Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the app but `main.ts` is loaded and no
   file of the instance is read.
-- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result or a record is printed (also CT11).
+- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result or a record is printed (also CT11), and no amount
+  of interest or tax (CG8).
 
 Money is integer øre; no floating point for money. No rate, limit or tax literal in code.
 
@@ -534,6 +653,8 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 - The first line on stdout is always `acc-001: unknown, not-configured`. The table leaves it out where another line is shown.
 - For K1 to K17 the config has no section `reconcile`. So the last line on stdout is always `transfers: not-configured` when a line of
   an account is shown, and the table leaves it out.
+- For K1 to K25 the config has no interest amounts, and `data/` can be loaded. So whenever stdout has a line, K9 included, its very last
+  line is `tax card: unknown, no-card-interest` (T102), and the tables leave it out.
 - `stdoutIsTerminal` is true. Lines on stderr are shown without `finance check: `.
 
 | # | Situation | stdout | stderr | Exit |
@@ -564,7 +685,7 @@ Entry file (T094), started as a process with the setup of K2; stderr is shown wi
 Transfers (T095). The setup is the same, but the config has `reconcile` `{ "transfer_match_days": 3 }` unless stated. A record is
 `(booking date, amount in øre)`, with dates as month-day of 2026; all are booked and have the number 1 in their `rawRef`. "The records
 of K19" are, without any stored balance: `acc-001` (03-10, 20000); `acc-003` (03-02, −50000) and (03-10, −20000); `acc-004`
-(03-03, 50000) and (03-10, 20000). Here the table shows all lines, `acc-001` included; "the lines of K1" are those of its three
+(03-03, 50000) and (03-10, 20000). Here the table shows all lines but that of the tax card, `acc-001` included; "the lines of K1" are those of its three
 accounts.
 
 | # | Situation | stdout | stderr | Exit |
@@ -578,9 +699,27 @@ accounts.
 | K24 records that cannot be read | K1, and `acc-001` has a stored document that is not a record | the lines of K1; `transfers: error, acc-001, stored-invalid` | nothing | 2 |
 | K25 no section | K1 without `reconcile`, with `--show-transfers` | the lines of K1; `transfers: not-configured` | nothing | 0 |
 
+Tax card (T102). The setup is that of K1 unless stated, so without `reconcile`. The config has `income_year` 2030 and `finnmark_zone`
+false. The synthetic data are those of `src/tax/SPEC.md` §Synthetic examples, Tax-card gap: the file for 2030 is adopted, with the
+invented rate 20 %. "Card" and "expected" are `tax.card_interest_ore` and `tax.expected_interest_ore` in øre. The table shows the last
+line only; before it come the lines of K1, or those that are named.
+
+| # | Card, expected | Situation | Last line on stdout | stderr | Exit |
+|---|---|---|---|---|---|
+| K26 a gap | 10_000_000, 15_000_000 | – | `tax card: gap computed` | nothing | 0 |
+| K27 too much | as K26 | `--show-amounts` | `tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 150000.00 kr, gap 10000.00 kr in yearly tax, too much is withheld`; before it the lines of K1 with their days and differences | nothing | 0 |
+| K28 too little | 15_000_000, 10_000_000 | the data of K2, `--show-amounts` | `tax card: gap computed, income year 2030, interest on the card 150000.00 kr, expected interest 100000.00 kr, gap -10000.00 kr in yearly tax, too little is withheld`; before it the lines of K3 | nothing | 2 |
+| K29 as expected | 10_000_000, 10_000_000 | `--show-amounts` | `tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 100000.00 kr, gap 0.00 kr in yearly tax`; before it as K27 | nothing | 0 |
+| K30 no estimate | 10_000_000, null | `--show-amounts` | `tax card: unknown, no-expected-interest`; before it as K27 | nothing | 0 |
+| K31 unknown rate | as K26 | the rate for 2030 is unknown, `--show-amounts` | `tax card: unknown, unknown-value, data/tax/2030.json#ordinary_income.rate`; before it as K27 | nothing | 0 |
+| K32 no data | null, null | `dataDir` does not exist | `tax card: error, data-not-loaded` | nothing | 2 |
+| K33 no account | as K26 | `accounts` is `[]`, `--show-amounts` | that of K27; before it only `no account is configured` | nothing | 0 |
+| K34 no terminal | as K26 | K27 with `stdoutIsTerminal` false | nothing on stdout | `--show-amounts needs a terminal as standard output` | 1 |
+| K35 all together | as K26 | K21 with these amounts | that of K27; before it the lines of K21 | nothing | 2 |
+
 ## Config options
 
-No new config option and no fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
+No new config option and no new fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
 
 | Name | Type | Default | Use here | Example |
 |---|---|---|---|---|
@@ -588,19 +727,21 @@ No new config option and no fact. The command reads these existing fields (`src/
 | `store.path_ref`, `store.key_ref` | secret references | required | the store | `"secret:store-path"` |
 
 `checkBalances` reads the settings of the balance check itself, and `findTransfers` the optional section `reconcile`
-(`src/reconcile/SPEC.md` §Config options). The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The two
+(`src/reconcile/SPEC.md` §Config options). `taxCardGap` reads `tax.card_interest_ore`, `tax.expected_interest_ore`, `tax.income_year` and
+`tax.finnmark_zone`, the rate in the tax file of that year and the fact `tax.interest_deduction.scope` (`src/tax/SPEC.md` §Config
+options). The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The two
 arguments:
 
 | Name | Default | Description |
 |---|---|---|
-| `--show-amounts` | absent: no amounts and no days in the lines of the accounts | also prints the days and the differences; only when stdout is a terminal |
+| `--show-amounts` | absent: no amounts and no days in the lines of the accounts and of the tax card | also prints the days and the differences, and of the tax card the income year, the two interest amounts and the gap; only when stdout is a terminal |
 | `--show-transfers` | absent: only the numbers of pairs and groups | also prints each pair and each ambiguous group; only when stdout is a terminal |
 
 The store's busy timeout and `maxScenarioBytes` are technical constants that the plan chooses, as in the other commands.
 
 ## Out of scope
 
-The three parts of the command (§Purpose) have their own tasks: T093, T094 and T095. No part is left for a later task.
+The four parts of the command (§Purpose) have their own tasks: T093, T094, T095 and T102. No part is left for a later task.
 
 Not part of the command:
 
@@ -610,6 +751,10 @@ Not part of the command:
 - Naming records without a partner, and a shorter list of transfers, for example of one account, of a period or up to a number.
 - Comparing Actual's balance with the bank's balance: the push command, with a spec of its own.
 - Alerts (`src/alerts/SPEC.md` §What runs the alerts): their own command calls `checkBalances` itself, not this command.
+- Judging the tax-card gap, with `alerts.tax_card_gap_ore` or otherwise: the alert for it (T104). Changing how it is computed
+  (`src/tax`), what was already withheld, and what to do about a gap: the runbook `docs/runbooks/tax-card-check.md`, which has its own
+  follow-up task (`src/tax/SPEC.md` §Out of scope).
+- An option for the tax card alone, and naming the problems in `data/`: `pnpm facts:due` does that.
 - Checking one account only, a period, and output in another format such as JSON.
 - Opening the store without creating or migrating its file: that needs a change to `src/store`.
 - Remembering earlier results: each command computes them again.
@@ -639,5 +784,11 @@ Not part of the command:
   is needed shows in use [U]; it would be a new task.
 - How often a pair that is shown is no real transfer is unknown [?] (`src/reconcile/SPEC.md` §Open questions). The command only shows
   it.
+- Without `--show-amounts` the line of the tax card is the same for every gap, so a log cannot tell a large gap from none [U]. The alert
+  is for that.
+- A problem in any file of `data/`, also one that the gap does not need, gives `data-not-loaded` and exit code 2 [U]. `loadData` checks
+  all files together, and a broken file there means a damaged installation.
+- The user of the app can forget to change the interest amounts for a new income year (`src/tax/SPEC.md` §Config options). The line
+  with `--show-amounts` names the year, so that this can be seen [U].
 - That a read works while another connection has begun to write follows from how SQLite locks its file with the default journal
   mode [L]. CK6 tests it.

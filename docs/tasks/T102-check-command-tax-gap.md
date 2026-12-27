@@ -25,13 +25,88 @@ Not in this task:
 - The runbook `docs/runbooks/tax-card-check.md`: it has its own `Follow-up task:` line in `src/tax/SPEC.md` § Out of scope.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/check-command/SPEC.md` § Acceptance criteria, "Tax card (T102)". Section names and example numbers are those of that SPEC.
+The table under the criteria there names the approved tests that change.
+
+Tests as in §Check command (T090). `dataDir` is a directory with synthetic facts and tax files, unless a criterion says otherwise.
+The criteria of T090, T094 and T095 still hold with the line of the tax card as the last line on `out`, and as amended here. "Nothing on
+`out`" in them stays as it is. "A copy" of T094 now also has a directory `data`.
+
+- [ ] CG1 (amends CK1, CT1 and CE12) `CheckCommandIo` has the field `dataDir` of §Check command and no other new one, and `main.ts` gives
+      exactly these fields. The module also imports the index files of `src/facts` and `src/tax`: from the first only `loadData` and
+      types, from the second only `taxCardGap` and types. `index.ts` exports no new name, every other import rule of CK1, CT1 and CE1
+      still holds, and there is no new dependency.
+- [ ] CG2 `taxCardLine` without `showAmounts` gives exactly `tax card: gap computed` for a gap above 0, below 0 and of 0,
+      `tax card: unknown, <reason>` for each of the five reasons, without the source, and `tax card: error, data-not-loaded`.
+- [ ] CG3 `taxCardLine` with `showAmounts` gives the lines of §Output. The gaps 5, −5, 0, 123456 and ±`Number.MAX_SAFE_INTEGER` øre give
+      `0.05`, `-0.05`, `0.00`, `1234.56` and `±90071992547409.91` (the positive one without a sign). Above 0 the line ends with
+      `, too much is withheld`, below 0 with `, too little is withheld`, and at 0 with ` kr in yearly tax`, also when the two interest
+      amounts differ. `unknown-value` goes on with its source; the other reasons and `error` have the same line as without the option.
+- [ ] CG4 A command prints the line of the tax card once, as the last line, with every combination of the two options, also after pairs and
+      ambiguous groups. It says what `taxCardGap` gives for the loaded data and the config's `tax`: for a gap in both directions, with
+      `finnmark_zone` true and false and different rates, and for each reason of `unknown`.
+- [ ] CG5 (amends CK5 and CT4) With no account in the config, the command prints exactly `no account is configured` and the line of the
+      tax card, with every combination of the options in a terminal, also with `FINANCE_SECRETS_DIR` unset. The code is 0 for a gap and
+      for `unknown`, and 2 when `data/` cannot be loaded. No store file is made.
+- [ ] CG6 `data/` cannot be loaded when `dataDir` does not exist, has no `facts.json`, has no directory `tax`, or has a tax file that is
+      not JSON or not valid. Each gives `tax card: error, data-not-loaded` and code 2, with and without interest amounts in the config.
+      The other lines are the same as with good data. With markers in the path and in the wrong file, no line holds one.
+- [ ] CG7 (amends CK10 and CT9) The code is 2 when the tax card is `error`, also when nothing else needs attention. A gap in either
+      direction, one of 0, one larger than `alerts.tax_card_gap_ore`, and `unknown` with each reason leave the code as the accounts and
+      the transfers give it, 0 and 2.
+- [ ] CG8 (amends CK9 and CT10) With interest amounts and a gap of at least five digits in øre, all different from each other and from every other
+      amount, no line without `--show-amounts` holds one of them, in øre or in kroner, or the income year, a source, `too much` or
+      `too little`; also with `--show-transfers` alone. With `--show-amounts`, no line holds the table number, the holiday pay rate or
+      the threshold `alerts.tax_card_gap_ore` of the config.
+- [ ] CG9 (amends CT8) For the same data with a gap in an account, a pair, an ambiguous group and a tax-card gap, `--show-amounts` changes
+      only the lines of the accounts and that of the tax card and adds those of the gaps. `--show-transfers` only adds the lines of the
+      pairs and groups, directly after the line of the transfers. All combinations give the same exit code.
+- [ ] CG10 With a `dataDir` that does not exist, each refusal of CK2, CK3, CK4 and CT3 still gives 1, only its own message and nothing on
+      `out`. When reading `io.dataDir` throws, the result is 1 with `unexpected error` and nothing on `out`. A command changes no file in
+      `dataDir`.
+- [ ] CG11 `main.ts` gives as `dataDir` the directory `data` of its own repository, also when it is started from another working directory:
+      a copy whose `data` is the synthetic data gives K26 through a pipe, and K27 when it sets `isTTY` as in CE6. A copy without `data`
+      gives K32. The repository's own `main.ts` gives K1 with its last line `tax card: unknown, no-card-interest`.
+- [ ] CG12 The examples K26 to K35 pass as tests, and K1 to K25 with the line of the tax card. Every fixture carries
+      `"_synthetic": true` where it has a place for it. No expected amount comes from the real files in `data/`.
+
+The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase in progress. The SPEC section is written; a last read and three small edits are left.
+- **Done:** `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to K35, H8 and the
+  list of approved tests that change. `src/check-command/CLAUDE.md` follows it. The criteria are copied above.
+- **Next step:** a fresh spec session does these, then ends as done:
+  1. `src/tax/SPEC.md` § What uses the gap, second item: "A follow-up task specifies and builds that" becomes T102, with a reference to
+     `src/check-command/SPEC.md` § Output.
+  2. `src/tax/SPEC.md` § Out of scope: the line `Follow-up task: Check command: show the tax-card gap` becomes T102, without the
+     sentence that the command does not read `data/` today.
+  3. `docs/STATUS.md`: T102 as the current task, H8 (table below) among the checks by hand that wait on the owner, and item 2 of the
+     next tasks. The file was not changed in this session.
+  4. Read the diff of `src/check-command/SPEC.md` once in full. It was not read again after writing.
+- **Failing checks:** none known. `pnpm public:check` passed before this file was changed; no other check was run, as no code changed.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, this file.
+
+## Before first use
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
+§ Check by hand has the step in full. Generic results only: `ok`, or what went wrong. Never an amount, date, account, path or real value.
+
+| Step | Date | Result |
+|---|---|---|
+| H8 the line of the tax card, without and with `--show-amounts` in a terminal, with invented interest amounts | | |
 
 ## Decisions and assumptions (with labels)
 - The risk is money, because the command prints amounts of interest and tax. [U]
+
+Decided in the spec phase, without an interview:
+- The five proposals at the end of this section are taken over. [U]
+- `CheckCommandIo` gets a field `dataDir`, as in the planner page, so that tests can use synthetic tax files. [U]
+- Every gap, 0 included, is `tax card: gap computed` without the option: the plain word `gap` would be misleading for 0. [U]
+- The source of an unknown value is shown only with `--show-amounts`, because it names the income year and the zone. [U]
+- `data/` is always loaded, also without interest amounts in the config, so a broken installation always gives exit code 2. It is looked
+  at only after every refusal is ruled out. [U]
+- The error is `data-not-loaded` without details; `pnpm facts:due` names the problems. [V] (read from `src/facts/SPEC.md` § facts:due)
+- 12 criteria, so the task is not split. No ADR, new fact, config option or dependency is needed. [V]
 
 Read from the specs and the code, to keep:
 - The command reads no fact today, and `CheckCommandIo` has no path to `data/`. `loadData(dataDir)` of `src/facts` loads the facts and the tax
