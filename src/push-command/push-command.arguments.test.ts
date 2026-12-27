@@ -115,7 +115,10 @@ describe("PS2 without --records the stored records are used", () => {
   it("the usage message of every refused case shows --records as optional", async () => {
     const setup = setUp();
     const ran = await runCommand(setup, { args: ["--records"] });
-    expectRefused(ran, "finance push: usage: [--preview] [--records <absolute path>]");
+    expectRefused(
+      ran,
+      "finance push: usage: [--preview] [--records <absolute path>] [--show-amounts]",
+    );
   });
 
   it("no arguments are accepted and push the stored record", async () => {

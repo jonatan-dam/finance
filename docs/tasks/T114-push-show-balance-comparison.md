@@ -49,14 +49,35 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
       the module imports no value but `readStoredBalances` and `checkActualBalance`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; ready for the spec gate.
+- **Phase and state:** tests, in progress. The approved tests and helpers are changed; the new test files are not written, and nothing is proven.
+- **Done in the tests phase:** (commit `T114: hand-off tests`)
+  - `src/push-command/types.ts`: the interface stub with `stdoutIsTerminal`.
+  - The changes to approved tests and helpers of the table in "What this changes": all nine files have their edits, but none of these tests has
+    been run yet. Compare the output lists of D1, D2, D4, D5, D6, D9 and D10 and of PS3, PS4, PS6 and PS8 once more when they run.
+- **Next step for the tests phase:** write the files below, then `.scratch/broken.json`, run `pnpm test:prove`, `pnpm typecheck` and
+  `pnpm fixtures:check`, and add the `Proof:` line here. `.scratch/` is prepared for the proof. All new files, none written yet:
+  - `tests/helpers/push-balance.ts`: the setup of D11 to D21 (`balance_type` and `balance_check` for the bank of both mapped accounts, tolerance
+    0), stored balances through `save`, `bal`, `storedBalance`, `stateOf` and `rawRef` of `tests/helpers/reconcile.ts`, the lines, and the
+    form with a day and a difference. `OUT_FORMS` has only the forms without amounts, on purpose.
+  - `fixtures/push-command/balance-examples.json` with `push-command.balance-examples.test.ts`: D11 to D21 (BA12).
+  - `push-command.balance.test.ts`: BA8 (each form; `not-pushed` in the six cases, whatever the balances are; config order; the order of the
+    reads and none after `createClient`; the records given to the run, those from before the start date included; kept entries,
+    `differences`, a failed save, a `closeError` and a signal) and BA11 (exit codes; the same calls, lists, `err` and other lines).
+  - `push-command.balance-modes.test.ts`: BA9. `push-command.show-amounts.test.ts`: BA10 for the function, with the order of the refusals.
+  - `push-command.entry-terminal.test.ts`: BA10 for `main.ts`, with a pipe, and with `process.stdout.isTTY` set in a copy of the program.
+  - `push-command.balance-privacy.test.ts`: the markers of BA12. `push-command.balance-imports.test.ts`: the values taken from
+    `src/reconcile`, and that `stdoutIsTerminal` is not optional. Two comments in `push-command.exports.test.ts` already name this file.
+  - `push-command.balance-properties.test.ts`: the invariants "For the command with generated stored balances".
+- **Failing checks:** `pnpm typecheck` passes. `pnpm test` was not run; the changed tests are expected to fail until T114 is built.
+- **Files changed in the tests phase:** `src/push-command/types.ts`, `tests/helpers/push-command.ts`, `tests/helpers/chain.ts`, and in
+  `src/push-command`: `push-command.arguments.test.ts`, `push-command.chain.test.ts`, `push-command.entry-server.test.ts`,
+  `push-command.exports.test.ts`, `push-command.stored-examples.test.ts`, `push-command.stored-properties.test.ts`,
+  `push-command.stored.test.ts`; `docs/STATUS.md`, this file.
+
+From the spec phase, which is done:
 - **Done:** the changes that "What this changes" of § Balance in Actual lists for the command's part, in the other sections of
   `src/push-command/SPEC.md` and in `src/push-command/CLAUDE.md`; BA8 to BA12 copied into this file; the lines in the specs of
   `src/reconcile` and `src/actual-sync` that called this part not built. Commit: `T114: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for BA8 to BA12 and D11 to D21, the invariants "For the command with generated
-  stored balances", and the changes to approved tests and helpers in the table of "What this changes", and no others.
-- **Failing checks:** none. `pnpm check:fast` passes the type check and finds no test to run, because only documents changed;
-  `pnpm public:check` passes. `pnpm check` was not run.
 - **Files changed:** `src/push-command/SPEC.md`, `src/push-command/CLAUDE.md`, `src/reconcile/SPEC.md`, `src/actual-sync/SPEC.md`,
   `docs/STATUS.md`, this file.
 
@@ -78,6 +99,12 @@ Decided in the spec phase, which was unattended, so without an interview:
 - BA10 tests `main.ts` only with a pipe, where it must refuse. That a real terminal is accepted is seen in H15. The tests phase can also
   set `process.stdout.isTTY` with a stand-in, as the tests of the check command's entry file do; recommended, not required. [U]
 - Five criteria, so the task is not split. [U]
+
+Decided in the tests phase:
+- `stdoutIsTerminal` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet, as with
+  `dataDir` in T102. The type test compares `Required<PushCommandIo>`, and a test that reads the source will refuse an optional field. [U]
+- In the chain, the two starting balances have ids of their own, `start-acc-003` and `start-acc-004`, and `entriesOf` leaves them out. [U]
+- The new tests go in new files, so that the approved files change only as far as the SPEC's table asks. [U]
 
 ## Before first use
 - H15 and H16 of `src/push-command/SPEC.md` § Balance in Actual, "Check by hand of the comparison", after H14 and with the same test store and

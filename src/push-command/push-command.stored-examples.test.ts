@@ -40,6 +40,11 @@ afterEach(removeTempDirs);
 const done = (id: string, created = 0, updated = 0, deleted = 0): string =>
   `${id}: done, created ${String(created)}, updated ${String(updated)}, deleted ${String(deleted)}, kept 0, differences 0`;
 const UNMAPPED = "acc-003: not pushed, unmapped";
+/** The lines about the balances that follow the account lines of a push (T114): the setup has no `balance_check`. */
+const BALANCES = [
+  "balance of acc-001: unknown, not-configured",
+  "balance of acc-002: unknown, not-configured",
+];
 /** The calls of a run that has nothing to change. */
 const ONLY_READS = ["open", "accounts", "entries act-001", "entries act-002", "close"];
 /** The ids of A and B in the order of the store: B ("b" …) before A ("p" …). */
@@ -74,7 +79,13 @@ describe("D1 first push: no arguments; A and B stored", () => {
       "entries act-002",
       "close",
     ]);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001", 2), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001", 2),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
     expect(entryOf(ran, A.id)).toMatchObject({ amount: -12_000, date: mar(10), cleared: false });
     expect(entryOf(ran, B.id)).toMatchObject({ amount: -9_900, date: mar(6), cleared: true });
     expect(await savedList(setup, "acc-001", "act-001")).toEqual(IDS);
@@ -89,7 +100,13 @@ describe("D2 again: D1 again, the fake keeps its entries", () => {
     const ran = await runCommand(setup, { args: [], fake: continued(first.fake) });
     expect(ran.code).toBe(0);
     expect(ran.trace).toEqual(ONLY_READS);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001"), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001"),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
     expect(await savedList(setup, "acc-001", "act-001")).toEqual(IDS);
     expect(await savedList(setup, "acc-002", "act-002")).toEqual([]);
   });
@@ -132,7 +149,13 @@ describe("D4 booked: after D1, A is stored as booked on 2026-03-12, with the sam
       "entries act-002",
       "close",
     ]);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001", 0, 1), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001", 0, 1),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
     expect(entryOf(ran, A.id)).toMatchObject({ amount: -12_000, date: mar(12), cleared: true });
     expect(await savedList(setup, "acc-001", "act-001")).toEqual(IDS);
     expect(await savedList(setup, "acc-002", "act-002")).toEqual([]);
@@ -155,7 +178,13 @@ describe("D5 vanished: after D1, A is stored as vanished", () => {
       "entries act-002",
       "close",
     ]);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001", 0, 0, 1), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001", 0, 0, 1),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
     expect(entryOf(ran, A.id)).toBeUndefined();
     expect(await savedList(setup, "acc-001", "act-001")).toEqual([B.id]);
   });
@@ -174,7 +203,14 @@ describe("D6 not valid: A′ and B stored", () => {
     const ran = await runCommand(setup, { args: [] });
     expect(ran.code).toBe(2);
     expect(ran.trace).toEqual(["open", "accounts", "entries act-002", "close"]);
-    expect(ran.out).toEqual([SERVER_VERSION, LEFT_OUT("acc-001"), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      LEFT_OUT("acc-001"),
+      done("acc-002"),
+      UNMAPPED,
+      "balance of acc-001: unknown, not-pushed",
+      "balance of acc-002: unknown, not-configured",
+    ]);
     expect(ran.err).toContain(NOT_READ("acc-001", "stored-invalid"));
     expect(savedAccounts(setup)).toEqual(["acc-002"]);
   });
@@ -226,7 +262,13 @@ describe("D9 unmapped: a record that is not valid stored for acc-003 only", () =
     const ran = await runCommand(setup, { args: [] });
     expect(ran.code).toBe(0);
     expect(ran.trace).toEqual(ONLY_READS);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001"), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001"),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
   });
 });
 
@@ -237,7 +279,13 @@ describe("D10 nothing stored: empty import data; [r1] saved for acc-001 and act-
     const ran = await runCommand(setup, { args: [], fake: fakeFor(setup) });
     expect(ran.code).toBe(0);
     expect(ran.trace).toEqual(ONLY_READS);
-    expect(ran.out).toEqual([SERVER_VERSION, done("acc-001"), done("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      done("acc-001"),
+      done("acc-002"),
+      UNMAPPED,
+      ...BALANCES,
+    ]);
     expect(await savedList(setup, "acc-001", "act-001")).toEqual(["r1"]);
   });
 });

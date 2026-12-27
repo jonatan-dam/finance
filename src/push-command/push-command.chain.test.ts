@@ -160,7 +160,7 @@ describe("CH3 repeated round", () => {
 
 describe("CH4 a transaction that the bank leaves out", () => {
   it(
-    "the third balance confirms the gap: mismatch for that account only and 2, the exact missing amount on a terminal, and the push still gives 0",
+    "the third balance confirms the gap: mismatch for that account only and 2, the exact missing amount on a terminal, and the push gives 2 too, but 0 in the round before",
     async () => {
       const chain = await chainOf();
       const id = CHAIN.left_out.account;
@@ -175,7 +175,7 @@ describe("CH4 a transaction that the bank leaves out", () => {
       ]);
 
       const third = await round(chain, 2, leavesOut);
-      expect(codesOf(third)).toEqual([0, 2, 0]);
+      expect(codesOf(third)).toEqual([0, 2, 2]);
       expect(third.checked.out).toEqual([
         compared(id, "mismatch", 3, 0, 1),
         compared("acc-004", "equal", 3),

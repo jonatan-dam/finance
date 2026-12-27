@@ -83,6 +83,10 @@ const doneZero = (id: string): string =>
   `${id}: done, created 0, updated 0, deleted 0, kept 0, differences 0`;
 const plannedZero = (id: string): string => `${id}: planned, create 0, update 0, delete 0, kept 0`;
 const UNMAPPED = "acc-003: not pushed, unmapped";
+/** The lines about the balances that follow the account lines of a push (T114): the setup has no `balance_check`. */
+const NOT_CONFIGURED = (id: AccountId): string => `balance of ${id}: unknown, not-configured`;
+const NOT_PUSHED = (id: AccountId): string => `balance of ${id}: unknown, not-pushed`;
+const BOTH_NOT_CONFIGURED = [NOT_CONFIGURED("acc-001"), NOT_CONFIGURED("acc-002")];
 
 /** A valid pending record of acc-002. */
 const C: IngestRecord = pendingRecord(pending(mar(11), -700, "COFFEE 1", { accountId: "acc-002" }));
@@ -160,7 +164,13 @@ describe("PS3 the stored records of two mapped accounts are pushed", () => {
     const ran = await runCommand(setup, { args: PUSH, fake: continued(once.fake) });
     expect(ran.code).toBe(0);
     expect(ran.trace.filter(isWriteOrSync)).toEqual([]);
-    expect(ran.out).toEqual([SERVER_VERSION, doneZero("acc-001"), doneZero("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      doneZero("acc-001"),
+      doneZero("acc-002"),
+      UNMAPPED,
+      ...BOTH_NOT_CONFIGURED,
+    ]);
     expect(ran.fake.snapshot()).toEqual(once.fake.snapshot());
     expect([
       await savedList(setup, "acc-001", "act-001"),
@@ -240,7 +250,13 @@ describe("PS4 an account without stored records", () => {
     const setup = setUp();
     const ran = await runCommand(setup, { args: PUSH });
     expect(ran.code).toBe(0);
-    expect(ran.out).toEqual([SERVER_VERSION, doneZero("acc-001"), doneZero("acc-002"), UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      doneZero("acc-001"),
+      doneZero("acc-002"),
+      UNMAPPED,
+      ...BOTH_NOT_CONFIGURED,
+    ]);
   });
 
   it("stored data that is not valid, or cannot be opened, for an unmapped account changes nothing", async () => {
@@ -339,20 +355,25 @@ describe("PS6 an account whose stored records cannot be read is left out", () =>
     };
 
     /** One line on err before the first call, one in the summary, and no call for act-001. */
-    const expectLeftOut = (ran: Ran, second: string): void => {
+    const expectLeftOut = (ran: Ran, second: string, ...balances: readonly string[]): void => {
       expect(ran.code).toBe(2);
       expect(ran.err[0]).toBe(NOT_READ("acc-001", kind));
       expect(ran.err.filter((line) => line.includes("stored records not read"))).toHaveLength(1);
       expect(ran.err[1]).toBe(`${PREFIX}call open, account -, count -, error -`);
       expect(ran.err.slice(1).filter((line) => line.includes("acc-001"))).toEqual([]);
-      expect(ran.out).toEqual([SERVER_VERSION, LEFT_OUT("acc-001"), second, UNMAPPED]);
+      expect(ran.out).toEqual([SERVER_VERSION, LEFT_OUT("acc-001"), second, UNMAPPED, ...balances]);
       expect(ran.trace.filter((call) => call.includes("act-001"))).toEqual([]);
     };
 
     it(`${what}: ${kind}; acc-002 is pushed and saved; the saved list of acc-001 is unchanged; gives 2`, async () => {
       const { setup, before } = await prepare();
       const ran = await runCommand(setup, { args: PUSH });
-      expectLeftOut(ran, "acc-002: done, created 1, updated 0, deleted 0, kept 0, differences 0");
+      expectLeftOut(
+        ran,
+        "acc-002: done, created 1, updated 0, deleted 0, kept 0, differences 0",
+        NOT_PUSHED("acc-001"),
+        NOT_CONFIGURED("acc-002"),
+      );
       expect(appEntries(ran)).toEqual({ "act-001": [], "act-002": [[C.id, -700, mar(11), false]] });
       expect(await savedList(setup, "acc-002", "act-002")).toEqual([C.id]);
       expect(rowsOf(setup).filter((row) => row.startsWith("acc-001="))).toEqual(before);
@@ -379,6 +400,8 @@ describe("PS6 an account whose stored records cannot be read is left out", () =>
       "acc-001: done, created 1, updated 0, deleted 0, kept 0, differences 0",
       LEFT_OUT("acc-002"),
       UNMAPPED,
+      NOT_CONFIGURED("acc-001"),
+      NOT_PUSHED("acc-002"),
     ]);
     expect(await savedList(setup, "acc-001", "act-001")).toEqual([A.id]);
     expect(rowsOf(setup).filter((row) => row.startsWith("acc-002="))).toEqual([]);
@@ -440,7 +463,13 @@ describe("PS8 with acc-001 left out", () => {
       fake: fakeFor(setup, { fault: failAt("open", "unreachable") }),
     });
     expect(ran.code).toBe(2);
-    expect(ran.out).toEqual([LEFT_OUT("acc-001"), "acc-002: not done", UNMAPPED]);
+    expect(ran.out).toEqual([
+      LEFT_OUT("acc-001"),
+      "acc-002: not done",
+      UNMAPPED,
+      NOT_PUSHED("acc-001"),
+      NOT_PUSHED("acc-002"),
+    ]);
     expect(ran.err).toContain(`${PREFIX}run stopped at open, account -: unreachable`);
     expect(rowsOf(setup)).toEqual([]);
   });
@@ -452,7 +481,14 @@ describe("PS8 with acc-001 left out", () => {
     const held = holdCall(fake, "entries act-002", fire);
     const ran = await runCommand(setup, { args: PUSH, fake, client: held.client, stopped });
     expect(ran.code).toBe(2);
-    expect(ran.out).toEqual([SERVER_VERSION, LEFT_OUT("acc-001"), "acc-002: not done", UNMAPPED]);
+    expect(ran.out).toEqual([
+      SERVER_VERSION,
+      LEFT_OUT("acc-001"),
+      "acc-002: not done",
+      UNMAPPED,
+      NOT_PUSHED("acc-001"),
+      NOT_PUSHED("acc-002"),
+    ]);
     expect(ran.err).toContain(STOPPED);
   });
 

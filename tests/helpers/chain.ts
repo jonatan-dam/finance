@@ -11,6 +11,8 @@
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/actual-sync
 import type { ActualClientOptions, ActualEntry } from "../../src/actual-sync/index.js";
+// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
+import { ore } from "../../src/core/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/ingest
 import type { IngestRecord } from "../../src/ingest/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/push-command
@@ -168,6 +170,15 @@ const chainConfig: Edit = (doc) => {
   (doc.actual as JsonObject).server_url = `https://${CHAIN.secrets.server}.example`;
 };
 
+/**
+ * The cleared starting balance in each Actual account: the first balance of the fixture minus the records of the first
+ * day, in øre. So Actual agrees with the bank from the first push on (T114).
+ */
+const STARTS: Readonly<Record<AccountId, ActualEntry>> = {
+  "acc-003": { ...STARTING_BALANCE, actualId: "start-acc-003", amount: ore(1_084_535) },
+  "acc-004": { ...STARTING_BALANCE, actualId: "start-acc-004", amount: ore(584_535) },
+};
+
 export async function chainOf(...edits: readonly Edit[]): Promise<Chain> {
   const w = await world({ config: [chainConfig, ...edits], consents: [], marked: true });
   putSecret(w.setup, "actual-budget", `${CHAIN.secrets.budget}\n`);
@@ -181,7 +192,7 @@ export async function chainOf(...edits: readonly Edit[]): Promise<Chain> {
   await saveConsent(w.setup, "bank-b", consentDoc(consent));
   w.markers.push(...ALL_MARKS);
   const fake = fakeActual({
-    entries: { [actualIdOf("acc-003")]: [STARTING_BALANCE], [actualIdOf("acc-004")]: [] },
+    entries: Object.fromEntries(ACCOUNTS.map((id) => [actualIdOf(id), [STARTS[id]]])),
   });
   return { world: w, fake, created: [], lines: { import: [], check: [], push: [] } };
 }
@@ -273,6 +284,7 @@ export async function push(chain: Chain, ...args: readonly string[]): Promise<Pu
     err: (line) => {
       err.push(line);
     },
+    stdoutIsTerminal: false,
     stopped: new Promise<void>(() => undefined),
     createClient: (options) => {
       chain.created.push(options);
@@ -351,7 +363,7 @@ export const storedFor = (chain: Chain, accountId: AccountId): Promise<Stored> =
 /** The entries on the fake Actual server that a push made in the Actual account of `accountId`, by record id. */
 export const entriesOf = ({ fake }: Chain, accountId: AccountId): ActualEntry[] =>
   (fake.snapshot()[actualIdOf(accountId)] ?? [])
-    .filter(({ actualId }) => actualId !== STARTING_BALANCE.actualId)
+    .filter(({ actualId }) => actualId !== STARTS[accountId].actualId)
     .sort((a, b) => ((a.importedId ?? "") < (b.importedId ?? "") ? -1 : 1));
 
 /** Entries without the ids that the fake server gives. */
