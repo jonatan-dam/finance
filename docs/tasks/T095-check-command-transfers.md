@@ -72,16 +72,16 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. `docs/tasks/T095-plan.md` is ready for the plan gate: 4 steps, no open questions.
-- **Done:** the plan. The code changes are in `output.ts`, `start.ts` and `command.ts` of `src/check-command`; no new file. Commit:
-  `T095: hand-off plan`.
-- **Earlier:** the tests of CT1 to CT11 and of the invariants (`T095: hand-off tests`). The plan names the test file of each criterion.
-- **Next step:** the plan gate, then the implement phase: steps 1 to 3 of the plan in one session, then step 4.
-- **Failing checks:** `pnpm test`: 160 tests of `src/check-command` fail until the implement phase, as intended, and 9 of
-  `src/actual-sync` (B11 and B14) fail in the AI sandbox only. `pnpm typecheck` passes. The other checks were not run in this phase.
-  In the tests phase `pnpm format:check` gave 2 errors in the sandbox, both about `.mcp.json`, a placeholder that is not in the
-  repository.
-- **Files changed:** `docs/tasks/T095-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done, all 4 steps of the plan, without deviations.
+- **Done:** `T095: lines of the transfers`, `T095: the option --show-transfers`, `T095: find the transfers and print their lines`.
+  All 355 tests of `src/check-command` pass. No test, helper, fixture, SPEC or `package.json` was changed.
+- **Next step:** the review and the security pass, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 tests of `src/actual-sync` (B11 and B14), known to fail in the AI sandbox only; the other 10956
+  tests outside `src/check-command` pass. So `pnpm check` as one command stops there in the sandbox. Its parts were run separately,
+  and all others pass: typecheck, lint, format:check, test:tools, test:golden, fixtures:check, secrets:scan and public:check.
+  `format:check` still reports that it cannot read `.mcp.json`, a sandbox placeholder that is not in the repository, with exit code 0.
+- **Files changed:** `src/check-command/output.ts`, `src/check-command/start.ts`, `src/check-command/command.ts`, `docs/STATUS.md`,
+  this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase writes at most 12 criteria of its own for this part. It names the approved tests of T093 and T094 that change, such
