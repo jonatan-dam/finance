@@ -59,7 +59,7 @@ Not in this task:
 - [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Import that fails or stops of `src/alerts/SPEC.md` (IA1 to IA10, invariants, I1 to I24, Q1 to Q6, config option, later work, open
   questions), with what `src/ingest`, the check command and the alert command must do for it; `src/alerts/CLAUDE.md`; one line each in
   the specs of `ingest` and `import-command`. Commit: `T103: hand-off spec`.
