@@ -1,6 +1,7 @@
-// T003 withholding: src/tax/index.ts exports exactly the Withholding names of the SPEC, and nothing
-// outside src/tax imports another file of the module (src/tax/SPEC.md § Acceptance criteria ›
-// Withholding (T003) › Exports and boundaries, criterion 1).
+// T003 withholding: src/tax/index.ts exports exactly the functions of the SPEC and the Withholding types, and
+// nothing outside src/tax imports another file of the module (src/tax/SPEC.md § Acceptance criteria ›
+// Withholding (T003) › Exports and boundaries, criterion 1). T100 added the function taxCardGap (TG1); its two
+// types are checked in tax-card-gap.exports.test.ts.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -30,18 +31,19 @@ const SPEC_FUNCTIONS = [
   "monthWithholding",
   "parseWithholdingTables",
   "periodWithholding",
+  "taxCardGap",
   "withholdingRules",
   "yearWithholding",
 ];
 
-describe("Exports: src/tax/index.ts exports exactly the Withholding names of the SPEC", () => {
-  it("the runtime exports are exactly the six SPEC functions", () => {
+describe("Exports: src/tax/index.ts exports exactly the functions of the SPEC, and the Withholding types", () => {
+  it("the runtime exports are exactly the seven SPEC functions", () => {
     expect(Object.keys(tax).sort()).toEqual(SPEC_FUNCTIONS);
     for (const name of SPEC_FUNCTIONS)
       expect(typeof (tax as Record<string, unknown>)[name], name).toBe("function");
   });
 
-  it("exports the twelve SPEC types (checked by the type checker)", () => {
+  it("exports the twelve Withholding types (checked by the type checker)", () => {
     type All = [
       HolidayPayRule,
       Month,

@@ -1,0 +1,135 @@
+{
+  "_synthetic": true,
+  "description": "Examples G1 to G20 of src/tax/SPEC.md (Synthetic examples, Tax-card gap). Every value is invented; amounts in øre, rates in percent. Without a change: an adopted tax file for 2030 only, the two rates below, the scope fact known, finnmark_zone false and income_year 2030. In `change`, rate and zone_rate replace a rate of the tax file, and scope is the label of the scope fact.",
+  "source": "src/tax/SPEC.md, Synthetic examples, Tax-card gap (T097)",
+  "rate": "20",
+  "zone_rate": "15",
+  "examples": [
+    {
+      "name": "G1 more expected",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "gap": 1000000
+    },
+    {
+      "name": "G2 less expected",
+      "card_interest_ore": 15000000,
+      "expected_interest_ore": 10000000,
+      "gap": -1000000
+    },
+    {
+      "name": "G3 equal",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 10000000,
+      "gap": 0
+    },
+    {
+      "name": "G4 other zone",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "change": { "finnmark_zone": true },
+      "gap": 750000
+    },
+    {
+      "name": "G5 no interest on the card",
+      "card_interest_ore": 0,
+      "expected_interest_ore": 5000000,
+      "gap": 1000000
+    },
+    {
+      "name": "G6 none expected",
+      "card_interest_ore": 5000000,
+      "expected_interest_ore": 0,
+      "gap": -1000000
+    },
+    { "name": "G7 both 0", "card_interest_ore": 0, "expected_interest_ore": 0, "gap": 0 },
+    {
+      "name": "G8 rounding, 1.8 øre",
+      "card_interest_ore": 0,
+      "expected_interest_ore": 9,
+      "gap": 1
+    },
+    {
+      "name": "G9 rounding, −1.8 øre",
+      "card_interest_ore": 9,
+      "expected_interest_ore": 0,
+      "gap": -1
+    },
+    {
+      "name": "G10 rounding, −0.8 øre",
+      "card_interest_ore": 4,
+      "expected_interest_ore": 0,
+      "gap": 0
+    },
+    {
+      "name": "G11 rate with decimals, 125.125 øre",
+      "card_interest_ore": 0,
+      "expected_interest_ore": 1001,
+      "change": { "rate": "12.5" },
+      "gap": 125
+    },
+    {
+      "name": "G12 largest amount",
+      "card_interest_ore": 0,
+      "expected_interest_ore": 9007199254740991,
+      "gap": 1801439850948198
+    },
+    {
+      "name": "G13 card not entered",
+      "card_interest_ore": null,
+      "expected_interest_ore": 15000000,
+      "unknown": { "kind": "no-card-interest" }
+    },
+    {
+      "name": "G14 nothing entered, no file",
+      "card_interest_ore": null,
+      "expected_interest_ore": null,
+      "change": { "income_year": 2031 },
+      "unknown": { "kind": "no-card-interest" }
+    },
+    {
+      "name": "G15 no estimate",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": null,
+      "unknown": { "kind": "no-expected-interest" }
+    },
+    {
+      "name": "G16 no tax file",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 10000000,
+      "change": { "income_year": 2031 },
+      "unknown": { "kind": "missing-year" }
+    },
+    {
+      "name": "G17 proposal",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "change": { "status": "proposal", "rate": "unknown" },
+      "unknown": { "kind": "proposal-year" }
+    },
+    {
+      "name": "G18 unknown rate",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "change": { "rate": "unknown", "scope": "?" },
+      "unknown": {
+        "kind": "unknown-value",
+        "source": "data/tax/2030.json#ordinary_income.rate"
+      }
+    },
+    {
+      "name": "G19 other rate unknown",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "change": { "zone_rate": "unknown" },
+      "gap": 1000000
+    },
+    {
+      "name": "G20 unknown scope",
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "change": { "scope": "?" },
+      "unknown": { "kind": "unknown-value", "source": "tax.interest_deduction.scope" }
+    }
+  ]
+}

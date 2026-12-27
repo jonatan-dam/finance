@@ -48,13 +48,24 @@ number get `taxCardGap`. No other approved test changes.
 - [ ] TG8 The examples G1 to G20 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; at the spec gate.
-- **Done:** the criteria TG1 to TG8 copied without a change, and the lines corrected that said that the function or the config field was
-  still to come (commit "T100: hand-off spec").
-- **Next step:** the spec gate, then the tests phase: tests for TG1 to TG8, the property tests of `src/tax/SPEC.md` § Invariants
-  (Tax-card gap), and `taxCardGap` in `src/tax/withholding.exports.test.ts`.
-- **Failing checks:** none known; only documents changed, and no test was run.
-- **Files changed:** `src/tax/SPEC.md`, `src/tax/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; at the tests gate.
+- **Done:** the stub of `taxCardGap` with its two types, and the tests of TG1 to TG8 and of the invariants (commit "T100: hand-off tests"):
+  - `src/tax/tax-card-gap.exports.test.ts`: TG1 (the exported names, the types of the SPEC, no file access at run time).
+  - `src/tax/tax-card-gap.test.ts`: TG2, TG3, TG4 (an interest of 0), TG6 (a gap) and TG8 (G1 to G20).
+  - `src/tax/tax-card-gap.unknown.test.ts`: TG4 (null), TG5 (each reason, and the order over all combinations), TG6 (an unknown
+    result) and TG7.
+  - `src/tax/tax-card-gap.properties.test.ts`: the six invariants of `src/tax/SPEC.md` § Invariants, Tax-card gap (TG2, TG5).
+  - `src/tax/withholding.exports.test.ts` (approved before, changed as the SPEC says): `taxCardGap` in the list of functions, and the
+    wording about their number.
+  - `src/tax/withholding.boundaries.test.ts` did not change. It checks the imports, I/O and literals of every source file of the
+    module, so also of the new code (TG1).
+- Proof: 119 tests in 5 files pass with the throwaway implementation. Shown to fail: 113 on the stubs, 2 on 25 deliberate faults, 4 by
+  the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests fail on the stub, as they must until the function is built. B11 and B14 of
+  `src/actual-sync` fail in the AI sandbox only, as before. Types, lint, format, fixtures and public check pass.
+- **Files changed:** `src/tax/index.ts`, `src/tax/types.ts`, the five test files above that are new or changed,
+  `tests/helpers/tax-card-gap.ts`, `fixtures/tax/tax-card-gap-examples.json`, `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 8 criteria, so the spec phase only copies them and corrects lines that say that nothing
@@ -70,3 +81,7 @@ number get `taxCardGap`. No other approved test changes.
 - `-0` and `undefined` as an interest amount also throw, by § Wrong input: neither is null or a core `Money`. TG7 does not name them. [L]
 - Which field the message names when both amounts are wrong is not specified, so no test should depend on it. [U]
 - 8 acceptance criteria (TG1 to TG8), so the task is not split. No new fact and no ADR is needed. [L]
+- The tests of TG7 include `-0` and `undefined`, by § Wrong input. With both amounts wrong, they accept either field name. [U]
+- "The message names the field" is tested as: it holds the name of the wrong field and not that of the other one. That it does not hold the
+  value is tested with amounts whose digits no fixed text has by chance, so a message may state the lowest or highest allowed amount. [U]
+- A scope fact with the label V, L or U is known, since § When the gap is unknown names only the label `?` and a missing fact. [L]

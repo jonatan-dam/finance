@@ -1,4 +1,4 @@
-// Public types of src/tax (SPEC.md § Public API › Withholding, T003).
+// Public types of src/tax (SPEC.md § Public API › Withholding, T003; › Tax-card gap, T100).
 
 import type { Money, Rate } from "../core/index.js";
 
@@ -92,3 +92,28 @@ export type WithholdingError =
     }
   | { readonly kind: "negative-amount"; readonly field: "gross" | "wages" | "holidayPay" }
   | { readonly kind: "holiday-pay-outside-month"; readonly month: Month };
+
+// ---- Tax-card gap (SPEC.md § Public API › Tax-card gap, T100) ----
+
+/** Why the gap cannot be computed. `source` names the unknown value as in §Withholding. */
+export type TaxCardGapUnknown =
+  | { readonly kind: "no-card-interest" }
+  | { readonly kind: "no-expected-interest" }
+  | { readonly kind: "missing-year" }
+  | { readonly kind: "proposal-year" }
+  | { readonly kind: "unknown-value"; readonly source: string };
+
+/** The gap for one income year, or why it is unknown. */
+export type TaxCardGap =
+  | {
+      readonly kind: "gap";
+      readonly year: number;
+      /** The interest that the tax card counts on. */
+      readonly cardInterest: Money;
+      readonly expectedInterest: Money;
+      /** Yearly tax, in øre. Above 0: the card withholds too much. Below 0: too little. */
+      readonly gap: Money;
+      /** Every value relied on, sorted and unique, as in `WithholdingBasis`. */
+      readonly sources: readonly string[];
+    }
+  | { readonly kind: "unknown"; readonly year: number; readonly reason: TaxCardGapUnknown };
