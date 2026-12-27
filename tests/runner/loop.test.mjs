@@ -9,7 +9,7 @@ import { describe, test } from "node:test";
 import { tempDir } from "../public-check/helpers.mjs";
 import { branchWith, deadPid, DONE, gateEntry, git, inboxLines, jsonResult } from "./helpers.mjs";
 import { makeRunnerRepo, phaseEntry, pnpmDefault, runTask, state, taskText } from "./helpers.mjs";
-import { writeState } from "./helpers.mjs";
+import { ROLES, T0, writeState } from "./helpers.mjs";
 
 const MIN = 60_000;
 const [A, B, C, D] = ["T001", "T002", "T003", "T004"].map((id) => ({
@@ -187,17 +187,25 @@ describe("the loop: tasks", () => {
     assert.match((await cmd(r0, ["inbox"])).out, /T001 .*\n {2}It may add a dependency/);
   });
 
-  test("the daily limit: the next task starts the next day", async () => {
-    const roles = JSON.parse(read(makeRunnerRepo([]).dir, ".claude/roles.json"));
-    roles.runner.loop.tasks_per_day = 1;
-    const r0 = ready([A, B], { ".claude/roles.json": JSON.stringify(roles) });
-    const claude = [...whole(A), ...whole(B)];
-    const r = await loop(r0, { claude, gh: merges(2), waits: 12 * 12 + 1 }); // from 12:00
+  test("no daily limit: only plan usage holds the next task back, until its reset", async () => {
+    const r0 = ready([A, B]);
+    // The state of a version that counted the tasks of a day.
+    const started = Array.from({ length: 50 }, (_, n) => `T${900 + n}`);
+    put(r0.dir, ".claude/state/loop.json", JSON.stringify({ day: "2026-12-06", started }));
+    const { seven_day_max_pct: pct } = ROLES.runner.usage;
+    const seven_day = { used_percentage: pct, resets_at: T0 / 1000 + 2 * 3600 };
+    const full = { write: [".claude/state/usage.json", JSON.stringify({ seven_day })] };
+    const first = whole(A);
+    const last = first.at(-1);
+    first[first.length - 1] = { ...last, actions: [...(last.actions ?? []), full] };
+    const claude = [...first, ...whole(B)];
+    // Two hours and the margin in steps of 5 minutes, then the first wait without work.
+    const r = await loop(r0, { claude, gh: merges(2), waits: 26 });
     assert.equal(r.code, 0, r.err);
-    assert.match(r.out, /today's tasks are done/);
+    assert.match(r.out, new RegExp(`plan usage seven_day is at ${pct}%; waiting until`));
+    assert.match(state(r0.dir).T001.last_run.at, /^2026-12-06T12:0/);
     assert.equal(state(r0.dir).T002.phase, "merged");
-    assert.match(state(r0.dir).T002.last_run.at, /^2026-12-07T00:0/);
-    assert.deepEqual(loopJson(r0.dir).started, ["T002"]);
+    assert.match(state(r0.dir).T002.last_run.at, /^2026-12-06T14:0/); // the same day
   });
 
   test("--max: it ends after that many tasks, merged or set aside, without waiting", async () => {

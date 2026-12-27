@@ -71,11 +71,10 @@ async function claimQueue(ctx) {
 
 // ---- state ----------------------------------------------------------------------------------
 
-/** {facts_on, day, started, ci_ok, ci_rerun, login_warned, told, plan_waits, plan_answers} */
+/** {facts_on, ci_ok, ci_rerun, login_warned, told, plan_waits, plan_answers} */
 function loopState(ctx) {
   const s = readJson(statePath(ctx, "loop.json"), {});
-  const now = { told: [], plan_waits: [], plan_answers: {}, ...s };
-  return now.day === today(ctx) ? now : { ...now, day: today(ctx), started: [] };
+  return { told: [], plan_waits: [], plan_answers: {}, ...s };
 }
 function save(ctx, change) {
   mkdirSync(dirname(statePath(ctx, "x")), { recursive: true });
@@ -236,7 +235,7 @@ async function round(ctx) {
   const task = pick(ctx);
   maxReached(ctx, task);
   if (task) return runOne(ctx, task);
-  if (!dayIsFull(ctx) && (await planMore(ctx))) return;
+  if (await planMore(ctx)) return;
   await idle(ctx);
 }
 
@@ -351,8 +350,10 @@ async function dailyFacts(ctx) {
   toMain(ctx);
 }
 
-const dayIsFull = (ctx) => loopState(ctx).started.length >= ctx.runner.loop.tasks_per_day;
-/** The task to go on with: one in progress, else the first that may start today; else null. */
+/**
+ * The task to go on with: one in progress, else the first that may start; else null. No number of
+ * tasks ends a day: plan usage holds the sessions back (usageOk in task-lib.mjs).
+ */
 export function pick(ctx) {
   const state = loadState(ctx);
   const free = (t) => state[t.id]?.phase !== "merged" && !state[t.id]?.blocked;
@@ -364,15 +365,12 @@ export function pick(ctx) {
   if (own.length) save(ctx, { told: [...told, ...own.map((t) => t.id)] });
   const mine = open.filter((t) => !t.allowDeps);
   const going = mine.find((t) => branchHead(ctx, t.branch));
-  return going ?? (dayIsFull(ctx) ? null : (mine[0] ?? null));
+  return going ?? mine[0] ?? null;
 }
 
 /** One task until it is merged or set aside. */
 async function runOne(ctx, task) {
   ctx.loop.ran.add(task.id);
-  const { started } = loopState(ctx);
-  if (!started.includes(task.id) && !branchHead(ctx, task.branch))
-    save(ctx, { started: [...started, task.id] });
   const before = asked(ctx, task.id);
   const blocked = () => taskState(ctx, task).blocked;
   try {
@@ -427,7 +425,7 @@ async function planMore(ctx) {
 async function idle(ctx) {
   const now = () => JSON.stringify([today(ctx), loopState(ctx).plan_waits]);
   const was = now();
-  const why = dayIsFull(ctx) ? "today's tasks are done" : "nothing to do without you";
+  const why = "nothing to do without you";
   if (ctx.loop.idle !== why) ctx.io.out(`${why}; waiting (pnpm task inbox, pnpm task stop)`);
   ctx.loop.idle = why;
   const { idle_min: every } = ctx.runner.loop;
