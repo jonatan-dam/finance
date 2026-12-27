@@ -132,11 +132,11 @@ describe("CO1 index.ts exports ConsentRepository and ConsentRecord, and an open 
   });
 });
 
-describe("CO2 migration 4: user_version 4 and the table bank_consents", () => {
-  it("a new store has user_version 4 and exactly the tables of migrations 1 to 4, with no consent", async () => {
+describe("CO2 (amended in T109) migration 4: the table bank_consents; user_version is now 5", () => {
+  it("a new store has user_version 5 and exactly the tables of migrations 1 to 5, with no consent", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(4);
+    expect(userVersion(path)).toBe(5);
     expect(tableNames(path)).toEqual(ALL_TABLES);
     expect(consentRows(path)).toEqual([]);
   });
@@ -162,26 +162,26 @@ describe("CO2 migration 4: user_version 4 and the table bank_consents", () => {
     });
   });
 
-  it("a version-1 store with a scenario opens at user_version 4; no row changes, and the scenario reads back", async () => {
+  it("a version-1 store with a scenario opens at user_version 5; no row changes, and the scenario reads back", async () => {
     const options = optionsFor(tempDir());
     makeVersion1Store(options.path, options.key, SCENARIO);
     expect(userVersion(options.path)).toBe(1);
     const before = dumpStore(options.path);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(4);
+    expect(userVersion(options.path)).toBe(5);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(dumpStore(options.path)).toEqual(before);
     await expectScenario(store);
     await expectNewConsents(store);
   });
 
-  it("a version-2 store with a scenario and a pushed list opens at user_version 4; no row changes, and both read back", async () => {
+  it("a version-2 store with a scenario and a pushed list opens at user_version 5; no row changes, and both read back", async () => {
     const options = optionsFor(tempDir());
     makeVersion2Store(options.path, options.key, SCENARIO, LIST);
     expect(userVersion(options.path)).toBe(2);
     const before = dumpStore(options.path);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(4);
+    expect(userVersion(options.path)).toBe(5);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(dumpStore(options.path)).toEqual(before);
     await expectScenario(store);
@@ -189,13 +189,13 @@ describe("CO2 migration 4: user_version 4 and the table bank_consents", () => {
     await expectNewConsents(store);
   });
 
-  it("a version-3 store with a scenario, a pushed list and import data opens at user_version 4; no row changes, and all read back", async () => {
+  it("a version-3 store with a scenario, a pushed list and import data opens at user_version 5; no row changes, and all read back", async () => {
     const options = optionsFor(tempDir());
     makeVersion3Store(options.path, options.key, SCENARIO, LIST);
     expect(userVersion(options.path)).toBe(3);
     const before = dumpStore(options.path);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(4);
+    expect(userVersion(options.path)).toBe(5);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(dumpStore(options.path)).toEqual(before);
     await expectScenario(store);
@@ -204,17 +204,17 @@ describe("CO2 migration 4: user_version 4 and the table bank_consents", () => {
     await expectNewConsents(store);
   });
 
-  it("user_version 5 gives schema-too-new, found 5, supported 4, and the file bytes are unchanged", async () => {
+  it("user_version 6 gives schema-too-new, found 6, supported 5, and the file bytes are unchanged", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 5");
+      db.exec("PRAGMA user_version = 6");
     });
     const sha = fileSha(path);
     expectError(await openStore(optionsFor(dir)), {
       kind: "schema-too-new",
-      found: 5,
-      supported: 4,
+      found: 6,
+      supported: 5,
     });
     expect(fileSha(path)).toBe(sha);
   });
@@ -240,7 +240,8 @@ describe("CO2 migration 4: user_version 4 and the table bank_consents", () => {
     makeVersion2Store(options.path, options.key, SCENARIO, LIST, inTheWay);
     expectError(await openStore(options), { kind: "open-failed" });
     expect(userVersion(options.path)).toBe(3);
-    expect(tableNames(options.path)).toEqual(ALL_TABLES);
+    // It stops before migration 5, so there is no table sent_alerts (T109).
+    expect(tableNames(options.path)).toEqual(ALL_TABLES.filter((t) => t !== "sent_alerts"));
   });
 
   it("a version-3 store opened with another key gives wrong-key, and its file bytes are unchanged", async () => {

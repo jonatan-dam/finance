@@ -61,17 +61,30 @@ test that names 5 as the version that is too new uses 6. The implementer changes
 - [ ] SA8 Every Sent alerts example (N1 to N11) passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Sent alerts in `src/store/SPEC.md` (SA1 to SA8, examples N1 to N11, invariants, migration 5), with the amendments to the
-  older criteria that name the schema version. Commit `T109: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for SA1 to SA8, and the approved test files that the SPEC lists under
-  § Acceptance criteria, Sent alerts.
-- **Failing checks:** none of `public:check`, `format:check` and `fixtures:check`. The tests were not run: only documents changed.
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/alerts/SPEC.md`, `src/check-command/SPEC.md`, this file and
-  `docs/STATUS.md`.
-- For the tests phase: in `src/store/consents.open.test.ts` a version-2 store with a table in the way stops at version 3, so it must be
-  compared with the list of tables without `sent_alerts`, no longer with `ALL_TABLES`.
-- For the review: that `save` takes the write lock before it reads the revision cannot be shown inside one process [L].
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the spec phase (commit `T109: hand-off spec`), and tests for SA1 to SA8 and the invariants, the amended approved tests, and
+  the interface stub (commit `T109: hand-off tests`). New test files:
+  - `src/store/sent-alerts.open.test.ts`: SA1 (exports, required field, the repositories do not touch each other) and SA2 (migration 5,
+    stores of version 1 to 4, a version that is too new, a table in the way, another key).
+  - `src/store/sent-alerts.test.ts`: SA3 (unusual keys, copies, no size limit), SA4 (two stores, the highest revision, a write lock) and
+    SA8 (N1 to N11, on one open store and with a reopen before every call).
+  - `src/store/sent-alerts.encryption.test.ts`: SA5 (no plain text, the stored form, different blobs) and SA6 (rows that cannot be read).
+  - `src/store/sent-alerts.arguments.test.ts`: SA7 (both arguments, their order, after `close()`). Every test file spies on `console`.
+  - `src/store/sent-alerts.properties.test.ts`: the four invariants of § Invariants, Sent alerts.
+- **Approved tests amended by SA2** (version 5, too new is 6, the table `sent_alerts`): `scenarios.open.test.ts` (S9, S12),
+  `scenarios.repository.test.ts` (examples 1 and 13), `pushed-lists.test.ts` (PL2), `import-data.open.test.ts` (IM2) and
+  `consents.open.test.ts` (CO2) in `src/store`; `src/check-command/run.results.test.ts` (CK6, its store gets a list too); `ALL_TABLES`
+  in `tests/helpers/import-data.ts`. The version-2 store with a table in the way (CO2) stops at version 3, without `sent_alerts`.
+- Proof: 235 tests in 11 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 110 on 31 deliberate faults, 3 by
+  the type check only. Not checked (names that existed before): 11. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The stub to replace is at the end of `src/store/index.ts`: `sentAlerts` becomes a
+  required field of `Store` in `types.ts`, `openStore` in `open.ts` sets it, and `index.ts` exports both names plainly again.
+- **Failing checks:** none. `typecheck`, `lint` and `fixtures:check` pass. Until the task is built, the new and amended tests fail on the
+  stub, as they should. In the AI sandbox `format:check` reports only an empty placeholder file of the sandbox, which is not in the repository.
+- **Files changed:** the test files above, `tests/helpers/sent-alerts.ts` (new), `tests/helpers/import-data.ts`, `src/store/index.ts`,
+  `src/store/types.ts`, this file and `docs/STATUS.md`.
+- For the review: that `save` takes the write lock before it reads the revision cannot be shown inside one process [L]. The tests show only
+  that a held lock gives `storage` and that a late `save` gives `revision-conflict`.
 
 ## Decisions and assumptions (with labels)
 - Nothing saved gives an empty list and revision 0. A document that cannot be opened or is not valid is an error: never read as an empty list
@@ -107,3 +120,11 @@ Decided in the spec phase (unattended, so each is the recommended option):
 - One approved test outside the store changes too: CK6 in `src/check-command/run.results.test.ts` expects a row in every table. [V] (read in
   that file)
 - 8 acceptance criteria, so the task is not split.
+
+Decided in the tests phase (unattended):
+- The stub adds `sentAlerts` in `index.ts`, around `openStore`, because this phase may not change `open.ts`. The other tests of the store
+  keep running on it. [U]
+- "The message names the argument only" is tested as: it has the word `revision` or `keys`, and not the other one. [U]
+- `get` still reads while another connection holds a write lock, because the SPEC makes it a plain read. [U]
+- A version-3 store with a table `sent_alerts` in the way keeps migration 4 and stops at version 4, by the rule that each migration is one
+  transaction (as CO2 does for migration 4). [U]

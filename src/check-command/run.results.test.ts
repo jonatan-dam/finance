@@ -74,12 +74,13 @@ function invalid(accountId: string): StoredAccount {
 // ---- CK6 ----
 
 describe("CK6 the store", () => {
-  it("no row of a store with import data, a consent, a pushed list and a scenario changes", async () => {
+  it("no row of a store with import data, a consent, a pushed list, a scenario and a list of sent alerts changes", async () => {
     const setup = await machine({ data: { "acc-003": "B3", "acc-004": "B2" } });
-    await withStore(setup, async ({ imports, consents, pushedLists, scenarios }) => {
+    await withStore(setup, async ({ imports, consents, pushedLists, scenarios, sentAlerts }) => {
       okOf(await imports.commit("acc-001", 0, oneOfEach()));
       okOf(await consents.save("bank-b", 0, { _synthetic: true }));
       okOf(await scenarios.create(ID, docA()));
+      okOf(await sentAlerts.save(0, ["other:synthetic"]));
       if (pushedLists === undefined) throw new Error("the store has no pushed lists");
       okOf(await pushedLists.save("acc-003", "synthetic-actual-1", ["synthetic-1"]));
     });

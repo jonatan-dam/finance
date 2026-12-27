@@ -256,6 +256,19 @@ export type ConsentRepository = {
   bankIds(): Promise<MoneyResult<readonly string[], RepositoryError>>;
 };
 
+// ---- Sent alerts (T109): src/store/SPEC.md § Sent alerts ----
+
+/** The stored list. `revision` is 0 and `keys` is `[]` when nothing is saved. */
+export type SentAlerts = { readonly revision: number; readonly keys: readonly string[] };
+
+/** The one list of keys of sent alerts. Each call is atomic; the list is encrypted at rest. */
+export type SentAlertRepository = {
+  /** The whole list with its revision. */
+  get(): Promise<MoneyResult<SentAlerts, RepositoryError>>;
+  /** Replaces the whole list if the stored revision equals `revision` (0: none yet). Returns the new revision. */
+  save(revision: number, keys: readonly string[]): Promise<MoneyResult<number, RepositoryError>>;
+};
+
 /** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */
 export type BaselineSourceOptions = {
   /** Absolute path of the baseline JSON file, no `..` segment. */
