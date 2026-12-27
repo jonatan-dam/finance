@@ -13,15 +13,15 @@ export type ReadForBalance = {
   readonly records: readonly IngestRecord[];
 };
 
-export type AccountBalance = { readonly accountId: string; readonly result: BalanceResult };
+export type ComparedBalance = { readonly accountId: string; readonly result: BalanceResult };
 
 /** One result for each account with `actual`, in config order. Only a `done` account is compared. */
 export function compareBalancesInActual(
   accounts: readonly AccountConfig[],
   run: PushRun,
   read: ReadonlyMap<string, ReadForBalance>,
-): AccountBalance[] {
-  return accounts.flatMap(({ id: accountId, actual }): AccountBalance[] => {
+): ComparedBalance[] {
+  return accounts.flatMap(({ id: accountId, actual }): ComparedBalance[] => {
     if (actual === undefined) return [];
     const outcome = run.accounts.find((a) => a.accountId === accountId);
     const before = read.get(accountId);

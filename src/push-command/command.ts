@@ -18,8 +18,8 @@ import {
   loadConfig,
 } from "../config/index.js";
 import { storedRecords } from "../ingest/index.js";
-import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import { readStoredBalances } from "../reconcile/index.js";
+import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import { openStore, type PushedListRepository, type Store } from "../store/index.js";
 import { parseArguments } from "./arguments.js";
 import { compareBalancesInActual, needsAttention, type ReadForBalance } from "./balances.js";
