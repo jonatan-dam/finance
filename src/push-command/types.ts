@@ -13,11 +13,8 @@ export type PushCommandIo = {
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals, the log of client calls and problems of the run. */
   readonly err: (line: string) => void;
-  /**
-   * True only when stdout is a terminal; `--show-amounts` is refused without it.
-   * Interface stub (T114): optional only until main.ts gives it. The SPEC requires the field, so the "?" goes.
-   */
-  readonly stdoutIsTerminal?: boolean;
+  /** True only when stdout is a terminal; `--show-amounts` is refused without it. */
+  readonly stdoutIsTerminal: boolean;
   /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the entry file wires it. */
   readonly stopped: Promise<void>;
   /** Makes the client for one run; the entry file passes `createActualClient`, tests a fake. */

@@ -75,12 +75,16 @@ async function main(): Promise<0 | 1 | 2> {
     return 1;
   }
 
+  // Not trusted to be a boolean, whatever the types say: only exactly `true` lets amounts be printed.
+  const isTTY: unknown = process.stdout.isTTY;
+
   return loaded.runPushCommand({
     args: process.argv.slice(2),
     env: process.env,
     repoDir: join(import.meta.dirname, "..", ".."),
     out,
     err,
+    stdoutIsTerminal: isTTY === true,
     stopped,
     createClient: loaded.createActualClient,
   });

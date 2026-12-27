@@ -102,7 +102,7 @@ function refuseConfig(err: Line, error: ConfigLoadError): 1 {
 /** Steps 1 to 12. An exception before step 9 gives 1 (the caller catches it). */
 async function command(io: PushCommandIo, out: Line, err: Line, signal: Signal): Promise<Code> {
   // 1. Arguments.
-  const args = parseArguments(io.args);
+  const args = parseArguments(io.args, io.stdoutIsTerminal);
   if (!args.ok) {
     err(args.message);
     return 1;
