@@ -11,7 +11,7 @@ The module comes in parts, each tested and merged on its own:
 
 1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it and T098 builds it.
 2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it and T104 builds it.
-3. The alert for an account whose import fails or stops (§Import that fails or stops). T103 specifies it; nothing is built yet.
+3. The alert for an account whose import fails or stops (§Import that fails or stops). T103 specifies it and T108 builds it.
 4. Sending a message (§What the sending part must do has the requirements). Not specified yet.
 
 A separate small command reads the config, the secrets and the store and calls these functions (§What runs the alerts).
@@ -411,10 +411,10 @@ day). So T105 adds one more function that only reads, `storedImportProgress` (§
 Its result has the form of the first three kinds of `ImportProgress`. This module declares that type itself and never imports `src/ingest`.
 
 **What the check command must offer.** The text sends the user of the app to `pnpm finance:check --show-imports`, so that option must exist
-before the text is used. A follow-up task of that module specifies and builds it. For each configured account it prints the imported day; or
-that it was never imported, with the day of the last attempt; or that it was never tried; or the error code. Like the other options it is
-refused when stdout is not a terminal, because it prints days. It shows and does not judge: it reads no consent, no clock and not
-`alerts.import_max_age_days`.
+before the text is used. T107 specifies and builds it (`src/check-command/SPEC.md` §Output, Imports). For each configured account it
+prints the imported day; or that it was never imported, with the day of the last attempt; or that it was never tried; or the error code.
+Like the other options it is refused when stdout is not a terminal, because it prints days. It shows and does not judge: it reads no
+consent, no clock and not `alerts.import_max_age_days`.
 
 **What the alert command does with it.** This adds to §What runs the alerts:
 
@@ -481,6 +481,9 @@ other approved test changes.
       hold the value. The examples T1 to T10 give the results shown.
 
 ### Import that fails or stops (T103)
+
+Specified in T103, built in T108. One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export of the
+module, so its lists and their wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other approved test changes.
 
 - [ ] IA1 `src/alerts/index.ts` exports the function `importAlerts` and the types `ImportProgress` and `AccountImport` next to the other names
       of this module. The code of the section imports, apart from the module's own files, only types from `src/core/index.ts`. The rest
@@ -672,13 +675,13 @@ are the keys of `acc-001` and `acc-003`.
 
 ## Config options
 
-Options are documented generically; owner values live in the private instance config. §Import that fails or stops needs one new option,
-`alerts.import_max_age_days`, which a follow-up task adds to `src/config`. The command reads it and these existing ones:
+Options are documented generically; owner values live in the private instance config. All of these are in `src/config`;
+T106 added `alerts.import_max_age_days` for §Import that fails or stops (`src/config/SPEC.md` §Import age). The command reads:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
 | `alerts.consent_warn_days` | list of different integers ≥ 1, in any order | required | Calendar days before the end of a consent on which an alert becomes due | `[14, 3]` |
-| `alerts.import_max_age_days` (new) | integer 1–3650 | `3` | The largest number of calendar days between the last imported day of an account and today that is not an alert | `5` |
+| `alerts.import_max_age_days` | integer 1–3650 | `3` | The largest number of calendar days between the last imported day of an account and today that is not an alert | `5` |
 | `sync.timezone` | IANA zone | required | The time zone in which those days are counted | `"Europe/Oslo"` |
 | `alerts.balance_mismatch_tolerance_ore` | Money, ≥ 0 | required | Read by the balance check only: the largest difference that is not a gap | `0` |
 | `alerts.tax_card_gap_ore` | Money, ≥ 0 | required | The largest gap in yearly tax, in either direction, that is not an alert | `200000` |
@@ -700,12 +703,12 @@ Later work, in the order in which it must be built:
   since T102.
 - T105: Ingest: read how far the import of an account has come, by §Import that fails or stops, "What `src/ingest` must offer". The function is
   `storedImportProgress` (`src/ingest/SPEC.md` §Import progress).
-- Follow-up task: Config: the number of days without an import, `alerts.import_max_age_days`, by §Config options (spec and code).
+- T106: Config: the number of days without an import, `alerts.import_max_age_days`, by §Config options (`src/config/SPEC.md` §Import age).
 - T107: Check command: show how far each account is imported, `--show-imports`, by §Import that fails or stops, "What the check command must
   offer" (`src/check-command/SPEC.md` §Output, Imports).
-- Follow-up task: Alerts: the alert for an import that fails or stops (IA1 to IA10). It comes after the check command, because its text names
-  the new option. The tests of AL1 list every export and import, so they get the new ones.
-- Follow-up task: Store: remember the keys of sent alerts, by §What the app remembers (spec and code; a new migration).
+- T108: Alerts: the alert for an import that fails or stops (IA1 to IA10). It comes after T107, because its text names the option
+  `--show-imports`.
+- T109: Store: remember the keys of sent alerts, by §What the app remembers (spec and code; a new migration).
 - Follow-up task: Alerts: send a message by e-mail (spec), by §What the sending part must do. It needs the choices of §Open questions
   first, which are the owner's.
 - Follow-up task: Config: the settings of the mail server and the reference to its secret, as that spec describes them.

@@ -1,4 +1,5 @@
-// The subject, the keys and the texts of the alerts (SPEC.md § Keys, § Texts, T098; § Tax-card gap, T104).
+// The subject, the keys and the texts of the alerts (SPEC.md § Keys, § Texts, T098; § Tax-card gap, T104; § Import that
+// fails or stops, T108).
 // Only this file makes them. The form of a key is stored data: changing it needs a plan for stored keys.
 // A text holds no id, day, code or amount: its only variable is the warning day.
 import type { Money } from "../core/index.js";
@@ -46,7 +47,20 @@ export function checkFailed(accountId: string): Alert {
   };
 }
 
-/** What names the condition of a tax-card gap: the income year, the interest that the card counts on and the expected interest. */
+/** The key of "import stopped", which is also needed when the condition is over. */
+export function importStoppedKey(accountId: string): string {
+  return `import-stopped:${accountId}`;
+}
+
+/** Import stopped: the same text for every cause. */
+export function importStopped(accountId: string): Alert {
+  return {
+    key: importStoppedKey(accountId),
+    text: "The import of at least one account fails or has stopped, so new transactions are missing. To see which: pnpm finance:check --show-imports",
+  };
+}
+
+/** What names the condition of a tax-card gap:the income year, the interest that the card counts on and the expected interest. */
 type TaxCardInterest = {
   readonly year: number;
   readonly cardInterest: Money;

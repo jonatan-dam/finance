@@ -1,6 +1,6 @@
-// T098, T104 alerts: exports, signatures and imports of the module (src/alerts/SPEC.md § Public API › Alert conditions,
-// § Privacy and imports, § Tax-card gap; acceptance criteria AL1 and TA1). Read from the source files, checked by the
-// type checker, or run with another time on the clock.
+// T098, T104, T108 alerts: exports, signatures and imports of the module (src/alerts/SPEC.md § Public API › Alert
+// conditions, § Privacy and imports, § Tax-card gap, § Import that fails or stops; acceptance criteria AL1, TA1 and
+// IA1). Read from the source files, checked by the type checker, or run with another time on the clock.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
@@ -14,11 +14,19 @@ import {
 } from "../../tests/helpers/boundaries.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { repoPath } from "../../tests/helpers/json.js";
-import type { Money } from "../core/index.js";
+import type { IsoDate, Money } from "../core/index.js";
 import type { AccountBalanceCheck } from "../reconcile/index.js";
 import type { TaxCardGap } from "../tax/index.js";
-import type { Alert, AlertConditions, AlertMessage, AlertPlan, ConsentEnd } from "./index.js";
-import { balanceAlerts, consentAlerts, planAlerts, taxCardAlerts } from "./index.js";
+import type {
+  AccountImport,
+  Alert,
+  AlertConditions,
+  AlertMessage,
+  AlertPlan,
+  ConsentEnd,
+  ImportProgress,
+} from "./index.js";
+import { balanceAlerts, consentAlerts, importAlerts, planAlerts, taxCardAlerts } from "./index.js";
 
 /** The files of other modules that the module may import: values only from src/core. */
 const CORE = "../core/index.js";
@@ -57,16 +65,19 @@ function nodesOf(file: string, text: string): ts.Node[] {
   return nodes;
 }
 
-describe("AL1, TA1 src/alerts/index.ts exports the functions and types of § Public API", () => {
-  it("exports exactly the four functions and the five types", () => {
+describe("AL1, TA1, IA1 src/alerts/index.ts exports the functions and types of § Public API", () => {
+  it("exports exactly the five functions and the seven types", () => {
     expect(exportedNames()).toEqual([
+      "AccountImport",
       "Alert",
       "AlertConditions",
       "AlertMessage",
       "AlertPlan",
       "ConsentEnd",
+      "ImportProgress",
       "balanceAlerts",
       "consentAlerts",
+      "importAlerts",
       "planAlerts",
       "taxCardAlerts",
     ]);
@@ -89,6 +100,13 @@ describe("AL1, TA1 src/alerts/index.ts exports the functions and types of § Pub
     expectTypeOf(taxCardAlerts).toEqualTypeOf<
       (gap: TaxCardGap, threshold: Money) => AlertConditions
     >();
+    expectTypeOf(importAlerts).toEqualTypeOf<
+      (
+        accounts: readonly AccountImport[],
+        rules: { readonly maxAgeDays: number; readonly timezone: string },
+        now: Date,
+      ) => AlertConditions
+    >();
     expectTypeOf<Alert>().toEqualTypeOf<{ readonly key: string; readonly text: string }>();
     expectTypeOf<AlertConditions>().toEqualTypeOf<{
       readonly due: readonly Alert[];
@@ -103,6 +121,21 @@ describe("AL1, TA1 src/alerts/index.ts exports the functions and types of § Pub
       readonly message: AlertMessage | null;
       readonly keysIfSent: readonly string[];
       readonly keysIfNotSent: readonly string[];
+    }>();
+    expectTypeOf<ImportProgress>().toEqualTypeOf<
+      | { readonly kind: "imported"; readonly to: IsoDate }
+      | {
+          readonly kind: "never-imported";
+          readonly lastTried: IsoDate;
+          readonly triedOnOtherDay: boolean;
+        }
+      | { readonly kind: "never-tried" }
+      | { readonly kind: "stored-invalid" }
+    >();
+    expectTypeOf<AccountImport>().toEqualTypeOf<{
+      readonly accountId: string;
+      readonly consentEnd: Date | null | "unreadable";
+      readonly progress: ImportProgress;
     }>();
   });
 });

@@ -25,10 +25,42 @@ Not in this task:
 - An alert for one failed fetch, or for an account of which only the balance fails.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export of the module, so its lists and their
+wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other approved test changes.
+
+- [ ] IA1 `src/alerts/index.ts` exports the function `importAlerts` and the types `ImportProgress` and `AccountImport` next to the other names
+      of this module. The code of the section imports, apart from the module's own files, only types from `src/core/index.ts`. The rest
+      of AL1 still holds.
+- [ ] IA2 With `consentEnd` null, and with `now` at or after `consentEnd`, an account gives nothing in `due` or `over`, for each kind of
+      progress. One millisecond before the end, rules 3 to 8 apply.
+- [ ] IA3 `imported` gives the alert and no `over` when the age of `to` is `maxAgeDays` + 1 or more, or −(`maxAgeDays` + 1) or less. For
+      every age from −`maxAgeDays` to `maxAgeDays`, it gives no alert and exactly the key of the account in `over`.
+- [ ] IA4 The age counts calendar days in `timezone`: the result changes at midnight there, also in a week in which the clock changes in
+      either direction and across 29 February, and it differs between two time zones where their calendar days differ.
+- [ ] IA5 `never-tried` gives the alert. `never-imported` gives it when `triedOnOtherDay` is true, whatever `lastTried` is, or when
+      `lastTried` is too far away in either direction; else it gives neither an alert nor `over`.
+- [ ] IA6 `stored-invalid` gives the alert and no `over`. An `"unreadable"` consent gives, for each kind of progress, the same result as a
+      consent that has not ended.
+- [ ] IA7 The key and the text are exactly those of §Import that fails or stops, the same for every cause. No account id, day or number of
+      the input is in the text. `due` and `over` follow the order of the accounts.
+- [ ] IA8 With `planAlerts`: an import that stays stopped is planned once, also when its cause changes. After a run in which it is over it
+      is planned again. Several stopped accounts give one line, and all their keys are in `keysIfSent`.
+- [ ] IA9 Each wrong input of "Wrong input" throws `RangeError`, also for an account without a consent, and for `maxAgeDays`, `timezone` and
+      `now` also without any account. The message does not hold the value. The days 0000-01-01 and 9999-12-31 do not throw.
+- [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** `importAlerts` replaces the stub (IA1 to IA10). Commits "T108: key and text of the import alert", "T108: shared day helpers for the
+  alerts" and "T108: decide when an import that fails or stops is an alert". No test, helper, fixture, SPEC or `package.json` changed.
+- **Next step:** the code review and the security review of the branch.
+- **Failing checks:** the parts of `pnpm check` were run one by one, not as one command.
+  - `pnpm test`: 9 of 12204 tests fail, all in B11 and B14 of `src/actual-sync`, which does not use this module. They are known to fail in
+    the AI sandbox only (`docs/STATUS.md`); not run outside it in this session.
+  - All 293 tests of `src/alerts` pass, and so do `typecheck`, `lint`, `format:check`, `test:tools`, `test:golden`, `fixtures:check`,
+    `secrets:scan` and `public:check`.
+- **Files changed:** `src/alerts/wording.ts`, `src/alerts/days.ts` (new), `src/alerts/consents.ts`, `src/alerts/import-stopped.ts` (new),
+  `src/alerts/index.ts`, `docs/tasks/T108-alerts-import-stopped.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 10 criteria, so the spec phase only copies them and corrects lines that are out of date. [U]
@@ -41,3 +73,21 @@ Not started.
   [V] (read in the SPEC section)
 - The risk is security: a message leaves the machine, so neither the text nor an error may hold an account id or a day. No amount is touched.
   [U]
+- The spec run was unattended, so there was no interview. The section was compared with the code: `StoredImportProgress` of `src/ingest` has
+  exactly the first three kinds of `ImportProgress`, and `pnpm finance:check` takes `--show-imports` and prints a line for each kind and for
+  `stored-invalid`. No rule, criterion or example changed. [V] (read there)
+- `src/config/SPEC.md` § Import age also called `importAlerts` a follow-up task, so that line is corrected too. No code or test of
+  `src/config` changes. [V] (read there)
+- Years below 100 are accepted for `to` and `lastTried` (IA9), and `Date.UTC` reads those as 1900 and later. The code and the tests need
+  another way to number such days. [L]
+- An empty account id is not a wrong input: the section does not list it. The tests do not need a case for it. [U]
+- The message of an error must hold the name of the wrong argument: `maxAgeDays`, `timezone` or `now`. For a value of an account, the name of
+  its field, `progress` (for a day) or `accounts` will do, because the SPEC does not say which of them is "the argument". [L]
+- IA1 is checked in the file that declares `importAlerts` and in every file of the module that it uses: from outside the module, these may
+  import only types of `src/core/index.ts`. [L]
+- The tests use each account id once in a list. The SPEC does not say what two entries with the same id mean. [U]
+- 10 acceptance criteria (IA1 to IA10), so the task is not split. No new fact, config option or ADR is needed. [L]
+- "No change to `consentAlerts`" is read as no change of behaviour. Its helpers for the calendar day of `now` move from
+  `src/alerts/consents.ts` to a new file `src/alerts/days.ts`, so that both alerts work out that day in one place. [U]
+- A stored day is checked by its form and by comparing the parsed date with the input, because `Date` parsing turns 2026-02-30 into
+  2026-03-02. Parsing the ISO text numbers the years 0 to 99 correctly. [V] (local run, 2026-12-27)

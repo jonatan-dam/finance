@@ -848,7 +848,7 @@ A misspelled key gives one issue, at the unknown key, because the field itself m
 Specified in T106. This is the instance-config field that `src/alerts/SPEC.md` § Config options (T103) defines for the alert
 "import stopped": how many calendar days an account may go without an import before that is an alert. Config validates the
 number and returns it. It does not read how far an account is imported or decide whether an alert is due; `importAlerts` in
-`src/alerts` does that (a follow-up task).
+`src/alerts` does that (T108).
 
 ```ts
 /** (T002; T106 adds `import_max_age_days`) The alert settings. Fields not shown are unchanged. */
