@@ -677,6 +677,70 @@ returned value is the same as before T066.
 - Any relation between the three fields of `ingest.fetch`, and between them and `profiles.<id>.consent_days`.
 - `ingest.fetch` without `sync.max_fetches_per_day`, and the other way round.
 
+<a id="balance-check-options"></a>
+
+### Balance check options
+
+Specified in T087. These are the instance-config fields that `src/reconcile/SPEC.md` § Config options (T085)
+defines for the balance check: how to read the balances of a bank, and the first day whose balance is used for an
+account. Config validates the fields and returns them. It does not build `BalanceCheckRules`, read a stored
+balance or decide whether an account can be checked; `balanceCheckRules` in `src/reconcile` does that (T089).
+
+```ts
+import type { IsoDate } from "../core/index.js";
+
+/** How to read the balance that the profile's `balance_type` names (T087, `src/reconcile/SPEC.md` § Config options). */
+export type BalanceCheckConfig = {
+  /** Whether that balance already includes pending items; with true it cannot be checked. */
+  readonly includes_pending: boolean;
+  /** Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance. */
+  readonly sign: "owed_negative" | "owed_positive";
+};
+
+/** (T002, T010, T011; T087 adds `balance_check`) Bank-specific behaviour. Fields not shown are unchanged. */
+export type BankProfile = {
+  // ...every field of BankProfile above, unchanged...
+  /** Absent when the input has none; accounts at banks with this profile are then not checked (T087). */
+  readonly balance_check?: BalanceCheckConfig;
+};
+
+/** (T002, T060; T087 adds `balance_check_from`) A configured account. Fields not shown are unchanged. */
+export type AccountConfig = {
+  // ...every field of AccountConfig above, unchanged...
+  /** First day whose balance the balance check uses; absent when the input has none, which means all (T087). */
+  readonly balance_check_from?: IsoDate;
+};
+```
+
+`src/config/index.ts` exports the type `BalanceCheckConfig`. No function is added or changed.
+
+#### Validation rules (T087)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are
+fixed and contain no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `profiles.<id>.balance_check` | optional; an object with exactly the two keys below, both required. When absent, the returned profile has no `balance_check` key | `profiles.<id>.balance_check`; a missing or unknown key at `profiles.<id>.balance_check.<key>` |
+| `profiles.<id>.balance_check.includes_pending` | a JSON boolean | `profiles.<id>.balance_check.includes_pending` |
+| `profiles.<id>.balance_check.sign` | `"owed_negative"` or `"owed_positive"`, written exactly so | `profiles.<id>.balance_check.sign` |
+| `accounts[i].balance_check_from` | optional; a date as in § Validation rules (`YYYY-MM-DD`, a valid calendar date). When absent, the returned account has no such key | `accounts[i].balance_check_from` |
+
+**No default is filled in**, not even for one of the two fields when the other is present: a guessed `sign` would
+turn the meaning of a stored amount round. A config without the new fields stays valid, and its returned value is
+the same as before T087.
+
+**No other rule.** These combinations load:
+- `balance_check` on a profile without `balance_type`, on a profile that only `sb1` banks name and on a profile
+  that no bank names. The balance check reports `not-configured` where it cannot use it.
+- `includes_pending: true`. The balance check reports `balance-includes-pending`.
+- `balance_check_from` on an account whose bank has no profile, or a profile without `balance_check`. It then has
+  no effect.
+- Any `balance_check_from`, in the past or the future: config reads no clock. It is not compared with
+  `accounts[i].actual.start_date` or with a date of another account or a loan.
+- Any `sign` with any `amount_sign`, `balance_type` or kind of account. `amount_sign` is about transactions, and
+  `sign` is about balances.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1289,6 +1353,52 @@ Every case starts from `fixtures/config/valid.json`, which stays unchanged: it h
 - [ ] FS10 Property tests (fast-check) check every T066 invariant below. The generators cover both new parts
       present and absent, and integers inside, at and outside each bound.
 
+### Balance check options (T087)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: `profile-b` has a `balance_type` and is
+named by the `enable-banking` bank, `profile-c` has no `balance_type` and no bank names it, `accounts[0]` is at an
+`sb1` bank with `profile: null`, `accounts[1]` is at the bank with `profile-b`, and no new field is present. `B` is
+`{"includes_pending": false, "sign": "owed_negative"}`. "Rejected at" a path means `ok: false` with exactly one
+issue, `invalid-schema`, at that path.
+
+- [ ] BS1 Approved tests: no approved test, helper or fixture changes, because none lists all keys of a profile or an
+      account. If an approved test fails, the phase stops and reports it.
+- [ ] BS2 Example: in `config/example.json`, `example-card-profile` has `balance_check` equal to `B` and
+      `example-stable-id-profile` has none; `acc-003` has `balance_check_from` `"2026-03-01"` and the other accounts
+      have none. It loads with `ok: true`, and the returned config holds these values unchanged.
+- [ ] BS3 Without the new fields: the fixture loads, no returned profile has a `balance_check` key and no returned
+      account has a `balance_check_from` key (`in` is false). `B` on `profile-b` alone, `balance_check_from`
+      `"2026-03-01"` on `accounts[1]` alone, and both together also load; the one left out is absent from the
+      returned config.
+- [ ] BS4 `balance_check` accepted: each of the four combinations of `includes_pending` `true` and `false` with `sign`
+      `"owed_negative"` and `"owed_positive"` loads on `profile-b`, and the returned `balance_check` deep-equals it.
+- [ ] BS5 `balance_check` rejected, on `profile-b`: `null`, `[]`, `"x"`, `1` and `true` at
+      `profiles.profile-b.balance_check`. `{}` gives exactly two issues, at `….includes_pending` and `….sign`. `B`
+      without `includes_pending`, and with it as `"false"`, `0`, `1` and `null`, is rejected at `….includes_pending`.
+      `B` without `sign`, and with it as `"owed"`, `"Owed_negative"`, `"debit_negative"`, `""`, `-1`, `true` and
+      `null`, is rejected at `….sign`. `B` with an extra key `note` is rejected at `….note`.
+- [ ] BS6 `balance_check_from` on `accounts[1]` accepts `"2026-03-01"`, `"2028-02-29"`, `"1900-01-01"` and
+      `"9999-12-31"`, each returned unchanged. It rejects `"2026-02-30"`, `"2027-02-29"`, `"2026-3-1"`, `"20260301"`,
+      `"2026-03-01T00:00:00Z"`, `" 2026-03-01"`, `""`, `null`, `20260301`, `true` and `["2026-03-01"]` at
+      `accounts[1].balance_check_from`.
+- [ ] BS7 No cross-field check; each of these loads: `B` on `profile-c`; `B` with `includes_pending` `true` on
+      `profile-b` and `balance_check_from` on `accounts[1]`; `balance_check_from` on `accounts[0]`;
+      `balance_check_from` `"2026-01-01"` on `accounts[0]`, before its `actual.start_date`, and `"2026-12-31"`, after
+      it; `sign` `"owed_positive"` with `amount_sign` `"debit_negative"`, and `"owed_negative"` with
+      `"debit_positive"`, on `profile-b`.
+- [ ] BS8 Together and without values: one config with `profile-b` `balance_check`
+      `{"includes_pending": "zz-distinct-pending-zz", "sign": "zz-distinct-sign-zz"}`, `accounts[0]`
+      `balance_check_from` `"zz-distinct-date-zz"` and `accounts[1]` `balance_check_from` `"2031-02-30"` gives exactly
+      four issues, one at each of the four paths. No issue `message` and no `formatConfigIssues` line contains any of
+      these values.
+- [ ] BS9 Types and freezing (type-level test, plus `Object.isFrozen`): `BalanceCheckConfig` is exported from
+      `src/config/index.ts` and is exactly `{ readonly includes_pending: boolean; readonly sign: "owed_negative" |
+      "owed_positive" }`. `BankProfile` has `readonly balance_check?: BalanceCheckConfig` and `AccountConfig` has
+      `readonly balance_check_from?: IsoDate`. In a loaded config with `B`, the returned `balance_check` is frozen.
+- [ ] BS10 Property tests (fast-check) check every T087 invariant below. The generators cover `balance_check` absent,
+      valid and with invalid fields on both profiles, and `balance_check_from` absent, valid and invalid on both
+      accounts.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1442,6 +1552,19 @@ Property-test invariants (T066; generators as in FS10):
   `pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
   removes no issue.
 
+Property-test invariants (T087; generators as in BS10):
+- In every `ok` config, each profile's `balance_check` is absent or has exactly its two fields, a boolean and one of
+  the two signs, and each account's `balance_check_from` is absent or a valid date.
+- The new fields are returned exactly as in the input: present with the same value, or absent.
+- Removing `balance_check` from any profile, or `balance_check_from` from any account, of a valid config keeps it
+  valid and changes nothing else in the returned config.
+- For any JSON value other than the two signs set as `sign` of a valid `balance_check`, there is exactly one issue, at
+  that `sign`. The same holds for any JSON value other than `true` and `false` set as `includes_pending`, at that
+  field.
+- Validity does not depend on how the new fields relate to each other or to `balance_type` on a profile that no
+  `enable-banking` bank names, `amount_sign`, the kind of the account or `actual.start_date`: changing one of these to
+  another value that is valid by its own rule adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1551,6 +1674,14 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `ingest.fetch.raw_retention_days: 0` | `invalid-schema` at `ingest.fetch.raw_retention_days` |
 | `sync.max_fetches_per_day: 0` (T066) | `invalid-schema` at `sync.max_fetches_per_day` |
 | four `sync.times`, `sync.max_fetches_per_day: 2` | `ok: true` (the import run refuses it) |
+| no `balance_check`, no `balance_check_from` (T087) | `ok: true`; neither key in the returned config |
+| `profiles.p1.balance_check: {"includes_pending": false, "sign": "owed_negative"}` (T087) | `ok: true`, returned unchanged |
+| `profiles.p1.balance_check: {"sign": "owed_negative"}` | `invalid-schema` at `profiles.p1.balance_check.includes_pending` |
+| `profiles.p1.balance_check: {}` | `invalid-schema` at each of the two field paths |
+| `profiles.p1.balance_check.sign: "debit_negative"` | `invalid-schema` at `profiles.p1.balance_check.sign` |
+| `balance_check` on a profile without `balance_type` that no EB bank names | `ok: true` (no cross-check) |
+| `accounts[1].balance_check_from: "2026-03-01"` (T087) | `ok: true`, returned unchanged |
+| `accounts[1].balance_check_from: "2026-02-30"` | `invalid-schema` at `accounts[1].balance_check_from` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1576,6 +1707,10 @@ Ingest fetch example (synthetic, T066):
 `"sync": {"times": ["06:00", "16:00"], "timezone": "Europe/Oslo", "max_fetches_per_day": 2}` and
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10,
 "fetch": {"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}}`. This loads with `ok: true`.
+
+Balance check example (synthetic, T087): profile
+`"p1": {..., "balance_type": "ITAV", "balance_check": {"includes_pending": false, "sign": "owed_negative"}}` and account
+`{"id": "acc-003", ..., "balance_check_from": "2026-03-01"}`. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -1678,6 +1813,10 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `ingest.fetch.overlap_days` | integer 0–3650 | required with the section | Days fetched again before the end of the last imported window. At least `ingest.pending_stale_after_days` is advised: a pending item older than the window is never marked as vanished (T066) | `10` |
 | `ingest.fetch.first_fetch_days` | integer 1–3650 | required with the section | How many days back the first fetch of an account goes. A bank may allow less (fact `enable_banking.background_history_depth`) (T066) | `90` |
 | `ingest.fetch.raw_retention_days` | integer 1–3650 | required with the section | Raw bank responses are deleted when they are older than this; a lower value keeps less data (T066) | `30` |
+| `profiles.<id>.balance_check` | object | absent (accounts at banks with this profile are not checked) | How to read the balance that `balance_type` names (T087, `src/reconcile/SPEC.md` § Config options) | `{"includes_pending": false, "sign": "owed_negative"}` |
+| `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked (T087) | `false` |
+| `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance (T087) | `"owed_negative"` |
+| `accounts[].balance_check_from` | `YYYY-MM-DD` | absent (all saved balances) | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day (T087) | `"2026-03-01"` |
 
 ## Out of scope
 
@@ -1777,6 +1916,14 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Defaults for the new fields.
   - The due rule, the fetch window, the import run and deleting old raw responses (follow-up ingest tasks),
     and refusing to start without `ingest.fetch` (the import command).
+- T087 leaves these out:
+  - Reading the new fields and building the rules of the balance check (`balanceCheckRules` in `src/reconcile`,
+    T089).
+  - A rule or warning for a `balance_check` or `balance_check_from` that has no effect. The balance check names an
+    account that it cannot check, with the reason.
+  - Checking the two `balance_check` fields against what a bank or the aggregator delivers.
+  - The section `reconcile` with `transfer_match_days` (`src/reconcile/SPEC.md` § Out of scope, a follow-up task).
+  - A change to `balance_type` or `alerts.balance_mismatch_tolerance_ore`.
 
 ## Open questions
 
@@ -1850,3 +1997,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 - How far back a given bank lets the first fetch go is not published [V] (fact
   `enable_banking.background_history_depth`, checked 2026-12-22). A `first_fetch_days` that a bank refuses
   shows as a failed fetch in the import run; config cannot detect it (T066).
+- Which `includes_pending` and `sign` fit a given bank's balance type [?] (fact `enable_banking.balance_semantics`).
+  Config does not depend on the answer: without `balance_check` nothing is checked and nothing is guessed (T087).
+- Whether accounts of different kinds at one bank can need different signs [?]. The field belongs to the profile, as
+  `src/reconcile/SPEC.md` § Open questions says; such accounts would need two profiles and two `banks` entries (T087).
