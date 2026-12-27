@@ -50,9 +50,9 @@ wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other appro
 - [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the types `ImportProgress` and `AccountImport`, a stub of `importAlerts` that throws, and the tests (commit "T108: hand-off
-  tests"):
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T108-plan.md` with 4 steps and no open question (commit "T108: hand-off plan"). The approved tests for this task,
+  from the tests phase (commit "T108: hand-off tests"), are frozen:
   - `src/alerts/import-alerts.test.ts`: IA2 to IA8, the examples of IA10 (I1 to I24, Q1 to Q6), and of IA1 what the code of `importAlerts`
     imports; also that it logs nothing and does not read the clock.
   - `src/alerts/import-alerts.input.test.ts`: IA9, with the first and the last accepted value of each argument.
@@ -60,15 +60,10 @@ wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other appro
     and planning again (IA8).
   - `src/alerts/alert-conditions.exports.test.ts` (approved before): IA1, only its lists and their wording got the new names.
   - `tests/helpers/import-alerts.ts` and `fixtures/alerts/import-alert-examples.json`: builders and the examples.
-- Proof: 135 tests in 4 files pass with the throwaway implementation. Shown to fail: 128 on the stubs, 2 on 33 deliberate faults, 5 by the
-  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** after the tests gate, the plan phase. The implementation replaces the stub in `src/alerts/index.ts`, with its two
-  `eslint` comments, by a re-export like the others.
-- **Failing checks:** `pnpm test`: the tests of `importAlerts` fail on the stub, as intended. Types, lint and `fixtures:check` pass.
-- **Files changed:** `src/alerts/index.ts`, `src/alerts/types.ts`, `src/alerts/alert-conditions.exports.test.ts`,
-  `src/alerts/import-alerts.test.ts`, `src/alerts/import-alerts.input.test.ts`, `src/alerts/import-alerts.properties.test.ts`,
-  `tests/helpers/import-alerts.ts`, `fixtures/alerts/import-alert-examples.json`, `docs/tasks/T108-alerts-import-stopped.md`,
-  `docs/STATUS.md`.
+- **Next step:** after the plan gate, the implement phase: step 1 of the plan, the key and the text in `src/alerts/wording.ts`.
+- **Failing checks:** `pnpm exec vitest run src/alerts`: 128 of 293 tests fail, on the stub of `importAlerts`, as intended. `pnpm typecheck`
+  passes. The other parts of `pnpm check` were not run in this phase, which changed only documents.
+- **Files changed:** `docs/tasks/T108-plan.md`, `docs/tasks/T108-alerts-import-stopped.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 10 criteria, so the spec phase only copies them and corrects lines that are out of date. [U]
@@ -95,3 +90,7 @@ wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other appro
   import only types of `src/core/index.ts`. [L]
 - The tests use each account id once in a list. The SPEC does not say what two entries with the same id mean. [U]
 - 10 acceptance criteria (IA1 to IA10), so the task is not split. No new fact, config option or ADR is needed. [L]
+- "No change to `consentAlerts`" is read as no change of behaviour. Its helpers for the calendar day of `now` move from
+  `src/alerts/consents.ts` to a new file `src/alerts/days.ts`, so that both alerts work out that day in one place. [U]
+- A stored day is checked by its form and by comparing the parsed date with the input, because `Date` parsing turns 2026-02-30 into
+  2026-03-02. Parsing the ISO text numbers the years 0 to 99 correctly. [V] (local run, 2026-12-27)
