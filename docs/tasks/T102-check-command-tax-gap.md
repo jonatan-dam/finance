@@ -73,8 +73,9 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests are written and proven.
-- **Done** (`T102: tests for the line of the tax card`, and the earlier hand-offs of this phase). Test files in `src/check-command/`:
+- **Phase and state:** plan phase done; `docs/tasks/T102-plan.md` is ready for the plan gate: 4 steps, no open questions.
+- **Done in the plan phase** (`T102: hand-off plan`): the plan. The code changes are in `types.ts`, `output.ts`, `command.ts` and `main.ts`.
+- **Done in the tests phase** (`T102: tests for the line of the tax card`). Test files in `src/check-command/`:
   - `output.tax-card.test.ts` (new): CG2, CG3.
   - `run.tax-card.test.ts` (new): CG4, CG5, CG7, CG8, CG9.
   - `run.tax-card.data.test.ts` (new): CG6, and CG10 (`io.dataDir` that throws, unchanged files).
@@ -87,13 +88,13 @@ The property tests of SPEC § Invariants that name the tax card belong to this t
     only the last line and the numbers of lines, as the table in the SPEC lists.
 - Proof: 409 tests in 14 files pass with the throwaway implementation. Shown to fail: 241 on the stubs, 141 on 3 deliberate faults, 0 by the
   type check only. Not checked (names that existed before): 27.
-- **Next step:** the tests gate, then the plan phase. In the implement phase the "?" of `dataDir` in `src/check-command/types.ts` must go: it
-  is optional in the stub only so that `main.ts` compiles, and a test of CG1 requires the field.
-- **Failing checks:** the tests of `src/check-command` and the chain test fail until the line of the tax card exists, as they must.
-  `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and the format of the changed directories pass.
-- **Files changed:** the test files above, `src/check-command/types.ts`, `tests/helpers/check-tax-card.ts`,
-  `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `fixtures/check-command/examples.json`,
-  `fixtures/check-command/entry-examples.json`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: steps 1 to 3 of the plan in one session, then the full check of step 4.
+- **Failing checks:** `pnpm test`: 247 tests in `src/check-command` and 9 in the chain test fail until the line of the tax card exists, as
+  they must. 9 more fail in two files `src/actual-sync/create-client.*.test.ts`, most likely B11 and B14, which fail in the AI sandbox only
+  [L]. `pnpm typecheck` and `pnpm public:check` pass; the other parts of `pnpm check` were not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T102-plan.md`, `docs/STATUS.md`, this file. In the tests phase the test files above,
+  `src/check-command/types.ts`, `tests/helpers/check-tax-card.ts`, `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`,
+  `fixtures/check-command/examples.json`, `fixtures/check-command/entry-examples.json`.
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
@@ -120,6 +121,10 @@ Decided in the tests phase:
 - `dataDir` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet. The type test
   compares `Required<CheckCommandIo>`, and a test that reads the source refuses an optional field. [U]
 - An example names its files of `data/` with the key `public_data`: what differs from the synthetic data, or `missing`. [U]
+
+Decided in the plan phase:
+- The tax card is computed after the store is closed and before the first line is written, so the store stays open no longer than now, and
+  an exception leaves nothing on stdout. The SPEC allows this order (§ Order of a command, step 8). [V]
 
 Read from the specs and the code, to keep:
 - The command reads no fact today, and `CheckCommandIo` has no path to `data/`. `loadData(dataDir)` of `src/facts` loads the facts and the tax
