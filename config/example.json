@@ -125,6 +125,7 @@
     "pending_stale_after_days": 10,
     "fetch": { "overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30 }
   },
+  "reconcile": { "transfer_match_days": 3 },
   "adapters": {
     "enable_banking": {
       "redirect_url": "https://app.example/consent/callback",
