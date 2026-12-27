@@ -243,8 +243,9 @@ vanished record is not read. Every balance is checked, also one of another type.
 
 #### What runs the check
 
-A separate small command, in its own module `src/check-command`, started with `pnpm finance:check` (§Out of scope,
-"Check command: run the balance check"). Its own SPEC is written first; these are the requirements for it:
+A separate small command, in its own module `src/check-command`, started with `pnpm finance:check`. It is specified in
+`src/check-command/SPEC.md` §Check command (T090), which gives the exact lines and messages. These are the requirements
+for it:
 
 - It reads the config and the two store secrets, opens the store, calls `checkBalances` once and prints the result. It
   contacts no bank and no Actual server, opens no port and changes no import data. It can run at any time, also during
@@ -644,8 +645,8 @@ The balance check is built in parts, in this order. The first three have their o
 - T089, reconcile: the balance check of stored records (BC1 to BC12). It also corrects one comment in
   `src/core/types.ts`: that of `AccountBalance.amount` still says that negative means a debt, and gets the text of
   `src/core/SPEC.md`. The type does not change, so no approved test does.
-- Follow-up task: Check command: run the balance check and show the result. The SPEC of `src/check-command` comes first,
-  then the function, the entry file and the new script, by §What runs the check.
+- The check command, by §What runs the check: T090 wrote its SPEC. `src/check-command/SPEC.md` §Out of scope lists the
+  tasks that build it: first the function, then the entry file and the new script.
 - Follow-up task: Push command: compare Actual's balance with the bank's balance. A push returns `actualBalance`, which
   is not stored, so this comparison belongs to a run of the push and needs its own spec.
 
@@ -660,7 +661,7 @@ Not part of the balance check:
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
 
 Later work for transfer matching, in the order in which it must be built. The first task can be built at any time; the second
-comes after T089, and the third after the task above that builds the check command:
+comes after T089, and the third after the tasks that build the check command:
 
 - Follow-up task: Config: transfer matching settings. It adds the optional section `reconcile` of §Config options to
   `src/config`, with an exported type `ReconcileConfig`, and to the example config. `src/config/SPEC.md` rejects unknown keys,

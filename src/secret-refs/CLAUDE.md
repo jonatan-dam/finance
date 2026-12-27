@@ -16,7 +16,8 @@ Read SPEC.md first. Public API: `src/secret-refs/index.ts` (nothing else is impo
 - May import: `src/core/index.ts`, `src/config/index.ts`; `node:fs`, `node:path`.
 - Must not import any other module, nor another module's internal files.
 - Imported only by entry points (composition roots): `src/planner-web/run.ts`, `src/push-command` (T061),
-  the files of `src/consent-command` that T074 builds, not those of T073, and `src/import-command/start.ts` (T080) (SR1).
+  the files of `src/consent-command` that T074 builds, not those of T073, `src/import-command/start.ts` (T080), and
+  `src/check-command/start.ts` (specified by T090, not built yet) (SR1).
   Other modules get ready values as arguments.
 
 Test only this module: `pnpm test -- src/secret-refs`
