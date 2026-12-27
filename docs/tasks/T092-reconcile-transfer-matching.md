@@ -64,10 +64,12 @@ Not in this task:
       `id`s in the test have none, because a result does hold those.)
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T092-plan.md`, 5 steps, no open questions. Commit: `T092: hand-off plan`.
-- **Done before:** interface stubs and tests for TM1 to TM12. Commit: `T092: hand-off tests`. The approved test files, all in
-  `src/reconcile/`:
+- **Phase and state:** implement phase done; ready for the reviews.
+- **Done:** all 5 steps of `docs/tasks/T092-plan.md`, without deviations. Commits: `T092: count day numbers in the date helper of
+  reconcile`, `T092: match transfers between records`, `T092: share the store read helper of the balance check`,
+  `T092: find transfers in the stored records`. No test, helper, fixture or SPEC changed in this phase.
+- **Done before:** the plan (`T092: hand-off plan`), and tests for TM1 to TM12 (`T092: hand-off tests`). The approved test files, all
+  in `src/reconcile/`:
   - `balance-check.exports.test.ts` (approved, changed): the list of exports now also has the names of TM1. Only that check and
     its title changed.
   - `transfer-matching.exports.test.ts`: TM1, the types and signatures.
@@ -79,11 +81,14 @@ Not in this task:
     `console`.
 - **Proof (tests phase):** 155 tests in 7 files pass with the throwaway implementation. Shown to fail: 146 on the stubs, 1 on 26
   deliberate faults, 3 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of `docs/tasks/T092-plan.md`.
-- **Failing checks:** `pnpm exec vitest run src/reconcile`: 146 tests fail on the stubs (`not implemented`), as expected until the
-  implementation. `pnpm typecheck` passes. This phase ran no other checks. The lint exception at the top of
-  `src/reconcile/index.ts` is for the stubs only and goes away with them.
-- **Files changed (plan phase):** `docs/tasks/T092-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** only the 9 tests of B11 and B14 in `src/actual-sync`, which fail inside the AI sandbox (known, see
+  `docs/STATUS.md`; the plan expects it). `pnpm check` was run as its nine parts, side by side, not as one command: `test` has those 9
+  failures and 10956 passes (all 332 tests of `src/reconcile` pass). `typecheck`, `lint`, `format:check`, `test:tools`,
+  `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass. In `test:tools` the suite "box: what a check can reach" was
+  skipped, because the sandbox allows no box inside it.
+- **Files changed (implement phase):** `src/reconcile/dates.ts`, `src/reconcile/match.ts`, `src/reconcile/read.ts`,
+  `src/reconcile/check.ts`, `src/reconcile/transfers.ts`, `src/reconcile/index.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T086). The spec phase changes no rule: it copies TM1 to TM12 to this file and corrects the lines that
