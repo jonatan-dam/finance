@@ -31,7 +31,7 @@ afterEach(removeTempDirs);
 
 const ARGUMENT = "argmark-ck2x";
 const MARKERS = [ARGUMENT, MARK.path];
-/** The data of K2: a command without a refusal gives code 2 and three lines. */
+/** The data of K2: a command without a refusal gives code 2, three lines of accounts and that of the transfers. */
 const K2 = { "acc-003": "B3", "acc-004": "B2" };
 
 const configUnset = (): readonly string[] => {
@@ -51,7 +51,6 @@ describe("CK2 arguments", () => {
     [SHOW, SHOW],
     [`${SHOW}=1`],
     [""],
-    ["--show-transfers"],
     [SHOW, "x"],
     ["x", SHOW],
     [ARGUMENT],
@@ -95,7 +94,7 @@ describe("CK3 the terminal", () => {
     const setup = await machine({ data: K2 });
     const withTerminal = await command(setup, { stdoutIsTerminal: true });
     expect(withTerminal).toMatchObject({ code: 2, err: [] });
-    expect(withTerminal.out).toHaveLength(3);
+    expect(withTerminal.out).toHaveLength(4);
     expect(await command(setup, { stdoutIsTerminal: false })).toEqual(withTerminal);
   });
 });
@@ -237,7 +236,7 @@ describe("CK4 every refusal", () => {
   it("without any cause the same command gives its lines, so the refusals above are due to their cause", async () => {
     const { ran } = await refusedBy([]);
     expect(ran).toMatchObject({ code: 2, err: [] });
-    expect(ran.out).toHaveLength(3);
+    expect(ran.out).toHaveLength(4);
   });
 
   it("a config with several errors gives one line for each, every one with the prefix", async () => {

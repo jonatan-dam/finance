@@ -4,7 +4,8 @@
 //
 // `command` runs one command. Whatever the test is about, it checks after every run: the code is 0, 1 or 2; the store
 // file is closed and its rows are unchanged; every line has a form of the SPEC and holds no marker; code 1 means
-// nothing on stdout; and code 0 or 2 means nothing on stderr and one line per configured account, in config order.
+// nothing on stdout; and code 0 or 2 means nothing on stderr and one line per configured account, in config order, and
+// after them the one line of the transfers (T095), with the pairs and groups only when they are asked for.
 import { existsSync } from "node:fs";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/check-command
@@ -17,12 +18,15 @@ import {
   loadConfig,
 } from "../../src/config/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
-import { type IsoDate, parseMoney } from "../../src/core/index.js";
+import { type IsoDate, ore, parseMoney } from "../../src/core/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/reconcile
 import {
   type AccountBalanceCheck,
   type BalanceCheckInput,
   checkBalances,
+  findTransfers,
+  type TransferCheck,
+  type TransferRecord,
 } from "../../src/reconcile/index.js";
 import { bankIn, profileIn, type Setup, setUp, withStore, writeConfig } from "./consent-give.js";
 import { openFilesUnder } from "./files.js";
@@ -33,7 +37,8 @@ import { fileSha } from "./scenarios.js";
 
 export const PREFIX = "finance check: ";
 export const SHOW = "--show-amounts";
-export const USAGE = "usage: [--show-amounts]";
+export const SHOW_TRANSFERS = "--show-transfers";
+export const USAGE = "usage: [--show-amounts] [--show-transfers]";
 export const NEEDS_TERMINAL = "--show-amounts needs a terminal as standard output";
 export const NO_ACCOUNT = "no account is configured";
 export const UNEXPECTED = "unexpected error";
@@ -148,6 +153,10 @@ export function contents(setup: Setup): readonly string[] | string | null {
 export const resultsOf = (setup: Setup): Promise<readonly AccountBalanceCheck[]> =>
   withStore(setup, ({ imports }) => checkBalances(imports, configOf(setup)));
 
+/** What `findTransfers` gives for the stored data and the config. */
+export const transfersOf = (setup: Setup): Promise<TransferCheck> =>
+  withStore(setup, ({ imports }) => findTransfers(imports, configOf(setup)));
+
 // ---- Reading the lines ----
 
 const DAY = "\\d{4}-\\d{2}-\\d{2}";
@@ -164,12 +173,37 @@ const GAP = new RegExp(
     `difference (?<difference>${AMOUNT}) kr, (?<state>confirmed|not confirmed)$`,
 );
 
-export const isGapLine = (line: string): boolean => GAP.test(line);
-/** The lines that are not the line of a gap: one per account. */
-export const accountLinesOf = (out: readonly string[]): string[] =>
-  out.filter((line) => !isGapLine(line));
+/** The line of the transfers, by its kind. */
+const TRANSFERS =
+  /^transfers: (?:matched, pairs (?<pairs>\d+), ambiguous groups (?<groups>\d+)|not-configured|error, (?<id>[^:,]+), (?<code>storage|stored-invalid))$/;
+/** The amount of a pair has no sign; that of a record in a group can have one. */
+const PAIR = new RegExp(
+  `^transfer from (?<from>[^:,]+) on (?<fromDay>${DAY}) to (?<to>[^:,]+) on (?<toDay>${DAY}), ` +
+    "(?<amount>\\d+\\.\\d{2}) kr$",
+);
+const GROUPED = new RegExp(
+  `^ambiguous group (?<group>\\d+): (?<id>[^:,]+) on (?<day>${DAY}), (?<amount>${AMOUNT}) kr$`,
+);
 
-function moneyOf(text: string | undefined): number {
+export const isGapLine = (line: string): boolean => GAP.test(line);
+
+/** The lines of the accounts with their gaps, that of the transfers, and those of the pairs and groups after it. */
+export function partsOf(out: readonly string[]): {
+  readonly accounts: readonly string[];
+  /** Undefined when there is none, as with no account in the config. */
+  readonly transfers: string | undefined;
+  readonly shown: readonly string[];
+} {
+  const at = out.findIndex((line) => line.startsWith("transfers: "));
+  if (at === -1) return { accounts: out, transfers: undefined, shown: [] };
+  return { accounts: out.slice(0, at), transfers: out[at], shown: out.slice(at + 1) };
+}
+
+/** Of the lines before that of the transfers, those that are not the line of a gap: one per account. */
+export const accountLinesOf = (out: readonly string[]): string[] =>
+  partsOf(out).accounts.filter((line) => !isGapLine(line));
+
+export function moneyOf(text: string | undefined): number {
   const parsed = parseMoney(text ?? "");
   if (!parsed.ok) throw new Error(`not an amount: ${text ?? "nothing"}`);
   return parsed.value;
@@ -196,11 +230,14 @@ type ShownGap = {
   readonly confirmed: boolean;
 };
 
-/** Reads the lines of a command with `--show-amounts` back; throws at a line that has no form of the SPEC. */
+/**
+ * Reads the lines of the accounts of a command with `--show-amounts` back; throws at a line that has no form of the
+ * SPEC. Those of the transfers are read by `readTransfers`.
+ */
 export function readBack(out: readonly string[]): Shown[] {
   const shown: Shown[] = [];
   let last: { readonly id: string; readonly gaps: ShownGap[] } | undefined;
-  for (const line of out) {
+  for (const line of partsOf(out).accounts) {
     const gap = GAP.exec(line)?.groups;
     if (gap !== undefined) {
       if (last === undefined || last.id !== gap.id)
@@ -245,9 +282,90 @@ export function readBack(out: readonly string[]): Shown[] {
   return shown;
 }
 
-/** The line of an account without what `--show-amounts` adds to it. */
-export const withoutAmounts = (out: readonly string[]): string[] =>
-  accountLinesOf(out).map((line) => line.replace(/, from .*$/, ""));
+/** The lines without what `--show-amounts` adds to those of the accounts; those of the transfers stay as they are. */
+export function withoutAmounts(out: readonly string[]): string[] {
+  const { accounts } = partsOf(out);
+  return [
+    ...accountLinesOf(out).map((line) => line.replace(/, from .*$/, "")),
+    ...out.slice(accounts.length),
+  ];
+}
+
+// ---- Reading the lines of the transfers (T095) ----
+
+/** A record as a line shows it: without its id. */
+export type ShownRecord = Omit<TransferRecord, "id">;
+/** What the lines of the transfers say, in the form of the result of `findTransfers`. */
+export type ShownTransfers =
+  | {
+      readonly kind: "matched";
+      readonly pairs: readonly { readonly from: ShownRecord; readonly to: ShownRecord }[];
+      readonly ambiguous: readonly (readonly ShownRecord[])[];
+    }
+  | Exclude<TransferCheck, { readonly kind: "matched" }>;
+
+const withoutId = ({ accountId, bookingDate, amount }: TransferRecord): ShownRecord => ({
+  accountId,
+  bookingDate,
+  amount,
+});
+/** `check` in the form that `readTransfers` gives. */
+export const shownTransfersOf = (check: TransferCheck): ShownTransfers =>
+  check.kind === "matched"
+    ? {
+        kind: "matched",
+        pairs: check.matches.pairs.map(({ from, to }) => ({
+          from: withoutId(from),
+          to: withoutId(to),
+        })),
+        ambiguous: check.matches.ambiguous.map((group) => group.map(withoutId)),
+      }
+    : check;
+
+/**
+ * Reads the line of the transfers and all lines after it back, for a command with `--show-transfers`. Throws at a line
+ * without a form of the SPEC, a pair after a group, a group out of its turn, and other numbers than the line says.
+ */
+export function readTransfers(out: readonly string[]): ShownTransfers {
+  const { transfers, shown } = partsOf(out);
+  const line = TRANSFERS.exec(transfers ?? "")?.groups;
+  if (line === undefined) throw new Error(`not a line of the transfers: ${transfers ?? "none"}`);
+  if (line.pairs === undefined) {
+    if (shown.length > 0) throw new Error(`a line after the end: ${String(shown[0])}`);
+    if (line.id === undefined) return { kind: "not-configured" };
+    const code = line.code === "storage" ? "storage" : "stored-invalid";
+    return { kind: "error", accountId: line.id, code };
+  }
+  const record = (accountId = "", bookingDate = "", amount = 0): ShownRecord => ({
+    accountId,
+    bookingDate,
+    amount: ore(amount),
+  });
+  const pairs: { readonly from: ShownRecord; readonly to: ShownRecord }[] = [];
+  const ambiguous: ShownRecord[][] = [];
+  for (const text of shown) {
+    const pair = PAIR.exec(text)?.groups;
+    const grouped = GROUPED.exec(text)?.groups;
+    if (pair !== undefined && ambiguous.length === 0) {
+      const amount = moneyOf(pair.amount);
+      pairs.push({
+        from: record(pair.from, pair.fromDay, -amount),
+        to: record(pair.to, pair.toDay, amount),
+      });
+    } else if (grouped !== undefined) {
+      const number = Number(grouped.group);
+      if (number === ambiguous.length + 1) ambiguous.push([]);
+      if (number !== ambiguous.length || number === 0)
+        throw new Error(`a group out of its turn: ${text}`);
+      ambiguous[number - 1]?.push(record(grouped.id, grouped.day, moneyOf(grouped.amount)));
+    } else throw new Error(`not a line of the SPEC in this place: ${text}`);
+  }
+  expect([pairs.length, ambiguous.length], "the numbers in the line of the transfers").toEqual([
+    Number(line.pairs),
+    Number(line.groups),
+  ]);
+  return { kind: "matched", pairs, ambiguous };
+}
 
 // ---- One command ----
 
@@ -271,8 +389,8 @@ export type Over = Partial<
 
 /** Besides the lines of `formatConfigIssues`, which `command` works out itself. */
 const ERR_FORMS: readonly RegExp[] = [
-  /^usage: \[--show-amounts\]$/,
-  /^--show-amounts needs a terminal as standard output$/,
+  /^usage: \[--show-amounts\] \[--show-transfers\]$/,
+  /^--show-(?:amounts|transfers) needs a terminal as standard output$/,
   /^secrets directory: [A-Za-z_. ]+$/,
   /^secret "store-(?:path|key)": [A-Za-z0-9_.\- ]+$/,
   /^store: (?:open-failed|schema-too-new|wrong-key|corrupt)$/,
@@ -349,14 +467,27 @@ function checkLines(io: CheckCommandIo, ran: Ran, markers: readonly string[]): v
     return;
   }
   const show = io.args.includes(SHOW);
-  for (const line of ran.out) {
+  const { accounts, transfers, shown } = partsOf(ran.out);
+  for (const line of accounts) {
     const compared = COMPARED.exec(line)?.groups;
     const known = compared !== undefined || NOT_COMPARED.test(line) || (show && isGapLine(line));
     expect(known, `a form of § Output: ${line}`).toBe(true);
     if (compared !== undefined) expect(compared.from !== undefined, line).toBe(show);
   }
   expect(accountLinesOf(ran.out).map((line) => line.slice(0, line.indexOf(":")))).toEqual(ids);
-  const attention = accountLinesOf(ran.out).some((line) => /: (?:mismatch|error),/.test(line));
+  // The lines of the transfers: one, and those of the pairs and groups only with the option for them.
+  const line = TRANSFERS.exec(transfers ?? "")?.groups;
+  if (line === undefined) throw new Error(`not a line of the transfers: ${transfers ?? "none"}`);
+  expect(transfers === "transfers: not-configured", "not-configured without the section").toBe(
+    loaded.value.reconcile === undefined,
+  );
+  if (line.id !== undefined) expect(ids).toContain(line.id);
+  if (io.args.includes(SHOW_TRANSFERS)) readTransfers(ran.out);
+  else expect(shown, "nothing after the line of the transfers").toEqual([]);
+
+  const attention =
+    line.code !== undefined ||
+    accountLinesOf(ran.out).some((text) => /: (?:mismatch|error),/.test(text));
   expect(ran.code, "2 exactly when a line says mismatch or error").toBe(attention ? 2 : 0);
 }
 

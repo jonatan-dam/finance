@@ -108,6 +108,7 @@ describe("CK6 the store", () => {
         "acc-001: unknown, not-configured",
         "acc-005: unknown, balance-includes-pending",
         "acc-003: unknown, too-few-balances",
+        "transfers: not-configured",
       ],
       err: [],
     });
@@ -136,7 +137,10 @@ describe("CK6 the store", () => {
     // The change was one that shows once it is committed.
     expect(await command(setup)).toEqual({
       code: 0,
-      out: ["acc-003: unconfirmed, compared 2, newer not compared 0, gaps 1"],
+      out: [
+        "acc-003: unconfirmed, compared 2, newer not compared 0, gaps 1",
+        "transfers: not-configured",
+      ],
       err: [],
     });
   });
@@ -184,6 +188,7 @@ describe("CK7 the lines of a command without the option", () => {
         "acc-006: error, amount-out-of-range",
         "acc-005: error, stored-invalid",
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1",
+        "transfers: not-configured",
       ],
       err: [],
     });
@@ -205,6 +210,7 @@ describe("CK8 the lines of a command with the option", () => {
       "acc-005: error, stored-invalid",
       "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
       "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
+      "transfers: not-configured",
     ]);
   });
 
@@ -272,6 +278,7 @@ describe("CK9 what is never in a line", () => {
       "acc-003: gap from 2026-03-01 to 2026-03-02, difference -123.45 kr, confirmed",
       "acc-003: gap from 2026-03-02 to 2026-03-04, difference 234.56 kr, not confirmed",
       "acc-004: error, stored-invalid",
+      "transfers: not-configured",
     ]);
   });
 
@@ -329,6 +336,7 @@ describe("CK10 the exit code of a command", () => {
         "acc-001: unknown, not-configured",
         "acc-003: error, storage",
         "acc-004: equal, compared 2, newer not compared 0, gaps 0",
+        "transfers: not-configured",
       ],
     });
   });
@@ -340,8 +348,8 @@ describe("CK11 failures", () => {
   it("outputs that throw on every line change neither the code nor the lines that are tried", async () => {
     const setup = await everyResult();
     const cases = [
-      { args: [], code: 2, lines: 9 },
-      { args: [SHOW], code: 2, lines: 12 },
+      { args: [], code: 2, lines: 10 },
+      { args: [SHOW], code: 2, lines: 13 },
       { args: ["x"], code: 1, lines: 1 },
       { args: [], env: { ...setup.env, FINANCE_SECRETS_DIR: undefined }, code: 1, lines: 1 },
     ];

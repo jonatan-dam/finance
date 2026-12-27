@@ -10,7 +10,7 @@ import type { MoneyResult } from "../core/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import { openStore, type Store } from "../store/index.js";
 import { MAX_SCENARIO_BYTES, STORE_BUSY_TIMEOUT_MS, STORE_KEY_BYTES } from "./limits.js";
-import { NEEDS_TERMINAL, storeLine, USAGE } from "./output.js";
+import { needsTerminal, type ShowOption, storeLine, USAGE } from "./output.js";
 import type { CheckCommandIo } from "./types.js";
 
 /** Every failure is the lines of its message, without the prefix. */
@@ -20,20 +20,33 @@ const refuse = (
   ...lines: readonly string[]
 ): { readonly ok: false; readonly error: readonly string[] } => ({ ok: false, error: lines });
 
-const SHOW_AMOUNTS = "--show-amounts";
+/** Compares the whole text: anything else is refused. */
+const isShowOption = (arg: string): arg is ShowOption =>
+  arg === "--show-amounts" || arg === "--show-transfers";
 
-export type Start = { readonly config: InstanceConfig; readonly showAmounts: boolean };
+export type Start = {
+  readonly config: InstanceConfig;
+  readonly showAmounts: boolean;
+  readonly showTransfers: boolean;
+};
 
 /** Steps 1 to 3. The environment is read only when the arguments and the terminal are right. */
 export function readStart(io: CheckCommandIo): Step<Start> {
   const { args } = io;
-  const showAmounts = args.length === 1 && args[0] === SHOW_AMOUNTS;
-  if (args.length > 0 && !showAmounts) return refuse(USAGE);
-  if (showAmounts && !io.stdoutIsTerminal) return refuse(NEEDS_TERMINAL);
+  if (!args.every(isShowOption) || new Set(args).size !== args.length) return refuse(USAGE);
+  const [first] = args;
+  if (first !== undefined && !io.stdoutIsTerminal) return refuse(needsTerminal(first));
   const path = configPathFromEnv(io.env);
   const loaded = path.ok ? loadConfig(path.value) : path;
   if (!loaded.ok) return refuse(...formatConfigIssues(loaded.error).split("\n"));
-  return { ok: true, value: { config: loaded.value, showAmounts } };
+  return {
+    ok: true,
+    value: {
+      config: loaded.value,
+      showAmounts: args.includes("--show-amounts"),
+      showTransfers: args.includes("--show-transfers"),
+    },
+  };
 }
 
 /** Steps 5 and 6. The caller closes the store. The store key lives in this function only. */
