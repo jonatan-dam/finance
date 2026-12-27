@@ -73,19 +73,14 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase in progress. The SPEC section is written; a last read and three small edits are left.
-- **Done:** `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to K35, H8 and the
-  list of approved tests that change. `src/check-command/CLAUDE.md` follows it. The criteria are copied above.
-- **Next step:** a fresh spec session does these, then ends as done:
-  1. `src/tax/SPEC.md` § What uses the gap, second item: "A follow-up task specifies and builds that" becomes T102, with a reference to
-     `src/check-command/SPEC.md` § Output.
-  2. `src/tax/SPEC.md` § Out of scope: the line `Follow-up task: Check command: show the tax-card gap` becomes T102, without the
-     sentence that the command does not read `data/` today.
-  3. `docs/STATUS.md`: T102 as the current task, H8 (table below) among the checks by hand that wait on the owner, and item 2 of the
-     next tasks. The file was not changed in this session.
-  4. Read the diff of `src/check-command/SPEC.md` once in full. It was not read again after writing.
-- **Failing checks:** none known. `pnpm public:check` passed before this file was changed; no other check was run, as no code changed.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, this file.
+- **Phase and state:** spec phase done.
+- **Done:** two commits `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to
+  K35, H8 and the list of approved tests that change. The last session read it in full and compared it with `taxCardGap`, `loadData` and
+  the existing tests. It added one sentence before K26 (where the line of the transfers stands), and the references to T102 in
+  `src/tax/SPEC.md` and `docs/STATUS.md`.
+- **Next step:** the spec gate, then the tests phase, by CG1 to CG12 and the table of approved tests under them.
+- **Failing checks:** none. Only `pnpm public:check` was run, as no code changed.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/tax/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`

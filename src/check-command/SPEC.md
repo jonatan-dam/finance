@@ -702,7 +702,8 @@ accounts.
 Tax card (T102). The setup is that of K1 unless stated, so without `reconcile`. The config has `income_year` 2030 and `finnmark_zone`
 false. The synthetic data are those of `src/tax/SPEC.md` §Synthetic examples, Tax-card gap: the file for 2030 is adopted, with the
 invented rate 20 %. "Card" and "expected" are `tax.card_interest_ore` and `tax.expected_interest_ore` in øre. The table shows the last
-line only; before it come the lines of K1, or those that are named.
+line only; before it come the lines of K1, or those that are named. The lines of the three accounts are always followed by
+`transfers: not-configured`, but in K35 by the lines of the transfers of K21.
 
 | # | Card, expected | Situation | Last line on stdout | stderr | Exit |
 |---|---|---|---|---|---|
