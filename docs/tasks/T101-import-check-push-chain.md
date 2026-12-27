@@ -52,7 +52,7 @@ config has at least two accounts on the aggregator route, both mapped to Actual.
       and the new test files remove their temporary directories.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The nine new tests pass on the existing code; no fault of the app was found.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commit "T101: hand-off tests". No code of the app, SPEC, approved test, `index.ts` or `types.ts` was changed.
   - `src/push-command/push-command.chain.test.ts`: CH1 to CH8, one test each and two for CH5.
   - `tests/helpers/chain.ts`: the one config, the fake bank, one function per command, and what the store and the fake Actual server
