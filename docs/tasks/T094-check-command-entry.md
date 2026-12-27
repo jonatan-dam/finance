@@ -68,12 +68,12 @@ still hold.
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done. The tests are written and proven. The last session ran the proof; no test has changed since
-  the first commit.
+- **Phase and state:** plan phase done. `docs/tasks/T094-plan.md` (5 steps, no open question) is ready for the plan gate.
+- **Done in the plan phase:** the plan. Commit: `T094: hand-off plan`. No code, test or SPEC was changed.
 - **Proof: 87 tests in 4 files pass with the throwaway implementation. Shown to fail: 80 on the stubs, 2 on 19 deliberate faults, 0
   by the type check only. Not checked (names that existed before): 5.** Slow (over 1 s), each with a time limit of its own: the two
   tests of CE8 (2.6 s each), CE9 (1.1 s), and CE12 with a slow reader (1.5 s).
-- **Done:** the tests of CE1 to CE12, with K13 to K17. Commits: `T094: hand-off tests` (twice). No stub was needed: `index.ts` and
+- **Done in the tests phase:** the tests of CE1 to CE12, with K13 to K17. Commits: `T094: hand-off tests` (twice). No stub was needed: `index.ts` and
   `types.ts` do not change, and `main.ts` exports nothing. Without `main.ts`, the 80 new tests fail.
   - `src/check-command/check-command.exports.test.ts` (changed): CE1 (`main.ts` exists, exports nothing, what it imports and uses,
     imported by no file). The import tests of CK1 now leave out `main.ts`, and nothing else in them changed.
@@ -84,10 +84,10 @@ still hold.
   - `fixtures/check-command/entry-examples.json`: new fixture with K13 to K17.
 - **Not covered by a test:** the `package.json` half of CE1. The proof cannot change `package.json`, so the review checks the script
   by reading it, as for T081.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** on this branch the 80 new tests fail until `main.ts` exists, as intended. `pnpm test:prove`, `pnpm typecheck`
-  and `pnpm fixtures:check` pass. `pnpm check` was not run.
-- **Files changed:** the six files above, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** on this branch 80 of the 261 tests in `src/check-command` fail until `main.ts` exists, as intended.
+  `pnpm typecheck` passes. `pnpm check` was not run.
+- **Files changed in the plan phase:** `docs/tasks/T094-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC had no section "Entry file" before this task. The spec phase wrote it, with the anchor `entry-file` and 12 criteria, and
@@ -125,6 +125,10 @@ Decided in the tests phase:
 - CE8 uses 12 moments. A command that has ended before its moment comes is not counted, and that moment is tried again. [U]
 - With `--disable-sigusr1`, Node.js keeps SIGUSR1 blocked, so even a handler for it in the program does not run. Tried with a small
   program on Node.js 26.13.1; not looked up in its documentation. [L] So CE9 cannot notice such a handler, which has no effect.
+
+Decided in the plan phase:
+- `process.stdout.isTTY` goes through a constant of type `unknown` before it is compared with `true`. The types say `boolean` [V],
+  so a lint rule would refuse the direct comparison [L] (read from the rule's code; the lint run was not allowed in this session).
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
