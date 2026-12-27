@@ -48,8 +48,10 @@ number get `taxCardGap`. No other approved test changes.
 - [ ] TG8 The examples G1 to G20 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; at the tests gate.
-- **Done:** the stub of `taxCardGap` with its two types, and the tests of TG1 to TG8 and of the invariants (commit "T100: hand-off tests"):
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T100-plan.md`, 3 steps, no open questions (commit "T100: hand-off plan").
+- **Done in the tests phase:** the stub of `taxCardGap` with its two types, and the tests of TG1 to TG8 and of the invariants (commit
+  "T100: hand-off tests"):
   - `src/tax/tax-card-gap.exports.test.ts`: TG1 (the exported names, the types of the SPEC, no file access at run time).
   - `src/tax/tax-card-gap.test.ts`: TG2, TG3, TG4 (an interest of 0), TG6 (a gap) and TG8 (G1 to G20).
   - `src/tax/tax-card-gap.unknown.test.ts`: TG4 (null), TG5 (each reason, and the order over all combinations), TG6 (an unknown
@@ -61,11 +63,11 @@ number get `taxCardGap`. No other approved test changes.
     module, so also of the new code (TG1).
 - Proof: 119 tests in 5 files pass with the throwaway implementation. Shown to fail: 113 on the stubs, 2 on 25 deliberate faults, 4 by
   the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the new tests fail on the stub, as they must until the function is built. B11 and B14 of
-  `src/actual-sync` fail in the AI sandbox only, as before. Types, lint, format, fixtures and public check pass.
-- **Files changed:** `src/tax/index.ts`, `src/tax/types.ts`, the five test files above that are new or changed,
-  `tests/helpers/tax-card-gap.ts`, `fixtures/tax/tax-card-gap-examples.json`, `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/tax`: 113 of 350 tests fail on the stub, as they must until the function is built.
+  `pnpm typecheck` passes. The full `pnpm check` was not run in the plan phase. In the tests phase, B11 and B14 of `src/actual-sync`
+  failed in the AI sandbox only, as before.
+- **Files changed in the plan phase:** `docs/tasks/T100-plan.md`, `docs/tasks/T100-tax-card-gap.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 8 criteria, so the spec phase only copies them and corrects lines that say that nothing
@@ -85,3 +87,6 @@ number get `taxCardGap`. No other approved test changes.
 - "The message names the field" is tested as: it holds the name of the wrong field and not that of the other one. That it does not hold the
   value is tested with amounts whose digits no fixed text has by chance, so a message may state the lowest or highest allowed amount. [U]
 - A scope fact with the label V, L or U is known, since § When the gap is unknown names only the label `?` and a missing fact. [L]
+- Plan: the function gets its own file, and `src/tax/rules.ts` exports three existing internal names to it instead of a second copy. [U]
+- Plan: no check for a rate above 100 %, which `src/facts` does not refuse. The SPEC names none, and a result outside the safe range
+  throws in `multiply`, so no wrong amount comes out. [V] (read in the code)
