@@ -615,8 +615,8 @@ The task that builds the command's part changes this in the other sections of th
 - §Push command: the new field of `PushCommandIo`; §Arguments, §Messages and §Config options: `--show-amounts`; §Order of a command: steps 1, 7 and
   12; §Output: the lines, and that with `--show-amounts` a day and a difference are printed; §Exit codes: `mismatch` and `error`; §Imports and
   disk and PC1, PS1: a seventh index file, `src/reconcile`, from which only `readStoredBalances`, `checkActualBalance` and types are used;
-  §Entry file, step 5: `stdoutIsTerminal`.
-- PC2, PS2 and E3: the usage message. PC8 and PS9: the new forms of lines. PC9: a balance that is `mismatch` or `error` gives 2.
+  §Entry file: `--show-amounts` in the table of the command, and `stdoutIsTerminal` in step 5.
+- PC2, PS2 and E3: the usage message. PS10: E9 no longer gives the output of E5 alone, but also the two lines named below. PC8 and PS9: the new forms of lines. PC9: a balance that is `mismatch` or `error` gives 2.
 - The examples D1, D2, D4, D5, D6, D9, D10 and E9 get two more lines after the account lines. For `acc-001` and `acc-002` these are
   `unknown, not-configured`, because the setup has no `balance_check`; in D6 it is `unknown, not-pushed` for `acc-001`, and in E9 for both. Calls,
   saved lists and exit codes stay as they are. D3, D7, D8 and all examples with `--records` do not change.
@@ -631,10 +631,11 @@ Its tests phase may change exactly these approved tests and helpers, each only a
 | File | What |
 |---|---|
 | `push-command.exports.test.ts` | the allowed index files and the titles that say "six"; the fields of `PushCommandIo` |
+| `push-command.arguments.test.ts` | PS2, the test "the usage message of every refused case shows --records as optional": the usage message, which stands there as literal text and not as the constant `USAGE` |
 | `push-command.stored.test.ts` | the whole-output lists of a push in PS3, PS4, PS6 and PS8 |
 | `push-command.stored-examples.test.ts` | the output of D1, D2, D4, D5, D6, D9 and D10 |
 | `push-command.stored-properties.test.ts` | the test that the two sources agree |
-| `push-command.entry-server.test.ts` | the output of E9 |
+| `push-command.entry-server.test.ts` | the output of E9, and the title that says "the output of E5" |
 | `push-command.chain.test.ts` | CH4: the exit code of the push in the third round, and the title |
 | `tests/helpers/push-command.ts` | `USAGE`, `OUT_FORMS`, and `stdoutIsTerminal` in `runCommand`, false unless given |
 | `tests/helpers/chain.ts` | `stdoutIsTerminal` in `push`; and a cleared starting balance in each Actual account that fits the fixture's first balance minus the records of the first day (1084535 øre for `acc-003`, 584535 for `acc-004`), left out by `entriesOf` as now |

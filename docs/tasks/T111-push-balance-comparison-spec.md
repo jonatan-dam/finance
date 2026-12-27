@@ -82,7 +82,9 @@ BA12 for the one in `src/push-command`.
 - **Phase and state:** spec, done
 - **Done:** § Balance in Actual of `src/push-command/SPEC.md` (signatures, rules, lines, exit code, BA1 to BA12, invariants, J1 to J20, D11 to
   D21, H15 and H16, two `Follow-up task:` lines, open questions, and the list of approved tests that the code will change), with the
-  matching lines in three other specs and `src/push-command/CLAUDE.md`. Commit: `T111: hand-off spec`.
+  matching lines in three other specs and `src/push-command/CLAUDE.md`. Commit: `T111: hand-off spec`. After round 1 of the spec gate:
+  `push-command.arguments.test.ts` (PS2) added to the approved tests that may change, and PS10 and the command's table in § Entry file to
+  the list of changes. Second commit with the same subject.
 - **Next step:** the spec gate. After the merge, tasks for the two `Follow-up task:` lines in `src/push-command/SPEC.md` § Out of scope, in their
   order: reconcile, then the push command.
 - **Failing checks:** none (`pnpm check:fast` and `pnpm public:check` pass). `pnpm check` was not run.
@@ -125,3 +127,6 @@ Decided in the spec phase, without an interview:
 - J1 to J20 were computed with a small model of the rules in this session, outside the repository. [V] D11 to D21 were worked out by hand. [L]
 - The first balances in the chain test's fixture do not fit the starting balances of its fake server, so its helper needs others: worked
   out from `fixtures/push-command/chain.json`. [L]
+- After round 1 of the spec gate: the table of approved tests that may change now also has `push-command.arguments.test.ts` (PS2 has the usage
+  message as literal text), and the list of changes names PS10 and the command's table in § Entry file. The other tests of the module
+  were read or searched for the usage message, whole outputs, `PushCommandIo` and import lists: no further one was found. [L]
