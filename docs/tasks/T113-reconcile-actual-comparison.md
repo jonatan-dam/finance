@@ -56,7 +56,7 @@ and BA7 need no store. The tests are in `src/reconcile`.
       the records no `unknown` or `error` result holds one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 6 steps of `docs/tasks/T113-plan.md` are built. Ready for the review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** four commits: "T113: share the rules of the balance check inside the module", "T113: compare the cleared balance with the newest
   usable stored balance", "T113: one way to read the balances and the imported day" and "T113: read and check for Actual, and export the
   three functions". No test, helper, fixture or SPEC changed in this phase. The tests, per file in `src/reconcile`:
