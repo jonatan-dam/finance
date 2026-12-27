@@ -8,8 +8,8 @@
 
 ## When
 
-The app alerts before a consent expires (warning days are a config option). Renew before the end date
-so that no fetch is missed.
+A consent ends soon or has ended. Renew before the end, so that no fetch is missed. No command sends
+the alert before the end yet, so look up the end with `pnpm finance:consent status`.
 
 ## Never do this on the development machine
 
@@ -17,11 +17,22 @@ Starting the renewal, logging in to a bank, or holding a session id.
 
 ## Steps (production machine)
 
-1. From the alert, note which account nickname and route (adapter) it concerns.
-2. On the production machine, start the re-authorisation from the app.
-3. Complete the bank's login in the browser.
-4. Check that the app shows the new consent end date and that the next scheduled fetch succeeds.
-5. If a gap occurred, the next fetch requests the missing period; check the balance check passes.
+1. Run `pnpm finance:consent status`. It shows for each bank until when its consent is usable
+   (`usable until …`, `expired on …` or `no consent`).
+2. In a terminal, run `pnpm finance:consent give <bank>`, with the bank's id from the config. Finish
+   the renewal once it has started: at some banks the approval ends the earlier consent at once.
+3. Open the shown address in a browser and approve at the bank.
+4. Paste the address of the page that the bank sends the user back to. The paste is not shown. Paste
+   it nowhere else.
+5. Answer which account of the bank belongs to which configured account, read the overview and
+   confirm. When a link has changed, the command asks for the word `yes`: give it only when the change
+   is meant.
+6. Run `pnpm finance:consent status`: it shows the new end.
+7. The next `pnpm finance:import` succeeds. An account that is not due yet says `skipped, not-due`;
+   look again after the next run that fetches. After a gap, that run also asks for the days that were
+   missed.
+8. Run `pnpm finance:check`: it shows no new difference, so no account is `mismatch` that was not
+   before.
 
 ## If it fails
 

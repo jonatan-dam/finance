@@ -1599,7 +1599,7 @@ Existing and unchanged: `actual.server_url`, `actual.budget_ref` and `actual.api
 - Patching `@actual-app/api`, turning off the permission model or loosening any of its limits to let fsync through, and
   removing `flush` from any file call but `fs.promises.writeFile` (ADR 0018).
 - Changing how `pnpm test:prove` copies `node_modules`: an owner chore outside the task roles.
-- Follow-up task: Config: Actual account mapping and run settings. It adds all the fields above.
+- T060: Config: Actual account mapping and run settings. It adds all the fields above.
 - Storing the `pushed` list and wiring the run: T061 (`src/store/SPEC.md` §Pushed lists and
   `src/push-command/SPEC.md`). It resolves the secrets, has a preview flag, and calls `close` when `stopped`
   resolves. Its records come from the store since T084; a synthetic file stays as a test input.
