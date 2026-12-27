@@ -22,7 +22,17 @@ Read SPEC.md first. Public API: `src/check-command/index.ts` (nothing else is im
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts` (only in `start.ts`), `src/store/index.ts`,
   `src/reconcile/index.ts` (only `checkBalances` and types).
-- No package, no `node:` built-in, no global `process`. The entry file comes with its own task, which says what it may use.
-- Nothing imports this module but its entry file and its tests.
+- No package, no `node:` built-in, no global `process`. Only the entry file `main.ts` may import `node:module` and `node:path` and use
+  the global `process` and `import.meta`; of the app it imports only this module's index file.
+- Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.
+
+## Entry file `main.ts` (SPEC §Entry file, T094)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
+- Right after that it refuses to start when `NODE_DEBUG` is set, whatever the value, before any other file of the app is loaded.
+- Stdout is a terminal only when `process.stdout.isTTY` is exactly `true`: a doubt never prints amounts.
+- No signal handler: a signal ends the process at once, which is safe because the command only reads.
+- A closed stdout or stderr never changes the exit code. No `process.exit`: the process ends when all output is written.
+- `repoDir` comes from the location of `main.ts`, never from the working directory. It holds no logic of the check.
+- The check by hand (SPEC §Check by hand) is done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/check-command`
