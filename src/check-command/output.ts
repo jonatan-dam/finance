@@ -1,7 +1,8 @@
 // Every line of the check command (SPEC.md § Output, § Messages), and what a result means for the exit code. No other
-// file builds a line. Without `showAmounts`, a line of an account holds its id, kinds, reasons, codes and counts only.
+// file builds a line. Without `showAmounts` and `showTransfers`, a line on `out` holds account ids, kinds, reasons, codes
+// and counts only: never an amount or a day.
 import { type IsoDate, type Money, toDecimalString } from "../core/index.js";
-import type { AccountBalanceCheck } from "../reconcile/index.js";
+import type { AccountBalanceCheck, TransferCheck, TransferRecord } from "../reconcile/index.js";
 
 export type WriteLine = (line: string) => void;
 
@@ -55,6 +56,41 @@ export function accountLines(
       return [`${accountId}: unknown, ${result.reason}`];
     case "error":
       return [`${accountId}: error, ${result.code}`];
+  }
+}
+
+// ---- Transfers (§ Output, on `out`) ----
+
+/** Where and when a record was booked; only for `--show-transfers`. Its `id` is never read: it can hold its text. */
+const bookedText = ({ accountId, bookingDate }: TransferRecord): string =>
+  `${accountId} on ${bookingDate}`;
+
+/** The lines of the transfers (§Output): one, and with `showTransfers` those of the pairs and the groups. Pure. */
+export function transferLines(check: TransferCheck, showTransfers: boolean): readonly string[] {
+  switch (check.kind) {
+    case "matched": {
+      const { pairs, ambiguous } = check.matches;
+      const line = `transfers: matched, pairs ${String(pairs.length)}, ambiguous groups ${String(ambiguous.length)}`;
+      if (!showTransfers) return [line];
+      return [
+        line,
+        // The amount of `to` is the positive one of the two.
+        ...pairs.map(
+          ({ from, to }) =>
+            `transfer from ${bookedText(from)} to ${bookedText(to)}, ${toDecimalString(to.amount)} kr`,
+        ),
+        ...ambiguous.flatMap((group, index) =>
+          group.map(
+            (record) =>
+              `ambiguous group ${String(index + 1)}: ${bookedText(record)}, ${toDecimalString(record.amount)} kr`,
+          ),
+        ),
+      ];
+    }
+    case "not-configured":
+      return ["transfers: not-configured"];
+    case "error":
+      return [`transfers: error, ${check.accountId}, ${check.code}`];
   }
 }
 
