@@ -26,10 +26,60 @@ Not in this task:
 - A change to the schema, to the other repositories or to what the store holds; key rotation.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+BU1 to BU12 of `src/store/SPEC.md` § Acceptance criteria, Backup (T115), word for word. The examples U1 to U12 and the meaning of "opens in the
+test" and "unchanged" are in that file.
+
+- [ ] BU1 `src/store/index.ts` exports `writeStoreBackup` and the types `StoreBackupOptions`, `StoreBackup` and `StoreBackupError`, with the
+      signatures of §Backup. `Store` has the same fields as before, and S3 still holds: no new dependency and no new import from another module.
+- [ ] BU2 For a store with data in every repository and `now` of example U1, the call gives `ok` with the file name of U1 and the size of the file.
+      `backupDir` then holds exactly that one new file, with mode `0o600` (POSIX only), also when it held other files before; those and the mode of
+      the directory are unchanged. The directory of the store is unchanged, and so is the modification time of the store file.
+- [ ] BU3 The backup of BU2 opens in the test. The result is a database with the `user_version`, the tables and the rows of the store, every
+      column and blob included, and the file is 44 bytes larger than it. Written by the test to a new path, it opens with `openStore` and the
+      store key, and every repository reads the same as the original. Two backups of one unchanged store have different nonces and ciphertexts.
+- [ ] BU4 No backup file contains, as UTF-8, a distinctive marker used as an account id, a bank id, a scenario id or in a document, nor the bytes
+      of either key. The opened database contains no marker of a document. The file does not open in the test with the store key, with a
+      flipped byte in the header, the nonce, the ciphertext or the tag, or without its last byte.
+- [ ] BU5 The call rejects with `RangeError`, and both directories are unchanged, for: a relative `storePath` or `backupDir`, and one with a
+      `..` segment; a `storeKey` or `backupKey` of 31 or 33 bytes, or that is not a `Uint8Array`; a `now` that is an invalid `Date`, not a
+      `Date`, one millisecond before 1970 or the first one of the year 10000; `busyTimeoutMs` −1, 1.5 or 2147483648; `maxStoreBytes` 0, −1, 1.5 or
+      1073741825. The message names the argument, with two wrong ones the first in the order of "Arguments", and holds no marker from a value.
+      The first and the last millisecond of the allowed years, `busyTimeoutMs` 0 and 2147483647 and `maxStoreBytes` 1073741824 are accepted.
+- [ ] BU6 When the test overwrites both key buffers and sets `now` to another time right after the call, before it awaits the promise, the result
+      and the file are those of the original values. The call itself changes neither buffer. Two keys with the same bytes, in one array or in two,
+      give `same-key`, also when neither directory exists.
+- [ ] BU7 Each of these gives the stated error, with both directories unchanged and no file created: nothing at `storePath`, a missing parent
+      directory, or a symbolic link without a target: `store-missing`. A directory, a named pipe (without waiting; POSIX only) or a file of
+      synthetic text at `storePath`: `store-unreadable`. An empty file, a database with `user_version` 0 with and without a table, one with
+      `user_version` 1 without `store_meta`, and a store without its `key-check` row: `not-a-store`. Another store key: `wrong-key`. A store in which
+      the test has overwritten the root page of the table `scenarios` with zeros: `damaged`. A store of N bytes with `maxStoreBytes` N − 1:
+      `store-too-large`, while N gives `ok`.
+- [ ] BU8 Stores of version 1, 2, 3 and 4 made by the test, each holding what its version can hold, give `ok`; the opened copy has the same
+      version, tables and rows, and the store file is byte-identical to before. A store with `user_version` 6 gives
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and no file.
+- [ ] BU9 With a store that is open in the same process, the call gives `ok`, and that store can read and write afterwards. While a raw connection
+      has an open transaction with an insert that is not committed, the call gives `ok`, and the copy does not hold the row. While one holds
+      `BEGIN EXCLUSIVE`, a call with `busyTimeoutMs` 0 gives `store-unreadable`, and after its release `ok`. While another process or thread commits
+      one transaction after the other, each of which gives two rows the same new revision, ten calls in a row, each with another `now`, give
+      `ok`, and in every copy the two revisions are equal and the integrity check gives `ok`. When the test has copied a store together with the
+      journal of a transaction that had written pages but was not committed, a call for the copy gives `store-unreadable`, and both files are
+      byte-identical to before.
+- [ ] BU10 A missing `backupDir`, a regular file there and a symbolic link without a target give `directory-missing`, and nothing is created. A
+      symbolic link to a directory works. A directory without write permission gives `write-failed` (POSIX only; skipped as root). With a file, a
+      directory or a symbolic link without a target at the final name, or a file at the temporary name of step 7, the result is `already-exists` and
+      `backupDir` is unchanged. Of two calls with the same `now`, started without waiting for the first, exactly one gives `ok` and the other
+      `already-exists`, and the one file opens in the test.
+- [ ] BU11 Every result above that is not `ok` has exactly the fields of `StoreBackupError`, and neither its JSON nor the message of a thrown error
+      holds a marker from a path, an id or a document, or a key as hex, base64 or a list of numbers. No call writes to `console`.
+- [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; the section waits for the spec gate.
+- **Done:** § Backup in `src/store/SPEC.md` with its criteria, invariants, examples, arguments, scope and open questions; a rule in
+  `src/store/CLAUDE.md`; ADR 0022 (proposed). Commit: `T115: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase for BU1 to BU12 and the properties under "Backup (property tests, T115)".
+- **Failing checks:** none. `pnpm public:check` passes; no other check was run, because only documents changed.
+- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/adr/0022-store-backup-format.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -57,3 +107,25 @@ Proposed for the spec phase:
 - A new ADR for the format, if the spec phase finds that this is a lasting decision that ADR 0011 does not cover. ADR 0011 keeps its status and
   decision. [U]
 - The risk is security: private data, a new key and a new file. [U]
+
+Decided in the spec phase, which was unattended, so without an interview:
+- The proposals above are taken over, with one change: the schema version and the size are checked before the store key, so that a store of a newer
+  build is named as such, as `openStore` does. [U]
+- The format is lasting and not covered by ADR 0011, so it has an ADR of its own, ADR 0022 (proposed). ADR 0011 is not changed. [U]
+- `serialize()` was tried with a database in memory only (2026-12-28) [V], because this role writes no scratch files. The SPEC asks for the result
+  (one state of the store) and only recommends the way. BU9 tests it beside a writer; it is expected to pass [L].
+- The copy is checked with SQLite's integrity check before it is sealed, so a damaged store gives an error and not a backup that cannot be used.
+  Earlier backups stay. [U]
+- The store is opened read-only. After a command was killed in the middle of a write, a backup fails until `openStore` has repaired the store.
+  That is better than a backup call that changes the store. [U]
+- Equal keys give a result (`same-key`) and not an exception, because the cause is the setup of the user of the app and not the code. [U]
+- The temporary file has a fixed name per second, not a random one. So two calls at the same time cannot both write, and no hard link is needed,
+  which some file systems for external disks do not have [L].
+- The name has whole seconds, and a second backup in the same second is refused. [U]
+- The size limit is an argument with an upper bound of 1 GiB, a named technical constant. [U]
+- No limit, rate, config option or public fact is new, so `data/facts.json` does not change. [V] (read 2026-12-28)
+- The backup key is one more file in the secrets directory (ADR 0012), named by the config of T117, so nothing changes in how keys are stored. [V]
+  (read in ADR 0012)
+- No approved test or helper names a rule that this changes: the tests of the exports of `src/store` accept further names, and `Store` keeps its
+  fields. Searched in `src` and `tests` for the store's index, its export tests and its import rules. [L]
+- 12 criteria, so the task is not split. Restoring and the config are tasks of their own already (T116, T117). [U]

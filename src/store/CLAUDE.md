@@ -22,6 +22,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   also not for a named pipe (T076).
 - The access-link file replaces or deletes only a file that holds an access link; neither the link nor
   the path appears in an error (T032; SPEC § Access link file).
+- A backup (T115; SPEC § Backup, ADR 0022) is a copy of the whole store, sealed with a backup key that is not the store key. Writing one never
+  changes, creates or migrates the store, never replaces a file and never creates the directory. The store file is opened through SQLite only.
 - Withholding tables are never committed; they live only in the instance's private directory.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.

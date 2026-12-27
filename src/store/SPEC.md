@@ -7,7 +7,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Encrypted SQLite store for raw responses, transactions, balances, tokens and loan entries. The only
 module that touches disk. It also fetches Skatteetaten's text-format withholding tables, checks them
 against pinned values and keeps them in the instance's private data directory, outside this repository
-(T009, ADR 0008).
+(T009, ADR 0008). It writes encrypted backups of the store file to a directory that the caller names (T115, ADR 0022).
 
 ## Public API (TypeScript signatures)
 
@@ -799,6 +799,123 @@ argument only). `revision` is a safe integer ≥ 0. `keys` is a valid list. They
 - Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
 - The calls do not log. No error carries a key, a revision or any part of the list.
 
+<a id="backup"></a>
+
+### Backup
+
+One encrypted copy of the whole store file, written to a directory that the caller names (T115, ADR 0022). The documents in the store
+are sealed already, but account ids, bank ids, days, revisions and row counts are plain text there (ADR 0011). So the copy is sealed as a
+whole, with a backup key of its own. Restoring is a later section (T116).
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** Arguments of `writeStoreBackup`; the caller resolves the paths and keys and gives the time. */
+export type StoreBackupOptions = {
+  /** Absolute path of the store file, no `..` segment; the `path` of `openStore`. */
+  readonly storePath: string;
+  /** The data key of the store: exactly 32 bytes. Only checked against the store; it seals nothing here. */
+  readonly storeKey: Uint8Array;
+  /** Absolute path of an existing directory for the backup, no `..` segment. */
+  readonly backupDir: string;
+  /** The backup key: exactly 32 bytes, other bytes than `storeKey`. */
+  readonly backupKey: Uint8Array;
+  /** The time of the backup; it gives the file its name. */
+  readonly now: Date;
+  /** SQLite busy timeout in milliseconds, as in `OpenStoreOptions`. */
+  readonly busyTimeoutMs: number;
+  /** Largest store that is copied, in bytes; an integer from 1 to 1073741824. */
+  readonly maxStoreBytes: number;
+};
+
+/** A written backup: the name of the file in `backupDir`, and its size in bytes. */
+export type StoreBackup = { readonly fileName: string; readonly bytes: number };
+
+/** Why no backup was written. Carries no path, key or library message. */
+export type StoreBackupError =
+  | {
+      readonly kind:
+        | "same-key" | "directory-missing" | "store-missing" | "store-unreadable" | "not-a-store" | "store-too-large"
+        | "wrong-key" | "damaged" | "already-exists" | "write-failed";
+    }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number };
+
+/** Writes one encrypted copy of the store file to `backupDir`. Never changes the store or an existing backup. */
+export function writeStoreBackup(options: StoreBackupOptions): Promise<MoneyResult<StoreBackup, StoreBackupError>>;
+```
+
+`src/store/index.ts` exports the function and the three types. `Store` and `openStore` do not change, and the schema stays at its version.
+
+#### Rules
+
+**File format**, version 1. The file is these parts, one after the other:
+
+| Part | Bytes | Content |
+|---|---|---|
+| header | 16 | the ASCII text `finance-backup`, one byte `0x00`, and the format version `0x01` |
+| nonce | 12 | fresh from `randomBytes` for each backup |
+| ciphertext | size of the store | the SQLite database of the store, sealed with AES-256-GCM |
+| tag | 16 | the GCM tag |
+
+The key is a subkey of the backup key: HKDF-SHA256 with an empty salt, 32 bytes and the info `"finance-store/backup/v1"`, as in
+§Encryption. The associated data is the whole header. The file is therefore 44 bytes larger than the store, and it shows its size, its
+name and that it is a backup, but nothing else. A later form of the file gets another version byte.
+
+**File name**: `store-backup-<YYYYMMDD>T<HHMMSS>Z.enc`, from `now` in UTC. Parts of a second are cut off. So the names sort in the order
+of time. The time is only in the name, and nothing seals the name.
+
+**Two keys.** The backup key alone opens the file but no document in it. A restored store still needs the store key. The file holds neither
+key, and the app cannot get back a lost one. So the user of the app must keep both keys, in another place than the backups.
+
+**Arguments** (programmer errors: the promise rejects with `RangeError`, no disk is touched, and the message names the argument only), in
+this order: `storePath` and then `backupDir` absolute with no `..` segment; `storeKey` and then `backupKey` a `Uint8Array` of length 32;
+`now` a valid `Date` in the UTC years 1970 to 9999; `busyTimeoutMs` an integer from 0 to 2147483647; `maxStoreBytes` an integer from 1 to
+1073741824 (1 GiB, a named technical constant in `src/store`, because the copy is held in memory; not config and not a fact).
+The arguments are read before the function first waits, so the caller may overwrite its key buffers as soon as the call has returned its
+promise. The function does not change them.
+
+**Steps**, in this order. The first one that fails gives the result.
+
+1. The two keys have the same bytes: `same-key`. No disk is touched. This is a result and not an exception, because two secret files with
+   the same content are a mistake in the setup and not in the code.
+2. `backupDir` is looked at; a symbolic link is followed. Nothing there (`ENOENT`), or something that is not a directory: `directory-missing`.
+   Any other error: `write-failed`. The directory is never created: when a disk is not mounted, the backup would otherwise land in the wrong place
+   without an error. Its mode is neither checked nor changed.
+3. `storePath` is looked at; a symbolic link is followed, as `openStore` does. Nothing there (`ENOENT`): `store-missing`. Anything but a
+   regular file, or any other error: `store-unreadable`. So a named pipe never blocks the call.
+4. The store is opened with SQLite, read-only and with the busy timeout, and read in one read transaction. Any SQLite error in this step
+   that is not named below gives `store-unreadable`: a lock that lasts longer than the timeout, an I/O error, or a file that is no database.
+   1. `user_version` below 1: `not-a-store`. Above `SUPPORTED_SCHEMA_VERSION`: `schema-too-new`, with `found` and `supported`.
+   2. The number of pages times the page size is above `maxStoreBytes`: `store-too-large`. Exactly `maxStoreBytes` is accepted.
+   3. No table `store_meta` or no `key-check` row: `not-a-store`. A `key-check` that does not open with `storeKey`: `wrong-key`.
+   4. The whole database is copied to memory. The copy is one state of the store, also when another connection writes: it holds
+      each committed transaction completely or not at all, and nothing that is not committed.
+5. The connection is closed before anything is sealed or written, so a slow disk never keeps a lock on the store.
+6. The copy is checked with SQLite's `PRAGMA integrity_check`, in memory. Anything but the single row `ok`, or an error, gives `damaged`.
+   The copy that is checked is the one that is sealed.
+7. The copy is sealed and written to a new temporary file in `backupDir`, with flag `wx` and mode `0o600`. Its name is a dot, the name of
+   the backup without `.enc`, and `.tmp`. When something with that name exists, the result is `already-exists` and it stays as it is:
+   another call is writing the same backup, or was stopped while it did.
+8. When anything has the final name, a symbolic link without a target included: `already-exists`. Otherwise the temporary file, complete
+   and flushed, is renamed to the final name. Then the directory is flushed too; an error of that flush is ignored, because some file
+   systems do not support it [L].
+9. Any other file-system error in steps 7 and 8 gives `write-failed`. After an error, the temporary file that this call created is removed;
+   no other file is.
+
+**The store stays as it is.**
+
+- No outcome changes the store file, creates one, migrates one or adds a file next to it. An older schema version is copied as it is.
+- When a command was killed in the middle of a write, SQLite has to roll its journal back first, and a read-only connection cannot do that.
+  The result is then `store-unreadable`, until a command that opens the store with `openStore` has repaired it [L].
+- The code opens the store file through SQLite only. When a process closes another descriptor of the same file, it loses the locks that
+  SQLite holds there [L], so a store that is open in the same process would no longer be protected.
+
+**What a backup also holds**: free pages of the store, with sealed blobs of documents that were replaced or deleted. No document is opened
+for a backup, so one that cannot be opened is copied without an error.
+
+**Errors and logs.** The function does not log. No error or message carries a path, a key, a file name, a time or a library message.
+The memory needed is a few times the size of the store, and the event loop is blocked while the copy is made, checked and sealed.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -1183,6 +1300,56 @@ approved files that change:
       After `close()`, both calls with valid arguments give `storage`. No call writes to `console`.
 - [ ] SA8 Every Sent alerts example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
+### Backup (T115)
+
+Tests use temporary directories, synthetic documents and synthetic keys. "Opens in the test" means that the test itself checks the header,
+derives the subkey and opens the ciphertext by the rules of §Backup, without code of `src/store`. "Unchanged" for a directory means the same
+names, kinds, contents and modes of everything in it. No older criterion changes, and no approved test or helper has to change.
+
+- [ ] BU1 `src/store/index.ts` exports `writeStoreBackup` and the types `StoreBackupOptions`, `StoreBackup` and `StoreBackupError`, with the
+      signatures of §Backup. `Store` has the same fields as before, and S3 still holds: no new dependency and no new import from another module.
+- [ ] BU2 For a store with data in every repository and `now` of example U1, the call gives `ok` with the file name of U1 and the size of the file.
+      `backupDir` then holds exactly that one new file, with mode `0o600` (POSIX only), also when it held other files before; those and the mode of
+      the directory are unchanged. The directory of the store is unchanged, and so is the modification time of the store file.
+- [ ] BU3 The backup of BU2 opens in the test. The result is a database with the `user_version`, the tables and the rows of the store, every
+      column and blob included, and the file is 44 bytes larger than it. Written by the test to a new path, it opens with `openStore` and the
+      store key, and every repository reads the same as the original. Two backups of one unchanged store have different nonces and ciphertexts.
+- [ ] BU4 No backup file contains, as UTF-8, a distinctive marker used as an account id, a bank id, a scenario id or in a document, nor the bytes
+      of either key. The opened database contains no marker of a document. The file does not open in the test with the store key, with a
+      flipped byte in the header, the nonce, the ciphertext or the tag, or without its last byte.
+- [ ] BU5 The call rejects with `RangeError`, and both directories are unchanged, for: a relative `storePath` or `backupDir`, and one with a
+      `..` segment; a `storeKey` or `backupKey` of 31 or 33 bytes, or that is not a `Uint8Array`; a `now` that is an invalid `Date`, not a
+      `Date`, one millisecond before 1970 or the first one of the year 10000; `busyTimeoutMs` −1, 1.5 or 2147483648; `maxStoreBytes` 0, −1, 1.5 or
+      1073741825. The message names the argument, with two wrong ones the first in the order of "Arguments", and holds no marker from a value.
+      The first and the last millisecond of the allowed years, `busyTimeoutMs` 0 and 2147483647 and `maxStoreBytes` 1073741824 are accepted.
+- [ ] BU6 When the test overwrites both key buffers and sets `now` to another time right after the call, before it awaits the promise, the result
+      and the file are those of the original values. The call itself changes neither buffer. Two keys with the same bytes, in one array or in two,
+      give `same-key`, also when neither directory exists.
+- [ ] BU7 Each of these gives the stated error, with both directories unchanged and no file created: nothing at `storePath`, a missing parent
+      directory, or a symbolic link without a target: `store-missing`. A directory, a named pipe (without waiting; POSIX only) or a file of
+      synthetic text at `storePath`: `store-unreadable`. An empty file, a database with `user_version` 0 with and without a table, one with
+      `user_version` 1 without `store_meta`, and a store without its `key-check` row: `not-a-store`. Another store key: `wrong-key`. A store in which
+      the test has overwritten the root page of the table `scenarios` with zeros: `damaged`. A store of N bytes with `maxStoreBytes` N − 1:
+      `store-too-large`, while N gives `ok`.
+- [ ] BU8 Stores of version 1, 2, 3 and 4 made by the test, each holding what its version can hold, give `ok`; the opened copy has the same
+      version, tables and rows, and the store file is byte-identical to before. A store with `user_version` 6 gives
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and no file.
+- [ ] BU9 With a store that is open in the same process, the call gives `ok`, and that store can read and write afterwards. While a raw connection
+      has an open transaction with an insert that is not committed, the call gives `ok`, and the copy does not hold the row. While one holds
+      `BEGIN EXCLUSIVE`, a call with `busyTimeoutMs` 0 gives `store-unreadable`, and after its release `ok`. While another process or thread commits
+      one transaction after the other, each of which gives two rows the same new revision, ten calls in a row, each with another `now`, give
+      `ok`, and in every copy the two revisions are equal and the integrity check gives `ok`. When the test has copied a store together with the
+      journal of a transaction that had written pages but was not committed, a call for the copy gives `store-unreadable`, and both files are
+      byte-identical to before.
+- [ ] BU10 A missing `backupDir`, a regular file there and a symbolic link without a target give `directory-missing`, and nothing is created. A
+      symbolic link to a directory works. A directory without write permission gives `write-failed` (POSIX only; skipped as root). With a file, a
+      directory or a symbolic link without a target at the final name, or a file at the temporary name of step 7, the result is `already-exists` and
+      `backupDir` is unchanged. Of two calls with the same `now`, started without waiting for the first, exactly one gives `ok` and the other
+      `already-exists`, and the one file opens in the test.
+- [ ] BU11 Every result above that is not `ok` has exactly the fields of `StoreBackupError`, and neither its JSON nor the message of a thrown error
+      holds a marker from a path, an id or a document, or a key as hex, base64 or a list of numbers. No call writes to `console`.
+- [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
@@ -1193,6 +1360,7 @@ approved files that change:
   Import data are sealed the same way; plain text are only the columns listed in § Import data (T064).
   Consent documents are sealed the same way; plain text are only the bank id and the revision (T070).
   The list of sent alerts is sealed the same way; plain text are only the fixed row id and the revision (T109).
+  A backup is sealed as a whole with a key of its own; only its header, size and name are plain (T115).
   The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
@@ -1270,6 +1438,14 @@ Sent alerts (property tests, T109):
 - For any array of strings that is not strictly ascending, `save` rejects and the stored row stays as it is.
 - For any list, opening the stored blob with another key or for another revision fails. When the JSON text has at least 16 bytes, the
   blob does not contain it.
+
+Backup (property tests, T115):
+- For any set of scenarios with arbitrary JSON documents within the size cap, the opened backup has exactly the rows of the store, and the
+  store file is byte-identical before and after the call.
+- For any backup file, changing any one byte or cutting off any number of bytes at the end makes it fail to open.
+- For any two allowed times in different seconds, the earlier one gives the file name that is smaller in code-unit order.
+- A call that gives an error or rejects leaves the names, kinds, contents and modes in both directories as they were. No call changes or
+  removes a file that it did not create.
 
 ## Synthetic examples
 
@@ -1422,6 +1598,28 @@ is the `value` of an `ok` result.
 | N10 | `a.save(9, [])` | error `revision-conflict`; still revision 4 |
 | N11 | the test sets the stored revision to 5, then `a.get()`, `a.save(5, [])` and `a.save(4, [])` | errors `storage`, `storage` and `revision-conflict`; the row is unchanged |
 
+### Backup (T115)
+
+`D`, `P`, `K`, `K2`, `A` and `id` as in the Scenarios examples. The store at `P` was made with `openStore(O)`, holds the scenario `A` under `id`
+and is closed. The test has created the empty directory `B = D + "/backups"`. `KB = new Uint8Array(32).fill(9)`.
+`U = { storePath: P, storeKey: K, backupDir: B, backupKey: KB, now: new Date("2026-03-10T04:05:06.789Z"), busyTimeoutMs: 1_000,
+maxStoreBytes: 16_777_216 }`. `N` is the size of the file at `P`. The rows run in order.
+
+| # | Call | Expected |
+|---|---|---|
+| U1 | `writeStoreBackup(U)` | value `{ fileName: "store-backup-20260310T040506Z.enc", bytes: N + 44 }`; `B` holds only that file |
+| U2 | the test reads the first 16 bytes of the file | `66 69 6e 61 6e 63 65 2d 62 61 63 6b 75 70 00 01` (hex) |
+| U3 | the test opens the file with `KB`, writes the database to a new path, and calls `openStore` there with `K` and `scenarios.get(id)` | `{ id, revision: 1, document: A }` |
+| U4 | `writeStoreBackup(U)` again | error `already-exists`; the file of U1 is unchanged |
+| U5 | with `now` `2026-03-10T04:05:07.000Z` | value with the file name `store-backup-20260310T040507Z.enc`; `B` holds two files |
+| U6 | with `backupKey: new Uint8Array(32).fill(7)` | error `same-key` |
+| U7 | with `storeKey: K2` | error `wrong-key` |
+| U8 | with `backupDir: D + "/not-mounted"` | error `directory-missing`; that directory does not exist afterwards |
+| U9 | with `storePath: D + "/store/other.db"` | error `store-missing`; that file does not exist afterwards |
+| U10 | with `now` of U1 and `maxStoreBytes: N - 1` | error `store-too-large` |
+| U11 | with `backupDir: "backups"` | rejects with `RangeError` |
+| U12 | the test sets `user_version` of the store to 6, then the call with `now` `2026-03-10T04:05:08.000Z` | error `{ kind: "schema-too-new", found: 6, supported: 5 }`; `B` still holds two files |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -1460,6 +1658,18 @@ planner-web's `limits.ts`:
 | `BaselineSourceOptions.maxBytes` | integer ≥ 1 | constant `MAX_BASELINE_BYTES` | `1_048_576` |
 | `createAccessLinkFile` `path` (T032) | absolute path | `planner_web.access_link_file` (`src/config/SPEC.md`) | `"/run/example-app/access-link"` |
 
+T115 adds no config option either. The config fields for the directory and the key are T117, and the command that passes the arguments is a
+later task:
+
+| Argument of `StoreBackupOptions` | Type | Comes from | Synthetic example |
+|---|---|---|---|
+| `storePath`, `storeKey` | absolute path, 32 bytes | `store.path_ref` and `store.key_ref`, resolved | as for `openStore` |
+| `backupDir` | absolute path | the config (T117) | `"/var/lib/example-app/backups"` |
+| `backupKey` | 32 bytes | a secret of its own, named in the config (T117) and resolved | `new Uint8Array(32).fill(9)` (tests only) |
+| `now` | `Date` | the clock, read by the command | `new Date("2026-03-10T04:05:06.789Z")` |
+| `busyTimeoutMs` | integer from 0 to 2147483647 | a constant of the command | `1_000` |
+| `maxStoreBytes` | integer from 1 to 1073741824 | a constant of the command | `16_777_216` |
+
 ## Out of scope
 
 - Wiring at startup: reading the facts into a `PinnedTablesSource`, calling
@@ -1481,7 +1691,7 @@ T015 (Scenarios, Schema, Encryption):
   T032); generating or storing the data key; wiring in planner-web's `run.ts` (T032).
 - Key rotation and re-encryption; more than one key; a passphrase or KDF beyond HKDF subkeys.
 - Tables for transactions, balances, tokens or loan entries; any migration other than 1.
-- Backups, export and import of scenarios; history or undo of old revisions.
+- Backups (added by T115, §Backup), export and import of scenarios; history or undo of old revisions.
 - Validating scenario or baseline content (planner's `parseScenario`, planner-web's
   `parseBaseline`); encrypting or writing the baseline file.
 - Checking or fixing the modes of existing files and directories; refusing symbolic links in parent
@@ -1512,6 +1722,14 @@ T109 (Sent alerts):
 - A way to delete, repair or start again with a list that cannot be read (§Open questions); any migration other than 5.
 - A new config option: the list has none.
 
+T115 (Backup):
+- Reading, checking or restoring a backup file (T116); the config fields for the directory and the key (T117).
+- The command that calls the function, its messages, its values for the busy timeout and the size limit, its script and a schedule.
+- Deleting or replacing old backups, removing a temporary file that a killed call left behind, and copying backups to another place.
+- Backing up the config, the secrets, the baseline file or the withholding tables.
+- Checking the mode or the place of the directory, for example that it is on another disk or outside this repository.
+- Key rotation; any change to the schema, the repositories or what the store holds.
+
 T076 (wrong input):
 - Any change to the schema, the encryption, stored data or the exported types; other values of the constants that
   callers pass.
@@ -1538,7 +1756,18 @@ T076 (wrong input):
   someone who can already write to that directory can cause this (T032).
 - Random 96-bit nonces are safe for far more documents than a single user writes [L]; no counter is
   kept.
-- Backup format and key handling [?].
+- Backup format and key handling: settled in §Backup (T115, ADR 0022) [U: decision].
+- `DatabaseSync` has `serialize()` in Node.js 26.13.1, which gives the bytes of the database [V] (tried on 2026-12-28 with a database in
+  memory). It is the recommended way to copy, because no unsealed copy then reaches the disk [U]. Whether it gives one state of a store file
+  beside another connection that writes is likely, inside a read transaction [L], and not tried; BU9 tests it. If it does not, the copy
+  is made in another way that meets the same rules.
+- SQLite may copy a page that it cannot read as zeros, without an error [L]. This is one reason for the integrity check of the copy (T115).
+- Someone who can write to the backup directory can delete a backup, or give an old one the name of a newer one; the content cannot be
+  changed unnoticed [L]. This is accepted, as for the store file [U: decision] (T115).
+- A file that another program puts at the final name between the check and the rename is replaced [L]. Two calls of this app cannot do that
+  to each other, because both need the same temporary name first (T115).
+- After a power cut right after the call, a file system that cannot flush a directory may have lost the name of the new backup [L] (T115).
+- A store above 1 GiB cannot be backed up in this way. Ten years of a busy account stay far below that [L]; it is not measured (T115).
 - Read-only file access for config and facts loaders [?].
 - Reuse terms of the text-format tables [?] (fact `tax.text_tables.reuse_terms`). Until they are
   known, the file is fetched into private storage and never committed or vendored.
