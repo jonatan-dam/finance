@@ -1,6 +1,6 @@
 // `runCheckCommand` (SPEC.md § Check command): the steps in the order of § Order of a command, the exit code, and what
 // happens after an exception. Everything from the process is injected.
-import { checkBalances } from "../reconcile/index.js";
+import { checkBalances, findTransfers } from "../reconcile/index.js";
 import type { Store } from "../store/index.js";
 import {
   accountLines,
@@ -8,6 +8,7 @@ import {
   needsAttention,
   NO_ACCOUNT,
   safeWriter,
+  transferLines,
   UNEXPECTED,
   type WriteLine,
 } from "./output.js";
@@ -19,7 +20,7 @@ type ExitCode = 0 | 1 | 2;
 /** What a command writes on `out`, complete before the first line is written, and its exit code. */
 type Report = { readonly lines: readonly string[]; readonly code: 0 | 2 };
 
-/** Checks the stored balances of every configured account; resolves with the exit code. Never rejects. */
+/** Checks the stored balances and finds the transfers of the configured accounts; resolves with the exit code. Never rejects. */
 export async function runCheckCommand(io: CheckCommandIo): Promise<ExitCode> {
   const out = safeWriter((line) => {
     io.out(line);
@@ -63,11 +64,16 @@ async function run(io: CheckCommandIo, out: WriteLine, err: WriteLine): Promise<
 }
 
 /** Step 7, and the lines and the code of step 8. */
-async function check(store: Store, { config, showAmounts }: Start): Promise<Report> {
+async function check(store: Store, start: Start): Promise<Report> {
+  const { config, showAmounts, showTransfers } = start;
   const checks = await checkBalances(store.imports, config);
+  const transfers = await findTransfers(store.imports, config);
   return {
-    lines: checks.flatMap((account) => accountLines(account, showAmounts)),
-    code: checks.some(needsAttention) ? 2 : 0,
+    lines: [
+      ...checks.flatMap((account) => accountLines(account, showAmounts)),
+      ...transferLines(transfers, showTransfers),
+    ],
+    code: checks.some(needsAttention) || transfers.kind === "error" ? 2 : 0,
   };
 }
 
