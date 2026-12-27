@@ -394,6 +394,7 @@ const tax = z.strictObject({
   finnmark_zone: z.boolean({ error: "must be true or false" }),
   holiday_pay_rate: rate,
   expected_interest_ore: money.nullable(),
+  card_interest_ore: money.nullable().default(null),
   holiday_pay_month: int(
     FIRST_MONTH,
     LAST_MONTH,
