@@ -114,6 +114,7 @@
     "table_number": "SYNTHETIC",
     "finnmark_zone": false,
     "holiday_pay_rate": "10.2",
+    "card_interest_ore": 10000000,
     "expected_interest_ore": null,
     "holiday_pay_month": 6,
     "half_tax_month": 12,
