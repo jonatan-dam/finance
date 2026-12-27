@@ -25,10 +25,44 @@ Not in this task:
 - A change to the other fields of `alerts` or to `sync`, or a check across these fields.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: its `alerts` has no `import_max_age_days`, its
+`consent_warn_days` is `[14, 3]`, and it has no `ingest.fetch`. "Rejected at" a path means `ok: false` with exactly one
+issue, `invalid-schema`, at that path.
+
+- [ ] MA1 Approved tests: no approved test, helper or fixture changes, because none builds an `AlertsConfig` or compares a
+      whole returned `alerts` with its input. If an approved test fails, the phase stops and reports it.
+- [ ] MA2 Example: `config/example.json` has `alerts.import_max_age_days` `5`. It loads with `ok: true`, and the returned
+      `alerts.import_max_age_days` is `5`.
+- [ ] MA3 Absent: the fixture loads, and the returned `alerts` has the key `import_max_age_days` with the value `3`. With
+      `import_max_age_days` `3` in the input, the whole returned config deep-equals that one.
+- [ ] MA4 `alerts.import_max_age_days` accepts `1`, `2`, `5`, `3649` and `3650`. Each is returned unchanged, and the rest of
+      the returned config is the same as without the field.
+- [ ] MA5 `alerts.import_max_age_days` rejects `0`, `-0`, `-1`, `3651`, `0.5`, `1.5`, `3650.5`, `9007199254740992`, `"5"`,
+      `""`, `null`, `true`, `false`, `[]`, `[5]` and `{}` at `alerts.import_max_age_days`.
+- [ ] MA6 Keys: `alerts.import_max_age_day` `5` (misspelled) is rejected at `alerts.import_max_age_day`. With
+      `import_max_age_days` `5` and no `consent_warn_days`, the config is rejected at `alerts.consent_warn_days`, which
+      stays required.
+- [ ] MA7 No cross-field check; each of these loads, with `import_max_age_days` returned unchanged: `1`, `3`, `14` and `3650`
+      with `consent_warn_days` `[14, 3]`; `1` and `3650` with `ingest.fetch`
+      `{"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}`; `1` with `sync.times` `["06:00"]` and
+      `sync.max_fetches_per_day` `1`.
+- [ ] MA8 Together and without values: a config with `version` `2` and `import_max_age_days` `987654.5` gives exactly two
+      issues, at `version` and at `alerts.import_max_age_days`. With `import_max_age_days` `"zz-distinct-age-zz"` instead,
+      the paths are the same. No issue `message` and no `formatConfigIssues` line contains `987654.5` or
+      `zz-distinct-age-zz`.
+- [ ] MA9 Types and freezing (type-level test, plus `Object.isFrozen`): `Pick<AlertsConfig, "import_max_age_days">` is
+      exactly `{ readonly import_max_age_days: number }`, so the field is not optional in the type. The returned `alerts` is
+      frozen, both with `import_max_age_days` `5` and without the field.
+- [ ] MA10 Property tests (fast-check) check every T106 invariant (`src/config/SPEC.md` § Invariants, T106). The generators
+      cover `import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; at the spec gate.
+- **Done:** `src/config/SPEC.md` § Import age (type, validation rules), criteria MA1 to MA10, the T106 invariants, a synthetic
+  example, the config option, out of scope and open questions (commit "T106: hand-off spec").
+- **Next step:** the spec gate. Then the tests phase writes the tests of MA2 to MA10; by MA1 it changes no approved test.
+- **Failing checks:** none. Only `pnpm public:check` was run, because no code changed.
+- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, the limits, the default and the synthetic example `5` come from `src/alerts/SPEC.md` § Config options and are not chosen again
@@ -38,3 +72,13 @@ Not started.
 - `fixtures/config/valid.json` stays without the field, so it shows that an existing config stays valid. [U]
 - The spec phase checks whether an approved test builds an `AlertsConfig` or compares a whole returned `alerts` section with its input. If
   so, the new section names the file, so that the tests phase may change it. [U]
+- Checked in the spec phase by searching the tests, not by running them with the new field: no approved test builds an `AlertsConfig` or
+  compares a whole returned `alerts` section with its input. MA1 therefore names no file. [L]
+- The spec run was unattended, so there was no interview. These choices were made without the owner: [U]
+  - `0` and `null` are rejected and never mean "off" or "the default", because the alert has no off value.
+  - A misspelled key gives one issue, at the unknown key. The absent field gives none, because it is optional.
+  - The number is not compared with `alerts.consent_warn_days`, `sync` or `ingest.fetch`. Config has no warning channel.
+- `src/alerts/SPEC.md` still calls the option new and this task a follow-up task. That is right until this task is built, so the spec
+  phase leaves it. The task that builds the import alert should correct those lines. [U]
+- 10 acceptance criteria (MA1 to MA10), so the task is not split. [U]
+- No new fact and no ADR is needed. [L]

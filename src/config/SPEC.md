@@ -841,6 +841,50 @@ A misspelled key gives one issue, at the unknown key, because the field itself m
 - An amount with either value of `tax.withholding` or `tax.finnmark_zone`, and with any `tax.income_year` and
   `alerts.tax_card_gap_ore`. Config cannot see whether an amount belongs to the year.
 
+<a id="import-age"></a>
+
+### Import age
+
+Specified in T106. This is the instance-config field that `src/alerts/SPEC.md` § Config options (T103) defines for the alert
+"import stopped": how many calendar days an account may go without an import before that is an alert. Config validates the
+number and returns it. It does not read how far an account is imported or decide whether an alert is due; `importAlerts` in
+`src/alerts` does that (a follow-up task).
+
+```ts
+/** (T002; T106 adds `import_max_age_days`) The alert settings. Fields not shown are unchanged. */
+export type AlertsConfig = {
+  // ...every field of AlertsConfig above, unchanged...
+  /** Most calendar days between the last imported day of an account and today that is not an alert; integer 1–3650; 3 when absent (T106). */
+  readonly import_max_age_days: number;
+};
+```
+
+`src/config/index.ts` exports `AlertsConfig` already. No function or type is added.
+
+#### Validation rules (T106)
+
+A problem is `invalid-schema`, and all problems are reported together, as everywhere in config. Messages are fixed and
+contain no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `alerts.import_max_age_days` | optional; a JSON integer from 1 to 3650 | `alerts.import_max_age_days` |
+
+Fractions, strings, `null`, booleans, lists, objects and values out of range are rejected. A JSON number counts by its
+value, so `5.0` is the integer 5. The bounds are technical range checks, not a bank's limit, so they are not facts.
+
+**The default is 3.** When the field is absent, the returned `alerts` has the key with the value `3`, so every returned
+`alerts` has the field and the alert is always on. **No value turns it off**: `0` and `null` are rejected, and are never
+read as "off" or as the default.
+
+A config from before T106 stays valid. Its returned value differs from before in this one key only.
+
+A misspelled key gives one issue, at the unknown key, because the field itself may be absent.
+
+**No other rule.** These combinations load:
+- A number below, equal to or above any of `alerts.consent_warn_days`. Those count the days before a consent ends.
+- Any number with any `sync.times` and `sync.max_fetches_per_day`, and with `ingest.fetch` absent or with any day counts.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1567,6 +1611,39 @@ that path.
 - [ ] TI10 Property tests (fast-check) check every T099 invariant below. The generators cover `card_interest_ore` absent,
       null, 0, other valid amounts up to the largest safe integer, and invalid values.
 
+### Import age (T106)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: its `alerts` has no `import_max_age_days`, its
+`consent_warn_days` is `[14, 3]`, and it has no `ingest.fetch`. "Rejected at" a path means `ok: false` with exactly one
+issue, `invalid-schema`, at that path.
+
+- [ ] MA1 Approved tests: no approved test, helper or fixture changes, because none builds an `AlertsConfig` or compares a
+      whole returned `alerts` with its input. If an approved test fails, the phase stops and reports it.
+- [ ] MA2 Example: `config/example.json` has `alerts.import_max_age_days` `5`. It loads with `ok: true`, and the returned
+      `alerts.import_max_age_days` is `5`.
+- [ ] MA3 Absent: the fixture loads, and the returned `alerts` has the key `import_max_age_days` with the value `3`. With
+      `import_max_age_days` `3` in the input, the whole returned config deep-equals that one.
+- [ ] MA4 `alerts.import_max_age_days` accepts `1`, `2`, `5`, `3649` and `3650`. Each is returned unchanged, and the rest of
+      the returned config is the same as without the field.
+- [ ] MA5 `alerts.import_max_age_days` rejects `0`, `-0`, `-1`, `3651`, `0.5`, `1.5`, `3650.5`, `9007199254740992`, `"5"`,
+      `""`, `null`, `true`, `false`, `[]`, `[5]` and `{}` at `alerts.import_max_age_days`.
+- [ ] MA6 Keys: `alerts.import_max_age_day` `5` (misspelled) is rejected at `alerts.import_max_age_day`. With
+      `import_max_age_days` `5` and no `consent_warn_days`, the config is rejected at `alerts.consent_warn_days`, which
+      stays required.
+- [ ] MA7 No cross-field check; each of these loads, with `import_max_age_days` returned unchanged: `1`, `3`, `14` and `3650`
+      with `consent_warn_days` `[14, 3]`; `1` and `3650` with `ingest.fetch`
+      `{"overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30}`; `1` with `sync.times` `["06:00"]` and
+      `sync.max_fetches_per_day` `1`.
+- [ ] MA8 Together and without values: a config with `version` `2` and `import_max_age_days` `987654.5` gives exactly two
+      issues, at `version` and at `alerts.import_max_age_days`. With `import_max_age_days` `"zz-distinct-age-zz"` instead,
+      the paths are the same. No issue `message` and no `formatConfigIssues` line contains `987654.5` or
+      `zz-distinct-age-zz`.
+- [ ] MA9 Types and freezing (type-level test, plus `Object.isFrozen`): `Pick<AlertsConfig, "import_max_age_days">` is
+      exactly `{ readonly import_max_age_days: number }`, so the field is not optional in the type. The returned `alerts` is
+      frozen, both with `import_max_age_days` `5` and without the field.
+- [ ] MA10 Property tests (fast-check) check every T106 invariant below. The generators cover `import_max_age_days` absent,
+      valid and invalid, and integers inside, at and outside both bounds.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1757,6 +1834,18 @@ Property-test invariants (T099; generators as in TI10):
   `alerts.tax_card_gap_ore`: changing one of these to another value that is valid by its own rule adds or removes no
   issue.
 
+Property-test invariants (T106; generators as in MA10):
+- In every `ok` config, `alerts` has the key `import_max_age_days`, and its value is an integer from 1 to 3650.
+- The returned value is the one in the input, and `3` when the input has none.
+- For any integer `n` from −100 to 3750 set as `import_max_age_days` in a valid config, the config is valid exactly when
+  `n` is from 1 to 3650. When it is not, there is exactly one issue, at `alerts.import_max_age_days`.
+- For any JSON value other than an integer from 1 to 3650 set as `import_max_age_days`, there is exactly one issue, at that
+  field.
+- Removing `import_max_age_days` from a valid config keeps it valid, and changes nothing in the returned config but that
+  value, which becomes `3`.
+- Validity does not depend on how `import_max_age_days` relates to `alerts.consent_warn_days` or to the day counts of
+  `ingest.fetch`: changing one of these to another value that is valid by its own rule adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1924,6 +2013,10 @@ Tax card interest example (synthetic, T099):
 `"tax": {..., "income_year": 2030, "card_interest_ore": 10000000, "expected_interest_ore": 15000000}`. This loads with
 `ok: true`.
 
+Import age example (synthetic, T106): `"alerts": {..., "consent_warn_days": [14, 3], "import_max_age_days": 5}`. This loads
+with `ok: true`. Without `import_max_age_days` it also loads, and the returned value is `3`. With `0` it is rejected at
+`alerts.import_max_age_days`.
+
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
 Profiles (synthetic): `"p1": {..., "pending_has_stable_id": false, "pending_match": {"window_days": 3}}`
@@ -1981,6 +2074,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `sync.times` | `HH:MM[]` | required | Local times to fetch | `["06:00", "16:00"]` |
 | `sync.timezone` | IANA zone | required | Zone for `sync.times` | `"Europe/Oslo"` |
 | `alerts.consent_warn_days` | int[] | required | Days before consent expiry to warn | `[14, 3]` |
+| `alerts.import_max_age_days` | integer 1–3650 | `3` | Most calendar days between the last imported day of an account and today that is not an alert. A lower value reports a stopped import sooner, and more often a pause that ends by itself. No value turns the alert off (T106, `src/alerts/SPEC.md` § Config options) | `5` |
 | `alerts.balance_mismatch_tolerance_ore` | Money | required | Allowed difference before a balance alert | `0` |
 | `alerts.tax_card_gap_ore` | Money | required | Yearly withholding gap that triggers an alert | `200000` |
 | `actual.server_url` | `https://` URL, or `http://localhost` URL; no query, fragment, user info, backslash, whitespace or control character (T020); ASCII only, no `%` in the host, port 1–65535 (T030) | required | Actual Budget server; a port and a path are allowed; returned as written | `https://actual.example` |
@@ -2151,6 +2245,11 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A change to `tax.expected_interest_ore`, `tax.income_year` or `alerts.tax_card_gap_ore`, or a rule across them.
   - A warning when only one of the two amounts is set, or when an amount may belong to another year.
   - Computing the amount from the factor of the facts `tax.card.interest_factor.<year>`, or reading a tax card.
+- T106 leaves these out:
+  - Reading the setting (the alert command) and the alert itself (IA1 to IA10 of `src/alerts/SPEC.md`), each a follow-up
+    task (`src/alerts/SPEC.md` § Out of scope).
+  - A value that turns the alert off, or a number of days per bank or account.
+  - A change to the other fields of `alerts` or to `sync`, or a rule or warning across these fields.
 
 ## Open questions
 
@@ -2234,3 +2333,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   [U: decision] (T091, chosen in T086).
 - Where the tax card shows the interest it counts on, and which amounts are in it [U] (`src/tax/SPEC.md` § Open
   questions). Config does not depend on the answer: it takes one amount, and null when it is unknown (T099).
+- Whether 3 days is a good default for `alerts.import_max_age_days` shows in use [U] (`src/alerts/SPEC.md` § Open questions).
+  The user of the app can set another number (T106).
+- The bounds 1 and 3650 of `alerts.import_max_age_days` are technical range checks, not a bank's limit, so they are not
+  facts [U: decision] (T106, chosen in T103).
