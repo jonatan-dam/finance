@@ -58,7 +58,7 @@ criteria.
 - [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; waits at the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/alerts/SPEC.md` § Alert conditions (AL1 to AL12, invariants, examples A1 to A17, B1 to B6, P1 to P8), what the app
   remembers, what runs the alerts and what the sending part must do; the import rules of `src/alerts`; matching references in the specs
   of `src/reconcile`, `src/consent-command` and `src/check-command`. Commits: `T096: hand-off spec` (two).
