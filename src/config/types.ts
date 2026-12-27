@@ -283,8 +283,7 @@ export type AlertsConfig = {
   readonly balance_mismatch_tolerance_ore: Money;
   readonly tax_card_gap_ore: Money;
   /** Most calendar days between the last imported day of an account and today that is not an alert; integer 1–3650; 3 when absent (T106). */
-  // Stub: required in the SPEC (MA9); optional only until the schema returns the field.
-  readonly import_max_age_days?: number;
+  readonly import_max_age_days: number;
 };
 export type ActualConfig = {
   readonly server_url: string;

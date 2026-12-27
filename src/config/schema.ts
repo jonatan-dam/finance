@@ -463,6 +463,15 @@ const hosting = z.strictObject({
   access: z.literal("vpn-only", { error: "access must be vpn-only" }),
 });
 
+/**
+ * Largest `alerts.import_max_age_days` (SPEC § Import age, T106): a technical range bound, not a bank's
+ * limit, a rate or a tax value. Independent of MAX_FETCH_DAYS, which belongs to `ingest.fetch`.
+ */
+const MAX_IMPORT_AGE_DAYS = 3650;
+
+/** `alerts.import_max_age_days` when absent (SPEC § Import age, T106): a setting of the app, not a public fact. */
+const DEFAULT_IMPORT_MAX_AGE_DAYS = 3;
+
 const alerts = z.strictObject({
   channel: z.literal("email", { error: "channel must be email" }),
   to: z.email({ error: "to must be a valid e-mail address" }),
@@ -473,6 +482,12 @@ const alerts = z.strictObject({
     .min(1, { error: "consent_warn_days must not be empty" }),
   balance_mismatch_tolerance_ore: money,
   tax_card_gap_ore: money,
+  // Only an absent field gives the default; 0 and null are rejected, never read as "off" (T106).
+  import_max_age_days: int(
+    1,
+    MAX_IMPORT_AGE_DAYS,
+    "import_max_age_days must be an integer from 1 to 3650",
+  ).default(DEFAULT_IMPORT_MAX_AGE_DAYS),
 });
 
 /**
