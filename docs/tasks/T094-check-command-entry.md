@@ -68,8 +68,9 @@ still hold.
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. `docs/tasks/T094-plan.md` (5 steps, no open question) is ready for the plan gate.
-- **Done in the plan phase:** the plan. Commit: `T094: hand-off plan`. No code, test or SPEC was changed.
+- **Phase and state:** implement phase done, all 5 steps of the plan.
+- **Done:** `T094: add the entry file of the check command` and `T094: add the script finance:check`. No deviation from the plan. No
+  test, helper, fixture, SPEC, dependency or other script was changed.
 - **Proof: 87 tests in 4 files pass with the throwaway implementation. Shown to fail: 80 on the stubs, 2 on 19 deliberate faults, 0
   by the type check only. Not checked (names that existed before): 5.** Slow (over 1 s), each with a time limit of its own: the two
   tests of CE8 (2.6 s each), CE9 (1.1 s), and CE12 with a slow reader (1.5 s).
@@ -84,10 +85,12 @@ still hold.
   - `fixtures/check-command/entry-examples.json`: new fixture with K13 to K17.
 - **Not covered by a test:** the `package.json` half of CE1. The proof cannot change `package.json`, so the review checks the script
   by reading it, as for T081.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** on this branch 80 of the 261 tests in `src/check-command` fail until `main.ts` exists, as intended.
-  `pnpm typecheck` passes. `pnpm check` was not run.
-- **Files changed in the plan phase:** `docs/tasks/T094-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the code review and the security review, then the merge gate. The check by hand (H1 to H5, "Before first use") is
+  still open and belongs to the user of the app.
+- **Failing checks:** `pnpm test` inside the AI sandbox: 9 of 11226 tests fail, all B11 and B14 of `src/actual-sync` (known, see
+  `docs/STATUS.md`); not run outside the sandbox in this session. `pnpm check` would stop there, so its parts were run one by one:
+  typecheck, lint, format, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` all pass.
+- **Files changed:** `src/check-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC had no section "Entry file" before this task. The spec phase wrote it, with the anchor `entry-file` and 12 criteria, and
