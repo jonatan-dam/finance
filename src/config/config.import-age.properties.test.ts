@@ -2,7 +2,7 @@
 // (src/config/SPEC.md § Invariants › Property-test invariants (T106)). The generators cover
 // `alerts.import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 // Every value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig, valueOf } from "../../tests/helpers/config.js";

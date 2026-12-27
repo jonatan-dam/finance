@@ -1,5 +1,5 @@
 // T001 Money: allocation (SPEC.md § Money, allocation rules; acceptance criteria 15–16).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Money } from "./index.js";
 import { allocate, allocateByWeights, ore } from "./index.js";

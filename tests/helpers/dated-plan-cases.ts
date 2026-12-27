@@ -3,7 +3,7 @@
 // config accepts. The series and loan generators repeat those of the approved file
 // src/loans/schedule-from-config.rate-changes.properties.test.ts, which may not change (D17), in a shorter
 // form. Every value is synthetic. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/config
 import type {
   ExtraPaymentConfig,

@@ -1,6 +1,6 @@
 // T017 loans Amortisation: monthlyInterest (src/loans/SPEC.md § Amortisation › Rules › Interest;
 // acceptance criterion A1, example X5; the out-of-range RangeError of "Thrown errors").
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { RoundingMode } from "../core/index.js";
 import { monthlyInterest } from "./index.js";

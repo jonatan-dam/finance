@@ -2,7 +2,7 @@
 // § Dates, § Pending to booked step 1; acceptance criteria D17, D21). Each case has a single fault;
 // which error wins when several apply is not specified. An error yields no plan (no `value`).
 // fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

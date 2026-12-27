@@ -1,7 +1,7 @@
 // T073 consent command: property tests of readBankConsent (src/consent-command/SPEC.md § Invariants, "Stored
 // consent, options and reading (T073)"). Generated documents are saved through the real store, each as the next
 // revision of one bank in one store per property. Deterministic: a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import type { StoredDoc } from "../../tests/helpers/consent-command.js";

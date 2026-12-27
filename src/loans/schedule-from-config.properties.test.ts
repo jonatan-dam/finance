@@ -3,7 +3,7 @@
 // series of 1–5 adjacent periods in 2000–2060 (the last one open or closed), rates 0–30 % in steps of
 // 0.01 %, asOf in 2000–2060, both rate sources, and the loans and balances of M14. Every value is
 // synthetic. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig, LoanRate } from "../config/index.js";
 import type { Money } from "../core/index.js";

@@ -1,7 +1,7 @@
 // T033 config: property-test invariants of the loan schedule options (src/config/SPEC.md § Invariants ›
 // Property-test invariants (T033)). The generators cover the two options (present or absent), both kinds
 // of loan and both forms (term set, monthly_payment_ore). Every value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { expectIssueAt, validConfig, valueOf } from "../../tests/helpers/config.js";

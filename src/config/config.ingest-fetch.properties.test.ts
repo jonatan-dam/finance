@@ -1,6 +1,6 @@
 // T066 config, criterion FS10: property-test invariants for the ingest fetch options
 // (src/config/SPEC.md § Invariants › Property-test invariants (T066)). Every value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig, valueOf } from "../../tests/helpers/config.js";

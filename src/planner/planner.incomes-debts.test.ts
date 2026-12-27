@@ -1,7 +1,7 @@
 // T026 planner Scenarios: income and debt lines (src/planner/SPEC.md § Rules › Incomes, Debts;
 // acceptance criteria P9 and P10). Expected withholding and schedules come from the public APIs of
 // src/tax and src/loans, as the SPEC defines them.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

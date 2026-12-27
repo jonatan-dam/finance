@@ -1,6 +1,6 @@
 // T104 alerts: property tests for taxCardAlerts (src/alerts/SPEC.md § Invariants, the list "Tax-card gap"). Each
 // property counts what it met, and requires every kind at least once. All data is synthetic; amounts in øre.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { messageOf, tally } from "../../tests/helpers/alerts.js";

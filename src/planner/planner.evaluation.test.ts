@@ -1,7 +1,7 @@
 // T026 planner Scenarios: no-change scenarios, the interest deduction, determinism, and the
 // invariants over generated plans and scenarios (src/planner/SPEC.md § Rules › Interest deduction,
 // § Invariants; acceptance criteria P8, P20, P21, from T027 P32, and from T043 P37 and P38).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { expectValidMoney } from "../../tests/helpers/money.js";

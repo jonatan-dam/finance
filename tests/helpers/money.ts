@@ -1,7 +1,7 @@
 // Shared helpers for the Money tests (src/core/money.*.test.ts, T001).
 // The reference functions here follow the SPEC's definitions directly (exact rationals in bigint,
 // rounded once); they are a test oracle, not the implementation.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import type { MoneyResult, RoundingMode } from "../../src/core/index.js";

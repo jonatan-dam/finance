@@ -3,7 +3,7 @@
 // rounding never changes a stored amount). The formatting functions (W63 to W65) are tested in
 // planner-web.formatting.test.ts, the preview routes (W70) in planner-web.preview-routes.test.ts, and the
 // examples X31 and X32 in planner-web.examples.test.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

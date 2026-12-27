@@ -1,7 +1,7 @@
 // T003 withholding: month and year withholding (src/tax/SPEC.md § Acceptance criteria › Withholding
 // (T003) › Month and year withholding; § Rules › Month withholding, Year withholding, Sources;
 // synthetic examples 12–18).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

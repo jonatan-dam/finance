@@ -6,7 +6,7 @@
 // opened or ended the session. The
 // other four get saves that fail or conflict, a stop signal, an exception from a request, or the end of the process
 // around a request. A run after a crash uses the store that the crash left. Deterministic: fast-check with a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import type { StoredCurrent } from "../../tests/helpers/consent-command.js";

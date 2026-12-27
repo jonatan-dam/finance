@@ -6,7 +6,7 @@
 // (1–6 rows each, from rows 1 to termMonths + 2, both kinds), under all four option pairs, with maxRows
 // up to 1 200. The reference (tests/helpers/planned.ts) follows the Plan rules row by row. Every value is
 // synthetic. fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { RoundingMode } from "../core/index.js";
 import { allocate } from "../core/index.js";

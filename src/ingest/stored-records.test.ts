@@ -2,7 +2,7 @@
 // examples S1 to S6; the invariant on storedRecords). Most tests use a real store in a temporary directory;
 // a fake repository is used for store errors and for values that JSON cannot hold. A and B are the records
 // of the SPEC examples; every record is synthetic. Console is spied in every test.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { dumpStore } from "../../tests/helpers/import-data.js";

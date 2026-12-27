@@ -1,7 +1,7 @@
 // T044 planner-web: property tests for the three invariants marked (T044) in src/planner-web/SPEC.md §
 // Invariants, over generated baselines, scenarios and options. The seed is fixed, so that the checks on how
 // often a case came up give the same answer in every run. Every value is invented.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { formTo } from "../../tests/helpers/html.js";

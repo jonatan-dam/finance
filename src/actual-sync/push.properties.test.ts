@@ -4,7 +4,7 @@
 //
 // Generated data is synthetic: up to seven record ids, each with or without a record, with zero to three
 // entries in Actual that match the record or not, around the start date 2026-03-01.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

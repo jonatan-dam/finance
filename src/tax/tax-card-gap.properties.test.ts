@@ -1,6 +1,6 @@
 // T100 tax-card gap: the property tests of src/tax/SPEC.md § Invariants › Tax-card gap, over random interest amounts
 // from 0 to the largest safe integer and synthetic rates from 0 to 100 %.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { decimalToRational, expectValidMoney } from "../../tests/helpers/money.js";

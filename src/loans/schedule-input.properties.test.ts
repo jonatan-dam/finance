@@ -3,7 +3,7 @@
 // asOf in 2000–2060, payment_day 1–31, term_months 1–600, balance 0–10¹⁰ øre, rate 0–30 % in steps of
 // 0.01 %, both kinds of loan, with and without monthly_payment_ore. Every value is synthetic.
 // fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig } from "../config/index.js";
 import { amortisationSchedule, scheduleFromPayment, scheduleInputFromConfig } from "./index.js";

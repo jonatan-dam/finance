@@ -1,7 +1,7 @@
 // T089 reconcile: property tests for compareBalances (src/reconcile/SPEC.md § Invariants, the list for
 // `compareBalances`; also BC4 and BC7). Few different days, amounts and numbers, so that gaps are solved, days are
 // equal and records arrive late. A property about results counts the kinds it met. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { m, mar } from "../../tests/helpers/ingest.js";

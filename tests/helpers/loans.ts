@@ -1,7 +1,7 @@
 // Shared helpers for the loans Amortisation tests (src/loans/amortisation.*.test.ts, T017).
 // The reference functions follow the Rules of src/loans/SPEC.md § Amortisation directly (exact
 // rationals in bigint, rounded once); they are a test oracle, not the implementation.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import type { Money, Rate, RoundingMode } from "../../src/core/index.js";

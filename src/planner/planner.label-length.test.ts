@@ -2,7 +2,7 @@
 // (src/planner/SPEC.md § Rules › Plan validation rule 1, § Scenario document, § Name and label length;
 // acceptance criteria P34, P35, P36 and the length invariant; E31 and E32 are in
 // planner.examples.test.ts). T029 changes no behaviour, so these tests pass on the existing code.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { type JsonObject, readJson, setAt } from "../../tests/helpers/json.js";

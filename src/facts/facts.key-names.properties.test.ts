@@ -1,7 +1,7 @@
 // T028 facts: property-test invariants for key names in issue paths (src/facts/SPEC.md § Invariants ›
 // Property-test invariants (T028)). Only the unknown key names are generated, each with the value 1; the
 // documents are the synthetic fixtures. The SPEC describes what the code already does, so these pass.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { factsDoc, issuesOf, taxDoc } from "../../tests/helpers/facts.js";

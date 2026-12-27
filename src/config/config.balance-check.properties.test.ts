@@ -2,7 +2,7 @@
 // (src/config/SPEC.md § Invariants › Property-test invariants (T087)). The generators cover balance_check
 // absent, valid and with invalid fields on both profiles of fixtures/config/valid.json, and
 // balance_check_from absent, valid and invalid on both accounts. Every value is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { issuesOf, validConfig, valueOf } from "../../tests/helpers/config.js";

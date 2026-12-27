@@ -1,5 +1,5 @@
 // T001 Money: parsing and formatting (SPEC.md § Money, parsing rules; acceptance criteria 4–6).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { MoneyParseError } from "./index.js";
 import { ore, parseMoney, toDecimalString, ZERO } from "./index.js";

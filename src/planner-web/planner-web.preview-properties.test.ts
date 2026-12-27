@@ -2,7 +2,7 @@
 // Invariants, for the JSON routes: no write (P7), no planner data without a session and token (P8),
 // the shape of every amount (P9), and a preview that shows what the compare page shows after saving
 // (P10). The handler is called directly. Every value is invented.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { readableText } from "../../tests/helpers/html.js";

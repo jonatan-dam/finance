@@ -2,7 +2,7 @@
 // against an in-memory map, also with the store closed and reopened; revisions grow by 1 and never come back;
 // and a stored blob opens only with its own key, bank id and revision. Deterministic: the fixed seed of
 // tests/helpers/scenarios.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { consentRow, consentRows, openConsent } from "../../tests/helpers/consents.js";

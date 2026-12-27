@@ -3,7 +3,7 @@
 // the invariant about any bytes in any pieces). Real processes: the stand-in with `serveLibrary`, and the raw
 // one of tests/helpers/library-raw.ts, which sends exactly the bytes that a test asks for. Unless a test is
 // about the time limit, the limit is much longer than the test may take.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

@@ -1,7 +1,7 @@
 // T013 Rate helpers: multiplyDivide, the exact m × rate ÷ divisor rounded once
 // (SPEC.md § Money › Rate helpers, "multiplyDivide"; acceptance criteria R8–R11, and the R13
 // property tests with 18- and 20-decimal rates and amounts near the safe limit).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Money, Rate, RoundingMode } from "./index.js";
 import { multiply, multiplyDivide, negate, ore, parsePercent, parseRate, toOre } from "./index.js";

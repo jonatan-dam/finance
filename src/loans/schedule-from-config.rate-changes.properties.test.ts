@@ -7,7 +7,7 @@
 // the fixed seed of tests/helpers/money.ts.
 // Amended by T040 (criterion D17): the expected result built from singleRateScheduleOf has planned rows
 // (extra 0, capitalised 0, holiday null). composeReference follows the T040 composition.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { IsoDate, LoanConfig, LoanRate } from "../config/index.js";
 import type { Money, Rate } from "../core/index.js";

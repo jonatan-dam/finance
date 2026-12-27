@@ -1,5 +1,5 @@
 // T001 Money: arithmetic and comparison (SPEC.md § Money; acceptance criteria 7–9).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   abs,

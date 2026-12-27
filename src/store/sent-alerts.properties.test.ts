@@ -2,7 +2,7 @@
 // model test against an in-memory revision and list, also with the store closed and reopened; revisions grow by 1
 // and never come back; a list that is not strictly ascending is refused; and a stored blob opens only with its
 // own key and revision. Deterministic: the fixed seed of tests/helpers/scenarios.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { dumpStore } from "../../tests/helpers/import-data.js";

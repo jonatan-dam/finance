@@ -2,7 +2,7 @@
 // § Acceptance criteria › Pushed lists PL3–PL5). A model test against an in-memory map, also with the store
 // closed and reopened between calls; rejected calls change no row; and the stored blob never shows its
 // content. Deterministic: the fixed seed of tests/helpers/scenarios.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

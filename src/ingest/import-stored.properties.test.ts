@@ -2,7 +2,7 @@
 // T068). For any sequence of responses, each stored as step 6 of a run does and then imported: the records
 // and events are those of planImport and applyPlan alone, a repeated call changes nothing, and the written
 // state passes "Checks on read". A real store in a temporary directory; all data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { dumpStore } from "../../tests/helpers/import-data.js";

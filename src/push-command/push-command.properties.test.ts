@@ -3,7 +3,7 @@
 // call, or a refusal before the client), run with the fake client of src/actual-sync's Connection tests in
 // a marked setup. `runPush` is wrapped in a spy that calls the real function, so the test sees each run's
 // outcomes. Deterministic: fast-check with a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

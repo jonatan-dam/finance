@@ -1,6 +1,6 @@
 // T073 consent command: property test of aggregatorOptions (src/consent-command/SPEC.md § Invariants, "Stored
 // consent, options and reading (T073)"). Deterministic: a fixed seed.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { CONFIG, factId, factsWith, type Key, KEYS } from "../../tests/helpers/consent-command.js";

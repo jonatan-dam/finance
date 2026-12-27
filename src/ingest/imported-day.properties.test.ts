@@ -2,7 +2,7 @@
 // F43). After each import in any sequence of responses it gives the latest `window.to` imported so far, and
 // for any valid saved state exactly its `importedTo`, but stored-invalid when a key is missing or added. A real
 // store in a temporary directory; the seed is fixed in tests/helpers/scenarios.ts. All data is synthetic.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

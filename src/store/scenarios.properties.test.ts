@@ -1,7 +1,7 @@
 // T015 scenarios: property tests (src/store/SPEC.md § Invariants › Scenarios and baseline (property
 // tests, T015), the scenario items; the baseline item is in baseline.test.ts). fast-check runs are
 // deterministic (fixed seed in tests/helpers/scenarios.ts). Console is spied in every test (S38).
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {

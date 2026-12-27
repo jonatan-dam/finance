@@ -2,7 +2,7 @@
 // A rate is generated as a recipe (how to build it with the public API) and built inside the
 // property, so a failing case shrinks to a readable recipe. The exact value of a recipe is computed
 // here from its decimal strings in bigint: a test oracle that follows the SPEC, not the implementation.
-import fc from "fast-check";
+import * as fc from "fast-check";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import type { Rate } from "../../src/core/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core

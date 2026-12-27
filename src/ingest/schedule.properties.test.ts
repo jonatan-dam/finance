@@ -2,7 +2,7 @@
 // acceptance criteria F2 to F5). An account starts without a state and is asked at instants that jump back
 // and forth around the clock changes of 2026; each `fetch` is saved as step 5 of § Order of a run does.
 // All data is synthetic; fast-check runs with the fixed seed of tests/helpers/money.ts.
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import "../../tests/helpers/money.js"; // fixed fast-check seed and run count (fc.configureGlobal)
