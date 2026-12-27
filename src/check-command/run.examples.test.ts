@@ -1,6 +1,7 @@
-// T093 check command: the examples K1 to K12 (src/check-command/SPEC.md § Synthetic examples; criterion CK12). A real
-// store in a temporary directory, filled with the data of examples B1 to B12 of src/reconcile/SPEC.md. `command` also
-// checks after every run what holds for all of them (tests/helpers/check-command.ts).
+// T093 check command: the examples K1 to K12 (src/check-command/SPEC.md § Synthetic examples; criterion CK12), and T095:
+// K18 to K25, with the transfers (CT11). A real store in a temporary directory, filled with the data of examples B1 to
+// B12 of src/reconcile/SPEC.md and with the records of the example. `command` also checks after every run what holds for
+// all of them (tests/helpers/check-command.ts).
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -13,6 +14,8 @@ import {
   machine,
   storedFor,
 } from "../../tests/helpers/check-command.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { machineOf, type TransferSetup } from "../../tests/helpers/check-transfers.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { profileIn, putSecret, withStore } from "../../tests/helpers/consent-give.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -40,15 +43,16 @@ type RawExample = {
   readonly out: readonly string[];
   readonly err: readonly string[];
   readonly exit: 0 | 1 | 2;
-};
+} & TransferSetup;
 const { examples } = readJson("fixtures/check-command/examples.json") as unknown as {
   readonly examples: readonly RawExample[];
 };
 
 if (
-  examples.map(({ name }) => name.split(" ")[0]).join() !== "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12"
+  examples.map(({ name }) => name.split(" ")[0]).join() !==
+  "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12,K18,K19,K20,K21,K22,K23,K24,K25"
 )
-  throw new Error("the fixture must hold K1 to K12, each once");
+  throw new Error("the fixture must hold K1 to K12 and K18 to K25, each once");
 
 const pendingIncluded: Edit = (doc) => {
   (profileIn(doc).balance_check as JsonObject).includes_pending = true;
@@ -70,7 +74,7 @@ function withRawRef(
   return { ...stored, records };
 }
 
-/** The stored data of an example; undefined when it has no store file. */
+/** What `stored` and `raw_ref` of an example say of the stored data; undefined without `stored`. */
 function dataOf({ stored, raw_ref }: RawExample): Data | undefined {
   if (stored === undefined || raw_ref === undefined) return stored;
   const { account } = raw_ref;
@@ -80,11 +84,11 @@ function dataOf({ stored, raw_ref }: RawExample): Data | undefined {
 
 describe("CK12 the examples of the SPEC", () => {
   it.each(examples.map((e) => [e.name, e] as const))("%s", async (_name, e) => {
-    const data = dataOf(e);
+    const { edits = [], ...data } = machineOf(e, dataOf(e));
     const setup = await machine({
       accounts: e.accounts ?? DEFAULT_ACCOUNTS,
-      edits: e.includes_pending === true ? [pendingIncluded] : [],
-      ...(data === undefined ? {} : { data }),
+      edits: [...edits, ...(e.includes_pending === true ? [pendingIncluded] : [])],
+      ...data,
     });
     if (e.wrong_key === true) putSecret(setup, "store-key", `${"8".repeat(64)}\n`);
     const ran = await command(setup, {

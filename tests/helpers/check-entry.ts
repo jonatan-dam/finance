@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { closeSync, cpSync, openSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AccountPlan, type Data, machine, PREFIX } from "./check-command.js";
+import { machineOf, type TransferSetup } from "./check-transfers.js";
 import { putSecret, type Setup } from "./consent-give.js";
 import { tempDir } from "./files.js";
 import {
@@ -50,7 +51,7 @@ type Example = Expected & {
   readonly stored?: Data;
   readonly accounts?: readonly AccountPlan[];
   readonly wrong_key?: boolean;
-};
+} & TransferSetup;
 export type EntryExample = Expected & {
   readonly name: string;
   readonly args?: readonly string[];
@@ -74,14 +75,14 @@ export type ReadyExample = {
   readonly expected: Outcome;
 };
 
-/** The setup, the arguments and the outcome of one of the examples K1 to K12, such as "K2". */
+/** The setup, the arguments and the outcome of one of the examples K1 to K12 and K18 to K25, such as "K2". */
 export async function ready(id: string): Promise<ReadyExample> {
   const found = examples.find(({ name }) => name.startsWith(`${id} `));
   if (found === undefined) throw new Error(`no example ${id}`);
   const { accounts, stored } = found;
   const setup = await machine({
     ...(accounts === undefined ? {} : { accounts }),
-    ...(stored === undefined ? {} : { data: stored }),
+    ...machineOf(found, stored),
   });
   if (found.wrong_key === true) putSecret(setup, "store-key", `${"8".repeat(64)}\n`);
   return { setup, args: found.args ?? [], expected: outcomeOf(found) };

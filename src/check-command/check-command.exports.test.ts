@@ -128,9 +128,9 @@ describe("CK1 imports", () => {
     expect(importers).toEqual([START]);
   });
 
-  it("of src/reconcile, only checkBalances and types are used", () => {
+  it("CT1 of src/reconcile, only checkBalances, findTransfers and types are used", () => {
     const values = sources.flatMap(({ text }) => valuesFrom(text, "../reconcile/index.js"));
-    expect([...new Set(values)]).toEqual(["checkBalances"]);
+    expect([...new Set(values)].sort()).toEqual(["checkBalances", "findTransfers"]);
   });
 });
 

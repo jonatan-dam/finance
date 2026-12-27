@@ -72,17 +72,26 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate, waits for the spec gate.
-- **Repaired:** CK10 is amended by CT9: it said 0 where CT9 gives 2 for transfers that are `error`. A search for the same kind of
-  conflict also gave: CK9 amended by CT10; the exit codes in `src/reconcile/SPEC.md` § What runs the check and in
-  `src/check-command/CLAUDE.md` name the transfers; the text under the table of approved tests names the two exact lists of examples.
-- **Done:** `src/check-command/SPEC.md` has the line of the transfers, `--show-transfers`, the order, messages and exit codes, CT1 to
-  CT11, the approved tests that change, the invariants, the examples K18 to K25 and the checks by hand H6 and H7. The import rule in
-  `src/check-command/CLAUDE.md` allows `findTransfers`, and `src/reconcile/SPEC.md` names this task. Commit: `T095: hand-off spec`.
-- **Next step:** after the spec gate, the tests phase: the tests of CT1 to CT11, and the changes in the table "Approved tests that this
-  part changes" only.
-- **Failing checks:** none. No code changed, and the tests were not run in this session.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress. All tests are written; the proof is not complete.
+- **Done:** the tests of CT1 to CT11 and of the invariants, and the changes in the table "Approved tests that this part changes".
+  Commit: `T095: hand-off tests`. New tests, by file in `src/check-command/`:
+  - `check-command.exports.test.ts`: CT1.
+  - `output.transfers.test.ts`: CT5 and CT6.
+  - `run.transfers.refusals.test.ts`: CT2, CT3 and CT4.
+  - `run.transfers.test.ts`: CT7, CT8, CT9 and CT10.
+  - `run.transfers.properties.test.ts`: the invariants that name `--show-transfers` or the transfers.
+  - `entry.transfers.test.ts`: CT11 with the entry file (K19, K20, K22).
+  - `run.examples.test.ts`: CT11, the examples K18 to K25, which are in `fixtures/check-command/examples.json`.
+- **Next step:** find why the first property test of `run.transfers.properties.test.ts` fails in the proof. The cause is unknown: it
+  can be the test (its generator, or a kind of case that it requires and never sees) or the throwaway code. Correct what does not
+  follow the SPEC, then run `pnpm test:prove` until it prints `Proof:`, and put that line here. `.scratch/` is still there.
+- **Failing checks:** `pnpm test:prove`: NOT PROVEN, 1 test does not pass with the throwaway implementation (the one above). The proof
+  stopped there, so lint and all other tests with that implementation, and the deliberate faults, have not been checked yet.
+  `pnpm test` fails until the implement phase, as intended. `pnpm format:check` gave 2 errors: one is `.mcp.json`, a placeholder
+  of the sandbox; the other was not looked at. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** the test files above, `run.refusals.test.ts`, `run.results.test.ts` and `types.ts` (two comments, as in the SPEC)
+  in `src/check-command/`; `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `tests/helpers/check-transfers.ts` (new);
+  `fixtures/check-command/examples.json`, `fixtures/check-command/entry-examples.json`; `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase writes at most 12 criteria of its own for this part. It names the approved tests of T093 and T094 that change, such
