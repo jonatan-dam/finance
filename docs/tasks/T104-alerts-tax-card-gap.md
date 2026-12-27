@@ -37,7 +37,7 @@ their wording get `taxCardAlerts`, `src/core/index.ts` and the types of `src/tax
       hold the value. The examples T1 to T10 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the key and the two texts (commit "T104: key and texts of the tax-card gap alert"), and `taxCardAlerts` in place of the stub
   (commit "T104: decide whether the tax-card gap is an alert"). All 165 tests of `src/alerts` pass, which covers TA1 to TA4. No test,
   helper, fixture, SPEC or `package.json` changed in this phase.
