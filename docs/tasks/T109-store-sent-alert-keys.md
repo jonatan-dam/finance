@@ -61,8 +61,10 @@ test that names 5 as the version that is too new uses 6. The implementer changes
 - [ ] SA8 Every Sent alerts example (N1 to N11) passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T109-plan.md` (5 steps) is ready for the plan gate.
-- **Done:** the spec phase (commit `T109: hand-off spec`); tests for SA1 to SA8 and the invariants, the amended approved tests, and
+- **Phase and state:** implement phase done; all 5 steps of `docs/tasks/T109-plan.md` are built, without deviations. Ready for review.
+- **Done in the implement phase:** commits `T109: add the subkey and associated data of the sent alerts`, `T109: share the check of a
+  sorted list` and `T109: store the keys of sent alerts, with migration 5`. The stub in `src/store/index.ts` is gone.
+- **Done before:** the spec phase (commit `T109: hand-off spec`); tests for SA1 to SA8 and the invariants, the amended approved tests, and
   the interface stub (commit `T109: hand-off tests`); the plan (commit `T109: hand-off plan`). New test files:
   - `src/store/sent-alerts.open.test.ts`: SA1 (exports, required field, the repositories do not touch each other) and SA2 (migration 5,
     stores of version 1 to 4, a version that is too new, a table in the way, another key).
@@ -77,12 +79,14 @@ test that names 5 as the version that is too new uses 6. The implementer changes
   in `tests/helpers/import-data.ts`. The version-2 store with a table in the way (CO2) stops at version 3, without `sent_alerts`.
 - Proof: 235 tests in 11 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 110 on 31 deliberate faults, 3 by
   the type check only. Not checked (names that existed before): 11. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: start with step 1 of the plan and do steps 1 to 4 in one session. The stub to
-  replace is at the end of `src/store/index.ts`.
-- **Failing checks:** `pnpm test`: 111 tests of `src/store` and `src/check-command` fail on the stub, as they should until the task is
-  built; the other 1490 of these two modules pass. `typecheck` and `lint` pass. The rest of `pnpm check` was not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T109-plan.md` (new), this file and `docs/STATUS.md`; in the tests phase the test files
-  above, `tests/helpers/sent-alerts.ts` (new), `tests/helpers/import-data.ts`, `src/store/index.ts` and `src/store/types.ts`.
+- **Next step:** the review and the security pass, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 12304 tests fail, all in B11 and B14 of `src/actual-sync`. `docs/STATUS.md` lists these as failing in
+  the AI sandbox only [L]; that module imports nothing from `src/store`. They were not run on the base commit or outside the sandbox in this
+  session, so CI must confirm them. All tests of `src/store` and `src/check-command` pass. The parts of `pnpm check` were run one by one:
+  `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass; `format:check` ends with
+  exit code 0 and reports only a sandbox placeholder file that it may not read.
+- **Files changed:** in the implement phase `seal.ts`, `args.ts`, `pushed-lists.ts`, `sent-alerts.ts` (new), `calls.ts`, `schema.ts`,
+  `open.ts`, `types.ts` and `index.ts` in `src/store`, this file and `docs/STATUS.md`. No test, helper, fixture, SPEC or `package.json`.
 - For the review: that `save` takes the write lock before it reads the revision cannot be shown inside one process [L]. The tests show only
   that a held lock gives `storage` and that a late `save` gives `revision-conflict`.
 
