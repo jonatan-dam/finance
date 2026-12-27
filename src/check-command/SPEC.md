@@ -894,7 +894,7 @@ Not part of the command:
   Actual.
 - Creating or linking transfers in Actual, storing pairs, and letting the user of the app confirm, reject or settle one.
 - Naming records without a partner, and a shorter list of transfers, for example of one account, of a period or up to a number.
-- Comparing Actual's balance with the bank's balance: the push command, with a spec of its own.
+- Comparing Actual's balance with the bank's balance: the push command (`src/push-command/SPEC.md` §Balance in Actual, T111).
 - Alerts (`src/alerts/SPEC.md` §What runs the alerts): their own command calls `checkBalances` itself, not this command.
 - Judging the tax-card gap, with `alerts.tax_card_gap_ore` or otherwise: the alert for it (T104). Changing how it is computed
   (`src/tax`), what was already withheld, and what to do about a gap: the runbook `docs/runbooks/tax-card-check.md`, which has its own

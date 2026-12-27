@@ -27,6 +27,9 @@ The command is built in three tasks, each tested and merged on its own:
 3. T084: the stored records as the source, and `--records` as an option. `main.ts`, the `package.json` script and the
    types of the public API stay as they are.
 
+T111 specified a further part, which is not built yet: comparing the balance that is read back from Actual with the bank's stored balance
+(§Balance in Actual).
+
 ## Public API (TypeScript signatures)
 
 <a id="push-command"></a>
@@ -367,6 +370,275 @@ H1 is also the first successful `open` with the real library and a server, and s
 `actual.api.budget_list`. A good result does not change the label of a fact by itself. H8 answers the question about
 inherited descriptors only for the machine where it is done, so it is repeated where the app is installed.
 
+<a id="balance-in-actual"></a>
+
+### Balance in Actual
+
+Specified by T111, **not built yet** (§Out of scope has the tasks). Until then the rest of this SPEC describes the command as it is;
+"What this changes" below lists what the section changes there.
+
+After a push of stored records, the command compares the balance that it read back from Actual with the bank's stored balance, for
+each mapped account, and prints one line about it. The balance check of `src/reconcile` reads only stored records. This comparison also
+sees what is wrong in Actual itself: an entry that counts twice, one that is missing, or a wrong starting balance. It reads and reports.
+It never writes a balance or an entry in Actual, proposes no correction (ADR 0014) and stores no result.
+
+#### Who does what
+
+- **`src/actual-sync`** stays as it is. `runPush` returns `balance` for each `done` account (`src/actual-sync/SPEC.md` §Connection).
+- **`src/reconcile`** gets the comparison and the reading of the stored balances, because it has the rules for a usable balance, the
+  sign and the tolerance. It gets Actual's balance as an amount, and still imports nothing of `src/actual-sync`.
+- **`src/push-command`** calls the two, and holds only the order, the lines and the exit code.
+
+All of this is exported through `src/reconcile/index.ts`, next to what is there:
+
+```ts
+import type { IsoDate, Money } from "../core/index.js";
+import type { AccountConfig, InstanceConfig } from "../config/index.js";
+import type { IngestRecord } from "../ingest/index.js";
+import type { ImportRepository } from "../store/index.js";
+
+// ---- Compare (pure) ----
+
+/** What the store and the config say about the balances of one account. The types of the fields are those of the balance check. */
+export type StoredBalances = {
+  readonly balances: readonly SavedBalance[];
+  /** The latest day up to which transactions were imported; null when none were. */
+  readonly importedTo: IsoDate | null;
+  readonly rules: BalanceCheckRules;
+};
+
+/** Everything the comparison of one account needs. */
+export type ActualComparisonInput = StoredBalances & {
+  /** The booked records that were pushed, those from before `startDate` included. */
+  readonly records: readonly BookedAmount[];
+  /** `actual.start_date` of the account. */
+  readonly startDate: IsoDate;
+  /** `cleared` of the balance read back from Actual. */
+  readonly cleared: Money;
+};
+
+/** The result when a stored balance could be used. */
+export type ActualComparison = {
+  /** "unconfirmed": there is a difference, but the balance before the newest one does not show it, or there is none. */
+  readonly kind: "equal" | "mismatch" | "unconfirmed";
+  /** The day of the stored balance that was used. */
+  readonly day: IsoDate;
+  /** Positive when the bank's balance is higher than Actual's. Also given when it is within the tolerance. */
+  readonly difference: Money;
+};
+
+/** Nothing could be compared. It never means that the balance is right. */
+export type ActualUnknown = {
+  readonly kind: "unknown";
+  readonly reason: "not-configured" | "balance-includes-pending" | "no-usable-balance";
+};
+
+/** Compares Actual's cleared balance of one account with the newest usable balance of the bank. Pure. `RangeError` as in "Wrong input". */
+export function compareWithActual(input: ActualComparisonInput): ActualComparison | ActualUnknown;
+
+// ---- Read and check ----
+
+export type ActualCheckError = {
+  readonly kind: "error";
+  readonly code: "storage" | "stored-invalid" | "amount-out-of-range";
+};
+
+/** What reading the stored balances of one account gives. */
+export type StoredBalancesResult =
+  | { readonly kind: "read"; readonly value: StoredBalances }
+  | ActualUnknown
+  | ActualCheckError;
+
+/** Reads the balances and the imported day of one account. Called before its records are read. Only reads. Never rejects. */
+export function readStoredBalances(
+  imports: ImportRepository,
+  account: AccountConfig,
+  config: InstanceConfig,
+): Promise<StoredBalancesResult>;
+
+/** What was pushed for one account, and what Actual then held. */
+export type PushedAccount = {
+  readonly accountId: string;
+  readonly startDate: IsoDate;
+  /** The records given to the push, as `storedRecords` gave them. */
+  readonly records: readonly IngestRecord[];
+  readonly cleared: Money;
+};
+
+/** The result for one account that was pushed. Pure; never throws. */
+export function checkActualBalance(
+  stored: StoredBalancesResult,
+  pushed: PushedAccount,
+): ActualComparison | ActualUnknown | ActualCheckError;
+```
+
+#### What is compared
+
+**Actual's side** is `cleared` of `ActualBalance`: every cleared or reconciled entry of the account, whoever made it. That is the starting
+balance, the pushed booked records, and cleared entries that the user of the app typed in. `uncleared` is not compared. It holds the
+pending items, which the bank's booked balance does not have either, and entries typed in that are not cleared.
+
+**The bank's side** is a stored balance plus the booked records that the store got after it. Which stored balances are **usable** follows
+the four rules of `src/reconcile/SPEC.md` §Which balances are used, unchanged, and one more:
+
+5. The balance's `day` is not before `startDate`. Before that day Actual's starting balance can hold transactions that the store does
+   not have yet.
+
+Unlike the balance check, one usable balance is enough. For a usable balance `k`:
+
+- `amount(k)` is its amount, with the sign turned round for `owed_positive`, as in `src/reconcile/SPEC.md` §Gaps.
+- `bank(k)` is `amount(k)` plus the amounts of all booked records whose number is **above** the number of `k`. A record at or below it is
+  already part of the balance (`src/reconcile/SPEC.md` §Which records count for a balance). Booking dates do not decide this. A record
+  from before `startDate` counts too: it is not pushed, but it belongs in the starting balance.
+- `difference(k)` is `bank(k) − cleared`.
+
+So the bank's side always covers the same booked records as Actual does, also when the newest usable balance is some days old.
+
+#### Result
+
+With no usable balance the result is `unknown` with `no-usable-balance`. Else `n` is the usable balance with the highest number, and
+`p` the usable balance with the highest number below it, if there is one. `day` is that of `n`, and `difference` is `difference(n)`:
+
+1. `|difference(n)| ≤ toleranceOre`: `equal`.
+2. Else, if there is a `p` and `|difference(p)| > toleranceOre`: `mismatch`.
+3. Else `unconfirmed`. Either only the newest balance shows a difference, as when the bank's list of transactions is behind its balance
+   by one fetch, or there is no other balance yet to confirm it. The next import with a usable balance decides.
+
+The tolerance is that of the balance check. Here it applies to the whole difference, not to a change of it.
+
+#### Wrong input
+
+`compareWithActual` throws `RangeError`, with a message that names only the argument, in the cases that `src/reconcile/SPEC.md` §Wrong
+input checks first (a `number`, two balances with one number, `toleranceOre`), and when `cleared` is not a safe integer. This is checked
+before anything else, so also when the result would be `unknown`.
+
+It also throws `RangeError` when `bank(n)` or `difference(n)` is outside the safe range (below `-Number.MAX_SAFE_INTEGER` or above
+`Number.MAX_SAFE_INTEGER`), and when `bank(p)` or `difference(p)` is and rule 2 above needs it. These values are exact: a partial sum
+outside the range is no fault. The order of `balances` and `records` has no effect, neither on the result nor on whether the function
+throws.
+
+#### Reading and checking
+
+`readStoredBalances` first calls `balanceCheckRules`. Without rules the result is `unknown` with its reason, and nothing is read. Else it
+reads `imports.balances` and then `storedImportedTo`, once each, and checks what each read gives before the next starts, as
+`checkBalances` does (`src/reconcile/SPEC.md` §Reading the stored data, for the checks of a stored balance too). It does not read the
+records. Its codes are `storage` and `stored-invalid`, as there; a missing, malformed or damaged value is one of the two and is never
+repaired or skipped.
+
+`checkActualBalance` returns a `stored` that is not `read` as it is. Else it takes the booked ones of `records`, with the number from
+their `rawRef`, and calls `compareWithActual`. A booked record without a booking date, or with a `rawRef` that does not have the form of
+`src/reconcile/SPEC.md` §Reading the stored data for `accountId`, gives `stored-invalid`. A `RangeError` gives `amount-out-of-range`. Pending and vanished records are not looked at.
+
+#### In the push command
+
+Only a push of stored records compares. With `--preview` nothing has been written, so Actual can still miss what the plan would create, and
+`runPush` gives no balance. With `--records` the records are a test input that has nothing to do with the stored balances. In both
+cases the command does not call `readStoredBalances` and prints no line about a balance; everything is as without this section.
+
+Added to §Order of a command:
+
+- **Step 1**, after the other arguments: with `--show-amounts`, `stdoutIsTerminal` must be true. Else the command gives 1 with the message
+  below, before the config is read.
+- **Step 7**: for each mapped account, `readStoredBalances` comes right before its `storedRecords`. An import at the same time can then only
+  add records with higher numbers than these balances, and the records compared are exactly the ones pushed. A result other
+  than `read` holds nothing back: the account is pushed as always.
+- **Step 12**: after the account lines, `checkActualBalance` for each `done` account, with the records given to `runPush` and
+  `balance.cleared`. No client or store call is made for it. Kept entries, `differences` above 0, a failed save, a `closeError` and a
+  signal do not change whether or how a `done` account is compared.
+
+The comparison changes no client call, no saved list, no line on `err` and no other line on `out`.
+
+**Lines.** After all account lines comes one line on `out` for each mapped account, in config order:
+
+| When | Line |
+|---|---|
+| `equal`, `mismatch` or `unconfirmed` | `balance of <id>: <kind>` |
+| the same, with `--show-amounts` | `balance of <id>: <kind>, bank's balance of <day>, difference <amount> kr` |
+| `unknown` | `balance of <id>: unknown, <reason>` |
+| the account is not `done`: `invalid`, `too-many-deletes`, `not-done`, `not-found`, `closed`, or left out | `balance of <id>: unknown, not-pushed` |
+| `error` | `balance of <id>: error, <code>` |
+
+- An account without `actual` has no such line: it has no balance in Actual. When the command prints no account lines (exit code 1, no
+  mapped account, or an exception), it prints no balance lines either.
+- An account that is not `done` is always `not-pushed`, whatever its stored balances gave. What Actual holds for it was not read back.
+- `<day>` is the result's `day`. `<amount>` is `toDecimalString` of `src/core`, as in the check command: kroner with two decimals, a
+  point, and `-` when it is negative.
+- So without `--show-amounts` no line has an amount or a day, and with it no line has a balance itself, only the difference.
+
+**`--show-amounts`** is a new argument: optional, at most once, in any order with the others. The usage message becomes
+`usage: [--preview] [--records <absolute path>] [--show-amounts]`. The new refusal is `--show-amounts needs a terminal as standard output`.
+With `--preview` or `--records` it is accepted and changes nothing, but it still needs the terminal. `PushCommandIo` gets this field, which
+`main.ts` sets to `process.stdout.isTTY === true` in its step 5:
+
+```ts
+  /** True only when stdout is a terminal; `--show-amounts` is refused without it. */
+  readonly stdoutIsTerminal: boolean;
+```
+
+**Exit code.** 2 and never 0 when a balance is `mismatch` or `error`, also when everything was pushed and saved: something needs attention.
+`equal`, `unconfirmed` and `unknown` do not change the code, as in the check command. So 0 does not mean that every balance is right; the
+line of an account that could not be compared says `unknown`. `--show-amounts` does not change the code.
+
+#### What a difference can mean
+
+The command names the difference and never the cause. These are for the user of the app; none of them is detected:
+
+| Seen | Possible cause |
+|---|---|
+| The same difference at every push since the first one | The starting balance is wrong. When it is missing or not cleared, the difference is the whole starting balance. It must be the bank's booked balance at the end of the day before `start_date`, of the type that `balance_type` names, and a debt is negative in Actual whatever `sign` says |
+| Positive, the size of one expense | The expense counts twice in Actual: a cleared entry typed in by hand, the extra entry that Actual made for a transfer into an account that is pushed too, or an entry moved to before `start_date` that is also in the starting balance |
+| The size of one entry, with `kept` above 0 in the account's line | `split` or `transfer`: the entry was not updated, so it can have an old amount or be uncleared. `locked`: it differs from the record. `deleted`: it is not in Actual. `duplicate`: it is there more than once |
+| `differences` above 0 in the account's line | A rule in Actual changed the amount or the cleared status of a new entry |
+| The check command shows a `mismatch` for the account too | The bank's balance has a transaction that its list never had, so it is missing in the store and in Actual |
+
+An entry in `kept` is not a difference by itself. A deleted entry that the user of the app replaced by a cleared one with the same amount
+gives `equal`.
+
+#### Check by hand of the comparison
+
+Done by the user of the app before first use, after H14 of §Check by hand and with the same test store and invented budget. It holds back no
+merge. The results go in the task file of the task that builds the command's part.
+
+| # | Step | Expected |
+|---|---|---|
+| H15 | With `balance_check` set for the test bank's profile and a starting balance that fits: `pnpm finance:push --show-amounts` in a terminal, then the same with the output to a file | a `balance of` line for each mapped account; then exit 1 and the message about the terminal, and an empty file |
+| H16 | Type a cleared expense into the test account in Actual's own app, and push again with `--show-amounts` | the difference is higher by that amount; nothing else in Actual has changed |
+
+#### What this changes
+
+The task that builds the functions of `src/reconcile` may change exactly one check in an approved test, its title included: the list of
+exports in `src/reconcile/balance-check.exports.test.ts` (BC1, TM1), which then also has the new names. All of BC2 to BC12 and TM2 to TM12
+hold unchanged.
+
+The task that builds the command's part changes this in the other sections of this SPEC:
+
+- §Push command: the new field of `PushCommandIo`; §Arguments, §Messages and §Config options: `--show-amounts`; §Order of a command: steps 1, 7 and
+  12; §Output: the lines, and that with `--show-amounts` a day and a difference are printed; §Exit codes: `mismatch` and `error`; §Imports and
+  disk and PC1, PS1: a seventh index file, `src/reconcile`, from which only `readStoredBalances`, `checkActualBalance` and types are used;
+  §Entry file, step 5: `stdoutIsTerminal`.
+- PC2, PS2 and E3: the usage message. PC8 and PS9: the new forms of lines. PC9: a balance that is `mismatch` or `error` gives 2.
+- The examples D1, D2, D4, D5, D6, D9, D10 and E9 get two more lines after the account lines. For `acc-001` and `acc-002` these are
+  `unknown, not-configured`, because the setup has no `balance_check`; in D6 it is `unknown, not-pushed` for `acc-001`, and in E9 for both. Calls,
+  saved lists and exit codes stay as they are. D3, D7, D8 and all examples with `--records` do not change.
+- §Invariants, "The two sources agree": `out` is the same apart from the balance lines, and the exit code is the same unless a balance
+  is `mismatch` or `error`.
+- CH4 of T101 (`push-command.chain.test.ts`): in the third round the push gives 2, because the entry that the bank left out is confirmed
+  as missing by then. In the second round it is `unconfirmed`, and the push still gives 0.
+- `src/push-command/CLAUDE.md`: the invariants about the exit codes and the output, and the import list.
+
+Its tests phase may change exactly these approved tests and helpers, each only as far as the list above asks:
+
+| File | What |
+|---|---|
+| `push-command.exports.test.ts` | the allowed index files and the titles that say "six"; the fields of `PushCommandIo` |
+| `push-command.stored.test.ts` | the whole-output lists of a push in PS3, PS4, PS6 and PS8 |
+| `push-command.stored-examples.test.ts` | the output of D1, D2, D4, D5, D6, D9 and D10 |
+| `push-command.stored-properties.test.ts` | the test that the two sources agree |
+| `push-command.entry-server.test.ts` | the output of E9 |
+| `push-command.chain.test.ts` | CH4: the exit code of the push in the third round, and the title |
+| `tests/helpers/push-command.ts` | `USAGE`, `OUT_FORMS`, and `stdoutIsTerminal` in `runCommand`, false unless given |
+| `tests/helpers/chain.ts` | `stdoutIsTerminal` in `push`; and a cleared starting balance in each Actual account that fits the fixture's first balance minus the records of the first day (1084535 øre for `acc-003`, 584535 for `acc-004`), left out by `entriesOf` as now |
+
 ## Acceptance criteria
 
 ### Push command (T061)
@@ -514,6 +786,51 @@ T062 also adds M6 and M7 of `src/actual-sync/SPEC.md` (§The client: message cha
 Not a test, but needed before the merge of T062: H1 to H10 of §Check by hand are done by the user of the app, and their results
 are in the task file of T062. H11 to H14 (T084) are done before first use and hold back no merge.
 
+### Balance in Actual (T111, not built yet)
+
+BA1 to BA7 belong to the task for `src/reconcile`, with its tests in that module; BA8 to BA12 to the task for the command. BA2 to BA5
+and BA7 need no store. The command's tests use the setup of PS3 to PS9.
+
+- [ ] BA1 `src/reconcile/index.ts` also exports exactly the seven types and three functions of §Balance in Actual, with these signatures.
+      The module imports only what `src/reconcile/SPEC.md` §Privacy and imports allows, so nothing of `src/actual-sync`.
+- [ ] BA2 Every row J1 to J20 below passes as a test of `compareWithActual`; the fixture carries `"_synthetic": true`.
+- [ ] BA3 A balance that fails one of the five rules has no effect on the result: it is the same as without that balance. Each rule is tested
+      on both sides of its limit, for rule 5 with `day` equal to `startDate` and one day before it. Without a usable balance the result is
+      `unknown` with `no-usable-balance`, also when `cleared` is 0.
+- [ ] BA4 A difference equal to the tolerance is `equal`, in either direction, and one øre more is not. It is then `mismatch` exactly when a
+      second newest usable balance exists and its difference is above the tolerance too, whatever its size and sign, and else
+      `unconfirmed`. `day` and `difference` are always those of the newest usable balance.
+- [ ] BA5 `compareWithActual` throws `RangeError` in each case of "Wrong input", for the first group also when the result would be `unknown`.
+      With `M` = `Number.MAX_SAFE_INTEGER`, one balance of 0 with number 1 and `cleared` 0, records with number 2, booking dates after the
+      day of the balance and the amounts `M`, 1 and −1 give the difference `M` in any order; the amounts `M` and 1 throw in both orders.
+      No message holds a value of the input, and the input is not changed.
+- [ ] BA6 `readStoredBalances` gives the reason of `balanceCheckRules` without a store call when there are no rules. Else it reads the balances
+      and the state once each, in that order, never the records, and gives them as `read`. Each fault in a stored balance that BC11 names
+      and a state that is not valid give `stored-invalid`. An error and a rejection of each read give `storage`, and no further read
+      follows a failure. It never rejects and never calls `commit`.
+- [ ] BA7 `checkActualBalance` returns each `unknown` and `error` of `stored` unchanged. With `read`, it gives the result of `compareWithActual`
+      for the booked records; pending and vanished ones, also with a wrong `rawRef`, have no effect. A wrong `rawRef` of a booked
+      record gives `stored-invalid`, and an amount out of range `amount-out-of-range`. It never throws, and with distinctive markers in
+      the records no `unknown` or `error` result holds one.
+- [ ] BA8 A push of stored records prints, after all account lines, exactly one `balance of` line for each mapped account in config order, with the
+      form of "Lines" for each of: the three kinds of a comparison, the three reasons, the three codes, and `not-pushed` for each of the
+      six cases there. An account without `actual` has none. For each mapped account with rules the balances and the state are read once, before
+      its records, and no import data is read after the client is made.
+- [ ] BA9 With `--preview`, with `--records F` and with both, no line starts with `balance of`, `imports.balances` and `imports.state` are not
+      called, and the output, calls, saved lists and exit code are the same with and without stored balances that would give a `mismatch`.
+- [ ] BA10 `--show-amounts` is accepted once, in any place. Twice gives 1 and the new usage message. With `stdoutIsTerminal` false it
+      gives 1 and only the terminal message, also with `--preview`, with `--records F` and with `FINANCE_CONFIG` unset. With it, the lines of
+      `equal`, `mismatch` and `unconfirmed` have the day and the difference, for a positive, a negative and a zero difference; every other
+      line and the exit code are the same as without it. `main.ts` with its stdout to a pipe refuses it with 1.
+- [ ] BA11 When all else is in order, a `mismatch` and each code of `error` in one account give 2, and `equal`, `unconfirmed` and each `unknown`
+      give 0. For the same stored records and the same fake, the client calls, the saved lists, `err` and the other lines are the same
+      whatever the stored balances are, valid or not. The import data is the same before and after.
+- [ ] BA12 The examples D11 to D21 pass as tests, with `"_synthetic": true` in every fixture. With distinctive markers in the stored balances and records,
+      no line holds a marker without `--show-amounts`, and with it only the day and the difference are added. From `src/reconcile`
+      the module imports no value but `readStoredBalances` and `checkActualBalance`.
+
+Not a test: H15 and H16 are done by the user of the app before first use.
+
 ## Invariants
 
 Property tests with the fake client and generated records files, configs and fake answers:
@@ -537,6 +854,25 @@ Also with generated stored records (T084). In some accounts one record is made n
 - An account whose stored records cannot be read never has a `done` or `planned` line, no client call names its Actual account,
   its saved list is unchanged, and the exit code is not 0.
 - No command changes the import data in the store.
+
+For `compareWithActual` (T111, not built yet), with generated balances and records whose amounts are small enough that no value leaves the
+safe range:
+
+- Same input gives the same result, in any order of `balances` and `records`.
+- Whether the result is `unknown` does not depend on `cleared`, on any amount or on the tolerance. A result that is not `unknown` with
+  `cleared` equal to `bank(n)` is `equal` with difference 0.
+- Adding an amount `d` to `cleared` lowers `difference` by exactly `d`.
+- Adding the same amount to `cleared` and to `amount(k)` of every balance changes nothing.
+- Turning the sign of the `amount` of all balances round and choosing the other `sign` gives the same result.
+- It agrees with the balance check. With `startDate` on or before the day of every balance and at least two usable ones, `day` equals `to` of
+  `compareBalances` for the same data. When `cleared` is `bank` of the first usable balance, `difference` equals its `difference` too.
+
+For the command with generated stored balances, valid and not valid (T111, not built yet):
+
+- The invariants above hold, "The two sources agree" as amended in §Balance in Actual, "What this changes".
+- A push that prints account lines has exactly one `balance of` line for each mapped account. It never says `equal`, `mismatch` or
+  `unconfirmed` for an account that is not `done`.
+- Exit code 0 means that no `balance of` line says `mismatch` or `error`.
 
 For the entry file (checked by PE2 to PE8, not by property tests, because every case starts a process):
 
@@ -601,6 +937,55 @@ work directory, `step_timeout_ms` 60000, and `main.ts` started with `--disable-s
 | E8 stored, nothing mapped (T084) | no arguments, no account has `actual` | as E4 | nothing from the command | 0 |
 | E9 stored, key refused (T084) | no arguments, `A` stored for `acc-001`, the refusing server | as E5 | as E5 | 2 |
 
+Balance in Actual, `compareWithActual` (T111, not built yet). Amounts are in øre. As in `src/reconcile/SPEC.md` §Synthetic examples, balance `n` has
+number `n`, day 2026-03-0n, the type `"ITBD"` and no reference date, and a record is `(number, booking date, amount)`. `r0` is
+(1, 02-20, −5000) and `r2` is (2, 03-02, −12000). Unless stated, `importedTo` is the day of the last balance, `startDate` is 03-01, the
+tolerance is 0, `sign` is `owed_negative`, `rules.from` is null and `rules.balanceType` is `"ITBD"`.
+
+| # | Balances | Records | `cleared` | Other input | Expected |
+|---|---|---|---|---|---|
+| J1 all the same | `[100000, 88000]` | `r0`, `r2` | 88000 | | `equal`, 03-02, 0 |
+| J2 record after the balance | `[100000]` | `r0`, `r2` | 88000 | `importedTo` 03-02 | `equal`, 03-01, 0 |
+| J3 an expense counts twice | `[100000, 88000]` | `r0`, `r2` | 76000 | | `mismatch`, 03-02, 12000 |
+| J4 the bank's list is behind | `[100000, 88000]` | `r0` | 100000 | | `unconfirmed`, 03-02, −12000 |
+| J5 still behind | `[100000, 88000, 88000]` | `r0` | 100000 | | `mismatch`, 03-03, −12000 |
+| J6 the record arrives late | `[100000, 88000, 88000]` | `r0`, (3, 03-02, −12000) | 88000 | | `equal`, 03-03, 0 |
+| J7 no starting balance | `[100000, 88000]` | `r0`, `r2` | −12000 | | `mismatch`, 03-02, 100000 |
+| J8 the same with one balance | `[100000]` | `r0` | 0 | | `unconfirmed`, 03-01, 100000 |
+| J9 an old difference and a new one | `[100000, 88000]` | `r0` | 95000 | | `mismatch`, 03-02, −7000 (balance 1 gives 5000) |
+| J10 equal to the tolerance | `[100000]` | `r0` | 99900 | tolerance 100 | `equal`, 03-01, 100 |
+| J11 one øre more | `[100000]` | `r0` | 99899 | tolerance 100 | `unconfirmed`, 03-01, 101 |
+| J12 debt as a positive balance | `[20000, 25000]` | `r0`, (2, 03-02, −5000) | −25000 | `sign` `owed_positive` | `equal`, 03-02, 0 |
+| J13 transactions not imported | `[100000, 88000]` | `r0` | 100000 | `importedTo` 03-01 | `equal`, 03-01, 0 |
+| J14 earlier reference date | `[100000, 88000]` | `r0`, `r2` | 88000 | both reference dates 03-01 | balance 2 is not used: `equal`, 03-01, 0 |
+| J15 first import failed | `[100000, 88000]` | (2, 02-10, −40000), `r2` | 88000 | | balance 1 is not used: `equal`, 03-02, 0 |
+| J16 starts later | `[100000, 88000]` | `r0`, `r2` | 88000 | `startDate` 03-03 | `unknown`, `no-usable-balance` |
+| J17 starts on the day of a balance | `[100000, 88000]` | `r0`, `r2` | 88000 | `startDate` 03-02 | balance 1 is not used: `equal`, 03-02, 0 |
+| J18 also in the starting balance | `[100000, 97000]` | `r0`, (2, 02-28, −3000) | 94000 | the starting balance is 97000, and an entry of −3000 was moved to 02-28 | `mismatch`, 03-02, 3000 |
+| J19 no balance | none | `r0` | 0 | `importedTo` 03-02 | `unknown`, `no-usable-balance` |
+| J20 another type | `[100000, 90000]`, the second of type `"CLBD"` | `r0`, `r2` | 88000 | | balance 2 is not used: `equal`, 03-01, 0 |
+
+Balance in Actual, the command (T111, not built yet). The setup of D1 to D10, but `acc-001` and `acc-002` are at a bank whose profile has
+`balance_type` `"ITBD"` and `balance_check` `{"includes_pending": false, "sign": "owed_negative"}`, and the tolerance is 0. For `acc-001` the store
+has `A`, `B` with the `rawRef` `raw:acc-001:1`, an `importedTo` equal to the day of the last balance, and one balance of 990100 with
+number 1 and day 2026-03-10. "Second balance" adds one of 990100 with number 2 and day 2026-03-11. Nothing is stored for `acc-002`, so its line
+is `balance of acc-002: unknown, no-usable-balance` unless stated ("U2"). No saved lists, no arguments and `stdoutIsTerminal` true
+unless stated. After the push, `act-001` holds 1000000 − 9900 = 990100 cleared and −12000 uncleared.
+
+| # | Situation | Lines after the account lines | Exit |
+|---|---|---|---|
+| D11 equal | as above | `balance of acc-001: equal`; U2 | 0 |
+| D12 with amounts | D11 with `--show-amounts` | `balance of acc-001: equal, bank's balance of 2026-03-10, difference 0.00 kr`; U2 | 0 |
+| D13 no terminal | D12 with `stdoutIsTerminal` false | nothing at all on `out`; `err` only `finance push: --show-amounts needs a terminal as standard output`; no client | 1 |
+| D14 typed in twice | `--show-amounts`, second balance; `act-001` also holds a cleared entry of −5000 typed in by hand | `balance of acc-001: mismatch, bank's balance of 2026-03-11, difference 50.00 kr`; U2 | 2 |
+| D15 no starting balance | `--show-amounts`; `act-001` is empty | `balance of acc-001: unconfirmed, bank's balance of 2026-03-10, difference 10000.00 kr`; U2 | 0 |
+| D16 still none | D15 with the second balance | `balance of acc-001: mismatch, bank's balance of 2026-03-11, difference 10000.00 kr`; U2 | 2 |
+| D17 preview | D14 with `--preview` in place of `--show-amounts` | none; the account lines are those of D3 | 0 |
+| D18 records file | D14 with `--records F` in place of `--show-amounts` | none; the account lines are those of C1 | 0 |
+| D19 records not read | `A′` in place of `A` | `balance of acc-001: unknown, not-pushed`; U2 | 2 |
+| D20 balance not valid | the stored balance has an extra key `note` | `balance of acc-001: error, stored-invalid`; U2. The calls, the account lines and the saved lists are those of D1 | 2 |
+| D21 stopped | `open` gives `unreachable` | `balance of acc-001: unknown, not-pushed`; `balance of acc-002: unknown, not-pushed` | 2 |
+
 ## Config options
 
 No new config option, also not in T062 and T084. The command reads the existing fields `accounts[].actual`, `actual.server_url`,
@@ -614,11 +999,34 @@ Command-line arguments (§Arguments):
 |---|---|---|---|---|
 | `--records` | absolute path | absent (the stored records) | Test input: a synthetic records file to push in place of the stored records | `/tmp/example-records.json` |
 | `--preview` | flag | absent (push) | Connect, read and plan, but change nothing and save nothing | `--preview` |
+| `--show-amounts` (T111, not built yet) | flag | absent (no amount and no day) | Show the day and the difference in the lines of §Balance in Actual; refused when stdout is not a terminal | `--show-amounts` |
+
+§Balance in Actual (T111) needs no new config option either. It reads the settings of the balance check (`src/reconcile/SPEC.md` §Config
+options): `alerts.balance_mismatch_tolerance_ore`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `accounts[].balance_check_from`,
+and `accounts[].actual.start_date`. Without `balance_check` an account is `unknown, not-configured`. Moving `balance_check_from` does not
+remove a difference here, because the newest balance is used: the entry or the starting balance in Actual has to be put right.
 
 Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_216). The store's busy timeout and
 `maxScenarioBytes` are constants that the plan chooses; the command never reads or writes scenarios.
 
 ## Out of scope
+
+§Balance in Actual (T111) is built in two parts, in this order, each with its own task:
+
+- Follow-up task: Reconcile: compare Actual's cleared balance with the bank's stored balance. The types and the three functions of §Balance in
+  Actual in `src/reconcile` (BA1 to BA7, J1 to J20). Nothing calls them yet.
+- Follow-up task: Push command: show how Actual's balance compares with the bank's. The lines, the exit code and `--show-amounts` (BA8 to BA12,
+  D11 to D21, H15 and H16), with the changes that "What this changes" lists.
+
+Not part of that comparison:
+
+- Writing or correcting a balance or an entry in Actual, proposing a correction, and naming the cause or the entry.
+- Storing Actual's balance or the result, and an alert for it.
+- Comparing in a preview or with `--records`, and comparing without a push.
+- A bank's balance that includes pending items, also not with `cleared` and `uncleared` together, and an account without a usable balance.
+- Showing the two balances themselves, and any change to the balance check of `src/reconcile`.
+
+Not part of the command:
 
 - The planner page's start with `--disable-sigusr1`: T063 (`src/planner-web/SPEC.md` §Startup). A compromised library that
   runs as the same user during a push could otherwise open the inspector of the planner page, which holds the store key
@@ -635,12 +1043,28 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
 - Closing inherited file descriptors in the app or through a launcher (decided against in the T061 spec phase).
 - Sending `kept`, deletes, issues, a stopped run, a failed save or a `closeError` anywhere (alerts).
 - Printing balances, and matching transfers. The balance check of the stored records and the matching are in
-  `src/reconcile/SPEC.md` §Balance check (T085) and §Transfer matching (T086); comparing Actual's balance with the bank's is a
-  follow-up task there.
+  `src/reconcile/SPEC.md` §Balance check (T085) and §Transfer matching (T086). Comparing Actual's balance with the bank's is
+  §Balance in Actual (T111).
 - Removing the saved lists of accounts that are no longer in the config.
 - Retrying a run or a save.
 
 ## Open questions
+
+Balance in Actual (T111):
+
+- What a bank's balance type includes and which sign a debt has [?] (fact `enable_banking.balance_semantics`). While it is unknown,
+  nothing is guessed: without `balance_check` in the config the account is `unknown, not-configured`, and with `includes_pending`
+  true it is `unknown, balance-includes-pending`.
+- A balance that includes a credit limit gives the limit as a constant difference, unless the starting balance in Actual includes it too [L].
+  The balance check does not see it, because it compares changes only.
+- How far a real bank's list of transactions is behind its balance [?]. By one fetch gives `unconfirmed`; by more gives a `mismatch` that
+  disappears later, as in the balance check [U].
+- A lasting `mismatch`, for example from an entry that stays in `kept`, gives exit code 2 at every push until the user of the app corrects it in
+  Actual [U].
+- An account that is always `unknown` changes no exit code. Only its line shows it [U].
+- An entry that the user of the app adds or changes in Actual during a run can be missed until the next push [L].
+
+The command:
 
 - With a wrong store path in the secrets, the store is new and empty, and a push gives 0 with only zeros (T084). The import
   command shows the same mistake: every account then has no consent. A line for "nothing stored" could be added [U].
