@@ -701,8 +701,8 @@ Later work, in the order in which it must be built:
 - T105: Ingest: read how far the import of an account has come, by §Import that fails or stops, "What `src/ingest` must offer". The function is
   `storedImportProgress` (`src/ingest/SPEC.md` §Import progress).
 - Follow-up task: Config: the number of days without an import, `alerts.import_max_age_days`, by §Config options (spec and code).
-- Follow-up task: Check command: show how far each account is imported, `--show-imports`, by §Import that fails or stops, "What the check
-  command must offer" (spec and code). It needs the function of the ingest task.
+- T107: Check command: show how far each account is imported, `--show-imports`, by §Import that fails or stops, "What the check command must
+  offer" (`src/check-command/SPEC.md` §Output, Imports).
 - Follow-up task: Alerts: the alert for an import that fails or stops (IA1 to IA10). It comes after the check command, because its text names
   the new option. The tests of AL1 list every export and import, so they get the new ones.
 - Follow-up task: Store: remember the keys of sent alerts, by §What the app remembers (spec and code; a new migration).

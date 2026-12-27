@@ -22,12 +22,13 @@ const refuse = (
 
 /** Compares the whole text: anything else is refused. */
 const isShowOption = (arg: string): arg is ShowOption =>
-  arg === "--show-amounts" || arg === "--show-transfers";
+  arg === "--show-amounts" || arg === "--show-transfers" || arg === "--show-imports";
 
 export type Start = {
   readonly config: InstanceConfig;
   readonly showAmounts: boolean;
   readonly showTransfers: boolean;
+  readonly showImports: boolean;
 };
 
 /** Steps 1 to 3. The environment is read only when the arguments and the terminal are right. */
@@ -45,6 +46,7 @@ export function readStart(io: CheckCommandIo): Step<Start> {
       config: loaded.value,
       showAmounts: args.includes("--show-amounts"),
       showTransfers: args.includes("--show-transfers"),
+      showImports: args.includes("--show-imports"),
     },
   };
 }

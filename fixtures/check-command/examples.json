@@ -1,7 +1,7 @@
 {
   "_synthetic": true,
-  "_comment": "Examples K1 to K12 and K18 to K35 of src/check-command/SPEC.md (Synthetic examples). Every value is invented. `stored` names the example of src/reconcile/SPEC.md (fixtures/reconcile/balance-examples.json) whose data the store holds for the account. `records` are booked records that the store holds besides, by account: [booking date, amount in øre], each with the number 1 in its rawRef. `not_a_record` names an account that also has a stored document that is not a record. Without `stored` and `records` there is no store file. `transfer_match_days` is the value in the section `reconcile` of the config; without it the config has no such section. `card_interest_ore` and `expected_interest_ore` are those of the section `tax`, in øre; without them the config has no interest amounts. The directory `data` that the command gets has the synthetic files of src/tax/SPEC.md (fixtures/tax/tax-card-gap-examples.json): the tax file of 2030 is adopted, with an invented rate of 20 percent. `public_data` is what differs from them, or `missing` when there is no such directory. A key that is absent has the default of the SPEC: no arguments, a terminal, the accounts of the setup, `includes_pending` false, the right store key and the right rawRef. `err` is shown without its prefix.",
-  "source": "src/check-command/SPEC.md, Synthetic examples (T090, T095, T102)",
+  "_comment": "Examples K1 to K12 and K18 to K45 of src/check-command/SPEC.md (Synthetic examples). Every value is invented. `stored` names the example of src/reconcile/SPEC.md (fixtures/reconcile/balance-examples.json) whose data the store holds for the account. `records` are booked records that the store holds besides, by account: [booking date, amount in øre], each with the number 1 in its rawRef. `not_a_record` names an account that also has a stored document that is not a record. Without `stored` and `records` there is no store file. `transfer_match_days` is the value in the section `reconcile` of the config; without it the config has no such section. `card_interest_ore` and `expected_interest_ore` are those of the section `tax`, in øre; without them the config has no interest amounts. The directory `data` that the command gets has the synthetic files of src/tax/SPEC.md (fixtures/tax/tax-card-gap-examples.json): the tax file of 2030 is adopted, with an invented rate of 20 percent. `public_data` is what differs from them, or `missing` when there is no such directory. `import_states` names, by account, the import state that the store holds in place of that of its data: `U` is the state of that name in src/ingest/SPEC.md (tried on two days, the last one 2026-03-10, and never imported), and `not valid` is U with one more key. A key that is absent has the default of the SPEC: no arguments, a terminal, the accounts of the setup, `includes_pending` false, the right store key and the right rawRef. `err` is shown without its prefix.",
+  "source": "src/check-command/SPEC.md, Synthetic examples (T090, T095, T102, T107)",
   "examples": [
     {
       "name": "K1 all explained",
@@ -123,7 +123,7 @@
       "stored": { "acc-003": "B1", "acc-004": "B4" },
       "args": ["--show-amount"],
       "out": [],
-      "err": ["usage: [--show-amounts] [--show-transfers]"],
+      "err": ["usage: [--show-amounts] [--show-transfers] [--show-imports]"],
       "exit": 1
     },
     {
@@ -441,6 +441,163 @@
       ],
       "err": [],
       "exit": 2
+    },
+    {
+      "name": "K36 imported",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "args": ["--show-imports"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "import of acc-001: never tried",
+        "import of acc-003: transactions up to 2026-03-02",
+        "import of acc-004: transactions up to 2026-03-03",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K37 never imported",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "import_states": { "acc-001": "U" },
+      "args": ["--show-imports"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "import of acc-001: never imported, last tried on 2026-03-10",
+        "import of acc-003: transactions up to 2026-03-02",
+        "import of acc-004: transactions up to 2026-03-03",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K38 not valid, not checked",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "import_states": { "acc-001": "not valid" },
+      "args": ["--show-imports"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "import of acc-001: error, stored-invalid",
+        "import of acc-003: transactions up to 2026-03-02",
+        "import of acc-004: transactions up to 2026-03-03",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K39 K38 without the option",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "import_states": { "acc-001": "not valid" },
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K40 not valid, checked",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "import_states": { "acc-003": "not valid" },
+      "args": ["--show-imports"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: error, stored-invalid",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "import of acc-001: never tried",
+        "import of acc-003: error, stored-invalid",
+        "import of acc-004: transactions up to 2026-03-03",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K41 no terminal",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "args": ["--show-imports"],
+      "terminal": false,
+      "out": [],
+      "err": ["--show-imports needs a terminal as standard output"],
+      "exit": 1
+    },
+    {
+      "name": "K42 all options",
+      "transfer_match_days": 3,
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "records": {
+        "acc-003": [["2026-03-01", -50000]],
+        "acc-004": [["2026-02-28", 50000]]
+      },
+      "args": ["--show-imports", "--show-transfers", "--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-03, difference -120.00 kr",
+        "acc-003: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
+        "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
+        "import of acc-001: never tried",
+        "import of acc-003: transactions up to 2026-03-03",
+        "import of acc-004: transactions up to 2026-03-02",
+        "transfers: matched, pairs 1, ambiguous groups 0",
+        "transfer from acc-003 on 2026-03-01 to acc-004 on 2026-02-28, 500.00 kr",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K43 all options, no terminal",
+      "transfer_match_days": 3,
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "records": {
+        "acc-003": [["2026-03-01", -50000]],
+        "acc-004": [["2026-02-28", 50000]]
+      },
+      "args": ["--show-imports", "--show-transfers", "--show-amounts"],
+      "terminal": false,
+      "out": [],
+      "err": ["--show-imports needs a terminal as standard output"],
+      "exit": 1
+    },
+    {
+      "name": "K44 no account",
+      "accounts": [],
+      "args": ["--show-imports"],
+      "out": ["no account is configured", "tax card: unknown, no-card-interest"],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K45 no store file",
+      "args": ["--show-imports"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: unknown, too-few-balances",
+        "acc-004: unknown, too-few-balances",
+        "import of acc-001: never tried",
+        "import of acc-003: never tried",
+        "import of acc-004: never tried",
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
+      ],
+      "err": [],
+      "exit": 0
     }
   ]
 }

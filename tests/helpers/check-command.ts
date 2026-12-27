@@ -6,8 +6,9 @@
 // file is closed and its rows are unchanged; every line has a form of the SPEC and holds no marker; code 1 means
 // nothing on stdout; and code 0 or 2 means nothing on stderr and one line per configured account, in config order, and
 // after them the one line of the transfers (T095), with the pairs and groups only when they are asked for. The last line
-// is always that of the tax card (T102), also when no account is configured. The command gets a directory `data` with
-// synthetic files (check-tax-card.ts), and changes none of them.
+// is always that of the tax card (T102), also when no account is configured. With `--show-imports`, and only then, there
+// is one line for the import of each account, in config order, directly before that of the transfers (T107). The command
+// gets a directory `data` with synthetic files (check-tax-card.ts), and changes none of them.
 import { existsSync } from "node:fs";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/check-command
@@ -23,6 +24,8 @@ import {
 import { type IsoDate, ore, parseMoney } from "../../src/core/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/facts
 import { loadData } from "../../src/facts/index.js";
+// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/ingest
+import { type StoredImportProgress, storedImportProgress } from "../../src/ingest/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/reconcile
 import {
   type AccountBalanceCheck,
@@ -45,7 +48,8 @@ import { fileSha } from "./scenarios.js";
 export const PREFIX = "finance check: ";
 export const SHOW = "--show-amounts";
 export const SHOW_TRANSFERS = "--show-transfers";
-export const USAGE = "usage: [--show-amounts] [--show-transfers]";
+export const SHOW_IMPORTS = "--show-imports";
+export const USAGE = "usage: [--show-amounts] [--show-transfers] [--show-imports]";
 export const NEEDS_TERMINAL = "--show-amounts needs a terminal as standard output";
 export const NO_ACCOUNT = "no account is configured";
 export const UNEXPECTED = "unexpected error";
@@ -178,6 +182,27 @@ export function taxCardOf(setup: Setup, dataDir: string = dataDirOf(setup)): Tax
   return taxCardGap(data.value, configOf(setup).tax);
 }
 
+/** How far the import of one account has come, or why that could not be read (§ Check command, "Internal"). */
+export type AccountImportCheck = {
+  readonly accountId: string;
+  readonly result:
+    | StoredImportProgress
+    | { readonly kind: "error"; readonly code: "storage" | "stored-invalid" };
+};
+
+/** What `storedImportProgress` gives for the stored data, for each configured account in config order. */
+export const importsOf = (setup: Setup): Promise<readonly AccountImportCheck[]> =>
+  withStore(setup, async ({ imports }) => {
+    const checks: AccountImportCheck[] = [];
+    for (const { id } of configOf(setup).accounts) {
+      const found = await storedImportProgress(imports, id);
+      const code =
+        !found.ok && found.error.kind === "stored-invalid" ? "stored-invalid" : "storage";
+      checks.push({ accountId: id, result: found.ok ? found.value : { kind: "error", code } });
+    }
+    return checks;
+  });
+
 // ---- Reading the lines ----
 
 const DAY = "\\d{4}-\\d{2}-\\d{2}";
@@ -219,11 +244,21 @@ const TAX_CARD = new RegExp(
     "|error, (?<code>data-not-loaded))$",
 );
 
+/** The line of the import of an account, by its kind (T107). */
+const IMPORT_START = "import of ";
+const IMPORT = new RegExp(
+  `^${IMPORT_START}(?<id>[^: ]+): (?:transactions up to (?<to>${DAY})|` +
+    `never imported, last tried on (?<tried>${DAY})|never tried|` +
+    "error, (?<code>storage|stored-invalid))$",
+);
+
 export const isGapLine = (line: string): boolean => GAP.test(line);
 
-/** The lines of the accounts with their gaps, of the transfers, of the pairs and groups, and of the tax card. */
+/** The lines of the accounts with their gaps, of the imports, of the transfers, of the pairs and groups, and of the tax card. */
 export function partsOf(out: readonly string[]): {
   readonly accounts: readonly string[];
+  /** Directly before the line of the transfers; the line of an import in another place stays where it is. */
+  readonly imports: readonly string[];
   /** Undefined when there is none, as with no account in the config. */
   readonly transfers: string | undefined;
   readonly shown: readonly string[];
@@ -234,12 +269,14 @@ export function partsOf(out: readonly string[]): {
   const taxCard = last?.startsWith("tax card: ") === true ? last : undefined;
   const others = taxCard === undefined ? out : out.slice(0, -1);
   const at = others.findIndex((line) => line.startsWith("transfers: "));
-  if (at === -1) return { accounts: others, transfers: undefined, shown: [], taxCard };
-  const [accounts, shown] = [others.slice(0, at), others.slice(at + 1)];
-  return { accounts, transfers: others[at], shown, taxCard };
+  if (at === -1) return { accounts: others, imports: [], transfers: undefined, shown: [], taxCard };
+  const [before, shown] = [others.slice(0, at), others.slice(at + 1)];
+  const end = before.findLastIndex((line) => !line.startsWith(IMPORT_START)) + 1;
+  const [accounts, imports] = [before.slice(0, end), before.slice(end)];
+  return { accounts, imports, transfers: others[at], shown, taxCard };
 }
 
-/** Of the lines before that of the transfers, those that are not the line of a gap: one per account. */
+/** Of the lines before those of the imports and the transfers, those that are not the line of a gap: one per account. */
 export const accountLinesOf = (out: readonly string[]): string[] =>
   partsOf(out).accounts.filter((line) => !isGapLine(line));
 
@@ -324,7 +361,7 @@ export function readBack(out: readonly string[]): Shown[] {
 
 /**
  * The lines without what `--show-amounts` adds to those of the accounts and to that of the tax card; those of the
- * transfers stay as they are.
+ * imports and the transfers stay as they are.
  */
 export function withoutAmounts(out: readonly string[]): string[] {
   const { accounts } = partsOf(out);
@@ -338,9 +375,49 @@ export function withoutAmounts(out: readonly string[]): string[] {
 
 /** The lines without what `--show-transfers` adds: those between that of the transfers and that of the tax card. */
 export function withoutTransfers(out: readonly string[]): string[] {
-  const { accounts, transfers, taxCard } = partsOf(out);
-  return [...accounts, transfers, taxCard].filter((line) => line !== undefined);
+  const { accounts, imports, transfers, taxCard } = partsOf(out);
+  return [...accounts, ...imports, transfers, taxCard].filter((line) => line !== undefined);
 }
+
+/** The lines without what `--show-imports` adds. */
+export const withoutImports = (out: readonly string[]): string[] =>
+  out.filter((line) => !line.startsWith(IMPORT_START));
+
+// ---- Reading the lines of the imports (T107) ----
+
+/** What the line of an import says: the result without `triedOnOtherDay`. */
+export type ShownImport = {
+  readonly accountId: string;
+  readonly result:
+    | Exclude<AccountImportCheck["result"], { readonly kind: "never-imported" }>
+    | { readonly kind: "never-imported"; readonly lastTried: IsoDate };
+};
+
+/** `checks` in the form that `readImports` gives. */
+export const shownImportsOf = (checks: readonly AccountImportCheck[]): ShownImport[] =>
+  checks.map(({ accountId, result }) => ({
+    accountId,
+    result:
+      result.kind === "never-imported"
+        ? { kind: "never-imported", lastTried: result.lastTried }
+        : result,
+  }));
+
+/** Reads the lines of the imports of a command back; throws at a line that has no form of the SPEC. */
+export const readImports = (out: readonly string[]): ShownImport[] =>
+  partsOf(out).imports.map((line) => {
+    const found = IMPORT.exec(line)?.groups;
+    if (found?.id === undefined) throw new Error(`not a line of an import: ${line}`);
+    const { id: accountId, to, tried, code } = found;
+    if (to !== undefined) return { accountId, result: { kind: "imported", to } };
+    if (tried !== undefined)
+      return { accountId, result: { kind: "never-imported", lastTried: tried } };
+    if (code === undefined) return { accountId, result: { kind: "never-tried" } };
+    return {
+      accountId,
+      result: { kind: "error", code: code === "storage" ? "storage" : "stored-invalid" },
+    };
+  });
 
 // ---- Reading the line of the tax card (T102) ----
 
@@ -484,8 +561,8 @@ export type Over = Partial<
 
 /** Besides the lines of `formatConfigIssues`, which `command` works out itself. */
 const ERR_FORMS: readonly RegExp[] = [
-  /^usage: \[--show-amounts\] \[--show-transfers\]$/,
-  /^--show-(?:amounts|transfers) needs a terminal as standard output$/,
+  /^usage: \[--show-amounts\] \[--show-transfers\] \[--show-imports\]$/,
+  /^--show-(?:amounts|transfers|imports) needs a terminal as standard output$/,
   /^secrets directory: [A-Za-z_. ]+$/,
   /^secret "store-(?:path|key)": [A-Za-z0-9_.\- ]+$/,
   /^store: (?:open-failed|schema-too-new|wrong-key|corrupt)$/,
@@ -583,6 +660,12 @@ function checkLines(io: CheckCommandIo, ran: Ran, markers: readonly string[]): v
     if (compared !== undefined) expect(compared.from !== undefined, line).toBe(show);
   }
   expect(accountLinesOf(ran.out).map((line) => line.slice(0, line.indexOf(":")))).toEqual(ids);
+  // The lines of the imports: one per account in config order, only with the option for them.
+  const imports = readImports(ran.out);
+  expect(
+    imports.map(({ accountId }) => accountId),
+    "the accounts in the lines of the imports",
+  ).toEqual(io.args.includes(SHOW_IMPORTS) ? ids : []);
   // The lines of the transfers: one, and those of the pairs and groups only with the option for them.
   const line = TRANSFERS.exec(transfers ?? "")?.groups;
   if (line === undefined) throw new Error(`not a line of the transfers: ${transfers ?? "none"}`);
@@ -596,6 +679,7 @@ function checkLines(io: CheckCommandIo, ran: Ran, markers: readonly string[]): v
   const attention =
     line.code !== undefined ||
     card.code !== undefined ||
+    imports.some(({ result }) => result.kind === "error") ||
     accountLinesOf(ran.out).some((text) => /: (?:mismatch|error),/.test(text));
   expect(ran.code, "2 exactly when a line says mismatch or error").toBe(attention ? 2 : 0);
 }

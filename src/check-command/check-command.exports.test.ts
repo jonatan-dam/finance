@@ -1,6 +1,6 @@
 // T093 check command: exports and imports (src/check-command/SPEC.md § Public API, § Imports and disk; criterion CK1),
 // T094: the entry file main.ts, the module's one exception (§ Entry file; CE1), and T102: dataDir, src/facts and src/tax
-// (CG1). Checked over the module's source
+// (CG1), and T107: src/ingest (CP1). Checked over the module's source
 // files, tests excluded. The package.json half of CK1 and CE1 (the script `finance:check`, no new dependency) is not a
 // test here: no change in src/ could make such a test fail. B15 pins the dependencies
 // (src/actual-sync/create-client.dependency.test.ts).
@@ -115,13 +115,14 @@ const ALLOWED = [
   "../config/index.js",
   "../secret-refs/index.js",
   "../store/index.js",
+  "../ingest/index.js",
   "../reconcile/index.js",
   "../facts/index.js",
   "../tax/index.js",
 ];
 
 describe("CK1 imports", () => {
-  it("every import is the module's own file or one of the seven index files: no package and no node: built-in", () => {
+  it("every import is the module's own file or one of the eight index files: no package and no node: built-in", () => {
     expect(sources.map(({ file }) => file)).toContain(INDEX);
     for (const { file, text } of sources) {
       const refused = importSpecifiers(text).filter(
@@ -146,6 +147,11 @@ describe("CK1 imports", () => {
       .filter(({ text }) => importSpecifiers(text).some((spec) => spec.includes("secret-refs")))
       .map(({ file }) => file);
     expect(importers).toEqual([START]);
+  });
+
+  it("CP1 of src/ingest, only storedImportProgress and types are used", () => {
+    const values = sources.flatMap(({ text }) => valuesFrom(text, "../ingest/index.js"));
+    expect([...new Set(values)]).toEqual(["storedImportProgress"]);
   });
 
   it("CT1 of src/reconcile, only checkBalances, findTransfers and types are used", () => {

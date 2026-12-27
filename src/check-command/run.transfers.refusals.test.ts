@@ -49,9 +49,9 @@ describe("CT2 arguments", () => {
     [`${SHOW_TRANSFERS}=${ARGUMENT}`],
   ];
 
-  it("the usage line names both options", async () => {
+  it("the usage line names the three options", async () => {
     const { err } = await command(await machine(K2), { args: ["x"] });
-    expect(err).toEqual(["usage: [--show-amounts] [--show-transfers]"]);
+    expect(err).toEqual(["usage: [--show-amounts] [--show-transfers] [--show-imports]"]);
   });
 
   it.each(REFUSED.map((args) => [JSON.stringify(args), args] as const))(
