@@ -152,11 +152,10 @@ Settings: `runner.loop` in `.claude/roles.json`. Decision: `docs/adr/0021-unatte
 |---|---|
 | A task needs the human, or fails in a way the rules do not cover | It is set aside with one question; the next task starts. Three in a row stop the loop |
 | Claude, GitHub or the network is down | Waits 5, 15, then 60 minutes and repeats; this is no failure. A network error inside a task is tried three times |
-| Plan usage at the limit | Waits for the reset |
+| Plan usage at a limit of `runner.usage` (5-hour or 7-day window) | Waits for the reset. Nothing else limits the number of tasks |
 | CI on `main` is red | Runs it again once; still red stops the loop |
 | The Claude login ends | An inbox line three days before; at the end the loop stops with exit 4 |
 | Restart or crash | The same command goes on. Uncommitted changes are saved as a patch in `.claude/runs/` |
-| Twelve tasks started today (the day changes at midnight UTC) | Waits until the next day |
 | `--max <n>`: that many tasks were merged or set aside in this run | Stops with exit 0; it plans no new tasks after them |
 
 It runs in a clone that nobody works in, because an open session leaves files that make the tree unclean. The
