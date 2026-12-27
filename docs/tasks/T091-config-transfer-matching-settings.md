@@ -57,9 +57,11 @@ path.
       generators cover `reconcile` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan `docs/tasks/T091-plan.md` (3 steps, no open question) is ready for the plan gate.
-- **Done:** the plan (commit "T091: hand-off plan"). Before it, in the tests phase, the type `ReconcileConfig`, its export and
-  `InstanceConfig.reconcile`, and three test files (commit "T091: hand-off tests"):
+- **Phase and state:** implement phase done; all 3 steps of the plan are built, without a deviation.
+- **Done:** the schema and the loader (commit "T091: validate and return the transfer matching section"), and the example (commit
+  "T091: add the transfer matching section to the example config"). RC1: this phase changed no test, helper, fixture or SPEC
+  (`git diff`). Before it, in the tests phase, the type `ReconcileConfig`, its export and `InstanceConfig.reconcile`, and three
+  test files (commit "T091: hand-off tests"):
   - `src/config/config.transfer-matching.test.ts`: RC2 to RC7.
   - `src/config/config.transfer-matching-types.test.ts`: RC8.
   - `src/config/config.transfer-matching.properties.test.ts`: RC9, one property for each of the six T091 invariants.
@@ -67,10 +69,12 @@ path.
     change breaks.
 - Proof: 45 tests in 3 files pass with the throwaway implementation. Shown to fail: 37 on the stubs, 8 on 17 deliberate faults, 0 by
   the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
-- **Failing checks:** `pnpm test`: 46 tests fail. 37 of the 45 new tests fail until the section is built, as intended; the other 9
-  are B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only. `pnpm typecheck` passes.
-- **Files changed:** `docs/tasks/T091-plan.md`, `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 tests fail, all of them B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only.
+  They would stop `pnpm check` halfway, so its parts were run one by one, as step 3 of the plan says: `typecheck`, `lint`,
+  `format:check`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/config/schema.ts`, `src/config/load.ts`, `config/example.json`,
+  `docs/tasks/T091-config-transfer-matching-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, the type, the range and what happens without the section come from `src/reconcile/SPEC.md` § Config options and are not
