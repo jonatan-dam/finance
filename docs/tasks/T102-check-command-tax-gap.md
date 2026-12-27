@@ -73,34 +73,25 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress, partial: the turn budget ran out. Nothing is proven yet, and `.scratch/` does not exist.
-- **Done** (`T102: hand-off tests`; written and type-checked, but no test was run):
-  - Stub: `dataDir` in `src/check-command/types.ts`, optional only so that `main.ts` still compiles. A test in the exports file requires the
-    field (CG1), so the "?" must go in the implement phase. `output.ts` gets no stub; its tests load it at run time, as in T093 and T095.
-  - `tests/helpers/check-tax-card.ts` (new): the synthetic directory `data` of a setup (`dataDirOf`, `putData`, `missingDataDir`,
-    `filesIn`), `BROKEN_DATA` with `DATA_MARK` (CG6), the config edits `interestOf`, `zoneOf`, `incomeYearOf`, and the setup of the
-    examples (`taxEditsOf`, `exampleDataDir`).
-  - `tests/helpers/check-command.ts`: `command` checks the last line, its form, the exit code and that no file of `data` changes. New:
-    `NO_CARD_INTEREST`, `DATA_NOT_LOADED`, `taxCardOf`, `shownTaxCardOf`, `readTaxCard`, `withoutTransfers`, and `dataDir` in `Over`.
-  - `tests/helpers/check-entry.ts`: `copyCheck` takes `data`, and `ready` gives `data` for it.
-  - Fixtures: the last line in K1 to K25, and K26 to K35.
-  - `check-command.exports.test.ts` (CG1), the list of fields in `entry.stand-in.test.ts` (CG1), `push-command.chain.test.ts` (last line).
-- **Next step**, in this order:
-  1. Approved tests, by the table in the SPEC: `run.refusals.test.ts` and `run.transfers.refusals.test.ts` (last line without an account,
-     titles that say "one line", 4 lines become 5), `run.results.test.ts` and `run.transfers.test.ts` (last line; 10, 13 and 10 lines
-     become 11, 14 and 11; the title of CT8 that says "at the end"), `run.transfers.properties.test.ts` (`cut` becomes
-     `withoutTransfers`; the lengths become 5, 7, 6, 8, 8), `run.examples.test.ts` (K26 to K35 in the list, `taxEditsOf`,
-     `exampleDataDir` as `dataDir`).
-  2. CG10: the refusals with `missingDataDir`, added to the two refusal files, where the lists of causes are. They pass on the stubs, so
-     they need a fault.
-  3. New files: `output.tax-card.test.ts` (CG2, CG3), `run.tax-card.test.ts` (CG4, CG5, CG7, CG8, CG9), `run.tax-card.data.test.ts` (CG6,
-     and CG10: `io.dataDir` that throws, with and without an account, and unchanged files), `entry.tax-card.test.ts` (CG11, with `dataDir`
-     of a stand-in), `run.tax-card.properties.test.ts` (the invariants that name the tax card).
-  4. `.scratch/`, `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check`, and the list of test files with the `Proof:` line here.
-- **Failing checks:** `pnpm test` was not run; the tests of `src/check-command` and the chain test must fail until the line of the tax card
-  exists. `pnpm typecheck`, `pnpm fixtures:check`, and lint and format of the changed directories pass.
-- **Files changed:** `src/check-command/types.ts`, `src/check-command/check-command.exports.test.ts`,
-  `src/check-command/entry.stand-in.test.ts`, `src/push-command/push-command.chain.test.ts`, `tests/helpers/check-tax-card.ts`,
+- **Phase and state:** tests phase done; the tests are written and proven.
+- **Done** (`T102: tests for the line of the tax card`, and the earlier hand-offs of this phase). Test files in `src/check-command/`:
+  - `output.tax-card.test.ts` (new): CG2, CG3.
+  - `run.tax-card.test.ts` (new): CG4, CG5, CG7, CG8, CG9.
+  - `run.tax-card.data.test.ts` (new): CG6, and CG10 (`io.dataDir` that throws, unchanged files).
+  - `run.tax-card.properties.test.ts` (new): the invariants that name the tax card.
+  - `entry.tax-card.test.ts` (new): CG11 (K1, K26, K27, K32, and `dataDir` from another working directory).
+  - `run.refusals.test.ts`, `run.transfers.refusals.test.ts`: the refusals of CG10; CG5 for the approved tests without an account.
+  - `run.examples.test.ts`: CG12 (K26 to K35, and K1 to K25 with the last line).
+  - `check-command.exports.test.ts`, `entry.stand-in.test.ts`: CG1.
+  - `run.results.test.ts`, `run.transfers.test.ts`, `run.transfers.properties.test.ts` and `src/push-command/push-command.chain.test.ts`:
+    only the last line and the numbers of lines, as the table in the SPEC lists.
+- Proof: 409 tests in 14 files pass with the throwaway implementation. Shown to fail: 241 on the stubs, 141 on 3 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 27.
+- **Next step:** the tests gate, then the plan phase. In the implement phase the "?" of `dataDir` in `src/check-command/types.ts` must go: it
+  is optional in the stub only so that `main.ts` compiles, and a test of CG1 requires the field.
+- **Failing checks:** the tests of `src/check-command` and the chain test fail until the line of the tax card exists, as they must.
+  `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and the format of the changed directories pass.
+- **Files changed:** the test files above, `src/check-command/types.ts`, `tests/helpers/check-tax-card.ts`,
   `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `fixtures/check-command/examples.json`,
   `fixtures/check-command/entry-examples.json`, `docs/STATUS.md`, this file.
 
