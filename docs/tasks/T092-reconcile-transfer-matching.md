@@ -25,10 +25,54 @@ Not in this task:
 - A change to the behaviour of the balance check, `src/ingest`, `src/config` or `src/store`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+§ Transfer matching, § Privacy and imports, the invariants for `matchTransfers` and the examples T1 to T22 are in
+`src/reconcile/SPEC.md`. TM2 to TM8 need no store; TM9 to TM12 use a fake or temporary store.
+
+- [ ] TM1 `src/reconcile/index.ts` also exports exactly the types and the two functions of §Transfer matching, with these
+      signatures, beside those of BC1.
+- [ ] TM2 Every row of the Transfer matching examples below passes as a test of `matchTransfers`; the fixture carries
+      `"_synthetic": true`.
+- [ ] TM3 Two records alone are paired exactly when they are candidates: two with one account, with amounts that differ by
+      one øre, with the same sign, or with amount 0 give two empty lists. `maxDays` days apart is paired and one day more
+      is not, with either side first, also across the end of a month, of a year and of February in a leap year and in
+      another year.
+- [ ] TM4 With two possible partners at different distances the nearer one is paired. The other is paired when
+      exactly one candidate is left for it within `maxDays`, and is in neither list when none is left.
+- [ ] TM5 A group that §Order of matching, step 2, does not pair is in `ambiguous` as a whole. None of its records is in a
+      pair, also when a free candidate exists at a larger distance.
+- [ ] TM6 Two and three equal records on each side, each side with one account and one date, are paired in the order of
+      `id`. With one record more on either side, or one record of a side in a third account or on another date at the same
+      distance, the whole group is ambiguous.
+- [ ] TM7 The pairs, the groups and the records in a group have the order of §Order of matching, with ids for which
+      code-unit order and locale order differ. The order of `records` has no effect, and the input is not changed. An
+      empty input gives two empty lists.
+- [ ] TM8 `matchTransfers` throws `RangeError` for a `maxDays` of −1, 1.5, `NaN` and 2^53, for a `bookingDate` that is not
+      a valid date (`"2026-02-30"`, `""`), and for two records with the same `accountId` and `id`. The same `id` in two
+      accounts is accepted, and so is a `maxDays` of 2^53 − 1, with the result at once. No message holds a value of a
+      record.
+- [ ] TM9 `findTransfers` without the section `reconcile` gives `not-configured` and makes no store call. With it, it reads
+      each configured account once, in config order, and gives `matched` with the result of `matchTransfers` for the
+      booked records of all of them, each with exactly four keys. Without accounts both lists are empty. It never calls
+      `commit`, and the stored data is the same before and after.
+- [ ] TM10 Pending and vanished records, and records of an account that is not in the config, have no effect on the result.
+      A pending record that would complete a pair does so once it is stored as booked.
+- [ ] TM11 When the records of one account give a store error, a rejection, `stored-invalid` or the same `id` twice, the
+      result is `error` with that account and the code of §Reading the stored records, without pairs, and no later account
+      is read.
+- [ ] TM12 `findTransfers` never rejects and writes nothing to `console`. With distinctive markers in the description, a
+      source field and `rawRef` of the stored records and in the text of a store rejection, no result holds a marker. (The
+      `id`s in the test have none, because a result does hold those.)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits at the spec gate.
+- **Done:** TM1 to TM12 copied to this file, word for word. Lines in `src/reconcile/SPEC.md` and `src/config/SPEC.md` that called
+  the config section or this code still to be built are corrected. No rule, criterion, invariant or example changed. Commit:
+  `T092: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for TM1 to TM12, the examples T1 to T22 as a synthetic fixture, the
+  property tests for `matchTransfers`, and the one allowed change to the list of exports in the test of BC1.
+- **Failing checks:** none (`pnpm check:fast`: types pass, 183 tests pass; `pnpm public:check` passes). `pnpm check` was not run
+  by hand.
+- **Files changed:** `src/reconcile/SPEC.md`, `src/config/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T086). The spec phase changes no rule: it copies TM1 to TM12 to this file and corrects the lines that
@@ -40,3 +84,10 @@ Not started.
 - Days are counted with an internal date helper of the module, without a dependency. `src/reconcile/dates.ts` has only a check for
   valid dates today. [V] (read from the SPEC and the code)
 - The invariants for `matchTransfers` in § Invariants get property tests, beside the examples T1 to T22. [V] (read from the SPEC)
+
+Decided in the spec phase (no interview; each is the recommended answer):
+- 12 criteria, so no split. [U]
+- The approved section was read again beside the code of T089 and T091 and needs no new rule. [U]
+- `src/config/SPEC.md` loses one sentence, which said that T092 would correct the SPEC of `src/reconcile`. That is now done. [U]
+- The two follow-up lines for T091 and T092 in `src/reconcile/SPEC.md` § Out of scope now name the tasks. Only the one for the check
+  command is still a follow-up task. [U]
