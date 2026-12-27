@@ -45,7 +45,8 @@ import { configPathFromEnv, formatConfigIssues } from "../config/index.js";
 
 afterEach(removeTempDirs);
 
-const MAX = Number.MAX_SAFE_INTEGER;
+/** The largest amount an import stores (src/ingest/SPEC.md § Amounts); a stored record above it is `stored-invalid`. */
+const MAX = Math.floor(Number.MAX_SAFE_INTEGER / 2);
 const often = <T>(usual: T, ...others: readonly T[]): fc.Arbitrary<T> =>
   fc.oneof(
     { weight: 5, arbitrary: fc.constant(usual) },
@@ -60,7 +61,7 @@ function expectSeen(seen: ReadonlyMap<string, number>, keys: readonly string[]):
 
 // ---- Generated setups ----
 
-/** Few amounts and days, so that opposite sides near each other are usual; now and then any amount. */
+/** Few amounts and days, so that opposite sides near each other are usual; now and then any that can be stored. */
 const recordArb = fc.tuple(
   fc.constantFrom("2026-02-27", "2026-03-01", "2026-03-02", "2026-03-04", "2026-03-20"),
   fc.oneof(
@@ -75,17 +76,21 @@ const accountArb = (id: string) =>
     id: fc.constant(id),
     bank: often<AccountPlan["bank"]>("bank-b", "bank-a", "bank-c"),
     balances: fc.array(fc.constantFrom(100_000, 88_000), { maxLength: 3 }),
-    records: fc.array(recordArb, { maxLength: 4 }),
+    records: fc.array(recordArb, { maxLength: 8 }),
     pending: fc.boolean(),
     fault: fc.oneof(
       { weight: 14, arbitrary: fc.constant<Fault>("none") },
       { weight: 1, arbitrary: fc.constantFrom<Fault>("no record", "damaged") },
     ),
   });
+const IDS = ["acc-001", "acc-002", "acc-003", "acc-004"];
 const setupArb = fc.record({
-  /** Any of the ids, in any order. */
+  /** Any of the ids, in any order; mostly two or more, because a transfer needs two accounts. */
   accounts: fc
-    .shuffledSubarray(["acc-001", "acc-002", "acc-003", "acc-004"])
+    .oneof(
+      { weight: 1, arbitrary: fc.shuffledSubarray(IDS) },
+      { weight: 3, arbitrary: fc.shuffledSubarray(IDS, { minLength: 2 }) },
+    )
     .chain((ids) => fc.tuple(...ids.map(accountArb))),
   /** The number of days in the section `reconcile`; null without the section. */
   days: fc.oneof(

@@ -72,7 +72,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. All tests are written; the proof is not complete.
+- **Phase and state:** tests phase done. All tests are written and proven; ready for the tests gate.
 - **Done:** the tests of CT1 to CT11 and of the invariants, and the changes in the table "Approved tests that this part changes".
   Commit: `T095: hand-off tests`. New tests, by file in `src/check-command/`:
   - `check-command.exports.test.ts`: CT1.
@@ -82,13 +82,16 @@ The property tests of SPEC § Invariants that name `--show-transfers` or the tra
   - `run.transfers.properties.test.ts`: the invariants that name `--show-transfers` or the transfers.
   - `entry.transfers.test.ts`: CT11 with the entry file (K19, K20, K22).
   - `run.examples.test.ts`: CT11, the examples K18 to K25, which are in `fixtures/check-command/examples.json`.
-- **Next step:** find why the first property test of `run.transfers.properties.test.ts` fails in the proof. The cause is unknown: it
-  can be the test (its generator, or a kind of case that it requires and never sees) or the throwaway code. Correct what does not
-  follow the SPEC, then run `pnpm test:prove` until it prints `Proof:`, and put that line here. `.scratch/` is still there.
-- **Failing checks:** `pnpm test:prove`: NOT PROVEN, 1 test does not pass with the throwaway implementation (the one above). The proof
-  stopped there, so lint and all other tests with that implementation, and the deliberate faults, have not been checked yet.
-  `pnpm test` fails until the implement phase, as intended. `pnpm format:check` gave 2 errors: one is `.mcp.json`, a placeholder
-  of the sandbox; the other was not looked at. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Corrected in the last session:** the first property test of `run.transfers.properties.test.ts` required a kind of case that its
+  generator never made (two ambiguous groups). Its amounts went up to `Number.MAX_SAFE_INTEGER`, above what `src/ingest/SPEC.md`
+  § Amounts lets an import store, so about half of the stores with the section were `stored-invalid`. Now the amounts end at that
+  limit, and there are more records and more often two accounts. No check in the test was changed or removed.
+- **Proof:** 240 tests in 9 files pass with the throwaway implementation. Shown to fail: 148 on the stubs, 4 on 16 deliberate
+  faults, 0 by the type check only. Not checked (names that existed before): 88. Slow (over 1 s): the first property test of
+  `run.transfers.properties.test.ts` (3.4 s), which has a time limit of its own (120 s).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails until the implement phase, as intended. In the sandbox `pnpm format:check` gives 2 errors, both
+  about `.mcp.json`, a placeholder of the sandbox that is not in the repository. `pnpm typecheck` and `pnpm fixtures:check` pass.
 - **Files changed:** the test files above, `run.refusals.test.ts`, `run.results.test.ts` and `types.ts` (two comments, as in the SPEC)
   in `src/check-command/`; `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `tests/helpers/check-transfers.ts` (new);
   `fixtures/check-command/examples.json`, `fixtures/check-command/entry-examples.json`; `docs/STATUS.md`, this file.
