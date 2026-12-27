@@ -68,10 +68,13 @@ still hold.
       as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. The tests are written, but not proven: the session reached its context limit while
-  `pnpm test:prove` was running. No test of the entry file has been seen to pass yet.
-- **Done:** the tests of CE1 to CE12, with K13 to K17. Commit: `T094: hand-off tests`. No stub was needed: `index.ts` and `types.ts`
-  do not change, and `main.ts` exports nothing. Without `main.ts`, the 80 new tests fail with `not implemented`.
+- **Phase and state:** tests phase done. The tests are written and proven. The last session ran the proof; no test has changed since
+  the first commit.
+- **Proof: 87 tests in 4 files pass with the throwaway implementation. Shown to fail: 80 on the stubs, 2 on 19 deliberate faults, 0
+  by the type check only. Not checked (names that existed before): 5.** Slow (over 1 s), each with a time limit of its own: the two
+  tests of CE8 (2.6 s each), CE9 (1.1 s), and CE12 with a slow reader (1.5 s).
+- **Done:** the tests of CE1 to CE12, with K13 to K17. Commits: `T094: hand-off tests` (twice). No stub was needed: `index.ts` and
+  `types.ts` do not change, and `main.ts` exports nothing. Without `main.ts`, the 80 new tests fail.
   - `src/check-command/check-command.exports.test.ts` (changed): CE1 (`main.ts` exists, exports nothing, what it imports and uses,
     imported by no file). The import tests of CK1 now leave out `main.ts`, and nothing else in them changed.
   - `src/check-command/entry.start.test.ts`: CE2, CE3, CE4, CE5, CE10, CE11, and the examples K13 to K17 of CE12.
@@ -81,10 +84,9 @@ still hold.
   - `fixtures/check-command/entry-examples.json`: new fixture with K13 to K17.
 - **Not covered by a test:** the `package.json` half of CE1. The proof cannot change `package.json`, so the review checks the script
   by reading it, as for T081.
-- **Next step:** run `pnpm test:prove` in the background with a long time limit; `.scratch/` is ready for it. It runs every test, and
-  then the changed test files once for each of 19 faults. Correct what it names, put the `Proof:` line here, and end the phase.
-- **Failing checks:** `pnpm test:prove` has no result yet. `pnpm typecheck` and `pnpm fixtures:check` pass, and so do lint and format
-  for the changed files. `pnpm check` was not run.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** on this branch the 80 new tests fail until `main.ts` exists, as intended. `pnpm test:prove`, `pnpm typecheck`
+  and `pnpm fixtures:check` pass. `pnpm check` was not run.
 - **Files changed:** the six files above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -121,6 +123,8 @@ Decided in the spec phase, without an interview:
 Decided in the tests phase:
 - CE5 with `/dev/null`: what is written there cannot be read back, so the test compares the exit code and stderr only. [V]
 - CE8 uses 12 moments. A command that has ended before its moment comes is not counted, and that moment is tried again. [U]
+- With `--disable-sigusr1`, Node.js keeps SIGUSR1 blocked, so even a handler for it in the program does not run. Tried with a small
+  program on Node.js 26.13.1; not looked up in its documentation. [L] So CE9 cannot notice such a handler, which has no effect.
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
