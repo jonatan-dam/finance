@@ -1,7 +1,7 @@
 {
   "_synthetic": true,
-  "_comment": "Examples K1 to K12 and K18 to K25 of src/check-command/SPEC.md (Synthetic examples). Every value is invented. `stored` names the example of src/reconcile/SPEC.md (fixtures/reconcile/balance-examples.json) whose data the store holds for the account. `records` are booked records that the store holds besides, by account: [booking date, amount in øre], each with the number 1 in its rawRef. `not_a_record` names an account that also has a stored document that is not a record. Without `stored` and `records` there is no store file. `transfer_match_days` is the value in the section `reconcile` of the config; without it the config has no such section. A key that is absent has the default of the SPEC: no arguments, a terminal, the accounts of the setup, `includes_pending` false, the right store key and the right rawRef. `err` is shown without its prefix.",
-  "source": "src/check-command/SPEC.md, Synthetic examples (T090, T095)",
+  "_comment": "Examples K1 to K12 and K18 to K35 of src/check-command/SPEC.md (Synthetic examples). Every value is invented. `stored` names the example of src/reconcile/SPEC.md (fixtures/reconcile/balance-examples.json) whose data the store holds for the account. `records` are booked records that the store holds besides, by account: [booking date, amount in øre], each with the number 1 in its rawRef. `not_a_record` names an account that also has a stored document that is not a record. Without `stored` and `records` there is no store file. `transfer_match_days` is the value in the section `reconcile` of the config; without it the config has no such section. `card_interest_ore` and `expected_interest_ore` are those of the section `tax`, in øre; without them the config has no interest amounts. The directory `data` that the command gets has the synthetic files of src/tax/SPEC.md (fixtures/tax/tax-card-gap-examples.json): the tax file of 2030 is adopted, with an invented rate of 20 percent. `public_data` is what differs from them, or `missing` when there is no such directory. A key that is absent has the default of the SPEC: no arguments, a terminal, the accounts of the setup, `includes_pending` false, the right store key and the right rawRef. `err` is shown without its prefix.",
+  "source": "src/check-command/SPEC.md, Synthetic examples (T090, T095, T102)",
   "examples": [
     {
       "name": "K1 all explained",
@@ -10,7 +10,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: equal, compared 2, newer not compared 0, gaps 0",
         "acc-004: equal, compared 3, newer not compared 0, gaps 0",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -22,7 +23,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: mismatch, compared 3, newer not compared 0, gaps 1",
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -37,7 +39,8 @@
         "acc-003: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
         "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -58,7 +61,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: unconfirmed, compared 2, newer not compared 0, gaps 1",
         "acc-004: unknown, too-few-balances",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -73,7 +77,8 @@
         "acc-004: mismatch, compared 5, newer not compared 0, gaps 2, from 2026-03-01 to 2026-03-05, difference -150.00 kr",
         "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
         "acc-004: gap from 2026-03-03 to 2026-03-04, difference -30.00 kr, confirmed",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -86,7 +91,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: unknown, balance-includes-pending",
         "acc-004: unknown, balance-includes-pending",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -99,7 +105,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: error, stored-invalid",
         "acc-004: equal, compared 2, newer not compared 0, gaps 0",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -107,7 +114,7 @@
     {
       "name": "K9 no account",
       "accounts": [],
-      "out": ["no account is configured"],
+      "out": ["no account is configured", "tax card: unknown, no-card-interest"],
       "err": [],
       "exit": 0
     },
@@ -125,7 +132,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: unknown, too-few-balances",
         "acc-004: unknown, too-few-balances",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -146,7 +154,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: equal, compared 2, newer not compared 0, gaps 0",
         "acc-004: equal, compared 3, newer not compared 0, gaps 0",
-        "transfers: matched, pairs 0, ambiguous groups 0"
+        "transfers: matched, pairs 0, ambiguous groups 0",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -163,7 +172,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: unknown, too-few-balances",
         "acc-004: unknown, too-few-balances",
-        "transfers: matched, pairs 1, ambiguous groups 1"
+        "transfers: matched, pairs 1, ambiguous groups 1",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -185,7 +195,8 @@
         "transfer from acc-003 on 2026-03-02 to acc-004 on 2026-03-03, 500.00 kr",
         "ambiguous group 1: acc-001 on 2026-03-10, 200.00 kr",
         "ambiguous group 1: acc-003 on 2026-03-10, -200.00 kr",
-        "ambiguous group 1: acc-004 on 2026-03-10, 200.00 kr"
+        "ambiguous group 1: acc-004 on 2026-03-10, 200.00 kr",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
@@ -206,7 +217,8 @@
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
         "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
         "transfers: matched, pairs 1, ambiguous groups 0",
-        "transfer from acc-003 on 2026-03-01 to acc-004 on 2026-02-28, 500.00 kr"
+        "transfer from acc-003 on 2026-03-01 to acc-004 on 2026-02-28, 500.00 kr",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -248,7 +260,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: equal, compared 2, newer not compared 0, gaps 0",
         "acc-004: equal, compared 3, newer not compared 0, gaps 0",
-        "transfers: error, acc-001, stored-invalid"
+        "transfers: error, acc-001, stored-invalid",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2
@@ -261,10 +274,173 @@
         "acc-001: unknown, not-configured",
         "acc-003: equal, compared 2, newer not compared 0, gaps 0",
         "acc-004: equal, compared 3, newer not compared 0, gaps 0",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 0
+    },
+    {
+      "name": "K26 a gap",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "transfers: not-configured",
+        "tax card: gap computed"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K27 too much",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-02, difference 0.00 kr",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-03, difference 0.00 kr",
+        "transfers: not-configured",
+        "tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 150000.00 kr, gap 10000.00 kr in yearly tax, too much is withheld"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K28 too little",
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "card_interest_ore": 15000000,
+      "expected_interest_ore": 10000000,
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-03, difference -120.00 kr",
+        "acc-003: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
+        "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
+        "transfers: not-configured",
+        "tax card: gap computed, income year 2030, interest on the card 150000.00 kr, expected interest 100000.00 kr, gap -10000.00 kr in yearly tax, too little is withheld"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K29 as expected",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 10000000,
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-02, difference 0.00 kr",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-03, difference 0.00 kr",
+        "transfers: not-configured",
+        "tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 100000.00 kr, gap 0.00 kr in yearly tax"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K30 no estimate",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": null,
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-02, difference 0.00 kr",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-03, difference 0.00 kr",
+        "transfers: not-configured",
+        "tax card: unknown, no-expected-interest"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K31 unknown rate",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "public_data": { "rate": "unknown" },
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-02, difference 0.00 kr",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0, from 2026-03-01 to 2026-03-03, difference 0.00 kr",
+        "transfers: not-configured",
+        "tax card: unknown, unknown-value, data/tax/2030.json#ordinary_income.rate"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K32 no data",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": null,
+      "expected_interest_ore": null,
+      "public_data": "missing",
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0",
+        "transfers: not-configured",
+        "tax card: error, data-not-loaded"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K33 no account",
+      "accounts": [],
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "args": ["--show-amounts"],
+      "out": [
+        "no account is configured",
+        "tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 150000.00 kr, gap 10000.00 kr in yearly tax, too much is withheld"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K34 no terminal",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "args": ["--show-amounts"],
+      "terminal": false,
+      "out": [],
+      "err": ["--show-amounts needs a terminal as standard output"],
+      "exit": 1
+    },
+    {
+      "name": "K35 all together",
+      "transfer_match_days": 3,
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "records": {
+        "acc-003": [["2026-03-01", -50000]],
+        "acc-004": [["2026-02-28", 50000]]
+      },
+      "card_interest_ore": 10000000,
+      "expected_interest_ore": 15000000,
+      "args": ["--show-transfers", "--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-03, difference -120.00 kr",
+        "acc-003: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
+        "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
+        "transfers: matched, pairs 1, ambiguous groups 0",
+        "transfer from acc-003 on 2026-03-01 to acc-004 on 2026-02-28, 500.00 kr",
+        "tax card: gap computed, income year 2030, interest on the card 100000.00 kr, expected interest 150000.00 kr, gap 10000.00 kr in yearly tax, too much is withheld"
+      ],
+      "err": [],
+      "exit": 2
     }
   ]
 }

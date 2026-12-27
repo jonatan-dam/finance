@@ -73,16 +73,36 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate.
-- **Done:** three commits `T102: hand-off spec`. The SPEC has the line of the tax card, `dataDir`, order, exit codes, CG1 to CG12, K26 to
-  K35, H8 and the list of approved tests that change. `src/tax/SPEC.md` and `docs/STATUS.md` refer to T102.
-- **Repair (round 1):** `src/reconcile/SPEC.md` § What runs the check still gave exit code 0 for a `data/` that cannot be loaded. It now has
-  the exception of T102, that the command reads `data/`, and what `--show-amounts` adds. The summary of the exit codes in
-  `src/check-command/CLAUDE.md` says the same. A text search for the check command in `src/`, `docs/` and `tests/` found no other rule that
-  disagrees.
-- **Next step:** the spec gate (round 2), then the tests phase, by CG1 to CG12 and the table of approved tests under them.
-- **Failing checks:** none. Only `pnpm public:check` was run, as no code changed.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/tax/SPEC.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress, partial: the turn budget ran out. Nothing is proven yet, and `.scratch/` does not exist.
+- **Done** (`T102: hand-off tests`; written and type-checked, but no test was run):
+  - Stub: `dataDir` in `src/check-command/types.ts`, optional only so that `main.ts` still compiles. A test in the exports file requires the
+    field (CG1), so the "?" must go in the implement phase. `output.ts` gets no stub; its tests load it at run time, as in T093 and T095.
+  - `tests/helpers/check-tax-card.ts` (new): the synthetic directory `data` of a setup (`dataDirOf`, `putData`, `missingDataDir`,
+    `filesIn`), `BROKEN_DATA` with `DATA_MARK` (CG6), the config edits `interestOf`, `zoneOf`, `incomeYearOf`, and the setup of the
+    examples (`taxEditsOf`, `exampleDataDir`).
+  - `tests/helpers/check-command.ts`: `command` checks the last line, its form, the exit code and that no file of `data` changes. New:
+    `NO_CARD_INTEREST`, `DATA_NOT_LOADED`, `taxCardOf`, `shownTaxCardOf`, `readTaxCard`, `withoutTransfers`, and `dataDir` in `Over`.
+  - `tests/helpers/check-entry.ts`: `copyCheck` takes `data`, and `ready` gives `data` for it.
+  - Fixtures: the last line in K1 to K25, and K26 to K35.
+  - `check-command.exports.test.ts` (CG1), the list of fields in `entry.stand-in.test.ts` (CG1), `push-command.chain.test.ts` (last line).
+- **Next step**, in this order:
+  1. Approved tests, by the table in the SPEC: `run.refusals.test.ts` and `run.transfers.refusals.test.ts` (last line without an account,
+     titles that say "one line", 4 lines become 5), `run.results.test.ts` and `run.transfers.test.ts` (last line; 10, 13 and 10 lines
+     become 11, 14 and 11; the title of CT8 that says "at the end"), `run.transfers.properties.test.ts` (`cut` becomes
+     `withoutTransfers`; the lengths become 5, 7, 6, 8, 8), `run.examples.test.ts` (K26 to K35 in the list, `taxEditsOf`,
+     `exampleDataDir` as `dataDir`).
+  2. CG10: the refusals with `missingDataDir`, added to the two refusal files, where the lists of causes are. They pass on the stubs, so
+     they need a fault.
+  3. New files: `output.tax-card.test.ts` (CG2, CG3), `run.tax-card.test.ts` (CG4, CG5, CG7, CG8, CG9), `run.tax-card.data.test.ts` (CG6,
+     and CG10: `io.dataDir` that throws, with and without an account, and unchanged files), `entry.tax-card.test.ts` (CG11, with `dataDir`
+     of a stand-in), `run.tax-card.properties.test.ts` (the invariants that name the tax card).
+  4. `.scratch/`, `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check`, and the list of test files with the `Proof:` line here.
+- **Failing checks:** `pnpm test` was not run; the tests of `src/check-command` and the chain test must fail until the line of the tax card
+  exists. `pnpm typecheck`, `pnpm fixtures:check`, and lint and format of the changed directories pass.
+- **Files changed:** `src/check-command/types.ts`, `src/check-command/check-command.exports.test.ts`,
+  `src/check-command/entry.stand-in.test.ts`, `src/push-command/push-command.chain.test.ts`, `tests/helpers/check-tax-card.ts`,
+  `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `fixtures/check-command/examples.json`,
+  `fixtures/check-command/entry-examples.json`, `docs/STATUS.md`, this file.
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
@@ -104,6 +124,11 @@ Decided in the spec phase, without an interview:
   at only after every refusal is ruled out. [U]
 - The error is `data-not-loaded` without details; `pnpm facts:due` names the problems. [V] (read from `src/facts/SPEC.md` § facts:due)
 - 12 criteria, so the task is not split. No ADR, new fact, config option or dependency is needed. [V]
+
+Decided in the tests phase:
+- `dataDir` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet. The type test
+  compares `Required<CheckCommandIo>`, and a test that reads the source refuses an optional field. [U]
+- An example names its files of `data/` with the key `public_data`: what differs from the synthetic data, or `missing`. [U]
 
 Read from the specs and the code, to keep:
 - The command reads no fact today, and `CheckCommandIo` has no path to `data/`. `loadData(dataDir)` of `src/facts` loads the facts and the tax

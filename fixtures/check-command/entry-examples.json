@@ -1,6 +1,6 @@
 {
   "_synthetic": true,
-  "_comment": "Examples K13 to K17 of src/check-command/SPEC.md (Synthetic examples, Entry file). Every value is invented. Each is a start of the entry file as a process, with stdout as a pipe and with the setup of K2 (examples.json), so without the section `reconcile` in the config. `flag` tells whether Node.js gets --disable-sigusr1. A key that is absent means: no extra variable, no arguments. `err` is shown without its prefix.",
+  "_comment": "Examples K13 to K17 of src/check-command/SPEC.md (Synthetic examples, Entry file). Every value is invented. Each is a start of the entry file as a process, with stdout as a pipe and with the setup of K2 (examples.json), so without the section `reconcile` and without interest amounts in the config. `flag` tells whether Node.js gets --disable-sigusr1. A key that is absent means: no extra variable, no arguments. `err` is shown without its prefix.",
   "source": "src/check-command/SPEC.md, Synthetic examples (T094)",
   "examples": [
     {
@@ -33,7 +33,8 @@
         "acc-001: unknown, not-configured",
         "acc-003: mismatch, compared 3, newer not compared 0, gaps 1",
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1",
-        "transfers: not-configured"
+        "transfers: not-configured",
+        "tax card: unknown, no-card-interest"
       ],
       "err": [],
       "exit": 2

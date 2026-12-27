@@ -5,7 +5,9 @@
 // `command` runs one command. Whatever the test is about, it checks after every run: the code is 0, 1 or 2; the store
 // file is closed and its rows are unchanged; every line has a form of the SPEC and holds no marker; code 1 means
 // nothing on stdout; and code 0 or 2 means nothing on stderr and one line per configured account, in config order, and
-// after them the one line of the transfers (T095), with the pairs and groups only when they are asked for.
+// after them the one line of the transfers (T095), with the pairs and groups only when they are asked for. The last line
+// is always that of the tax card (T102), also when no account is configured. The command gets a directory `data` with
+// synthetic files (check-tax-card.ts), and changes none of them.
 import { existsSync } from "node:fs";
 import { expect } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/check-command
@@ -19,6 +21,8 @@ import {
 } from "../../src/config/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/core
 import { type IsoDate, ore, parseMoney } from "../../src/core/index.js";
+// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/facts
+import { loadData } from "../../src/facts/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/reconcile
 import {
   type AccountBalanceCheck,
@@ -28,6 +32,9 @@ import {
   type TransferCheck,
   type TransferRecord,
 } from "../../src/reconcile/index.js";
+// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/tax
+import { type TaxCardGap, taxCardGap, type TaxCardGapUnknown } from "../../src/tax/index.js";
+import { dataDirOf, filesIn } from "./check-tax-card.js";
 import { bankIn, profileIn, type Setup, setUp, withStore, writeConfig } from "./consent-give.js";
 import { openFilesUnder } from "./files.js";
 import { dumpStore } from "./import-data.js";
@@ -42,6 +49,9 @@ export const USAGE = "usage: [--show-amounts] [--show-transfers]";
 export const NEEDS_TERMINAL = "--show-amounts needs a terminal as standard output";
 export const NO_ACCOUNT = "no account is configured";
 export const UNEXPECTED = "unexpected error";
+/** The last line of a command when the config has no interest amounts, as in fixtures/config/valid.json. */
+export const NO_CARD_INTEREST = "tax card: unknown, no-card-interest";
+export const DATA_NOT_LOADED = "tax card: error, data-not-loaded";
 
 // ---- The config ----
 
@@ -157,6 +167,17 @@ export const resultsOf = (setup: Setup): Promise<readonly AccountBalanceCheck[]>
 export const transfersOf = (setup: Setup): Promise<TransferCheck> =>
   withStore(setup, ({ imports }) => findTransfers(imports, configOf(setup)));
 
+/** The result of `taxCardGap`, or that `data/` could not be loaded (§ Check command, "Internal"). */
+export type TaxCardCheck =
+  TaxCardGap | { readonly kind: "error"; readonly code: "data-not-loaded" };
+
+/** What `taxCardGap` gives for the files of `dataDir` and the config. */
+export function taxCardOf(setup: Setup, dataDir: string = dataDirOf(setup)): TaxCardCheck {
+  const data = loadData(dataDir);
+  if (!data.ok) return { kind: "error", code: "data-not-loaded" };
+  return taxCardGap(data.value, configOf(setup).tax);
+}
+
 // ---- Reading the lines ----
 
 const DAY = "\\d{4}-\\d{2}-\\d{2}";
@@ -185,18 +206,37 @@ const GROUPED = new RegExp(
   `^ambiguous group (?<group>\\d+): (?<id>[^:,]+) on (?<day>${DAY}), (?<amount>${AMOUNT}) kr$`,
 );
 
+/** The line of the tax card, by its kind. Of the amounts only the gap can have a sign. */
+const TAX_CARD = new RegExp(
+  "^tax card: (?:(?<computed>gap computed)" +
+    "(?:, income year (?<year>\\d{4}), interest on the card (?<card>\\d+\\.\\d{2}) kr, " +
+    `expected interest (?<expected>\\d+\\.\\d{2}) kr, gap (?<gap>${AMOUNT}) kr in yearly tax` +
+    "(?:, too (?<way>much|little) is withheld)?)?" +
+    "|unknown, (?<reason>no-card-interest|no-expected-interest|missing-year|proposal-year)" +
+    "|unknown, (?<unknownValue>unknown-value)(?:, (?<source>" +
+    "data/tax/\\d{4}\\.json#ordinary_income\\.(?:rate|rate_finnmark_nord_troms)|" +
+    "tax\\.interest_deduction\\.scope))?" +
+    "|error, (?<code>data-not-loaded))$",
+);
+
 export const isGapLine = (line: string): boolean => GAP.test(line);
 
-/** The lines of the accounts with their gaps, that of the transfers, and those of the pairs and groups after it. */
+/** The lines of the accounts with their gaps, of the transfers, of the pairs and groups, and of the tax card. */
 export function partsOf(out: readonly string[]): {
   readonly accounts: readonly string[];
   /** Undefined when there is none, as with no account in the config. */
   readonly transfers: string | undefined;
   readonly shown: readonly string[];
+  /** The last line; undefined when that is not the line of the tax card. */
+  readonly taxCard: string | undefined;
 } {
-  const at = out.findIndex((line) => line.startsWith("transfers: "));
-  if (at === -1) return { accounts: out, transfers: undefined, shown: [] };
-  return { accounts: out.slice(0, at), transfers: out[at], shown: out.slice(at + 1) };
+  const last = out.at(-1);
+  const taxCard = last?.startsWith("tax card: ") === true ? last : undefined;
+  const others = taxCard === undefined ? out : out.slice(0, -1);
+  const at = others.findIndex((line) => line.startsWith("transfers: "));
+  if (at === -1) return { accounts: others, transfers: undefined, shown: [], taxCard };
+  const [accounts, shown] = [others.slice(0, at), others.slice(at + 1)];
+  return { accounts, transfers: others[at], shown, taxCard };
 }
 
 /** Of the lines before that of the transfers, those that are not the line of a gap: one per account. */
@@ -282,13 +322,68 @@ export function readBack(out: readonly string[]): Shown[] {
   return shown;
 }
 
-/** The lines without what `--show-amounts` adds to those of the accounts; those of the transfers stay as they are. */
+/**
+ * The lines without what `--show-amounts` adds to those of the accounts and to that of the tax card; those of the
+ * transfers stay as they are.
+ */
 export function withoutAmounts(out: readonly string[]): string[] {
   const { accounts } = partsOf(out);
   return [
     ...accountLinesOf(out).map((line) => line.replace(/, from .*$/, "")),
-    ...out.slice(accounts.length),
+    ...out
+      .slice(accounts.length)
+      .map((line) => line.replace(/^(tax card: .*(?:gap computed|unknown-value)), .*$/, "$1")),
   ];
+}
+
+/** The lines without what `--show-transfers` adds: those between that of the transfers and that of the tax card. */
+export function withoutTransfers(out: readonly string[]): string[] {
+  const { accounts, transfers, taxCard } = partsOf(out);
+  return [...accounts, transfers, taxCard].filter((line) => line !== undefined);
+}
+
+// ---- Reading the line of the tax card (T102) ----
+
+/** What the line of the tax card says with `--show-amounts`: a gap without its sources, a reason without the year. */
+export type ShownTaxCard =
+  | Omit<Extract<TaxCardGap, { readonly kind: "gap" }>, "sources">
+  | { readonly kind: "unknown"; readonly reason: TaxCardGapUnknown }
+  | Extract<TaxCardCheck, { readonly kind: "error" }>;
+
+/** `check` in the form that `readTaxCard` gives. */
+export function shownTaxCardOf(check: TaxCardCheck): ShownTaxCard {
+  if (check.kind === "error") return check;
+  if (check.kind === "unknown") return { kind: "unknown", reason: check.reason };
+  const { kind, year, cardInterest, expectedInterest, gap } = check;
+  return { kind, year, cardInterest, expectedInterest, gap };
+}
+
+/**
+ * Reads the line of the tax card of a command with `--show-amounts` back. Throws at a line without a form of the SPEC,
+ * and at one whose last words do not fit the sign of the gap.
+ */
+export function readTaxCard(line = "none"): ShownTaxCard {
+  const found = TAX_CARD.exec(line)?.groups;
+  if (found === undefined) throw new Error(`not a line of the tax card: ${line}`);
+  if (found.code !== undefined) return { kind: "error", code: "data-not-loaded" };
+  if (found.reason !== undefined) {
+    const kind = found.reason as Exclude<TaxCardGapUnknown["kind"], "unknown-value">;
+    return { kind: "unknown", reason: { kind } };
+  }
+  if (found.unknownValue !== undefined) {
+    if (found.source === undefined) throw new Error(`a line without the source: ${line}`);
+    return { kind: "unknown", reason: { kind: "unknown-value", source: found.source } };
+  }
+  if (found.year === undefined) throw new Error(`a line without the amounts: ${line}`);
+  const gap = moneyOf(found.gap);
+  expect(found.way, line).toBe(gap === 0 ? undefined : gap > 0 ? "much" : "little");
+  return {
+    kind: "gap",
+    year: Number(found.year),
+    cardInterest: ore(moneyOf(found.card)),
+    expectedInterest: ore(moneyOf(found.expected)),
+    gap: ore(gap),
+  };
 }
 
 // ---- Reading the lines of the transfers (T095) ----
@@ -323,8 +418,8 @@ export const shownTransfersOf = (check: TransferCheck): ShownTransfers =>
     : check;
 
 /**
- * Reads the line of the transfers and all lines after it back, for a command with `--show-transfers`. Throws at a line
- * without a form of the SPEC, a pair after a group, a group out of its turn, and other numbers than the line says.
+ * Reads the lines from that of the transfers to that of the tax card back, for a command with `--show-transfers`. Throws
+ * at a line without a form of the SPEC, a pair after a group, a group out of its turn, and other numbers than the line says.
  */
 export function readTransfers(out: readonly string[]): ShownTransfers {
   const { transfers, shown } = partsOf(out);
@@ -377,7 +472,7 @@ export type Ran = {
 };
 
 export type Over = Partial<
-  Pick<CheckCommandIo, "args" | "env" | "repoDir" | "stdoutIsTerminal">
+  Pick<CheckCommandIo, "args" | "env" | "repoDir" | "dataDir" | "stdoutIsTerminal">
 > & {
   /** `out` and `err` throw on every line, after the test has noted it. */
   readonly deaf?: boolean;
@@ -412,20 +507,23 @@ export function ioOf(setup: Setup, o: Over = {}) {
     lines.push(line);
     if (o.deaf === true) throw new Error("synthetic failure of a closed output");
   };
+  const dataDir = o.dataDir ?? dataDirOf(setup);
   const io: CheckCommandIo = {
     args: o.args ?? [],
     env: o.env ?? setup.env,
     repoDir: o.repoDir ?? setup.repoDir,
+    dataDir,
     stdoutIsTerminal: o.stdoutIsTerminal ?? true,
     out: note(out),
     err: note(err),
   };
-  return { io, out, err };
+  return { io, dataDir, out, err };
 }
 
 export async function command(setup: Setup, o: Over = {}): Promise<Ran> {
-  const { io, out, err } = ioOf(setup, o);
+  const { io, dataDir, out, err } = ioOf(setup, o);
   const before = contents(setup);
+  const files = filesIn(dataDir);
   const code = await runCheckCommand(io);
   // Read at once: a store that is closed later than the command resolves is a fault.
   const open = openFilesUnder(setup.dataDir);
@@ -433,6 +531,7 @@ export async function command(setup: Setup, o: Over = {}): Promise<Ran> {
   if (o.storeOpenInTest !== true) expect(open, "open files of the store").toEqual([]);
   if (before !== null || code === 1)
     expect(contents(setup), "the rows of the store").toEqual(before);
+  expect(filesIn(dataDir), "the files of the directory data").toEqual(files);
   expect(
     err.filter((line) => !line.startsWith(PREFIX)),
     "lines on stderr without the prefix",
@@ -461,13 +560,22 @@ function checkLines(io: CheckCommandIo, ran: Ran, markers: readonly string[]): v
   }
   expect(ran.err, "code 0 or 2 writes nothing on stderr").toEqual([]);
   if (!loaded.ok) throw new Error("a config that is not valid must give exit code 1");
+  const show = io.args.includes(SHOW);
+  const { accounts, transfers, shown, taxCard } = partsOf(ran.out);
+  // The line of the tax card: the last one, and with the amounts or the source only with the option for them.
+  const card = TAX_CARD.exec(taxCard ?? "")?.groups;
+  if (card === undefined)
+    throw new Error(`the last line is not one of the tax card: ${ran.out.at(-1) ?? "none"}`);
+  if (card.computed !== undefined) expect(card.year !== undefined, taxCard).toBe(show);
+  if (card.unknownValue !== undefined) expect(card.source !== undefined, taxCard).toBe(show);
+  if (show) readTaxCard(taxCard);
+
   const ids = loaded.value.accounts.map(({ id }) => id);
   if (ids.length === 0) {
-    expect(ran.out).toEqual([NO_ACCOUNT]);
+    expect(ran.out).toEqual([NO_ACCOUNT, taxCard]);
+    expect(ran.code, "2 exactly when the tax card is error").toBe(card.code === undefined ? 0 : 2);
     return;
   }
-  const show = io.args.includes(SHOW);
-  const { accounts, transfers, shown } = partsOf(ran.out);
   for (const line of accounts) {
     const compared = COMPARED.exec(line)?.groups;
     const known = compared !== undefined || NOT_COMPARED.test(line) || (show && isGapLine(line));
@@ -483,10 +591,11 @@ function checkLines(io: CheckCommandIo, ran: Ran, markers: readonly string[]): v
   );
   if (line.id !== undefined) expect(ids).toContain(line.id);
   if (io.args.includes(SHOW_TRANSFERS)) readTransfers(ran.out);
-  else expect(shown, "nothing after the line of the transfers").toEqual([]);
+  else expect(shown, "nothing between the transfers and the tax card").toEqual([]);
 
   const attention =
     line.code !== undefined ||
+    card.code !== undefined ||
     accountLinesOf(ran.out).some((text) => /: (?:mismatch|error),/.test(text));
   expect(ran.code, "2 exactly when a line says mismatch or error").toBe(attention ? 2 : 0);
 }

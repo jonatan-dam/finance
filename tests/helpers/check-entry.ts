@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { closeSync, cpSync, openSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type AccountPlan, type Data, machine, PREFIX } from "./check-command.js";
+import { type DataChange, type TaxCardSetup, taxEditsOf, writeData } from "./check-tax-card.js";
 import { machineOf, type TransferSetup } from "./check-transfers.js";
 import { putSecret, type Setup } from "./consent-give.js";
 import { tempDir } from "./files.js";
@@ -51,7 +52,8 @@ type Example = Expected & {
   readonly stored?: Data;
   readonly accounts?: readonly AccountPlan[];
   readonly wrong_key?: boolean;
-} & TransferSetup;
+} & TransferSetup &
+  TaxCardSetup;
 export type EntryExample = Expected & {
   readonly name: string;
   readonly args?: readonly string[];
@@ -73,19 +75,24 @@ export type ReadyExample = {
   readonly setup: Setup;
   readonly args: readonly string[];
   readonly expected: Outcome;
+  /** For `copyCheck`: the directory `data` that the example needs. */
+  readonly data: DataChange | "missing";
 };
 
-/** The setup, the arguments and the outcome of one of the examples K1 to K12 and K18 to K25, such as "K2". */
+/** The setup, the arguments and the outcome of one of the examples K1 to K12 and K18 to K35, such as "K2". */
 export async function ready(id: string): Promise<ReadyExample> {
   const found = examples.find(({ name }) => name.startsWith(`${id} `));
   if (found === undefined) throw new Error(`no example ${id}`);
   const { accounts, stored } = found;
+  const { edits = [], ...data } = machineOf(found, stored);
   const setup = await machine({
     ...(accounts === undefined ? {} : { accounts }),
-    ...machineOf(found, stored),
+    ...data,
+    edits: [...edits, ...taxEditsOf(found)],
   });
   if (found.wrong_key === true) putSecret(setup, "store-key", `${"8".repeat(64)}\n`);
-  return { setup, args: found.args ?? [], expected: outcomeOf(found) };
+  const { args = [], public_data = {} } = found;
+  return { setup, args, expected: outcomeOf(found), data: public_data };
 }
 
 // ---- The program files ----
@@ -95,9 +102,11 @@ export type CopyOptions = {
   readonly packages?: boolean;
   /** Replaces the text of the module's index file. */
   readonly index?: string;
+  /** What differs in its directory `data` from the data of the examples, or that it has no such directory. */
+  readonly data?: DataChange | "missing";
 };
 
-/** The program files, without tests, in a new directory. */
+/** The program files, without tests, in a new directory, with synthetic files in its directory `data`. */
 export function copyCheck(o: CopyOptions = {}): Copy {
   mainFile(MAIN);
   const root = tempDir("t094-program-");
@@ -106,6 +115,7 @@ export function copyCheck(o: CopyOptions = {}): Copy {
     filter: (path) => !path.endsWith(".test.ts") && !path.includes("/.claude"),
   });
   cpSync(repoPath("package.json"), join(root, "package.json"));
+  if (o.data !== "missing") writeData(join(root, "data"), o.data);
   if (o.packages !== false)
     symlinkSync(realpathSync(repoPath("node_modules")), join(root, "node_modules"));
   if (o.index !== undefined) writeFileSync(join(root, "src/check-command/index.ts"), o.index);
