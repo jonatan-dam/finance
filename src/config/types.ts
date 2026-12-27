@@ -258,6 +258,9 @@ export type TaxConfig = {
   readonly finnmark_zone: boolean;
   readonly holiday_pay_rate: Rate;
   readonly expected_interest_ore: Money | null;
+  /** Deductible interest that the tax card for `income_year` counts on; null when unknown or absent, 0 when none (T099). */
+  // Stub: optional only until the schema fills in null; the SPEC makes it required (TI9).
+  readonly card_interest_ore?: Money | null;
   /** Month the payer pays holiday pay, 1–12; 6 when absent (T003). */
   readonly holiday_pay_month: number;
   /** Month the payer takes half withholding (T003). */

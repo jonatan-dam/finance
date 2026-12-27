@@ -58,12 +58,19 @@ that path.
       invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done, waits for the spec gate.
-- **Done:** § Tax card interest in `src/config/SPEC.md` with its validation rules, criteria TI1 to TI10, invariants, examples, config
-  option, out of scope and open question (commit "T099: hand-off spec").
-- **Next step:** the spec gate, then the tests phase. It adds the field to the type `TaxConfig` and to the two helpers that TI1 names.
-- **Failing checks:** none known; no test was run, because only documents changed.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
+- **Phase and state:** tests done, waits for the tests gate.
+- **Done:** the tests and the type stub (commit "T099: hand-off tests"):
+  - `src/config/config.card-interest.test.ts`: TI2 to TI8.
+  - `src/config/config.card-interest-types.test.ts`: TI9 (the exact type, compiled at test time, and freezing).
+  - `src/config/config.card-interest.properties.test.ts`: TI10, one property per T099 invariant.
+  - `src/tax/withholding.card.test.ts`: TI1, the line `card_interest_ore: null` in its two helpers and nothing else.
+  - Proof: 47 tests in 4 files pass with the throwaway implementation. Shown to fail: 23 on the stubs, 18 on 19 deliberate faults, 6 by
+    the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The implementation also makes `card_interest_ore` required in `TaxConfig`, removes
+  the stub comment there, and adds the amount to `config/example.json` (TI2).
+- **Failing checks:** `pnpm test`: 23 of the new tests fail until the field is built, as intended. `pnpm typecheck` and
+  `pnpm fixtures:check` pass.
+- **Files changed:** the four test files above, `src/config/types.ts`, `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, type, default and example come from `src/tax/SPEC.md` § Config options and are not chosen again here. [V] (read there)
@@ -85,3 +92,6 @@ that path.
   built, so the spec phase leaves it. T100 is the next task there and should correct those lines. [U]
 - 10 acceptance criteria (TI1 to TI10), so the task is not split. [U]
 - No new fact and no ADR is needed. [L]
+- The field is optional in the type stub only, because the loader returns the schema's output and a required field would fail
+  `pnpm typecheck` before the schema has it. The type test of TI9 fails until the field is required. T038 did the same. [U]
+- The proof ran all other tests with the new field: no other approved test fails because of it, so TI1 rightly names one file. [L]
