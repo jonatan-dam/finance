@@ -74,7 +74,7 @@ test" and "unchanged" are in that file.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 steps of `docs/tasks/T115-plan.md`.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `writeStoreBackup`. Commits: `T115: shared checks and sealing for the backup`, `T115: write an encrypted backup of the store`.
 - **From the tests phase:** interface stubs in `src/store/index.ts` (`writeStoreBackup`, not implemented) and `src/store/types.ts` (the three types), and the tests:
   - `src/store/backup.exports.test.ts`: BU1. The import rules and dependencies of S3 are checked by the existing `tables.boundaries.test.ts` and
