@@ -75,7 +75,9 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
   each with a time limit of 30 s.
 - **Next step:** after the gate, the plan phase. The implementation makes `addLeaveListener` in `client/types.ts` required, as in the
   SPEC (a W115 test checks it), and runs `pnpm build:client`.
-- **Failing checks:** `pnpm test`: only the new tests, on the stubs, as intended. `pnpm typecheck`, `pnpm lint` and
+- **Failing checks:** `pnpm test`: 93 of the new tests, on the stubs, as intended. Also 9 tests in
+  `src/actual-sync/create-client.download.test.ts` and `create-client.offline-budget.test.ts`: they fail in the same way on `main` in
+  this session's sandbox, so not because of this task; the cause was not looked into [?]. `pnpm typecheck`, `pnpm lint` and
   `pnpm fixtures:check` pass.
 - **Files changed:** the test files and helpers above, `src/planner-web/client/types.ts`, `src/planner-web/client/index.ts` (types only),
   `docs/tasks/T110-planner-unsaved-warning.md`, `docs/STATUS.md`.
