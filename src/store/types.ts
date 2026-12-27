@@ -162,6 +162,8 @@ export type Store = {
   readonly imports: ImportRepository;
   /** One sealed document per bank (T070, T071, SPEC § Consents). */
   readonly consents: ConsentRepository;
+  /** The keys of the alerts that were sent (T109, SPEC § Sent alerts). */
+  readonly sentAlerts: SentAlertRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };

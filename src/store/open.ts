@@ -18,9 +18,11 @@ import {
   runMigration2,
   runMigration3,
   runMigration4,
+  runMigration5,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
+import { createSentAlertRepository } from "./sent-alerts.js";
 import type { OpenStoreOptions, Store, StoreOpenError } from "./types.js";
 
 /** Mode of a directory the store creates. */
@@ -118,6 +120,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     if (version < 2) runMigration2(db);
     if (version < 3) runMigration3(db);
     if (version < 4) runMigration4(db);
+    if (version < 5) runMigration5(db);
     if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
       closeQuietly(db);
       return fail({ kind: "open-failed" });
@@ -133,6 +136,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     pushedListKey: subkeys.pushedList,
     importKeys: subkeys.importData,
     consentKey: subkeys.consent,
+    sentAlertsKey: subkeys.sentAlerts,
     maxScenarioBytes,
     closed: false,
   };
@@ -141,6 +145,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     pushedLists: createPushedListRepository(state),
     imports: createImportRepository(state),
     consents: createConsentRepository(state),
+    sentAlerts: createSentAlertRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;
