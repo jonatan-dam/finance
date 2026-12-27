@@ -74,8 +74,7 @@ test" and "unchanged" are in that file.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done, repaired after round 1 of the merge gate. A page in use that cannot be read now gives `store-unreadable`
-  and never `ok`; the reason, the proof and the follow-up are at the end of "Decisions and assumptions".
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `writeStoreBackup`. Commits: `T115: shared checks and sealing for the backup`, `T115: write an encrypted backup of the store`,
   `T115: refuse a backup when a page of the store cannot be read`.
 - **Not tested automatically:** the read error itself. It was tried by hand on SQLite's own calls, not through `writeStoreBackup`; the approved
