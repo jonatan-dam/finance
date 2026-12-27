@@ -1,12 +1,12 @@
 // The balance check of every configured account (SPEC.md § Reading the stored data, T089). Only reads the store, and
 // never passes on an error, a message or a cause: a failure is one of three fixed codes.
 import type { InstanceConfig } from "../config/index.js";
-import { storedImportedTo, storedRecords } from "../ingest/index.js";
+import { storedRecords } from "../ingest/index.js";
 import type { ImportRepository } from "../store/index.js";
 import { compareBalances } from "./compare.js";
-import { read } from "./read.js";
+import { read, readBalances } from "./read.js";
 import { balanceCheckRules } from "./rules.js";
-import { bookedAmounts, savedBalances } from "./stored.js";
+import { bookedAmounts } from "./stored.js";
 import type { AccountBalanceCheck, BalanceCheckInput, BalanceCheckRules } from "./types.js";
 
 type CheckResult = AccountBalanceCheck["result"];
@@ -32,20 +32,15 @@ async function checkAccount(
   accountId: string,
   rules: BalanceCheckRules,
 ): Promise<CheckResult> {
-  const rows = await read(() => imports.balances(accountId));
-  if (!rows.ok) return failure(rows.error);
-  const balances = savedBalances(rows.value, accountId);
-  if (balances === null) return failure("stored-invalid");
-
-  const importedTo = await read(() => storedImportedTo(imports, accountId));
-  if (!importedTo.ok) return failure(importedTo.error);
+  const saved = await readBalances(imports, accountId);
+  if (!saved.ok) return failure(saved.error);
 
   const stored = await read(() => storedRecords(imports, accountId));
   if (!stored.ok) return failure(stored.error);
   const records = bookedAmounts(stored.value, accountId);
   if (records === null) return failure("stored-invalid");
 
-  return compare({ balances, records, importedTo: importedTo.value, rules });
+  return compare({ ...saved.value, records, rules });
 }
 
 /** Checks every configured account, in config order. Only reads the store. Never rejects. */
