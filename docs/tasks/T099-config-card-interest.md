@@ -58,19 +58,17 @@ that path.
       invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests done, waits for the tests gate.
-- **Done:** the tests and the type stub (commit "T099: hand-off tests"):
+- **Phase and state:** plan done, ready for the plan gate.
+- **Done:** `docs/tasks/T099-plan.md` with 3 steps and no open questions (commit "T099: hand-off plan"). Before that, the approved tests
+  (commit "T099: hand-off tests"), frozen from now on:
   - `src/config/config.card-interest.test.ts`: TI2 to TI8.
-  - `src/config/config.card-interest-types.test.ts`: TI9 (the exact type, compiled at test time, and freezing).
-  - `src/config/config.card-interest.properties.test.ts`: TI10, one property per T099 invariant.
+  - `src/config/config.card-interest-types.test.ts`: TI9.
+  - `src/config/config.card-interest.properties.test.ts`: TI10.
   - `src/tax/withholding.card.test.ts`: TI1, the line `card_interest_ore: null` in its two helpers and nothing else.
-  - Proof: 47 tests in 4 files pass with the throwaway implementation. Shown to fail: 23 on the stubs, 18 on 19 deliberate faults, 6 by
-    the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The implementation also makes `card_interest_ore` required in `TaxConfig`, removes
-  the stub comment there, and adds the amount to `config/example.json` (TI2).
-- **Failing checks:** `pnpm test`: 23 of the new tests fail until the field is built, as intended. `pnpm typecheck` and
-  `pnpm fixtures:check` pass.
-- **Files changed:** the four test files above, `src/config/types.ts`, `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (`src/config/schema.ts` and `src/config/types.ts`
+  together, then `config/example.json`).
+- **Failing checks:** `pnpm test`: 23 of the new tests fail until the field is built, as intended. `pnpm typecheck` passes.
+- **Files changed:** `docs/tasks/T099-plan.md`, `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, type, default and example come from `src/tax/SPEC.md` § Config options and are not chosen again here. [V] (read there)
