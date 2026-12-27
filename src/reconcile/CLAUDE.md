@@ -9,6 +9,8 @@ Read SPEC.md first. Public API: `src/reconcile/index.ts` (nothing else is import
 - A record counts for a balance by the number in its `rawRef`, never by its booking date. Only booked records count.
 - What cannot be compared is `unknown`, never `equal`. Nothing is guessed from a bank, a balance type or a kind of account.
 - `compareBalances` is pure: no clock, no store. `checkBalances` only reads: it never calls `commit`.
+- Its sums are exact, and only a named value outside the safe range throws, so the order of the records never decides (SPEC
+  §Wrong input). Core `sum` throws on a partial sum.
 - It reads the balances first, then the imported day, then the records, so an import at the same time does no harm.
 - Results are financial data: no log, and no amount, date, id or text from a bank or an exception in an error.
 - A transfer is matched only between accounts listed in the instance config.

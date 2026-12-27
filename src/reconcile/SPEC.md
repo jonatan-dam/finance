@@ -6,7 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 Daily balance checks (computed balance against the bank's balance) and matching transfers between the user's own accounts.
 
-§Balance check is specified by T085 and §Transfer matching by T086. The code comes with the follow-up tasks in §Out of scope.
+§Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086; its code comes with the
+follow-up tasks in §Out of scope.
 
 ## Public API (TypeScript signatures)
 
@@ -179,15 +180,23 @@ balance newer than the one that opened it. `difference` of the result is the dri
 #### Wrong input
 
 `compareBalances` throws `RangeError`, with a message that names only the argument, when a `number` is not a safe
-integer ≥ 1, two balances have the same number, or `toleranceOre` is not a safe integer ≥ 0. It also throws
-`RangeError`, as core `sum` does, when a sum or difference is outside the safe range. The order of `balances` and
-`records` has no effect.
+integer ≥ 1, two balances have the same number, or `toleranceOre` is not a safe integer ≥ 0. This is checked first, for
+every balance and record, so also when a balance is not used or the result would be `unknown`. Dates are only compared
+with each other, as text; whether they are valid is checked before (§Reading the stored data).
+
+With at least two used balances, it also throws `RangeError` when one of these values of a used balance `k` is outside the
+safe range (below `-Number.MAX_SAFE_INTEGER` or above `Number.MAX_SAFE_INTEGER`): `records(k)`,
+`amount(k) − records(k)`, its drift, or its `step` (§Gaps). These values are exact. A partial sum outside the range on
+the way to a value inside it is no fault, and neither is the sum of a run of gaps. So core `sum`, which throws on a
+partial sum, cannot be used for `records(k)` as it is: the order of the records would then decide. The order of
+`balances` and `records` has no effect, neither on the result nor on whether the function throws.
 
 #### Rules from the config
 
 `balanceCheckRules` finds the account's bank and that bank's profile. The first that applies:
 
-1. The bank has no profile, or the profile has no `balance_type` or no `balance_check`: `not-configured`.
+1. The bank has no profile, or the profile has no `balance_type` or no `balance_check`: `not-configured`. A bank or
+   profile that is not in the config gives the same; that never happens with a config that `src/config` has loaded.
 2. `balance_check.includes_pending` is true: `balance-includes-pending`. The store does not keep when an item was first
    seen as pending, so the change of such a balance cannot be explained from stored data. The user of the app can name a
    booked type in `balance_type` when the bank delivers one.
@@ -204,9 +213,11 @@ only `sign` says how to read it. No other module reads the sign of a stored bala
 the result is `unknown` with the reason. For every other account it reads, in this order:
 
 1. `imports.balances`;
-2. the day up to which transactions were imported, with `storedImportedTo` of `src/ingest/index.ts` (§Out of scope,
-   second follow-up task);
+2. the day up to which transactions were imported, with `storedImportedTo` of `src/ingest/index.ts` (T088,
+   `src/ingest/SPEC.md` §Imported day);
 3. the records, with `storedRecords` of `src/ingest/index.ts`.
+
+What each read gives is checked before the next read starts.
 
 The balances come first, so an import that runs at the same time and handles a newer response can only add records with
 higher numbers, which count for none of the balances that were read. No lock is needed.
@@ -215,7 +226,7 @@ The first failure ends the account, and the next account is still checked. Nothi
 
 | Code | When |
 |---|---|
-| `storage` | a store call gives an error or rejects |
+| `storage` | a store call gives an error, throws or rejects |
 | `stored-invalid` | `storedImportedTo` or `storedRecords` says so, or a balance or `rawRef` does not pass the checks below |
 | `amount-out-of-range` | `compareBalances` throws `RangeError` |
 
@@ -233,7 +244,7 @@ vanished record is not read. Every balance is checked, also one of another type.
 #### What runs the check
 
 A separate small command, in its own module `src/check-command`, started with `pnpm finance:check` (§Out of scope,
-fourth follow-up task). Its own SPEC is written first; these are the requirements for it:
+"Check command: run the balance check"). Its own SPEC is written first; these are the requirements for it:
 
 - It reads the config and the two store secrets, opens the store, calls `checkBalances` once and prints the result. It
   contacts no bank and no Actual server, opens no port and changes no import data. It can run at any time, also during
@@ -403,10 +414,12 @@ source field or an account number.
 
 ### Balance check (T085)
 
-Tests use synthetic records and balances. BC2 to BC8 need no store; BC9 to BC12 use a fake or temporary store.
+Specified in T085, built in T089. Tests use synthetic records and balances. BC2 to BC8 need no store; BC9 to BC12 use a fake
+or temporary store.
 
 - [ ] BC1 `src/reconcile/index.ts` exports exactly the types and the three functions of §Balance check, with these
-      signatures.
+      signatures. A test that reads the module's source files (not its tests) finds only the imports that §Privacy and
+      imports allows.
 - [ ] BC2 Every row of the Balance check examples below passes as a test of `compareBalances`; the fixture carries
       `"_synthetic": true`.
 - [ ] BC3 A record counts for a balance exactly when its number is at or below that of the balance, whatever its booking
@@ -423,11 +436,13 @@ Tests use synthetic records and balances. BC2 to BC8 need no store; BC9 to BC12 
 - [ ] BC6 `confirmed` is false exactly for a gap that the newest used balance opened. `kind` is `equal` without gaps,
       `mismatch` with at least one confirmed gap, and else `unconfirmed`. Fewer than two used balances give `unknown`
       with `too-few-balances`, never `equal`.
-- [ ] BC7 `compareBalances` throws `RangeError` in each case of §Wrong input. It does not change its input, and the order
-      of `balances` and `records` has no effect on the result.
-- [ ] BC8 `balanceCheckRules` gives each result of §Rules from the config: a bank without a profile, a profile without
-      `balance_type`, one without `balance_check`, `includes_pending` true, and the rules with both values of `sign`,
-      with and without `balance_check_from`.
+- [ ] BC7 `compareBalances` throws `RangeError` in each case of §Wrong input, a wrong number of a balance that is not used
+      included. It does not change its input, and the order of `balances` and `records` has no effect on the result. With
+      `M` = `Number.MAX_SAFE_INTEGER`, records with number 1 and the amounts `M`, 1 and −1 do not throw in any order,
+      with two balances of 0 (`equal`, difference 0); the amounts `M` and 1 throw in both orders.
+- [ ] BC8 `balanceCheckRules` gives each result of §Rules from the config: a bank without a profile, a bank and a profile
+      that are not in the config, a profile without `balance_type`, one without `balance_check`, `includes_pending`
+      true, and the rules with both values of `sign`, with and without `balance_check_from`.
 - [ ] BC9 `checkBalances` returns one result per configured account, in config order, and an empty list without accounts.
       For an account without rules it makes no store call. For every other one without a failure it reads the balances,
       the imported day and the records once each, in that order. It never calls `commit`, and the stored data is the
@@ -437,7 +452,8 @@ Tests use synthetic records and balances. BC2 to BC8 need no store; BC9 to BC12 
 - [ ] BC11 Each fault in a stored balance (a missing or extra key, another account, an amount that is not `Money`, an
       empty type, a wrong date, a wrong `rawRef`, a number that occurs twice) and a wrong `rawRef` of a booked record
       give `stored-invalid` for that account. An error or a rejection of each of the three reads, and an amount out of
-      range, give the code in the table of §Reading the stored data. The other accounts get their normal result.
+      range, give the code in the table of §Reading the stored data. After a failure there is no further read for that
+      account. The other accounts get their normal result.
 - [ ] BC12 `checkBalances` never rejects and writes nothing to `console`. With distinctive markers in the text of a
       stored balance, a record and a store rejection, no `error` or `unknown` result and no message of a `RangeError`
       holds a marker.
@@ -491,7 +507,8 @@ TM8 need no store; TM9 to TM12 use a fake or temporary store with synthetic reco
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
 
-Property tests for `compareBalances`, over generated balances and records:
+Property tests for `compareBalances`, over generated balances and records with amounts small enough that no value leaves the
+safe range (§Wrong input):
 
 - Same input gives the same result, in any order of `balances` and `records`.
 - `|difference − sum of the differences of all gaps| ≤ toleranceOre`. With tolerance 0 they are equal.
@@ -598,7 +615,7 @@ Existing field that the balance check reads, besides `accounts`, `banks` and `pr
 |---|---|---|---|---|
 | `alerts.balance_mismatch_tolerance_ore` | Money, ≥ 0 | required | Largest difference that is not a gap | `0` |
 
-New fields, not in `src/config` yet (first follow-up task). They are optional, so existing configs still load:
+Fields that T087 added to `src/config` for it (`src/config/SPEC.md` §Balance check options). They are optional:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -620,25 +637,11 @@ rejected when the config is loaded, as everywhere in `src/config`.
 
 ## Out of scope
 
-Later work for the balance check, in the order in which it must be built:
+The balance check is built in parts, in this order. The first three have their own task:
 
-- Follow-up task: Config: balance check settings. It adds the new fields of §Config options to `src/config` and to the
-  example config. `src/config/SPEC.md` rejects unknown keys, so its §Public API (`BankProfile`, `AccountConfig`), its
-  schema rules and its §Config options get the fields first. No approved test lists all keys of a profile or an account,
-  so none has to change.
-- Follow-up task: Ingest: read the day up to which an account is imported. It adds
-  `storedImportedTo(imports: ImportRepository, accountId: string): Promise<MoneyResult<IsoDate | null, RepositoryError | { readonly kind: "stored-invalid" }>>`
-  to `src/ingest/index.ts`: `importedTo` of the stored fetch state, checked as in `src/ingest/SPEC.md` "Checks on read";
-  null when nothing is saved for the account. It only reads, and changes no rule of an import. The new export makes these
-  existing rules and approved tests wrong, and the task amends them:
-  - `src/ingest/SPEC.md`: §Public API gets the function, and the export rules of D23, D28, F28 ("no other value"), F36
-    and F37, with the note on them at the start of the Schedule criteria, get a ninth name.
-  - The tests phase may change exactly two checks in approved tests, their titles and comments included: the lists of
-    exported functions (D23 in `src/ingest/dedup.boundaries.test.ts`, D28 in `src/ingest/dedup.amounts.test.ts`), which
-    then have nine names.
-  - `src/ingest/CLAUDE.md` §Invariants: other modules read stored records only through `storedRecords`, and the imported
-    day only through `storedImportedTo`.
-- Follow-up task: Reconcile: balance check of stored records (BC1 to BC12). It also corrects one comment in
+- T087, config: the fields of §Config options (`src/config/SPEC.md` §Balance check options).
+- T088, ingest: `storedImportedTo` (`src/ingest/SPEC.md` §Imported day).
+- T089, reconcile: the balance check of stored records (BC1 to BC12). It also corrects one comment in
   `src/core/types.ts`: that of `AccountBalance.amount` still says that negative means a debt, and gets the text of
   `src/core/SPEC.md`. The type does not change, so no approved test does.
 - Follow-up task: Check command: run the balance check and show the result. The SPEC of `src/check-command` comes first,
@@ -657,7 +660,7 @@ Not part of the balance check:
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
 
 Later work for transfer matching, in the order in which it must be built. The first task can be built at any time; the second
-comes after the third task of the balance check, and the third after its fourth:
+comes after T089, and the third after the task above that builds the check command:
 
 - Follow-up task: Config: transfer matching settings. It adds the optional section `reconcile` of §Config options to
   `src/config`, with an exported type `ReconcileConfig`, and to the example config. `src/config/SPEC.md` rejects unknown keys,
