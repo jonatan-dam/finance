@@ -61,8 +61,9 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
       W46 to W48 and W92 to W103 still hold.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** the tests, the shared test helpers and the interface stub. Commit "T110: hand-off tests". Test files:
+- **Phase and state:** plan, done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T110-plan.md`, 4 steps, no open questions. Commit "T110: hand-off plan". Before it, the tests phase wrote the tests,
+  the shared test helpers and the interface stub. Commit "T110: hand-off tests". Test files:
   - `src/planner-web/planner-web.unsaved.test.ts` (new): W107 to W115 and the examples R1 to R10. Its test of the entry file runs
     `client/planner.ts` with fake browser globals. For W115, the unchanged markup, headers, routes, wire format, exports, W46 to W48
     and W92 to W103 are covered by the existing tests of those criteria, which are not changed.
@@ -73,14 +74,13 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
 - **Proof:** 116 tests in 3 files pass with the throwaway implementation. Shown to fail: 93 on the stubs, 8 on 18 deliberate faults,
   0 by the type check only. Not checked (names that existed before): 15. Slow (over 1 s): the two property tests (1.8 s and 2.1 s),
   each with a time limit of 30 s.
-- **Next step:** after the gate, the plan phase. The implementation makes `addLeaveListener` in `client/types.ts` required, as in the
-  SPEC (a W115 test checks it), and runs `pnpm build:client`.
-- **Failing checks:** `pnpm test`: 93 of the new tests, on the stubs, as intended. Also 9 tests in
-  `src/actual-sync/create-client.download.test.ts` and `create-client.offline-budget.test.ts`: they fail in the same way on `main` in
-  this session's sandbox, so not because of this task; the cause was not looked into [?]. `pnpm typecheck`, `pnpm lint` and
-  `pnpm fixtures:check` pass.
-- **Files changed:** the test files and helpers above, `src/planner-web/client/types.ts`, `src/planner-web/client/index.ts` (types only),
-  `docs/tasks/T110-planner-unsaved-warning.md`, `docs/STATUS.md`.
+- **Next step:** after the gate, the implement phase: start with step 1 of the plan, and do steps 1 to 3 in one session.
+- **Failing checks:** `pnpm exec vitest run src/planner-web`: 93 of 1465 tests, all new tests of this task on the stubs, as intended.
+  `pnpm typecheck` and `pnpm public:check` pass. Not run in the plan phase: lint and the other modules' tests. The tests phase reported 9
+  failing tests in `src/actual-sync/create-client.download.test.ts` and `create-client.offline-budget.test.ts`, which fail in the same way
+  on `main` in the AI sandbox; the cause was not looked into [?].
+- **Files changed:** in the plan phase `docs/tasks/T110-plan.md`, `docs/tasks/T110-planner-unsaved-warning.md` and `docs/STATUS.md`. In the
+  tests phase the test files and helpers above, `src/planner-web/client/types.ts` and `src/planner-web/client/index.ts` (types only).
 
 ## Decisions and assumptions (with labels)
 - The first version of the page left the warning out on purpose, as a possible follow-up task (T046). Roadmap G6 now asks for it, so
@@ -106,6 +106,8 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
 - The client sets `returnValue` as well as calling `preventDefault()`, for browsers that need it. [L]
 - In the stub `addLeaveListener` is optional, because `client/planner.ts` does not pass it yet and the type check must pass. T035 did
   the same with a new field. [U]
+- Plan: the warning is worked out from the answer itself, not from the state the page shows, since "no new results" covers both saved and
+  unsaved amounts. [U]
 - ADR 0013 is not changed: the script still never saves, navigates or uses browser storage. [V: ADR 0013, read 2026-12-27]
 
 ## Before first use
