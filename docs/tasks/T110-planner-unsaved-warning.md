@@ -61,26 +61,20 @@ event. It "asks" when the client called `preventDefault()` and set `returnValue`
       W46 to W48 and W92 to W103 still hold.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T110-plan.md`, 4 steps, no open questions. Commit "T110: hand-off plan". Before it, the tests phase wrote the tests,
-  the shared test helpers and the interface stub. Commit "T110: hand-off tests". Test files:
-  - `src/planner-web/planner-web.unsaved.test.ts` (new): W107 to W115 and the examples R1 to R10. Its test of the entry file runs
-    `client/planner.ts` with fake browser globals. For W115, the unchanged markup, headers, routes, wire format, exports, W46 to W48
-    and W92 to W103 are covered by the existing tests of those criteria, which are not changed.
-  - `src/planner-web/planner-web.unsaved-properties.test.ts` (new): the two (T110) invariants, over generated sequences.
-  - `src/planner-web/planner-web.exports.test.ts`: W1, `addEventListener` added to the list of browser globals.
-  - Helpers: `tests/helpers/fake-dom.ts` (`FakeLeave`, and `submit` in `fire`), `tests/helpers/planner-web-live.ts` (`startOn`),
-    `tests/helpers/planner-web-client.ts`.
-- **Proof:** 116 tests in 3 files pass with the throwaway implementation. Shown to fail: 93 on the stubs, 8 on 18 deliberate faults,
-  0 by the type check only. Not checked (names that existed before): 15. Slow (over 1 s): the two property tests (1.8 s and 2.1 s),
-  each with a time limit of 30 s.
-- **Next step:** after the gate, the implement phase: start with step 1 of the plan, and do steps 1 to 3 in one session.
-- **Failing checks:** `pnpm exec vitest run src/planner-web`: 93 of 1465 tests, all new tests of this task on the stubs, as intended.
-  `pnpm typecheck` and `pnpm public:check` pass. Not run in the plan phase: lint and the other modules' tests. The tests phase reported 9
-  failing tests in `src/actual-sync/create-client.download.test.ts` and `create-client.offline-budget.test.ts`, which fail in the same way
-  on `main` in the AI sandbox; the cause was not looked into [?].
-- **Files changed:** in the plan phase `docs/tasks/T110-plan.md`, `docs/tasks/T110-planner-unsaved-warning.md` and `docs/STATUS.md`. In the
-  tests phase the test files and helpers above, `src/planner-web/client/types.ts` and `src/planner-web/client/index.ts` (types only).
+- **Phase and state:** implement, done; all 4 steps of the plan, without deviations.
+- **Done:** the warning in `client/live.ts`, the browser's `beforeunload` passed in by `client/planner.ts`, `addLeaveListener` required in
+  `client/types.ts`, and the served scripts built again. Commit "T110: warn before leaving the scenario page with unsaved amounts".
+  No test, helper, SPEC, server file or `package.json` was changed in this phase.
+- **Next step:** the review of the branch. The check by hand in a browser is under "Before first use" and is not done.
+- **Failing checks:** the parts of `pnpm check` were run one by one, not as the one command, which stops at the first failure.
+  - Pass: typecheck, lint, all 1465 tests of `src/planner-web`, test:tools (474), test:golden, fixtures:check, secrets:scan, public:check.
+  - `pnpm test`: 9 of 12404 fail, all in `src/actual-sync/create-client.download.test.ts` (B14) and
+    `src/actual-sync/create-client.offline-budget.test.ts` (B11). `docs/STATUS.md` lists both as failing in the AI sandbox only. This
+    task does not touch that module. Not run outside the sandbox in this session.
+  - `pnpm format:check`: one error, "permission denied" on `.mcp.json`, a placeholder that the sandbox makes and git does not track.
+    Biome reports nothing on `src`, `tests`, `scripts`, `config` and `data`.
+- **Files changed:** `src/planner-web/client/live.ts`, `src/planner-web/client/planner.ts`, `src/planner-web/client/types.ts`,
+  `src/planner-web/client-files.ts` (generated), this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The first version of the page left the warning out on purpose, as a possible follow-up task (T046). Roadmap G6 now asks for it, so
