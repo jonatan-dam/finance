@@ -57,7 +57,7 @@ path.
       generators cover `reconcile` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the schema and the loader (commit "T091: validate and return the transfer matching section"), and the example (commit
   "T091: add the transfer matching section to the example config"). RC1: this phase changed no test, helper, fixture or SPEC
   (`git diff`). Before it, in the tests phase, the type `ReconcileConfig`, its export and `InstanceConfig.reconcile`, and three
