@@ -72,29 +72,16 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done. All tests are written and proven; ready for the tests gate.
-- **Done:** the tests of CT1 to CT11 and of the invariants, and the changes in the table "Approved tests that this part changes".
-  Commit: `T095: hand-off tests`. New tests, by file in `src/check-command/`:
-  - `check-command.exports.test.ts`: CT1.
-  - `output.transfers.test.ts`: CT5 and CT6.
-  - `run.transfers.refusals.test.ts`: CT2, CT3 and CT4.
-  - `run.transfers.test.ts`: CT7, CT8, CT9 and CT10.
-  - `run.transfers.properties.test.ts`: the invariants that name `--show-transfers` or the transfers.
-  - `entry.transfers.test.ts`: CT11 with the entry file (K19, K20, K22).
-  - `run.examples.test.ts`: CT11, the examples K18 to K25, which are in `fixtures/check-command/examples.json`.
-- **Corrected in the last session:** the first property test of `run.transfers.properties.test.ts` required a kind of case that its
-  generator never made (two ambiguous groups). Its amounts went up to `Number.MAX_SAFE_INTEGER`, above what `src/ingest/SPEC.md`
-  § Amounts lets an import store, so about half of the stores with the section were `stored-invalid`. Now the amounts end at that
-  limit, and there are more records and more often two accounts. No check in the test was changed or removed.
-- **Proof:** 240 tests in 9 files pass with the throwaway implementation. Shown to fail: 148 on the stubs, 4 on 16 deliberate
-  faults, 0 by the type check only. Not checked (names that existed before): 88. Slow (over 1 s): the first property test of
-  `run.transfers.properties.test.ts` (3.4 s), which has a time limit of its own (120 s).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails until the implement phase, as intended. In the sandbox `pnpm format:check` gives 2 errors, both
-  about `.mcp.json`, a placeholder of the sandbox that is not in the repository. `pnpm typecheck` and `pnpm fixtures:check` pass.
-- **Files changed:** the test files above, `run.refusals.test.ts`, `run.results.test.ts` and `types.ts` (two comments, as in the SPEC)
-  in `src/check-command/`; `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `tests/helpers/check-transfers.ts` (new);
-  `fixtures/check-command/examples.json`, `fixtures/check-command/entry-examples.json`; `docs/STATUS.md`, this file.
+- **Phase and state:** plan phase done. `docs/tasks/T095-plan.md` is ready for the plan gate: 4 steps, no open questions.
+- **Done:** the plan. The code changes are in `output.ts`, `start.ts` and `command.ts` of `src/check-command`; no new file. Commit:
+  `T095: hand-off plan`.
+- **Earlier:** the tests of CT1 to CT11 and of the invariants (`T095: hand-off tests`). The plan names the test file of each criterion.
+- **Next step:** the plan gate, then the implement phase: steps 1 to 3 of the plan in one session, then step 4.
+- **Failing checks:** `pnpm test`: 160 tests of `src/check-command` fail until the implement phase, as intended, and 9 of
+  `src/actual-sync` (B11 and B14) fail in the AI sandbox only. `pnpm typecheck` passes. The other checks were not run in this phase.
+  In the tests phase `pnpm format:check` gave 2 errors in the sandbox, both about `.mcp.json`, a placeholder that is not in the
+  repository.
+- **Files changed:** `docs/tasks/T095-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase writes at most 12 criteria of its own for this part. It names the approved tests of T093 and T094 that change, such
@@ -130,6 +117,8 @@ Decided in the spec phase, without an interview:
 - K18 to K25 can go in `examples.json` but not in `entry-examples.json`, because an approved test checks the exact list there. [U]
 - No limit on the number of lines. A limit to a period stays out of scope. [U]
 - The two new checks by hand are H6 and H7, with their results in this file, so that the merged task file of T094 does not change. [U]
+- Plan phase: `findTransfers` starts only after `checkBalances` is done, never beside it, and the exit code reads the `kind` of its
+  result in `command.ts`, without a new function. [U]
 - 11 criteria, so the task is not split. No ADR, fact or config option is needed. [V]
 
 ## Before first use
