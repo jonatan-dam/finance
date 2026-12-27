@@ -57,7 +57,7 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
 - [ ] F43 The examples L1 to L9 pass as tests (the T088 part of F25), and property tests check both T088 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, all 3 plan steps, without a deviation; ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commit "T088: read the imported day of an account from its checked state": `storedImportedTo` in the new file
   `src/ingest/imported-day.ts`, and its export in place of the stub. Before it, "T088: hand-off plan" and
   "T088: hand-off tests", with these tests:
