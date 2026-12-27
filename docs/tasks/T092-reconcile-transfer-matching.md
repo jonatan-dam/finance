@@ -64,7 +64,7 @@ Not in this task:
       `id`s in the test have none, because a result does hold those.)
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 5 steps of `docs/tasks/T092-plan.md`, without deviations. Commits: `T092: count day numbers in the date helper of
   reconcile`, `T092: match transfers between records`, `T092: share the store read helper of the balance check`,
   `T092: find transfers in the stored records`. No test, helper, fixture or SPEC changed in this phase.
