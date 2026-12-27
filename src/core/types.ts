@@ -83,7 +83,7 @@ export type FetchBatch = {
 /** One account balance, of the balance type the bank's profile selects. */
 export type AccountBalance = {
   readonly accountId: string;
-  /** Signed øre; negative means the account owes money (for example a used credit card). */
+  /** Øre, with the sign as the bank delivered it. A debt (a used credit card) can be negative or positive; see Rules. */
   readonly amount: Money;
   /** The balance type code as delivered, equal to the profile's `balance_type`. */
   readonly balanceType: string;
