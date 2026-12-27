@@ -79,7 +79,7 @@ The comment in `src/core/types.ts` (see Goal) has no test; the code review check
   That would cause false gaps [?] (from T085; `src/reconcile/SPEC.md` § Open questions). Needs a person with a real bank connection.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all six steps of the plan are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T089: compare saved balances with booked records`, `T089: read the rules of the balance check from the config`,
   `T089: check stored balances and raw references`, `T089: check the balances of every configured account`,
   `T089: correct the comment on the sign of a balance`. All 183 tests in `src/reconcile` pass. No test file, helper, fixture or SPEC
