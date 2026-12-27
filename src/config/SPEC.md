@@ -741,6 +741,60 @@ the same as before T087.
 - Any `sign` with any `amount_sign`, `balance_type` or kind of account. `amount_sign` is about transactions, and
   `sign` is about balances.
 
+<a id="transfer-matching-options"></a>
+
+### Transfer matching options
+
+Specified in T091. This is the instance-config section that `src/reconcile/SPEC.md` § Config options (T086) defines for
+transfer matching: how many days may lie between the booking dates of the two sides of a transfer. Config validates
+the section and returns it. It does not look for transfers or read a stored record; `findTransfers` in `src/reconcile`
+does that (T092).
+
+```ts
+/** Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options). */
+export type ReconcileConfig = {
+  /** Most calendar days between the booking dates of the two sides of a transfer; integer 0–31. */
+  readonly transfer_match_days: number;
+};
+
+/** (T002; T091 adds `reconcile`) The instance config. Fields not shown are unchanged. */
+export type InstanceConfig = {
+  // ...every field of InstanceConfig above, unchanged...
+  /** Absent when the input has none; transfers are then not looked for (T091). */
+  readonly reconcile?: ReconcileConfig;
+};
+```
+
+`src/config/index.ts` exports the type `ReconcileConfig`. No function is added or changed.
+
+#### Validation rules (T091)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are
+fixed and contain no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `reconcile` | optional; an object with exactly the key below, which is required. When absent, the returned config has no `reconcile` key | `reconcile`; a missing or unknown key at `reconcile.<key>` |
+| `reconcile.transfer_match_days` | a JSON integer from 0 to 31 | `reconcile.transfer_match_days` |
+
+Fractions, strings, `null`, booleans, lists and values out of range are rejected. A JSON number counts by its value, so
+`3.0` is the integer 3. A misspelled key gives two issues: one at the unknown key and one at the missing
+`reconcile.transfer_match_days`.
+
+The value `0` is valid and means that both sides must have the same booking date. The upper bound 31 is a technical
+range check, not a bank's limit, so it is not a fact.
+
+**No default is filled in**, neither for the section nor for the field: the number of days decides which stored records
+are shown as one transfer, so it is never guessed. A config without the section stays valid, and its returned value is
+the same as before T091.
+
+**No other rule.** These combinations load:
+- `reconcile` with one account or none. There is then nothing to match, and the section has no effect.
+- `reconcile` without any `balance_check` or `balance_check_from`, and the other way round. The two parts of
+  `src/reconcile` do not depend on each other's settings.
+- Any relation between `transfer_match_days` and the day counts in `ingest` and `profiles.<id>.pending_match`. Those
+  match a pending item with its booking in one account, not two accounts.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1399,6 +1453,40 @@ issue, `invalid-schema`, at that path.
       valid and with invalid fields on both profiles, and `balance_check_from` absent, valid and invalid on both
       accounts.
 
+### Transfer matching options (T091)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged and has no `reconcile` key. `T` is
+`{"transfer_match_days": 3}`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at that
+path.
+
+- [ ] RC1 Approved tests: no approved test, helper or fixture changes, because none lists all top-level keys of the
+      config. If an approved test fails, the phase stops and reports it.
+- [ ] RC2 Example: `config/example.json` has `reconcile` equal to `T`. It loads with `ok: true`, and the returned
+      `reconcile` deep-equals `T`.
+- [ ] RC3 Without the section: the fixture loads, and the returned config has no `reconcile` key (`in` is false). With
+      `reconcile` `T` added it also loads, the returned `reconcile` deep-equals `T`, and every other key of the
+      returned config is the same as without it.
+- [ ] RC4 `reconcile.transfer_match_days` accepts `0`, `1`, `3`, `30` and `31`, each returned unchanged. It rejects
+      `-1`, `32`, `1.5`, `30.5`, `9007199254740992`, `"3"`, `""`, `null`, `true`, `[3]` and `{}` at
+      `reconcile.transfer_match_days`.
+- [ ] RC5 `reconcile` as a whole: `null`, `[]`, `"x"`, `3` and `true` are rejected at `reconcile`. `{}` is rejected at
+      `reconcile.transfer_match_days`. `T` with an extra key `note` is rejected at `reconcile.note`.
+      `{"transfer_match_day": 3}` gives exactly two `invalid-schema` issues, one at `reconcile.transfer_match_day` and
+      one at `reconcile.transfer_match_days`.
+- [ ] RC6 No cross-field check; each of these loads: `T` after `accounts[1]` and `loans[1]` are removed, so that one
+      account is left; `transfer_match_days` `31` with `ingest.pending_match_window_days` `0`; `transfer_match_days`
+      `0` with `ingest.pending_match_window_days` `100`; `T` with `profile-b` `balance_check`
+      `{"includes_pending": false, "sign": "owed_negative"}`.
+- [ ] RC7 Together and without values: a config with `version` `2` and `transfer_match_days` `987654.5` gives exactly
+      two issues, at `version` and at `reconcile.transfer_match_days`. With `transfer_match_days`
+      `"zz-distinct-days-zz"` instead, the paths are the same. No issue `message` and no `formatConfigIssues` line
+      contains `987654.5` or `zz-distinct-days-zz`.
+- [ ] RC8 Types and freezing (type-level test, plus `Object.isFrozen`): `ReconcileConfig` is exported from
+      `src/config/index.ts` and is exactly `{ readonly transfer_match_days: number }`. `InstanceConfig` has
+      `readonly reconcile?: ReconcileConfig`. In a loaded config with `T`, the returned `reconcile` is frozen.
+- [ ] RC9 Property tests (fast-check) check every T091 invariant below. The generators cover `reconcile` absent, valid
+      and invalid, and integers inside, at and outside both bounds.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1565,6 +1653,18 @@ Property-test invariants (T087; generators as in BS10):
   `enable-banking` bank names, `amount_sign`, the kind of the account or `actual.start_date`: changing one of these to
   another value that is valid by its own rule adds or removes no issue.
 
+Property-test invariants (T091; generators as in RC9):
+- In every `ok` config, `reconcile` is absent or has exactly the field `transfer_match_days`, an integer from 0 to 31.
+- The section is returned exactly as in the input: present with the same value, or absent.
+- For any integer `n` from −100 to 100 set as `transfer_match_days` in a valid config, the config is valid exactly when
+  `n` is from 0 to 31. When it is not, there is exactly one issue, at `reconcile.transfer_match_days`.
+- For any JSON value other than an integer from 0 to 31 set as `transfer_match_days`, there is exactly one issue, at
+  that field.
+- Removing `reconcile` from a valid config keeps it valid and changes nothing else in the returned config.
+- Validity does not depend on how `transfer_match_days` relates to `ingest.pending_match_window_days` or
+  `ingest.pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
+  removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1682,6 +1782,13 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `balance_check` on a profile without `balance_type` that no EB bank names | `ok: true` (no cross-check) |
 | `accounts[1].balance_check_from: "2026-03-01"` (T087) | `ok: true`, returned unchanged |
 | `accounts[1].balance_check_from: "2026-02-30"` | `invalid-schema` at `accounts[1].balance_check_from` |
+| no `reconcile` (T091) | `ok: true`; no such key in the returned config |
+| `reconcile: {"transfer_match_days": 3}` (T091) | `ok: true`, returned unchanged |
+| `reconcile: {"transfer_match_days": 0}` | `ok: true` (both sides on the same date) |
+| `reconcile: {"transfer_match_days": 32}` | `invalid-schema` at `reconcile.transfer_match_days` |
+| `reconcile: {}` | `invalid-schema` at `reconcile.transfer_match_days` |
+| `reconcile: null` | `invalid-schema` at `reconcile` |
+| `reconcile: {"transfer_match_day": 3}` (misspelled) | `invalid-schema` at `reconcile.transfer_match_day` and at `reconcile.transfer_match_days` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1711,6 +1818,8 @@ Ingest fetch example (synthetic, T066):
 Balance check example (synthetic, T087): profile
 `"p1": {..., "balance_type": "ITAV", "balance_check": {"includes_pending": false, "sign": "owed_negative"}}` and account
 `{"id": "acc-003", ..., "balance_check_from": "2026-03-01"}`. This loads with `ok: true`.
+
+Transfer matching example (synthetic, T091): `"reconcile": {"transfer_match_days": 3}`. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -1817,6 +1926,8 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked (T087) | `false` |
 | `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance (T087) | `"owed_negative"` |
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent (all saved balances) | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day (T087) | `"2026-03-01"` |
+| `reconcile` | object | absent (transfers are not looked for) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
+| `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one (T091) | `3` |
 
 ## Out of scope
 
@@ -1922,8 +2033,16 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A rule or warning for a `balance_check` or `balance_check_from` that has no effect. The balance check names an
     account that it cannot check, with the reason.
   - Checking the two `balance_check` fields against what a bank or the aggregator delivers.
-  - The section `reconcile` with `transfer_match_days` (`src/reconcile/SPEC.md` § Out of scope, a follow-up task).
+  - The section `reconcile` with `transfer_match_days` (T091, § Transfer matching options).
   - A change to `balance_type` or `alerts.balance_mismatch_tolerance_ore`.
+- T091 leaves these out:
+  - Reading the setting and matching transfers (`findTransfers` in `src/reconcile`, T092). T092 also corrects the text
+    of `src/reconcile/SPEC.md` § Config options and § Out of scope, which still says that the section is not in
+    `src/config` yet.
+  - A rule or warning for a `reconcile` section that has no effect, such as with one account.
+  - Other settings of transfer matching, such as a tolerance for the amount or a number of days per bank or account.
+    `src/reconcile/SPEC.md` § Transfer matching has neither.
+  - A change to the settings of the balance check (T087) or `alerts.balance_mismatch_tolerance_ore`.
 
 ## Open questions
 
@@ -2001,3 +2120,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   Config does not depend on the answer: without `balance_check` nothing is checked and nothing is guessed (T087).
 - Whether accounts of different kinds at one bank can need different signs [?]. The field belongs to the profile, as
   `src/reconcile/SPEC.md` § Open questions says; such accounts would need two profiles and two `banks` entries (T087).
+- How many days real banks put between the booking dates of the two sides of a transfer [?]. Config does not depend on
+  the answer: the user of the app sets the number, and without the section no transfers are looked for (T091).
+- The upper bound 31 of `transfer_match_days` is a technical range check, not a bank's limit, so it is not a fact
+  [U: decision] (T091, chosen in T086).
