@@ -25,10 +25,65 @@ Not in this task:
 - What the options `--show-amounts` and `--show-transfers` do, and the lines of the balances, the transfers and the tax card.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/check-command/SPEC.md` § Acceptance criteria, "Imports (T107)". Section names and example numbers are those of that SPEC.
+The table under the criteria there names the approved tests that change.
+
+Tests as in §Check command (T090), with synthetic import states in the store. The criteria of T090, T094, T095 and T102 still hold, as
+amended here. "Every combination of the three options" includes every order. "U" is the state of that name in `src/ingest/SPEC.md`
+§Synthetic examples: tried on two days, the last one 2026-03-10, and never imported.
+
+- [ ] CP1 (amends CK1, CT1 and CG1) The module also imports the index file of `src/ingest`, and from it only `storedImportProgress` and
+      types. `index.ts` exports no new name, `CheckCommandIo` has the same fields, every other import rule of CK1, CT1, CG1 and CE1 still
+      holds, and there is no new dependency.
+- [ ] CP2 (amends CK2 and CT2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers] [--show-imports]`. Besides the
+      `args` of CK2 and CT2, each of these gives 1, that line and nothing on `out`: `["--show-import"]`, `["--show-imports=1"]`,
+      `["--show-imports", "--show-imports"]`, `["--show-imports", "x"]`,
+      `["--show-amounts", "--show-transfers", "--show-imports", "--show-amounts"]` and `["--show-imports", <marker>]`, with the marker in no
+      line. The result is the same with `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
+- [ ] CP3 With `stdoutIsTerminal` false, every combination of the three options that has `--show-imports` gives 1, only the terminal message
+      with the first option in `args`, and nothing on `out`. This also holds with `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` unset, and with
+      a `dataDir` that does not exist. With a valid config and secrets, no store file has been made.
+- [ ] CP4 With no account in the config, `--show-imports` changes nothing: every combination of the three options gives the same lines and
+      the same code as without it, also with `FINANCE_SECRETS_DIR` unset, and no store file is made.
+- [ ] CP5 `importLine` gives exactly the line of §Output for `imported`, `never-imported`, `never-tried` and `error` with each code. The days
+      0000-01-01 and 9999-12-31 are printed as they are. `triedOnOtherDay` true and false give the same line.
+- [ ] CP6 With `--show-imports` in a terminal, a command prints one line for each configured account, in config order, directly after the lines
+      of all accounts and their gaps and directly before that of the transfers. Each says what `storedImportProgress` gives for the
+      stored data. Tested with each kind; for an account with and one without balance check settings; for one at a bank with the adapter `sb1`,
+      with nothing stored and with U; and without a store file, where every account is `never tried`.
+- [ ] CP7 `checkImport` gives the progress of the account asked for. It gives `error` with `stored-invalid` for a state that is not valid,
+      and with `storage` when `state` of the repository gives `storage` or `not-found`, throws or rejects. It never rejects, and no
+      result holds a marker in the text of the exception. In a command, a state that is not valid and one whose stored bytes are damaged
+      give `error, stored-invalid` and `error, storage` in the import line of that account, and the import lines of the other accounts are as
+      without the fault.
+- [ ] CP8 (amends CK10) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
+      when nothing else needs attention. `never tried`, `never imported` and an imported day of 2000-01-01, 2026-03-10 or 2099-12-31 leave the
+      code as the rest gives it, 0 and 2. Without `--show-imports`, a state that is not valid of an account without balance check
+      settings changes neither a line nor the code.
+- [ ] CP9 For the same data with a gap in an account, a pair, an ambiguous group, a tax-card gap and an imported, a never imported and a never
+      tried account, `--show-imports` only adds the lines of the imports, with every combination of the two other options. What CT8 and CG9
+      say of those two also holds with `--show-imports`, and all combinations of the three options give the same exit code.
+- [ ] CP10 (amends CK9, CT10 and CG8) With markers in `expiredConsent`, in `pausedUntil`, in the time of `lastAttempt` and in the days of `raws`,
+      and with an `attempts` of six digits, no line holds one of them, with every combination of the three options. The imported days and those
+      of the last attempt are different from every other day and not in the income year. Without `--show-imports`, no line on `out` holds one
+      of them. With it, no line holds the last attempt's day of an account that is imported, and what CK9, CT10 and CG8 hide without
+      `--show-amounts` or `--show-transfers` stays hidden.
+- [ ] CP11 With `--show-imports` and with stdout as a pipe, a regular file and `/dev/null`, the repository's own `main.ts` gives K41: exit code
+      1, nothing on stdout and only the terminal message on stderr; when the store path names no file, none has been made. In a copy that
+      sets `isTTY` as in CE6, K37 gives its lines and exit code.
+- [ ] CP12 The examples K36 to K45 pass as tests, and K10 with the usage line of CP2. Every fixture carries `"_synthetic": true` where it has a
+      place for it.
+
+The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for the spec gate.
+- **Done:** the option `--show-imports` in `src/check-command/SPEC.md` (commit "T107: hand-off spec"): the order of a command, § Output
+  (Imports), messages, exit codes, failures, imports, check by hand (H9, H10), criteria CP1 to CP12, invariants, examples K36 to K45 and the
+  table of approved tests that change. The module's `CLAUDE.md` and one line of `src/alerts/SPEC.md` § Out of scope follow it.
+- **Next step:** the spec gate, then the tests phase from CP1 to CP12.
+- **Failing checks:** none. This phase changed text only; the test suite was not run.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the option, what it shows for each account, and that it is refused when stdout is not a terminal come from
@@ -42,7 +97,28 @@ Not started.
 - The risk is security, as in T095: the command reads the store and prints days, and no other stored text may be printed. No amount is
   touched. [U]
 
+Decided in the spec phase, without an interview:
+- The lines of the imports are a block of their own, after the lines of all accounts and before that of the transfers. So the existing lines
+  keep their order, the tax card stays last, and a long list of transfers does not separate the imports from the accounts. [U]
+- An import that is `error` gives exit code 2, only with `--show-imports`. So a line that says `error` always goes with code 2. Without the
+  option the state is not read for this, so output and code stay as they are. This loosens CK10 (the code came from the accounts, the
+  transfers and the tax card only); CP8 says so. [U]
+- `never tried`, `never imported` and an old or future day never change the code: judging them is the work of the alert. [U]
+- An account at a bank without a route is `never tried`, from what is stored. The command does not look at the route. [U]
+- `triedOnOtherDay` is not shown: `src/alerts/SPEC.md` asks only for the day of the last attempt. [U]
+- The codes are `stored-invalid` and `storage`; every other store error, a throw and a rejection are `storage`, as in `src/reconcile`. [V]
+  (read from `src/reconcile/SPEC.md` § Reading the stored data)
+- `checkImport` is internal, in a file of its own, because a rejection of the store cannot be brought about through `io`. [U]
+- CK9, CT10 and CG8 forbade every day on stdout without the older options. CP10 lets the days of the imports through, only with
+  `--show-imports`; everything else stays hidden. [U]
+- CK1, CT1 and CG1 get one more allowed index file (CP1), and CK2 and CT2 a longer usage line (CP2). The new option needs both. [U]
+- 12 criteria, so the task is not split. No ADR, new fact, config option or dependency is needed. [V]
+
 ## Before first use
-- With a test store and synthetic data, start `pnpm finance:check --show-imports` in a terminal and compare its lines with the SPEC. Then
-  start the command with stdout to a file: it must refuse, and the file must stay empty. The spec phase adds the exact steps to
-  `src/check-command/SPEC.md` § Check by hand.
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/check-command/SPEC.md`
+§ Check by hand has the steps in full. Generic results only: `ok`, or what went wrong. Never an amount, date, account, path or real value.
+
+| Step | Date | Result |
+|---|---|---|
+| H9 with `--show-imports` in a terminal: one line for each account, before that of the transfers | | |
+| H10 with `--show-imports` to a file and through a pipe: refused | | |

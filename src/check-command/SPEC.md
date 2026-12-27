@@ -8,8 +8,9 @@ The composition root of one balance check. The user of the app or an outside sch
 and the two store secrets, opens the store, calls `checkBalances` (`src/reconcile/SPEC.md` §Balance check) and `findTransfers`
 (§Transfer matching there), prints one line per configured account and one for the transfers, by default without amounts and dates,
 and gives an exit code. It also reads the public facts and tax rules in `data/`, calls `taxCardGap` (`src/tax/SPEC.md` §Tax-card gap)
-and prints one line for the tax card. How balances are compared, transfers are matched and the gap is computed is the work of these
-three functions; this module repeats none of it.
+and prints one line for the tax card. When asked, it also calls `storedImportProgress` (`src/ingest/SPEC.md` §Import progress) and prints
+how far the import of each account has come. How balances are compared, transfers are matched, the gap is computed and a stored import
+state is read is the work of these four functions; this module repeats none of it.
 
 The command comes in parts, each tested and merged on its own:
 
@@ -18,6 +19,7 @@ The command comes in parts, each tested and merged on its own:
    specifies and builds them.
 3. The line of the transfers and `--show-transfers` (§Output, CT1 to CT11). T095 specifies and builds them.
 4. The line of the tax card (§Output, CG1 to CG12). T102 specifies and builds it.
+5. The lines of the imports and `--show-imports` (§Output, CP1 to CP12). T107 specifies and builds them.
 
 ## Public API (TypeScript signatures)
 
@@ -38,9 +40,9 @@ export type CheckCommandIo = {
   readonly repoDir: string;
   /** Absolute path of the repository's `data` directory, with the facts and the tax files. Only read. */
   readonly dataDir: string;
-  /** Whether stdout is a terminal. Amounts and single transfers are printed only when it is. */
+  /** Whether stdout is a terminal. Amounts, single transfers and days of an import are printed only when it is. */
   readonly stdoutIsTerminal: boolean;
-  /** Writes one line to stdout: the result of an account, of the transfers or of the tax card. */
+  /** Writes one line to stdout: the result of an account, of an import, of the transfers or of the tax card. */
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals. */
   readonly err: (line: string) => void;
@@ -68,6 +70,22 @@ export type TaxCardCheck = TaxCardGap | { readonly kind: "error"; readonly code:
 
 /** The one line of the tax card (§Output). Pure. */
 export function taxCardLine(check: TaxCardCheck, showAmounts: boolean): string;
+
+/** How far the import of one account has come, or why that could not be read. */
+export type AccountImportCheck = {
+  readonly accountId: string;
+  readonly result: StoredImportProgress | { readonly kind: "error"; readonly code: "storage" | "stored-invalid" };
+};
+
+/** The one line of the import of an account (§Output); only for `--show-imports`. Pure. */
+export function importLine(check: AccountImportCheck): string;
+```
+
+Internal too, in `src/check-command/import-progress.ts` (T107), because `io` cannot make the store reject a call:
+
+```ts
+/** Calls `storedImportProgress` once for this account (§Failures). Only reads the store. Never rejects. */
+export function checkImport(imports: ImportRepository, accountId: string): Promise<AccountImportCheck>;
 ```
 
 #### Order of a command
@@ -75,26 +93,28 @@ export function taxCardLine(check: TaxCardCheck, showAmounts: boolean): string;
 A failure in steps 1 to 3, 5 or 6 is a refusal: exit code 1 and its message (§Messages). The first one is reported, and nothing
 has been written on `out`.
 
-1. **Arguments.** The only arguments are the two options `--show-amounts` and `--show-transfers`, each at most once, alone or
-   together, in any order. Anything else, a repeated option included, is refused without being repeated in the message, because it
-   could be a pasted secret.
-2. **Terminal.** With one of the options, or both, `stdoutIsTerminal` must be true, so that amounts do not end up in a log file or
-   in a mail of the scheduler. The message names the option; with both, the one that comes first in `args`. Nothing of the config,
-   the secrets or the store has been read yet. Without an option, `stdoutIsTerminal` has no effect.
+1. **Arguments.** The only arguments are the three options `--show-amounts`, `--show-transfers` and `--show-imports`, each at most
+   once, alone or together, in any order. Anything else, a repeated option included, is refused without being repeated in the
+   message, because it could be a pasted secret.
+2. **Terminal.** With at least one option, `stdoutIsTerminal` must be true, so that amounts and days do not end up in a log file or
+   in a mail of the scheduler. The message names the option; with more than one, the one that comes first in `args`. Nothing of the
+   config, the secrets or the store has been read yet. Without an option, `stdoutIsTerminal` has no effect.
 3. **Config**: `configPathFromEnv(env)`, then `loadConfig`.
 4. **No account.** When no account is configured, the command prints `no account is configured` and then the line of the tax card
    (step 8), because the tax card does not depend on an account. It reads no secret and opens no store, and there is no line of the
-   transfers. The code is 0, or 2 when the tax card is `error`.
+   transfers or, with `--show-imports`, of an import. The code is 0, or 2 when the tax card is `error`.
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes.
 6. **Store**: `openStore`. The key is overwritten with zeros once `openStore` has returned. From here on the store is closed
    before the command resolves, whatever happens.
 7. **Check**: `checkBalances(store.imports, config)`, called once. When it is done, `findTransfers(store.imports, config)`, also
-   called once, whatever the first one gave and with or without an option.
+   called once, whatever the first one gave and with or without an option. After that, only with `--show-imports`,
+   `storedImportProgress(store.imports, <account>)`, once for each configured account, one after the other in config order, whatever
+   the calls before gave.
 8. **Tax card**: `loadData(dataDir)` of `src/facts`, called once. When it succeeds, `taxCardGap` is called once with its result and the
    config's `tax`. When it fails, the tax card is `error, data-not-loaded`. That is no refusal: all other lines are still printed. The
    store can be closed before this step.
-9. **Lines** of every account, in config order, then those of the transfers, then that of the tax card (§Output), then the exit code
-   (§Exit codes). All lines are made before the first one is written.
+9. **Lines** of every account, in config order, then, only with `--show-imports`, those of the imports, also in config order, then
+   those of the transfers, then that of the tax card (§Output), then the exit code (§Exit codes). All lines are made before the first one is written.
 
 `data/` is not looked at before every refusal is ruled out, so a refusal has the same message with a broken `data/`. The files hold
 only public facts. The command does not write to them, sends no request and contacts no bank and no Actual server.
@@ -113,10 +133,11 @@ The command can run at any time, also during an import, and has no lock of its o
 import at the same time does no harm (`src/reconcile/SPEC.md` §Reading the stored data). SQLite lets it read while another
 connection has begun to write, but not in the short moment in which that write is completed [L]. It then waits, at most for the
 store's busy timeout. After that the store gives an error: `store: open-failed` in step 6, or in step 7 `error, storage` for the
-account or `error, <account>, storage` for the transfers.
+account or the import of an account, or `error, <account>, storage` for the transfers.
 
-The two calls of step 7 read one after the other. An import that commits in between can add records that only the transfers see.
-That does no harm: the lines of the accounts say nothing about single records, and the next command sees both.
+The calls of step 7 read one after the other. An import that commits in between can add records that only the transfers see, and can
+move on the imported day after the balances were compared. That does no harm: the lines of the accounts say nothing about single
+records, and the next command sees everything. The progress of one account comes from one read, so it is never a mix of two states.
 
 #### Stop signal
 
@@ -127,9 +148,10 @@ there leaves a file that the next command can open [L]. So the entry file handle
 #### Output
 
 Every line of `out` and `err` is one of the forms below. `<account>` is an id from the config, `<n>` is a decimal integer, and
-`<reason>` and `<code>` are values of the types in `src/reconcile`, or for the tax card those of §Tax card below. Nothing else is
-printed: no balance, description, record id, `rawRef`, nickname, bank, secret or path, of a record only what `--show-transfers` adds,
-and of the config's `tax` only what `--show-amounts` adds. The one path of the machine is that of the config file, in the lines of
+`<reason>` and `<code>` are values of the types in `src/reconcile`, or for the imports and the tax card those of §Imports and §Tax card
+below. Nothing else is printed: no balance, description, record id, `rawRef`, nickname, bank, secret or path, of a record only what
+`--show-transfers` adds, of a stored import state only what `--show-imports` adds, and of the config's `tax` only what `--show-amounts`
+adds. The one path of the machine is that of the config file, in the lines of
 `formatConfigIssues`.
 
 On `out`, for each configured account, by the `kind` of its result:
@@ -155,10 +177,32 @@ no separators, with `-` when it is negative and no sign otherwise. It is made fr
 floating point. A positive difference means that the bank's balance is higher than the records explain
 (`src/reconcile/SPEC.md` §Balance check). `unknown` and `error` have the same line with and without the option.
 
+<a id="imports"></a>
+
+**Imports** (T107). Only with `--show-imports`, and after the lines of all accounts and their gaps, comes one line for each configured
+account, in config order, by the `kind` of what `storedImportProgress` gives, or for its error:
+
+| `kind` | Line |
+|---|---|
+| `imported` | `import of <account>: transactions up to <day>`, with the day `to` |
+| `never-imported` | `import of <account>: never imported, last tried on <day>`, with the day `lastTried` |
+| `never-tried` | `import of <account>: never tried` |
+| `error` | `import of <account>: error, <code>`, with `storage` or `stored-invalid` (§Failures) |
+
+- `<day>` is the stored `YYYY-MM-DD`, as it is. More transactions of the day `to` can still come (`src/ingest/SPEC.md` §Imported day).
+- The line is the same for both values of `triedOnOtherDay`. Nothing else of the stored state is known here: no number of attempts, time
+  of day, pause, consent or raw response.
+- Every configured account has the line, also one without balance check settings. An account at a bank without a route has no stored
+  state, so it is `never tried`. The command does not know which banks have a route; the import command names such an account in every
+  run (`src/import-command/SPEC.md` §Accounts without a route). If a state is stored for it all the same, that is what the line says.
+- The command shows the import and does not judge it. It reads no consent, no clock and not `alerts.import_max_age_days`, so the line of a
+  day long ago or far ahead has the same form as any other. Judging it is the work of the alert (`src/alerts/SPEC.md` §Import that
+  fails or stops).
+
 <a id="transfers"></a>
 
-**Transfers** (T095). After the lines of all accounts comes one line for the result of `findTransfers`, by its `kind`. It is the
-same with and without the options and has no amount and no day:
+**Transfers** (T095). After the lines of all accounts, and of the imports if they are shown, comes one line for the result of
+`findTransfers`, by its `kind`. It is the same with and without the options and has no amount and no day:
 
 | `kind` | Line |
 |---|---|
@@ -178,8 +222,9 @@ The numbers are the lengths of `pairs` and `ambiguous`. With `--show-transfers`,
 `<day>` is the record's `bookingDate`, and `<amount>` is as above. For `not-configured` and `error`, `--show-transfers` adds nothing.
 There is no limit on the number of lines, and no line says that something was left out.
 
-The two options do not depend on each other: `--show-amounts` changes only the lines of the accounts and that of the tax card, and
-`--show-transfers` only adds lines between that of the transfers and that of the tax card. A pair means "these two look like one
+The three options do not depend on each other: `--show-amounts` changes only the lines of the accounts and that of the tax card,
+`--show-transfers` only adds lines between that of the transfers and that of the tax card, and `--show-imports` only adds its lines
+directly before that of the transfers. A pair means "these two look like one
 transfer", not a proof (`src/reconcile/SPEC.md` §Transfer matching).
 
 <a id="tax-card"></a>
@@ -214,8 +259,8 @@ messages is written on `err`.
 
 | Cause | Rest of the line |
 |---|---|
-| Arguments | `usage: [--show-amounts] [--show-transfers]` |
-| Terminal | `<option> needs a terminal as standard output`, with `--show-amounts` or `--show-transfers` (step 2) |
+| Arguments | `usage: [--show-amounts] [--show-transfers] [--show-imports]` |
+| Terminal | `<option> needs a terminal as standard output`, with `--show-amounts`, `--show-transfers` or `--show-imports` (step 2) |
 | Config | the lines of `formatConfigIssues` |
 | Secrets | the text of `formatSecretError` |
 | Store | `store: <kind>`, with the kind of `StoreOpenError` |
@@ -223,14 +268,17 @@ messages is written on `err`.
 
 #### Exit codes
 
-- **0**: every account is `equal`, `unconfirmed` or `unknown`, the transfers are `matched` or `not-configured`, and the tax card is
-  `gap` or `unknown`. Without a configured account only the tax card counts.
+- **0**: every account is `equal`, `unconfirmed` or `unknown`, the transfers are `matched` or `not-configured`, the tax card is
+  `gap` or `unknown`, and with `--show-imports` no import is `error`. Without a configured account only the tax card counts.
 - **1**: refused (§Order of a command), or ended by an exception. No line was written on `out`.
 - **2**: at least one account is `mismatch` or `error`, or the transfers or the tax card are `error`, also when every account is
-  `equal`.
+  `equal`; or, with `--show-imports`, at least one import is `error`.
 
 A gap of any size and an `unknown` tax card do not change the code, as in `src/alerts/SPEC.md` §Tax-card gap: judging the gap is the
-work of the alert. Neither the options nor the counts change the code. So 0 does not mean that every balance is right: an account of which
+work of the alert. For the same reason `never tried`, `never imported` and any imported day do not change it. The counts never change the
+code, and neither do `--show-amounts` and `--show-transfers`. `--show-imports` can make a 0 a 2, but only when an import is `error` and
+nothing else needs attention: only with it is the state of every account read, and a line that says `error` always goes with code 2.
+Without it, the stored state counts only as far as the balance check reads it. So 0 does not mean that every balance is right: an account of which
 nothing could be compared is named `unknown` in its line. Nor does it mean that every transfer was paired: a group can stay
 ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows the pairs).
 
@@ -246,6 +294,9 @@ ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows
 - When the records of one account cannot be read, the transfers are `error` with that account, without any pair. The lines of the
   accounts stay as they are. An account without balance check settings can have this failure too: the balance check does not read
   its records, so its own line is still `unknown, not-configured`.
+- When the import state of an account cannot be read, the line of its import is an error, and those of the other accounts stay as they
+  are. The code is `stored-invalid` when `storedImportProgress` says so, and `storage` for any other error, a call that throws and one that
+  rejects. The balance check reads the same state, so an account that is checked can say `error` in both of its lines.
 - When a file of `data/` is missing or not valid, the tax card is `error, data-not-loaded`, also when the config has no interest amounts.
   The other lines stay as they are. Neither the issues of `loadData` nor a path is printed.
 
@@ -255,14 +306,15 @@ ambiguous forever, and that is not a fault (`src/reconcile/SPEC.md` §What shows
 |---|---|
 | Arguments | refused (step 1) |
 | Config, secrets, store file | refused (§Messages); the limits are those of `src/config`, `src/secret-refs` and `src/store`. A missing store file is created (§Effect on the store) |
-| Stored balances, state and records | `error` for that account, or for the transfers; nothing is skipped or repaired. Their number has no limit here, as in `src/reconcile` |
+| Stored balances, state and records | `error` for that account, for the transfers, or with `--show-imports` for the import of that account. Nothing saved for an account is no error: `never tried`. Nothing is skipped or repaired. Their number has no limit here, as in `src/reconcile` |
 | Files of `data/` | `error` for the tax card; the checks are those of `src/facts`. They are files of the repository, so their size has no limit here |
 
 #### Imports and disk
 
-`src/check-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store`, `src/reconcile`,
-`src/facts` and `src/tax`. From `src/reconcile` it uses only `checkBalances`, `findTransfers` and types, from `src/facts` only
-`loadData` and types, and from `src/tax` only `taxCardGap` and types. It imports no package and no `node:` built-in, adds no dependency and
+`src/check-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store`, `src/ingest`,
+`src/reconcile`, `src/facts` and `src/tax`. From `src/ingest` it uses only `storedImportProgress` and types (T107), from `src/reconcile`
+only `checkBalances`, `findTransfers` and types, from `src/facts` only `loadData` and types, and from `src/tax` only `taxCardGap` and
+types. It imports no package and no `node:` built-in, adds no dependency and
 does not use the global `process`. Disk is reached only through those modules. Only the file `src/check-command/start.ts` imports
 `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
@@ -320,7 +372,7 @@ It does these steps in order:
    connection, no timer and no open input that could keep the process alive.
 
 **Terminal.** Only the value `true` counts. A pipe, a file, `/dev/null` and a closed stdout have no such value [L], and anything
-unexpected counts as no terminal. So a doubt never prints amounts. Only stdout matters, because amounts are never written to
+unexpected counts as no terminal. So a doubt never prints amounts or days. Only stdout matters, because these are never written to
 stderr.
 
 **Stop signal.** `main.ts` has no handler for any signal, so SIGINT, SIGTERM and SIGHUP end the process at once, by that signal and
@@ -348,8 +400,8 @@ Requirements for whoever starts the command, by hand or with a scheduler. The ap
   its own [L].
 - A scheduler or service manager runs `node --disable-sigusr1 <repository>/src/check-command/main.ts` itself and does not go
   through `pnpm`. It then sees the exit code, or the signal, of the command itself. The `package.json` script is for use by hand.
-- A scheduler gives no arguments. `--show-amounts` and `--show-transfers` are for use by hand, and a scheduler that gives the command
-  a terminal would get the amounts in its log.
+- A scheduler gives no arguments. The three options are for use by hand, and a scheduler that gives the command a terminal would get the
+  amounts and days in its log.
 - The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. No secret is put in the environment or in an argument.
 - It is best started after the import command has ended, because it checks what is stored at that moment. Starting it during an
   import is safe (§Effect on the store).
@@ -373,8 +425,11 @@ can only show that the lines are the same as in H1; the result then says so.
 For H8, the test config has invented amounts in `tax.card_interest_ore` and `tax.expected_interest_ore`, with the expected one higher,
 and an `income_year` whose tax file is adopted.
 
+For H9, the test config also has an account at a bank with the adapter `sb1`, as `acc-001` in §Synthetic examples. If it has none, the
+result says that this part was not seen.
+
 The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T094 for H1
-to H5, of T095 for H6 and H7, and of T102 for H8: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
+to H5, of T095 for H6 and H7, of T102 for H8, and of T107 for H9 and H10: never an amount, date of a balance or a record, account, path or real value. Lines that `pnpm`
 itself adds do not count in any step.
 
 | # | Step | Expected |
@@ -387,6 +442,8 @@ itself adds do not count in any step.
 | H6 | `pnpm finance:check --show-transfers` in a terminal | the lines of H1, and after that of the transfers as many pairs and ambiguous groups as it says; each has its accounts, booking dates and amounts, and no description or record id |
 | H7 | H3 with `--show-transfers` | both times only `finance check: --show-transfers needs a terminal as standard output`; the file is empty |
 | H8 | `pnpm finance:check` and `pnpm finance:check --show-amounts` in a terminal | the last line is `tax card: gap computed`; with the option it goes on with the year, the two amounts as typed in, a gap without a sign, and `too much is withheld` |
+| H9 | `pnpm finance:check --show-imports` in a terminal, on the day of an import | the lines of H1, and directly before that of the transfers one line for each configured account, in the order of the config: `transactions up to` that day for each account that the import command imported, and `never tried` for the account at the bank with the adapter `sb1` |
+| H10 | H3 with `--show-imports` | both times only `finance check: --show-imports needs a terminal as standard output`; the file is empty |
 
 If a step fails, a new task repairs it before first use.
 
@@ -398,11 +455,11 @@ Specified in T090, built by T093. Tests use temporary directories for the config
 and the store, and a real store that is filled through `imports.commit` with synthetic data in the forms of `src/ingest`. No test
 uses the internet, a real key or the instance config.
 
-- [ ] CK1 (amended by CE1, CT1 and CG1) `src/check-command/index.ts` exports exactly `runCheckCommand` and the type `CheckCommandIo`. A test that reads the
+- [ ] CK1 (amended by CE1, CT1, CG1 and CP1) `src/check-command/index.ts` exports exactly `runCheckCommand` and the type `CheckCommandIo`. A test that reads the
       module's source files (not its tests) finds only the imports that §Imports and disk allows, and `start.ts` is the only one
       that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/check-command/start.ts` to
       the list of importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
-- [ ] CK2 (amended by CT2) Each of these `args` gives 1, the usage line of §Messages and nothing on `out`:
+- [ ] CK2 (amended by CT2 and CP2) Each of these `args` gives 1, the usage line of §Messages and nothing on `out`:
       `["--show-amount"]`, `["--show-amounts", "--show-amounts"]`, `["--show-amounts=1"]`, `[""]`,
       `["--show-amounts", "x"]` and an argument with a marker, which is in no line. The result is the same with
       `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
@@ -428,12 +485,12 @@ uses the internet, a real key or the instance config.
       differences 0, 5, −5, 123456, −12000 and ±`Number.MAX_SAFE_INTEGER` øre, which give `0.00`, `0.05`, `-0.05`, `1234.56`,
       `-120.00` and `±90071992547409.91` (the positive one without a sign), and with a confirmed and a not confirmed gap. The lines
       of `unknown` and `error` are the same as without the option.
-- [ ] CK9 (amended by CT10 and CG8) Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
+- [ ] CK9 (amended by CT10, CG8 and CP10) Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
       types, the records' amounts, ids and descriptions, the nicknames, the institution, the secrets, the arguments and every path
       but that of the config file, no line holds a marker, with and without `--show-amounts`. With
       `--show-transfers`, CT10 says which amounts of records are shown. Without `--show-amounts`, and with differences of at least five digits in øre, no line on `out` holds a day or a difference of a result, in øre or in
       kroner.
-- [ ] CK10 (amended by CT9 and CG7) `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
+- [ ] CK10 (amended by CT9, CG7 and CP8) `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
       `reason` of `unknown`. A command gives 2 when one account needs attention, whatever its place in the config, or when the
       transfers are `error`, and else 0. The code is the same with and without `--show-amounts`.
 - [ ] CK11 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every line, the code is the same as
@@ -488,9 +545,9 @@ still hold.
 Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, CK9 and CK10 as
 amended by CT10 and CT9, with the line of the transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
 
-- [ ] CT1 (amends CK1; amended by CG1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
+- [ ] CT1 (amends CK1; amended by CG1 and CP1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
       exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
-- [ ] CT2 (amends CK2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers]`. Besides the `args` of CK2, each
+- [ ] CT2 (amends CK2; amended by CP2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers]`. Besides the `args` of CK2, each
       of these gives 1, that line and nothing on `out`: `["--show-transfer"]`, `["--show-transfers=1"]`,
       `["--show-transfers", "--show-transfers"]`, `["--show-transfers", "x"]`,
       `["--show-amounts", "--show-transfers", "--show-amounts"]` and `["--show-transfers", <marker>]`, with the marker in no line. The
@@ -516,7 +573,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 - [ ] CT9 (amends CK10; amended by CG7) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
       without the options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
       and 2.
-- [ ] CT10 (amends CK9; amended by CG8) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+- [ ] CT10 (amends CK9; amended by CG8 and CP10) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
       without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
       amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
       `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
@@ -549,7 +606,7 @@ Tests as in §Check command (T090). `dataDir` is a directory with synthetic fact
 The criteria above still hold with the line of the tax card as the last line on `out`, and as amended here. "Nothing on `out`" in them
 stays as it is. "A copy" of T094 now also has a directory `data`.
 
-- [ ] CG1 (amends CK1, CT1 and CE12) `CheckCommandIo` has the field `dataDir` of §Check command and no other new one, and `main.ts` gives
+- [ ] CG1 (amends CK1, CT1 and CE12; amended by CP1) `CheckCommandIo` has the field `dataDir` of §Check command and no other new one, and `main.ts` gives
       exactly these fields. The module also imports the index files of `src/facts` and `src/tax`: from the first only `loadData` and
       types, from the second only `taxCardGap` and types. `index.ts` exports no new name, every other import rule of CK1, CT1 and CE1
       still holds, and there is no new dependency.
@@ -571,7 +628,7 @@ stays as it is. "A copy" of T094 now also has a directory `data`.
 - [ ] CG7 (amends CK10 and CT9) The code is 2 when the tax card is `error`, also when nothing else needs attention. A gap in either
       direction, one of 0, one larger than `alerts.tax_card_gap_ore`, and `unknown` with each reason leave the code as the accounts and
       the transfers give it, 0 and 2.
-- [ ] CG8 (amends CK9 and CT10) With interest amounts and a gap of at least five digits in øre, all different from each other and from every other
+- [ ] CG8 (amends CK9 and CT10; amended by CP10) With interest amounts and a gap of at least five digits in øre, all different from each other and from every other
       amount, no line without `--show-amounts` holds one of them, in øre or in kroner, or the income year, a source, `too much` or
       `too little`; also with `--show-transfers` alone. With `--show-amounts`, no line holds the table number, the holiday pay rate or
       the threshold `alerts.tax_card_gap_ore` of the config.
@@ -605,25 +662,93 @@ line" is `tax card: unknown, no-card-interest`, because `fixtures/config/valid.j
 | `fixtures/check-command/examples.json` | the last line in every example with lines on stdout; K26 to K35; its comment |
 | `fixtures/check-command/entry-examples.json` | the last line in K16; its comment |
 
-Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6, H8).
+### Imports (T107)
+
+Tests as in §Check command (T090), with synthetic import states in the store. The criteria above still hold, as amended here. "Every
+combination of the three options" includes every order. "U" is the state of that name in `src/ingest/SPEC.md` §Synthetic examples: tried on
+two days, the last one 2026-03-10, and never imported.
+
+- [ ] CP1 (amends CK1, CT1 and CG1) The module also imports the index file of `src/ingest`, and from it only `storedImportProgress` and
+      types. `index.ts` exports no new name, `CheckCommandIo` has the same fields, every other import rule of CK1, CT1, CG1 and CE1 still
+      holds, and there is no new dependency.
+- [ ] CP2 (amends CK2 and CT2) The usage line is `finance check: usage: [--show-amounts] [--show-transfers] [--show-imports]`. Besides the
+      `args` of CK2 and CT2, each of these gives 1, that line and nothing on `out`: `["--show-import"]`, `["--show-imports=1"]`,
+      `["--show-imports", "--show-imports"]`, `["--show-imports", "x"]`,
+      `["--show-amounts", "--show-transfers", "--show-imports", "--show-amounts"]` and `["--show-imports", <marker>]`, with the marker in no
+      line. The result is the same with `stdoutIsTerminal` false and with `FINANCE_CONFIG` unset.
+- [ ] CP3 With `stdoutIsTerminal` false, every combination of the three options that has `--show-imports` gives 1, only the terminal message
+      with the first option in `args`, and nothing on `out`. This also holds with `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR` unset, and with
+      a `dataDir` that does not exist. With a valid config and secrets, no store file has been made.
+- [ ] CP4 With no account in the config, `--show-imports` changes nothing: every combination of the three options gives the same lines and
+      the same code as without it, also with `FINANCE_SECRETS_DIR` unset, and no store file is made.
+- [ ] CP5 `importLine` gives exactly the line of §Output for `imported`, `never-imported`, `never-tried` and `error` with each code. The days
+      0000-01-01 and 9999-12-31 are printed as they are. `triedOnOtherDay` true and false give the same line.
+- [ ] CP6 With `--show-imports` in a terminal, a command prints one line for each configured account, in config order, directly after the lines
+      of all accounts and their gaps and directly before that of the transfers. Each says what `storedImportProgress` gives for the
+      stored data. Tested with each kind; for an account with and one without balance check settings; for one at a bank with the adapter `sb1`,
+      with nothing stored and with U; and without a store file, where every account is `never tried`.
+- [ ] CP7 `checkImport` gives the progress of the account asked for. It gives `error` with `stored-invalid` for a state that is not valid,
+      and with `storage` when `state` of the repository gives `storage` or `not-found`, throws or rejects. It never rejects, and no
+      result holds a marker in the text of the exception. In a command, a state that is not valid and one whose stored bytes are damaged
+      give `error, stored-invalid` and `error, storage` in the import line of that account, and the import lines of the other accounts are as
+      without the fault.
+- [ ] CP8 (amends CK10) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
+      when nothing else needs attention. `never tried`, `never imported` and an imported day of 2000-01-01, 2026-03-10 or 2099-12-31 leave the
+      code as the rest gives it, 0 and 2. Without `--show-imports`, a state that is not valid of an account without balance check
+      settings changes neither a line nor the code.
+- [ ] CP9 For the same data with a gap in an account, a pair, an ambiguous group, a tax-card gap and an imported, a never imported and a never
+      tried account, `--show-imports` only adds the lines of the imports, with every combination of the two other options. What CT8 and CG9
+      say of those two also holds with `--show-imports`, and all combinations of the three options give the same exit code.
+- [ ] CP10 (amends CK9, CT10 and CG8) With markers in `expiredConsent`, in `pausedUntil`, in the time of `lastAttempt` and in the days of `raws`,
+      and with an `attempts` of six digits, no line holds one of them, with every combination of the three options. The imported days and those
+      of the last attempt are different from every other day and not in the income year. Without `--show-imports`, no line on `out` holds one
+      of them. With it, no line holds the last attempt's day of an account that is imported, and what CK9, CT10 and CG8 hide without
+      `--show-amounts` or `--show-transfers` stays hidden.
+- [ ] CP11 With `--show-imports` and with stdout as a pipe, a regular file and `/dev/null`, the repository's own `main.ts` gives K41: exit code
+      1, nothing on stdout and only the terminal message on stderr; when the store path names no file, none has been made. In a copy that
+      sets `isTTY` as in CE6, K37 gives its lines and exit code.
+- [ ] CP12 The examples K36 to K45 pass as tests, and K10 with the usage line of CP2. Every fixture carries `"_synthetic": true` where it has a
+      place for it.
+
+**Approved tests that this part (T107) changes.** The test-writer changes them only as listed. Everything else in them stays:
+
+| File | Change |
+|---|---|
+| `src/check-command/check-command.exports.test.ts` | the allowed index files and the value used from `src/ingest`, with the titles of those tests (CP1) |
+| `tests/helpers/check-command.ts` | the text of the usage message; the forms of the terminal message and of the lines of the imports; the checks after each command and the functions that read or cut lines, so that they know these lines, that they are there only with the option, and their `error` with exit code 2 |
+| `src/check-command/run.transfers.refusals.test.ts` | the text of the usage message in the test that names the options, and its title |
+| `src/check-command/run.examples.test.ts` | the list of examples, with K36 to K45, and their setup |
+| `tests/helpers/check-entry.ts` | the setup of the new examples, and the comment that names them |
+| `fixtures/check-command/examples.json` | the usage message in K10; K36 to K45; its comment |
+
+`OPTION_LISTS` in `tests/helpers/check-transfers.ts` stays the list of the combinations of the two older options, because approved tests
+count its runs. The combinations of the three get a list of their own.
+
+Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6, H8, H9).
 
 ## Invariants
 
 Property tests with generated configs, with and without the section `reconcile` and the two interest amounts, stored data and synthetic
-tax files, with every combination of `--show-amounts` and `--show-transfers`:
+tax files, with every combination of `--show-amounts` and `--show-transfers`, and those that name the imports also with `--show-imports`:
 
 - `runCheckCommand` resolves with 0, 1 or 2 and never rejects.
 - With code 1 nothing is written on `out`. With code 0 or 2 nothing is written on `err`.
-- With code 0 or 2 every configured account has exactly one line that is not the line of a gap, in config order, and after all of
-  them comes exactly one line that starts with `transfers: ` and has a form of §Output for the transfers (or there is only the line
+- With code 0 or 2 every configured account has exactly one line that is not the line of a gap or of an import, in config order, and after
+  all of them comes exactly one line that starts with `transfers: ` and has a form of §Output for the transfers (or there is only the line
   `no account is configured` instead of all these).
+- With `--show-imports` and code 0 or 2, the lines directly before that of the transfers are those of the imports: exactly one for each
+  configured account, in config order. Read back, they are the results of `storedImportProgress` without `triedOnOtherDay`. Without the
+  option no line starts with `import of `.
 - With code 0 or 2 the last line, and no other, starts with `tax card: `, and it has a form of §Output for the tax card.
-- The code is 2 exactly when a line of an account says `mismatch` or `error`, or the line of the transfers or of the tax card says
-  `error`.
+- The code is 2 exactly when a line of an account says `mismatch` or `error`, or the line of an import, of the transfers or of the tax
+  card says `error`.
 - An account of which nothing could be compared is never shown as `equal`, and an unknown gap is never shown as a gap.
 - The output without `--show-amounts` is the output with it, without the lines of the gaps, without everything from `, from ` on
   in the lines of the accounts, and without everything after `gap computed` or `unknown-value` in the line of the tax card.
 - The output without `--show-transfers` is the output with it, without the lines between that of the transfers and that of the tax card.
+- The output without `--show-imports` is the output with it, without the lines that start with `import of `. The code is the same too,
+  unless one of these lines says `error`.
+- Two configs that differ only in `alerts.import_max_age_days` give the same output and code, with and without `--show-imports`.
 - Without `--show-amounts`, two configs that differ only in interest amounts that are not null give the same output.
 - With `--show-transfers`, the numbers of pairs and of different groups that are shown are those in the line of the transfers.
 - Reading each `<amount>` back with `parseMoney` gives the øre of the result, and the lines of the transfers read back are the result
@@ -636,8 +761,8 @@ Of the entry file (T094; CE2, CE3, CE5 and CE6 test these, no property test is n
 
 - Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the app but `main.ts` is loaded and no
   file of the instance is read.
-- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result or a record is printed (also CT11), and no amount
-  of interest or tax (CG8).
+- When `process.stdout.isTTY` is not exactly `true`, no amount and no day of a result, a record or an import is printed (also CT11 and
+  CP11), and no amount of interest or tax (CG8).
 
 Money is integer øre; no floating point for money. No rate, limit or tax literal in code.
 
@@ -668,7 +793,7 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 | K7 pending in the balance | K2 with `includes_pending` true | `acc-003: unknown, balance-includes-pending`; `acc-004: unknown, balance-includes-pending` | nothing | 0 |
 | K8 wrong stored data | `acc-003` as B1, but the `rawRef` of its record of 03-02 is `raw:acc-004:2`; `acc-004` as B1 | `acc-003: error, stored-invalid`; `acc-004: equal, compared 2, newer not compared 0, gaps 0` | nothing | 2 |
 | K9 no account | `accounts` is `[]` | only `no account is configured` | nothing | 0 |
-| K10 unknown argument | `--show-amount` | nothing, also not for `acc-001` | `usage: [--show-amounts] [--show-transfers]` | 1 |
+| K10 unknown argument | `--show-amount` | nothing, also not for `acc-001` | `usage: [--show-amounts] [--show-transfers] [--show-imports]` | 1 |
 | K11 no store file | the store path names a file that does not exist | `acc-003: unknown, too-few-balances`; `acc-004: unknown, too-few-balances` | nothing; an empty store has been made | 0 |
 | K12 wrong key | K1 with another store key of 32 bytes | nothing, also not for `acc-001` | `store: wrong-key` | 1 |
 
@@ -718,6 +843,24 @@ line only; before it come the lines of K1, or those that are named. The lines of
 | K34 no terminal | as K26 | K27 with `stdoutIsTerminal` false | nothing on stdout | `--show-amounts needs a terminal as standard output` | 1 |
 | K35 all together | as K26 | K21 with these amounts | that of K27; before it the lines of K21 | nothing | 2 |
 
+Imports (T107). The setup is that of K1 to K17, so without `reconcile` and without interest amounts, unless stated. An account "as Bn" also
+has the imported day of that example: for B1 and B2 2026-03-02, for B3 and B4 2026-03-03. In K1 nothing is stored for `acc-001`. The table
+shows all lines but the last one, which is `tax card: unknown, no-card-interest` whenever stdout has a line. "The lines of K1" are those of
+its three accounts. U is the state that "Imports (T107)" in §Acceptance criteria names; "not valid" is U with one more key, `note`.
+
+| # | Situation | stdout | stderr | Exit |
+|---|---|---|---|---|
+| K36 imported | K1 with `--show-imports` | the lines of K1; `import of acc-001: never tried`; `import of acc-003: transactions up to 2026-03-02`; `import of acc-004: transactions up to 2026-03-03`; `transfers: not-configured` | nothing | 0 |
+| K37 never imported | K36, and `acc-001` has the state U | as K36, but `import of acc-001: never imported, last tried on 2026-03-10` | nothing | 0 |
+| K38 not valid, not checked | K36, and `acc-001` has the state that is not valid | as K36, but `import of acc-001: error, stored-invalid` | nothing | 2 |
+| K39 K38 without the option | K38 without arguments | the lines of K1; `transfers: not-configured` | nothing | 0 |
+| K40 not valid, checked | K36, but `acc-003` has the state that is not valid | as K36, but `acc-003: error, stored-invalid` and `import of acc-003: error, stored-invalid` | nothing | 2 |
+| K41 no terminal | K36 with `stdoutIsTerminal` false | nothing | `--show-imports needs a terminal as standard output` | 1 |
+| K42 all options | K21 with `["--show-imports", "--show-transfers", "--show-amounts"]` | the lines of K3 (`acc-001` first); `import of acc-001: never tried`; `import of acc-003: transactions up to 2026-03-03`; `import of acc-004: transactions up to 2026-03-02`; then those of K21 from the line of the transfers on | nothing | 2 |
+| K43 all options, no terminal | K42 with `stdoutIsTerminal` false | nothing | as K41 | 1 |
+| K44 no account | K9 with `--show-imports` | only `no account is configured` | nothing | 0 |
+| K45 no store file | K11 with `--show-imports` | the lines of K11 (`acc-001` first); `import of acc-001: never tried`; `import of acc-003: never tried`; `import of acc-004: never tried`; `transfers: not-configured` | nothing; an empty store has been made | 0 |
+
 ## Config options
 
 No new config option and no new fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
@@ -730,19 +873,20 @@ No new config option and no new fact. The command reads these existing fields (`
 `checkBalances` reads the settings of the balance check itself, and `findTransfers` the optional section `reconcile`
 (`src/reconcile/SPEC.md` §Config options). `taxCardGap` reads `tax.card_interest_ore`, `tax.expected_interest_ore`, `tax.income_year` and
 `tax.finnmark_zone`, the rate in the tax file of that year and the fact `tax.interest_deduction.scope` (`src/tax/SPEC.md` §Config
-options). The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The two
-arguments:
+options). `alerts.import_max_age_days` is not read. The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The
+three arguments:
 
 | Name | Default | Description |
 |---|---|---|
 | `--show-amounts` | absent: no amounts and no days in the lines of the accounts and of the tax card | also prints the days and the differences, and of the tax card the income year, the two interest amounts and the gap; only when stdout is a terminal |
 | `--show-transfers` | absent: only the numbers of pairs and groups | also prints each pair and each ambiguous group; only when stdout is a terminal |
+| `--show-imports` | absent: nothing about the imports | also prints for each account up to which day its transactions are imported, or why there is no such day; only when stdout is a terminal |
 
 The store's busy timeout and `maxScenarioBytes` are technical constants that the plan chooses, as in the other commands.
 
 ## Out of scope
 
-The four parts of the command (§Purpose) have their own tasks: T093, T094, T095 and T102. No part is left for a later task.
+The five parts of the command (§Purpose) have their own tasks: T093, T094, T095, T102 and T107. No part is left for a later task.
 
 Not part of the command:
 
@@ -755,6 +899,8 @@ Not part of the command:
 - Judging the tax-card gap, with `alerts.tax_card_gap_ore` or otherwise: the alert for it (T104). Changing how it is computed
   (`src/tax`), what was already withheld, and what to do about a gap: the runbook `docs/runbooks/tax-card-check.md`, which has its own
   follow-up task (`src/tax/SPEC.md` §Out of scope).
+- Judging the import of an account, by its age, its consent or whether its bank has a route: the alert for it (`src/alerts/SPEC.md`
+  §Import that fails or stops). Why an import fails, and repairing a stored state that is not valid (`src/ingest`).
 - An option for the tax card alone, and naming the problems in `data/`: `pnpm facts:due` does that.
 - Checking one account only, a period, and output in another format such as JSON.
 - Opening the store without creating or migrating its file: that needs a change to `src/store`.
@@ -779,8 +925,13 @@ Not part of the command:
   lines show it, but the exit code does not [U]. The import command and the push command create a store in the same way.
 - An account that stays `unknown` for a long time never changes the exit code and gives no alert (`src/alerts/SPEC.md`
   §Balance that does not match) [U]. Only its line shows it.
-- A terminal can keep what it shows, for example in its scroll-back or in a recording. The two options cannot prevent that; the check
-  for a terminal only keeps amounts out of files and pipes [U].
+- A terminal can keep what it shows, for example in its scroll-back or in a recording. The options cannot prevent that; the check
+  for a terminal only keeps amounts and days out of files and pipes [U].
+- `never tried` does not say whether the bank of the account has a route in the app [U]. The import command does.
+- `--show-imports` shows up to which day an account is imported, but not whether that is too long ago, nor that a stored response still
+  waits for its import [U]. The user of the app compares the day with today's.
+- A state that is not valid, of an account without balance check settings, is seen only with `--show-imports`; without it the exit code
+  stays 0 [U]. The import command reports it at every run, and the alert will (`src/alerts/SPEC.md` §Import that fails or stops).
 - `--show-transfers` prints every pair that the stored records give, so the list grows with the store [L]. Whether a limit to a period
   is needed shows in use [U]; it would be a new task.
 - How often a pair that is shown is no real transfer is unknown [?] (`src/reconcile/SPEC.md` §Open questions). The command only shows
