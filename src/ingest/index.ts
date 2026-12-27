@@ -1,5 +1,5 @@
 // Public API of src/ingest (SPEC.md § Public API › Dedup, T004, T019 and T024 amendments; § Schedule, the
-// parts of T067, T068 and T069).
+// parts of T067, T068, T069 and T088).
 export type { FetchBatch, FetchedTransaction } from "../core/index.js";
 export type {
   AccountOutcome,
@@ -31,6 +31,7 @@ export type {
 
 export { applyPlan } from "./apply.js";
 export { runImport } from "./import-run.js";
+export { storedImportedTo } from "./imported-day.js";
 export { planImport } from "./plan.js";
 export { createEnableBankingRoute } from "./route.js";
 export { ingestRules } from "./rules.js";
