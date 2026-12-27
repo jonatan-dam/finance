@@ -1,8 +1,10 @@
 // Every line of the check command (SPEC.md § Output, § Messages), and what a result means for the exit code. No other
 // file builds a line. Without `showAmounts` and `showTransfers`, a line on `out` holds account ids, kinds, reasons, codes
-// and counts only: never an amount or a day.
+// and counts only: never an amount or a day, and of the tax card never the size or direction of the gap, the income year
+// or the source of an unknown value.
 import { type IsoDate, type Money, toDecimalString } from "../core/index.js";
 import type { AccountBalanceCheck, TransferCheck, TransferRecord } from "../reconcile/index.js";
+import type { TaxCardGap } from "../tax/index.js";
 
 export type WriteLine = (line: string) => void;
 
@@ -91,6 +93,44 @@ export function transferLines(check: TransferCheck, showTransfers: boolean): rea
       return ["transfers: not-configured"];
     case "error":
       return [`transfers: error, ${check.accountId}, ${check.code}`];
+  }
+}
+
+// ---- Tax card (§ Output, on `out`) ----
+
+/** The result of `taxCardGap`, or that `data/` could not be loaded. */
+export type TaxCardCheck =
+  TaxCardGap | { readonly kind: "error"; readonly code: "data-not-loaded" };
+
+/** What the sign of the gap means, in yearly tax; nothing for 0. Only for `--show-amounts`. */
+function directionText(gap: Money): string {
+  if (gap > 0) return ", too much is withheld";
+  if (gap < 0) return ", too little is withheld";
+  return "";
+}
+
+/** The one line of the tax card (§Output). Pure. */
+export function taxCardLine(check: TaxCardCheck, showAmounts: boolean): string {
+  switch (check.kind) {
+    case "gap": {
+      const line = "tax card: gap computed";
+      if (!showAmounts) return line;
+      const { year, cardInterest, expectedInterest, gap } = check;
+      return (
+        `${line}, income year ${String(year)}, ` +
+        `interest on the card ${toDecimalString(cardInterest)} kr, ` +
+        `expected interest ${toDecimalString(expectedInterest)} kr, ` +
+        `gap ${toDecimalString(gap)} kr in yearly tax${directionText(gap)}`
+      );
+    }
+    case "unknown": {
+      const { reason } = check;
+      const line = `tax card: unknown, ${reason.kind}`;
+      // The source names the income year and the zone.
+      return showAmounts && reason.kind === "unknown-value" ? `${line}, ${reason.source}` : line;
+    }
+    case "error":
+      return `tax card: error, ${check.code}`;
   }
 }
 
