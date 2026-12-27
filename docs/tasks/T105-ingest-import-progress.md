@@ -30,10 +30,40 @@ Not in this task:
 - The config option (T106), the output of the check command (T107), and the alert itself.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+§ Import progress, "Checks on read", § Public API, F25, F31, the T105 invariants and the examples N1 to N12 are in `src/ingest/SPEC.md`. The
+tests use a real store in a temporary directory, or a fake `ImportRepository` where a store error or a count of calls is needed.
+
+- [ ] F44 `storedImportProgress` gives the `value` of the first row of §Import progress that applies, with exactly the
+      fields shown there. `triedOnOtherDay` is false when `attempts` equals `countThatDay`, for one attempt and for several,
+      and true when `attempts` is one more. The state of another account, valid or not, does not change the answer.
+- [ ] F45 A state that breaks any rule for the state in "Checks on read" gives exactly
+      `{ ok: false, error: { kind: "stored-invalid" } }`. Tested with the cases that F31 names, a saved `null` included.
+      Each case with an object as state is tested with a valid date and with null as `importedTo`, unless the case is about
+      `importedTo` itself.
+- [ ] F46 The store's error is returned as it is, for `storage` and `not-found`; a closed store gives `storage`. A wrong
+      account id rejects with `RangeError`, and another rejection of the store rejects with the same error.
+- [ ] F47 `storedImportProgress` only reads: its one call to the repository is `state` with the account id, once, for a
+      valid state of each kind, an invalid one and none. The stored bytes and the revision are unchanged. No result contains
+      a marker placed in `expiredConsent`, in `pausedUntil`, in the time of `lastAttempt` or in an extra key, and nothing is
+      written to `console`.
+- [ ] F48 `index.ts` also exports the function `storedImportProgress` and the type `StoredImportProgress`, as in §Public API.
+      Its exported functions are then exactly these ten: `applyPlan`, `createEnableBankingRoute`, `decideFetch`,
+      `fetchWindow`, `ingestRules`, `planImport`, `runImport`, `storedImportProgress`, `storedImportedTo` and
+      `storedRecords`; its exported types are those from before T105 and this one. The boundary test of D18 passes without a
+      change to its source checks. The tests phase may change exactly three checks in approved tests, their titles and
+      comments included: the lists of exported functions (D23 in `dedup.boundaries.test.ts`, D28 in
+      `dedup.amounts.test.ts`), which then have ten names, and the list of exported types (F42 in `imported-day.test.ts`),
+      which then has one name more.
+- [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Import progress of `src/ingest/SPEC.md` (`storedImportProgress` and `StoredImportProgress`, F44 to F49, three invariants, the
+  examples N1 to N12), and the lines there and in `src/ingest/CLAUDE.md` about what other modules can read; two lines in
+  `src/alerts/SPEC.md` that name the function. Commit: `T105: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: F44 to F49, with the three changes in approved tests that F48 names.
+- **Failing checks:** none (`pnpm check:fast`: types pass, no test is affected; `pnpm public:check` passes). `pnpm check` was not run.
+- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The three kinds of the result, their fields and the rule that chooses one are those of `src/alerts/SPEC.md` § Import that fails or stops and
@@ -46,3 +76,17 @@ Not started.
   text. No amount is touched. [U]
 - The lists of exported names are in `src/ingest/dedup.boundaries.test.ts` (D23), `src/ingest/dedup.amounts.test.ts` (D28) and, for the types,
   `src/ingest/imported-day.test.ts` (F42). The spec phase checks whether there are more. [L]
+
+Decided in the spec phase, without an interview:
+- The names are `storedImportProgress` and `StoredImportProgress`. The type is not named `ImportProgress`, because the alert command will use
+  this module and `src/alerts`, whose type of that name has one kind more. [U]
+- There are no more lists of the exports of this module than the three above. The tests of `reconcile` and `push-command` that name
+  `storedRecords` check what those modules import, so they stay as they are. [V] (searched in `src` and `tests`)
+- A valid state with an `importedTo` and no attempt gives `imported`: the rules for the state accept it, and the order of the kinds in
+  `src/alerts/SPEC.md` decides. No run writes such a state. [U]
+- `attempts` above `countThatDay` means an attempt on another day, because the count starts again at 1 when the day changes. [V] (read in
+  `src/ingest/run-state.ts`)
+- Two lines of `src/alerts/SPEC.md` now name this task and the function in place of "a follow-up task". No requirement there changes. [U]
+- The export rules of the earlier tasks keep their text, as in T088. The note at the start of the Schedule criteria says that the list of
+  F48 now holds. [U]
+- Not split: 6 criteria. No new config option, public fact, dependency or ADR, no change to stored data, and no open question. [U]
