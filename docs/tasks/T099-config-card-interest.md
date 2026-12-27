@@ -58,17 +58,19 @@ that path.
       invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done, ready for the plan gate.
-- **Done:** `docs/tasks/T099-plan.md` with 3 steps and no open questions (commit "T099: hand-off plan"). Before that, the approved tests
-  (commit "T099: hand-off tests"), frozen from now on:
+- **Phase and state:** implement done, ready for review.
+- **Done:** all 3 plan steps, without deviations: the field in the schema and required in the type (commit "T099: accept
+  tax.card_interest_ore in the config schema and type"), and the example (commit "T099: add the tax card's interest to the example
+  config"). No test file, helper, fixture or SPEC changed in this phase (checked with `git diff`). The approved tests all pass:
   - `src/config/config.card-interest.test.ts`: TI2 to TI8.
   - `src/config/config.card-interest-types.test.ts`: TI9.
   - `src/config/config.card-interest.properties.test.ts`: TI10.
   - `src/tax/withholding.card.test.ts`: TI1, the line `card_interest_ore: null` in its two helpers and nothing else.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (`src/config/schema.ts` and `src/config/types.ts`
-  together, then `config/example.json`).
-- **Failing checks:** `pnpm test`: 23 of the new tests fail until the field is built, as intended. `pnpm typecheck` passes.
-- **Files changed:** `docs/tasks/T099-plan.md`, `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail in the AI sandbox, as the plan expects; the other
+  11469 pass. The parts of `pnpm check` were run separately, at the same time: every other part passes.
+- **Files changed:** `src/config/schema.ts`, `src/config/types.ts`, `config/example.json`,
+  `docs/tasks/T099-config-card-interest.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, type, default and example come from `src/tax/SPEC.md` § Config options and are not chosen again here. [V] (read there)
