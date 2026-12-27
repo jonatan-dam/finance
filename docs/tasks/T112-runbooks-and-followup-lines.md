@@ -57,7 +57,7 @@ built. Documentation only: no rule, criterion, example, interface or code change
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** plan steps 1 to 6 ("T112: update two runbooks and the finished follow-up lines") and this hand-off. `git log` showed the
   merge of every task that a changed line names.
 - **Next step:** the merge gate.
