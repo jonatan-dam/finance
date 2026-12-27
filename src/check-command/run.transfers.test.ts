@@ -11,6 +11,7 @@ import {
   hiddenTexts,
   machine,
   type MachineOptions,
+  NO_CARD_INTEREST,
   readTransfers,
   resultsOf,
   SHOW,
@@ -130,7 +131,7 @@ describe("CT7 the line of the transfers in a command", () => {
       for (const stdoutIsTerminal of [true, false])
         expect(await command(setup, { stdoutIsTerminal })).toEqual({
           code: 2,
-          out: [...ACCOUNTS, c.line],
+          out: [...ACCOUNTS, c.line, NO_CARD_INTEREST],
           err: [],
         });
     },
@@ -150,6 +151,7 @@ describe("CT7 the line of the transfers in a command", () => {
       "acc-003: error, storage",
       "acc-004: equal, compared 3, newer not compared 0, gaps 0",
       "transfers: error, acc-003, storage",
+      NO_CARD_INTEREST,
     ]);
   });
 });
@@ -199,7 +201,7 @@ describe("CT8 the two options with a gap, a pair and an ambiguous group", () => 
   ] as const;
 
   it.each(CASES)(
-    "all combinations give code $code; --show-amounts changes only the lines of the accounts, and --show-transfers only adds lines at the end",
+    "all combinations give code $code; --show-amounts changes only the lines of the accounts, and --show-transfers only adds lines after that of the transfers",
     async ({ code, data, plain, amounts }) => {
       const setup = await machine({ edits: SECTION, data: withRecords(data, PAIR_AND_GROUP) });
       for (const args of OPTION_LISTS)
@@ -209,6 +211,7 @@ describe("CT8 the two options with a gap, a pair and an ambiguous group", () => 
             ...(args.includes(SHOW) ? amounts : plain),
             TRANSFERS,
             ...(args.includes(SHOW_TRANSFERS) ? SHOWN : []),
+            NO_CARD_INTEREST,
           ],
           err: [],
         });
@@ -219,7 +222,7 @@ describe("CT8 the two options with a gap, a pair and an ambiguous group", () => 
     const setup = await machine({ edits: SECTION, data: withRecords(K2, PAIR_AND_GROUP) });
     const args = [SHOW_TRANSFERS, SHOW];
     const usual = await command(setup, { args });
-    expect(usual.out).toHaveLength(10);
+    expect(usual.out).toHaveLength(11);
     expect(await command(setup, { args, deaf: true })).toEqual(usual);
   });
 });
@@ -367,7 +370,8 @@ describe("CT10 what is never in a line", () => {
       const setup = await marked();
       const { code, out } = await command(setup, { args, markers: MARKERS });
       expect(code).toBe(2);
-      expect(out).toEqual([...(args.includes(SHOW) ? AMOUNTS : PLAIN), TRANSFERS]);
+      const accounts = args.includes(SHOW) ? AMOUNTS : PLAIN;
+      expect(out).toEqual([...accounts, TRANSFERS, NO_CARD_INTEREST]);
       const hidden = textsOf(["in a pair", "in a group", "without a partner", "pending"]);
       expect(hidden).toHaveLength(24);
       // None of them is a day or a difference of the balance check, which --show-amounts may show.
@@ -383,7 +387,8 @@ describe("CT10 what is never in a line", () => {
     async (args: readonly string[]) => {
       const { code, out } = await command(await marked(), { args, markers: MARKERS });
       expect(code).toBe(2);
-      expect(out).toEqual([...(args.includes(SHOW) ? AMOUNTS : PLAIN), TRANSFERS, ...SHOWN]);
+      const accounts = args.includes(SHOW) ? AMOUNTS : PLAIN;
+      expect(out).toEqual([...accounts, TRANSFERS, ...SHOWN, NO_CARD_INTEREST]);
       const hidden = textsOf(["without a partner", "pending"]);
       expect(hidden).toHaveLength(9);
       for (const line of out) for (const text of hidden) expect(line).not.toContain(text);

@@ -155,6 +155,109 @@ export const interestOf = (card: number | null, expected: number | null): Edit =
 export const zoneOf = (finnmark_zone: boolean): Edit => taxSettings({ finnmark_zone });
 export const incomeYearOf = (income_year: number): Edit => taxSettings({ income_year });
 
+// ---- Results of a command (CG4, CG5 and CG7) ----
+
+export type TaxCardCase = {
+  readonly name: string;
+  readonly edits: readonly Edit[];
+  /** What differs from the data of the examples, whose rates are 20 % and 15 % in the zone. */
+  readonly change?: DataChange;
+  /** The line of the tax card, without and with `--show-amounts`. */
+  readonly plain: string;
+  readonly shown: string;
+};
+const COMPUTED = "tax card: gap computed";
+const gapCase = (
+  name: string,
+  edits: readonly Edit[],
+  amounts: string,
+  change: DataChange = {},
+): TaxCardCase => ({
+  name,
+  edits,
+  change,
+  plain: COMPUTED,
+  shown: `${COMPUTED}, income year 2030, ${amounts}`,
+});
+const unknownCase = (
+  name: string,
+  reason: string,
+  edits: readonly Edit[],
+  change: DataChange = {},
+  source = "",
+): TaxCardCase => {
+  const plain = `tax card: unknown, ${reason}`;
+  return { name, edits, change, plain, shown: `${plain}${source}` };
+};
+const HIGHER = interestOf(10_000_000, 15_000_000);
+const LOWER = interestOf(15_000_000, 10_000_000);
+const HIGHER_TEXT = "interest on the card 100000.00 kr, expected interest 150000.00 kr";
+const LOWER_TEXT = "interest on the card 150000.00 kr, expected interest 100000.00 kr";
+
+/** A gap in both directions, in and outside the zone, and of 0. */
+export const GAP_CASES: readonly TaxCardCase[] = [
+  gapCase(
+    "a gap above 0",
+    [HIGHER, zoneOf(false)],
+    `${HIGHER_TEXT}, gap 10000.00 kr in yearly tax, too much is withheld`,
+  ),
+  gapCase(
+    "a gap below 0",
+    [LOWER, zoneOf(false)],
+    `${LOWER_TEXT}, gap -10000.00 kr in yearly tax, too little is withheld`,
+  ),
+  gapCase(
+    "a gap above 0 in the zone",
+    [HIGHER, zoneOf(true)],
+    `${HIGHER_TEXT}, gap 7500.00 kr in yearly tax, too much is withheld`,
+  ),
+  gapCase(
+    "a gap below 0 in the zone",
+    [LOWER, zoneOf(true)],
+    `${LOWER_TEXT}, gap -7500.00 kr in yearly tax, too little is withheld`,
+  ),
+  gapCase(
+    "a gap with other rates in data/",
+    [HIGHER, zoneOf(false)],
+    `${HIGHER_TEXT}, gap 15000.00 kr in yearly tax, too much is withheld`,
+    { rate: "30", zone_rate: "25" },
+  ),
+  gapCase(
+    "a gap of 0",
+    [interestOf(10_000_000, 10_000_000)],
+    "interest on the card 100000.00 kr, expected interest 100000.00 kr, gap 0.00 kr in yearly tax",
+  ),
+];
+
+/** Each reason of `unknown`, and `unknown-value` with each source. */
+export const UNKNOWN_CASES: readonly TaxCardCase[] = [
+  unknownCase("no interest on the card", "no-card-interest", [interestOf(null, 15_000_000)]),
+  unknownCase("no expected interest", "no-expected-interest", [interestOf(10_000_000, null)]),
+  unknownCase("no tax file of the income year", "missing-year", [HIGHER, incomeYearOf(YEAR + 1)]),
+  unknownCase("a tax file that is a proposal", "proposal-year", [HIGHER], { status: "proposal" }),
+  unknownCase(
+    "an unknown rate",
+    "unknown-value",
+    [HIGHER, zoneOf(false)],
+    { rate: UNKNOWN },
+    ", data/tax/2030.json#ordinary_income.rate",
+  ),
+  unknownCase(
+    "an unknown rate in the zone",
+    "unknown-value",
+    [HIGHER, zoneOf(true)],
+    { zone_rate: UNKNOWN },
+    ", data/tax/2030.json#ordinary_income.rate_finnmark_nord_troms",
+  ),
+  unknownCase(
+    "an unknown scope of the deduction",
+    "unknown-value",
+    [HIGHER],
+    { scope: "?" },
+    `, ${SCOPE}`,
+  ),
+];
+
 // ---- The examples ----
 
 /** What an example of fixtures/check-command/examples.json says about the tax card. */

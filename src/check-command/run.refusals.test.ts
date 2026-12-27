@@ -13,12 +13,15 @@ import {
   machine,
   NEEDS_TERMINAL,
   NO_ACCOUNT,
+  NO_CARD_INTEREST,
   type Over,
   type Ran,
   SHOW,
   toleranceOf,
   USAGE,
 } from "../../tests/helpers/check-command.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { missingDataDir } from "../../tests/helpers/check-tax-card.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { MARK, putSecret, type Setup } from "../../tests/helpers/consent-give.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -31,7 +34,7 @@ afterEach(removeTempDirs);
 
 const ARGUMENT = "argmark-ck2x";
 const MARKERS = [ARGUMENT, MARK.path];
-/** The data of K2: a command without a refusal gives code 2, three lines of accounts and that of the transfers. */
+/** The data of K2: without a refusal, code 2, three lines of accounts, that of the transfers and that of the tax card. */
 const K2 = { "acc-003": "B3", "acc-004": "B2" };
 
 const configUnset = (): readonly string[] => {
@@ -69,6 +72,15 @@ describe("CK2 arguments", () => {
         }
     },
   );
+
+  it.each(REFUSED.map((args) => [JSON.stringify(args), args] as const))(
+    "CG10 %s: the same when the directory data does not exist",
+    async (_name, args) => {
+      const setup = await machine({ data: K2 });
+      const ran = await command(setup, { args, dataDir: missingDataDir(setup) });
+      expect(ran).toEqual({ code: 1, out: [], err: [USAGE] });
+    },
+  );
 });
 
 // ---- CK3 ----
@@ -94,7 +106,7 @@ describe("CK3 the terminal", () => {
     const setup = await machine({ data: K2 });
     const withTerminal = await command(setup, { stdoutIsTerminal: true });
     expect(withTerminal).toMatchObject({ code: 2, err: [] });
-    expect(withTerminal.out).toHaveLength(4);
+    expect(withTerminal.out).toHaveLength(5);
     expect(await command(setup, { stdoutIsTerminal: false })).toEqual(withTerminal);
   });
 });
@@ -236,7 +248,7 @@ describe("CK4 every refusal", () => {
   it("without any cause the same command gives its lines, so the refusals above are due to their cause", async () => {
     const { ran } = await refusedBy([]);
     expect(ran).toMatchObject({ code: 2, err: [] });
-    expect(ran.out).toHaveLength(4);
+    expect(ran.out).toHaveLength(5);
   });
 
   it("a config with several errors gives one line for each, every one with the prefix", async () => {
@@ -246,7 +258,24 @@ describe("CK4 every refusal", () => {
   });
 });
 
-describe("CK4 with two causes, the first one in § Order of a command is reported", () => {
+describe("CG10 every refusal when the directory data does not exist", () => {
+  const NO_DATA: Cause = {
+    name: "no directory data",
+    groups: [],
+    apply: (setup) => ({ dataDir: missingDataDir(setup) }),
+    message: "no message: it is no refusal",
+  };
+
+  it.each(CAUSES.map((cause) => [cause.name, cause] as const))(
+    "%s: 1, its message only, and nothing on stdout",
+    async (_name, cause) => {
+      const { setup, ran } = await refusedBy([cause, NO_DATA]);
+      expect(ran).toEqual({ code: 1, out: [], err: messageOf(cause, setup) });
+    },
+  );
+});
+
+describe("CK4 with two causes,the first one in § Order of a command is reported", () => {
   const PAIRS = CAUSES.flatMap((first, i) =>
     CAUSES.slice(i + 1)
       .filter(({ groups }) => !groups.some((group) => first.groups.includes(group)))
@@ -262,9 +291,9 @@ describe("CK4 with two causes, the first one in § Order of a command is reporte
 // ---- CK5 ----
 
 describe("CK5 no account in the config", () => {
-  const NOTHING = { code: 0, out: [NO_ACCOUNT], err: [] };
+  const NOTHING = { code: 0, out: [NO_ACCOUNT, NO_CARD_INTEREST], err: [] };
 
-  it("one line, nothing on stderr and 0, with and without the option, and no store file is made", async () => {
+  it("that line and the one of the tax card, nothing on stderr and 0, with and without the option, and no store file is made", async () => {
     const setup = await machine({ accounts: [] });
     for (const args of [[], [SHOW]])
       for (const env of [setup.env, { ...setup.env, FINANCE_SECRETS_DIR: undefined }])

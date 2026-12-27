@@ -16,6 +16,7 @@ import {
   machine,
   type MachineOptions,
   NO_ACCOUNT,
+  NO_CARD_INTEREST,
   PREFIX,
   readBack,
   resultsOf,
@@ -109,6 +110,7 @@ describe("CK6 the store", () => {
         "acc-005: unknown, balance-includes-pending",
         "acc-003: unknown, too-few-balances",
         "transfers: not-configured",
+        NO_CARD_INTEREST,
       ],
       err: [],
     });
@@ -140,6 +142,7 @@ describe("CK6 the store", () => {
       out: [
         "acc-003: unconfirmed, compared 2, newer not compared 0, gaps 1",
         "transfers: not-configured",
+        NO_CARD_INTEREST,
       ],
       err: [],
     });
@@ -189,6 +192,7 @@ describe("CK7 the lines of a command without the option", () => {
         "acc-005: error, stored-invalid",
         "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1",
         "transfers: not-configured",
+        NO_CARD_INTEREST,
       ],
       err: [],
     });
@@ -211,6 +215,7 @@ describe("CK8 the lines of a command with the option", () => {
       "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
       "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed",
       "transfers: not-configured",
+      NO_CARD_INTEREST,
     ]);
   });
 
@@ -279,6 +284,7 @@ describe("CK9 what is never in a line", () => {
       "acc-003: gap from 2026-03-02 to 2026-03-04, difference 234.56 kr, not confirmed",
       "acc-004: error, stored-invalid",
       "transfers: not-configured",
+      NO_CARD_INTEREST,
     ]);
   });
 
@@ -337,6 +343,7 @@ describe("CK10 the exit code of a command", () => {
         "acc-003: error, storage",
         "acc-004: equal, compared 2, newer not compared 0, gaps 0",
         "transfers: not-configured",
+        NO_CARD_INTEREST,
       ],
     });
   });
@@ -348,8 +355,8 @@ describe("CK11 failures", () => {
   it("outputs that throw on every line change neither the code nor the lines that are tried", async () => {
     const setup = await everyResult();
     const cases = [
-      { args: [], code: 2, lines: 10 },
-      { args: [SHOW], code: 2, lines: 13 },
+      { args: [], code: 2, lines: 11 },
+      { args: [SHOW], code: 2, lines: 14 },
       { args: ["x"], code: 1, lines: 1 },
       { args: [], env: { ...setup.env, FINANCE_SECRETS_DIR: undefined }, code: 1, lines: 1 },
     ];
@@ -363,7 +370,8 @@ describe("CK11 failures", () => {
 
   it("the same holds without an account, and for a config with several errors", async () => {
     const none = await machine({ accounts: [] });
-    expect(await command(none, { deaf: true })).toEqual({ code: 0, out: [NO_ACCOUNT], err: [] });
+    const out = [NO_ACCOUNT, NO_CARD_INTEREST];
+    expect(await command(none, { deaf: true })).toEqual({ code: 0, out, err: [] });
     const wrong = await machine({
       edits: [(doc) => Object.assign(doc, { banks: [], version: 0 })],
     });
