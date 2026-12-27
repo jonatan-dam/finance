@@ -56,10 +56,10 @@ and BA7 need no store. The tests are in `src/reconcile`.
       the records no `unknown` or `error` result holds one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; ready for the plan gate. The spec and tests phases were done before it (commits "T113: hand-off spec" and
-  "T113: hand-off tests").
-- **Done:** `docs/tasks/T113-plan.md`, 6 steps, no open questions. Commit "T113: hand-off plan". From the tests phase: the interface stubs in
-  `src/reconcile/index.ts` and `types.ts`, and the tests. Per test file in `src/reconcile`:
+- **Phase and state:** implement, done; all 6 steps of `docs/tasks/T113-plan.md` are built. Ready for the review.
+- **Done:** four commits: "T113: share the rules of the balance check inside the module", "T113: compare the cleared balance with the newest
+  usable stored balance", "T113: one way to read the balances and the imported day" and "T113: read and check for Actual, and export the
+  three functions". No test, helper, fixture or SPEC changed in this phase. The tests, per file in `src/reconcile`:
   - `balance-check.exports.test.ts` (approved before): BA1, the list of all exports. Only that check and its title changed, as the SPEC allows.
     Its unchanged import check covers the second sentence of BA1.
   - `actual-comparison.exports.test.ts`: BA1, the seven types and three signatures.
@@ -69,14 +69,13 @@ and BA7 need no store. The tests are in `src/reconcile`.
   - `compare-with-actual.properties.test.ts`: the six invariants for `compareWithActual`, and BA3 and BA4 for generated input.
   - `read-stored-balances.test.ts`: BA6.
   - `check-actual-balance.test.ts`: BA7, and the two functions together with a real store.
-- Proof: 156 tests in 7 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 1 on 26 deliberate faults, 3 by the
-  type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/reconcile`: 147 of 482 tests fail on the three stubs, as they must until step 5 of the plan.
-  `pnpm typecheck` passes. The other checks were not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T113-plan.md`, `docs/tasks/T113-reconcile-actual-comparison.md` and `docs/STATUS.md`. In the
-  tests phase the seven test files above, `src/reconcile/index.ts`, `src/reconcile/types.ts`, `tests/helpers/actual-comparison.ts` and
-  `fixtures/reconcile/actual-examples.json`.
+- **Next step:** the review of the branch, with a run of `pnpm check` outside the AI sandbox.
+- **Failing checks:** the parts of `pnpm check` were run one by one, not as one command. All 482 tests of `src/reconcile` pass, and typecheck,
+  lint, `test:tools`, golden, fixtures, secrets and `public:check` pass. `pnpm test`: 9 of 12554 tests fail, all B11 and B14 of
+  `src/actual-sync`, the two groups that the plan expects to fail in the sandbox; that module does not import `src/reconcile`.
+  `pnpm format:check` reports only a sandbox placeholder file that it may not read; the files of `src/reconcile` pass.
+- **Files changed:** `src/reconcile/compare.ts`, `compare-actual.ts` (new), `read.ts`, `check.ts`, `check-actual.ts` (new) and `index.ts`;
+  `docs/tasks/T113-reconcile-actual-comparison.md` and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The approved rules stay in `src/push-command/SPEC.md`, and `src/reconcile/SPEC.md` refers to them, because one rule in two places can
