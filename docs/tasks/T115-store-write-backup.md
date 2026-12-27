@@ -74,12 +74,22 @@ test" and "unchanged" are in that file.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the section waits for the spec gate.
-- **Done:** § Backup in `src/store/SPEC.md` with its criteria, invariants, examples, arguments, scope and open questions; a rule in
-  `src/store/CLAUDE.md`; ADR 0022 (proposed). Commit: `T115: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase for BU1 to BU12 and the properties under "Backup (property tests, T115)".
-- **Failing checks:** none. `pnpm public:check` passes; no other check was run, because only documents changed.
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/adr/0022-store-backup-format.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; the tests wait for the tests gate.
+- **Done:** interface stubs in `src/store/index.ts` (`writeStoreBackup`, not implemented) and `src/store/types.ts` (the three types), and the tests:
+  - `src/store/backup.exports.test.ts`: BU1. The import rules and dependencies of S3 are checked by the existing `tables.boundaries.test.ts` and
+    `scenarios.exports.test.ts`, which read every source file of the module, new ones included.
+  - `src/store/backup.test.ts`: BU2, BU3, BU4, BU8 (versions 1 to 4) and BU12 (examples U1 to U12 in order).
+  - `src/store/backup.arguments.test.ts`: BU5 and BU6.
+  - `src/store/backup.errors.test.ts`: BU7, BU8 (schema-too-new), BU10, and the order of the steps in § Backup.
+  - `src/store/backup.concurrent.test.ts`: BU9, with a child process for the writer and for the locks between processes.
+  - `src/store/backup.properties.test.ts`: the four properties under "Backup (property tests, T115)".
+  - `tests/helpers/store-backup.ts`: opens a backup by the file format of the SPEC, compares directories, and checks BU11 for every error and message.
+    BU11's rule about `console` is checked in every test by the guards of `tests/helpers/scenarios.ts`.
+- **Proof:** 87 tests in 6 files pass with the throwaway implementation. Shown to fail: 84 on the stubs, 1 on 19 deliberate faults, 2 by the type
+  check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the tests of `writeStoreBackup` fail on the stub, as they must. Type check, lint, format, fixtures, secrets and public check pass.
+- **Files changed:** the files above, `docs/STATUS.md` and this file. Commit: `T115: hand-off tests`.
 
 ## Decisions and assumptions (with labels)
 - The backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -129,3 +139,11 @@ Decided in the spec phase, which was unattended, so without an interview:
 - No approved test or helper names a rule that this changes: the tests of the exports of `src/store` accept further names, and `Store` keeps its
   fields. Searched in `src` and `tests` for the store's index, its export tests and its import rules. [L]
 - 12 criteria, so the task is not split. Restoring and the config are tasks of their own already (T116, T117). [U]
+
+Decided in the tests phase:
+- Some rules of § Backup that no criterion names are tested too, because they protect the store or fix a result: the order of the steps, `ENOTDIR`
+  in steps 2 and 3, a wait for a lock that ends within `busyTimeoutMs`, a lock of this process that is still held after the call (the store
+  file is opened through SQLite only), and a document that does not open and is copied without an error. [U]
+- A message of a `RangeError` names one argument and none of the other six ("the message names the argument only"). [U]
+- No fixture file is needed: the stores are made in the tests, and their documents carry `"_synthetic": true`, except the arbitrary JSON of the
+  property test and raw bytes that no one opens, which have no place for it. [U]
