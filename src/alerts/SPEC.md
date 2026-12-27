@@ -397,8 +397,8 @@ an account is not due, its line does not show that the last fetch failed.
 All of this is checked for all accounts before any rule, so also when there is no account and for an account to which rule 1 or 2 applies.
 In use, only `now` can be wrong: `src/config`, `readBankConsent` and `src/ingest` check the rest.
 
-**What `src/ingest` must offer.** Today other modules get only the imported day, and its null does not say why (`src/ingest/SPEC.md` §Imported
-day). A follow-up task of that module specifies and builds one more function that only reads. For one account:
+**What `src/ingest` must offer.** The imported day alone is not enough, because its null does not say why (`src/ingest/SPEC.md` §Imported
+day). So T105 adds one more function that only reads, `storedImportProgress` (§Import progress there). For one account:
 
 - It reads the state with one call of `imports.state` and checks the whole state, as `storedImportedTo` does. A state that breaks a rule gives
   the error `stored-invalid`, and an error of the store is returned as it is. Nothing is repaired or written.
@@ -698,8 +698,8 @@ Later work, in the order in which it must be built:
 - T098: decide which alerts are due (AL1 to AL12).
 - T104: Alerts: the alert for the tax-card gap (TA1 to TA4). It needs the type of T100, and its texts name what the check command shows
   since T102.
-- Follow-up task: Ingest: read how far the import of an account has come, by §Import that fails or stops, "What `src/ingest` must offer" (spec
-  and code). It also changes the lines there that say that other modules get only the imported day.
+- T105: Ingest: read how far the import of an account has come, by §Import that fails or stops, "What `src/ingest` must offer". The function is
+  `storedImportProgress` (`src/ingest/SPEC.md` §Import progress).
 - Follow-up task: Config: the number of days without an import, `alerts.import_max_age_days`, by §Config options (spec and code).
 - Follow-up task: Check command: show how far each account is imported, `--show-imports`, by §Import that fails or stops, "What the check
   command must offer" (spec and code). It needs the function of the ingest task.

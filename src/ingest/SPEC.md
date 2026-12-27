@@ -402,6 +402,18 @@ export function storedRecords(imports: ImportRepository, accountId: string): Pro
 
 /** The day up to which the transactions of one account are imported, from its checked state; null when there is none. */
 export function storedImportedTo(imports: ImportRepository, accountId: string): Promise<MoneyResult<IsoDate | null, RepositoryError | { readonly kind: "stored-invalid" }>>;
+
+/** How far the import of one account has come (§Import progress). */
+export type StoredImportProgress =
+  /** Transactions are imported up to this day. */
+  | { readonly kind: "imported"; readonly to: IsoDate }
+  /** Tried, but no transactions were ever imported. `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  | { readonly kind: "never-imported"; readonly lastTried: IsoDate; readonly triedOnOtherDay: boolean }
+  /** No attempt was ever made. */
+  | { readonly kind: "never-tried" };
+
+/** How far the import of one account has come, from its checked state. */
+export function storedImportProgress(imports: ImportRepository, accountId: string): Promise<MoneyResult<StoredImportProgress, RepositoryError | { readonly kind: "stored-invalid" }>>;
 ```
 
 Internal (T068), in `src/ingest/import-stored.ts`. It is not exported from `index.ts`; the run and this module's own tests
@@ -486,11 +498,12 @@ not checked, and neither are date and amount texts inside `fields`.
 #### Imported day
 
 `storedImportedTo` (T088) reads the state of one account with one call of `imports.state` and returns its `importedTo`.
-Other modules get no other part of the fetch state. The value is the latest `window.to` of an imported transactions
-response; more transactions of that day can still come, since a window ends on the day of its fetch.
+Of the fetch state, other modules get only this day and what §Import progress gives. The value is the latest `window.to`
+of an imported transactions response; more transactions of that day can still come, since a window ends on the day of its
+fetch.
 
 - Revision 0 (nothing is saved for the account) gives null. So does a valid state whose `importedTo` is null: no
-  transactions have been imported yet. The caller cannot tell these two apart.
+  transactions have been imported yet. The caller cannot tell these two apart; §Import progress says more.
 - Any other state is checked as a whole, by the rules for the state in "Checks on read" (§Import of a stored response).
   A state that breaks any of them gives `stored-invalid`, also when its `importedTo` is a valid date. A saved `null` (at
   a revision above 0) is such a state. Nothing is repaired or written, and the error carries nothing but its kind.
@@ -498,6 +511,31 @@ response; more transactions of that day can still come, since a window ends on t
   not compared with today's.
 - The store's error is returned as it is. An account id that the store refuses rejects with the store's `RangeError`,
   and any other rejection of the store is passed on, as in `storedRecords`.
+
+#### Import progress
+
+`storedImportProgress` (T105) gives the imported day too, and without one it tells an account that was tried from one that
+never was. The check command and the alerts need that (`src/alerts/SPEC.md` §Import that fails or stops). It reads the
+state of one account with one call of `imports.state`. The first row that applies gives the `value`, an object with
+exactly the fields shown:
+
+| # | Stored state | `value` |
+|---|---|---|
+| 1 | nothing is saved (revision 0) | `{ kind: "never-tried" }` |
+| 2 | valid, and `importedTo` is not null | `{ kind: "imported", to }`: `to` is `importedTo` |
+| 3 | valid, and `lastAttempt` is null | `{ kind: "never-tried" }` |
+| 4 | valid, else | `{ kind: "never-imported", lastTried, triedOnOtherDay }`: `lastTried` is `lastAttempt.at.day`, and `triedOnOtherDay` is true when `attempts` is greater than `lastAttempt.countThatDay`, else false |
+
+- A state that breaks a rule gives `stored-invalid`, and errors and rejections of the store are passed on, all as in
+  §Imported day. The whole state is checked before rows 2 to 4, so one wrong field gives the error whichever row would
+  apply.
+- Row 2 goes before row 3, because "Checks on read" accepts an `importedTo` without an attempt. No run writes that.
+- Only `importedTo`, `attempts` and `lastAttempt` count. A pause, an expired consent, a stored raw response and a pointer
+  never change the result, so it does not show that a response still waits for its import.
+- It reports and does not judge: it reads no clock and compares no day with today's.
+- The result holds no number of attempts, time of day, pause, consent id or number of a raw response.
+- `StoredImportProgress` has the form of the first three kinds of `ImportProgress` in `src/alerts/SPEC.md`. This module
+  declares its own type and never imports `src/alerts`; the caller turns the error `stored-invalid` into the fourth kind.
 
 #### Order of a run
 
@@ -706,8 +744,8 @@ Built by the follow-up tasks in §Out of scope, not by T064. Tests use a fake ro
 temporary directory, or a fake `ImportRepository` where a store error is needed. All data are synthetic. The
 export rules of D23 and D28 are amended: `index.ts` also exports the names of §Schedule. Each follow-up task exports
 only the names it builds (F28 for T067; F36 for T068, which adds one function to the list of F28; F37 for T069, which
-adds the eighth; F42 for T088, which adds the ninth). The lists and counts in D23, D28, F28, F36 and F37 are those of
-their own task; since T088, the list of F42 is the one that holds.
+adds the eighth; F42 for T088, which adds the ninth; F48 for T105, which adds the tenth). The lists and counts in D23,
+D28, F28, F36, F37 and F42 are those of their own task; since T105, the list of F48 is the one that holds.
 
 When and which dates (T067):
 - [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
@@ -828,7 +866,7 @@ The run (T069). F11 and F17 above also hold in a run; F25 is for all parts:
       response, a link uid, a consent id or a thrown error. The module writes nothing to `console`.
 - [ ] F25 Every Schedule example below passes as a test; every fixture carries `"_synthetic": true`. The boundary test
       of D18 still passes. T067 covers the examples R1 to R15, W1 to W4 and S1 to S6, T068 covers A1 to A5 and I1 to
-      I9, T069 covers X1 to X9, and T088 covers L1 to L9.
+      I9, T069 covers X1 to X9, T088 covers L1 to L9, and T105 covers N1 to N12.
 - [ ] F37 (T069) `index.ts` also exports the function `runImport` and the types `ImportBank`, `ImportRunInput`,
       `ImportDeps`, `ImportOutcome`, `FetchOutcome`, `AccountOutcome` and `ImportRunError`, and still not `importStored`.
       The boundary test of D18 passes without a change to its source checks. The tests phase may change exactly two
@@ -855,6 +893,31 @@ error or a count of calls is needed:
       tests, their titles and comments included: the lists of exported functions (D23 in `dedup.boundaries.test.ts`, D28
       in `dedup.amounts.test.ts`), which then have nine names.
 - [ ] F43 The examples L1 to L9 pass as tests (the T088 part of F25), and property tests check both T088 invariants.
+
+The import progress (T105). The tests use a real store in a temporary directory, or a fake `ImportRepository` where a store
+error or a count of calls is needed:
+- [ ] F44 `storedImportProgress` gives the `value` of the first row of §Import progress that applies, with exactly the
+      fields shown there. `triedOnOtherDay` is false when `attempts` equals `countThatDay`, for one attempt and for several,
+      and true when `attempts` is one more. The state of another account, valid or not, does not change the answer.
+- [ ] F45 A state that breaks any rule for the state in "Checks on read" gives exactly
+      `{ ok: false, error: { kind: "stored-invalid" } }`. Tested with the cases that F31 names, a saved `null` included.
+      Each case with an object as state is tested with a valid date and with null as `importedTo`, unless the case is about
+      `importedTo` itself.
+- [ ] F46 The store's error is returned as it is, for `storage` and `not-found`; a closed store gives `storage`. A wrong
+      account id rejects with `RangeError`, and another rejection of the store rejects with the same error.
+- [ ] F47 `storedImportProgress` only reads: its one call to the repository is `state` with the account id, once, for a
+      valid state of each kind, an invalid one and none. The stored bytes and the revision are unchanged. No result contains
+      a marker placed in `expiredConsent`, in `pausedUntil`, in the time of `lastAttempt` or in an extra key, and nothing is
+      written to `console`.
+- [ ] F48 `index.ts` also exports the function `storedImportProgress` and the type `StoredImportProgress`, as in §Public API.
+      Its exported functions are then exactly these ten: `applyPlan`, `createEnableBankingRoute`, `decideFetch`,
+      `fetchWindow`, `ingestRules`, `planImport`, `runImport`, `storedImportProgress`, `storedImportedTo` and
+      `storedRecords`; its exported types are those from before T105 and this one. The boundary test of D18 passes without a
+      change to its source checks. The tests phase may change exactly three checks in approved tests, their titles and
+      comments included: the lists of exported functions (D23 in `dedup.boundaries.test.ts`, D28 in
+      `dedup.amounts.test.ts`), which then have ten names, and the list of exported types (F42 in `imported-day.test.ts`),
+      which then has one name more.
+- [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Invariants
 
@@ -896,6 +959,14 @@ error or a count of calls is needed:
   `storedImportedTo` gives the latest `window.to` imported so far (T088).
 - For any valid saved state, `storedImportedTo` gives exactly its `importedTo`, whatever the other fields hold. The same
   state without one of its keys, or with one more key, gives `stored-invalid` (T088).
+- For any saved state, valid or not, and for none, `storedImportProgress` agrees with `storedImportedTo`: the kind is
+  `imported` exactly when that gives a day, and `to` is that day; and one gives an error exactly when the other does, the
+  same one (T105).
+- For any list of attempts, each saved as step 5 of §Order of a run does and none followed by an import: `storedImportProgress`
+  gives `never-tried` for the empty list. Else it gives `never-imported`, with the day of the last attempt, and with
+  `triedOnOtherDay` true exactly when the attempts are not all on one day (T105).
+- Two valid states that differ only in `pausedUntil`, `expiredConsent`, `raws`, the pointers or the time of the last attempt
+  give the same `storedImportProgress` (T105).
 - Money is integer øre; no floating point for money.
 - No rate, limit or tax literal in code; values are read from data/ by fact id.
 
@@ -997,6 +1068,24 @@ the record of a booked item 03-06 −9900 "BOOKS 1", both of `acc-001`:
 | L8 | `null`, at revision 1 | `stored-invalid` |
 | L9 | V, but the account asked for is `"ACC 001"` | rejects with `RangeError` |
 
+`storedImportProgress` (T105), asked for `acc-001` unless stated. V is the state above. U is V with `importedTo` null, so with
+2 attempts, of which 1 on the last day, 03-10:
+
+| # | Saved | Expected |
+|---|---|---|
+| N1 | nothing; V for `acc-002` only | `{ kind: "never-tried" }`; the same |
+| N2 | V | `{ kind: "imported", to: "2026-03-10" }` |
+| N3 | V with last attempt 03-14 06:05 (1), `attempts` 6 and `raws` as in V (nothing was fetched after 03-10) | `{ kind: "imported", to: "2026-03-10" }` |
+| N4 | U | `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: true }` |
+| N5 | U with last attempt 03-10 16:00 (2) | `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: false }` |
+| N6 | U with `attempts` 1, `raws` empty | `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: false }` |
+| N7 | U with `pendingTransactions` 2, `pausedUntil` `"2026-03-10T15:30:00.000Z"` and `expiredConsent` `"c1"` | as N4 |
+| N8 | a state with `attempts` 0, `raws` empty and all else null | `{ kind: "never-tried" }` |
+| N9 | the state of N8 with `importedTo` `"2026-03-10"` | `{ kind: "imported", to: "2026-03-10" }` |
+| N10 | U with `countThatDay` 3; U with `lastAttempt` null; U with `pausedUntil` `"2026-03-10T15:30:00Z"`; U with an extra key `note` | `stored-invalid` for each |
+| N11 | `null`, at revision 1 | `stored-invalid` |
+| N12 | V, but the account asked for is `"ACC 001"` | rejects with `RangeError` |
+
 `createEnableBankingRoute` (T068), with the links `acc-001` to `uid-1` and `acc-002` to `uid-2`. `W` is the window
 2026-02-28 to 2026-03-10:
 
@@ -1096,12 +1185,13 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
   and built by T080; T081 specifies and builds its entry file and how it is started.
 - Reading stored records in the push command, in place of the synthetic records file: T084 (`src/push-command/SPEC.md`
   §Source of the records).
-- Reading the day up to which an account is imported, for the balance check: T088 (§Imported day). Not part of it: any
-  other part of the fetch state for other modules, and a change to the state, its checks or the rules of an import.
+- Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
+  has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
+  the state, its checks or the rules of an import.
 - A route for the SB1 adapter, until that adapter has a spec.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
-  `src/alerts/SPEC.md` §Import that fails or stops (T103, not built yet). What this module must offer for it is a follow-up task there.
+  `src/alerts/SPEC.md` §Import that fails or stops (T103, not built yet). What this module offers for it is §Import progress.
 - Fetching on demand outside the sync times, and fetches with the person present.
 - Repairing a state after a wrong clock, and removing the data of accounts that are no longer configured.
 
