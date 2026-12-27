@@ -1,0 +1,52 @@
+{
+  "_synthetic": true,
+  "examples": [
+    {
+      "name": "D11 equal",
+      "args": [],
+      "lines": ["balance of acc-001: equal", "balance of acc-002: unknown, no-usable-balance"],
+      "code": 0
+    },
+    {
+      "name": "D12 with amounts",
+      "args": ["--show-amounts"],
+      "lines": [
+        "balance of acc-001: equal, bank's balance of 2026-03-10, difference 0.00 kr",
+        "balance of acc-002: unknown, no-usable-balance"
+      ],
+      "code": 0
+    },
+    {
+      "name": "D14 typed in twice",
+      "args": ["--show-amounts"],
+      "second_balance": true,
+      "entries": [1000000, -5000],
+      "lines": [
+        "balance of acc-001: mismatch, bank's balance of 2026-03-11, difference 50.00 kr",
+        "balance of acc-002: unknown, no-usable-balance"
+      ],
+      "code": 2
+    },
+    {
+      "name": "D15 no starting balance",
+      "args": ["--show-amounts"],
+      "entries": [],
+      "lines": [
+        "balance of acc-001: unconfirmed, bank's balance of 2026-03-10, difference 10000.00 kr",
+        "balance of acc-002: unknown, no-usable-balance"
+      ],
+      "code": 0
+    },
+    {
+      "name": "D16 still none",
+      "args": ["--show-amounts"],
+      "second_balance": true,
+      "entries": [],
+      "lines": [
+        "balance of acc-001: mismatch, bank's balance of 2026-03-11, difference 10000.00 kr",
+        "balance of acc-002: unknown, no-usable-balance"
+      ],
+      "code": 2
+    }
+  ]
+}
