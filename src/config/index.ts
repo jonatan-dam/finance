@@ -9,6 +9,7 @@ export type {
   AdaptersConfig,
   AlertsConfig,
   AspspConfig,
+  BalanceCheckConfig,
   BankConfig,
   BankProfile,
   ConfigIssue,

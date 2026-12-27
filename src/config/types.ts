@@ -123,6 +123,14 @@ export type EnableBankingConfig = {
   readonly request_timeout_ms: number;
 };
 
+/** How to read the balance that the profile's `balance_type` names (T087, `src/reconcile/SPEC.md` § Config options). */
+export type BalanceCheckConfig = {
+  /** Whether that balance already includes pending items; with true it cannot be checked. */
+  readonly includes_pending: boolean;
+  /** Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance. */
+  readonly sign: "owed_negative" | "owed_positive";
+};
+
 /** Bank-specific behaviour behind an adapter (ADR 0003). */
 export type BankProfile = {
   readonly consent_days: number;
@@ -136,6 +144,8 @@ export type BankProfile = {
   readonly pending_match?: PendingMatchOverride;
   /** Balance type code reported as the account balance; required when an `enable-banking` bank uses the profile (T011). */
   readonly balance_type?: string;
+  /** Absent when the input has none; accounts at banks with this profile are then not checked (T087). */
+  readonly balance_check?: BalanceCheckConfig;
 };
 
 /** Per-bank matching override; at least one field is present. A missing field falls back to `ingest` (T010). */
@@ -174,6 +184,8 @@ export type AccountConfig = {
   readonly on_budget: boolean;
   /** The account's place in Actual; absent when the account is not pushed (T060). */
   readonly actual?: AccountActualConfig;
+  /** First day whose balance the balance check uses; absent when the input has none, which means all (T087). */
+  readonly balance_check_from?: IsoDate;
 };
 
 /** Where an account goes in Actual: the id of an account the user created there, and the first day pushed (T060). */

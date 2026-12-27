@@ -70,13 +70,21 @@ issue, `invalid-schema`, at that path.
       `balance_check_from` absent, valid and invalid on both accounts.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the spec gate is next.
-- **Done:** `src/config/SPEC.md` § Balance check options with its validation rules, criteria BS1 to BS10, invariants,
-  examples, config options, out of scope and open questions. Commit: "T087: hand-off spec". No code, test, fixture or
-  example config changed.
-- **Next step:** the spec gate (`pnpm task approve T087 spec`), then the tests phase.
-- **Failing checks:** none known; `pnpm check` was not run, because only Markdown changed.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T087-config-balance-check-settings.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; the tests gate is next.
+- **Done:** the types of the SPEC in `src/config/types.ts`, exported from `src/config/index.ts`, and three new test files.
+  Commit: "T087: hand-off tests".
+  - `src/config/config.balance-check.test.ts`: BS2 (example config), BS3 (absent fields), BS4 and BS5 (`balance_check` accepted
+    and rejected), BS6 (`balance_check_from`), BS7 (no cross-field check), BS8 (all four issues, no value in a message).
+  - `src/config/config.balance-check-types.test.ts`: BS9 (exact types, `balance_check` frozen).
+  - `src/config/config.balance-check.properties.test.ts`: BS10 (each T087 invariant).
+  - BS1 has no test of its own: no approved test, helper or fixture was changed, and the proof runs all tests.
+- Proof: 68 tests in 3 files pass with the throwaway implementation. Shown to fail: 47 on the stubs, 21 on 13 deliberate
+  faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate (`pnpm task approve T087 tests`), then the plan phase.
+- **Failing checks:** `pnpm test`: 47 of the new tests fail until the implementation exists, as intended. `pnpm typecheck` and
+  `pnpm fixtures:check` pass. `pnpm check` was not run as a whole.
+- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the three test files above,
+  `docs/tasks/T087-config-balance-check-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, types and defaults come from `src/reconcile/SPEC.md` § Config options and are not chosen again here. [V] (read there)
@@ -97,5 +105,7 @@ issue, `invalid-schema`, at that path.
   - `fixtures/config/valid.json` stays without the new fields, so it shows that an existing config stays valid.
 - 10 acceptance criteria (BS1 to BS10), so the task is not split. [U]
 - No new fact and no ADR is needed. The existing fact `enable_banking.balance_semantics` stays [?] and does not block the task. [L]
+- Tests phase: the property tests use valid dates from 1900-01-01 to 9999-12-31, the ends that BS6 names. The SPEC does not say
+  whether an earlier year is valid, so no test covers one. [U]
 - `src/reconcile/SPEC.md` still says that the fields are not in `src/config` yet. T089 corrects that line, as its task file says. [V]
   (read there)
