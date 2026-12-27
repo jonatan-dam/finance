@@ -1,0 +1,134 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples K1 to K12 of src/check-command/SPEC.md (Synthetic examples). Every value is invented. `stored` names the example of src/reconcile/SPEC.md (fixtures/reconcile/balance-examples.json) whose data the store holds for the account; without `stored` there is no store file. A key that is absent has the default of the SPEC: no arguments, a terminal, the accounts of the setup, `includes_pending` false, the right store key and the right rawRef. `err` is shown without its prefix.",
+  "source": "src/check-command/SPEC.md, Synthetic examples (T090)",
+  "examples": [
+    {
+      "name": "K1 all explained",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 0, gaps 0",
+        "acc-004: equal, compared 3, newer not compared 0, gaps 0"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K2 a record is missing",
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K3 K2 with amounts",
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: mismatch, compared 3, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-03, difference -120.00 kr",
+        "acc-003: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
+        "acc-004: unconfirmed, compared 2, newer not compared 0, gaps 1, from 2026-03-01 to 2026-03-02, difference -120.00 kr",
+        "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, not confirmed"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K4 no terminal",
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "args": ["--show-amounts"],
+      "terminal": false,
+      "out": [],
+      "err": ["--show-amounts needs a terminal as standard output"],
+      "exit": 1
+    },
+    {
+      "name": "K5 not confirmed, no data",
+      "stored": { "acc-003": "B2" },
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: unconfirmed, compared 2, newer not compared 0, gaps 1",
+        "acc-004: unknown, too-few-balances"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K6 newer balance, two gaps",
+      "stored": { "acc-003": "B12", "acc-004": "B6" },
+      "args": ["--show-amounts"],
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: equal, compared 2, newer not compared 1, gaps 0, from 2026-03-01 to 2026-03-02, difference 0.00 kr",
+        "acc-004: mismatch, compared 5, newer not compared 0, gaps 2, from 2026-03-01 to 2026-03-05, difference -150.00 kr",
+        "acc-004: gap from 2026-03-01 to 2026-03-02, difference -120.00 kr, confirmed",
+        "acc-004: gap from 2026-03-03 to 2026-03-04, difference -30.00 kr, confirmed"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K7 pending in the balance",
+      "stored": { "acc-003": "B3", "acc-004": "B2" },
+      "includes_pending": true,
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: unknown, balance-includes-pending",
+        "acc-004: unknown, balance-includes-pending"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K8 wrong stored data",
+      "stored": { "acc-003": "B1", "acc-004": "B1" },
+      "raw_ref": { "account": "acc-003", "booking_date": "2026-03-02", "raw_ref": "raw:acc-004:2" },
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: error, stored-invalid",
+        "acc-004: equal, compared 2, newer not compared 0, gaps 0"
+      ],
+      "err": [],
+      "exit": 2
+    },
+    {
+      "name": "K9 no account",
+      "accounts": [],
+      "out": ["no account is configured"],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K10 unknown argument",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "args": ["--show-amount"],
+      "out": [],
+      "err": ["usage: [--show-amounts]"],
+      "exit": 1
+    },
+    {
+      "name": "K11 no store file",
+      "out": [
+        "acc-001: unknown, not-configured",
+        "acc-003: unknown, too-few-balances",
+        "acc-004: unknown, too-few-balances"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "K12 wrong key",
+      "stored": { "acc-003": "B1", "acc-004": "B4" },
+      "wrong_key": true,
+      "out": [],
+      "err": ["store: wrong-key"],
+      "exit": 1
+    }
+  ]
+}

@@ -11,7 +11,7 @@ per configured account, by default without amounts and dates, and gives an exit 
 
 The command comes in parts, each tested and merged on its own:
 
-1. `runCheckCommand`, with everything from the process injected (§Check command). T090 specifies it.
+1. `runCheckCommand`, with everything from the process injected (§Check command). T090 specifies it, T093 builds it.
 2. The entry file, the `package.json` script and how to start the command. A later task specifies and builds them.
 3. The line of the transfers, after transfer matching is built.
 
@@ -185,7 +185,7 @@ The entry file will be the one exception; its own task says what it may use.
 
 ### Check command (T090)
 
-Specified in T090, built by the first follow-up task in §Out of scope. Tests use temporary directories for the config, the secrets
+Specified in T090, built by T093. Tests use temporary directories for the config, the secrets
 and the store, and a real store that is filled through `imports.commit` with synthetic data in the forms of `src/ingest`. No test
 uses the internet, a real key or the instance config.
 
@@ -202,8 +202,9 @@ uses the internet, a real key or the instance config.
       the option, `stdoutIsTerminal` true and false give the same lines and the same exit code.
 - [ ] CK4 Each of these gives 1 with its message of §Messages and nothing on `out`: an unset `FINANCE_CONFIG`; a config that is not
       valid; an unset `FINANCE_SECRETS_DIR`; a secrets directory inside `repoDir`; a missing store path; a missing store key; a
-      store key of 31 bytes; a wrong store key; and a store file that is not a database. With two causes, the first one in §Order
-      of a command is reported.
+      store key of 31 bytes; a wrong store key (`wrong-key`); a store file that is not a database (`open-failed`); one of a newer
+      schema version (`schema-too-new`); and one of version 0 that has a table (`corrupt`). With two causes, the first one in
+      §Order of a command is reported.
 - [ ] CK5 With no account in the config, the command prints exactly `no account is configured`, writes nothing on `err` and gives 0,
       with and without `--show-amounts` in a terminal. This also holds with `FINANCE_SECRETS_DIR` unset, and no store file is made.
 - [ ] CK6 A command changes no row of a store that holds import data, a consent, a pushed list and a scenario. Without a store file,
@@ -298,7 +299,7 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 
 Built later, in this order:
 
-- Follow-up task: Check command: the function that runs the balance check (CK1 to CK12).
+- The function that runs the balance check (CK1 to CK12): T093.
 - Follow-up task: Check command: the entry file and the script `finance:check`. Its spec phase writes the section "Entry file" in
   this SPEC first: the steps, `--disable-sigusr1` (ADR 0017), how it finds out whether stdout is a terminal, a stop signal, closed
   outputs, how the command is started and the check by hand. It also amends CK1 for the entry file.
