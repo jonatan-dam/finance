@@ -77,17 +77,23 @@ amended here. "Every combination of the three options" includes every order. "U"
 The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; ready for the plan gate.
-- **Done:** `docs/tasks/T107-plan.md`, 5 steps and no open question (commit "T107: hand-off plan"). The tests of CP1 to CP12 and of the
-  invariants are written (commit "T107: hand-off tests"); the plan names the test file of each criterion.
+- **Phase and state:** implement, done; ready for review.
+- **Done:** all 5 steps of the plan, without a deviation. Commits "T107: the line of an import and the messages of the option", "T107: read
+  the import progress of one account", "T107: accept the option for the imports" and "T107: show the imports in the command". No test,
+  helper, fixture, SPEC, `index.ts`, `main.ts` or `package.json` changed.
 
   Not tested: that the progress is read after the balances and the transfers and for one account at a time (step 7). It cannot be seen
-  through `io`, so the review must look at it.
-- **Next step:** the plan gate, then the implement phase: steps 1 to 4 of the plan in one session, then the full check of step 5.
-- **Failing checks:** `pnpm test`: 164 tests fail. 155 are in `src/check-command` and fail until the task is implemented, as they must. The
-  other 9 are in `src/actual-sync/create-client.download.test.ts` and `src/actual-sync/create-client.offline-budget.test.ts`, which this
-  task does not touch; earlier plans name them as failing in the AI sandbox only [L]. `pnpm typecheck` passes.
-- **Files changed:** `docs/tasks/T107-plan.md` (new), `docs/STATUS.md`, this file.
+  through `io`, so the review must look at `check` and `checkImports` in `src/check-command/command.ts`.
+- **Next step:** the review and the security review, then the merge gate.
+- **Failing checks:** in the AI sandbox only, so `pnpm check` as one command was not run to its end there; its parts were run one by one.
+  - `pnpm test`: 9 tests fail, B14 in `src/actual-sync/create-client.download.test.ts` and B11 in
+    `src/actual-sync/create-client.offline-budget.test.ts`, the same 9 as before this phase. All 943 of `src/check-command` and
+    `src/push-command` pass, and all others.
+  - `pnpm format:check`: stops on an unreadable placeholder file that the sandbox puts in the root of the repository. The same check on
+    `src`, `tests`, `data`, `fixtures`, `config`, `docs`, `scripts` and `package.json` passes.
+  - Types, lint, tools, golden, fixtures, secrets and public check pass.
+- **Files changed:** `src/check-command/output.ts`, `src/check-command/import-progress.ts` (new), `src/check-command/start.ts`,
+  `src/check-command/command.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the option, what it shows for each account, and that it is refused when stdout is not a terminal come from
