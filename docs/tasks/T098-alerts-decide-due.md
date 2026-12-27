@@ -53,21 +53,23 @@ store, a config or a network.
 - [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** interface stubs, a synthetic fixture with the examples, and the tests below. Commit: `T098: hand-off tests`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T098-plan.md`, 5 steps, no open questions. Commit: `T098: hand-off plan`.
+- **Done in the tests phase:** interface stubs, a synthetic fixture with the examples, and the tests below. Commit: `T098: hand-off tests`.
   - `src/alerts/alert-conditions.exports.test.ts`: AL1 (exports, signatures, imports, no network, timer or clock).
   - `src/alerts/consent-alerts.test.ts`: AL2, AL3, AL4, AL5, and A1 to A17 of AL12.
   - `src/alerts/consent-alerts.input.test.ts`: AL11 (each wrong input, the first and last accepted value, no value in a message).
   - `src/alerts/balance-alerts.test.ts`: AL6, AL7, and B1 to B6 of AL12.
   - `src/alerts/plan-alerts.test.ts`: AL8, AL9, AL10, and P1 to P8 of AL12.
   - `src/alerts/alert-conditions.properties.test.ts`: 12 property tests for the ten invariants of § Invariants, Alert conditions; also AL2, AL3, AL8.
-- Proof: 116 tests in 6 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 4 on 40 deliberate faults, 1 by
-  the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the tests above fail on the stubs, as they should until the code is there. `pnpm typecheck`, `pnpm lint` for the new
-  files, `pnpm fixtures:check` and `pnpm public:check` pass. `pnpm check` was not run.
-- **Files changed:** `src/alerts/index.ts`, `src/alerts/types.ts`, the six test files, `tests/helpers/alerts.ts`,
-  `fixtures/alerts/alert-examples.json`, `docs/STATUS.md`, this file.
+- Proof in the tests phase: 116 tests in 6 files pass with the throwaway implementation. Shown to fail: 111 on the stubs, 4 on 40
+  deliberate faults, 1 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- Counted again in the plan phase, on the stubs: 117 tests, of which 112 fail and 5 pass. The five are tests of AL1 on the source files
+  and the types. The reason for the difference of one was not looked for.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
+- **Failing checks:** the 112 tests above fail on the stubs, as they should until the code is there. `pnpm typecheck` and lint of
+  `src/alerts` pass. `pnpm check` was not run.
+- **Files changed in the plan phase:** `docs/tasks/T098-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 12 criteria, so the spec phase only copies them and corrects lines that say that
@@ -89,3 +91,7 @@ Decided in the tests phase:
 - A message about a wrong consent may name the field (`validUntil`, `id`) or the argument `consents`; the tests accept both. [U]
 - The rule that no message holds a value is also tested for the message of an error's `cause`, which would be printed with it. [U]
 - When several arguments are wrong at once, the SPEC does not say which one is named, so no test depends on it. [U]
+
+Decided in the plan phase:
+- One internal file holds every key form and text (`wording.ts`), and each of the three functions gets its own file. [U]
+- The calendar day of `src/ingest` is computed a second time here, because AL1 allows no import from there. [U]
