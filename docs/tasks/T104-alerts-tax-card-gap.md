@@ -37,16 +37,17 @@ their wording get `taxCardAlerts`, `src/core/index.ts` and the types of `src/tax
       hold the value. The examples T1 to T10 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T104-plan.md` with 3 steps: the key and texts in `wording.ts`, `taxCardAlerts` in a new file `tax-card.ts`, and the
-  full check (commit "T104: hand-off plan"). Before that, the tests phase (commit "T104: hand-off tests"). Approved tests, frozen:
-  - `src/alerts/alert-conditions.exports.test.ts` (TA1 with AL1), `src/alerts/tax-card-alerts.test.ts` (TA2 to TA4, T1 to T10) and
-    `src/alerts/tax-card-alerts.properties.test.ts` (§ Invariants, Tax-card gap; TA2, TA3).
-  - `tests/helpers/tax-card-alerts.ts` and `fixtures/alerts/tax-card-alert-examples.json`: helpers and the examples T1 to T10.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/alerts`: 47 of 165 tests fail on the stub, as intended until the implement phase.
-  `pnpm typecheck` passes. The other checks were not run in this phase, which changes only documents.
-- **Files changed:** `docs/tasks/T104-plan.md`, `docs/tasks/T104-alerts-tax-card-gap.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Done:** the key and the two texts (commit "T104: key and texts of the tax-card gap alert"), and `taxCardAlerts` in place of the stub
+  (commit "T104: decide whether the tax-card gap is an alert"). All 165 tests of `src/alerts` pass, which covers TA1 to TA4. No test,
+  helper, fixture, SPEC or `package.json` changed in this phase.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm -s test`: 9 of 11833 tests fail, all in B11 and B14 of `src/actual-sync`, also when run alone. They are known to
+  fail in the AI sandbox only (`docs/STATUS.md`); not run outside it in this session. The parts of `pnpm check` were run side by side
+  instead of as one command; every other part passes: types, lint, format, `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan` and `public:check`.
+- **Files changed:** `src/alerts/wording.ts`, `src/alerts/tax-card.ts` (new), `src/alerts/index.ts`,
+  `docs/tasks/T104-alerts-tax-card-gap.md`, `docs/STATUS.md`.
 
 SPEC-QUESTION: The last property of § Invariants (Tax-card gap) says that planning again with `keysIfSent` gives no message "whatever the
 threshold is". When no alert was due with the first threshold and a lower one makes it due, there is a message. Does the property mean the
