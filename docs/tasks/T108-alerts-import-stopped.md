@@ -50,20 +50,17 @@ wording get `importAlerts`, `ImportProgress` and `AccountImport`. No other appro
 - [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T108-plan.md` with 4 steps and no open question (commit "T108: hand-off plan"). The approved tests for this task,
-  from the tests phase (commit "T108: hand-off tests"), are frozen:
-  - `src/alerts/import-alerts.test.ts`: IA2 to IA8, the examples of IA10 (I1 to I24, Q1 to Q6), and of IA1 what the code of `importAlerts`
-    imports; also that it logs nothing and does not read the clock.
-  - `src/alerts/import-alerts.input.test.ts`: IA9, with the first and the last accepted value of each argument.
-  - `src/alerts/import-alerts.properties.test.ts`: the six invariants of "Import that fails or stops", the whole table of rules (IA2 to IA7)
-    and planning again (IA8).
-  - `src/alerts/alert-conditions.exports.test.ts` (approved before): IA1, only its lists and their wording got the new names.
-  - `tests/helpers/import-alerts.ts` and `fixtures/alerts/import-alert-examples.json`: builders and the examples.
-- **Next step:** after the plan gate, the implement phase: step 1 of the plan, the key and the text in `src/alerts/wording.ts`.
-- **Failing checks:** `pnpm exec vitest run src/alerts`: 128 of 293 tests fail, on the stub of `importAlerts`, as intended. `pnpm typecheck`
-  passes. The other parts of `pnpm check` were not run in this phase, which changed only documents.
-- **Files changed:** `docs/tasks/T108-plan.md`, `docs/tasks/T108-alerts-import-stopped.md`, `docs/STATUS.md`.
+- **Phase and state:** implement phase done; all 4 steps of the plan are finished, without a deviation. Ready for the reviews.
+- **Done:** `importAlerts` replaces the stub (IA1 to IA10). Commits "T108: key and text of the import alert", "T108: shared day helpers for the
+  alerts" and "T108: decide when an import that fails or stops is an alert". No test, helper, fixture, SPEC or `package.json` changed.
+- **Next step:** the code review and the security review of the branch.
+- **Failing checks:** the parts of `pnpm check` were run one by one, not as one command.
+  - `pnpm test`: 9 of 12204 tests fail, all in B11 and B14 of `src/actual-sync`, which does not use this module. They are known to fail in
+    the AI sandbox only (`docs/STATUS.md`); not run outside it in this session.
+  - All 293 tests of `src/alerts` pass, and so do `typecheck`, `lint`, `format:check`, `test:tools`, `test:golden`, `fixtures:check`,
+    `secrets:scan` and `public:check`.
+- **Files changed:** `src/alerts/wording.ts`, `src/alerts/days.ts` (new), `src/alerts/consents.ts`, `src/alerts/import-stopped.ts` (new),
+  `src/alerts/index.ts`, `docs/tasks/T108-alerts-import-stopped.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved and complete, with 10 criteria, so the spec phase only copies them and corrects lines that are out of date. [U]
