@@ -79,14 +79,23 @@ The comment in `src/core/types.ts` (see Goal) has no test; the code review check
   That would cause false gaps [?] (from T085; `src/reconcile/SPEC.md` § Open questions). Needs a person with a real bank connection.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Balance check of `src/reconcile/SPEC.md`: the lines that T087 and T088 made out of date, one contradiction in § Wrong
-  input repaired, and a few cases said explicitly (see Decisions). BC1, BC7, BC8 and BC11 became stricter; none was removed or
-  loosened. BC1 to BC12 copied here. Commit: `T089: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no affected test; `pnpm public:check` passes). `pnpm check` was not run by
-  hand. The last line of Decisions says what was checked by hand only.
-- **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** interface stubs with the types and signatures of the SPEC, and the tests of BC1 to BC12 and of the invariants for
+  `compareBalances`. Commits: `T089: hand-off spec`, `T089: hand-off tests`.
+  - `src/reconcile/balance-check.exports.test.ts`: BC1 (exports in one check, signatures, types, allowed imports).
+  - `src/reconcile/compare-balances.test.ts`: BC2 (B1 to B18), BC3, BC4 (both sides of each limit, `newerNotCompared`), BC5, BC6.
+  - `src/reconcile/compare-balances.input.test.ts`: BC7, and the messages of a `RangeError` (BC12).
+  - `src/reconcile/compare-balances.properties.test.ts`: the seven properties of § Invariants, and BC4 as a property for each rule.
+  - `src/reconcile/balance-check-rules.test.ts`: BC8.
+  - `src/reconcile/check-balances.test.ts`: BC9, BC10 (B1 to B18 again, through a real temporary store).
+  - `src/reconcile/check-balances.failures.test.ts`: BC11, BC12.
+- `Proof: 183 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 3 on 101 deliberate faults,
+  3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.`
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests fail on the stubs, as intended. `pnpm typecheck`, `pnpm fixtures:check` and
+  `pnpm public:check` pass. `pnpm check` was not run as a whole.
+- **Files changed:** `src/reconcile/index.ts`, `src/reconcile/types.ts`, the seven test files above, `tests/helpers/reconcile.ts`,
+  `fixtures/reconcile/balance-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - § Balance check is already approved with 12 criteria, so the spec phase copies BC1 to BC12 and changes the SPEC only where T087 or
@@ -113,3 +122,14 @@ Decided in the spec phase (no interview; each is the recommended answer):
 - Not split: 12 criteria, approved as one part. No new config option, public fact, dependency or ADR, and no new open question. The
   fact `enable_banking.balance_semantics` stays [?]; the code does not depend on it. [U]
 - The examples B1 to B18 were followed by hand again and agree with the rules; no code was run on them or on the invariants. [U]
+
+Decided in the tests phase:
+- The examples and the invariants now ran as tests on code that follows the SPEC, and hold. The properties also held with four other
+  seeds and 20,000 runs each. [V] (run on 2026-12-27)
+- A store call that rejects or throws with a `RangeError` must give `storage`, not `amount-out-of-range`: the table of § Reading the
+  stored data ties the second code to `compareBalances` alone. [V] (read from the SPEC)
+- A result never holds -0, because its amounts are `Money`; the tests compare strictly. [V] (read in `src/core/types.ts`)
+- Each error kind of the store gives `storage`, also those that a read does not give today. [V] (read from the SPEC: "a store call gives
+  an error")
+- BC1 also refuses a dynamic `import()` in this module, because it would give every export of `src/ingest`. [U]
+- That the SPEC does not name a check of a stored balance's `day` is left as it is: no test covers a wrong one. [U]

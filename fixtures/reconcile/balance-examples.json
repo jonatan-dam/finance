@@ -1,0 +1,273 @@
+{
+  "_synthetic": true,
+  "description": "Examples B1 to B18 of src/reconcile/SPEC.md (Synthetic examples, Balance check). Every value is invented; amounts in øre. Balance n is the nth amount in `balances`: number n, day 2026-03-0n, type ITBD and no reference date, unless `types` or `referenceDates` says otherwise. A record is [number, booking date, amount]. A key that is absent has the default of the SPEC: importedTo is the day of the last balance, tolerance 0, sign owed_negative and from null.",
+  "source": "src/reconcile/SPEC.md, Synthetic examples, Balance check (T085)",
+  "examples": [
+    {
+      "name": "B1 all explained",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B2 record missing",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "expected": {
+        "kind": "unconfirmed",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": -12000,
+        "gaps": [
+          { "from": "2026-03-01", "to": "2026-03-02", "difference": -12000, "confirmed": false }
+        ]
+      }
+    },
+    {
+      "name": "B3 still missing",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "expected": {
+        "kind": "mismatch",
+        "from": "2026-03-01",
+        "to": "2026-03-03",
+        "compared": 3,
+        "newerNotCompared": 0,
+        "difference": -12000,
+        "gaps": [
+          { "from": "2026-03-01", "to": "2026-03-02", "difference": -12000, "confirmed": true }
+        ]
+      }
+    },
+    {
+      "name": "B4 arrives late",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-03",
+        "compared": 3,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B5 booked on the day of balance 1, delivered after it",
+      "balances": [100000, 98000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-01", -2000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B6 two gaps",
+      "balances": [100000, 88000, 88000, 85000, 85000],
+      "records": [[1, "2026-02-20", -5000]],
+      "expected": {
+        "kind": "mismatch",
+        "from": "2026-03-01",
+        "to": "2026-03-05",
+        "compared": 5,
+        "newerNotCompared": 0,
+        "difference": -15000,
+        "gaps": [
+          { "from": "2026-03-01", "to": "2026-03-02", "difference": -12000, "confirmed": true },
+          { "from": "2026-03-03", "to": "2026-03-04", "difference": -3000, "confirmed": true }
+        ]
+      }
+    },
+    {
+      "name": "B7 the older gap is solved",
+      "balances": [100000, 88000, 88000, 85000, 85000],
+      "records": [[1, "2026-02-20", -5000], [5, "2026-03-02", -12000]],
+      "expected": {
+        "kind": "mismatch",
+        "from": "2026-03-01",
+        "to": "2026-03-05",
+        "compared": 5,
+        "newerNotCompared": 0,
+        "difference": -3000,
+        "gaps": [
+          { "from": "2026-03-03", "to": "2026-03-04", "difference": -3000, "confirmed": true }
+        ]
+      }
+    },
+    {
+      "name": "B8 one response solves two gaps",
+      "balances": [100000, 90000, 70000, 70000],
+      "records": [[1, "2026-02-20", -5000], [4, "2026-03-02", -10000], [4, "2026-03-03", -20000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-04",
+        "compared": 4,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B9 small differences add up",
+      "balances": [100000, 99950, 99900, 99850],
+      "records": [],
+      "tolerance": 100,
+      "expected": {
+        "kind": "unconfirmed",
+        "from": "2026-03-01",
+        "to": "2026-03-04",
+        "compared": 4,
+        "newerNotCompared": 0,
+        "difference": -150,
+        "gaps": [
+          { "from": "2026-03-03", "to": "2026-03-04", "difference": -150, "confirmed": false }
+        ]
+      }
+    },
+    {
+      "name": "B10 equal to the tolerance",
+      "balances": [100000, 99900],
+      "records": [],
+      "tolerance": 100,
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": -100,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B11 earlier reference date",
+      "balances": [100000, 100000, 88000],
+      "referenceDates": ["2026-03-01", "2026-03-01", "2026-03-03"],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-03",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B12 transactions not imported",
+      "balances": [100000, 88000, 80000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "importedTo": "2026-03-02",
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 1,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B13 one balance",
+      "balances": [100000],
+      "records": [[1, "2026-02-20", -5000]],
+      "expected": { "kind": "unknown", "reason": "too-few-balances" }
+    },
+    {
+      "name": "B14 first import failed",
+      "balances": [100000, 88000, 88000],
+      "records": [[2, "2026-02-10", -40000], [2, "2026-03-02", -12000]],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-02",
+        "to": "2026-03-03",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B15 debt as a positive balance",
+      "balances": [20000, 25000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -5000]],
+      "sign": "owed_positive",
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-01",
+        "to": "2026-03-02",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B16 another type",
+      "balances": [100000, 90000, 90000],
+      "types": ["CLBD", "ITBD", "ITBD"],
+      "records": [],
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-02",
+        "to": "2026-03-03",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B17 start day",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000]],
+      "from": "2026-03-02",
+      "expected": {
+        "kind": "equal",
+        "from": "2026-03-02",
+        "to": "2026-03-03",
+        "compared": 2,
+        "newerNotCompared": 0,
+        "difference": 0,
+        "gaps": []
+      }
+    },
+    {
+      "name": "B18 B12 after the next import",
+      "balances": [100000, 88000, 80000, 70000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "importedTo": "2026-03-04",
+      "expected": {
+        "kind": "mismatch",
+        "from": "2026-03-01",
+        "to": "2026-03-04",
+        "compared": 4,
+        "newerNotCompared": 0,
+        "difference": -18000,
+        "gaps": [
+          { "from": "2026-03-02", "to": "2026-03-03", "difference": -8000, "confirmed": true },
+          { "from": "2026-03-03", "to": "2026-03-04", "difference": -10000, "confirmed": false }
+        ]
+      }
+    }
+  ]
+}
