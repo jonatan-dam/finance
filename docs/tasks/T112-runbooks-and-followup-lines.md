@@ -57,11 +57,14 @@ built. Documentation only: no rule, criterion, example, interface or code change
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T112-plan.md` (commit "T112: hand-off plan"). `git log` shows that every task the changed lines will name is merged.
-- **Next step:** the implement phase follows the plan from step 1.
-- **Failing checks:** none; only `pnpm public:check` was run, because the plan changes no code.
-- **Files changed:** `docs/tasks/T112-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement done.
+- **Done:** plan steps 1 to 6 ("T112: update two runbooks and the finished follow-up lines") and this hand-off. `git log` showed the
+  merge of every task that a changed line names.
+- **Next step:** the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` with 9 failures, all in B11 and B14 of `src/actual-sync`, which fail in the AI
+  sandbox only. The later parts (`test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`) were run one by one and
+  pass.
+- **Files changed:** the three files in `docs/runbooks/` of `paths:`, the five SPEC files of `paths:`, this file, `docs/STATUS.md`.
 - Follow-up work outside `paths:`: `docs/runbooks/enable-banking-app.md` says that alerts warn before a consent expires; no command sends
   alerts yet.
 
