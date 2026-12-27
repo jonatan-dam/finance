@@ -77,31 +77,17 @@ amended here. "Every combination of the three options" includes every order. "U"
 The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** the tests of CP1 to CP12 and of the invariants that name the imports (commit "T107: hand-off tests"):
-  - `src/check-command/check-command.exports.test.ts`: CP1 (one more index file, and only `storedImportProgress` from it).
-  - `src/check-command/run.imports.refusals.test.ts`: CP2, CP3, CP4.
-  - `src/check-command/output.imports.test.ts`: CP5 (`importLine`).
-  - `src/check-command/import-progress.test.ts`: CP7 (`checkImport`).
-  - `src/check-command/run.imports.test.ts`: CP6, CP7 in a command, CP8, CP9, CP10.
-  - `src/check-command/entry.imports.test.ts`: CP11.
-  - `src/check-command/run.examples.test.ts`: CP12 (K36 to K45, and K10 with the new usage line).
-  - `src/check-command/run.imports.properties.test.ts`: the invariants, with every combination of the options.
-  - `src/check-command/run.transfers.refusals.test.ts`: the usage line, and its title.
+- **Phase and state:** plan, done; ready for the plan gate.
+- **Done:** `docs/tasks/T107-plan.md`, 5 steps and no open question (commit "T107: hand-off plan"). The tests of CP1 to CP12 and of the
+  invariants are written (commit "T107: hand-off tests"); the plan names the test file of each criterion.
 
-  Proof: 181 tests in 9 files pass with the throwaway implementation. Shown to fail: 118 on the stubs, 35 on 3 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 28. Slow (over 1 s): the first property test of
-  `run.imports.properties.test.ts` (2.9 s); it has a time limit of its own.
-
-  Approved tests and helpers changed only as the table of the SPEC lists. `index.ts` did not change; `types.ts` changed in two comments,
-  to those of the SPEC. The internal functions have no stub: their files are not in this role's paths, so the tests load them when they run.
   Not tested: that the progress is read after the balances and the transfers and for one account at a time (step 7). It cannot be seen
   through `io`, so the review must look at it.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the tests of this task fail until it is implemented, as they must. `pnpm typecheck`, `pnpm fixtures:check` and
-  `pnpm test:prove` pass.
-- **Files changed:** the test files above, `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `tests/helpers/check-imports.ts`
-  (new), `fixtures/check-command/examples.json`, `src/check-command/types.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: steps 1 to 4 of the plan in one session, then the full check of step 5.
+- **Failing checks:** `pnpm test`: 164 tests fail. 155 are in `src/check-command` and fail until the task is implemented, as they must. The
+  other 9 are in `src/actual-sync/create-client.download.test.ts` and `src/actual-sync/create-client.offline-budget.test.ts`, which this
+  task does not touch; earlier plans name them as failing in the AI sandbox only [L]. `pnpm typecheck` passes.
+- **Files changed:** `docs/tasks/T107-plan.md` (new), `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the option, what it shows for each account, and that it is refused when stdout is not a terminal come from
