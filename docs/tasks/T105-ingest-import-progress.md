@@ -57,9 +57,9 @@ tests use a real store in a temporary directory, or a fake `ImportRepository` wh
 - [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests gate is next.
-- **Done:** the stub of `storedImportProgress` in `src/ingest/index.ts`, the type `StoredImportProgress` in `src/ingest/types.ts`, and the
-  tests below. Commit: `T105: hand-off tests`.
+- **Phase and state:** plan phase done; `docs/tasks/T105-plan.md` is ready for the plan gate (3 steps, no open question).
+- **Done:** the plan. Commit: `T105: hand-off plan`. Before it, in the tests phase (`T105: hand-off tests`): the stub of
+  `storedImportProgress` in `src/ingest/index.ts`, the type `StoredImportProgress` in `src/ingest/types.ts`, and these tests:
   - `src/ingest/import-progress.test.ts`: the examples N1 to N12 (F49); F44 (each row, `triedOnOtherDay` at its boundary, another account's
     state); F46; F47; F48 (the signature and the type, by the type checker).
   - `src/ingest/import-progress.state.test.ts`: F45, every case that F31 names, each with a date and with null as `importedTo` unless the
@@ -69,12 +69,10 @@ tests use a real store in a temporary directory, or a fake `ImportRepository` wh
     the three lists of exported names that F48 allows, with title and comment: ten functions, and one type more.
 - Proof: 205 tests in 6 files pass with the throwaway implementation. Shown to fail: 70 on the stubs, 3 on 17 deliberate faults, 2 by the
   type check only. Not checked (names that existed before): 130. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm check:fast`: 70 new tests fail with "not implemented" on the stub, as expected before the implementation; the
-  other 2639 pass. Type check, `pnpm fixtures:check`, and lint and format of `src/ingest` pass. `pnpm check` was not run.
-- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, `src/ingest/import-progress.test.ts`,
-  `src/ingest/import-progress.state.test.ts`, `src/ingest/import-progress.properties.test.ts`, `src/ingest/dedup.boundaries.test.ts`,
-  `src/ingest/dedup.amounts.test.ts`, `src/ingest/imported-day.test.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the new file `src/ingest/import-progress.ts`.
+- **Failing checks:** `pnpm exec vitest run src/ingest`: 70 of 1092 tests fail, all in the three `import-progress` files, because of the
+  stub, as expected before the implementation. `pnpm typecheck` passes. `pnpm check` was not run: this phase changed no code.
+- **Files changed:** `docs/tasks/T105-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The three kinds of the result, their fields and the rule that chooses one are those of `src/alerts/SPEC.md` § Import that fails or stops and
@@ -106,3 +104,7 @@ Decided in the tests phase:
 - The refused states of F45 repeat the list in `src/ingest/imported-day.state.test.ts` instead of sharing it, because F48 allows no other
   change in that approved file. [U]
 - The tests use dates from year 0001 to 9999, as those of T088: the SPEC does not say whether year 0000 is valid, and nothing depends on it. [U]
+
+Decided in the plan phase:
+- The function gets its own file and repeats the few lines of `storedImportedTo` that read the state. A shared helper would change that
+  function's file, which this task excludes; both use the same check, `isFetchState`. [U]
