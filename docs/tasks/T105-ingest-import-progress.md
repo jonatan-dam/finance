@@ -57,7 +57,7 @@ tests use a real store in a temporary directory, or a fake `ImportRepository` wh
 - [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all three steps of `docs/tasks/T105-plan.md` are finished, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the function `storedImportProgress` in its own file, exported in place of the stub. Commits: `T105: add storedImportProgress,
   which reads the checked fetch state` and `T105: export storedImportProgress in place of the stub`. No test, helper or SPEC changed.
 - **Next step:** the code review and the security review of the branch, then the merge gate.
