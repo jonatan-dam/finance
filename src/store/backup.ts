@@ -36,6 +36,19 @@ function fail(kind: SimpleKind): Failure {
   return { ok: false, error: { kind } };
 }
 
+/** Cache pages above the size of the store, so that SQLite never drops a page of it from the cache. */
+const SPARE_CACHE_PAGES = 100;
+
+/** How SQLite's integrity check reports a page that it could not read. */
+const UNREAD_PAGE = /failed to get page|unable to get the page/;
+
+/** Primary result code of SQLite for a malformed database; the low byte of an extended code. */
+const SQLITE_CORRUPT = 11;
+
+function isCorrupt(e: unknown): boolean {
+  return ((e as { errcode?: number }).errcode ?? 0) % 256 === SQLITE_CORRUPT;
+}
+
 const errorCode = (e: unknown): string | undefined => (e as NodeJS.ErrnoException).code;
 
 /** Step 2: null when `path` is a directory, or a symbolic link to one. */
@@ -56,12 +69,13 @@ function checkStoreFile(path: string): Failure | null {
   }
 }
 
-/** The size of the database in bytes, as the current transaction sees it. */
-function databaseBytes(db: DatabaseSync): number {
-  const row = db
-    .prepare("SELECT page_count * page_size AS bytes FROM pragma_page_count, pragma_page_size")
-    .get() as { bytes: number };
-  return row.bytes;
+/** The size of the database, as the current transaction sees it. */
+function databaseSize(db: DatabaseSync): { readonly pages: number; readonly bytes: number } {
+  return db
+    .prepare(
+      "SELECT page_count AS pages, page_count * page_size AS bytes FROM pragma_page_count, pragma_page_size",
+    )
+    .get() as { pages: number; bytes: number };
 }
 
 /** The value of the `key-check` row, or undefined when the row or its table is missing. */
@@ -71,6 +85,36 @@ function readKeyCheck(db: DatabaseSync): unknown {
     .get();
   if (table === undefined) return undefined;
   return db.prepare("SELECT value FROM store_meta WHERE name = ?").get(KEY_CHECK_NAME)?.value;
+}
+
+/** The findings of SQLite's integrity check: only "ok" when there is no fault. */
+function integrityFindings(db: DatabaseSync): readonly string[] {
+  const rows = db.prepare("PRAGMA integrity_check").all();
+  return rows.map((row) => String(row.integrity_check));
+}
+
+function isSound(findings: readonly string[]): boolean {
+  return findings.length === 1 && findings[0] === "ok";
+}
+
+/**
+ * Reads the pages of the store that are in use into the cache of `db`, and returns null when all of them can be
+ * read and are sound. `serialize()` copies a page that it cannot read as zeros, without an error, and in the last
+ * page of a long document the check of the copy does not see that. After this it takes those pages from the
+ * cache, so it reads none of them from the disk again. Throws on an SQLite error.
+ */
+function loadSoundPages(db: DatabaseSync, pages: number): Failure | null {
+  db.exec(`PRAGMA cache_size = ${String(pages + SPARE_CACHE_PAGES)}`);
+  let findings: readonly string[];
+  try {
+    findings = integrityFindings(db);
+  } catch (e) {
+    if (isCorrupt(e)) return fail("damaged");
+    throw e;
+  }
+  if (isSound(findings)) return null;
+  // If SQLite ever words this in another way, the result is `damaged`: still no backup.
+  return fail(findings.some((f) => UNREAD_PAGE.test(f)) ? "store-unreadable" : "damaged");
 }
 
 /** Steps 4.1 to 4.4, inside the read transaction of `db`. Throws on an SQLite error. */
@@ -86,11 +130,12 @@ function copyInTransaction(
       ok: false,
       error: { kind: "schema-too-new", found, supported: SUPPORTED_SCHEMA_VERSION },
     };
-  if (databaseBytes(db) > maxStoreBytes) return fail("store-too-large");
+  const size = databaseSize(db);
+  if (size.bytes > maxStoreBytes) return fail("store-too-large");
   const keyCheck = readKeyCheck(db);
   if (keyCheck === undefined) return fail("not-a-store");
   if (!opensKeyCheck(keyCheckSubkey, keyCheck)) return fail("wrong-key");
-  return { ok: true, value: db.serialize() };
+  return loadSoundPages(db, size.pages) ?? { ok: true, value: db.serialize() };
 }
 
 /** Steps 4 and 5: one state of the store, as the bytes of its database. The connection is closed on return. */
@@ -123,8 +168,7 @@ function isIntact(database: Uint8Array): boolean {
     const db = new DatabaseSync(":memory:");
     try {
       db.deserialize(database);
-      const rows = db.prepare("PRAGMA integrity_check").all();
-      return rows.length === 1 && rows[0]?.integrity_check === "ok";
+      return isSound(integrityFindings(db));
     } finally {
       db.close();
     }
