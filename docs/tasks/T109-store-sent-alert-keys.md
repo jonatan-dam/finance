@@ -61,7 +61,7 @@ test that names 5 as the version that is too new uses 6. The implementer changes
 - [ ] SA8 Every Sent alerts example (N1 to N11) passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 steps of `docs/tasks/T109-plan.md` are built, without deviations. Ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** commits `T109: add the subkey and associated data of the sent alerts`, `T109: share the check of a
   sorted list` and `T109: store the keys of sent alerts, with migration 5`. The stub in `src/store/index.ts` is gone.
 - **Done before:** the spec phase (commit `T109: hand-off spec`); tests for SA1 to SA8 and the invariants, the amended approved tests, and
