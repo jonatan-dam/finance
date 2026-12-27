@@ -5,8 +5,8 @@ Purpose: Composition root of one balance check: config, the two store secrets, s
 Read SPEC.md first. Public API: `src/check-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants
-- `runCheckCommand` never rejects. Exit codes: 0 every account `equal`, `unconfirmed` or `unknown`; 1 refused; 2 an account is
-  `mismatch` or `error`, or the transfers are `error`. Transfers `not-configured` and ambiguous groups never change the code (T095).
+- `runCheckCommand` never rejects. Exit codes: 0 every account `equal`, `unconfirmed` or `unknown` and the transfers not `error`;
+  1 refused; 2 an account is `mismatch` or `error`, or the transfers are `error`. Transfers `not-configured` and ambiguous groups never change the code (T095).
 - How balances are compared and transfers are matched belongs to `src/reconcile`: never repeat or adjust it here.
 - Every configured account has its line, and an `unknown` one is always named as such, never as `equal`. The line of the transfers
   comes after them.

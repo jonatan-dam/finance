@@ -376,14 +376,14 @@ uses the internet, a real key or the instance config.
       differences 0, 5, −5, 123456, −12000 and ±`Number.MAX_SAFE_INTEGER` øre, which give `0.00`, `0.05`, `-0.05`, `1234.56`,
       `-120.00` and `±90071992547409.91` (the positive one without a sign), and with a confirmed and a not confirmed gap. The lines
       of `unknown` and `error` are the same as without the option.
-- [ ] CK9 Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
+- [ ] CK9 (amended by CT10) Every line of `out` and `err` has a form of §Output or §Messages. With distinctive markers in the balances' amounts and
       types, the records' amounts, ids and descriptions, the nicknames, the institution, the secrets, the arguments and every path
-      but that of the config file, no line holds a marker, with and without `--show-amounts`. Without the option, and
-      with differences of at least five digits in øre, no line on `out` holds a day or a difference of a result, in øre or in
+      but that of the config file, no line holds a marker, with and without `--show-amounts`. With
+      `--show-transfers`, CT10 says which amounts of records are shown. Without `--show-amounts`, and with differences of at least five digits in øre, no line on `out` holds a day or a difference of a result, in øre or in
       kroner.
-- [ ] CK10 `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
-      `reason` of `unknown`. A command gives 2 when one account needs attention, whatever its place in the config, and else 0. The
-      code is the same with and without `--show-amounts`.
+- [ ] CK10 (amended by CT9) `needsAttention` is true for `mismatch` and for each `code` of `error`, and false for `equal`, `unconfirmed` and each
+      `reason` of `unknown`. A command gives 2 when one account needs attention, whatever its place in the config, or when the
+      transfers are `error`, and else 0. The code is the same with and without `--show-amounts`.
 - [ ] CK11 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every line, the code is the same as
       when they do not, and `out` has been called for every line. When reading `io.args` or `io.env` throws, the result is 1 with
       `unexpected error` and nothing on `out`, and the text of the exception is in no line. After every command that opened the
@@ -433,8 +433,8 @@ still hold.
 
 ### Transfers (T095)
 
-Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, with the line of the
-transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
+Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, CK9 and CK10 as
+amended by CT10 and CT9, with the line of the transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
 
 - [ ] CT1 (amends CK1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
       exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
@@ -461,10 +461,10 @@ transfers after the lines of the accounts. "With the section" means that the con
 - [ ] CT8 For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
       orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
       `--show-transfers` only adds the lines of the pairs and groups at the end.
-- [ ] CT9 The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and without the
-      options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
+- [ ] CT9 (amends CK10) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
+      without the options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
       and 2.
-- [ ] CT10 With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+- [ ] CT10 (amends CK9) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
       without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
       amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
       `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
@@ -486,8 +486,10 @@ transfers after the lines of the accounts. "With the section" means that the con
 | `fixtures/check-command/examples.json` | the same last line in K1 to K3, K5 to K8 and K11; the usage message in K10; its comment |
 | `fixtures/check-command/entry-examples.json` | the same last line in K16; its comment |
 
-`src/check-command/run.examples.test.ts` and `tests/helpers/check-entry.ts` change only if K18 to K25 are put in these two fixtures,
-and then only to read them.
+When K18 to K25 are put in `fixtures/check-command/examples.json`, two more files change, only to read them:
+`src/check-command/run.examples.test.ts`, with its check that the fixture holds exactly K1 to K12, and `tests/helpers/check-entry.ts`.
+They do not go in `entry-examples.json`: `src/check-command/entry.start.test.ts` checks that it holds exactly K13 to K17, and that
+check stays. New tests can be added to the module's test files; that changes no approved test.
 
 Not a test: every step of §Check by hand is done by the user of the app before first use. A real terminal is part of it (H2, H6).
 

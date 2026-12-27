@@ -28,8 +28,8 @@ Not in this task:
 From `src/check-command/SPEC.md` § Acceptance criteria, "Transfers (T095)". Section names and example numbers are those of that SPEC.
 The table under the criteria there names the approved tests that change.
 
-Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, with the line of the
-transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
+Tests as in §Check command (T090), with synthetic records in the store. CK3 to CK12 and CE1 to CE12 still hold, CK9 and CK10 as
+amended by CT10 and CT9, with the line of the transfers after the lines of the accounts. "With the section" means that the config has `reconcile`.
 
 - [ ] CT1 (amends CK1) `src/check-command` imports from `src/reconcile` only `checkBalances`, `findTransfers` and types. `index.ts`
       exports no new name, `CheckCommandIo` has the same fields, and every other import rule of CK1 and CE1 still holds.
@@ -56,10 +56,10 @@ transfers after the lines of the accounts. "With the section" means that the con
 - [ ] CT8 For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
       orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
       `--show-transfers` only adds the lines of the pairs and groups at the end.
-- [ ] CT9 The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and without the
-      options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
+- [ ] CT9 (amends CK10) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
+      without the options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
       and 2.
-- [ ] CT10 With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
+- [ ] CT10 (amends CK9) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
       without a partner, and in the nicknames, no line holds a marker, with every combination of the options. The booking dates and
       amounts are different from every day and difference of the balance check, with at least five digits in øre. Without
       `--show-transfers`, no line on `out` holds a booking date or an amount of a record, in øre or in kroner. With it, no line holds
@@ -72,7 +72,10 @@ transfers after the lines of the accounts. "With the section" means that the con
 The property tests of SPEC § Invariants that name `--show-transfers` or the transfers belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, waits for the spec gate.
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate, waits for the spec gate.
+- **Repaired:** CK10 is amended by CT9: it said 0 where CT9 gives 2 for transfers that are `error`. A search for the same kind of
+  conflict also gave: CK9 amended by CT10; the exit codes in `src/reconcile/SPEC.md` § What runs the check and in
+  `src/check-command/CLAUDE.md` name the transfers; the text under the table of approved tests names the two exact lists of examples.
 - **Done:** `src/check-command/SPEC.md` has the line of the transfers, `--show-transfers`, the order, messages and exit codes, CT1 to
   CT11, the approved tests that change, the invariants, the examples K18 to K25 and the checks by hand H6 and H7. The import rule in
   `src/check-command/CLAUDE.md` allows `findTransfers`, and `src/reconcile/SPEC.md` names this task. Commit: `T095: hand-off spec`.
@@ -112,6 +115,7 @@ Decided in the spec phase, without an interview:
 - `transferLines` is internal in `output.ts`, like `accountLines`, so that amounts and codes can be tested without a store. [U]
 - The examples K1 to K17 keep their meaning: their config has no section `reconcile`, so only their last line is new. [V] (read from
   `fixtures/config/valid.json` and `tests/helpers/check-command.ts`)
+- K18 to K25 can go in `examples.json` but not in `entry-examples.json`, because an approved test checks the exact list there. [U]
 - No limit on the number of lines. A limit to a period stays out of scope. [U]
 - The two new checks by hand are H6 and H7, with their results in this file, so that the merged task file of T094 does not change. [U]
 - 11 criteria, so the task is not split. No ADR, fact or config option is needed. [V]

@@ -256,7 +256,8 @@ for it:
   user of the app sees the difference itself. The option is refused when stdout is not a terminal, so amounts do not end
   up in a log file or a mail of the scheduler.
 - Exit codes: 0 when every account is `equal`, `unconfirmed` or `unknown`; 1 when the command was refused; 2 when an
-  account is `mismatch` or `error`. An `unknown` account is always named as such in its line.
+  account is `mismatch` or `error`. An `unknown` account is always named as such in its line. Amended by T095: 2 and never 0
+  when the transfers are `error` (§What shows the pairs).
 
 #### What alerts read
 
