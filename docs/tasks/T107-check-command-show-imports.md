@@ -77,17 +77,31 @@ amended here. "Every combination of the three options" includes every order. "U"
 The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; repaired after round 1 of the spec gate, waits for round 2.
-- **Done:** the option `--show-imports` in `src/check-command/SPEC.md` (commit "T107: hand-off spec"): the order of a command, § Output
-  (Imports), messages, exit codes, failures, imports, check by hand (H9, H10), criteria CP1 to CP12, invariants, examples K36 to K45 and the
-  table of approved tests that change. The module's `CLAUDE.md` and one line of `src/alerts/SPEC.md` § Out of scope follow it.
-  The repair (a second commit with the same subject): `src/reconcile/SPEC.md` § What runs the check has the exit code of an import that is
-  `error`, and CP8 also names CT9 and CG7. The other SPECs that name this command were searched for rules that the option makes wrong; none
-  was found.
-- **Next step:** the spec gate, then the tests phase from CP1 to CP12.
-- **Failing checks:** none. This phase changed text only; the test suite was not run.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/alerts/SPEC.md`, `src/reconcile/SPEC.md`,
-  `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** the tests of CP1 to CP12 and of the invariants that name the imports (commit "T107: hand-off tests"):
+  - `src/check-command/check-command.exports.test.ts`: CP1 (one more index file, and only `storedImportProgress` from it).
+  - `src/check-command/run.imports.refusals.test.ts`: CP2, CP3, CP4.
+  - `src/check-command/output.imports.test.ts`: CP5 (`importLine`).
+  - `src/check-command/import-progress.test.ts`: CP7 (`checkImport`).
+  - `src/check-command/run.imports.test.ts`: CP6, CP7 in a command, CP8, CP9, CP10.
+  - `src/check-command/entry.imports.test.ts`: CP11.
+  - `src/check-command/run.examples.test.ts`: CP12 (K36 to K45, and K10 with the new usage line).
+  - `src/check-command/run.imports.properties.test.ts`: the invariants, with every combination of the options.
+  - `src/check-command/run.transfers.refusals.test.ts`: the usage line, and its title.
+
+  Proof: 181 tests in 9 files pass with the throwaway implementation. Shown to fail: 118 on the stubs, 35 on 3 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 28. Slow (over 1 s): the first property test of
+  `run.imports.properties.test.ts` (2.9 s); it has a time limit of its own.
+
+  Approved tests and helpers changed only as the table of the SPEC lists. `index.ts` did not change; `types.ts` changed in two comments,
+  to those of the SPEC. The internal functions have no stub: their files are not in this role's paths, so the tests load them when they run.
+  Not tested: that the progress is read after the balances and the transfers and for one account at a time (step 7). It cannot be seen
+  through `io`, so the review must look at it.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the tests of this task fail until it is implemented, as they must. `pnpm typecheck`, `pnpm fixtures:check` and
+  `pnpm test:prove` pass.
+- **Files changed:** the test files above, `tests/helpers/check-command.ts`, `tests/helpers/check-entry.ts`, `tests/helpers/check-imports.ts`
+  (new), `fixtures/check-command/examples.json`, `src/check-command/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the option, what it shows for each account, and that it is refused when stdout is not a terminal come from

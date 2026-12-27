@@ -1,6 +1,6 @@
 // T093 check command: the examples K1 to K12 (src/check-command/SPEC.md § Synthetic examples; criterion CK12), and T095:
-// K18 to K25, with the transfers (CT11), and T102: K26 to K35, with the tax card (CG12). A real store in a temporary
-// directory, filled with the data of examples B1 to B12 of src/reconcile/SPEC.md and with the records of the example.
+// K18 to K25, with the transfers (CT11), T102: K26 to K35, with the tax card (CG12), and T107: K36 to K45, with the
+// imports (CP12). A real store in a temporary directory, filled with the data of examples B1 to B12 of src/reconcile/SPEC.md and with the records of the example.
 // `command` also checks after every run what holds for all of them (tests/helpers/check-command.ts).
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
@@ -14,6 +14,8 @@ import {
   machine,
   storedFor,
 } from "../../tests/helpers/check-command.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { type ImportSetup, withStates } from "../../tests/helpers/check-imports.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   exampleDataDir,
@@ -50,16 +52,17 @@ type RawExample = {
   readonly err: readonly string[];
   readonly exit: 0 | 1 | 2;
 } & TransferSetup &
-  TaxCardSetup;
+  TaxCardSetup &
+  ImportSetup;
 const { examples } = readJson("fixtures/check-command/examples.json") as unknown as {
   readonly examples: readonly RawExample[];
 };
 
 if (
   examples.map(({ name }) => name.split(" ")[0]).join() !==
-  "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12,K18,K19,K20,K21,K22,K23,K24,K25,K26,K27,K28,K29,K30,K31,K32,K33,K34,K35"
+  "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12,K18,K19,K20,K21,K22,K23,K24,K25,K26,K27,K28,K29,K30,K31,K32,K33,K34,K35,K36,K37,K38,K39,K40,K41,K42,K43,K44,K45"
 )
-  throw new Error("the fixture must hold K1 to K12 and K18 to K35, each once");
+  throw new Error("the fixture must hold K1 to K12 and K18 to K45, each once");
 
 const pendingIncluded: Edit = (doc) => {
   (profileIn(doc).balance_check as JsonObject).includes_pending = true;
@@ -91,7 +94,7 @@ function dataOf({ stored, raw_ref }: RawExample): Data | undefined {
 
 describe("CK12 the examples of the SPEC", () => {
   it.each(examples.map((e) => [e.name, e] as const))("%s", async (_name, e) => {
-    const { edits = [], ...data } = machineOf(e, dataOf(e));
+    const { edits = [], ...data } = machineOf(e, withStates(e, dataOf(e)));
     const setup = await machine({
       accounts: e.accounts ?? DEFAULT_ACCOUNTS,
       edits: [
