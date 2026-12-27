@@ -570,7 +570,7 @@ amended by CT10 and CT9, with the line of the transfers after the lines of the a
 - [ ] CT8 (amended by CG9) For the same stored data with a gap, a pair and an ambiguous group, all combinations of the two options in a terminal, both
       orders included, give the same exit code. `--show-amounts` changes only the lines of the accounts and adds those of the gaps.
       `--show-transfers` only adds the lines of the pairs and groups at the end.
-- [ ] CT9 (amends CK10; amended by CG7) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
+- [ ] CT9 (amends CK10; amended by CG7 and CP8) The code is 2 when the transfers are `error`, also when no account is `mismatch` or `error`, with and
       without the options. `not-configured`, `matched` with pairs, and `matched` with ambiguous groups leave the code as the accounts give it, 0
       and 2.
 - [ ] CT10 (amends CK9; amended by CG8 and CP10) With distinctive markers in the ids, descriptions, source fields and `rawRef`s of the records in a pair, in a group and
@@ -625,7 +625,7 @@ stays as it is. "A copy" of T094 now also has a directory `data`.
 - [ ] CG6 `data/` cannot be loaded when `dataDir` does not exist, has no `facts.json`, has no directory `tax`, or has a tax file that is
       not JSON or not valid. Each gives `tax card: error, data-not-loaded` and code 2, with and without interest amounts in the config.
       The other lines are the same as with good data. With markers in the path and in the wrong file, no line holds one.
-- [ ] CG7 (amends CK10 and CT9) The code is 2 when the tax card is `error`, also when nothing else needs attention. A gap in either
+- [ ] CG7 (amends CK10 and CT9; amended by CP8) The code is 2 when the tax card is `error`, also when nothing else needs attention. A gap in either
       direction, one of 0, one larger than `alerts.tax_card_gap_ore`, and `unknown` with each reason leave the code as the accounts and
       the transfers give it, 0 and 2.
 - [ ] CG8 (amends CK9 and CT10; amended by CP10) With interest amounts and a gap of at least five digits in øre, all different from each other and from every other
@@ -692,7 +692,7 @@ two days, the last one 2026-03-10, and never imported.
       result holds a marker in the text of the exception. In a command, a state that is not valid and one whose stored bytes are damaged
       give `error, stored-invalid` and `error, storage` in the import line of that account, and the import lines of the other accounts are as
       without the fault.
-- [ ] CP8 (amends CK10) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
+- [ ] CP8 (amends CK10, CT9 and CG7) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
       when nothing else needs attention. `never tried`, `never imported` and an imported day of 2000-01-01, 2026-03-10 or 2099-12-31 leave the
       code as the rest gives it, 0 and 2. Without `--show-imports`, a state that is not valid of an account without balance check
       settings changes neither a line nor the code.

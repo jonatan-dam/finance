@@ -56,7 +56,7 @@ amended here. "Every combination of the three options" includes every order. "U"
       result holds a marker in the text of the exception. In a command, a state that is not valid and one whose stored bytes are damaged
       give `error, stored-invalid` and `error, storage` in the import line of that account, and the import lines of the other accounts are as
       without the fault.
-- [ ] CP8 (amends CK10) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
+- [ ] CP8 (amends CK10, CT9 and CG7) With `--show-imports`, the code is 2 when an import is `error`, whatever the place of its account in the config, also
       when nothing else needs attention. `never tried`, `never imported` and an imported day of 2000-01-01, 2026-03-10 or 2099-12-31 leave the
       code as the rest gives it, 0 and 2. Without `--show-imports`, a state that is not valid of an account without balance check
       settings changes neither a line nor the code.
@@ -77,13 +77,17 @@ amended here. "Every combination of the three options" includes every order. "U"
 The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** spec, done; repaired after round 1 of the spec gate, waits for round 2.
 - **Done:** the option `--show-imports` in `src/check-command/SPEC.md` (commit "T107: hand-off spec"): the order of a command, § Output
   (Imports), messages, exit codes, failures, imports, check by hand (H9, H10), criteria CP1 to CP12, invariants, examples K36 to K45 and the
   table of approved tests that change. The module's `CLAUDE.md` and one line of `src/alerts/SPEC.md` § Out of scope follow it.
+  The repair (a second commit with the same subject): `src/reconcile/SPEC.md` § What runs the check has the exit code of an import that is
+  `error`, and CP8 also names CT9 and CG7. The other SPECs that name this command were searched for rules that the option makes wrong; none
+  was found.
 - **Next step:** the spec gate, then the tests phase from CP1 to CP12.
 - **Failing checks:** none. This phase changed text only; the test suite was not run.
-- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/check-command/SPEC.md`, `src/check-command/CLAUDE.md`, `src/alerts/SPEC.md`, `src/reconcile/SPEC.md`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the option, what it shows for each account, and that it is refused when stdout is not a terminal come from
@@ -102,7 +106,10 @@ Decided in the spec phase, without an interview:
   keep their order, the tax card stays last, and a long list of transfers does not separate the imports from the accounts. [U]
 - An import that is `error` gives exit code 2, only with `--show-imports`. So a line that says `error` always goes with code 2. Without the
   option the state is not read for this, so output and code stay as they are. This loosens CK10 (the code came from the accounts, the
-  transfers and the tax card only); CP8 says so. [U]
+  transfers and the tax card only), and CT9 and CG7 in the same way; CP8 says so. [U]
+- `src/reconcile/SPEC.md` § What runs the check states the exit codes required of this command, and had exceptions only for the transfers and
+  the tax card. It now has one for the imports too, in the form of those of T095 and T102, and says that the option reads the import state.
+  Nothing in the code or the tests of `src/reconcile` changes. This repairs S5 and S6 of the spec gate, round 1. [U]
 - `never tried`, `never imported` and an old or future day never change the code: judging them is the work of the alert. [U]
 - An account at a bank without a route is `never tried`, from what is stored. The command does not look at the route. [U]
 - `triedOnOtherDay` is not shown: `src/alerts/SPEC.md` asks only for the day of the last attempt. [U]
