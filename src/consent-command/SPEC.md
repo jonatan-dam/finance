@@ -603,8 +603,9 @@ Details (T077):
 
 The module imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store` and
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. The import
-command (`src/import-command`) may import this module's `index.ts` for `readBankConsent` and `aggregatorOptions`; nothing else
-imports it.
+command (`src/import-command`) may import this module's `index.ts` for `readBankConsent` and `aggregatorOptions`. The
+alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
+`readBankConsent` only. Nothing else imports it.
 
 The entry file `main.ts` (T078) imports only this module's `index.ts` and `terminal.ts`, the index file of
 `src/adapters/enable-banking`, `node:module`, `node:path` and `node:crypto`. It is the only file of the module that uses the
@@ -1196,7 +1197,7 @@ Follow-up tasks, each tested and merged on its own, in this order:
 Not planned here:
 - The import command (`src/import-command/SPEC.md`, T079), and reading stored records in the push command
   (`src/push-command/SPEC.md`, T084).
-- Alerts for an expiring consent (they can use `readBankConsent`), and the balance check.
+- Alerts for an expiring consent (`src/alerts/SPEC.md` §Alert conditions, T096), and the balance check.
 - A local listener or web page that receives the redirect; opening a browser; consents for the SB1 adapter.
 - Reading a bank's maximum consent length from the aggregator, and listing banks.
 - Changing links without a new consent. The user gives the consent again.
