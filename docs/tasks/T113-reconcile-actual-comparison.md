@@ -56,9 +56,10 @@ and BA7 need no store. The tests are in `src/reconcile`.
       the records no `unknown` or `error` result holds one.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The spec phase was done before it (commit "T113: hand-off spec").
-- **Done:** the interface stubs in `src/reconcile/index.ts` and `types.ts`, and the tests. Commit "T113: hand-off tests". Per test file in
-  `src/reconcile`:
+- **Phase and state:** plan, done; ready for the plan gate. The spec and tests phases were done before it (commits "T113: hand-off spec" and
+  "T113: hand-off tests").
+- **Done:** `docs/tasks/T113-plan.md`, 6 steps, no open questions. Commit "T113: hand-off plan". From the tests phase: the interface stubs in
+  `src/reconcile/index.ts` and `types.ts`, and the tests. Per test file in `src/reconcile`:
   - `balance-check.exports.test.ts` (approved before): BA1, the list of all exports. Only that check and its title changed, as the SPEC allows.
     Its unchanged import check covers the second sentence of BA1.
   - `actual-comparison.exports.test.ts`: BA1, the seven types and three signatures.
@@ -70,12 +71,12 @@ and BA7 need no store. The tests are in `src/reconcile`.
   - `check-actual-balance.test.ts`: BA7, and the two functions together with a real store.
 - Proof: 156 tests in 7 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 1 on 26 deliberate faults, 3 by the
   type check only. Not checked (names that existed before): 5. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The implementation replaces the three stubs in `index.ts`, and the
-  `eslint-disable` line above them goes with them.
-- **Failing checks:** the new tests fail on the stubs, as they must. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check` pass, and
-  so does `eslint` on the changed files.
-- **Files changed:** the seven test files above, `src/reconcile/index.ts`, `src/reconcile/types.ts`, `tests/helpers/actual-comparison.ts`,
-  `fixtures/reconcile/actual-examples.json`, `docs/tasks/T113-reconcile-actual-comparison.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/reconcile`: 147 of 482 tests fail on the three stubs, as they must until step 5 of the plan.
+  `pnpm typecheck` passes. The other checks were not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T113-plan.md`, `docs/tasks/T113-reconcile-actual-comparison.md` and `docs/STATUS.md`. In the
+  tests phase the seven test files above, `src/reconcile/index.ts`, `src/reconcile/types.ts`, `tests/helpers/actual-comparison.ts` and
+  `fixtures/reconcile/actual-examples.json`.
 
 ## Decisions and assumptions (with labels)
 - The approved rules stay in `src/push-command/SPEC.md`, and `src/reconcile/SPEC.md` refers to them, because one rule in two places can
@@ -91,3 +92,5 @@ and BA7 need no store. The tests are in `src/reconcile`.
 - The tests read "A `RangeError` gives `amount-out-of-range`" as it stands, so `checkActualBalance` gives that code also for a `cleared` that
   is not a safe integer. A booked record with a fault gives `stored-invalid` also when no balance is usable, because the records are taken
   before the comparison. [U]
+- The plan shares the code of the balance check inside the module (the usable balances, the sign, the first two reads) and does not copy it.
+  This moves code in `compare.ts` and `check.ts` without changing a rule, a result or an export of `index.ts`. [U]
