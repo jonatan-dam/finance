@@ -18,15 +18,15 @@ const FACT = {
 } as const;
 
 /** The tax-year value every result relies on: the year's adopted status. */
-const statusSource = (year: number) => `data/tax/${String(year)}.json#status`;
+export const statusSource = (year: number) => `data/tax/${String(year)}.json#status`;
 
 /** Label of a fact whose value is unknown. */
-const UNKNOWN_LABEL = "?";
+export const UNKNOWN_LABEL = "?";
 
 type Method = "table" | "percent";
 type SourceKey = `${Method}:${MonthRule}`;
 
-const sortedUnique = (xs: readonly string[]): readonly string[] =>
+export const sortedUnique = (xs: readonly string[]): readonly string[] =>
   Object.freeze([...new Set(xs)].sort());
 
 /** The SPEC § Sources list for every method and month rule, with `<year>` substituted. */
