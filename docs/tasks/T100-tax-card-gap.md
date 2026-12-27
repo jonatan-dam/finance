@@ -48,7 +48,7 @@ number get `taxCardGap`. No other approved test changes.
 - [ ] TG8 The examples G1 to G20 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** `taxCardGap` in its own file, exported by `src/tax/index.ts` in place of the stub (commits "T100: share
   the status source, unknown label and source sorting in src/tax" and "T100: compute the tax-card gap").
 - **Done in the plan phase:** `docs/tasks/T100-plan.md`, 3 steps, no open questions (commit "T100: hand-off plan").
