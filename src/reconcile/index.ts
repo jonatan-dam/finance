@@ -1,9 +1,4 @@
 // Public API of src/reconcile (SPEC.md § Public API › Balance check, T089; › Transfer matching, T092).
-/* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs until the implement phase */
-import type { InstanceConfig } from "../config/index.js";
-import type { ImportRepository } from "../store/index.js";
-import type { TransferCheck } from "./types.js";
-
 export type {
   AccountBalanceCheck,
   BalanceCheckInput,
@@ -23,11 +18,4 @@ export { checkBalances } from "./check.js";
 export { compareBalances } from "./compare.js";
 export { matchTransfers } from "./match.js";
 export { balanceCheckRules } from "./rules.js";
-
-/** Matches the stored booked records of all configured accounts. Only reads the store. Never rejects. */
-export function findTransfers(
-  imports: ImportRepository,
-  config: InstanceConfig,
-): Promise<TransferCheck> {
-  throw new Error("not implemented");
-}
+export { findTransfers } from "./transfers.js";
