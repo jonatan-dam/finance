@@ -795,6 +795,52 @@ the same as before T091.
 - Any relation between `transfer_match_days` and the day counts in `ingest` and `profiles.<id>.pending_match`. Those
   match a pending item with its booking in one account, not two accounts.
 
+<a id="tax-card-interest"></a>
+
+### Tax card interest
+
+Specified in T099. This is the instance-config field that `src/tax/SPEC.md` § Config options (T097) defines for the
+tax-card gap: the deductible interest that the tax card for `tax.income_year` counts on. The user of the app types it
+in from the card. Config validates the amount and returns it. It does not compute a gap; `taxCardGap` in `src/tax` does
+that (a follow-up task).
+
+```ts
+/** (T002; T099 adds `card_interest_ore`) The tax settings. Fields not shown are unchanged. */
+export type TaxConfig = {
+  // ...every field of TaxConfig above, unchanged...
+  /** Deductible interest that the tax card for `income_year` counts on; null when unknown or absent, 0 when none (T099). */
+  readonly card_interest_ore: Money | null;
+};
+```
+
+`src/config/index.ts` exports `TaxConfig` already. No function or type is added.
+
+#### Validation rules (T099)
+
+A problem is `invalid-schema`, and all problems are reported together, as everywhere in config. The message is the fixed
+one of the other money fields and contains no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `tax.card_interest_ore` | optional; `null`, or an amount like `tax.expected_interest_ore`: a JSON integer in øre that is a safe integer ≥ 0 | `tax.card_interest_ore` |
+
+Fractions, strings, negative numbers, booleans, lists, objects and unsafe integers are rejected. So is `-0`, which is not
+a core `Money`. There is no upper bound below the largest safe integer.
+
+**The default is null.** When the field is absent, the returned `tax` has the key with the value `null`, so every returned
+`tax` has the field. Absent and `null` mean the same: the amount is unknown. `0` is a known amount: the card counts on no
+interest. The two are never turned into each other.
+
+A config from before T099 stays valid. Its returned value differs from before in this one key only.
+
+A misspelled key gives one issue, at the unknown key, because the field itself may be absent.
+
+**No other rule.** These combinations load:
+- An amount while `tax.expected_interest_ore` is `null`, and the other way round. `src/tax` then gives the gap as unknown.
+- An amount above, below or equal to `tax.expected_interest_ore`.
+- An amount with either value of `tax.withholding` or `tax.finnmark_zone`, and with any `tax.income_year` and
+  `alerts.tax_card_gap_ore`. Config cannot see whether an amount belongs to the year.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1487,6 +1533,40 @@ path.
 - [ ] RC9 Property tests (fast-check) check every T091 invariant below. The generators cover `reconcile` absent, valid
       and invalid, and integers inside, at and outside both bounds.
 
+### Tax card interest (T099)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: its `tax` has no `card_interest_ore`, and its
+`expected_interest_ore` is `null`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at
+that path.
+
+- [ ] TI1 Approved tests: only `src/tax/withholding.card.test.ts` changes. Its two helpers `tableTax` and `percentTax`
+      build a `TaxConfig`, so each gets the line `card_interest_ore: null`. Nothing else in that file changes, and no
+      other approved test, helper or fixture does. If another approved test fails, the phase stops and reports it.
+- [ ] TI2 Example: `config/example.json` has `tax.card_interest_ore` `10000000`, and its `tax.expected_interest_ore`
+      stays `null`. It loads with `ok: true`, and the returned `tax` has the same two values.
+- [ ] TI3 Absent and null: the fixture loads, and the returned `tax` has the key `card_interest_ore` (`in` is true) with
+      the value `null`. With `card_interest_ore` `null` in the input, the whole returned config deep-equals that one.
+- [ ] TI4 `tax.card_interest_ore` accepts `0`, `1`, `10000000` and `9007199254740991`. Each is returned unchanged, and the
+      rest of the returned config is the same as without the field.
+- [ ] TI5 `tax.card_interest_ore` rejects `-1`, `-0`, `0.5`, `2500.5`, `9007199254740992`, `"10000000"`, `""`, `true`,
+      `false`, `[]`, `[10000000]` and `{}` at `tax.card_interest_ore`.
+- [ ] TI6 Keys: `tax.card_interest` `10000000` (misspelled) is rejected at `tax.card_interest`. With `card_interest_ore`
+      `10000000` and no `expected_interest_ore`, the config is rejected at `tax.expected_interest_ore`, which stays
+      required.
+- [ ] TI7 No cross-field check; each of these loads, with both amounts returned unchanged: `card_interest_ore` `10000000`
+      with `expected_interest_ore` `null`, `0`, `5000000`, `10000000` and `15000000`; `card_interest_ore` `null` with
+      `expected_interest_ore` `15000000`; `card_interest_ore` `10000000` with `withholding` `"percent"`,
+      `withholding_percent` `"30"` and no `table_number`; `card_interest_ore` `10000000` with `finnmark_zone` `true`.
+- [ ] TI8 Together and without values: a config with `version` `2` and `card_interest_ore` `987654.5` gives exactly two
+      issues, at `version` and at `tax.card_interest_ore`. With `card_interest_ore` `"zz-distinct-interest-zz"` instead,
+      the paths are the same. No issue `message` and no `formatConfigIssues` line contains `987654.5` or
+      `zz-distinct-interest-zz`.
+- [ ] TI9 Types and freezing (type-level test, plus `Object.isFrozen`): `Pick<TaxConfig, "card_interest_ore">` is exactly
+      `{ readonly card_interest_ore: Money | null }`, so the field is not optional in the type. In a loaded config with
+      `card_interest_ore` `10000000`, the returned `tax` is frozen.
+- [ ] TI10 Property tests (fast-check) check every T099 invariant below. The generators cover `card_interest_ore` absent,
+      null, 0, other valid amounts up to the largest safe integer, and invalid values.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1665,6 +1745,18 @@ Property-test invariants (T091; generators as in RC9):
   `ingest.pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
   removes no issue.
 
+Property-test invariants (T099; generators as in TI10):
+- In every `ok` config, `tax` has the key `card_interest_ore`, and its value is `null` or a safe integer ≥ 0.
+- The returned value is the one in the input, and `null` when the input has none. So `null` is returned only for an absent
+  field or `null`, and `0` only for `0`.
+- For any JSON value that is neither `null` nor a core `Money` ≥ 0, there is exactly one issue, at
+  `tax.card_interest_ore`.
+- Removing `card_interest_ore` from a valid config keeps it valid, and changes nothing in the returned config but that
+  value, which becomes `null`.
+- Validity does not depend on how `card_interest_ore` relates to `tax.expected_interest_ore`, `tax.income_year` or
+  `alerts.tax_card_gap_ore`: changing one of these to another value that is valid by its own rule adds or removes no
+  issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1789,6 +1881,13 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `reconcile: {}` | `invalid-schema` at `reconcile.transfer_match_days` |
 | `reconcile: null` | `invalid-schema` at `reconcile` |
 | `reconcile: {"transfer_match_day": 3}` (misspelled) | `invalid-schema` at `reconcile.transfer_match_day` and at `reconcile.transfer_match_days` |
+| no `tax.card_interest_ore` (T099) | `ok: true`, returned as `null` (unknown) |
+| `tax.card_interest_ore: null` | `ok: true`, returned as `null` |
+| `tax.card_interest_ore: 10000000` (100 000 kr) | `ok: true`, returned unchanged |
+| `tax.card_interest_ore: 0` | `ok: true`, returned as `0` (the card counts on no interest) |
+| `tax.card_interest_ore: -1` | `invalid-schema` at `tax.card_interest_ore` |
+| `tax.card_interest_ore: "10000000"` | `invalid-schema` at `tax.card_interest_ore` |
+| `tax.card_interest: 10000000` (misspelled) | `invalid-schema` at `tax.card_interest` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -1820,6 +1919,10 @@ Balance check example (synthetic, T087): profile
 `{"id": "acc-003", ..., "balance_check_from": "2026-03-01"}`. This loads with `ok: true`.
 
 Transfer matching example (synthetic, T091): `"reconcile": {"transfer_match_days": 3}`. This loads with `ok: true`.
+
+Tax card interest example (synthetic, T099):
+`"tax": {..., "income_year": 2030, "card_interest_ore": 10000000, "expected_interest_ore": 15000000}`. This loads with
+`ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -1870,6 +1973,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
+| `tax.card_interest_ore` | Money or null | `null` | Deductible interest that the tax card for `tax.income_year` counts on, typed in from the card; null if unknown, 0 if the card counts on none. Change it together with `tax.income_year` (T099, `src/tax/SPEC.md` § Config options) | `10000000` |
 | `tax.expected_interest_ore` | Money or null | required | Expected deductible interest for the year, null if unknown | `null` |
 | `tax.holiday_pay_month` | integer 1–12 | `6` | Month the payer pays holiday pay (T003) | `6` |
 | `tax.half_tax_month` | `11` \| `12` | required | Month the payer takes half withholding (T003) | `12` |
@@ -2041,6 +2145,12 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Other settings of transfer matching, such as a tolerance for the amount or a number of days per bank or account.
     `src/reconcile/SPEC.md` § Transfer matching has neither.
   - A change to the settings of the balance check (T087) or `alerts.balance_mismatch_tolerance_ore`.
+- T099 leaves these out:
+  - Computing the gap (`taxCardGap` in `src/tax`), showing it and the alert for it, each a follow-up task
+    (`src/tax/SPEC.md` § Out of scope).
+  - A change to `tax.expected_interest_ore`, `tax.income_year` or `alerts.tax_card_gap_ore`, or a rule across them.
+  - A warning when only one of the two amounts is set, or when an amount may belong to another year.
+  - Computing the amount from the factor of the facts `tax.card.interest_factor.<year>`, or reading a tax card.
 
 ## Open questions
 
@@ -2122,3 +2232,5 @@ values in `config/example.json`. Owner values live in the private instance confi
   the answer: the user of the app sets the number, and without the section no transfers are looked for (T091).
 - The upper bound 31 of `transfer_match_days` is a technical range check, not a bank's limit, so it is not a fact
   [U: decision] (T091, chosen in T086).
+- Where the tax card shows the interest it counts on, and which amounts are in it [U] (`src/tax/SPEC.md` § Open
+  questions). Config does not depend on the answer: it takes one amount, and null when it is unknown (T099).
