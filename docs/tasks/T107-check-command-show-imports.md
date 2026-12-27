@@ -77,7 +77,7 @@ amended here. "Every combination of the three options" includes every order. "U"
 The property tests of SPEC § Invariants that name the imports belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 5 steps of the plan, without a deviation. Commits "T107: the line of an import and the messages of the option", "T107: read
   the import progress of one account", "T107: accept the option for the imports" and "T107: show the imports in the command". No test,
   helper, fixture, SPEC, `index.ts`, `main.ts` or `package.json` changed.
