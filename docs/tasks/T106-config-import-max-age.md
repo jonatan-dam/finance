@@ -57,12 +57,18 @@ issue, `invalid-schema`, at that path.
       cover `import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; at the spec gate.
-- **Done:** `src/config/SPEC.md` § Import age (type, validation rules), criteria MA1 to MA10, the T106 invariants, a synthetic
-  example, the config option, out of scope and open questions (commit "T106: hand-off spec").
-- **Next step:** the spec gate. Then the tests phase writes the tests of MA2 to MA10; by MA1 it changes no approved test.
-- **Failing checks:** none. Only `pnpm public:check` was run, because no code changed.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; at the tests gate.
+- **Done:** the tests and the type stub (commit "T106: hand-off tests"). No approved test, helper or fixture changed (MA1).
+  - `src/config/config.import-age.test.ts`: MA2 to MA8.
+  - `src/config/config.import-age-types.test.ts`: MA9.
+  - `src/config/config.import-age.properties.test.ts`: MA10, one test for each of the six T106 invariants.
+  - `src/config/types.ts`: the field in `AlertsConfig`, optional in the stub only (see Decisions).
+- Proof: 47 tests in 3 files pass with the throwaway implementation. Shown to fail: 25 on the stubs, 22 on 15 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The implementation covers the schema, the required type and `config/example.json`.
+- **Failing checks:** 25 of the 47 new tests fail until the field is built, as intended. `pnpm typecheck`, `pnpm exec eslint src/config` and
+  `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/types.ts`, the three test files above, `docs/tasks/T106-config-import-max-age.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, the limits, the default and the synthetic example `5` come from `src/alerts/SPEC.md` § Config options and are not chosen again
@@ -82,3 +88,6 @@ issue, `invalid-schema`, at that path.
   phase leaves it. The task that builds the import alert should correct those lines. [U]
 - 10 acceptance criteria (MA1 to MA10), so the task is not split. [U]
 - No new fact and no ADR is needed. [L]
+- The field is optional in the type stub only, because the loader returns the schema's output and a required field would fail
+  `pnpm typecheck` before the schema has it. The type test of MA9 fails until the field is required. T099 did the same. [U]
+- The proof ran all other tests with the new field: no approved test fails because of it, so MA1 rightly names no file. [L]
