@@ -74,8 +74,9 @@ test" and "unchanged" are in that file.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests wait for the tests gate.
-- **Done:** interface stubs in `src/store/index.ts` (`writeStoreBackup`, not implemented) and `src/store/types.ts` (the three types), and the tests:
+- **Phase and state:** plan phase done; `docs/tasks/T115-plan.md` is ready for the plan gate.
+- **Done:** the plan, 5 steps in one implementer session, no open questions. Commit: `T115: hand-off plan`.
+- **From the tests phase:** interface stubs in `src/store/index.ts` (`writeStoreBackup`, not implemented) and `src/store/types.ts` (the three types), and the tests:
   - `src/store/backup.exports.test.ts`: BU1. The import rules and dependencies of S3 are checked by the existing `tables.boundaries.test.ts` and
     `scenarios.exports.test.ts`, which read every source file of the module, new ones included.
   - `src/store/backup.test.ts`: BU2, BU3, BU4, BU8 (versions 1 to 4) and BU12 (examples U1 to U12 in order).
@@ -87,9 +88,10 @@ test" and "unchanged" are in that file.
     BU11's rule about `console` is checked in every test by the guards of `tests/helpers/scenarios.ts`.
 - **Proof:** 87 tests in 6 files pass with the throwaway implementation. Shown to fail: 84 on the stubs, 1 on 19 deliberate faults, 2 by the type
   check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the tests of `writeStoreBackup` fail on the stub, as they must. Type check, lint, format, fixtures, secrets and public check pass.
-- **Files changed:** the files above, `docs/STATUS.md` and this file. Commit: `T115: hand-off tests`.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
+- **Failing checks:** 84 of the 1039 tests of `src/store` fail on the stub of `writeStoreBackup`, as they must. Type check and lint pass. The other
+  parts of `pnpm check` were not run in this phase, which changed documents only.
+- **Files changed:** `docs/tasks/T115-plan.md`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - The backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -147,3 +149,10 @@ Decided in the tests phase:
 - A message of a `RangeError` names one argument and none of the other six ("the message names the argument only"). [U]
 - No fixture file is needed: the stores are made in the tests, and their documents carry `"_synthetic": true`, except the arbitrary JSON of the
   property test and raw bytes that no one opens, which have no place for it. [U]
+
+Decided in the plan phase:
+- `serialize()` inside a read transaction, and `deserialize()` with the integrity check, were tried with databases in memory (2026-12-28): the
+  bytes stay the same, and a copy with a zeroed page throws [V]. Beside a writing process it is still only likely; BU9 decides [L].
+- The key check that `openStore` has inline moves to `src/store/seal.ts`, so that both functions use one rule. Its behaviour does not change. [U]
+- The function uses synchronous file calls, as the access-link file does, because its caller is a command that does nothing else. [U]
+- An error while sealing, for example too little memory, gives `write-failed`, so that no library message leaves the function. [U]
