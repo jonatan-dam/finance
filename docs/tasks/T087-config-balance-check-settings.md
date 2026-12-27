@@ -70,9 +70,10 @@ issue, `invalid-schema`, at that path.
       `balance_check_from` absent, valid and invalid on both accounts.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests gate is next.
-- **Done:** the types of the SPEC in `src/config/types.ts`, exported from `src/config/index.ts`, and three new test files.
-  Commit: "T087: hand-off tests".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T087-plan.md`, with 3 steps (schema, example config, full check) and no open question.
+  Commit: "T087: hand-off plan". Before it, the tests phase wrote the types and three approved test files, which are frozen now
+  ("T087: hand-off tests"):
   - `src/config/config.balance-check.test.ts`: BS2 (example config), BS3 (absent fields), BS4 and BS5 (`balance_check` accepted
     and rejected), BS6 (`balance_check_from`), BS7 (no cross-field check), BS8 (all four issues, no value in a message).
   - `src/config/config.balance-check-types.test.ts`: BS9 (exact types, `balance_check` frozen).
@@ -80,11 +81,11 @@ issue, `invalid-schema`, at that path.
   - BS1 has no test of its own: no approved test, helper or fixture was changed, and the proof runs all tests.
 - Proof: 68 tests in 3 files pass with the throwaway implementation. Shown to fail: 47 on the stubs, 21 on 13 deliberate
   faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate (`pnpm task approve T087 tests`), then the plan phase.
-- **Failing checks:** `pnpm test`: 47 of the new tests fail until the implementation exists, as intended. `pnpm typecheck` and
-  `pnpm fixtures:check` pass. `pnpm check` was not run as a whole.
-- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the three test files above,
-  `docs/tasks/T087-config-balance-check-settings.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate (`pnpm task approve T087 plan`), then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 56 tests fail. 47 are the new tests, which fail until the implementation exists, as intended; 9
+  are B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only. `pnpm typecheck` passes. `pnpm check` was not run as
+  a whole.
+- **Files changed:** `docs/tasks/T087-plan.md`, `docs/tasks/T087-config-balance-check-settings.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, types and defaults come from `src/reconcile/SPEC.md` § Config options and are not chosen again here. [V] (read there)
