@@ -73,7 +73,7 @@ The criteria of T090, T094 and T095 still hold with the line of the tax card as 
 The property tests of SPEC § Invariants that name the tax card belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 4 steps of `docs/tasks/T102-plan.md`, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase** (`T102: show the line of the tax card in the check command`): `taxCardLine` and `TaxCardCheck`, the required
   field `dataDir`, one call each of `loadData` and `taxCardGap` after the store is closed, the last line and the exit code. No approved test,
   helper, fixture, SPEC or `package.json` changed.
