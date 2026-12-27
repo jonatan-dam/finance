@@ -79,9 +79,9 @@ The comment in `src/core/types.ts` (see Goal) has no test; the code review check
   That would cause false gaps [?] (from T085; `src/reconcile/SPEC.md` § Open questions). Needs a person with a real bank connection.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** interface stubs with the types and signatures of the SPEC, and the tests of BC1 to BC12 and of the invariants for
-  `compareBalances`. Commits: `T089: hand-off spec`, `T089: hand-off tests`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T089-plan.md`, with 6 steps and no open question. Commits: `T089: hand-off spec`, `T089: hand-off tests`,
+  `T089: hand-off plan`. From the tests phase: interface stubs with the types and signatures of the SPEC, and the approved tests:
   - `src/reconcile/balance-check.exports.test.ts`: BC1 (exports in one check, signatures, types, allowed imports).
   - `src/reconcile/compare-balances.test.ts`: BC2 (B1 to B18), BC3, BC4 (both sides of each limit, `newerNotCompared`), BC5, BC6.
   - `src/reconcile/compare-balances.input.test.ts`: BC7, and the messages of a `RangeError` (BC12).
@@ -91,11 +91,10 @@ The comment in `src/core/types.ts` (see Goal) has no test; the code review check
   - `src/reconcile/check-balances.failures.test.ts`: BC11, BC12.
 - `Proof: 183 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 3 on 101 deliberate faults,
   3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.`
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the new tests fail on the stubs, as intended. `pnpm typecheck`, `pnpm fixtures:check` and
-  `pnpm public:check` pass. `pnpm check` was not run as a whole.
-- **Files changed:** `src/reconcile/index.ts`, `src/reconcile/types.ts`, the seven test files above, `tests/helpers/reconcile.ts`,
-  `fixtures/reconcile/balance-examples.json`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`compareBalances` in `src/reconcile/compare.ts`).
+- **Failing checks:** `pnpm exec vitest run src/reconcile`: 177 of 183 tests fail on the stubs, as intended. `pnpm typecheck`
+  passes. `pnpm check` was not run: this phase changed only documents.
+- **Files changed:** `docs/tasks/T089-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - § Balance check is already approved with 12 criteria, so the spec phase copies BC1 to BC12 and changes the SPEC only where T087 or
@@ -133,3 +132,12 @@ Decided in the tests phase:
   an error")
 - BC1 also refuses a dynamic `import()` in this module, because it would give every export of `src/ingest`. [U]
 - That the SPEC does not name a check of a stored balance's `day` is left as it is: no test covers a wrong one. [U]
+
+Decided in the plan phase:
+- Sums, drift and steps are computed in `bigint` and become `Money` only after a range check, because core `sum` throws on a partial
+  sum. [V] (read in `src/core/money.ts`)
+- The run of gaps that a step solves is found by a plain search. In a sketch of the worst case, a new gap at every balance, it took
+  about 0.7 s for 1000 balances [V] (run on 2026-12-27); good enough for this task. [U]
+- `checkBalances` gives `amount-out-of-range` for anything that `compareBalances` throws, because it must never reject. For checked
+  data that is only a `RangeError`. [U]
+- The comment in `src/core/types.ts` gets the text of `src/core/SPEC.md` word for word, "see Rules" included. [U]
