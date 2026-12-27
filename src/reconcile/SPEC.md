@@ -447,7 +447,8 @@ transfer matching changes.
 
 - Actual's balance comes in as an amount, in `cleared`. The module still imports nothing of `src/actual-sync`.
 - §Privacy and imports holds for this part too.
-- Nothing calls these functions yet. The push command will, by "In the push command" there; §Out of scope there has its task.
+- The push command calls `readStoredBalances` and `checkActualBalance` (T114), by "In the push command" there. `compareWithActual` is
+  called only inside this module.
 
 ## Acceptance criteria
 
@@ -704,8 +705,8 @@ The balance check is built in parts, in this order. The first three have their o
 - The check command, by §What runs the check: T090 wrote its SPEC. T093 built the function, and T094 the entry file and the
   new script.
 - Comparing Actual's balance with the bank's balance: §Balance in Actual. A push returns `actualBalance`, which is not stored, so the
-  comparison belongs to a run of the push. T111 wrote its spec, and T113 builds its types and functions in this module. The command's
-  part is not built yet; `src/push-command/SPEC.md` §Out of scope has its task, and what the comparison leaves out.
+  comparison belongs to a run of the push. T111 wrote its spec, T113 built its types and functions in this module, and T114 builds the
+  command's part. `src/push-command/SPEC.md` §Out of scope has what the comparison leaves out.
 
 Not part of the balance check:
 
