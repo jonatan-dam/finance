@@ -470,7 +470,7 @@ command reads these existing ones:
 | `alerts.to` | e-mail address | required | Where alerts are sent | `"alerts@example.com"` |
 
 The fixed texts, the subject and the forms of the keys are constants of the module, not config. The two interest amounts, the income year
-and the zone are options of `tax` (`src/tax/SPEC.md` §Config options). One of them, `tax.card_interest_ore`, does not exist yet.
+and the zone are options of `tax` (`src/tax/SPEC.md` §Config options).
 
 ## Out of scope
 
