@@ -53,7 +53,7 @@ store, a config or a network.
 - [ ] AL12 The examples A1 to A17, B1 to B6 and P1 to P8 give the results shown.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** all 5 steps of the plan. Commits: `T098: keys, texts and balance alerts`, `T098: plan the message and
   the keys to remember`, `T098: consent alerts, and exports in place of the stubs`.
 - **Tests:** all 117 tests of `src/alerts` pass. The approved ones, unchanged:
