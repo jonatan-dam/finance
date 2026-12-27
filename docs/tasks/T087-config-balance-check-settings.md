@@ -70,7 +70,7 @@ issue, `invalid-schema`, at that path.
       `balance_check_from` absent, valid and invalid on both accounts.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 plan steps are finished, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T087: validate balance_check and balance_check_from in the config schema" (step 1) and "T087: show the balance check
   settings in the example config" (step 2). Step 3: every part of `pnpm check` was run, and `git diff` shows that this phase
   changed no test, helper, fixture or SPEC (BS1). The approved test files, written in the tests phase:
