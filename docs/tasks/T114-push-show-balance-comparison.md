@@ -49,7 +49,14 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
       the module imports no value but `readStoredBalances` and `checkActualBalance`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. Every new test is proven.
+- **Phase and state:** plan, done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T114-plan.md`, five steps, no open questions. Commit: `T114: hand-off plan`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/push-command`: 150 of 409 tests fail, in 14 files, because T114 is not built yet.
+  `pnpm typecheck` passes. `pnpm check` was not run in the plan phase, which changes no code.
+- **Files changed:** `docs/tasks/T114-plan.md`, `docs/STATUS.md`, this file.
+
+From the tests phase, which is done:
 - **Done in the tests phase:** (two commits `T114: hand-off tests`) the interface stub `src/push-command/types.ts`; the changes to approved
   tests and helpers of the table in "What this changes"; and these new test files in `src/push-command`:
   - `push-command.balance.test.ts`: BA8 (each form; `not-pushed` in the six cases, whatever the balances are; config order; the order of the
@@ -71,8 +78,6 @@ the examples D11 to D21 are in that file. The tests use the setup of PS3 to PS9 
   check only. Not checked (names that existed before): 0. Slow (over 1 s): none. This is the file changed in the repair only. Four faults
   that only the unchanged files notice were left out of it; they are in the proof above. Eight type faults are new: an optional mark on each
   of the seven fields, and `stdoutIsTerminal` that may be undefined.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm typecheck` and `pnpm fixtures:check` pass. The new and changed tests fail until T114 is built, as they should.
 - **Files changed in the tests phase:** `src/push-command/types.ts`, `tests/helpers/push-command.ts`, `tests/helpers/chain.ts`, and in
   `src/push-command`: `push-command.arguments.test.ts`, `push-command.chain.test.ts`, `push-command.entry-server.test.ts`,
   `push-command.exports.test.ts`, `push-command.stored-examples.test.ts`, `push-command.stored-properties.test.ts`,
@@ -115,6 +120,13 @@ Decided in the tests phase:
   expected to give it. The other five cases of `not-pushed` come from the real `runPush`. [U]
 - That an exception gives no balance lines ("Lines") has no test of its own: with exit code 2 and `unexpected error` no account line is
   printed either, and the property test covers a run without account lines only for exit code 1. [U]
+
+Decided in the plan phase:
+- The stored balances and the records with their `rawRef` are kept apart from the records for `runPush`, whose type is narrower, so no cast is
+  needed. Nothing is kept in a preview or with `--records`. [U]
+- All results of the comparison are worked out before the first line of the summary is written. [U]
+- The two failing tests in `push-command.entry-start.test.ts`, which the tests phase did not change, are expected: they use the new usage
+  message through the helper `USAGE`. [V: run 2026-12-27]
 
 ## Before first use
 - H15 and H16 of `src/push-command/SPEC.md` § Balance in Actual, "Check by hand of the comparison", after H14 and with the same test store and
