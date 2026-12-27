@@ -89,10 +89,10 @@ export function checkAbsolutePath(path: unknown, name: string): void {
     throw new RangeError(`${name} must be an absolute path without '..' segments`);
 }
 
-/** Throws `RangeError` unless `key` is a `Uint8Array` of `bytes` bytes. */
-export function checkKey(key: unknown, bytes: number): void {
+/** Throws `RangeError` unless `key` is a `Uint8Array` of `bytes` bytes. The message names the argument `name`. */
+export function checkKey(key: unknown, bytes: number, name = "key"): void {
   if (!(key instanceof Uint8Array) || key.length !== bytes)
-    throw new RangeError(`key must be a Uint8Array of ${String(bytes)} bytes`);
+    throw new RangeError(`${name} must be a Uint8Array of ${String(bytes)} bytes`);
 }
 
 export function checkNonNegativeSafeInteger(n: unknown, name: string): void {
@@ -112,6 +112,32 @@ export function checkBusyTimeout(n: unknown): void {
   if (!(typeof n === "number" && Number.isSafeInteger(n) && n >= 0 && n <= MAX_BUSY_TIMEOUT_MS))
     throw new RangeError(
       `busyTimeoutMs must be an integer from 0 to ${String(MAX_BUSY_TIMEOUT_MS)}`,
+    );
+}
+
+/**
+ * Largest store that a backup copies, in bytes (1 GiB), because the copy is held in memory (§ Backup,
+ * T115). A technical constant, not config and not a fact.
+ */
+const MAX_STORE_BYTES = 1_073_741_824;
+
+/** Throws `RangeError` unless `n` is an integer from 1 to `MAX_STORE_BYTES`. */
+export function checkMaxStoreBytes(n: unknown): void {
+  if (!(typeof n === "number" && Number.isSafeInteger(n) && n >= 1 && n <= MAX_STORE_BYTES))
+    throw new RangeError(`maxStoreBytes must be an integer from 1 to ${String(MAX_STORE_BYTES)}`);
+}
+
+/** UTC years that the name of a backup can show in four digits (§ Backup). Technical bounds, not facts. */
+const MIN_BACKUP_YEAR = 1970;
+const MAX_BACKUP_YEAR = 9999;
+
+/** Throws `RangeError` unless `now` is a valid `Date` in the UTC years 1970 to 9999. */
+export function checkBackupTime(now: unknown): void {
+  // An invalid date has the year NaN, which fails both comparisons.
+  const year = now instanceof Date ? now.getUTCFullYear() : NaN;
+  if (!(year >= MIN_BACKUP_YEAR && year <= MAX_BACKUP_YEAR))
+    throw new RangeError(
+      `now must be a valid Date in the UTC years ${String(MIN_BACKUP_YEAR)} to ${String(MAX_BACKUP_YEAR)}`,
     );
 }
 

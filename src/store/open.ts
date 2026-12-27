@@ -21,7 +21,7 @@ import {
   runMigration5,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
-import { deriveSubkeys, KEY_BYTES, KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, openBlob } from "./seal.js";
+import { deriveSubkeys, KEY_BYTES, opensKeyCheck } from "./seal.js";
 import { createSentAlertRepository } from "./sent-alerts.js";
 import type { OpenStoreOptions, Store, StoreOpenError } from "./types.js";
 
@@ -108,8 +108,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     closeQuietly(db);
     return fail({ kind: "corrupt", reason: "missing-key-check" });
   }
-  const plain = blob instanceof Uint8Array ? openBlob(subkeys.keyCheck, blob, KEY_CHECK_AAD) : null;
-  if (plain === null || plain.toString("utf8") !== KEY_CHECK_PLAINTEXT) {
+  if (!opensKeyCheck(subkeys.keyCheck, blob)) {
     closeQuietly(db);
     return fail({ kind: "wrong-key" });
   }
