@@ -74,9 +74,9 @@ From `src/check-command/SPEC.md` § Acceptance criteria, "Check command (T090)".
 The property tests of SPEC § Invariants belong to this task too.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done
-- **Done:** the interface stubs, the tests of CK1 to CK12 and of § Invariants, and the changed test of SR1. Commit:
-  `T093: hand-off tests`. Earlier: `T093: hand-off spec`.
+- **Phase and state:** plan, done; `docs/tasks/T093-plan.md` is ready for the plan gate (4 steps, no open questions).
+- **Done:** the plan. Commit: `T093: hand-off plan`. Earlier: `T093: hand-off spec`, and `T093: hand-off tests` with the interface
+  stubs, the tests of CK1 to CK12 and of § Invariants, and the changed test of SR1:
   - `src/check-command/check-command.exports.test.ts`: CK1 (exports, imports, `start.ts` alone reads secrets, only `checkBalances`
     and types of `src/reconcile`).
   - `src/check-command/output.test.ts`: CK7, CK8 and CK10 for `accountLines` and `needsAttention`.
@@ -87,14 +87,13 @@ The property tests of SPEC § Invariants belong to this task too.
   - `src/secret-refs/secret-refs.boundaries.test.ts`: SR1 with `src/check-command/start.ts` in its list and title, as CK1 says.
   - `tests/helpers/check-command.ts` (helper): after every command it also checks the code, the form of every line, the markers,
     the line per account, the unchanged rows and the closed store (CK9 to CK11 and most of § Invariants).
-- Proof: 187 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 4 on 35 deliberate faults, 1
-  by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the first property test (2.3 s; its own limit
-  is 120 s).
-- **Next step:** the tests gate, then the plan phase.
+- Proof (tests phase): 187 tests in 7 files pass with the throwaway implementation. Shown to fail: 177 on the stubs, 4 on 35
+  deliberate faults, 1 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the first property test
+  (2.3 s; its own limit is 120 s).
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/check-command/output.ts`).
 - **Failing checks:** `pnpm test`: the new tests and the changed test of SR1 fail on the stubs, as they must until the function is
-  built. `pnpm typecheck`, `lint`, `format:check`, `fixtures:check`, `secrets:scan` and `public:check` pass.
-- **Files changed:** `src/check-command/index.ts`, `src/check-command/types.ts`, the test files, the helper and the fixture above,
-  `docs/STATUS.md`, this file.
+  built (139 fail, 38 are skipped). `pnpm typecheck` passes. The other parts of `pnpm check` were not run in the plan phase.
+- **Files changed (plan phase):** `docs/tasks/T093-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The SPEC section is approved (T090) and has 12 criteria. The spec phase only takes them over, and changes the SPEC only where a gap
@@ -128,3 +127,9 @@ Decided in the tests phase, without an interview:
   that the store is closed only after the connection has ended. [L]
 - Which store error comes first when two of them apply (for example a wrong key and a newer version) is decided by `src/store`, so no
   test here fixes it. [U]
+
+Decided in the plan phase, without an interview:
+- The files are split as in `src/import-command`: `command.ts`, `start.ts`, `output.ts` and `limits.ts`. [U]
+- The busy timeout (1000 ms) and `maxScenarioBytes` (262144) are those of the other commands [V] (read from the code); that they suit
+  this command too is [U].
+- The store key is overwritten with zeros also when `openStore` rejects. The SPEC names only its return. [U]
