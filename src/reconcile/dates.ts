@@ -1,5 +1,7 @@
-// Internal calendar-date check of src/reconcile (src/ingest/SPEC.md § Dates, T089). Not exported from index.ts;
-// replaced when src/core specifies dates. Integer arithmetic only: no Date object, no time zone.
+// Internal calendar-date helper of src/reconcile (src/ingest/SPEC.md § Dates, T089, T092): a check for valid dates and
+// day numbers. Not exported from index.ts; replaced when src/core specifies dates. Integer arithmetic only: no Date
+// object, no time zone.
+import type { IsoDate } from "../core/index.js";
 
 const DATE_SHAPE = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 
@@ -12,11 +14,29 @@ function daysInMonth(y: number, m: number): number {
   return m === 4 || m === 6 || m === 9 || m === 11 ? 30 : 31;
 }
 
+function parts(date: string): [number, number, number] {
+  return [
+    Number.parseInt(date.slice(0, 4), 10),
+    Number.parseInt(date.slice(5, 7), 10),
+    Number.parseInt(date.slice(8, 10), 10),
+  ];
+}
+
 /** True when `s` is `YYYY-MM-DD` and names a real day of the proleptic Gregorian calendar. */
 export function isValidDate(s: string): boolean {
   if (!DATE_SHAPE.test(s)) return false;
-  const y = Number.parseInt(s.slice(0, 4), 10);
-  const m = Number.parseInt(s.slice(5, 7), 10);
-  const d = Number.parseInt(s.slice(8, 10), 10);
+  const [y, m, d] = parts(s);
   return m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
+}
+
+/** Days since 1970-01-01 of a valid date (days-from-civil, integer arithmetic). */
+export function dayNumber(date: IsoDate): number {
+  const [y0, m, d] = parts(date);
+  const y = m <= 2 ? y0 - 1 : y0;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const mp = (m + 9) % 12;
+  const doy = Math.floor((153 * mp + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
 }

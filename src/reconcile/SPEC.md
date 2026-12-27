@@ -6,8 +6,7 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 Daily balance checks (computed balance against the bank's balance) and matching transfers between the user's own accounts.
 
-§Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086; its code comes with the
-follow-up tasks in §Out of scope.
+§Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086 and built by T092.
 
 ## Public API (TypeScript signatures)
 
@@ -461,8 +460,9 @@ or temporary store.
 
 ### Transfer matching (T086)
 
-BC1 lists the exports of the balance check alone. Once this part is built, `index.ts` has those and the ones of TM1. TM2 to
-TM8 need no store; TM9 to TM12 use a fake or temporary store with synthetic records in the form of `src/ingest`.
+Specified in T086, built in T092. BC1 lists the exports of the balance check alone; with this part, `index.ts` has those and
+the ones of TM1. TM2 to TM8 need no store; TM9 to TM12 use a fake or temporary store with synthetic records in the form of
+`src/ingest`.
 
 - [ ] TM1 `src/reconcile/index.ts` also exports exactly the types and the two functions of §Transfer matching, with these
       signatures, beside those of BC1.
@@ -625,8 +625,8 @@ Fields that T087 added to `src/config` for it (`src/config/SPEC.md` §Balance ch
 | `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance | `"owed_negative"` |
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent: all saved balances | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day | `"2026-03-01"` |
 
-New section for transfer matching, not in `src/config` yet (first follow-up task for transfer matching). It is optional, so
-existing configs still load:
+Section that T091 added to `src/config` for transfer matching (`src/config/SPEC.md` §Transfer matching options). It is
+optional, so a config without it still loads:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -660,16 +660,14 @@ Not part of the balance check:
 - Accounts at banks on a route that saves no balance, loans, and balances that the user of the app enters by hand.
 - A change to the rules of an import, to which balance is saved for a day, or to which type the adapter reports.
 
-Later work for transfer matching, in the order in which it must be built. The first task can be built at any time; the second
-comes after T089, and the third after the tasks that build the check command:
+Transfer matching is also built in parts, in this order. The first two have their own task; the third comes after the tasks
+that build the check command:
 
-- Follow-up task: Config: transfer matching settings. It adds the optional section `reconcile` of §Config options to
-  `src/config`, with an exported type `ReconcileConfig`, and to the example config. `src/config/SPEC.md` rejects unknown keys,
-  so its §Public API (`InstanceConfig`), its schema rules and its §Config options get the section first. No approved test
-  lists all keys of the config, so none has to change.
-- Follow-up task: Reconcile: match transfers between stored records (TM1 to TM12). The tests phase may change exactly one
-  check in an approved test, its title and comments included: the list of exports in the test of BC1, which then also has
-  the names of TM1.
+- T091, config: the section `reconcile` of §Config options, with the type `ReconcileConfig` (`src/config/SPEC.md` §Transfer
+  matching options).
+- T092, reconcile: matching transfers between stored records (TM1 to TM12). The tests phase may change exactly one check in an
+  approved test, its title and comments included: the list of exports in the test of BC1, which then also has the names of
+  TM1.
 - Follow-up task: Check command: show the transfers, by §What shows the pairs. The SPEC of `src/check-command` gets the line,
   the option and the exit codes first, and it names the approved tests of the command that this changes.
 

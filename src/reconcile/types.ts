@@ -1,4 +1,4 @@
-// Types of src/reconcile (SPEC.md § Public API › Balance check, T089).
+// Types of src/reconcile (SPEC.md § Public API › Balance check, T089; › Transfer matching, T092).
 import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Compare ----
@@ -87,3 +87,36 @@ export type AccountBalanceCheck = {
         readonly code: "storage" | "stored-invalid" | "amount-out-of-range";
       };
 };
+
+// ---- Match transfers ----
+
+/** One booked record, with only what matching uses. `id` is the id of the stored record. */
+export type TransferRecord = {
+  readonly accountId: string;
+  readonly id: string;
+  readonly bookingDate: IsoDate;
+  /** Signed øre; negative is money out. */
+  readonly amount: Money;
+};
+
+/** The two sides of one transfer: `from.amount` is negative, and `to.amount` is its opposite. */
+export type TransferPair = { readonly from: TransferRecord; readonly to: TransferRecord };
+
+/** The result of matching. A record that is in neither list has no partner. */
+export type TransferMatches = {
+  readonly pairs: readonly TransferPair[];
+  /** Groups of at least three records that could be paired in more than one way; none of them is in a pair. */
+  readonly ambiguous: readonly (readonly TransferRecord[])[];
+};
+
+// ---- Read and match transfers ----
+
+/** The transfers between the configured accounts, or why they were not looked for. */
+export type TransferCheck =
+  | { readonly kind: "matched"; readonly matches: TransferMatches }
+  | { readonly kind: "not-configured" }
+  | {
+      readonly kind: "error";
+      readonly accountId: string;
+      readonly code: "storage" | "stored-invalid";
+    };

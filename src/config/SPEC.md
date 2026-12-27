@@ -2036,9 +2036,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   - The section `reconcile` with `transfer_match_days` (T091, § Transfer matching options).
   - A change to `balance_type` or `alerts.balance_mismatch_tolerance_ore`.
 - T091 leaves these out:
-  - Reading the setting and matching transfers (`findTransfers` in `src/reconcile`, T092). T092 also corrects the text
-    of `src/reconcile/SPEC.md` § Config options and § Out of scope, which still says that the section is not in
-    `src/config` yet.
+  - Reading the setting and matching transfers (`findTransfers` in `src/reconcile`, T092).
   - A rule or warning for a `reconcile` section that has no effect, such as with one account.
   - Other settings of transfer matching, such as a tolerance for the amount or a number of days per bank or account.
     `src/reconcile/SPEC.md` § Transfer matching has neither.
