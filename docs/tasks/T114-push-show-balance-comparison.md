@@ -139,4 +139,9 @@ Decided in the implement phase:
 
 ## Before first use
 - H15 and H16 of `src/push-command/SPEC.md` § Balance in Actual, "Check by hand of the comparison", after H14 and with the same test store and
-  invented budget. The user of the app does them, and the results go in this file.
+  invented budget. The user of the app does them. Results, only `ok` or a generic description:
+
+| Step | Date | Result |
+|---|---|---|
+| H15 `--show-amounts` in a terminal, then to a file | 2026-12-27 | ok |
+| H16 a cleared expense typed in by hand, then another push | 2026-12-27 | ok |

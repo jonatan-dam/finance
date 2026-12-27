@@ -173,7 +173,7 @@ For the user of the app, with a local test server, an invented budget, a test st
 
 | Step | Date | Result |
 |---|---|---|
-| H11 preview of the stored records | | |
-| H12 push of the stored records | | |
-| H13 the same push again | | |
-| H14 the output holds no financial data | | |
+| H11 preview of the stored records | 2026-12-27 | ok |
+| H12 push of the stored records | 2026-12-27 | ok |
+| H13 the same push again | 2026-12-27 | ok |
+| H14 the output holds no financial data | 2026-12-27 | ok |

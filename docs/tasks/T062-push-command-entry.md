@@ -84,16 +84,16 @@ Generic results only: `ok`, or what went wrong. Never a host, address, id, key, 
 
 | Step | Date | Result |
 |---|---|---|
-| H1 preview | | |
-| H2 first push | | |
-| H3 second push changes nothing | | |
-| H4 update | | |
-| H5 delete | | |
-| H6 encryption passwords | | |
-| H7 private certificate authority | | |
-| H8 open file descriptors | | |
-| H9 Ctrl+C | | |
-| H10 work directory | | |
+| H1 preview | 2026-12-27 | ok |
+| H2 first push | 2026-12-27 | ok |
+| H3 second push changes nothing | 2026-12-27 | ok |
+| H4 update | 2026-12-27 | ok |
+| H5 delete | 2026-12-27 | ok |
+| H6 encryption passwords | 2026-12-27 | ok |
+| H7 private certificate authority | 2026-12-27 | ok |
+| H8 open file descriptors | 2026-12-27 | ok |
+| H9 Ctrl+C | 2026-12-27 | ok |
+| H10 work directory | 2026-12-27 | ok |
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** merge gate: status written as merged
