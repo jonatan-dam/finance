@@ -49,7 +49,7 @@ describe("CE12 what the entry file gives runCheckCommand", { timeout: GENEROUS_M
   it("exactly the fields of CheckCommandIo", async () => {
     const { command } = startStandIn("say(Object.keys(io).sort()); return 0;");
     expect(said(await command.outcome)).toEqual([
-      ["args", "env", "err", "out", "repoDir", "stdoutIsTerminal"],
+      ["args", "dataDir", "env", "err", "out", "repoDir", "stdoutIsTerminal"],
     ]);
   });
 

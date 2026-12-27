@@ -75,10 +75,13 @@ async function main(): Promise<0 | 1 | 2> {
 
   // Not trusted to be a boolean, whatever the types say: only exactly `true` lets amounts be printed.
   const isTTY: unknown = process.stdout.isTTY;
+  // From the location of this file, never from the working directory.
+  const repoDir = join(import.meta.dirname, "..", "..");
   return loaded.runCheckCommand({
     args: process.argv.slice(2),
     env: process.env,
-    repoDir: join(import.meta.dirname, "..", ".."),
+    repoDir,
+    dataDir: join(repoDir, "data"),
     stdoutIsTerminal: isTTY === true,
     out,
     err,

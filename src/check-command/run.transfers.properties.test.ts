@@ -14,7 +14,6 @@ import {
   type Data,
   machine,
   NEEDS_TERMINAL,
-  partsOf,
   type Ran,
   readBack,
   readTransfers,
@@ -26,6 +25,7 @@ import {
   transfersOf,
   USAGE,
   withoutAmounts,
+  withoutTransfers,
 } from "../../tests/helpers/check-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -144,11 +144,9 @@ describe("invariants of the transfers in commands on any config and stored data"
         // Without --show-amounts: that with it, without the gaps and from `, from ` on in the lines of the accounts.
         expect(withoutAmounts(amounts.out)).toEqual(plain.out);
         expect(withoutAmounts(both.out)).toEqual(transfers.out);
-        // Without --show-transfers: that with it, without the lines after that of the transfers.
-        const cut = (out: readonly string[]) =>
-          out.slice(0, out.length - partsOf(out).shown.length);
-        expect(cut(transfers.out)).toEqual(plain.out);
-        expect(cut(both.out)).toEqual(amounts.out);
+        // Without --show-transfers: that with it, without the lines between those of the transfers and the tax card.
+        expect(withoutTransfers(transfers.out)).toEqual(plain.out);
+        expect(withoutTransfers(both.out)).toEqual(amounts.out);
         // Read back, with each amount through parseMoney, the lines are the results without the record ids.
         const check = await transfersOf(setup);
         expect(readTransfers(both.out)).toEqual(shownTransfersOf(check));
@@ -192,7 +190,7 @@ describe("invariants of commands with any arguments and variables, --show-transf
     const usual = new Map<string, Ran>();
     for (const args of OPTION_LISTS)
       usual.set(JSON.stringify(args), await command(setup, { args }));
-    expect([...usual.values()].map(({ out }) => out.length)).toEqual([4, 6, 5, 7, 7]);
+    expect([...usual.values()].map(({ out }) => out.length)).toEqual([5, 7, 6, 8, 8]);
 
     const argumentArb = fc.oneof(
       { weight: 3, arbitrary: fc.constantFrom(SHOW, SHOW_TRANSFERS) },

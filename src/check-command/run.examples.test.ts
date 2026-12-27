@@ -1,7 +1,7 @@
 // T093 check command: the examples K1 to K12 (src/check-command/SPEC.md § Synthetic examples; criterion CK12), and T095:
-// K18 to K25, with the transfers (CT11). A real store in a temporary directory, filled with the data of examples B1 to
-// B12 of src/reconcile/SPEC.md and with the records of the example. `command` also checks after every run what holds for
-// all of them (tests/helpers/check-command.ts).
+// K18 to K25, with the transfers (CT11), and T102: K26 to K35, with the tax card (CG12). A real store in a temporary
+// directory, filled with the data of examples B1 to B12 of src/reconcile/SPEC.md and with the records of the example.
+// `command` also checks after every run what holds for all of them (tests/helpers/check-command.ts).
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -14,6 +14,12 @@ import {
   machine,
   storedFor,
 } from "../../tests/helpers/check-command.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import {
+  exampleDataDir,
+  type TaxCardSetup,
+  taxEditsOf,
+} from "../../tests/helpers/check-tax-card.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { machineOf, type TransferSetup } from "../../tests/helpers/check-transfers.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -43,16 +49,17 @@ type RawExample = {
   readonly out: readonly string[];
   readonly err: readonly string[];
   readonly exit: 0 | 1 | 2;
-} & TransferSetup;
+} & TransferSetup &
+  TaxCardSetup;
 const { examples } = readJson("fixtures/check-command/examples.json") as unknown as {
   readonly examples: readonly RawExample[];
 };
 
 if (
   examples.map(({ name }) => name.split(" ")[0]).join() !==
-  "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12,K18,K19,K20,K21,K22,K23,K24,K25"
+  "K1,K2,K3,K4,K5,K6,K7,K8,K9,K10,K11,K12,K18,K19,K20,K21,K22,K23,K24,K25,K26,K27,K28,K29,K30,K31,K32,K33,K34,K35"
 )
-  throw new Error("the fixture must hold K1 to K12 and K18 to K25, each once");
+  throw new Error("the fixture must hold K1 to K12 and K18 to K35, each once");
 
 const pendingIncluded: Edit = (doc) => {
   (profileIn(doc).balance_check as JsonObject).includes_pending = true;
@@ -87,12 +94,17 @@ describe("CK12 the examples of the SPEC", () => {
     const { edits = [], ...data } = machineOf(e, dataOf(e));
     const setup = await machine({
       accounts: e.accounts ?? DEFAULT_ACCOUNTS,
-      edits: [...edits, ...(e.includes_pending === true ? [pendingIncluded] : [])],
+      edits: [
+        ...edits,
+        ...(e.includes_pending === true ? [pendingIncluded] : []),
+        ...taxEditsOf(e),
+      ],
       ...data,
     });
     if (e.wrong_key === true) putSecret(setup, "store-key", `${"8".repeat(64)}\n`);
     const ran = await command(setup, {
       args: e.args ?? [],
+      dataDir: exampleDataDir(setup, e),
       stdoutIsTerminal: e.terminal ?? true,
     });
     expect(ran).toEqual({ code: e.exit, out: e.out, err: e.err });

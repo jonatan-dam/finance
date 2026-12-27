@@ -1,5 +1,6 @@
 // T093 check command: exports and imports (src/check-command/SPEC.md § Public API, § Imports and disk; criterion CK1),
-// and T094: the entry file main.ts, the module's one exception (§ Entry file; CE1). Checked over the module's source
+// T094: the entry file main.ts, the module's one exception (§ Entry file; CE1), and T102: dataDir, src/facts and src/tax
+// (CG1). Checked over the module's source
 // files, tests excluded. The package.json half of CK1 and CE1 (the script `finance:check`, no new dependency) is not a
 // test here: no change in src/ could make such a test fail. B15 pins the dependencies
 // (src/actual-sync/create-client.dependency.test.ts).
@@ -80,14 +81,31 @@ describe("CK1 exports", () => {
     expectTypeOf(checkCommand.runCheckCommand).toEqualTypeOf<
       (io: CheckCommandIo) => Promise<0 | 1 | 2>
     >();
-    expectTypeOf<CheckCommandIo>().toEqualTypeOf<{
+    // `Required`, because the interface stub of T102 leaves dataDir optional; the test after this one refuses that.
+    expectTypeOf<Required<CheckCommandIo>>().toEqualTypeOf<{
       readonly args: readonly string[];
       readonly env: Readonly<Record<string, string | undefined>>;
       readonly repoDir: string;
+      readonly dataDir: string;
       readonly stdoutIsTerminal: boolean;
       readonly out: (line: string) => void;
       readonly err: (line: string) => void;
     }>();
+  });
+
+  it("CG1 every field of CheckCommandIo is required, dataDir included", () => {
+    const io = sources
+      .flatMap(({ text }) => [...parse(text).statements])
+      .filter((s) => ts.isTypeAliasDeclaration(s))
+      .filter(({ name }) => name.text === "CheckCommandIo");
+    const fields = io.flatMap(({ type }) =>
+      ts.isTypeLiteralNode(type) ? type.members.filter((m) => ts.isPropertySignature(m)) : [],
+    );
+    expect(fields.map(({ name }) => name.getText()).sort()).toEqual([
+      ...["args", "dataDir", "env", "err", "out", "repoDir", "stdoutIsTerminal"],
+    ]);
+    const optional = fields.filter(({ questionToken }) => questionToken !== undefined);
+    expect(optional.map(({ name }) => name.getText())).toEqual([]);
   });
 });
 
@@ -98,10 +116,12 @@ const ALLOWED = [
   "../secret-refs/index.js",
   "../store/index.js",
   "../reconcile/index.js",
+  "../facts/index.js",
+  "../tax/index.js",
 ];
 
 describe("CK1 imports", () => {
-  it("every import is the module's own file or one of the five index files: no package and no node: built-in", () => {
+  it("every import is the module's own file or one of the seven index files: no package and no node: built-in", () => {
     expect(sources.map(({ file }) => file)).toContain(INDEX);
     for (const { file, text } of sources) {
       const refused = importSpecifiers(text).filter(
@@ -131,6 +151,14 @@ describe("CK1 imports", () => {
   it("CT1 of src/reconcile, only checkBalances, findTransfers and types are used", () => {
     const values = sources.flatMap(({ text }) => valuesFrom(text, "../reconcile/index.js"));
     expect([...new Set(values)].sort()).toEqual(["checkBalances", "findTransfers"]);
+  });
+
+  it("CG1 of src/facts, only loadData and types are used, and of src/tax only taxCardGap and types", () => {
+    const valuesOf = (from: string): string[] => [
+      ...new Set(sources.flatMap(({ text }) => valuesFrom(text, from))),
+    ];
+    expect(valuesOf("../facts/index.js")).toEqual(["loadData"]);
+    expect(valuesOf("../tax/index.js")).toEqual(["taxCardGap"]);
   });
 });
 

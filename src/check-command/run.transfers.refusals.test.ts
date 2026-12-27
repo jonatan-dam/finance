@@ -10,10 +10,13 @@ import {
   machine,
   NEEDS_TERMINAL,
   NO_ACCOUNT,
+  NO_CARD_INTEREST,
   SHOW,
   SHOW_TRANSFERS,
   USAGE,
 } from "../../tests/helpers/check-command.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { missingDataDir } from "../../tests/helpers/check-tax-card.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   matchDays,
@@ -96,6 +99,16 @@ describe("CT3 the terminal", () => {
       expect(existsSync(setup.storePath)).toBe(false);
     },
   );
+
+  it.each(CASES)(
+    "CG10 $args without one, when the directory data does not exist: 1 and only `$message`",
+    async ({ args, message }) => {
+      const setup = await machine(K2);
+      const dataDir = missingDataDir(setup);
+      const ran = await command(setup, { args, stdoutIsTerminal: false, dataDir });
+      expect(ran).toEqual({ code: 1, out: [], err: [message] });
+    },
+  );
 });
 
 describe("CT4 no account in the config", () => {
@@ -103,14 +116,14 @@ describe("CT4 no account in the config", () => {
     { section: "with the section", edits: K2.edits },
     { section: "without the section", edits: [] },
   ])(
-    "$section: one line, no line of the transfers, and 0 with every option, also without FINANCE_SECRETS_DIR, and no store file is made",
+    "$section: that line and the one of the tax card, no line of the transfers, and 0 with every option, also without FINANCE_SECRETS_DIR, and no store file is made",
     async ({ edits }) => {
       const setup = await machine({ accounts: [], edits });
       for (const args of OPTION_LISTS)
         for (const env of [setup.env, { ...setup.env, FINANCE_SECRETS_DIR: undefined }])
           expect(await command(setup, { args, env }), args.join(" ")).toEqual({
             code: 0,
-            out: [NO_ACCOUNT],
+            out: [NO_ACCOUNT, NO_CARD_INTEREST],
             err: [],
           });
       expect(existsSync(setup.storePath)).toBe(false);

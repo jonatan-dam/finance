@@ -36,7 +36,7 @@ import {
   withReconcile,
 } from "../../tests/helpers/chain.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { SHOW, SHOW_TRANSFERS } from "../../tests/helpers/check-command.js";
+import { NO_CARD_INTEREST, SHOW, SHOW_TRANSFERS } from "../../tests/helpers/check-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { removeTempDirs } from "../../tests/helpers/files.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -79,6 +79,7 @@ describe("CH1 everything agrees", () => {
         `acc-003: ${TOO_FEW}`,
         `acc-004: ${TOO_FEW}`,
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
 
       const second = await round(chain, 1);
@@ -87,6 +88,7 @@ describe("CH1 everything agrees", () => {
         compared("acc-003", "equal", 2),
         compared("acc-004", "equal", 2),
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
       expectBookedEntries(chain, 1);
       for (const id of ACCOUNTS)
@@ -169,6 +171,7 @@ describe("CH4 a transaction that the bank leaves out", () => {
         compared(id, "unconfirmed", 2, 0, 1),
         compared("acc-004", "equal", 2),
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
 
       const third = await round(chain, 2, leavesOut);
@@ -177,6 +180,7 @@ describe("CH4 a transaction that the bank leaves out", () => {
         compared(id, "mismatch", 3, 0, 1),
         compared("acc-004", "equal", 3),
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
       expectBookedEntries(chain, 2);
 
@@ -189,6 +193,7 @@ describe("CH4 a transaction that the bank leaves out", () => {
         `${id}: gap from ${d0} to ${d1}, ${missing}, confirmed`,
         `${compared("acc-004", "equal", 3)}, from ${d0} to ${d2}, difference 0.00 kr`,
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
     },
     LIMIT_MS,
@@ -213,6 +218,7 @@ describe("CH5 a failed fetch", () => {
         `acc-003: ${TOO_FEW}`,
         compared("acc-004", "equal", 2),
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
       expect(pushed.code).toBe(0);
       expect(entriesOf(chain, "acc-003")).toEqual(before);
@@ -235,6 +241,7 @@ describe("CH5 a failed fetch", () => {
         compared("acc-003", "equal", 3),
         compared("acc-004", "equal", 3),
         NO_TRANSFERS,
+        NO_CARD_INTEREST,
       ]);
       for (const day of [0, 1, 2] as const) await round(usual, day);
 
@@ -254,11 +261,17 @@ describe("CH6 transfer", () => {
     async () => {
       const chain = await chainOf(withReconcile);
       const first = await round(chain, 0);
-      expect(first.checked.out.at(-1)).toBe("transfers: matched, pairs 0, ambiguous groups 0");
+      expect(first.checked.out.slice(-2)).toEqual([
+        "transfers: matched, pairs 0, ambiguous groups 0",
+        NO_CARD_INTEREST,
+      ]);
 
       const second = await round(chain, 1);
       expect(codesOf(second)).toEqual([0, 0, 0]);
-      expect(second.checked.out.at(-1)).toBe("transfers: matched, pairs 1, ambiguous groups 0");
+      expect(second.checked.out.slice(-2)).toEqual([
+        "transfers: matched, pairs 1, ambiguous groups 0",
+        NO_CARD_INTEREST,
+      ]);
       const [out, into] = [itemOf("transfer out"), itemOf("transfer in")];
       const sides = (id: "acc-003" | "acc-004") =>
         entriesOf(chain, id).filter(({ amount }) => Math.abs(amount) === into.ore);

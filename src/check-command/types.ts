@@ -8,9 +8,11 @@ export type CheckCommandIo = {
   readonly env: Readonly<Record<string, string | undefined>>;
   /** Absolute path of this repository; a secrets directory inside it is refused. */
   readonly repoDir: string;
+  /** Absolute path of the repository's `data` directory, with the facts and the tax files. Only read. */
+  readonly dataDir: string;
   /** Whether stdout is a terminal. Amounts and single transfers are printed only when it is. */
   readonly stdoutIsTerminal: boolean;
-  /** Writes one line to stdout: the result of an account or of the transfers. */
+  /** Writes one line to stdout: the result of an account, of the transfers or of the tax card. */
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals. */
   readonly err: (line: string) => void;

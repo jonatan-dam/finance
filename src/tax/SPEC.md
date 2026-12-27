@@ -340,9 +340,10 @@ unknown. In use it cannot happen, because `src/config` refuses such amounts.
 
 - `src/alerts` decides whether a gap is an alert, with the threshold `alerts.tax_card_gap_ore`
   (`src/alerts/SPEC.md` §Tax-card gap). This module does not know the threshold.
-- The check command has to show the gap, because the text of the alert sends the user of the app there. A
-  follow-up task specifies and builds that. Requirements: `pnpm finance:check` names the kind of the result,
-  and for `unknown` its reason, without an amount; amounts are printed only with `--show-amounts`.
+- The check command has to show the gap, because the text of the alert sends the user of the app there. T102
+  specifies and builds that (`src/check-command/SPEC.md` §Output, Tax card). Requirements: `pnpm finance:check`
+  names the kind of the result, and for `unknown` its reason, without an amount; amounts are printed only with
+  `--show-amounts`.
 
 ## Acceptance criteria
 
@@ -641,8 +642,7 @@ Tax-card gap. Later work, in the order in which it must be built:
 
 - T099: Config: the interest that the tax card counts on (`tax.card_interest_ore`, by §Config options).
 - T100: Tax: compute the tax-card gap (TG1 to TG8).
-- Follow-up task: Check command: show the tax-card gap (spec and code), by §What uses the gap. The command does not read
-  `data/` today and ends early when no account is configured; its spec decides both, the exact lines and the exit code.
+- T102: Check command: show the tax-card gap (spec and code), by §What uses the gap (`src/check-command/SPEC.md`, CG1 to CG12).
 - The rule for the alert is a follow-up task in `src/alerts/SPEC.md` §Out of scope. It comes after the three above.
 - Follow-up task: Docs: the runbook `docs/runbooks/tax-card-check.md`. These lines no longer fit: step 2 opens a tax
   projection that is not built (it should run the check command); step 4 enters only the expected interest, and names an
