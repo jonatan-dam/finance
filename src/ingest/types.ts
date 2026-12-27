@@ -1,5 +1,5 @@
 // Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments;
-// § Schedule, the parts of T067, T068 and T069).
+// § Schedule, the parts of T067, T068, T069 and T105).
 import type { AccountBalance, FetchBatch, IsoDate, Money, MoneyResult } from "../core/index.js";
 import type { ImportRepository } from "../store/index.js";
 
@@ -275,3 +275,18 @@ export type AccountOutcome = {
 export type ImportRunError =
   | { readonly kind: "limit-above-fact" }
   | { readonly kind: "too-many-sync-times"; readonly times: number; readonly maxPerDay: number };
+
+// ---- Import progress (T105, SPEC § Import progress) ----
+
+/** How far the import of one account has come. */
+export type StoredImportProgress =
+  /** Transactions are imported up to this day. */
+  | { readonly kind: "imported"; readonly to: IsoDate }
+  /** Tried, but no transactions were ever imported. `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  | {
+      readonly kind: "never-imported";
+      readonly lastTried: IsoDate;
+      readonly triedOnOtherDay: boolean;
+    }
+  /** No attempt was ever made. */
+  | { readonly kind: "never-tried" };

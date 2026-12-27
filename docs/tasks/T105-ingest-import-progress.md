@@ -57,13 +57,24 @@ tests use a real store in a temporary directory, or a fake `ImportRepository` wh
 - [ ] F49 The examples N1 to N12 pass as tests (the T105 part of F25), and property tests check the three T105 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Import progress of `src/ingest/SPEC.md` (`storedImportProgress` and `StoredImportProgress`, F44 to F49, three invariants, the
-  examples N1 to N12), and the lines there and in `src/ingest/CLAUDE.md` about what other modules can read; two lines in
-  `src/alerts/SPEC.md` that name the function. Commit: `T105: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: F44 to F49, with the three changes in approved tests that F48 names.
-- **Failing checks:** none (`pnpm check:fast`: types pass, no test is affected; `pnpm public:check` passes). `pnpm check` was not run.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; the tests gate is next.
+- **Done:** the stub of `storedImportProgress` in `src/ingest/index.ts`, the type `StoredImportProgress` in `src/ingest/types.ts`, and the
+  tests below. Commit: `T105: hand-off tests`.
+  - `src/ingest/import-progress.test.ts`: the examples N1 to N12 (F49); F44 (each row, `triedOnOtherDay` at its boundary, another account's
+    state); F46; F47; F48 (the signature and the type, by the type checker).
+  - `src/ingest/import-progress.state.test.ts`: F45, every case that F31 names, each with a date and with null as `importedTo` unless the
+    case is about that field; and for F44 the valid states at the limits of the same rules, also with both.
+  - `src/ingest/import-progress.properties.test.ts`: the three T105 invariants (F49).
+  - `src/ingest/dedup.boundaries.test.ts` (D23), `src/ingest/dedup.amounts.test.ts` (D28) and `src/ingest/imported-day.test.ts` (F42): only
+    the three lists of exported names that F48 allows, with title and comment: ten functions, and one type more.
+- Proof: 205 tests in 6 files pass with the throwaway implementation. Shown to fail: 70 on the stubs, 3 on 17 deliberate faults, 2 by the
+  type check only. Not checked (names that existed before): 130. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm check:fast`: 70 new tests fail with "not implemented" on the stub, as expected before the implementation; the
+  other 2639 pass. Type check, `pnpm fixtures:check`, and lint and format of `src/ingest` pass. `pnpm check` was not run.
+- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, `src/ingest/import-progress.test.ts`,
+  `src/ingest/import-progress.state.test.ts`, `src/ingest/import-progress.properties.test.ts`, `src/ingest/dedup.boundaries.test.ts`,
+  `src/ingest/dedup.amounts.test.ts`, `src/ingest/imported-day.test.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The three kinds of the result, their fields and the rule that chooses one are those of `src/alerts/SPEC.md` § Import that fails or stops and
@@ -90,3 +101,8 @@ Decided in the spec phase, without an interview:
 - The export rules of the earlier tasks keep their text, as in T088. The note at the start of the Schedule criteria says that the list of
   F48 now holds. [U]
 - Not split: 6 criteria. No new config option, public fact, dependency or ADR, no change to stored data, and no open question. [U]
+
+Decided in the tests phase:
+- The refused states of F45 repeat the list in `src/ingest/imported-day.state.test.ts` instead of sharing it, because F48 allows no other
+  change in that approved file. [U]
+- The tests use dates from year 0001 to 9999, as those of T088: the SPEC does not say whether year 0000 is valid, and nothing depends on it. [U]

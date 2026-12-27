@@ -253,8 +253,9 @@ describe("D28 properties: every validated amount is checked against ±MAX_INGEST
 
 describe("D28 the public surface does not change", () => {
   // T067 (F28) adds decideFetch, fetchWindow and storedRecords; T068 (F36) adds createEnableBankingRoute;
-  // T069 (F37) adds runImport; T088 (F42) adds storedImportedTo.
-  it("index.ts exports exactly the nine functions of § Public API and not MAX_INGEST_AMOUNT", () => {
+  // T069 (F37) adds runImport; T088 (F42) adds storedImportedTo; T105 (F48) adds
+  // storedImportProgress.
+  it("index.ts exports exactly the ten functions of § Public API and not MAX_INGEST_AMOUNT", () => {
     expect(Object.keys(ingest).sort()).toEqual([
       "applyPlan",
       "createEnableBankingRoute",
@@ -263,6 +264,7 @@ describe("D28 the public surface does not change", () => {
       "ingestRules",
       "planImport",
       "runImport",
+      "storedImportProgress",
       "storedImportedTo",
       "storedRecords",
     ]);
