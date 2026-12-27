@@ -234,7 +234,7 @@ amount is equal, for example when a pending transfer is booked.
 "Push balances" means reading back, never writing. The user enters the starting balance in Actual: the
 bank's booked balance at the end of the day before `start_date`. After a push, the connection reads the
 entries again and returns `actualBalance` for each account. The push command compares it with the bank's balance
-(`src/push-command/SPEC.md` §Balance in Actual, T111, not built yet). The app never creates an opening balance or an adjustment entry.
+(`src/push-command/SPEC.md` §Balance in Actual, built by T113 and T114). The app never creates an opening balance or an adjustment entry.
 
 #### Privacy
 
@@ -1722,8 +1722,8 @@ Other points:
 - When the user turns an entry into a transfer, Actual creates a new entry in the other account without
   looking for an existing one [V] (fact `actual.api.transfer_side_effects`). If that account is also pushed,
   the transfer counts twice there until the user removes one. The balance check of reconcile does not see it, because it
-  reads only stored records; comparing Actual's balance with the bank's will show it [L]
-  (`src/push-command/SPEC.md` §Balance in Actual, T111, not built yet).
+  reads only stored records; comparing Actual's balance with the bank's shows it [L]
+  (`src/push-command/SPEC.md` §Balance in Actual, built by T113 and T114).
 - `@actual-app/api` keeps an unencrypted copy of the budget on disk [V] (fact `actual.api.local_budget_copy`).
   ADR 0015, ADR 0016 and §Work folder settle where it may live and when it is deleted.
 - The API does not compare its version with the server's, but refuses an incompatible budget file [V] (fact
@@ -1732,5 +1732,5 @@ Other points:
   booking. It stays in `kept` until the user corrects it [L]. The same holds for a transfer whose amount changes.
 - A bank that gives a booking date before the purchase date could move an existing entry to before
   `start_date`, where it is also part of the starting balance [U]. The balance check of reconcile does not see it, because
-  it reads only stored records; comparing Actual's balance with the bank's will show it [L]
-  (`src/push-command/SPEC.md` §Balance in Actual, T111, not built yet).
+  it reads only stored records; comparing Actual's balance with the bank's shows it [L]
+  (`src/push-command/SPEC.md` §Balance in Actual, built by T113 and T114).

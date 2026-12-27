@@ -382,7 +382,7 @@ describe("Invariants with generated stored records", () => {
   );
 
   it(
-    "the two sources agree: the same valid records, stored or in a records file, give the same client calls, out, saved lists and exit code",
+    "the two sources agree: the same valid records, stored or in a records file, give the same client calls, saved lists, exit code and out, apart from the lines about the balances",
     async () => {
       const seen = { withRecords: 0, writes: 0, previews: 0, failures: 0 };
       await fc.assert(
@@ -407,7 +407,11 @@ describe("Invariants with generated stored records", () => {
             const fromFile = await runOnce(filed, s, budgetOf(filed, s), d, argsFor(filed));
 
             expect(fromStore.ran.fake.calls).toEqual(fromFile.ran.fake.calls);
-            expect(fromStore.ran.out).toEqual(fromFile.ran.out);
+            // Only a push of stored records has lines about the balances (T114). The config has no `balance_check`, so
+            // none of them is `mismatch` or `error`, and the exit code is the same too.
+            const isBalance = (line: string): boolean => line.startsWith("balance of ");
+            expect(fromStore.ran.out.filter((line) => !isBalance(line))).toEqual(fromFile.ran.out);
+            expect(fromFile.ran.out.filter(isBalance)).toEqual([]);
             expect(await savedNow(stored)).toEqual(await savedNow(filed));
             expect(fromStore.ran.code).toBe(fromFile.ran.code);
 

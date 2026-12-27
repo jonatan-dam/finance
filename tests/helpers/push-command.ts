@@ -51,7 +51,7 @@ export const ALL_MARKS: readonly string[] = [...Object.values(MARK), MARK_AMOUNT
 // ---- Messages (§ Messages, § Output) ----
 
 export const PREFIX = "finance push: ";
-export const USAGE = `${PREFIX}usage: [--preview] [--records <absolute path>]`;
+export const USAGE = `${PREFIX}usage: [--preview] [--records <absolute path>] [--show-amounts]`;
 export const PATH_MESSAGE = `${PREFIX}the records file path must be absolute, without ..`;
 export const UNEXPECTED = `${PREFIX}unexpected error`;
 export const NOTHING_MAPPED = "no account is mapped to Actual";
@@ -271,6 +271,8 @@ export type RunOptions = {
   readonly fake?: Fake;
   /** The client that createClient returns; the fake's own unless given. */
   readonly client?: ActualClient;
+  /** Whether stdout is a terminal; false unless given. */
+  readonly stdoutIsTerminal?: boolean;
   readonly stopped?: Promise<void> | undefined;
   readonly createClient?: PushCommandIo["createClient"];
   readonly out?: (line: string) => void;
@@ -309,6 +311,7 @@ export async function runCommand(setup: Setup, o: RunOptions = {}): Promise<Ran>
       err.push(line);
       o.err?.(line);
     },
+    stdoutIsTerminal: o.stdoutIsTerminal ?? false,
     stopped: o.stopped ?? NEVER,
     createClient:
       o.createClient ??
@@ -448,7 +451,7 @@ const KEPT = `( \\((duplicate|locked|split|transfer|deleted) ${N}(, (duplicate|l
 const KIND = "[a-z][a-z-]*";
 const STEP = "(open|accounts|entries|plan|create|update|remove|sync|read-back|close)";
 
-/** Every allowed form of a line on `out`. */
+/** Every allowed form of a line on `out` without `--show-amounts`. */
 export const OUT_FORMS: readonly RegExp[] = [
   /^server version [0-9A-Za-z.+-]{1,32}$/,
   new RegExp(
@@ -462,6 +465,11 @@ export const OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: not pushed, (unmapped|not-found|closed)$`),
   new RegExp(`^${ID}: not pushed, records not read$`),
   /^no account is mapped to Actual$/,
+  new RegExp(`^balance of ${ID}: (equal|mismatch|unconfirmed)$`),
+  new RegExp(
+    `^balance of ${ID}: unknown, (not-configured|balance-includes-pending|no-usable-balance|not-pushed)$`,
+  ),
+  new RegExp(`^balance of ${ID}: error, (storage|stored-invalid|amount-out-of-range)$`),
 ];
 
 /** Every allowed form of a line on `err` after a client was made, and of the line for records that cannot be read. */

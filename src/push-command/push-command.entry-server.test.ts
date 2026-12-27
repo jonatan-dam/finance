@@ -59,14 +59,17 @@ describe("PE4 the refusing server, so the real client is used", { timeout: GENER
 });
 
 describe("PS10 stored records and the refusing server", { timeout: GENEROUS_MS }, () => {
-  it("E9 no arguments and A stored for acc-001 give 2 and the output of E5, and leave only actual-lock", async () => {
+  it("E9 no arguments and A stored for acc-001 give 2 and the output of E5 with two lines about the balances after it, and leave only actual-lock", async () => {
     const main = mainWithLibrary();
     const server = await refusingServer();
     const setup = setUpEntry(server);
     await store(setup, "acc-001", [docOf(A)]);
     const ran = await runPush(setup, { main, args: [] });
     expect(ran).toMatchObject({ code: 2, signal: null });
-    expect(ran.out).toBe("acc-001: not done\nacc-002: not done\nacc-003: not pushed, unmapped\n");
+    expect(ran.out).toBe(
+      "acc-001: not done\nacc-002: not done\nacc-003: not pushed, unmapped\n" +
+        "balance of acc-001: unknown, not-pushed\nbalance of acc-002: unknown, not-pushed\n",
+    );
     expect(ownLines(ran.err)).toContain(UNAUTHORIZED);
     expect(server.got.length).toBeGreaterThan(0);
     expectOnlyLockIn(setup);

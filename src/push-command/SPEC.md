@@ -28,7 +28,8 @@ The command is built in three tasks, each tested and merged on its own:
    types of the public API stay as they are.
 
 T111 specified a further part: comparing the balance that is read back from Actual with the bank's stored balance (§Balance in Actual).
-T113 builds its functions in `src/reconcile`; the command's part is not built yet.
+T113 built its functions in `src/reconcile`, and T114 builds the command's part: one line for each mapped account after a push of stored
+records, the exit code for it, and the argument `--show-amounts`.
 
 ## Public API (TypeScript signatures)
 
@@ -53,6 +54,8 @@ export type PushCommandIo = {
   readonly out: (line: string) => void;
   /** Writes one line to stderr: refusals, the log of client calls and problems of the run. */
   readonly err: (line: string) => void;
+  /** True only when stdout is a terminal; `--show-amounts` is refused without it. */
+  readonly stdoutIsTerminal: boolean;
   /** Resolves at the first stop signal (SIGINT, SIGTERM or SIGHUP); the entry file wires it. */
   readonly stopped: Promise<void>;
   /** Makes the client for one run; the entry file passes `createActualClient`, tests a fake. */
@@ -68,6 +71,10 @@ export function runPushCommand(io: PushCommandIo): Promise<0 | 1 | 2>;
 - `--records <path>`: optional, at most once (T084). The path is the next argument. It must be absolute and have no `..`
   segment, as for `createBaselineSource` (`src/store/SPEC.md` §Scenarios, Rules).
 - `--preview`: optional, at most once. The run then has mode `"preview"`; otherwise `"push"`.
+- `--show-amounts`: optional, at most once (T114). The lines about a balance then also have the day and the difference (§Balance in
+  Actual, "Lines"). It needs `stdoutIsTerminal`, so that amounts and days do not end up in a log file. This is checked after all other
+  rules of this section, and also with `--preview` or `--records`, where the argument changes nothing. Without the argument,
+  `stdoutIsTerminal` has no effect.
 - The order is free, and no arguments at all is valid: that pushes the stored records. Anything else gives exit code 1: an
   unknown argument, a repeated one, `--records` as the last argument, and the form `--records=<path>`. A refusal never
   repeats an argument, because it could be a pasted secret.
@@ -90,7 +97,8 @@ export function runPushCommand(io: PushCommandIo): Promise<0 | 1 | 2>;
 - When this happens to **every** mapped account, there is nothing to push, and the command gives 1 without making a client.
 - The command only reads the import data. It changes no record, event, balance, raw response or state.
 
-With `--records`, the source is the file (§Records file), and the command does not read the stored records at all.
+With `--records`, the source is the file (§Records file), and the command does not read the stored records at all, nor the stored
+balances.
 
 #### Records file
 
@@ -134,7 +142,7 @@ is then `invalid` (§Output). Records of accounts that are not mapped to Actual 
 
 #### Order of a command
 
-1. **Arguments** (§Arguments).
+1. **Arguments** (§Arguments), and last among them the terminal for `--show-amounts`.
 2. **Config**: the path from `configPathFromEnv(env)`, then `loadConfig`. An error gives 1, with the lines of
    `formatConfigIssues`.
 3. **Records file** (§Records file), only with `--records`.
@@ -147,8 +155,9 @@ is then `invalid` (§Output). Records of accounts that are not mapped to Actual 
    before the command resolves, whatever happens.
 7. **Pushed lists**: `pushedLists.get(account.id, account.actual.account_id)` for each mapped account, in config order.
    An error gives 1. **Then the stored records**, only without `--records`, for each mapped account in config order
-   (§Source of the records). Each account whose records cannot be read gets its line on `err` at once. When that is every
-   mapped account, the command gives 1.
+   (§Source of the records). In a push, `readStoredBalances` of an account comes right before its `storedRecords`, and its result holds
+   nothing back (T114, §Balance in Actual). Each account whose records cannot be read gets its line on `err` at once. When that is
+   every mapped account, the command gives 1.
 8. **Stop before the run.** When `stopped` has resolved by now, the command prints `stopped by a signal before the
    run` and gives 1. No client is made.
 9. **Client**: `createClient` with the options below. If it throws, the command gives 1 (`unexpected error`).
@@ -157,7 +166,8 @@ is then `invalid` (§Output). Records of accounts that are not mapped to Actual 
 11. **Save**: in mode `"push"`, for each `done` outcome in order, `pushedLists.save(accountId, actual.account_id,
     pushed)`, where `actual.account_id` comes from the config. A failed save is reported, and the other saves still
     happen. In mode `"preview"` nothing is saved.
-12. **Summary** (§Output), then the exit code (§Exit codes).
+12. **Summary** (§Output). In a push of stored records, `checkActualBalance` for each `done` account and the lines about the balances
+    follow the account lines (T114, §Balance in Actual). Then the exit code (§Exit codes).
 
 The client options are: `serverUrl` = `actual.server_url`, `budgetId` = the budget secret, `apiKey` = the API key
 secret, `encryptionPassword` = the password secret or null when the field is absent, `workDir` = `actual.work_dir`,
@@ -187,9 +197,10 @@ signal after `runPush` has resolved changes nothing but this line and the exit c
 #### Output
 
 Every line of `out` and `err` is one of the fixed forms below. `<id>` is a configured account id, `<n>` a decimal
-integer, and `<kind>`, `<step>` and `<reason>` are the values of the types in `src/actual-sync`, `src/store`,
-`src/ingest` (only `stored-invalid`) and `src/secret-refs`. Nothing else is printed: no record id, description, amount, date, balance, Actual account id, budget
-id, server address, path or secret.
+integer, and `<kind>`, `<step>`, `<reason>` and `<code>` are the values of the types in `src/actual-sync`, `src/store`,
+`src/ingest` (only `stored-invalid`), `src/secret-refs` and `src/reconcile`. Nothing else is printed: no record id, description, amount,
+date, balance, Actual account id, budget id, server address, path or secret. The one exception is `--show-amounts` (T114): the lines about
+the balances then have a day and a difference, and still no balance.
 
 Summary on `out`, in this order:
 
@@ -214,6 +225,9 @@ list, from 0. That line is not expected there, because `storedRecords` has alrea
 
 A left-out account has the same line on `out` whether the run then succeeds or stops, so it is never `not done`.
 
+After all account lines, a push of stored records has one line for each mapped account, in config order, that starts with `balance of <id>: `
+(T114). Its forms are in the table "Lines" of §Balance in Actual.
+
 On `err`, each line starts with `finance push: `:
 
 | When | Rest of the line |
@@ -232,8 +246,9 @@ Refusals, after `finance push: `. `<i>` is the position in `records`, from 0.
 
 | Cause | Message |
 |---|---|
-| Arguments | `usage: [--preview] [--records <absolute path>]` |
+| Arguments | `usage: [--preview] [--records <absolute path>] [--show-amounts]` |
 | Records path not absolute, or with `..` | `the records file path must be absolute, without ..` |
+| `--show-amounts` when stdout is not a terminal (T114) | `--show-amounts needs a terminal as standard output` |
 | Records file | `records file: <kind>` (`missing`, `unreadable`, `invalid-json`) |
 | Rule 2 | `records file: expected an object with _synthetic and records` |
 | Rule 3 | `records file: not marked as synthetic` |
@@ -250,18 +265,19 @@ Refusals, after `finance push: `. `<i>` is the position in `records`, from 0.
 #### Exit codes
 
 - **0**: the run ended without a stop and without `closeError`, no signal came, every outcome is `done` (push) or
-  `planned` (preview), every issue is `unmapped`, no account was left out, and every save succeeded. Also 0 when no account
-  is mapped.
+  `planned` (preview), every issue is `unmapped`, no account was left out, every save succeeded, and no balance is `mismatch` or
+  `error` (T114). Also 0 when no account is mapped. A balance that is `unconfirmed` or `unknown` does not change the code.
 - **1**: refused before any client was made (steps 1 to 9). Also when the stored records of no mapped account can be read.
 - **2**: a client was made, and something needs attention: a stopped run, a `closeError`, an outcome `invalid`,
   `too-many-deletes` or `not-done`, an issue `not-found` or `closed`, an account left out because its stored records could not
-  be read, a failed save, a signal, or an exception.
+  be read, a failed save, a signal, an exception, or a balance that is `mismatch` or `error` (T114).
 
 #### Imports and disk
 
 `src/push-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs`, `src/store`,
-`src/actual-sync` and, since T084, `src/ingest`: from that one only the function `storedRecords`, and types. It imports no `node:` built-in and no package, and adds no dependency. It reaches the disk only
-through those modules: the config file, the secrets, the store and the records file (read with `createBaselineSource`).
+`src/actual-sync`, `src/ingest` (T084: only the function `storedRecords`, and types) and `src/reconcile` (T114: only the functions
+`readStoredBalances` and `checkActualBalance`, and types). It imports no `node:` built-in and no package, and adds no dependency. It
+reaches the disk only through those modules: the config file, the secrets, the store and the records file (read with `createBaselineSource`).
 The one exception is the entry file `main.ts` (T062), which may also import `node:module` and `node:path` and is the
 only file of the module that uses the global `process` and `import.meta`.
 
@@ -274,7 +290,7 @@ of the push itself: everything else is `runPushCommand`.
 
 | Command | Runs |
 |---|---|
-| `pnpm finance:push [--preview] [--records <path>]` | `node --disable-sigusr1 src/push-command/main.ts`, with the same arguments |
+| `pnpm finance:push [--preview] [--records <path>] [--show-amounts]` | `node --disable-sigusr1 src/push-command/main.ts`, with the same arguments |
 
 ```ts
 // ---- main.ts: the program. It exports nothing. ----
@@ -300,7 +316,8 @@ It does these steps in order:
    When loading fails, it writes `finance push: unexpected error` and ends with exit code 1, without the error's text.
 5. **Run** `runPushCommand` with: `args` = the arguments after the program file; `env` = the process's environment;
    `repoDir` = the repository's directory, from the location of `main.ts` and never from the working directory; `out` and
-   `err` = one line plus a line feed to stdout and stderr; `stopped`; and `createClient` = `createActualClient`.
+   `err` = one line plus a line feed to stdout and stderr; `stdoutIsTerminal` = `process.stdout.isTTY === true`, read in this step
+   (T114); `stopped`; and `createClient` = `createActualClient`.
 6. **End** with its result as the exit code. The process is not ended by force: it ends when nothing is left to do, so
    all output is written.
 
@@ -348,6 +365,7 @@ accounts to an open account in the invented budget, with a `start_date` on or be
 
 The result of each step (`ok`, or a generic description of the problem) and the date go in a table in the task file (of T062
 for H1 to H10, of T084 for H11 to H14): never a host, address, id, key, path or real value. If a step fails, the task goes back to the phase that can fix it.
+H15 and H16 (T114) follow after H14; they are in §Balance in Actual, "Check by hand of the comparison".
 
 | # | Step | Expected |
 |---|---|---|
@@ -374,9 +392,8 @@ inherited descriptors only for the machine where it is done, so it is repeated w
 
 ### Balance in Actual
 
-Specified by T111. T113 builds the functions in `src/reconcile`; the command's part is **not built yet** (§Out of scope has the tasks).
-Until then the rest of this SPEC describes the command as it is;
-"What this changes" below lists what the section changes there.
+Specified by T111. T113 built the functions in `src/reconcile`, and T114 builds the command's part. The other sections of this SPEC include
+that part; "What this changes" below lists what changed there, and which approved tests may change with it.
 
 After a push of stored records, the command compares the balance that it read back from Actual with the bank's stored balance, for
 each mapped account, and prints one line about it. The balance check of `src/reconcile` reads only stored records. This comparison also
@@ -566,9 +583,9 @@ The comparison changes no client call, no saved list, no line on `err` and no ot
   point, and `-` when it is negative.
 - So without `--show-amounts` no line has an amount or a day, and with it no line has a balance itself, only the difference.
 
-**`--show-amounts`** is a new argument: optional, at most once, in any order with the others. The usage message becomes
-`usage: [--preview] [--records <absolute path>] [--show-amounts]`. The new refusal is `--show-amounts needs a terminal as standard output`.
-With `--preview` or `--records` it is accepted and changes nothing, but it still needs the terminal. `PushCommandIo` gets this field, which
+**`--show-amounts`** is an argument: optional, at most once, in any order with the others. The usage message is
+`usage: [--preview] [--records <absolute path>] [--show-amounts]`. The refusal is `--show-amounts needs a terminal as standard output`.
+With `--preview` or `--records` it is accepted and changes nothing, but it still needs the terminal. `PushCommandIo` has this field, which
 `main.ts` sets to `process.stdout.isTTY === true` in its step 5:
 
 ```ts
@@ -598,7 +615,7 @@ gives `equal`.
 #### Check by hand of the comparison
 
 Done by the user of the app before first use, after H14 of §Check by hand and with the same test store and invented budget. It holds back no
-merge. The results go in the task file of the task that builds the command's part.
+merge. The results go in the task file of T114.
 
 | # | Step | Expected |
 |---|---|---|
@@ -607,11 +624,11 @@ merge. The results go in the task file of the task that builds the command's par
 
 #### What this changes
 
-The task that builds the functions of `src/reconcile` may change exactly one check in an approved test, its title included: the list of
-exports in `src/reconcile/balance-check.exports.test.ts` (BC1, TM1), which then also has the new names. All of BC2 to BC12 and TM2 to TM12
+T113, which built the functions of `src/reconcile`, could change exactly one check in an approved test, its title included: the list of
+exports in `src/reconcile/balance-check.exports.test.ts` (BC1, TM1), which now also has the new names. All of BC2 to BC12 and TM2 to TM12
 hold unchanged.
 
-The task that builds the command's part changes this in the other sections of this SPEC:
+T114, which builds the command's part, changed this in the other sections of this SPEC, in its spec phase:
 
 - §Push command: the new field of `PushCommandIo`; §Arguments, §Messages and §Config options: `--show-amounts`; §Order of a command: steps 1, 7 and
   12; §Output: the lines, and that with `--show-amounts` a day and a difference are printed; §Exit codes: `mismatch` and `error`; §Imports and
@@ -627,7 +644,7 @@ The task that builds the command's part changes this in the other sections of th
   as missing by then. In the second round it is `unconfirmed`, and the push still gives 0.
 - `src/push-command/CLAUDE.md`: the invariants about the exit codes and the output, and the import list.
 
-Its tests phase may change exactly these approved tests and helpers, each only as far as the list above asks:
+The tests phase of T114 may change exactly these approved tests and helpers, each only as far as the list above asks:
 
 | File | What |
 |---|---|
@@ -652,11 +669,12 @@ uses a real server, the real library, the instance config or a real key.
 - [ ] PC1 `src/push-command/index.ts` exports exactly `runPushCommand` and the type `PushCommandIo`. The module imports
       only the five index files in §Imports and disk, no `node:` built-in and no package. `package.json` has no new
       dependency. Amended by T062: the entry file `main.ts` and its script are the exception (PE1). Amended by T084: six
-      index files (PS1).
+      index files (PS1). Amended by T114: seven, with `src/reconcile`, from which only the two functions of BA12 are taken.
 - [ ] PC2 Each case of §Arguments that is refused gives 1 with the usage message, and a relative records path or one
       with a `..` segment gives 1 with its message. `--preview --records F` and `--records F --preview` are accepted.
       In each refused case `createClient` is not called, and no message holds a distinctive marker from the arguments.
-      Amended by T084: another usage message, and two cases that are no longer refused (PS2).
+      Amended by T084: another usage message, and two cases that are no longer refused (PS2). Amended by T114: the usage
+      message of §Messages, and the refusals of `--show-amounts` (BA10).
 - [ ] PC3 Each rule of §Records file gives 1 with its message: a missing file, a symbolic link, a file of
       `MAX_RECORDS_FILE_BYTES` + 1 bytes, `{`, a top-level list, an extra top-level key, `_synthetic` false or `"true"`,
       a record without `description` or with an extra key, an `amount` of 0.5, a `status` of `"settled"`, an empty
@@ -681,10 +699,11 @@ uses a real server, the real library, the instance config or a real key.
 - [ ] PC8 Every line of `out` and `err` matches one of the forms of §Output and §Messages: the summary in config order
       with kept counts per reason and file positions for `invalid`, and one `call` line per client call, `close`
       included. With distinctive markers in record ids, descriptions, amounts, the Actual account ids, the budget id,
-      the API key, the password, the server address and every path, no line holds a marker.
+      the API key, the password, the server address and every path, no line holds a marker. Amended by T114: the forms of
+      §Output include those of the lines about the balances.
 - [ ] PC9 The exit code follows §Exit codes for each of: all `done`; all `planned`; a stop at `sync`; a `closeError`;
       `invalid`; `too-many-deletes`; an issue `not-found` and one `closed`, each alone; an issue `unmapped` beside a
-      `done` account (0); a failed save; a signal.
+      `done` account (0); a failed save; a signal. Amended by T114: a balance that is `mismatch` or `error` gives 2 (BA11).
 - [ ] PC10 `runPushCommand` never rejects: when `createClient` throws, the result is 1; when a fake client call throws
       or `out` and `err` throw on every line, the command still resolves with 0, 1 or 2. Whenever `open` was called,
       `close` was called before the promise resolved.
@@ -711,10 +730,11 @@ with synthetic documents of the form `IngestRecord`. Without `--records` unless 
 
 - [ ] PS1 (amends PC1) The module imports only the six index files of §Imports and disk, and from `src/ingest` no value but
       `storedRecords`. `index.ts` exports the same names as before, and the type `PushCommandIo` is unchanged. `package.json`
-      has no new dependency and the same script `finance:push`.
+      has no new dependency and the same script `finance:push`. Amended by T114: seven index files, and `PushCommandIo` has the
+      field `stdoutIsTerminal`; `index.ts` still exports the same names.
 - [ ] PS2 (amends PC2) No arguments, and `--preview` alone, are accepted and use the stored records. Every other refused case of
       PC2 still gives 1, now with `usage: [--preview] [--records <absolute path>]`. A wrong argument is refused before the
-      config is read.
+      config is read. Amended by T114: the usage message is `usage: [--preview] [--records <absolute path>] [--show-amounts]`.
 - [ ] PS3 With pending, booked and vanished records stored for two mapped accounts, a push creates exactly one entry for each
       pending or booked record from the start date on, in the Actual account of its own account, with the record's id and its
       amount in øre unchanged. It gives 0 and saves the lists. The same command again makes no `create`, `update`, `remove` or
@@ -738,9 +758,11 @@ with synthetic documents of the form `IngestRecord`. Without `--records` unless 
 - [ ] PS9 With distinctive markers in the id, keys, description, `fields` and `rawRef` and a distinctive amount of stored records,
       valid and not valid, no line of `out` or `err` holds a marker, and every line has a form of §Output or §Messages. The
       import data of every account (state, revision, records, events, balances) is the same before and after each command.
+      Amended by T114: the forms of §Output include those of the lines about the balances.
 - [ ] PS10 (amends PE3) `main.ts` started from another working directory: `--records` without a path gives 1 and the usage
       message (E3 as amended); no arguments with a config without a mapped account gives 0 and `no account is mapped to
-      Actual` (E8); no arguments with a stored record and the refusing server gives 2 and the output of E5 (E9).
+      Actual` (E8); no arguments with a stored record and the refusing server gives 2 and the output of E5 (E9). Amended by
+      T114: in E9 the two lines `balance of <id>: unknown, not-pushed` follow the output of E5.
 - [ ] PS11 The examples D1 to D10, E3 as amended, E8 and E9 pass as tests; every fixture carries `"_synthetic": true`.
 
 Not a test: H11 to H14 of §Check by hand are done by the user of the app before first use.
@@ -790,8 +812,8 @@ are in the task file of T062. H11 to H14 (T084) are done before first use and ho
 
 ### Balance in Actual (T111)
 
-BA1 to BA7 belong to T113, for `src/reconcile`, with its tests in that module; BA8 to BA12 to the task for the command, which is not
-built yet. BA2 to BA5 and BA7 need no store. The command's tests use the setup of PS3 to PS9.
+BA1 to BA7 belong to T113, for `src/reconcile`, with its tests in that module; BA8 to BA12 to T114, for the command. BA2 to BA5 and
+BA7 need no store. The command's tests use the setup of PS3 to PS9.
 
 - [ ] BA1 `src/reconcile/index.ts` also exports exactly the seven types and three functions of §Balance in Actual, with these signatures.
       The module imports only what `src/reconcile/SPEC.md` §Privacy and imports allows, so nothing of `src/actual-sync`.
@@ -852,7 +874,8 @@ Also with generated stored records (T084). In some accounts one record is made n
 
 - All of the above holds without `--records` too.
 - The two sources agree: for the same valid records of mapped accounts, once stored and once in a records file, and the same
-  fake, the client calls, `out`, the saved lists and the exit code are the same.
+  fake, the client calls, the saved lists and `out` are the same, `out` apart from the lines about the balances, which only the stored
+  source has (T114). The exit code is the same too, unless a balance is `mismatch` or `error`.
 - An account whose stored records cannot be read never has a `done` or `planned` line, no client call names its Actual account,
   its saved list is unchanged, and the exit code is not 0.
 - No command changes the import data in the store.
@@ -869,9 +892,9 @@ safe range:
 - It agrees with the balance check. With `startDate` on or before the day of every balance and at least two usable ones, `day` equals `to` of
   `compareBalances` for the same data. When `cleared` is `bank` of the first usable balance, `difference` equals its `difference` too.
 
-For the command with generated stored balances, valid and not valid (T111, not built yet):
+For the command with generated stored balances, valid and not valid (T111, built by T114):
 
-- The invariants above hold, "The two sources agree" as amended in §Balance in Actual, "What this changes".
+- The invariants above hold.
 - A push that prints account lines has exactly one `balance of` line for each mapped account. It never says `equal`, `mismatch` or
   `unconfirmed` for an account that is not `done`.
 - Exit code 0 means that no `balance of` line says `mismatch` or `error`.
@@ -911,6 +934,10 @@ Stored records (T084). The same setup, without `--records` unless stated. `A` an
 `B` is booked, 2026-03-06, −9900, "BOOKS 1". `A′` is `A` with an extra key `note`, so it is not valid. Nothing is stored for the
 other accounts unless stated. "`acc-002` as C1" and "`acc-003` as C1" are the lines of example C1.
 
+Since T114, D1, D2, D4, D5, D6, D9 and D10 have two more lines after the account lines, which the table leaves out:
+`balance of acc-001: unknown, not-configured` and `balance of acc-002: unknown, not-configured`, because the setup has no `balance_check`.
+In D6 the first one is `balance of acc-001: unknown, not-pushed`. D3, D7 and D8 have no such lines.
+
 | # | Situation | Fake calls | stdout after the server version | Exit |
 |---|---|---|---|---|
 | D1 first push | no arguments; `A` and `B` stored | as C1 | `acc-001: done, created 2, updated 0, deleted 0, kept 0, differences 0`; `acc-002` and `acc-003` as C1 | 0; saved: `acc-001` the ids of `A` and `B`, `acc-002` `[]` |
@@ -931,13 +958,13 @@ work directory, `step_timeout_ms` 60000, and `main.ts` started with `--disable-s
 |---|---|---|---|---|
 | E1 no flag | `node src/push-command/main.ts --records F` | nothing | only `finance push: start Node.js with --disable-sigusr1` | 1 |
 | E2 flag in the environment | as E1, with `NODE_OPTIONS=--disable-sigusr1` | nothing | as E1 | 1 |
-| E3 no path (amended by T084) | `--records` as the only argument | nothing | `finance push: usage: [--preview] [--records <absolute path>]` | 1 |
+| E3 no path (amended by T084 and T114) | `--records` as the only argument | nothing | `finance push: usage: [--preview] [--records <absolute path>] [--show-amounts]` | 1 |
 | E4 nothing mapped | `--records F`, no account has `actual` | `no account is mapped to Actual` | nothing from the command | 0 |
 | E5 key refused | `--preview --records F`, the refusing server | `acc-001: not done`; `acc-002: not done`; `acc-003: not pushed, unmapped` | `finance push: run stopped at open, account -: unauthorized` | 2 |
 | E6 stopped | `--records F`, the silent server, SIGTERM during `open` | as E5 | `finance push: stopped by a signal` | 2 |
 | E7 stopped many times | as E6, with SIGINT every few milliseconds until the budget copy is gone | as E5 | as E6 | 2 |
 | E8 stored, nothing mapped (T084) | no arguments, no account has `actual` | as E4 | nothing from the command | 0 |
-| E9 stored, key refused (T084) | no arguments, `A` stored for `acc-001`, the refusing server | as E5 | as E5 | 2 |
+| E9 stored, key refused (T084, amended by T114) | no arguments, `A` stored for `acc-001`, the refusing server | as E5, then `balance of acc-001: unknown, not-pushed`; `balance of acc-002: unknown, not-pushed` | as E5 | 2 |
 
 Balance in Actual, `compareWithActual` (T111, built by T113). Amounts are in øre. As in `src/reconcile/SPEC.md` §Synthetic examples, balance `n` has
 number `n`, day 2026-03-0n, the type `"ITBD"` and no reference date, and a record is `(number, booking date, amount)`. `r0` is
@@ -967,7 +994,7 @@ tolerance is 0, `sign` is `owed_negative`, `rules.from` is null and `rules.balan
 | J19 no balance | none | `r0` | 0 | `importedTo` 03-02 | `unknown`, `no-usable-balance` |
 | J20 another type | `[100000, 90000]`, the second of type `"CLBD"` | `r0`, `r2` | 88000 | | balance 2 is not used: `equal`, 03-01, 0 |
 
-Balance in Actual, the command (T111, not built yet). The setup of D1 to D10, but `acc-001` and `acc-002` are at a bank whose profile has
+Balance in Actual, the command (T111, built by T114). The setup of D1 to D10, but `acc-001` and `acc-002` are at a bank whose profile has
 `balance_type` `"ITBD"` and `balance_check` `{"includes_pending": false, "sign": "owed_negative"}`, and the tolerance is 0. For `acc-001` the store
 has `A`, `B` with the `rawRef` `raw:acc-001:1`, an `importedTo` equal to the day of the last balance, and one balance of 990100 with
 number 1 and day 2026-03-10. "Second balance" adds one of 990100 with number 2 and day 2026-03-11. Nothing is stored for `acc-002`, so its line
@@ -1001,7 +1028,7 @@ Command-line arguments (§Arguments):
 |---|---|---|---|---|
 | `--records` | absolute path | absent (the stored records) | Test input: a synthetic records file to push in place of the stored records | `/tmp/example-records.json` |
 | `--preview` | flag | absent (push) | Connect, read and plan, but change nothing and save nothing | `--preview` |
-| `--show-amounts` (T111, not built yet) | flag | absent (no amount and no day) | Show the day and the difference in the lines of §Balance in Actual; refused when stdout is not a terminal | `--show-amounts` |
+| `--show-amounts` (T114) | flag | absent (no amount and no day) | Show the day and the difference in the lines of §Balance in Actual; refused when stdout is not a terminal | `--show-amounts` |
 
 §Balance in Actual (T111) needs no new config option either. It reads the settings of the balance check (`src/reconcile/SPEC.md` §Config
 options): `alerts.balance_mismatch_tolerance_ore`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `accounts[].balance_check_from`,
@@ -1016,8 +1043,8 @@ Technical constants of the module, not config: `MAX_RECORDS_FILE_BYTES` (16_777_
 §Balance in Actual (T111) is built in two parts, in this order, each with its own task:
 
 - T113: Reconcile: compare Actual's cleared balance with the bank's stored balance. The types and the three functions of §Balance in
-  Actual in `src/reconcile` (BA1 to BA7, J1 to J20). Nothing calls them yet.
-- Follow-up task: Push command: show how Actual's balance compares with the bank's. The lines, the exit code and `--show-amounts` (BA8 to BA12,
+  Actual in `src/reconcile` (BA1 to BA7, J1 to J20).
+- T114: Push command: show how Actual's balance compares with the bank's. The lines, the exit code and `--show-amounts` (BA8 to BA12,
   D11 to D21, H15 and H16), with the changes that "What this changes" lists.
 
 Not part of that comparison:
