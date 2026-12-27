@@ -57,7 +57,7 @@ issue, `invalid-schema`, at that path.
       cover `import_max_age_days` absent, valid and invalid, and integers inside, at and outside both bounds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all three steps of the plan are built, without deviations. Ready for the review and the merge gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:**
   - Step 1: "T106: add alerts.import_max_age_days to the config schema and type" (integer from 1 to 3650, default 3; the type stub is gone).
   - Step 2: "T106: add import_max_age_days to the example config" (synthetic value 5).
