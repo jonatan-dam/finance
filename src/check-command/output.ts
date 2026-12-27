@@ -111,9 +111,14 @@ export function needsAttention({ result }: AccountBalanceCheck): boolean {
 
 // ---- Refusals and exceptions (§ Messages, on `err`) ----
 
+/** The only arguments of the command. */
+export type ShowOption = "--show-amounts" | "--show-transfers";
+
 /** Fixed text: it never repeats an argument, which could be a pasted secret. */
-export const USAGE = "usage: [--show-amounts]";
-export const NEEDS_TERMINAL = "--show-amounts needs a terminal as standard output";
+export const USAGE = "usage: [--show-amounts] [--show-transfers]";
+/** Takes only one of the fixed names, so no other argument can come into the message. */
+export const needsTerminal = (option: ShowOption): string =>
+  `${option} needs a terminal as standard output`;
 export const UNEXPECTED = "unexpected error";
 
 /** Takes the kind and never the error itself. */
