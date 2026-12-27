@@ -13,6 +13,7 @@ export type StoreState = {
   readonly pushedListKey: Buffer;
   readonly importKeys: ImportSubkeys;
   readonly consentKey: Buffer;
+  readonly sentAlertsKey: Buffer;
   readonly maxScenarioBytes: number;
   closed: boolean;
 };

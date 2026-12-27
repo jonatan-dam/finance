@@ -2,7 +2,7 @@
 // document holds the Actual account id and the record ids. Each call is one SQLite transaction; every
 // database or crypto failure becomes `{ kind: "storage" }`. Nothing here logs, and no error carries an
 // id, an Actual account id or a document.
-import { checkAccountId } from "./args.js";
+import { checkAccountId, isAscendingStrings } from "./args.js";
 import { fail, openJson, read, StorageFailure, write, type StoreState } from "./calls.js";
 import { pushedListAad, sealBlob } from "./seal.js";
 import type { PushedListRepository } from "./types.js";
@@ -12,20 +12,8 @@ function checkActualAccountId(actualAccountId: unknown): asserts actualAccountId
     throw new RangeError("actualAccountId must be a non-empty string");
 }
 
-/** An array of strings in strictly ascending code-unit order (sorted, no repeats). */
-function isIdList(ids: unknown): ids is readonly string[] {
-  if (!Array.isArray(ids)) return false;
-  let previous: string | null = null;
-  for (const id of ids as readonly unknown[]) {
-    if (typeof id !== "string") return false;
-    if (previous !== null && !(previous < id)) return false;
-    previous = id;
-  }
-  return true;
-}
-
 function checkIds(ids: unknown): void {
-  if (!isIdList(ids))
+  if (!isAscendingStrings(ids))
     throw new RangeError("ids must be an array of strings in strictly ascending order");
 }
 
@@ -42,7 +30,7 @@ function openDocument(key: Buffer, accountId: string, blob: unknown): ListDocume
   const doc = value as { actualAccountId: unknown; ids: unknown };
   if (typeof doc.actualAccountId !== "string" || doc.actualAccountId === "")
     throw new StorageFailure();
-  if (!isIdList(doc.ids)) throw new StorageFailure();
+  if (!isAscendingStrings(doc.ids)) throw new StorageFailure();
   return { actualAccountId: doc.actualAccountId, ids: doc.ids };
 }
 

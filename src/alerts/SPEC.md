@@ -170,8 +170,8 @@ have no wrong input: what they get comes from `checkBalances`, from these rules 
 
 #### What the app remembers
 
-The app keeps one list: the keys of the alerts that were sent. Only `src/store` writes to disk (ADR 0003), so a follow-up task of that
-module specifies and builds this. The store must offer:
+The app keeps one list: the keys of the alerts that were sent. Only `src/store` writes to disk (ADR 0003), so that
+module offers this, as `sentAlerts` of an open store (`src/store/SPEC.md` §Sent alerts, T109). The requirements:
 
 - **Read** the whole list with its revision. Nothing saved gives an empty list and revision 0.
 - **Replace** the whole list in one transaction, only if the revision is still the one that was read.
@@ -762,7 +762,7 @@ Not planned here:
 - An account of which only the balance fails gives no alert [U: decision]. The balance check then has no newer balance to compare, and its
   line does not say so.
 - While the list of sent keys cannot be read, no alert is sent, and only exit code 2 says so. Whether the user of the app needs a way to
-  start again with an empty list is for the spec of the store to decide [U].
+  start again with an empty list is an open question of `src/store/SPEC.md`; there is none now [U] (T109).
 - The text for the tax-card gap says in which direction the tax card is wrong, but no amount [U: decision]. If that is too much for a mail,
   one text for both directions would do.
 - An alert depends on the alert command being started. When the scheduler stops altogether, nothing is sent and nothing says so [U]. When only

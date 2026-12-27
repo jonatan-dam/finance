@@ -20,7 +20,8 @@ Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with
 Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
 `user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
 `src/store/schema.ts` (a format version, not a financial value). T061 adds migration 2 and makes it 2
-(§Pushed lists). Migration 3 makes it 3 (§Import data, T064), and migration 4 makes it 4 (§Consents, T070).
+(§Pushed lists). Migration 3 makes it 3 (§Import data, T064), migration 4 makes it 4 (§Consents, T070), and
+migration 5 makes it 5 (§Sent alerts, T109).
 
 Version 1 (migration 1):
 
@@ -723,6 +724,81 @@ null with a revision of at least 1, so only revision 0 means that nothing is sav
 - Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
 - The calls do not log. No error carries a bank id, a revision or any part of a document.
 
+<a id="sent-alerts"></a>
+
+### Sent alerts
+
+One sealed list for `src/alerts/SPEC.md` §What the app remembers: the keys of the alerts that were sent, so that the user of the
+app gets each alert once and not at every run (T109). The keys hold ids, days and, for the tax-card gap, amounts, so nothing but a
+revision is plain text. Store may not import `alerts`; a key is any string here, so a new kind of alert needs no change in store.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** The stored list. `revision` is 0 and `keys` is `[]` when nothing is saved. */
+export type SentAlerts = { readonly revision: number; readonly keys: readonly string[] };
+
+/** The one list of keys of sent alerts. Each call is atomic; the list is encrypted at rest. */
+export type SentAlertRepository = {
+  /** The whole list with its revision. */
+  get(): Promise<MoneyResult<SentAlerts, RepositoryError>>;
+  /** Replaces the whole list if the stored revision equals `revision` (0: none yet). Returns the new revision. */
+  save(revision: number, keys: readonly string[]): Promise<MoneyResult<number, RepositoryError>>;
+};
+
+/** (T015; T061; T064; T070; T109 adds `sentAlerts`) An open store. Fields not shown are unchanged. */
+export type Store = {
+  // ...scenarios, pushedLists, imports, consents and close, unchanged...
+  readonly sentAlerts: SentAlertRepository;
+};
+```
+
+`src/store/index.ts` also exports the types `SentAlertRepository` and `SentAlerts`. No function is added. `sentAlerts` is a
+required field of `Store`, as `consents` is.
+
+#### Rules
+
+**Valid list.** An array of strings in strictly ascending code-unit order (`<`), so sorted and without repeats, as both lists of
+`planAlerts` are. The empty array is valid, and so is every string: the empty one, and one with a lone surrogate. Store does not
+check the form of a key, and never sorts a list or removes a key.
+
+**Schema** (migration 5, T109). `SUPPORTED_SCHEMA_VERSION` becomes 5. Stores at versions 1 to 4 are migrated when they are opened,
+by the rules of §Scenarios ("Open", step 6); what they hold stays as it is.
+
+```sql
+CREATE TABLE sent_alerts (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+```
+
+The table has at most one row, with `id` 1. The file therefore shows how often the list was saved and about how long it is, but not
+how many keys it has or what they are (ADR 0011).
+
+**Encryption.** As in §Encryption, with the subkey info `"finance-store/sent-alerts/v1"` and the associated data
+`"sent-alerts\0" + revision` (revision in decimal). The sealed text is `JSON.stringify(keys)`.
+
+**Arguments** (programmer errors: the promise rejects with `RangeError`, nothing is read or written, and the message names the
+argument only). `revision` is a safe integer ≥ 0. `keys` is a valid list. They are checked in that order, before the database is used.
+
+**Calls.** Each call is one SQLite transaction (`BEGIN IMMEDIATE` for `save`, a plain read for `get`).
+
+- `get`: no row gives revision 0 and `[]`. A row whose blob fails to open, or whose text is not JSON of a valid list, gives
+  `storage`. It is never read as an empty list.
+- `save`, in this order:
+  1. A stored revision (0 without a row) other than `revision` gives `revision-conflict`.
+  2. A stored list that `get` cannot read gives `storage`. So `save` never replaces it, which differs from §Consents: a list that is
+     lost makes every old alert go out again, and that must not happen without a decision of the user of the app.
+  3. A new revision above `Number.MAX_SAFE_INTEGER` gives `storage`.
+  4. Otherwise the row is written with `revision + 1` and a freshly sealed list, and `revision + 1` is returned. This also holds
+     when the list equals the stored one.
+- There is no call that removes the row. Forgetting every key is a `save` with `[]`, so the revision keeps rising and a late `save` of
+  another process never succeeds.
+- There is no size limit beyond SQLite's own. Returned values are fresh on every call.
+- Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
+- The calls do not log. No error carries a key, a revision or any part of the list.
+
 ## Acceptance criteria
 
 ### Withholding tables (T009)
@@ -859,7 +935,8 @@ Open, schema and encryption
       and the `key-check` row exist (POSIX only). Amended in T061 (PL2): `user_version` is 2, and the
       table `pushed_lists` exists too. Amended in T065 (IM2): `user_version` is 3, and the five tables
       of migration 3 exist too. Amended in T071 (CO2): `user_version` is 4, and the table
-      `bank_consents` exists too.
+      `bank_consents` exists too. Amended in T109 (SA2): `user_version` is 5, and the table
+      `sent_alerts` exists too.
 - [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
       their modes after open (POSIX only).
 - [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
@@ -868,6 +945,7 @@ Open, schema and encryption
       and the file bytes are unchanged. Amended in T061 (PL2): `user_version` 3 gives `found: 3,
       supported: 2`. Amended in T065 (IM2): `user_version` 4 gives `found: 4, supported: 3`.
       Amended in T071 (CO2): `user_version` 5 gives `found: 5, supported: 4`.
+      Amended in T109 (SA2): `user_version` 6 gives `found: 6, supported: 5`.
 - [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
       version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
       changed.
@@ -968,7 +1046,8 @@ criteria, and every test that sets a version above the supported one uses 3. The
       `pushed_lists` gives `open-failed`, and its `user_version` stays 1. Amended in T065 (IM2): the new store and the
       migrated one have `user_version` 3 and also the five tables of migration 3, and the version that is too new is 4,
       with `supported: 3`. Amended in T071 (CO2): they have `user_version` 4 and also the table `bank_consents`, and the
-      version that is too new is 5, with `supported: 4`.
+      version that is too new is 5, with `supported: 4`. Amended in T109 (SA2): they have `user_version` 5 and also the
+      table `sent_alerts`, and the version that is too new is 6, with `supported: 5`.
 - [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
       pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
       saving one account leaves another account's list unchanged; a list is still there after closing and reopening
@@ -1001,7 +1080,9 @@ uses 4. The implementer changes no test.
       file bytes unchanged. A version-2 store that already holds a table `balances` gives `open-failed`, stays at
       version 2 and gets none of the other new tables. A version-2 store opened with another key gives `wrong-key`, and
       its file bytes are unchanged. Amended in T071 (CO2): the new store and the migrated ones have `user_version` 4 and
-      also the table `bank_consents`, and the version that is too new is 5, with `supported: 4`.
+      also the table `bank_consents`, and the version that is too new is 5, with `supported: 4`. Amended in T109 (SA2):
+      they have `user_version` 5 and also the table `sent_alerts`, and the version that is too new is 6, with
+      `supported: 5`.
 - [ ] IM3 `commit` and the reads behave as in the Import data examples, also after closing and reopening. Changes to one
       account never change what another account's reads return, also when both use the same record id, numbers and day.
       Changing a returned value, or an argument after `commit` resolves, does not change what is stored.
@@ -1037,7 +1118,9 @@ one uses 5. The implementer changes no test.
       the test, each holding what its version can hold, open with `ok` at `user_version` 4, and their contents read back
       unchanged. `user_version` 5 gives `{ kind: "schema-too-new", found: 5, supported: 4 }` with the file bytes
       unchanged. A version-3 store that already holds a table `bank_consents` gives `open-failed` and stays at version 3.
-      A version-3 store opened with another key gives `wrong-key`, and its file bytes are unchanged.
+      A version-3 store opened with another key gives `wrong-key`, and its file bytes are unchanged. Amended in T109 (SA2):
+      the new store and the migrated ones have `user_version` 5 and also the table `sent_alerts`, and the version that is
+      too new is 6, with `supported: 5`. A store that stops at version 3 does not get the table `sent_alerts`.
 - [ ] CO3 `get`, `save` and `bankIds` behave as in the Consents examples, also after closing and reopening. Changing a
       returned value, or an argument after `save` resolves, does not change what is stored.
 - [ ] CO4 Of two `save` calls with the same `revision`, made through two open stores on one file, exactly one succeeds and
@@ -1057,6 +1140,49 @@ one uses 5. The implementer changes no test.
 - [ ] CO7 Every Consents example below passes as a test; every fixture carries `"_synthetic": true` where it has a place
       for it.
 
+### Sent alerts (T109)
+
+Tests use temporary directories, synthetic keys of alerts and synthetic data keys. The schema version becomes 5, which amends S9,
+S12, PL2, IM2, CO2, Scenarios examples 1 and 13, and CK6 of `src/check-command/SPEC.md`. The test-writer of T109 updates the
+tests of those criteria, and every test that names 5 as the version that is too new uses 6. The implementer changes no test. The
+approved files that change:
+
+- `src/store/scenarios.open.test.ts`, `src/store/scenarios.repository.test.ts`, `src/store/pushed-lists.test.ts`,
+  `src/store/import-data.open.test.ts` and `src/store/consents.open.test.ts`: the version, the version that is too new, and the list of
+  tables. `import-data.open.test.ts` also builds the SPEC's tables from the SQL of every migration.
+- `tests/helpers/import-data.ts`: the list of all tables (`ALL_TABLES`).
+- `src/check-command/run.results.test.ts`: CK6 expects a row in every table, so its store gets a saved list of sent alerts too.
+
+- [ ] SA1 `src/store/index.ts` also exports the types `SentAlertRepository` and `SentAlerts`, and an open store has `sentAlerts` with
+      exactly the functions `get` and `save`. The other repositories behave as before: saving the list changes no row of another
+      table, and their writes do not change the row of the list.
+- [ ] SA2 A new store has `user_version` 5 and exactly the tables of migrations 1 to 5, and `sent_alerts` has the columns and the key
+      of §Sent alerts and refuses an `id` other than 1 and a revision below 1. Stores of version 1, 2, 3 and 4 made by the test, each
+      holding what its version can hold, open with `ok` at `user_version` 5, and no earlier row changes. `user_version` 6 gives
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the file bytes unchanged. A version-4 store that already holds a table
+      `sent_alerts` gives `open-failed`, stays at version 4 and keeps its rows. A version-4 store opened with another key gives
+      `wrong-key`, and its file bytes are unchanged.
+- [ ] SA3 `get` and `save` behave as in the Sent alerts examples, also after closing and reopening. A list with the empty string, a lone
+      surrogate, `"\u{10000}"` before `"\uffff"` (code-unit order) and a key of an unknown form reads back exactly. Changing a returned
+      value, or the input array after `save` was called, does not change what is stored.
+- [ ] SA4 Of two `save` calls with the same `revision`, made through two open stores on one file, exactly one succeeds and the other
+      gives `revision-conflict`; the first store then reads the list that was saved. This holds for revision 0 and for a later one.
+      When the test has sealed a valid list for the revision `Number.MAX_SAFE_INTEGER`, `get` reads it and a `save` with that revision
+      gives `storage`. So does a `save` with `busyTimeoutMs` 0 while another connection holds a write lock. None of these failures
+      changes a row.
+- [ ] SA5 After a `save` whose keys hold distinctive markers, no file in the store directory contains a marker as UTF-8, nor the key
+      bytes. Two saves of the same list store different blobs. A stored blob opens in the test with the subkey and the associated
+      data of §Sent alerts, and holds exactly the JSON text of the list.
+- [ ] SA6 Each of these stored rows gives `storage` from `get`, and from `save` with the revision of the row, and the row stays as it is:
+      a blob with one flipped byte; a row whose revision the test has changed; a valid list sealed with the subkey of another table;
+      and texts that the test sealed for the row: one that is not JSON, `null`, `{}`, `"a"`, `["a", 1]`, `["b", "a"]` and
+      `["a", "a"]`. A `save` with another revision than that of the row gives `revision-conflict`, and the row stays as well.
+- [ ] SA7 `save` rejects with `RangeError` for the revisions −1, 1.5, `NaN`, 2^53 and `"1"`, and for `keys` that are not an array
+      (`undefined`, `null`, a string, an object), have a hole, hold a number, are out of order or repeat a key. The message names
+      `revision` or `keys`; with both wrong it names `revision`. Nothing is written, and no message holds a marker from an argument.
+      After `close()`, both calls with valid arguments give `storage`. No call writes to `console`.
+- [ ] SA8 Every Sent alerts example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
@@ -1065,7 +1191,9 @@ one uses 5. The implementer changes no test.
   Scenario documents are sealed one by one with AES-256-GCM (§ Encryption, T015); ids and revisions
   are plain text. Pushed lists are sealed the same way; only the account id is plain text (T061).
   Import data are sealed the same way; plain text are only the columns listed in § Import data (T064).
-  Consent documents are sealed the same way; plain text are only the bank id and the revision (T070). The baseline file is the user's plain JSON file, which store only reads.
+  Consent documents are sealed the same way; plain text are only the bank id and the revision (T070).
+  The list of sent alerts is sealed the same way; plain text are only the fixed row id and the revision (T109).
+  The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
 - Migrations are forward-only and tested on synthetic data.
 - Tests use temporary databases with synthetic data only.
@@ -1134,6 +1262,15 @@ Consents (property test, T070):
 - The revision of a bank grows by exactly 1 per successful `save`, and a revision that was replaced is never accepted again.
 - For any document, opening the stored blob with another key, or for another bank id or revision, fails (T071).
 
+Sent alerts (property tests, T109):
+- Model test: for any sequence of `get` and `save` calls with any valid lists and any expected revisions, every result equals that
+  of an in-memory pair of a revision and a list. The same holds after closing and reopening the store between any two calls.
+- The revision grows by exactly 1 per successful `save`, and a revision that was replaced is never accepted again. A call that fails
+  or rejects changes nothing.
+- For any array of strings that is not strictly ascending, `save` rejects and the stored row stays as it is.
+- For any list, opening the stored blob with another key or for another revision fails. When the JSON text has at least 16 bytes, the
+  blob does not contain it.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. The zip `Z` is built in the test: one deflate
@@ -1171,7 +1308,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 
 | # | Call | Expected |
 |---|---|---|
-| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065, 4 since T071) |
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065, 4 since T071, 5 since T109) |
 | 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
 | 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
 | 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
@@ -1183,7 +1320,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
 | 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
-| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4`; since T109: version 6, `found: 6, supported: 5` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
 | 15 | `openStore({ ...O, busyTimeoutMs: 2_147_483_648 })` | rejects with `RangeError` (T076) |
 
@@ -1265,6 +1402,25 @@ is the `value` of an `ok` result.
 | K6 | `c.get("Bank-B")`; `c.save("bank-b", 2, undefined)` | rejects with `RangeError`; rejects with `TypeError` |
 | K7 | the test copies the row of `bank-b` to `bank-d`, then `c.get("bank-d")` | error `storage` |
 | K8 | `c.save("bank-a", 1, null)`, then `c.get("bank-a")` | value `2`; `{ revision: 2, document: null }` |
+
+### Sent alerts (T109)
+
+`O` as in the Scenarios examples. `a` is `store.sentAlerts` of `openStore(O)`. The rows run in order on one store; "value" is the
+`value` of an `ok` result. The keys are synthetic; `other:x` has a form that no alert has.
+
+| # | Call | Expected |
+|---|---|---|
+| N1 | `a.get()` on a new store | value `{ revision: 0, keys: [] }` |
+| N2 | `a.save(0, ["consent-ending:14:c1"])`, then `a.get()` | value `1`; `{ revision: 1, keys: ["consent-ending:14:c1"] }` |
+| N3 | `a.save(0, ["other:x"])`, then `a.get()` | error `revision-conflict`; as in N2 |
+| N4 | `a.save(1, ["consent-ending:14:c1", "consent-ending:3:c1", "other:x"])`, then `a.get()` | value `2`; revision 2 with the three keys in that order |
+| N5 | `a.save(2, ["other:x", "consent-ended:c1"])` | rejects with `RangeError`; the list is as in N4 |
+| N6 | `a.save(2, ["other:x", "other:x"])` | rejects with `RangeError`; the list is as in N4 |
+| N7 | `close()`, reopen with `O`, then `a.get()` | as in N4 |
+| N8 | `a.save(2, [])`, then `a.get()` | value `3`; `{ revision: 3, keys: [] }` |
+| N9 | `a.save(3, [])` | value `4` |
+| N10 | `a.save(9, [])` | error `revision-conflict`; still revision 4 |
+| N11 | the test sets the stored revision to 5, then `a.get()`, `a.save(5, [])` and `a.save(4, [])` | errors `storage`, `storage` and `revision-conflict`; the row is unchanged |
 
 ## Config options
 
@@ -1349,6 +1505,13 @@ T070 (Consents):
 - The form of the document and every rule about sessions (`src/consent-command/SPEC.md`); any migration other than 4.
 - Removing a row; overwriting the free pages that a replaced document leaves in the file (its blob stays sealed).
 
+T109 (Sent alerts):
+- Calling it: the alert command, which has its own follow-up tasks (`src/alerts/SPEC.md` § Out of scope).
+- Any rule about alerts: which are due or over, and the form of a key (`src/alerts`).
+- Removing old keys, a list of past alerts, and storing the time or the text of a message.
+- A way to delete, repair or start again with a list that cannot be read (§Open questions); any migration other than 5.
+- A new config option: the list has none.
+
 T076 (wrong input):
 - Any change to the schema, the encryption, stored data or the exported types; other values of the constants that
   callers pass.
@@ -1393,7 +1556,8 @@ T076 (wrong input):
 - A `pushed` list only grows, apart from the ids of deleted entries, and is sealed whole on every save
   [L]. Ten years of a busy account stay far below SQLite's limits [L], so no size limit is set (T061).
 - A store at version 2 is refused by an older build of the app (`schema-too-new`). Going back to such
-  a build needs a backup from before the migration [L] (T061). The same holds for versions 3 (T064) and 4 (T070).
+  a build needs a backup from before the migration [L] (T061). The same holds for versions 3 (T064), 4 (T070) and 5
+  (T109).
 - `record_key` shows that two rows, for example in two copies of the file, have the same record id, but not the id
   [L]. This is accepted, because a random key per record would need a scan of all rows to find a record (T064).
 - `records` opens every record of an account on each call. That is fast enough for ten years of a busy account [L];
@@ -1402,4 +1566,11 @@ T076 (wrong input):
   an error [L]. Sealing shows a changed or moved document, not an old one in its own place. For a state, the old
   revision must be put back too. This holds for scenarios and pushed lists as well, and is accepted, because it needs
   write access to the private data directory [U: decision] (T065). For consents it can bring back a session that was
-  already ended, or hide one that is still open; this is accepted for the same reason [U: decision] (T071).
+  already ended, or hide one that is still open; this is accepted for the same reason [U: decision] (T071). For the list of sent
+  alerts it can make old alerts go out again, or bring back a key that was over, so that a new alert with that key is not sent;
+  this is accepted for the same reason [U: decision] (T109).
+- Whether the user of the app needs a way to start again with an empty list of sent alerts when the stored one cannot be read [U].
+  Recommended: not now. Until then no alert is sent, and exit code 2 of the alert command says so. Such a way replaces stored data
+  that cannot be read, so it is a decision of the user of the app and needs a task of its own (T109).
+- The list of sent alerts grows by a few keys per consent and one per gap [L] (`src/alerts/SPEC.md` §What the app remembers) and is
+  sealed whole on every save. That stays far below SQLite's limits [L], so no size limit is set (T109).

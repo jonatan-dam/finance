@@ -4,7 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { KEY_CHECK_AAD, KEY_CHECK_PLAINTEXT, sealBlob } from "./seal.js";
 
 /** Highest schema version this code knows (a format version, not a financial value). */
-export const SUPPORTED_SCHEMA_VERSION = 4;
+export const SUPPORTED_SCHEMA_VERSION = 5;
 
 /** Schema version written by migration 1. */
 const MIGRATION_1_VERSION = 1;
@@ -52,6 +52,14 @@ CREATE TABLE balances (
 const MIGRATION_4_SQL = `
 CREATE TABLE bank_consents (
   bank_id TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL CHECK (revision >= 1),
+  document BLOB NOT NULL
+) WITHOUT ROWID;
+`;
+
+const MIGRATION_5_SQL = `
+CREATE TABLE sent_alerts (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
   revision INTEGER NOT NULL CHECK (revision >= 1),
   document BLOB NOT NULL
 ) WITHOUT ROWID;
@@ -124,4 +132,9 @@ export function runMigration3(db: DatabaseSync): void {
 /** Migration 4, from version 3 (T071): the table `bank_consents`. */
 export function runMigration4(db: DatabaseSync): void {
   migrate(db, 3, MIGRATION_4_SQL);
+}
+
+/** Migration 5, from version 4 (T109): the table `sent_alerts`. */
+export function runMigration5(db: DatabaseSync): void {
+  migrate(db, 4, MIGRATION_5_SQL);
 }

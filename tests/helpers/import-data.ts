@@ -50,12 +50,13 @@ export const IMPORT_TABLES = [
 
 export type ImportTable = (typeof IMPORT_TABLES)[number];
 
-/** Every table of a version-4 store (migrations 1 to 4), sorted by name. */
+/** Every table of a version-5 store (migrations 1 to 5), sorted by name. */
 export const ALL_TABLES = [
   ...IMPORT_TABLES,
   "bank_consents",
   "pushed_lists",
   "scenarios",
+  "sent_alerts",
   "store_meta",
 ].sort();
 

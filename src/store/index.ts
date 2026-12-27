@@ -1,5 +1,5 @@
 // Public API of src/store (SPEC.md). Withholding tables (T009); Scenarios (T015); Access link file (T032);
-// Pushed lists (T061); Import data (T065); Consents (T071).
+// Pushed lists (T061); Import data (T065); Consents (T071); Sent alerts (T109).
 export { withholdingTablesPath } from "./args.js";
 export { fetchWithholdingTables } from "./fetch.js";
 export { loadWithholdingTables } from "./load.js";
@@ -23,6 +23,8 @@ export type {
   RepositoryError,
   ScenarioRecord,
   ScenarioRepository,
+  SentAlertRepository,
+  SentAlerts,
   Store,
   StoreOpenError,
   TablesError,

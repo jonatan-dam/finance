@@ -15,6 +15,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   changes or none. A record id is financial data: it is stored only sealed and as a keyed hash.
 - Consent documents (T070; SPEC § Consents, ADR 0020) hold session ids: one sealed document per bank, and only the bank id
   and the revision are plain text. No call removes a row, so an old revision is never valid again.
+- The keys of sent alerts (T109; SPEC § Sent alerts) are one sealed list in one row; only its revision is plain text. A list that
+  cannot be read is an error: never read as empty, and never replaced by `save`.
 - Migrations other than 1 run after the key check, so a wrong key never changes the file.
 - The baseline file is read only: never created, written or followed through a symlink (T015). Opening it never waits,
   also not for a named pipe (T076).

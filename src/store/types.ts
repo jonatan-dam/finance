@@ -162,6 +162,8 @@ export type Store = {
   readonly imports: ImportRepository;
   /** One sealed document per bank (T070, T071, SPEC § Consents). */
   readonly consents: ConsentRepository;
+  /** The keys of the alerts that were sent (T109, SPEC § Sent alerts). */
+  readonly sentAlerts: SentAlertRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
@@ -254,6 +256,19 @@ export type ConsentRepository = {
   ): Promise<MoneyResult<number, RepositoryError>>;
   /** Every bank id with a saved document, ascending. Opens no document. */
   bankIds(): Promise<MoneyResult<readonly string[], RepositoryError>>;
+};
+
+// ---- Sent alerts (T109): src/store/SPEC.md § Sent alerts ----
+
+/** The stored list. `revision` is 0 and `keys` is `[]` when nothing is saved. */
+export type SentAlerts = { readonly revision: number; readonly keys: readonly string[] };
+
+/** The one list of keys of sent alerts. Each call is atomic; the list is encrypted at rest. */
+export type SentAlertRepository = {
+  /** The whole list with its revision. */
+  get(): Promise<MoneyResult<SentAlerts, RepositoryError>>;
+  /** Replaces the whole list if the stored revision equals `revision` (0: none yet). Returns the new revision. */
+  save(revision: number, keys: readonly string[]): Promise<MoneyResult<number, RepositoryError>>;
 };
 
 /** Arguments of `createBaselineSource`; the caller resolves `planner_web.baseline_path_ref`. */
