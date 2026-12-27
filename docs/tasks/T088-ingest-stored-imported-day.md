@@ -57,8 +57,9 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
 - [ ] F43 The examples L1 to L9 pass as tests (the T088 part of F25), and property tests check both T088 invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests gate is next.
-- **Done:** the stub of `storedImportedTo` in `src/ingest/index.ts` and the tests below. Commit "T088: hand-off tests".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** the plan `docs/tasks/T088-plan.md` (3 steps, no open questions). Commit "T088: hand-off plan". Before it, commit
+  "T088: hand-off tests": the stub of `storedImportedTo` in `src/ingest/index.ts` and these tests:
   - `src/ingest/imported-day.test.ts`: the examples L1 to L9 (F43); F38 (dates unchanged, null, another account's state, raw
     responses and records that are not valid); F40; F41; F42 (the signature, and the list of exported types).
   - `src/ingest/imported-day.state.test.ts`: F39, every case that F31 names, each with a valid `importedTo` unless the case is about
@@ -68,12 +69,11 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
     functions, with title and comment, now nine names (F42).
 - Proof: 173 tests in 5 files pass with the throwaway implementation. Shown to fail: 65 on the stubs, 4 on 14 deliberate faults, 1 by
   the type check only. Not checked (names that existed before): 103. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm check:fast`: 65 new tests fail with "not implemented" on the stub, as expected before the
-  implementation. Type check, lint, format and `pnpm fixtures:check` pass.
-- **Files changed:** `src/ingest/index.ts`, `src/ingest/imported-day.test.ts`, `src/ingest/imported-day.state.test.ts`,
-  `src/ingest/imported-day.properties.test.ts`, `src/ingest/dedup.boundaries.test.ts`, `src/ingest/dedup.amounts.test.ts`,
-  `docs/tasks/T088-ingest-stored-imported-day.md`, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/ingest`: 65 of 1015 tests fail with "not implemented" on the stub, as expected
+  before the implementation. `pnpm typecheck` passes. The full `pnpm check` was not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T088-plan.md`, `docs/tasks/T088-ingest-stored-imported-day.md` and
+  `docs/STATUS.md`; in the tests phase also `src/ingest/index.ts` and the five test files above.
 
 ## Decisions and assumptions (with labels)
 - The signature is the one in `src/reconcile/SPEC.md` § Out of scope. [V] (read there)
@@ -90,4 +90,6 @@ real store in a temporary directory, or a fake `ImportRepository` where a store 
 - "No new type" (F42) is tested with the full list of type names that `index.ts` exports, so a later task that adds a type must
   change that list, as for the functions in D23 and D28. [U]
 - The tests use dates from year 0001 to 9999: whether year 0000 is a valid date is not said in the SPEC, and nothing depends on it. [U]
+- The function gets its own file, `src/ingest/imported-day.ts`, and the rule for revision 0 is not moved to a shared helper: that
+  would change approved import code for one line. [U]
 - Not split: 6 criteria. No new config option, public fact, dependency or ADR, and no open question. [U]
