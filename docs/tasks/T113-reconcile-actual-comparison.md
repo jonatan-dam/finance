@@ -29,10 +29,41 @@ Not in this task:
 - Writing or correcting anything in Actual or in the store, storing the result, and an alert for it.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+BA1 to BA7 of `src/push-command/SPEC.md` § Acceptance criteria, Balance in Actual, word for word. "§Balance in Actual", "Wrong input", the
+five rules, the invariants for `compareWithActual` and the rows J1 to J20 are in that file; BC11 is in `src/reconcile/SPEC.md`. BA2 to BA5
+and BA7 need no store. The tests are in `src/reconcile`.
+
+- [ ] BA1 `src/reconcile/index.ts` also exports exactly the seven types and three functions of §Balance in Actual, with these signatures.
+      The module imports only what `src/reconcile/SPEC.md` §Privacy and imports allows, so nothing of `src/actual-sync`.
+- [ ] BA2 Every row J1 to J20 below passes as a test of `compareWithActual`; the fixture carries `"_synthetic": true`.
+- [ ] BA3 A balance that fails one of the five rules has no effect on the result: it is the same as without that balance. Each rule is tested
+      on both sides of its limit, for rule 5 with `day` equal to `startDate` and one day before it. Without a usable balance the result is
+      `unknown` with `no-usable-balance`, also when `cleared` is 0.
+- [ ] BA4 A difference equal to the tolerance is `equal`, in either direction, and one øre more is not. It is then `mismatch` exactly when a
+      second newest usable balance exists and its difference is above the tolerance too, whatever its size and sign, and else
+      `unconfirmed`. `day` and `difference` are always those of the newest usable balance.
+- [ ] BA5 `compareWithActual` throws `RangeError` in each case of "Wrong input", for the first group also when the result would be `unknown`.
+      With `M` = `Number.MAX_SAFE_INTEGER`, one balance of 0 with number 1 and `cleared` 0, records with number 2, booking dates after the
+      day of the balance and the amounts `M`, 1 and −1 give the difference `M` in any order; the amounts `M` and 1 throw in both orders.
+      No message holds a value of the input, and the input is not changed.
+- [ ] BA6 `readStoredBalances` gives the reason of `balanceCheckRules` without a store call when there are no rules. Else it reads the balances
+      and the state once each, in that order, never the records, and gives them as `read`. Each fault in a stored balance that BC11 names
+      and a state that is not valid give `stored-invalid`. An error and a rejection of each read give `storage`, and no further read
+      follows a failure. It never rejects and never calls `commit`.
+- [ ] BA7 `checkActualBalance` returns each `unknown` and `error` of `stored` unchanged. With `read`, it gives the result of `compareWithActual`
+      for the booked records; pending and vanished ones, also with a wrong `rawRef`, have no effect. A wrong `rawRef` of a booked
+      record gives `stored-invalid`, and an amount out of range `amount-out-of-range`. It never throws, and with distinctive markers in
+      the records no `unknown` or `error` result holds one.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done.
+- **Done:** § Balance in Actual in `src/reconcile/SPEC.md`, which refers to the approved rules; BA1 to BA7 copied into this file; the lines
+  that called the part of `src/reconcile` not built yet corrected. Commit "T113: hand-off spec".
+- **Next step:** the spec gate, then the tests phase: tests for BA1 to BA7, the examples J1 to J20 and the invariants for
+  `compareWithActual`, and the one allowed change in `src/reconcile/balance-check.exports.test.ts`.
+- **Failing checks:** none. `pnpm public:check` passes; no code changed, so no tests were run.
+- **Files changed:** `src/reconcile/SPEC.md`, `src/reconcile/CLAUDE.md`, `src/push-command/SPEC.md`,
+  `docs/tasks/T113-reconcile-actual-comparison.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The approved rules stay in `src/push-command/SPEC.md`, and `src/reconcile/SPEC.md` refers to them, because one rule in two places can
@@ -42,3 +73,6 @@ Not started.
 - No new config option, fact, dependency or change to stored data is needed. [V: read 2026-12-27 in the approved section]
 - Where the specs and the module's `CLAUDE.md` say that this part is not built yet, only the words about `src/reconcile` change; the command's
   part stays "not built yet" until its own task. [U]
+- The spec run was unattended, so there was no interview. The approved section was compared with the code of `src/reconcile` as it is: the
+  existing checks of a stored balance, of a `rawRef` and of the config fit it. No rule, criterion or example changed. [V: read 2026-12-27]
+- The lines of `src/actual-sync/SPEC.md` that say "not built yet" stay, because they are about what the command shows. [U]

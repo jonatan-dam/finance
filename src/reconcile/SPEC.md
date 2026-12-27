@@ -6,7 +6,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
 Daily balance checks (computed balance against the bank's balance) and matching transfers between the user's own accounts.
 
-§Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086 and built by T092.
+§Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086 and built by T092. §Balance in Actual,
+which compares the balance in Actual with the bank's stored balance after a push, is specified by T111 and built by T113.
 
 ## Public API (TypeScript signatures)
 
@@ -420,6 +421,34 @@ Alerts do not read the transfers.
 (`src/ingest/SPEC.md` §Keys), so a result is financial data and is never logged. Matching never reads a description, a
 source field or an account number.
 
+<a id="balance-in-actual"></a>
+
+### Balance in Actual
+
+The balance check reads only stored records, so it cannot see what is wrong in Actual itself. This part compares the cleared balance
+that a push read back from Actual with the newest usable stored balance of the bank, for one account. It reads and reports, like the
+rest of this module.
+
+**The approved text is `src/push-command/SPEC.md` §Balance in Actual (T111).** It has the signatures, the rules, the faults and the
+reasons for them, and they are not repeated here. This table says what the module offers and where its rules are; the names in the last
+column are headings there:
+
+| Export of `src/reconcile/index.ts` | What it does | Rules |
+|---|---|---|
+| `readStoredBalances` | Reads the balances and the imported day of one account from the store, and gives them with the rules from the config. Never rejects | "Reading and checking" |
+| `compareWithActual` | Compares the cleared balance with the newest usable stored balance. Pure; throws `RangeError` for wrong input | "What is compared", "Result", "Wrong input" |
+| `checkActualBalance` | Takes what `readStoredBalances` gave and what was pushed, and gives the result of the comparison or a fixed code. Pure; never throws | "Reading and checking" |
+| the types `StoredBalances`, `ActualComparisonInput`, `ActualComparison`, `ActualUnknown`, `ActualCheckError`, `StoredBalancesResult` and `PushedAccount` | Their inputs and results | "Who does what" |
+
+From this SPEC the part uses, unchanged: the types and `balanceCheckRules` of §Balance check, §Which records count for a balance, the
+four rules of §Which balances are used, the sign as in §Gaps, the first checks of §Wrong input, and the checks of a stored balance and
+of a `rawRef` in §Reading the stored data. So a change to one of these changes this part too. Nothing in the balance check or in
+transfer matching changes.
+
+- Actual's balance comes in as an amount, in `cleared`. The module still imports nothing of `src/actual-sync`.
+- §Privacy and imports holds for this part too.
+- Nothing calls these functions yet. The push command will, by "In the push command" there; §Out of scope there has its task.
+
 ## Acceptance criteria
 
 ### Balance check (T085)
@@ -509,6 +538,13 @@ the ones of TM1. TM2 to TM8 need no store; TM9 to TM12 use a fake or temporary s
       source field and `rawRef` of the stored records and in the text of a store rejection, no result holds a marker. (The
       `id`s in the test have none, because a result does hold those.)
 
+### Balance in Actual (T111)
+
+Specified in T111, built in T113. The criteria are BA1 to BA7 of `src/push-command/SPEC.md` §Acceptance criteria, Balance in Actual,
+with their tests in this module. BC1 and TM1 list the exports of the other two parts; with this part, `index.ts` has those and the ones
+of BA1. The tests phase may change exactly one check in an approved test, its title included: the list of exports in
+`src/reconcile/balance-check.exports.test.ts`. BC2 to BC12 and TM2 to TM12 hold unchanged.
+
 ## Invariants
 
 - A mismatch is reported with the difference in øre; it is never auto-corrected.
@@ -551,6 +587,9 @@ that ties occur, and `maxDays` from 0:
 - Records with different absolute amounts have no effect on each other: matching them apart gives the same pairs and
   groups as matching them together.
 - Turning the sign of all amounts round gives the same pairs with `from` and `to` changed over, and the same groups.
+
+The property tests for `compareWithActual` are listed in `src/push-command/SPEC.md` §Invariants. The last one ties it to
+`compareBalances`.
 
 ## Synthetic examples
 
@@ -616,6 +655,10 @@ from `a1` to `b1`, and `[…]` is an ambiguous group. A record that Expected doe
 | T21 zero | `a1` and `b1` 03-02, both with 0 | none |
 | T22 same sign | `a1` 03-02 out, `b1` 03-02 out | none |
 
+### Balance in Actual (T111)
+
+The examples J1 to J20 of `compareWithActual` are in `src/push-command/SPEC.md` §Synthetic examples.
+
 ## Config options
 
 Options are documented generically; owner values live in the private instance config.
@@ -646,6 +689,9 @@ optional, so a config without it still loads:
 The upper bound 31 is a technical range check, not a bank's limit. Fractions, strings, `null` and values out of range are
 rejected when the config is loaded, as everywhere in `src/config`.
 
+§Balance in Actual needs no new option. It reads the fields of the balance check. The first day that is pushed
+(`accounts[].actual.start_date`) comes in as an argument.
+
 ## Out of scope
 
 The balance check is built in parts, in this order. The first three have their own task:
@@ -657,9 +703,9 @@ The balance check is built in parts, in this order. The first three have their o
   `src/core/SPEC.md`. The type does not change, so no approved test does.
 - The check command, by §What runs the check: T090 wrote its SPEC. T093 built the function, and T094 the entry file and the
   new script.
-- Comparing Actual's balance with the bank's balance: T111 wrote its spec, `src/push-command/SPEC.md` §Balance in Actual. A push
-  returns `actualBalance`, which is not stored, so the comparison belongs to a run of the push. Its types and functions will be in
-  this module and reuse the rules above; §Out of scope there lists the tasks that build it.
+- Comparing Actual's balance with the bank's balance: §Balance in Actual. A push returns `actualBalance`, which is not stored, so the
+  comparison belongs to a run of the push. T111 wrote its spec, and T113 builds its types and functions in this module. The command's
+  part is not built yet; `src/push-command/SPEC.md` §Out of scope has its task, and what the comparison leaves out.
 
 Not part of the balance check:
 
