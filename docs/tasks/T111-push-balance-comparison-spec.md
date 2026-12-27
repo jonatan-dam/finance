@@ -79,7 +79,7 @@ BA12 for the one in `src/push-command`.
       the module imports no value but `readStoredBalances` and `checkActualBalance`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Balance in Actual of `src/push-command/SPEC.md` (signatures, rules, lines, exit code, BA1 to BA12, invariants, J1 to J20, D11 to
   D21, H15 and H16, two `Follow-up task:` lines, open questions, and the list of approved tests that the code will change), with the
   matching lines in three other specs and `src/push-command/CLAUDE.md`. Commit: `T111: hand-off spec`. After round 1 of the spec gate:
