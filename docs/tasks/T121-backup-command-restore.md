@@ -33,10 +33,28 @@ Not in this task:
 - Service and timer files, and the install guide.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restore command (T121)".
+
+- [ ] BR1 (amends BC1) Exports, imports, the two values from `src/store`, no use of `openStore`, no new dependency; which approved tests change.
+- [ ] BR2 Every list of arguments but one good name is refused with 1 and never repeated, before the config is read.
+- [ ] BR3 No config, a config that is not valid, one without `backup`, and a backup directory in the repository are refused with 1.
+- [ ] BR4 Each refusal for the secrets gives 1 with its message; the first cause is reported.
+- [ ] BR5 A backup of `runBackupCommand` is restored with 0 and the fixed lines, as one new file with the same data; the backups are unchanged.
+- [ ] BR6 The named backup comes back, also when it is not the newest; an older version is not migrated.
+- [ ] BR7 The fixed line for every kind of `StoreRestoreError`.
+- [ ] BR8 Real causes of those errors give 2 and their line, with both directories unchanged.
+- [ ] BR9 `restoreStoreBackup` is called once with exactly the stated arguments, and not after a refusal.
+- [ ] BR10 Both keys are zeros once `restoreStoreBackup` has returned its promise, and after each failure before that.
+- [ ] BR11 Never rejects, also when the outputs, the input or the call throw; no line holds a marker, the name of a backup or a key.
+- [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for the spec gate.
+- **Done:** § Restore command in `src/backup-command/SPEC.md` (BR1 to BR12, invariants, examples E16 to E25), the amendments of BC1, § Purpose,
+  § Imports and disk, § Config options and § Out of scope there, and the rules of the restore in `CLAUDE.md`. Commit: `T121: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for BR1 to BR12, with the three changes in the approved test of BC1 that BR1 names.
+- **Failing checks:** none (`pnpm check:fast`: types pass, and no test is affected; `pnpm public:check` passes). The full `pnpm check` was not run.
+- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - "Another command restores it, with a test that restores a synthetic store" is part of the goal. [V] (read in `docs/ROADMAP.md`, G7)
@@ -65,3 +83,17 @@ Proposed answers for the spec phase:
 - `src/backup-command/start.ts` stays the only file of the module that imports `src/secret-refs`, so SR1 needs no change. [U]
 - The function never calls `openStore`: a store of an older version is migrated by the next command that opens it. [U]
 - The section says in a line that the entry file is built by T122, and § Out of scope no longer names the restore as work without a task. [U]
+
+Decided in the spec phase, without an interview:
+- Every proposed answer above is used, with the refinements that follow. 12 criteria, so the task is not split. [U]
+- The function is `runRestoreCommand` with a type of its own, `RestoreCommandIo`, without a clock: a restore needs no time. [U]
+- The digits in the name are not checked for being a real time: a file with that name exists or not. [U]
+- The line for a restored store gives only its size and not the name of the backup, so that the rule about arguments has no exception. [U]
+- The lines after a restore go to stdout, so that stderr stays empty with exit code 0. They are fixed: the command does not look into the store. [U]
+- The first next step is `pnpm finance:consent status --check` and not `status` alone. After a renewal that the backup does not know, the store
+  holds a session that has ended with an end date still to come, which `status` alone calls usable. [V] (read in `src/consent-command/SPEC.md`
+  § Give and renew and § Status)
+- Lines on stderr start with `finance restore: `, so that a log tells the two commands apart. [U]
+- The line about imports says that a bank may not give days that far back. How far each bank goes is unknown [?]; the text needs no fact, so
+  `data/facts.json` gets no new entry. [U]
+- `src/store/SPEC.md` stays as it is: its references to § Out of scope of this module still lead to this task. [V] (read there)
