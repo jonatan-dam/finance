@@ -61,7 +61,7 @@ The full text is in `src/investments/SPEC.md` § Acceptance criteria. This task 
 - [ ] IV12 Property tests check every invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done, ready for the spec gate (round 2).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** ADR 0023 (proposed); `src/investments/SPEC.md` with § Entries, § Overview, 12 criteria, invariants, synthetic examples, out of scope and open questions;
   `src/investments/CLAUDE.md`. The second session split the task, because 24 criteria are more than the runner accepts: § File went out of the SPEC with its criteria,
   invariants and examples, and is a follow-up spec task. Nothing else in the rules changed. All commits: `T136: hand-off spec`.
