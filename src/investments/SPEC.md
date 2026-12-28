@@ -150,10 +150,11 @@ Checked in this order; the first failure is returned. "With content" means that 
 | 8 | every draft with a `fundId`, also the one in a movement, but not a `fund` with content | the fund is in `current` | `unknown-fund` |
 | 9 | `fund` with content | no fund in `current` with another id has the same name | `name-taken` |
 
+- A valid calendar date has four digits for the year, `0000` to `9999`, and Gregorian leap years.
 - `today` itself is allowed, and so is every earlier day. There is no lower limit. The caller passes the calendar day in `sync.timezone`.
 - `current` is what `readInvestments` gave for the stored documents. For several entries in one step the caller reads again after each one,
   with the new document at the end of the list.
-- To withdraw a movement, an opening or a value that is not there is allowed and changes nothing.
+- To withdraw a movement, an opening or a value that is not there is allowed and changes nothing in what counts.
 - An amount above the limit is far more likely a typing error than an amount.
 - On success the value is a new object with exactly the keys that the type names, also inside `fund`, `opening` and `movement`. Other keys of
   the draft are left out.
@@ -193,8 +194,13 @@ and `fundId` with `day` for `value`. Entries of a fund that does not count are n
 
 An entry for an earlier day than the newest is put in its place by day.
 
+**The order in which ids were first added** is the order of the first `fund` document with each `fundId`, and of the first `movement` document with each
+`movementId`. A document with null instead of content counts for this order too, and a later correction or withdrawal does not move the id. For movements
+the order runs over all funds, so a movement that is corrected to another fund keeps its place.
+
 **Thrown errors** are programmer errors. `TypeError`, with a message that holds no value: `today` is not a valid calendar date; `documents` is
-not an array; `draft` is not an object with one of the four kinds; `fund`, `opening` or `movement` in it is neither null nor an object.
+not an array; `draft` is not an object with one of the four kinds; `fund`, `opening` or `movement`, the one that belongs to its kind, is neither null nor an object.
+An array is no object here, and a missing key is not null. These are checked before the entry rules, and `today` for every draft. `current` is not checked.
 
 #### Limits
 
@@ -308,7 +314,7 @@ of a fund with later movements. A gain is no taxable gain and no yearly return, 
   funds and later movements.
 - Values from different days are added. `valueDays` shows how far apart they are, and the page shows both days when they differ. A value of 0 is left
   out of `valueDays`, because a fund that was sold long ago would make every total look old.
-- An outdated value is in the sum as it was entered. `outdated` names its fund.
+- An outdated value is in the sum as it was entered. `outdated` names its fund, in the order of the funds.
 
 #### How the value is divided
 
@@ -320,7 +326,7 @@ of a fund with later movements. A gain is no taxable gain and no yearly return, 
   points from the exact one.
 - A share can be 0 with a value above 0. The page then shows "less than 0.01 %".
 - **Groups**: each text in `group` is one group, and all funds without a group are one more, with `group` null. The value of a group is a
-  `PartialSum` over its funds. Its share is the sum of the known shares of its funds, so the groups add up to 100 % too. A group in which no fund
+  `PartialSum` over its funds; `fundIds` and `without` are in the order of the funds. Its share is the sum of the known shares of its funds, so the groups add up to 100 % too. A group in which no fund
   has a value gets `no-value`; else `total-zero` when the total is 0. A group's share is not rounded on its own, so it can be further from
   the exact one than that of a fund: less than 0.01 percentage points for each of its funds that has a value.
 
@@ -348,7 +354,7 @@ T136 writes no code. T138 builds § Entries and § Overview and meets these crit
 - [ ] IV6 One fund, with purchases, sales, payouts and later movements: IO1 to IO7 give the stated figures.
 - [ ] IV7 One fund, with an opening: IO8 to IO12 give the stated figures, `coveredByOpening` included.
 - [ ] IV8 One fund, with something missing: IO13 to IO16 give the stated reasons, and no 0 in place of one.
-- [ ] IV9 Total: IT1 to IT5 give the stated sums, `without`, `valueDays` and `outdated`.
+- [ ] IV9 Total: IT1 to IT6 give the stated sums, `without`, `valueDays` and `outdated`.
 - [ ] IV10 Shares and groups: IT1 to IT6 give the stated shares, which add up to 10 000 for the funds and for the groups whenever the total value is above 0.
 - [ ] IV11 Wrong arguments: each case of "Thrown errors" of § Entries throws a `TypeError` with a message that holds none of the values. No function changes an argument, and all
       accept frozen ones.
@@ -365,7 +371,7 @@ For every list of documents that `readInvestments` accepts:
   of `readInvestments` but the order of the funds and of movements of one day.
 - Funds have unique ids, values of one fund have days that rise strictly, and movements are ordered by day.
 - For each fund with a known gain: `gain.amount = value.amount + (received − later.received) − (paidIn.amount − later.paidIn)`, exactly.
-- A sale or payout added to a fund never changes `paidIn`. A movement after the day of the value never changes `gain`.
+- A sale or payout with a new `movementId` never changes `paidIn`. A movement with a new `movementId` and a day after that of the value never changes `gain`.
 - Each fund is in a `PartialSum` or in its `without`, and never in both. `amount` is null exactly when no fund is in the sum, and else it is exactly the sum of the figures of those funds.
 - When the total value is above 0, the known shares of the funds add up to 10 000, and so do those of the groups. Each is a whole number from 0 to 10 000. The
   known share of a fund is less than 1 from `10 000 × value ÷ total`. That of a group is exactly the sum of the known shares of its funds, and so less than `n` from `10 000 × value ÷ total`,
@@ -464,7 +470,7 @@ None. The funds are private and are kept in the store, not in the config. The li
 ## Out of scope
 
 Later pieces, in the order in which they must be built:
-- Follow-up task: Store: keep the investment entries (T137).
+- Store: keep the investment entries (T137, done).
 - Follow-up task: Investments: check the entries and compute the overview (T138, IV1 to IV12).
 - Follow-up task: Investments: format of a file with entries (spec). A new § File, with at most 12 criteria: one simple format of the app's own with an example, its limits on size and rows, how
   amounts and days are written, a wrong row, a file that is given twice, and entries that are already stored. A file is accepted as a whole or not at all, and an error names the row and the
