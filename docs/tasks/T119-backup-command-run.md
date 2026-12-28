@@ -24,10 +24,61 @@ Not in this task:
 - Deleting old backups, and copying them to another place.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/backup-command/SPEC.md` § Acceptance criteria, "Backup command (T118)". Section names are those of that SPEC, and its introduction
+there says what "unchanged", "refused" and "wrapper" mean.
+
+- [ ] BC1 `src/backup-command/index.ts` exports exactly `runBackupCommand` and the type `BackupCommandIo`. A test that reads the module's source
+      files (not its tests) finds only the imports that §Imports and disk allows, no use of `openStore`, and `start.ts` as the only file
+      that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/backup-command/start.ts` to the list of
+      importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
+- [ ] BC2 Each of these `args` is refused with the message for arguments: `[""]`, `["--help"]`, `["--"]`, `["x", "y"]` and one argument with a
+      marker, which is in no line. The result is the same with `FINANCE_CONFIG` unset.
+- [ ] BC3 Refused with the message of their cause: an unset `FINANCE_CONFIG`, a config that is not valid, and a valid config without
+      `backup`. The last one also with `FINANCE_SECRETS_DIR` unset.
+- [ ] BC4 With `repoDir` `/srv/example-app/repo`, each of these as `backup.dir` is refused with the message for the repository, also with
+      `FINANCE_SECRETS_DIR` unset: `/srv/example-app/repo`, `/srv/example-app/repo/`, `/srv/example-app/repo/backups`,
+      `/srv/example-app/repo/a/b` and `/srv//example-app/./repo/backups`. With `repoDir` `/srv/example-app/repo/` the results are the
+      same. `/srv/example-app/repo-backups`, `/srv/example-app/repo\backups`, `/srv/example-app/Repo/backups`, `/srv/example-app` and `/`
+      pass this step: with `FINANCE_SECRETS_DIR` unset, the message is that for the secrets directory.
+- [ ] BC5 Refused with the text of `formatSecretError`: an unset `FINANCE_SECRETS_DIR`; a secrets directory inside `repoDir`; a missing store path,
+      store key and backup key; a store key and a backup key of 31 bytes. With two causes of BC2 to BC5, the first one in §Order of a
+      command is reported.
+- [ ] BC6 With a store that holds a scenario, import data and a consent, the command gives 0, exactly the line of §Output on `out` with the name
+      and the size of the file, and nothing on `err`. The backup directory holds exactly that one new file, and an older backup in it is
+      unchanged. `restoreStoreBackup` makes a store from the file with both keys, and every repository of it reads the same as the original.
+      The directory of the store is unchanged. The same holds with no account in the config.
+- [ ] BC7 `backupErrorLine` gives exactly the text of §Messages for every `kind`, with `<found>` 6 and `<supported>` 5 for `schema-too-new`. A
+      command gives 2, that line on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret files
+      (`same-key`); a missing backup directory, which is still missing afterwards (`directory-missing`); a store path without a file, where
+      none is made (`store-missing`); synthetic text as the store file (`store-unreadable`); an empty store file (`not-a-store`); another
+      store key (`wrong-key`); and a store with `user_version` 6 (`schema-too-new`).
+- [ ] BC8 With a wrapper around `writeStoreBackup`, a command calls it once, with exactly the arguments of §Order of a command, and `now` once.
+      When the command is refused, neither is called.
+- [ ] BC9 With a wrapper around `writeStoreBackup` that returns a promise which is not settled yet, both key arrays of the call hold only zeros
+      as soon as the test runs again, before it settles the promise. With wrappers that keep the key arrays, the ones that were read hold only
+      zeros after a command whose `now` throws, one whose `writeStoreBackup` throws, and one whose backup key is missing.
+- [ ] BC10 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every call, the code is the same as when they do
+      not, for a backup, a refusal and an error. When reading `io.args` or `io.env` throws, when `now` throws or gives an invalid `Date`, when
+      `backup.dir` is `/srv/x\..\y`, and when a wrapper of `writeStoreBackup` throws or rejects, the result is 1 with only `unexpected error`,
+      and the text of the exception is in no line. With distinctive markers in the arguments, the account and bank ids, the documents of the
+      store, the keys and every path but that of the config file, no line of BC2 to BC7 holds a marker or a key as hex.
+- [ ] BC11 While another connection holds a transaction begun with `BEGIN IMMEDIATE` in which it has changed rows, the command gives 0, and the
+      restored store does not have the change. While one holds `BEGIN EXCLUSIVE`, the command gives 2 with `store-unreadable`, and after its
+      release 0. A second command with the same `now` gives 2 with `already-exists`, and the first file is unchanged. A store of version 4 gives
+      0 and is byte-identical afterwards.
+- [ ] BC12 The examples E1 to E10 and a property test for each invariant below pass, and every fixture carries `"_synthetic": true` where it has a
+      place for it.
+
+"Below" in BC12 means SPEC § Invariants.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits at the spec gate.
+- **Done:** the SPEC of T118 compared with the merged code of `src/store`, `src/config` and `src/secret-refs`; one gap filled (a `..` between
+  backslashes in `backup.dir`), BC4, BC7 and BC10 made more exact; the criteria copied here. Commit: `T119: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: the tests for BC1 to BC12 and the invariants, with `src/backup-command/start.ts` added to
+  the list and the title of the SR1 test.
+- **Failing checks:** none (`pnpm check:fast`: types pass, and no test is affected; `pnpm public:check` passes). The full `pnpm check` was not run.
+- **Files changed:** `src/backup-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are those that T118 writes for the function. The spec phase of this task copies them and changes the SPEC only where it finds a
@@ -36,3 +87,16 @@ Not started.
   the earlier commands. [L]
 - The keys of the tests are made in the tests, and no real key or path is used. [U]
 - The risk is security: two keys and a copy of private data. [U]
+
+Decided in the spec phase, without an interview:
+- The SPEC was compared with the merged code of `src/store` (backup), `src/config` and `src/secret-refs`. No criterion was removed or loosened,
+  and there are still 12, so the task is not split. [V] (read from the code)
+- The gap: the config separates path segments by `/` only, and `writeStoreBackup` by `\` too. So a `backup.dir` such as `/srv/x\..\y` loads and
+  is then rejected with an exception, which the SPEC ruled out. [V] (read from the code, not run)
+- That case stays `unexpected error` with exit code 1, now named in § Failures and BC10: a message of its own is not worth a rule here, and a
+  change to `src/config` or `src/store` is not in this task. The comparison with `repoDir` takes only `/` as a separator (BC4). [U]
+- BC7 now names the `kind` that each cause gives, as `src/store/SPEC.md` § Backup has them. [V] (read from that SPEC)
+- For the tests phase: `output.ts` is internal and has no stub, so its test can load it at run time, as in T093. The half of BC1 about
+  `package.json` is covered by B15, as for the earlier commands. A wrapper that checks the arguments of BC8 must copy the keys during the
+  call, because they are zeros right after it. [L]
+- No new fact, config option, dependency or ADR. [V] (read from the SPEC)
