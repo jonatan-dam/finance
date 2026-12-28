@@ -7,7 +7,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 Encrypted SQLite store for raw responses, transactions, balances, tokens and loan entries. The only
 module that touches disk. It also fetches Skatteetaten's text-format withholding tables, checks them
 against pinned values and keeps them in the instance's private data directory, outside this repository
-(T009, ADR 0008). It writes encrypted backups of the store file to a directory that the caller names (T115, ADR 0022).
+(T009, ADR 0008). It writes encrypted backups of the store file to a directory that the caller names (T115, ADR 0022),
+and makes a store file from such a backup again (T116).
 
 ## Public API (TypeScript signatures)
 
@@ -805,7 +806,7 @@ argument only). `revision` is a safe integer ≥ 0. `keys` is a valid list. They
 
 One encrypted copy of the whole store file, written to a directory that the caller names (T115, ADR 0022). The documents in the store
 are sealed already, but account ids, bank ids, days, revisions and row counts are plain text there (ADR 0011). So the copy is sealed as a
-whole, with a backup key of its own. Restoring is a later section (T116).
+whole, with a backup key of its own. §Restore makes a store from it again (T116).
 
 ```ts
 import type { MoneyResult } from "../core/index.js";
@@ -915,6 +916,113 @@ for a backup, so one that cannot be opened is copied without an error.
 
 **Errors and logs.** The function does not log. No error or message carries a path, a key, a file name, a time or a library message.
 The memory needed is a few times the size of the store, and the event loop is blocked while the copy is made, checked and sealed.
+
+<a id="restore"></a>
+
+### Restore
+
+Makes a store file from a backup of §Backup, at a path where no store exists (T116). The whole backup is checked before anything gets that
+name, so a wrong key, a changed file or a file that was cut off leaves nothing behind. A restore never replaces, moves or deletes a file: the
+user of the app moves an old store away by hand first, together with its journal file when there is one.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** Arguments of `restoreStoreBackup`; the caller resolves the paths and keys. */
+export type StoreRestoreOptions = {
+  /** Absolute path of the backup file, no `..` segment. */
+  readonly backupPath: string;
+  /** Absolute path of the store file to make, no `..` segment. Its directory exists, and nothing has this name. */
+  readonly storePath: string;
+  /** The backup key: exactly 32 bytes, the key that the backup was written with. */
+  readonly backupKey: Uint8Array;
+  /** The data key of the store in the backup: exactly 32 bytes, other bytes than `backupKey`. Only checked. */
+  readonly storeKey: Uint8Array;
+  /** Largest store that is restored, in bytes; an integer from 1 to 1073741824, as in `StoreBackupOptions`. */
+  readonly maxStoreBytes: number;
+};
+
+/** A restored store: the size of the new store file in bytes. */
+export type StoreRestore = { readonly bytes: number };
+
+/** Why nothing was restored. Carries no path, key or library message. */
+export type StoreRestoreError =
+  | {
+      readonly kind:
+        | "same-key" | "directory-missing" | "already-exists" | "journal-exists"
+        | "backup-missing" | "backup-unreadable" | "backup-too-large" | "not-a-backup" | "backup-not-opened"
+        | "not-a-store" | "wrong-store-key" | "damaged" | "write-failed";
+    }
+  | { readonly kind: "format-too-new"; readonly found: number; readonly supported: number }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number };
+
+/** Makes the store file `storePath` from a backup. Never replaces a file and never changes the backup. */
+export function restoreStoreBackup(options: StoreRestoreOptions): Promise<MoneyResult<StoreRestore, StoreRestoreError>>;
+```
+
+`src/store/index.ts` exports the function and the three types. `Store`, `openStore`, `writeStoreBackup`, the file format and the schema do not
+change.
+
+#### Rules
+
+**Arguments** (programmer errors: the promise rejects with `RangeError`, no disk is touched, and the message names the argument only), in
+this order: `backupPath` and then `storePath` absolute with no `..` segment; `backupKey` and then `storeKey` a `Uint8Array` of length 32;
+`maxStoreBytes` an integer from 1 to 1073741824, the same constant as in §Backup. The arguments are read before the function first waits, so
+the caller may overwrite its key buffers as soon as the call has returned its promise. The function does not change them.
+
+**Steps**, in this order. The first one that fails gives the result.
+
+1. The two keys have the same bytes: `same-key`. No disk is touched. `writeStoreBackup` refuses such keys too, so no backup has them.
+2. The directory of `storePath` is looked at; a symbolic link is followed. Nothing there (`ENOENT`), or something that is not a directory:
+   `directory-missing`. Any other error: `write-failed`. The directory is never created, for the reason in §Backup, step 2, although `openStore`
+   does create it.
+3. `storePath` is looked at, and a symbolic link there is not followed. Anything with that name, a symbolic link without a target included:
+   `already-exists`. Then the names that SQLite gives to the journals of that store are looked at in the same way: `storePath` followed by
+   `-journal`, `-wal` or `-shm`. Anything with one of them: `journal-exists`, because SQLite could apply an old journal to the restored store [L].
+   An error other than `ENOENT` in this step: `write-failed`. Nothing at these names is opened, changed or removed.
+4. The backup file is opened and read by the rules of the baseline file (§Scenarios, "Baseline", 1 and 2): no symbolic link as the last part of
+   the path, a regular file only, and no wait for a named pipe. `ENOENT`: `backup-missing`. A file larger than `maxStoreBytes` + 44 bytes, also
+   when it grew while it was read: `backup-too-large`, and no more than one byte above that size is read. Exactly that size is accepted. Any
+   other error or kind of file: `backup-unreadable`. The file is closed before the next step.
+5. The header is checked. Fewer than 16 bytes, other first 15 bytes than in §Backup, or the format version 0: `not-a-backup`. A format version
+   above 1: `format-too-new`, with `found` and `supported` (1).
+6. The rest is opened with the subkey of `backupKey`, as §Backup seals it. Fewer than 44 bytes in the file, or a tag that does not verify:
+   `backup-not-opened`. The cause is another backup key, or a file that was changed or cut off; AES-GCM cannot tell these apart [L]. Nothing of
+   the content is used before the tag has verified.
+7. The content is checked in memory, with SQLite:
+   1. It is empty, `user_version` cannot be read from it, or `user_version` is below 1: `not-a-store`. Above `SUPPORTED_SCHEMA_VERSION`:
+      `schema-too-new`, with `found` and `supported`.
+   2. No table `store_meta` or no `key-check` row: `not-a-store`. A `key-check` that does not open with `storeKey`: `wrong-store-key`.
+   3. `PRAGMA integrity_check` gives anything but the single row `ok`: `damaged`. Any other SQLite error in 2 and 3 gives `damaged` too.
+8. The same bytes that were checked are written to a new temporary file in the directory of `storePath`, with flag `wx`, mode `0o600` and a
+   random name `.store-restore-<16 hex digits>.tmp`. The file is flushed and closed.
+9. The temporary file gets the name `storePath` as a hard link, and then its temporary name is removed. A link, unlike a rename, fails when
+   something has the name already, so a file that appeared since step 3 is never replaced: `already-exists`. Then the directory is flushed. An
+   error of that flush, or of removing the temporary name after the link was made, is ignored: the store is complete.
+10. Any other file-system error in steps 8 and 9 gives `write-failed`; that includes a file system without hard links. After an error, the
+    temporary file that this call created is removed; no other file is.
+
+So the name `storePath` never shows a store that is incomplete or not checked, and another command can open it as soon as it is there.
+
+**What is restored.** The new file is byte for byte the database in the backup, at its own schema version. An older version is not migrated here:
+the next `openStore` does that, as with any older store. No document is opened, so one that cannot be opened is restored without an error, as
+§Backup copies it. Ids, days and revisions are plain text in the new file, as in every store (ADR 0011).
+
+**What an older store means.** A restored store does not know what happened after the backup was written. What follows from the other
+sections and SPECs, for the command and the guide that will warn about it; this function changes and reports none of it:
+
+- Import: the next import starts at the older `importedTo` and fetches the days since then, as after a long stop (`src/ingest/SPEC.md`). A bank
+  may not give days that far back [?]. The fetches made since the backup are not counted, so more may be tried on that day than the
+  daily limit [L].
+- Pushed lists: an entry that was pushed after the backup and then deleted by the user in Actual is created again [L]. An entry of a pending item
+  that the restored store never had stays in Actual, also beside the entry of its booking [L].
+- Consents: a consent that was given or renewed after the backup is unknown. The consent in the store may have ended, and the app cannot end the
+  newer session, because its id is lost (ADR 0020) [L].
+- Sent alerts: alerts that were sent after the backup can be sent again [L].
+- Scenarios: changes made after the backup are gone.
+
+**Errors and logs.** The function does not log. No error or message carries a path, a key, a file name or a library message. The memory needed
+is a few times the size of the store, and the event loop may be blocked during the call.
 
 ## Acceptance criteria
 
@@ -1350,6 +1458,54 @@ names, kinds, contents and modes of everything in it. No older criterion changes
       holds a marker from a path, an id or a document, or a key as hex, base64 or a list of numbers. No call writes to `console`.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
+### Restore (T116)
+
+Tests use temporary directories, synthetic documents and synthetic keys. "Sealed by the test" means that the test itself makes the backup file from
+a header, a nonce and a database by the rules of §Backup, without code of `src/store`. "Unchanged" for a directory is meant as in Backup (T115).
+"Nothing restored" means that the directory of the backup and the directory of `storePath` are unchanged. No older criterion changes, and no
+approved test or helper has to change.
+
+- [ ] RS1 `src/store/index.ts` exports `restoreStoreBackup` and the types `StoreRestoreOptions`, `StoreRestore` and `StoreRestoreError`, with the
+      signatures of §Restore. `Store` has the same fields as before, and S3 still holds: no new dependency and no new import from another module.
+- [ ] RS2 For a backup that `writeStoreBackup` made of a store with data in every repository, the call gives `ok` with the size of the new file. The
+      file is byte-identical to the database in the backup and has mode `0o600` (POSIX only). The directory of `storePath` holds exactly that one
+      new file, also when it held other files before; those, the mode of the directory and the directory of the backup are unchanged.
+- [ ] RS3 The store of RS2 opens with `openStore` and the store key, every repository reads the same as the original, and a new scenario can be
+      saved in it and read again after closing and reopening. The original store file stays byte-identical all the while.
+- [ ] RS4 Backups of stores of version 1, 2, 3 and 4, each holding what its version can hold, give `ok`, and the new file has the same version,
+      tables and rows. `openStore` then gives version 5 with the same scenarios. A database with `user_version` 6, sealed by the test, gives
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and nothing restored.
+- [ ] RS5 The call rejects with `RangeError`, and nothing is restored, for: a relative `backupPath` or `storePath`, and one with a `..` segment; a
+      `backupKey` or `storeKey` of 31 or 33 bytes, or that is not a `Uint8Array`; `maxStoreBytes` 0, −1, 1.5 or 1073741825. The message names the
+      argument, with two wrong ones the first in the order of "Arguments", and holds no marker from a value. `maxStoreBytes` 1073741824 is accepted.
+- [ ] RS6 When the test overwrites both key buffers right after the call, before it awaits the promise, the result and the file are those of the
+      original values. The call itself changes neither buffer. Two keys with the same bytes, in one array or in two, give `same-key`, also when
+      neither path exists.
+- [ ] RS7 Each of these gives the stated error, with nothing restored. A missing directory of `storePath`, a regular file there, and a symbolic link
+      without a target there: `directory-missing`. At `storePath` a store, an empty file, a directory, a named pipe (without waiting; POSIX only) or a
+      symbolic link with or without a target: `already-exists`. Nothing at `storePath`, but an empty file at that path followed by `-journal`,
+      `-wal` or `-shm`: `journal-exists`. A directory without write permission: `write-failed` (POSIX only; skipped as root). A symbolic link to a
+      directory as the directory of `storePath` works.
+- [ ] RS8 Each of these gives the stated error, with nothing restored. Nothing at `backupPath`, or a missing parent directory: `backup-missing`. A
+      directory, a named pipe (without waiting; POSIX only), a symbolic link to a good backup, or a file without read permission (POSIX only;
+      skipped as root): `backup-unreadable`. A backup of a store of N bytes with `maxStoreBytes` N − 1: `backup-too-large`, while N gives `ok`.
+- [ ] RS9 Each of these files gives the stated error, with nothing restored. An empty file, the first 15 bytes of a backup, synthetic text of 100
+      bytes, a store file that is not sealed, and a backup with another byte in the first 15 or with 0 as its format version: `not-a-backup`. A
+      backup with the format version 2: `{ kind: "format-too-new", found: 2, supported: 1 }`. The first 16 and the first 43 bytes of a backup, one
+      without its last byte or with one byte more, one with a flipped byte in the nonce, the ciphertext or the tag, and a good one with another
+      backup key: `backup-not-opened`.
+- [ ] RS10 Each of these contents, sealed by the test, gives the stated error, with nothing restored. No bytes, synthetic text, a database with
+      `user_version` 0 with and without a table, one with `user_version` 1 without `store_meta`, and a store without its `key-check` row:
+      `not-a-store`. A store in which the root page of the table `scenarios` is overwritten with zeros: `damaged`. A good backup with another store
+      key gives `wrong-store-key`.
+- [ ] RS11 Of two calls with one `storePath` and the backups of two different stores, started without waiting for the first, exactly one gives `ok`
+      and the other `already-exists`, and the file is the store of the one that gave `ok`. In each of 20 rounds, each with a new `storePath`,
+      another process tries to create a synthetic file with flag `wx` at that path while the call runs: exactly one of the two succeeds, the
+      file has the content of that one, and no temporary file is left.
+- [ ] RS12 Every result above that is not `ok` has exactly the fields of `StoreRestoreError`, and neither its JSON nor the message of a thrown error
+      holds a marker from a path, an id or a document, or a key as hex, base64 or a list of numbers. No call writes to `console`. Every Restore
+      example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
+
 ## Invariants
 
 - Data at rest is encrypted; the key comes from the production machine, never the repo.
@@ -1446,6 +1602,14 @@ Backup (property tests, T115):
 - For any two allowed times in different seconds, the earlier one gives the file name that is smaller in code-unit order.
 - A call that gives an error or rejects leaves the names, kinds, contents and modes in both directories as they were. No call changes or
   removes a file that it did not create.
+
+Restore (property tests, T116):
+- Round trip: for any set of scenarios with arbitrary JSON documents within the size cap, a store that is backed up and restored to another path
+  lists the same scenarios as the original, and the backup file is byte-identical before and after the restore.
+- For any backup file, changing any one byte or cutting off any number of bytes at the end gives `not-a-backup`, `format-too-new` or
+  `backup-not-opened`, and nothing is restored.
+- A call that gives an error or rejects leaves the names, kinds, contents and modes in the directory of the backup and in that of `storePath` as
+  they were. No call changes or removes a file that it did not create.
 
 ## Synthetic examples
 
@@ -1620,6 +1784,34 @@ maxStoreBytes: 16_777_216 }`. `N` is the size of the file at `P`. The rows run i
 | U11 | with `backupDir: "backups"` | rejects with `RangeError` |
 | U12 | the test sets `user_version` of the store to 6, then the call with `now` `2026-03-10T04:05:08.000Z` | error `{ kind: "schema-too-new", found: 6, supported: 5 }`; `B` still holds two files |
 
+### Restore (T116)
+
+`D`, `P`, `O`, `K`, `K2`, `A` and `id` as in the Scenarios examples, `B`, `KB`, `U` and `N` as in the Backup examples. Only U1 has been run, and `F`
+is the path of its file. The test has created the empty directory `D + "/restored"`. `Q1`, `Q2` and `Q3` are the paths `one.db`, `two.db` and
+`three.db` in it. `R = { backupPath: F, storePath: Q1, backupKey: KB, storeKey: K, maxStoreBytes: 16_777_216 }`, and `R3` is `R` with `storePath: Q3`.
+The rows run in order. After RE5 to RE16 nothing is at `Q3`, and no temporary file is left. The changed files of RE9 to RE11 and RE16 are new
+files in `D`.
+
+| # | Call | Expected |
+|---|---|---|
+| RE1 | `restoreStoreBackup(R)` | value `{ bytes: N }`; `D/restored` holds only `one.db`, with mode `0o600` |
+| RE2 | `openStore({ ...O, path: Q1 })`, `scenarios.get(id)`, then `close()` | `{ id, revision: 1, document: A }` |
+| RE3 | `restoreStoreBackup(R)` again | error `already-exists`; `Q1` is unchanged |
+| RE4 | `R` with `storePath: Q2`, after the test has made an empty file at `Q2 + "-journal"` | error `journal-exists`; that file is still there, and nothing is at `Q2` |
+| RE5 | `R3` with `backupKey: K2` | error `backup-not-opened` |
+| RE6 | `R3` with `backupKey: new Uint8Array(32).fill(7)` | error `same-key` |
+| RE7 | `R3` with `storeKey: K2` | error `wrong-store-key` |
+| RE8 | `R3` with `backupPath: B + "/none.enc"` | error `backup-missing` |
+| RE9 | `R3` with a copy of `F` without its last byte | error `backup-not-opened` |
+| RE10 | `R3` with a copy of `F` in which byte 15 (counted from 0) is 2 | error `{ kind: "format-too-new", found: 2, supported: 1 }` |
+| RE11 | `R3` with a file that holds `{"_synthetic":true}` | error `not-a-backup` |
+| RE12 | `R3` with `maxStoreBytes: N - 1` | error `backup-too-large` |
+| RE13 | `R` with `storePath: D + "/not-mounted/app.db"` | error `directory-missing`; that directory does not exist afterwards |
+| RE14 | `R` with `storePath: "app.db"` | rejects with `RangeError` |
+| RE15 | `R` with `storePath: P` | error `already-exists`; the store at `P` is unchanged |
+| RE16 | `R3` with a copy of the store with `user_version` 6, sealed by the test with `KB` | error `{ kind: "schema-too-new", found: 6, supported: 5 }` |
+| RE17 | `restoreStoreBackup(R3)` | value `{ bytes: N }` |
+
 ## Config options
 
 New in T009 (`src/config` schema and `src/config/SPEC.md`; `config/example.json` in the implement
@@ -1669,6 +1861,15 @@ later task:
 | `now` | `Date` | the clock, read by the command | `new Date("2026-03-10T04:05:06.789Z")` |
 | `busyTimeoutMs` | integer from 0 to 2147483647 | a constant of the command | `1_000` |
 | `maxStoreBytes` | integer from 1 to 1073741824 | a constant of the command | `16_777_216` |
+
+T116 adds no config option. The command that passes the arguments of `StoreRestoreOptions` is a later task:
+
+| Argument of `StoreRestoreOptions` | Type | Comes from | Synthetic example |
+|---|---|---|---|
+| `backupPath` | absolute path | the user of the app names the file to the command | `"/var/lib/example-app/backups/store-backup-20260310T040506Z.enc"` |
+| `storePath`, `storeKey` | absolute path, 32 bytes | `store.path_ref` and `store.key_ref`, resolved | as for `openStore` |
+| `backupKey` | 32 bytes | as for `StoreBackupOptions` | `new Uint8Array(32).fill(9)` (tests only) |
+| `maxStoreBytes` | integer from 1 to 1073741824 | the constant of the backup command; a smaller one could refuse the app's own backups | `16_777_216` |
 
 ## Out of scope
 
@@ -1723,12 +1924,21 @@ T109 (Sent alerts):
 - A new config option: the list has none.
 
 T115 (Backup):
-- Reading, checking or restoring a backup file (T116); the config fields for the directory and the key (T117).
+- Reading, checking or restoring a backup file (T116, §Restore); the config fields for the directory and the key (T117).
 - The command that calls the function, its messages, its values for the busy timeout and the size limit, its script and a schedule.
 - Deleting or replacing old backups, removing a temporary file that a killed call left behind, and copying backups to another place.
 - Backing up the config, the secrets, the baseline file or the withholding tables.
 - Checking the mode or the place of the directory, for example that it is on another disk or outside this repository.
 - Key rotation; any change to the schema, the repositories or what the store holds.
+
+T116 (Restore):
+- Replacing, moving or deleting a store or a journal that exists; creating the directory of the store.
+- Follow-up task: Command that restores a backup. It has the messages, the warnings of "What an older store means", the values of the arguments and
+  the script. Choosing a file, for example the newest, belongs there too.
+- Restoring single accounts, banks or scenarios; merging a backup with a store; only checking a backup without restoring it.
+- Changing the content: correcting the import state, the pushed lists, the consents or the sent alerts after a restore, and any migration.
+- Restoring with another store key; key rotation. Any change to the file format or to `writeStoreBackup`.
+- Removing a temporary file that a killed call left behind.
 
 T076 (wrong input):
 - Any change to the schema, the encryption, stored data or the exported types; other values of the constants that
@@ -1768,6 +1978,19 @@ T076 (wrong input):
   to each other, because both need the same temporary name first (T115).
 - After a power cut right after the call, a file system that cannot flush a directory may have lost the name of the new backup [L] (T115).
 - A store above 1 GiB cannot be backed up in this way. Ten years of a busy account stay far below that [L]; it is not measured (T115).
+- What a restored, older store means for the import state, the pushed lists, the consents and the sent alerts is in §Restore, "What an older store
+  means" [L]. Recommended: the restore command names these points, and the guide says to look at the consents first, then to import, to run the
+  check command and only then to push [U]. How far back a bank gives transactions is unknown here [?]; it does not change this function (T116).
+- A restore needs a file system with hard links at the place of the store. The usual file systems of Linux have them; some for external
+  disks do not [L]. Without them the result is `write-failed`, and never a replaced file [U: decision] (T116).
+- A call that is killed can leave a file `.store-restore-….tmp`. It holds what the store holds, with the documents still sealed, and does not
+  stop a later restore. The user of the app may delete it [U: decision] (T116).
+- Someone who can write to the backup directory can offer an old backup under a newer name (see above). `restoreStoreBackup` cannot see
+  that, because nothing seals the name or the time [L]. Accepted [U: decision] (T116).
+- A journal that appears between step 3 of §Restore and the link is not seen. SQLite makes one only for a store file that exists, and then the link
+  fails [L] (T116).
+- `deserialize()` of `DatabaseSync` in Node.js 26.13.1 refuses an empty input. With text, reading `user_version` throws; with a zeroed page the
+  integrity check throws; and the bytes that were passed in stay unchanged [V] (tried on 2026-12-28 with databases in memory) (T116).
 - Read-only file access for config and facts loaders [?].
 - Reuse terms of the text-format tables [?] (fact `tax.text_tables.reuse_terms`). Until they are
   known, the file is fetched into private storage and never committed or vendored.
