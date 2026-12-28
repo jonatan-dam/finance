@@ -1255,3 +1255,76 @@ quotes.
   https://www.iso20022.org/message/mdr/12666/download/111 (a 2009 document) was refused by the session's permissions. A
   search summary said that Expected includes pending items and that the booked types do not; it is not used. ISO text
   would also not show how a given bank fills a type.
+
+## 2026-12-28 — reverify sb1.personal_client.refresh_rolls_forward sb1.personal_client.sandbox sb1.personal_client.api.* (T133 placeholders)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries; nothing was run. The API documentation itself was not readable: https://developer.sparebank1.no/
+returned only its title, and https://developer.sparebank1.no/personlig-klient redirects to a login that was not followed.
+The values rest on example code from SpareBank 1, so they can be older than the API:
+"Kotlin" is https://github.com/SpareBank1/sb1-open-api-tutorial (newest commit 997168b, 2024-03-26; code changed in
+a9aca93, 2024-03-25); "Python" is https://github.com/SpareBank1/sb1-personal-client-python-tutorial (newest commit
+8090f6b, 2024-03-26). Ids below are without `sb1.personal_client.`.
+- api.authorize_url: "unknown"/? -> "https://api-auth.sparebank1.no/oauth/authorize"/V, status current. next_check
+  2027-06-28. Source: Kotlin README and Python. Quote (tutorial_5.py): `authorize_uri =
+  "https://api-auth.sparebank1.no/oauth/authorize"`.
+- api.token_url: "unknown"/? -> "https://api-auth.sparebank1.no/oauth/token"/V, status current. next_check 2027-06-28.
+  Source: Python. Quote: `token_uri = "https://api-auth.sparebank1.no/oauth/token"`. Kotlin: `Unirest.post(
+  configuration.authUrl + "/oauth/token")` with `api_auth_url: https://api-auth.sparebank1.no`.
+- api.base_url: "unknown"/? -> "https://api.sparebank1.no"/V, status current. next_check 2027-06-28. Source: Kotlin,
+  application.yaml. Quote: `api_url: https://api.sparebank1.no`. Python has the same origin.
+- api.bank_parameter: "unknown"/? -> "finInst"/V, status current. next_check 2027-06-28. Source: Kotlin README. Quote:
+  "finInst: is your bank's identifier." Python README on it: "this is optional".
+- api.client_authentication: "unknown"/? -> "basic"/L, status current. next_check 2027-06-28. Source: Python. Quote:
+  `auth=(client_id, client_secret)`. L because Kotlin sends form fields instead: `.field("client_secret",
+  configuration.clientSecret)`.
+- api.login_request: "unknown"/? -> parameters of the login and the exchange, with the unknown parts named/V, status
+  current. next_check 2027-01-28. Source: Python. Quotes: `'?response_type=code&client_id=' + client_id`; `data =
+  {'grant_type': 'authorization_code', 'code': authorization_code, 'redirect_uri': redirect_uri}`; "with the grant_type
+  set to refresh_token"; "a http get parameter named "code" is added". Kotlin README: "the authorization code is only valid
+  for a couple of minutes and can only be used once to get an oauth token." Conflict: Kotlin sends the field
+  `redirect_url`; the name in Python and RFC 6749 was followed.
+- api.account_fields and api.balance_fields: "unknown"/? -> fields of the default account, with the unknown parts named/L,
+  status current. next_check 2027-01-28. Source: Kotlin, dto/account/AccountDto.kt (2024-03-25). Quotes: `val key: String,`;
+  `val accountNumber: String,`; `val balance: Number,`; `val availableBalance: Number,`. Python: `response['owner']['name']`.
+- api.transaction_fields: "unknown"/? -> list and four fields, with the unknown parts named/L, status current. next_check
+  2027-01-28. Source: Kotlin, dto/TransactionDto.kt and dto/TransactionsDto.kt (2024-03-25). Quotes: `val list:
+  List<TransactionDto>?,`; `val valueDate: String,`; `val amount: Number,`; `val reference: String,`; `val
+  counterPartyAccountNumber: String? = null`.
+- api.amount_format: "unknown"/? -> plain number without a currency, with the unknown parts named/L, status current.
+  next_check 2027-01-28. Source: Kotlin, commit a9aca93 (2024-03-25). Quote: `val amount: MoneyDto,` replaced by `val
+  amount: Number,`. L because these are classes in example code; that the JSON library (Gson) also reads a number written
+  as text was not checked.
+- api.error_responses: "unknown"/? -> 401 for an access token that has ended, with the unknown parts named/L, status
+  current. next_check 2027-01-28. Source: https://github.com/sparebank1utvikling/SB1_open_api_kotlin_example (SpareBank 1
+  Utvikling, 2023-03-09; no verified badge was seen for this organisation). Quote: "it will refresh the access token every
+  time a call from the adapter fails with 401." Python: `if (api_call_response.text == 'Unauthorized'):`.
+- refresh_rolls_forward: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-28, next_check 2027-01-28. Tutorials
+  reached but silent. Quote (Python README): "The refresh token is valid for 30 days, and can be used to get a new access
+  token."
+- sandbox: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-28, next_check 2027-01-28. Python commit 66e784b
+  (2021-11-25) removed "It is possible to create applications that use sandbox data."; Kotlin commit a9aca93 removed "Go to
+  the sandbox environment". Still there: the Kotlin repository description ("from a sandbox or production environment")
+  and a code comment ("Used in Sandbox"). The old note "The tutorials mention no sandbox." was wrong and is replaced.
+- Status unknown and label ? kept, checked_on left empty, next_check 2027-01-28 (portal not readable, tutorials silent or
+  incomplete): api.login_scope, api.grant_refused_codes, api.token_answer, api.refresh_end_field, api.revocation,
+  api.accept_header, api.accounts_request, api.balance_request, api.transactions_request, api.account_id_stable,
+  api.transaction_pages, api.date_format, api.request_limits. Partial finds are in the notes of the entries:
+  - login_scope: no tutorial sends a scope. That does not show that none exists, so `none` was not filled in.
+  - accept_header: Kotlin sets only `.header("Content-Type", "application/vnd.sparebank1.v1+json")` on its GET requests.
+  - accounts_request: only `"/personal/banking/accounts/default"` was found, not a list of all accounts.
+  - transactions_request: `"${configuration.apiUrl}/personal/banking/transactions"` with `.queryString("accountKey",
+    encodedAccountId)`; no parameters for days.
+- Not read, to read next: dto/OauthDto.kt and dto/account/CustomerDto.kt in Kotlin; adapters/SB1ApiAdapter.kt,
+  adapters/AccountData.kt and adapters/TokenStore.kt in SB1_open_api_kotlin_example (the last three may show the refresh, the
+  accept header and the list of accounts). Fetching raw.githubusercontent.com, api.github.com and
+  https://sparebank1.github.io/sb1fs/ was not permitted; the pages on github.com can be fetched.
+- Lead on a fact that was not in this check: a search summary of a third-party project says that the portal gives 365 days
+  for the refresh token, while sb1.personal_client.refresh_token_lifetime says 30 days [V] from the tutorials of 2024. Not a
+  primary source and not used; that fact was not changed.
+- sb1.personal_client.api.client_authentication: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.login_request: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.account_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.transaction_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.amount_format: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.balance_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.error_responses: not confirmed by a second check; the old value stays.

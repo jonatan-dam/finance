@@ -205,10 +205,10 @@
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Whether refreshing extends access indefinitely is unknown."
+      "notes": "Whether refreshing extends access indefinitely is unknown. The tutorials (last changed 2024-03-26) say only that the refresh token gives a new access token."
     },
     {
       "id": "sb1.personal_client.documented_apis",
@@ -243,10 +243,10 @@
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "The tutorials mention no sandbox."
+      "notes": "SpareBank 1 removed the sandbox instructions from its tutorials (2021-11-25 and 2024-03-25), but the repository description and a code comment still mention one. No source says whether one exists now."
     },
     {
       "id": "enable_banking.restricted_mode.terms",
@@ -1570,31 +1570,41 @@
     },
     {
       "id": "sb1.personal_client.api.authorize_url",
-      "value": "unknown",
+      "value": "https://api-auth.sparebank1.no/oauth/authorize",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-28",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": "2024-03-26"
+      },
+      "checked_on": "2026-12-28",
+      "next_check": "2027-06-28",
       "trigger": null,
-      "notes": "Only the https address that the user opens in a browser to log in (OAuth authorization endpoint), without a query and with no other text, so that code can read it (T133, option authorizeUrl)."
+      "notes": "Only the https address that the user opens in a browser to log in (OAuth authorization endpoint), without a query and with no other text, so that code can read it (T133, option authorizeUrl). Both official tutorials give the same address. The developer portal could not be read."
     },
     {
       "id": "sb1.personal_client.api.token_url",
-      "value": "unknown",
+      "value": "https://api-auth.sparebank1.no/oauth/token",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-28",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 personal client Python tutorial",
+        "url": "https://github.com/SpareBank1/sb1-personal-client-python-tutorial",
+        "publisher": "SpareBank 1",
+        "published": "2024-03-26"
+      },
+      "checked_on": "2026-12-28",
+      "next_check": "2027-06-28",
       "trigger": null,
-      "notes": "Only the https address at which a code is exchanged for tokens and a refresh token is used (OAuth token endpoint), without a query and with no other text, so that code can read it (T133, option tokenUrl)."
+      "notes": "Only the https address at which a code is exchanged for tokens and a refresh token is used (OAuth token endpoint), without a query and with no other text, so that code can read it (T133, option tokenUrl). Both official tutorials give the same address. The developer portal could not be read."
     },
     {
       "id": "sb1.personal_client.api.client_authentication",
@@ -1620,23 +1630,28 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope)."
+      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). Both official tutorials log in without a scope (read 2026-12-28), but they do not say that no scope exists, so it is not known whether read-only access can be asked for."
     },
     {
       "id": "sb1.personal_client.api.bank_parameter",
-      "value": "unknown",
+      "value": "finInst",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-28",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": "2024-03-26"
+      },
+      "checked_on": "2026-12-28",
+      "next_check": "2027-06-28",
       "trigger": null,
-      "notes": "Only the name of the parameter with which the login address names the bank within the group, or exactly 'none' when there is none. Never a value for one bank: that is instance config (T133, option bankParameter)."
+      "notes": "Only the name of the parameter with which the login address names the bank within the group, or exactly 'none' when there is none. Never a value for one bank: that is instance config (T133, option bankParameter). The Python tutorial calls the parameter optional."
     },
     {
       "id": "sb1.personal_client.api.grant_refused_codes",
@@ -1648,7 +1663,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "Every value of the field error in an answer of the token address that means that the code or the refresh token is not valid or has ended, separated by one space and with no other text (T133, option grantRefusedCodes)."
     },
@@ -1676,9 +1691,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "The fields of an answer of the token address after a code exchange and after a refresh: names, types, which are always present, whether a refresh gives a new refresh token, and whether the old one still works then (T133)."
+      "notes": "The fields of an answer of the token address after a code exchange and after a refresh: names, types, which are always present, whether a refresh gives a new refresh token, and whether the old one still works then (T133). Known from the official Python tutorial (2024-03-26): JSON with the field access_token. Not read yet: OauthDto.kt in the Kotlin tutorial, which may name the other fields."
     },
     {
       "id": "sb1.personal_client.api.refresh_end_field",
@@ -1690,7 +1705,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "Only the name of the field of a token answer that holds the number of seconds until the refresh token ends, or exactly 'none' when there is no such field (T133, option refreshEndField)."
     },
@@ -1704,23 +1719,28 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "Whether the API has a request that ends the access (revokes the tokens), with address and parameters, and how a user ends the access at the bank by hand (T133, T134)."
     },
     {
       "id": "sb1.personal_client.api.base_url",
-      "value": "unknown",
+      "value": "https://api.sparebank1.no",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-28",
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 open API tutorials",
+        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "publisher": "SpareBank 1",
+        "published": "2024-03-26"
+      },
+      "checked_on": "2026-12-28",
+      "next_check": "2027-06-28",
       "trigger": null,
-      "notes": "Only the https origin of the Accounts and Transactions APIs, without a path or trailing slash and with no other text, so that code can read it (T133, option baseUrl)."
+      "notes": "Only the https origin of the Accounts and Transactions APIs, without a path or trailing slash and with no other text, so that code can read it (T133, option baseUrl). Both official tutorials give the same origin. The developer portal could not be read."
     },
     {
       "id": "sb1.personal_client.api.accept_header",
@@ -1732,9 +1752,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Only the value of the accept header that the Accounts and Transactions APIs ask for, with no other text (T133, option accept)."
+      "notes": "Only the value of the accept header that the Accounts and Transactions APIs ask for, with no other text (T133, option accept). Neither official tutorial sets an accept header (read 2026-12-28). The Kotlin one sends application/vnd.sparebank1.v1+json as content-type on its GET requests, which does not show what accept must be."
     },
     {
       "id": "sb1.personal_client.api.accounts_request",
@@ -1746,9 +1766,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Only the path and query of the GET request that lists the user's accounts, starting with a slash and with no other text (T133, option accountsRequest)."
+      "notes": "Only the path and query of the GET request that lists the user's accounts, starting with a slash and with no other text (T133, option accountsRequest). The official tutorials only ask for the default account, GET /personal/banking/accounts/default (read 2026-12-28); a request for the whole list was not found there."
     },
     {
       "id": "sb1.personal_client.api.balance_request",
@@ -1760,7 +1780,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "Only the path and query of the GET request for the balance of one account, starting with a slash, with {account} where the account's id goes and with no other text (T133, option balanceRequest)."
     },
@@ -1774,9 +1794,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Only the path and query of the GET request for the transactions of one account in a range of days, starting with a slash, with {account}, {from} and {to} where the account's id and the days (YYYY-MM-DD) go and with no other text (T133, option transactionsRequest)."
+      "notes": "Only the path and query of the GET request for the transactions of one account in a range of days, starting with a slash, with {account}, {from} and {to} where the account's id and the days (YYYY-MM-DD) go and with no other text (T133, option transactionsRequest). Known from the official Kotlin tutorial (2024-03-25): GET /personal/banking/transactions with the query parameter accountKey. The parameters for the days are not in it, so the value stays unknown."
     },
     {
       "id": "sb1.personal_client.api.account_id_stable",
@@ -1788,9 +1808,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Whether the id with which an account is asked for stays the same after a refresh and after a new login: exactly 'yes' only when the source says so for both, else 'no' (T133, option accountKeyStable)."
+      "notes": "Whether the id with which an account is asked for stays the same after a refresh and after a new login: exactly 'yes' only when the source says so for both, else 'no' (T133, option accountKeyStable). The id is the field key of an account; the official tutorials do not say how long it stays the same (read 2026-12-28)."
     },
     {
       "id": "sb1.personal_client.api.account_fields",
@@ -1816,7 +1836,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "Whether the transactions answer comes in pages (field for the next page and how it is asked for), whether a long list is cut at a number of items and which, whether both days of the range are included and on which date they filter, and how far back the history goes (T133)."
     },
@@ -1858,9 +1878,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "How dates are delivered (calendar date, date with time and offset, or a number since 1970 and its unit), in which time zone a point in time is meant, and the form of the days in a request (T133)."
+      "notes": "How dates are delivered (calendar date, date with time and offset, or a number since 1970 and its unit), in which time zone a point in time is meant, and the form of the days in a request (T133). The official Kotlin tutorial reads valueDate as text and never parses it, so its form is not shown (read 2026-12-28)."
     },
     {
       "id": "sb1.personal_client.api.balance_fields",
@@ -1900,7 +1920,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
       "notes": "How often a personal client may call the APIs (per second, hour or day, and per what), and whether the developer terms allow automatic calls without the user present (T133, needed by the import route)."
     },
