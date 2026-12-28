@@ -889,10 +889,13 @@ promise. The function does not change them.
    1. `user_version` below 1: `not-a-store`. Above `SUPPORTED_SCHEMA_VERSION`: `schema-too-new`, with `found` and `supported`.
    2. The number of pages times the page size is above `maxStoreBytes`: `store-too-large`. Exactly `maxStoreBytes` is accepted.
    3. No table `store_meta` or no `key-check` row: `not-a-store`. A `key-check` that does not open with `storeKey`: `wrong-key`.
-   4. The whole database is copied to memory. The copy is one state of the store, also when another connection writes: it holds
+   4. The store itself is checked with SQLite's `PRAGMA integrity_check`, before the copy is made (see "Pages that cannot be read"). The single
+      row `ok` lets the call go on. A report that names a page that could not be read gives `store-unreadable`, also when it names other faults.
+      Any other report, or SQLite's error for a malformed database, gives `damaged`.
+   5. The whole database is copied to memory. The copy is one state of the store, also when another connection writes: it holds
       each committed transaction completely or not at all, and nothing that is not committed.
 5. The connection is closed before anything is sealed or written, so a slow disk never keeps a lock on the store.
-6. The copy is checked with SQLite's `PRAGMA integrity_check`, in memory. Anything but the single row `ok`, or an error, gives `damaged`.
+6. The copy is checked too, with the same `PRAGMA integrity_check`, in memory. Anything but the single row `ok`, or an error, gives `damaged`.
    The copy that is checked is the one that is sealed.
 7. The copy is sealed and written to a new temporary file in `backupDir`, with flag `wx` and mode `0o600`. Its name is a dot, the name of
    the backup without `.enc`, and `.tmp`. When something with that name exists, the result is `already-exists` and it stays as it is:
@@ -903,6 +906,21 @@ promise. The function does not change them.
 9. Any other file-system error in steps 7 and 8 gives `write-failed`. After an error, the temporary file that this call created is removed;
    no other file is.
 
+**Pages that cannot be read** (T123 describes what T115 built). No backup lacks a page in use because the disk could not read it.
+
+- `serialize()`, which makes the copy, puts zeros in the place of a page that it cannot read, and gives no error [V]. When that is the last
+  page of a long document, the check of the copy (step 6) does not see it [V]. So the check of the store (step 4.4) comes first: it reads
+  every page in use [L] and names one that it cannot read [V].
+- The page cache of the connection is made larger than the store before that check. The copy then takes every page in use from the cache, and a
+  read error that starts after the check changes nothing in it. With a smaller cache, SQLite drops pages and reads them again for the copy [V].
+- An unreadable page is recognised by the text of SQLite's report. If a later version words it in another way, or if so many other faults come
+  first that the report ends before it, the result is `damaged`. That is no backup either.
+- Exception: a free page is a page of the file that holds nothing in use. When one cannot be read, it is copied as zeros and the call gives `ok`
+  [V]. This loses no data in use: a free page holds no current row or document, only remains of replaced or deleted ones [L]. SQLite keeps the list
+  of free pages in some of them and reads those for the check, so a read error there gives `store-unreadable` [L].
+- Not noticed: wrong bytes inside a sealed document that the disk gives without an error. The check looks at how the pages fit together and not at
+  what a document says, and no document is opened for a backup [L].
+
 **The store stays as it is.**
 
 - No outcome changes the store file, creates one, migrates one or adds a file next to it. An older schema version is copied as it is.
@@ -911,11 +929,13 @@ promise. The function does not change them.
 - The code opens the store file through SQLite only. When a process closes another descriptor of the same file, it loses the locks that
   SQLite holds there [L], so a store that is open in the same process would no longer be protected.
 
-**What a backup also holds**: free pages of the store, with sealed blobs of documents that were replaced or deleted. No document is opened
-for a backup, so one that cannot be opened is copied without an error.
+**What a backup also holds**: free pages of the store, with sealed blobs of documents that were replaced or deleted; a free page that cannot be
+read is zeros there. No document is opened for a backup, so one that cannot be opened is copied without an error.
 
 **Errors and logs.** The function does not log. No error or message carries a path, a key, a file name, a time or a library message.
-The memory needed is a few times the size of the store, and the event loop is blocked while the copy is made, checked and sealed.
+The memory needed is a few times the size of the store. While the copy is made, the page cache holds the store once more, so up to
+`maxStoreBytes` beside the copy; it is freed when the connection is closed (step 5), before the copy is checked [L]. The event loop is blocked
+while the store is checked and the copy is made, checked and sealed.
 
 <a id="restore"></a>
 
@@ -1458,6 +1478,15 @@ names, kinds, contents and modes of everything in it. No older criterion changes
       holds a marker from a path, an id or a document, or a key as hex, base64 or a list of numbers. No call writes to `console`.
 - [ ] BU12 Every Backup example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
+Added by T123 for behaviour that T115 built; the tests are a follow-up task (§Out of scope). "Cannot be read" means that reading the page gives an
+error, not that it holds other bytes. The store holds a synthetic document that fills several pages of its own, and every other page can be read.
+
+- [ ] BU13 When the last page of the long document cannot be read, the call gives exactly `{ kind: "store-unreadable" }`, both directories are
+      unchanged, and no file is created. When the page can be read again, the same call gives `ok`, and the opened copy holds the row of the
+      document with every byte. When the page can no longer be read only after the check of step 4.4, the call gives `ok` with that same row.
+- [ ] BU14 When, instead, a free page that is not part of the list of free pages cannot be read, the call gives `ok`. The opened copy has the
+      `user_version`, the tables and the rows of the store, every column and blob included, and its integrity check gives `ok`.
+
 ### Restore (T116)
 
 Tests use temporary directories, synthetic documents and synthetic keys. "Sealed by the test" means that the test itself makes the backup file from
@@ -1931,6 +1960,7 @@ T115 (Backup):
 - Backing up the config, the secrets, the baseline file or the withholding tables.
 - Checking the mode or the place of the directory, for example that it is on another disk or outside this repository.
 - Key rotation; any change to the schema, the repositories or what the store holds.
+- Follow-up task: Store: test a read error in the backup. It has the type tests-only and builds the tests of BU13 and BU14 (T123).
 
 T116 (Restore):
 - Replacing, moving or deleting a store or a journal that exists; creating the directory of the store.
@@ -1972,7 +2002,11 @@ T076 (wrong input):
   memory). It is the recommended way to copy, because no unsealed copy then reaches the disk [U]. Whether it gives one state of a store file
   beside another connection that writes is likely, inside a read transaction [L], and not tried; BU9 tests it. If it does not, the copy
   is made in another way that meets the same rules.
-- SQLite may copy a page that it cannot read as zeros, without an error [L]. This is one reason for the integrity check of the copy (T115).
+- `serialize()` copies a page that it cannot read as zeros, without an error, and the check of the copy misses that in the last page of a long
+  document [V] (tried on 2026-12-28 with a synthetic temporary database of SQLite itself, T115). Settled by the check of the store before
+  the copy, with free pages as the exception: §Backup, "Pages that cannot be read" [U: decision] (T123).
+- How a test brings about a read error in one page, without a change to the code, is not known [?]. BU13 and BU14 name only the behaviour; the
+  tests-only task looks for a way. When there is none, that task says so, and the check stays by hand (T123).
 - Someone who can write to the backup directory can delete a backup, or give an old one the name of a newer one; the content cannot be
   changed unnoticed [L]. This is accepted, as for the store file [U: decision] (T115).
 - A file that another program puts at the final name between the check and the rename is replaced [L]. Two calls of this app cannot do that
