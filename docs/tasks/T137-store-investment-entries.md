@@ -50,8 +50,8 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - [ ] IS10 The examples J1 to J10 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the interface stubs, the tests of IS1 to IS10 and of the invariants, and the amended approved files. Commit: `T137: hand-off tests`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T137-plan.md`, 5 steps, no open questions. Commit: `T137: hand-off plan`. Before it, the tests phase (`T137: hand-off tests`) wrote the stubs and these tests:
   - `src/store/investment-entries.open.test.ts`: IS1 and IS2.
   - `src/store/investment-entries.test.ts`: IS3, IS4, IS5, and IS10 with the examples J1 to J10.
   - `src/store/investment-entries.encryption.test.ts`: IS6 and IS7.
@@ -67,10 +67,10 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
   Not checked (names that existed before): 129. Slow (over 1 s): none.
 - Proof (of this round, only the file that changed after `T137: hand-off tests`): 16 tests in 1 files pass with the throwaway implementation. Shown to fail: 8 on the stubs, 5 on 6
   deliberate faults, 0 by the type check only. Not checked (names that existed before): 3. Slow (over 1 s): none.
-- **Next step:** the tests gate (round 2), then the plan phase.
-- **Failing checks:** `pnpm test` fails until the implementation exists: the new tests and the amended ones stop at the stub or at version 6, as intended. `pnpm typecheck`,
-  `pnpm fixtures:check` and the format check of `src` and `tests` pass; lint passed in the proof.
-- **Files changed:** the files above, `src/store/index.ts`, `src/store/types.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/store/seal.ts`).
+- **Failing checks:** the tests, until the implementation exists: `src/store` 278 of 1327, `src/check-command` 1 of 654, `src/backup-command` 255 of 455 (run in the plan
+  phase). `pnpm typecheck` and ESLint on `src/store` and `tests/helpers` pass. `pnpm check` was not run in the plan phase.
+- **Files changed:** `docs/tasks/T137-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Names of funds, days and amounts are sealed. Plain text is only what a query needs, and nothing with financial detail (ADR 0011). [U]
@@ -82,6 +82,10 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - A backup copies the whole store, so it holds the new table without a change to `writeStoreBackup`. A test shows that a restored store still has the entries. [U]
 - Approved tests that name the newest schema version have to follow the new one, also those of the check and backup commands, as in T128. The SPEC lists them, and the tests phase changes only those lines. [U]
 - The risk is security: the task adds sealed private data to the store. [U]
+
+Decided in the plan phase:
+- The check of the array is a new function `serialiseDocuments` in `args.ts`, on top of `serialiseDocument`. It goes over the array in a way that also visits a hole. [U]
+- An empty array takes the same path as any other call, with the write lock, and has no early return. [U]
 
 Decided in the tests phase:
 - The stub adds `investmentEntries` in `index.ts`, around `openStore`, because this phase may not change `open.ts`. The implementation moves the field to `types.ts` and
