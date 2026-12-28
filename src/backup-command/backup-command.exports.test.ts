@@ -1,7 +1,11 @@
-// T119 backup command: exports and imports (src/backup-command/SPEC.md § Public API, § Imports and disk; criterion BC1).
-// Checked over the module's source files, tests excluded. The package.json half of BC1 is not a test here: no change in
-// src/ could make such a test fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts),
-// and who imports src/secret-refs also by SR1 (src/secret-refs/secret-refs.boundaries.test.ts).
+// T119 backup command: exports and imports (src/backup-command/SPEC.md § Public API, § Imports and disk; criterion BC1),
+// and T120: the entry file main.ts, the module's one exception (§ Entry file; BE1). Checked over the module's source
+// files, tests excluded. The package.json half of BC1 and BE1 (the script `finance:backup`, no new dependency) is not a
+// test here: no change in src/ could make such a test fail. The dependencies are pinned by B15
+// (src/actual-sync/create-client.dependency.test.ts), and who imports src/secret-refs also by SR1
+// (src/secret-refs/secret-refs.boundaries.test.ts).
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -11,12 +15,17 @@ import {
   moduleSources,
   stripComments,
 } from "../../tests/helpers/boundaries.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { repoPath } from "../../tests/helpers/json.js";
 import * as backupCommand from "./index.js";
 import type { BackupCommandIo } from "./index.js";
 
 const INDEX = "src/backup-command/index.ts";
 const START = "src/backup-command/start.ts";
-const sources = moduleSources("backup-command");
+const MAIN = "src/backup-command/main.ts";
+const allSources = moduleSources("backup-command");
+/** Every file but the entry file, which has a criterion of its own (BE1). */
+const sources = allSources.filter(({ file }) => file !== MAIN);
 const parse = (text: string) => ts.createSourceFile("x.ts", text, ts.ScriptTarget.Latest, true);
 
 /** Every name that a source file exports, types too. `export *` and a default export count as "*". */
@@ -125,5 +134,59 @@ describe("BC1 imports", () => {
       .filter(({ text }) => importSpecifiers(text).some((spec) => spec.includes("secret-refs")))
       .map(({ file }) => file);
     expect(importers).toEqual([START]);
+  });
+});
+
+describe("BE1 the entry file main.ts", () => {
+  /** The text of main.ts; fails while there is no such file. */
+  function mainText(): string {
+    const found = allSources.find(({ file }) => file === MAIN);
+    if (found === undefined) throw new Error(`not implemented: ${MAIN} does not exist`);
+    return found.text;
+  }
+
+  it("exists and exports nothing", () => {
+    expect(exportedNames(mainText())).toEqual([]);
+  });
+
+  it("imports only the module's index file, node:module and node:path", () => {
+    const text = mainText();
+    const allowed = /^(?:\.\/index\.(?:js|ts)|node:module|node:path)$/;
+    expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
+    expect(hasComputedImport(text)).toBe(false);
+    // Nor a built-in without an import.
+    expect(stripComments(text)).not.toMatch(/\bgetBuiltinModule\b/);
+  });
+
+  it("uses no timer and no fetch", () => {
+    expect(stripComments(mainText())).not.toMatch(
+      /\bset(?:Timeout|Interval|Immediate)\b|\bfetch\b/,
+    );
+  });
+
+  it("is the only file of the module that uses the global process, import.meta and the clock", () => {
+    const using = (pattern: RegExp): string[] =>
+      allSources.filter(({ text }) => pattern.test(stripComments(text))).map(({ file }) => file);
+    expect(using(/\bprocess\b/)).toEqual([MAIN]);
+    expect(using(/\bimport\.meta\b/)).toEqual([MAIN]);
+    expect(using(/\bDate\.now\b|\bnew Date\(\s*\)|\bTemporal\.Now\b/)).toEqual([MAIN]);
+  });
+
+  it("is imported by no file of src, tests or scripts", () => {
+    mainText();
+    const files = ["src", "tests", "scripts"].flatMap((dir) =>
+      readdirSync(repoPath(dir), { recursive: true, encoding: "utf8" })
+        .filter((name) => /\.[cm]?[jt]s$/.test(name))
+        .map((name) => `${dir}/${name}`),
+    );
+    expect(files).toContain(MAIN);
+    const importers = files.filter((file) =>
+      importSpecifiers(readFileSync(repoPath(file), "utf8")).some(
+        (spec) =>
+          spec.startsWith(".") &&
+          join(dirname(file), spec).replace(/(\.[jt]s)?$/, "") === MAIN.replace(/\.ts$/, ""),
+      ),
+    );
+    expect(importers).toEqual([]);
   });
 });
