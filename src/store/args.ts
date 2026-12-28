@@ -155,7 +155,7 @@ export function checkRevision(revision: unknown): void {
     throw new RangeError("revision must be a safe integer of at least 1");
 }
 
-/** Account and bank ids as in `src/config/SPEC.md` § Validation rules (T061, T065, T071). */
+/** Account, bank and loan ids as in `src/config/SPEC.md` § Validation rules (T061, T065, T071, T128). */
 const CONFIG_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 export function checkAccountId(accountId: unknown): asserts accountId is string {
@@ -166,6 +166,12 @@ export function checkAccountId(accountId: unknown): asserts accountId is string 
 export function checkBankId(bankId: unknown): asserts bankId is string {
   if (typeof bankId !== "string" || !CONFIG_ID.test(bankId))
     throw new RangeError("bankId must match ^[a-z0-9][a-z0-9-]*$");
+}
+
+export function checkLoanId(loanId: unknown): asserts loanId is string {
+  // The type comes first: the pattern alone would accept a list that holds one valid id.
+  if (typeof loanId !== "string" || !CONFIG_ID.test(loanId))
+    throw new RangeError("loanId must match ^[a-z0-9][a-z0-9-]*$");
 }
 
 /** Throws `RangeError` unless `id` is a non-empty string without a lone surrogate (§ Import data). */
