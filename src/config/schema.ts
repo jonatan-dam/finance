@@ -558,6 +558,20 @@ const store = z.strictObject({
     .exactOptional(),
 });
 
+/**
+ * Settings of store backups (T117); both fields are required and none has a default. That key_ref names
+ * another secret than store.key_ref is checked in rules.ts.
+ */
+const backup = z.strictObject(
+  {
+    dir: z.string({ error: "dir must be an absolute path" }).refine(isAbsoluteNoDotDot, {
+      error: "dir must be an absolute path with no .. segment",
+    }),
+    key_ref: secretRef,
+  },
+  { error: "backup must be an object with dir and key_ref" },
+);
+
 /** Enable Banking route settings (T011); required when a bank uses it, checked in rules.ts. */
 const enableBanking = z.strictObject({
   redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
@@ -706,4 +720,5 @@ export const configSchema = z.strictObject({
   planner: planner.exactOptional(),
   planner_web: plannerWeb.exactOptional(),
   reconcile: reconcile.exactOptional(),
+  backup: backup.exactOptional(),
 });
