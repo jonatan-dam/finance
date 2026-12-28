@@ -116,8 +116,8 @@ export function checkBusyTimeout(n: unknown): void {
 }
 
 /**
- * Largest store that a backup copies, in bytes (1 GiB), because the copy is held in memory (§ Backup,
- * T115). A technical constant, not config and not a fact.
+ * Largest store that a backup copies and a restore writes, in bytes (1 GiB), because it is held in memory
+ * (§ Backup, T115; § Restore, T116). A technical constant, not config and not a fact.
  */
 const MAX_STORE_BYTES = 1_073_741_824;
 

@@ -1,5 +1,5 @@
 // Public API of src/store (SPEC.md). Withholding tables (T009); Scenarios (T015); Access link file (T032);
-// Pushed lists (T061); Import data (T065); Consents (T071); Sent alerts (T109); Backup (T115).
+// Pushed lists (T061); Import data (T065); Consents (T071); Sent alerts (T109); Backup (T115); Restore (T116).
 
 export { withholdingTablesPath } from "./args.js";
 export { fetchWithholdingTables } from "./fetch.js";
@@ -31,6 +31,9 @@ export type {
   StoreBackupError,
   StoreBackupOptions,
   StoreOpenError,
+  StoreRestore,
+  StoreRestoreError,
+  StoreRestoreOptions,
   TablesError,
   TablesPart,
   TablesResult,
@@ -40,3 +43,4 @@ export { createBaselineSource } from "./baseline.js";
 export { openStore } from "./open.js";
 export { createAccessLinkFile } from "./access-link-file.js";
 export { writeStoreBackup } from "./backup.js";
+export { restoreStoreBackup } from "./restore.js";

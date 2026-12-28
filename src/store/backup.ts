@@ -5,7 +5,6 @@ import { timingSafeEqual } from "node:crypto";
 import {
   closeSync,
   fsyncSync,
-  lstatSync,
   openSync,
   renameSync,
   rmSync,
@@ -22,12 +21,11 @@ import {
   checkKey,
   checkMaxStoreBytes,
 } from "./args.js";
-import { KEY_CHECK_NAME, readUserVersion, SUPPORTED_SCHEMA_VERSION } from "./schema.js";
+import { integrityFindings, isSound, readKeyCheck } from "./database.js";
+import { directoryProblem, errorCode, FILE_MODE, flushDirectory, isTaken } from "./files.js";
+import { readUserVersion, SUPPORTED_SCHEMA_VERSION } from "./schema.js";
 import { deriveBackupSubkey, deriveSubkeys, KEY_BYTES, opensKeyCheck, sealBackup } from "./seal.js";
 import type { StoreBackup, StoreBackupError, StoreBackupOptions } from "./types.js";
-
-/** Mode of the backup file. */
-const FILE_MODE = 0o600;
 
 type SimpleKind = Exclude<StoreBackupError["kind"], "schema-too-new">;
 type Failure = { readonly ok: false; readonly error: StoreBackupError };
@@ -49,17 +47,6 @@ function isCorrupt(e: unknown): boolean {
   return ((e as { errcode?: number }).errcode ?? 0) % 256 === SQLITE_CORRUPT;
 }
 
-const errorCode = (e: unknown): string | undefined => (e as NodeJS.ErrnoException).code;
-
-/** Step 2: null when `path` is a directory, or a symbolic link to one. */
-function checkDirectory(path: string): Failure | null {
-  try {
-    return statSync(path).isDirectory() ? null : fail("directory-missing");
-  } catch (e) {
-    return fail(errorCode(e) === "ENOENT" ? "directory-missing" : "write-failed");
-  }
-}
-
 /** Step 3: null when `path` is a regular file, or a symbolic link to one. Opens nothing. */
 function checkStoreFile(path: string): Failure | null {
   try {
@@ -76,25 +63,6 @@ function databaseSize(db: DatabaseSync): { readonly pages: number; readonly byte
       "SELECT page_count AS pages, page_count * page_size AS bytes FROM pragma_page_count, pragma_page_size",
     )
     .get() as { pages: number; bytes: number };
-}
-
-/** The value of the `key-check` row, or undefined when the row or its table is missing. */
-function readKeyCheck(db: DatabaseSync): unknown {
-  const table = db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'store_meta'")
-    .get();
-  if (table === undefined) return undefined;
-  return db.prepare("SELECT value FROM store_meta WHERE name = ?").get(KEY_CHECK_NAME)?.value;
-}
-
-/** The findings of SQLite's integrity check: only "ok" when there is no fault. */
-function integrityFindings(db: DatabaseSync): readonly string[] {
-  const rows = db.prepare("PRAGMA integrity_check").all();
-  return rows.map((row) => String(row.integrity_check));
-}
-
-function isSound(findings: readonly string[]): boolean {
-  return findings.length === 1 && findings[0] === "ok";
 }
 
 /**
@@ -177,31 +145,6 @@ function isIntact(database: Uint8Array): boolean {
   }
 }
 
-/** Whether anything has the name `path`, a symbolic link without a target included. */
-function isTaken(path: string): boolean {
-  try {
-    lstatSync(path);
-    return true;
-  } catch (e) {
-    if (errorCode(e) === "ENOENT") return false;
-    throw e;
-  }
-}
-
-/** Flushes the directory, so that the new name is on the disk too. Some file systems do not support it. */
-function flushDirectory(path: string): void {
-  try {
-    const fd = openSync(path, "r");
-    try {
-      fsyncSync(fd);
-    } finally {
-      closeSync(fd);
-    }
-  } catch {
-    // ignored (SPEC step 8): the backup itself is complete and flushed
-  }
-}
-
 /** Seals `database` into the new, empty file `fd`, flushes and closes it. Returns the size in bytes. */
 function writeSealed(fd: number, backupSubkey: Buffer, database: Uint8Array): number {
   try {
@@ -277,7 +220,9 @@ export async function writeStoreBackup(
 
   // Nothing below waits, so the caller can overwrite its keys as soon as it has the promise.
   if (timingSafeEqual(storeKey, backupKey)) return fail("same-key");
-  const unusable = checkDirectory(backupDir) ?? checkStoreFile(storePath);
+  const noDirectory = directoryProblem(backupDir);
+  if (noDirectory !== null) return fail(noDirectory);
+  const unusable = checkStoreFile(storePath);
   if (unusable !== null) return unusable;
   const copy = copyStore(storePath, storeKey, busyTimeoutMs, maxStoreBytes);
   if (!copy.ok) return copy;

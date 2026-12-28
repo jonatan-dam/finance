@@ -331,3 +331,43 @@ export type StoreBackupError =
         | "write-failed";
     }
   | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number };
+
+// ---- Restore (T116): src/store/SPEC.md § Restore ----
+
+/** Arguments of `restoreStoreBackup`; the caller resolves the paths and keys. */
+export type StoreRestoreOptions = {
+  /** Absolute path of the backup file, no `..` segment. */
+  readonly backupPath: string;
+  /** Absolute path of the store file to make, no `..` segment. Its directory exists, and nothing has this name. */
+  readonly storePath: string;
+  /** The backup key: exactly 32 bytes, the key that the backup was written with. */
+  readonly backupKey: Uint8Array;
+  /** The data key of the store in the backup: exactly 32 bytes, other bytes than `backupKey`. Only checked. */
+  readonly storeKey: Uint8Array;
+  /** Largest store that is restored, in bytes; an integer from 1 to 1073741824, as in `StoreBackupOptions`. */
+  readonly maxStoreBytes: number;
+};
+
+/** A restored store: the size of the new store file in bytes. */
+export type StoreRestore = { readonly bytes: number };
+
+/** Why nothing was restored. Carries no path, key or library message. */
+export type StoreRestoreError =
+  | {
+      readonly kind:
+        | "same-key"
+        | "directory-missing"
+        | "already-exists"
+        | "journal-exists"
+        | "backup-missing"
+        | "backup-unreadable"
+        | "backup-too-large"
+        | "not-a-backup"
+        | "backup-not-opened"
+        | "not-a-store"
+        | "wrong-store-key"
+        | "damaged"
+        | "write-failed";
+    }
+  | { readonly kind: "format-too-new"; readonly found: number; readonly supported: number }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number };
