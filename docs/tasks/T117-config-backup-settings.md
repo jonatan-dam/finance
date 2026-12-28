@@ -67,7 +67,10 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
       `backup` absent, valid and invalid, paths with and without a `..` segment, and equal and different secret names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Phase and state:** implement phase done; all 4 steps of the plan are finished and committed.
+- **Done in the implement phase:** commits `T117: accept and return the backup section` (step 1), `T117: reject one secret for the backup key and
+  the store key` (step 2) and `T117: add the backup section to the example config` (step 3). No deviation from the plan. No test, helper, fixture
+  or SPEC changed in this phase (BK1, seen in the diff).
 - **Done in the plan phase:** `docs/tasks/T117-plan.md`, 4 steps, no open questions (commit `T117: hand-off plan`).
 - **Done in the tests phase:** the type `BackupConfig`, its export and `InstanceConfig.backup`, and three test files (commit `T117: hand-off tests`):
   - `src/config/config.backup.test.ts`: BK2 to BK9.
@@ -77,11 +80,12 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
     breaks.
 - Proof: 76 tests in 3 files pass with the throwaway implementation. Shown to fail: 68 on the stubs, 8 on 14 deliberate faults, 0 by the type
   check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
-- **Failing checks:** `pnpm test`: 77 failures. 68 are in the three new test files and stay until the section is built, as they should. The
-  other 9 are B11 and B14 of `src/actual-sync`, known to fail inside the AI sandbox only. `pnpm typecheck` passes. The plan phase did not run
-  lint or the other parts of `pnpm check`.
-- **Files changed:** in the plan phase `docs/tasks/T117-plan.md`, `docs/tasks/T117-config-backup-settings.md` and `docs/STATUS.md`; in the
+- **Next step:** the review of the branch. Run `pnpm check` outside the sandbox, where B11 and B14 can pass.
+- **Failing checks:** `pnpm test`: 9 failures, all B11 and B14 of `src/actual-sync`, known to fail inside the AI sandbox only; 12947 tests pass,
+  all of `src/config` among them. The nine parts of `pnpm check` were run as separate scripts at the same time, not as one `pnpm check`; the
+  other eight pass (types, lint, format, tools, golden, fixtures, secrets, public).
+- **Files changed:** in the implement phase `src/config/schema.ts`, `src/config/load.ts`, `src/config/rules.ts`, `config/example.json`, this file
+  and `docs/STATUS.md`; in the plan phase `docs/tasks/T117-plan.md`, `docs/tasks/T117-config-backup-settings.md` and `docs/STATUS.md`; in the
   tests phase `src/config/index.ts`, `src/config/types.ts` and the three test files above.
 
 ## Decisions and assumptions (with labels)
