@@ -100,13 +100,18 @@ named, at that path. "Exactly" a number of issues at some paths means these and 
 "Below" in BL12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T131)".
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate. The run was unattended.
-- **Done:** `src/config/SPEC.md` § Baseline rules with its types and validation rules, the criteria BL1 to BL12, the T131 invariants, examples, config
-  options, out of scope and open questions. Six older places there now say that `planner` or `reconcile` is also required by the new section: a rule, an
-  invariant and an options row each of T014 and T091. Commit "T131: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: tests for BL1 to BL12.
-- **Failing checks:** none known. Only Markdown changed; the test suite was not run in this phase.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; it waits for the tests gate. The run was unattended.
+- **Done:** the five types and `InstanceConfig.planner_baseline` as interface stubs, and the tests of BL1 to BL12. Commit "T131: hand-off tests".
+  - `src/config/config.baseline-rules.test.ts`: BL1 to BL11, and the freezing of BL12.
+  - `src/config/config.baseline-rules-types.test.ts`: the types of BL12.
+  - `src/config/config.baseline-rules.properties.test.ts`: the property tests of BL12, one or more for each T131 invariant.
+  - `tests/helpers/baseline-rules.ts` (new, no tests): `P`, `R`, the base config and the check for exact issues.
+- Proof: 279 tests in 3 files pass with the throwaway implementation. Shown to fail: 267 on the stubs, 12 on 44 deliberate faults, 0 by the type check
+  only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The section also goes into `config/example.json` (BL1), which this role may not write.
+- **Failing checks:** `pnpm test`: the new tests fail until the section is implemented, as intended. The type check, lint and `pnpm fixtures:check` pass.
+- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files and the helper above,
+  `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, forms, limits and defaults come from T130 and are not chosen again here. [U]
@@ -132,3 +137,8 @@ Decided in the spec phase. The run was unattended, so there was no interview:
   Their approved tests do not change, because their generators have no `planner_baseline`. [L] (read in the tests, not run with the new section)
 - No approved test compares the whole example config or lists all its keys, so BL1 names no file. [L] (searched, not run)
 - No new fact and no ADR is needed. [L]
+
+Decided in the tests phase:
+- No approved test, helper or fixture was changed, and none failed in the proof run with the section in place (BL1). [L] (the plan and implement phases run them again)
+- A few cases come from § Validation rules (T131) and not from a criterion: `on_budget` missing, and `planner` or `reconcile` `null` next to the section. [U]
+- The date generator starts at year 0001: the SPEC does not say whether year 0000 is a valid date, and no test depends on it. [U]
