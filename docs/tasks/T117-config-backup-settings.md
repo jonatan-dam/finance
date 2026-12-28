@@ -67,7 +67,7 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
       `backup` absent, valid and invalid, paths with and without a `..` segment, and equal and different secret names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of the plan are finished and committed.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** commits `T117: accept and return the backup section` (step 1), `T117: reject one secret for the backup key and
   the store key` (step 2) and `T117: add the backup section to the example config` (step 3). No deviation from the plan. No test, helper, fixture
   or SPEC changed in this phase (BK1, seen in the diff).
