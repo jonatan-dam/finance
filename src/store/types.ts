@@ -166,6 +166,8 @@ export type Store = {
   readonly sentAlerts: SentAlertRepository;
   /** The entered balances of each loan (T128, SPEC § Loan balances). */
   readonly loanBalances: LoanBalanceRepository;
+  /** The entries about all funds, in one series (T137, SPEC § Investment entries). */
+  readonly investmentEntries: InvestmentEntryRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
