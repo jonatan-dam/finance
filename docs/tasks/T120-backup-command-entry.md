@@ -64,13 +64,27 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
 - [ ] BE12 The examples E11 to E15 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
-- **Done:** § Entry file with "Starting the command" and "Check by hand", BE1 to BE12, the examples E11 to E15, two invariants and two open
-  questions in `src/backup-command/SPEC.md`; BC1 amended; the module's `CLAUDE.md` (`T120: hand-off spec`).
-- **Next step:** the spec gate, then the tests phase for BE1 to BE12. `tests/helpers/check-entry.ts` and the `entry.*.test.ts` files of
-  `src/check-command` are the pattern.
-- **Failing checks:** none known. `pnpm public:check` passes; the rest of `pnpm check` was not run, because only documents changed.
-- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md` and this file.
+- **Phase and state:** tests phase done; it waits for the tests gate.
+- **Done:** the tests of BE1 to BE12, proven (`T120: hand-off tests`). Earlier: the spec phase (`T120: hand-off spec`). No stub was needed:
+  `index.ts` and `types.ts` do not change, and `main.ts` exports nothing. Without `main.ts` the 79 new tests fail with `not implemented`.
+  - `src/backup-command/backup-command.exports.test.ts` (changed): BE1 (`main.ts` exists, exports nothing, what it imports and uses, imported
+    by no file). The tests of BC1 now leave out `main.ts`; nothing else in them changed.
+  - `src/backup-command/entry.start.test.ts`: BE2, BE3, BE4, BE5, BE9, BE10, and the examples E11 to E15 of BE12.
+  - `src/backup-command/entry.stand-in.test.ts`: BE11.
+  - `src/backup-command/entry.signals.test.ts`: BE6, BE7, BE8.
+  - `tests/helpers/backup-entry.ts`: new helper (the line of E1, the examples, copies, stand-ins, a large store).
+  - `fixtures/backup-command/entry-examples.json`: new fixture with E11 to E15.
+- **Proof: 86 tests in 4 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 0 on 12 deliberate faults, 0 by the type
+  check only. Not checked (names that existed before): 7.** "0 on faults" counts only tests that the stubs do not show already; each of the 12
+  faults makes at least one test fail. Slow (over 1 s), each with a time limit of its own: BE7 at 12 moments (11.8 s) and at a file `.enc`
+  (1.0 s), BE8 (1.1 s), BE11 with a slow reader (1.5 s).
+- **Not covered by a test:** the `package.json` half of BE1 (the script `finance:backup`, no other changed script). The proof cannot change
+  `package.json`, so the review checks it by reading, as for T081 and T094. B15 pins the dependencies.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none known. `pnpm test:prove` ran lint and all other tests with the throwaway implementation. `pnpm typecheck`,
+  `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass. `pnpm format:check` names only a placeholder
+  file that the AI sandbox makes and that cannot be read; it finds nothing in the files of the repository. Until `main.ts` exists, the 79 new tests fail, as they must.
+- **Files changed:** the six files above, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own, as for the other commands, so that the function stays testable without a process. [U]
@@ -95,6 +109,12 @@ Decided in the spec phase, without an interview:
 - There are 12 criteria, so the task is not split. [V] (counted)
 - The implementer adds only the script `finance:backup` to `package.json`; no existing script changes. [V] (allowed by `.claude/roles.json`)
 - No new fact, config option, dependency or ADR. [V] (read from the SPEC)
+
+Decided in the tests phase:
+- BE7 uses 12 moments. A command that has ended before its moment comes is not counted, and that moment is tried again. [U]
+- Moments spread over time can all miss the short writing. So two more tests of BE7 send the signal as soon as the temporary file, or the
+  finished file, is in the directory. They require that each of the two is left at least once in at most 20 tries. [U]
+- The tests of BC1 keep their names, although they now leave out `main.ts`, as for the check command. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/backup-command/SPEC.md` § Check by hand has

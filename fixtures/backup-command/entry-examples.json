@@ -1,0 +1,45 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples E11 to E15 of src/backup-command/SPEC.md (Synthetic examples, Entry file). Every value is invented. Each is a start of the entry file as a process with the setup of E1, but with the real clock. `flag` tells whether Node.js gets --disable-sigusr1. A key that is absent means: no extra variable, no arguments. `err` is shown without its prefix. In `out`, the test fills in the time in the name of the new file and the size of the store plus 44.",
+  "source": "src/backup-command/SPEC.md, Synthetic examples (T120)",
+  "examples": [
+    {
+      "name": "E11 no flag",
+      "flag": false,
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "E12 Node.js would print",
+      "flag": true,
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["unset NODE_DEBUG"],
+      "exit": 1
+    },
+    {
+      "name": "E13 both",
+      "flag": false,
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "E14 a backup",
+      "flag": true,
+      "out": ["backup written: store-backup-<the present time in UTC>.enc, <N + 44> bytes"],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "E15 an argument",
+      "flag": true,
+      "args": ["--now"],
+      "out": [],
+      "err": ["the command takes no arguments"],
+      "exit": 1
+    }
+  ]
+}
