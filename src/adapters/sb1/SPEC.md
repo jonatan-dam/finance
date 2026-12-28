@@ -1,6 +1,8 @@
 # Adapter: SpareBank 1 Personlig klient: specification
 
-Specified by T133. Nothing is built yet: T135 builds block 1 (login, tokens and HTTP client), a later task block 2 (fetching and parsing).
+T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12). Nothing is built yet; T135 builds it. The second part, fetching and parsing, is
+only a draft at the end of this file (§ Draft: fetching and parsing). It has no acceptance criteria, and nothing is built from it before a follow-up spec
+task has completed it and it is approved.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -18,18 +20,18 @@ All exports go through `src/adapters/sb1/index.ts`. A name is exported only once
 
 ### Adapter interface
 
-The adapter has the same three parts as `src/adapters/enable-banking/SPEC.md`:
+The adapter gets the same three parts as `src/adapters/enable-banking/SPEC.md`: setup checks (pure), calls, and parsing (pure). This SPEC has so far:
 
-- **Setup checks** (pure): `createClient` reads the client id and secret from the text of a secret; `checkBank` gives the profile of a bank.
-- **I/O**, in two objects. `Sb1Login` makes the address for the login, and gets and refreshes tokens. `Sb1Reader` fetches raw answers and never
-  parses transactions, so that the caller can store an answer first. The reader never gets the client secret or a refresh token.
-- **Parsing** (pure): `parseTransactions` and `parseBalance` turn stored raw answers into the shared types of `src/core/SPEC.md`
-  § Adapter output types.
+- **Setup check** (pure): `createClient` reads the client id and secret from the text of a secret.
+- **I/O**: `Sb1Login` makes the address for the login, and gets and refreshes tokens. `createHttpClient` is the HTTP client for it.
 
-Everything from outside is injected: HTTP client, clock, sleep, log. Addresses, paths, codes and lifetimes come from facts, through options
-(§ Options and facts). The adapter imports only `core` and `config`, stores nothing and keeps no state between calls. Tokens go in and out as values.
+Reading accounts, balances and transactions gets an object of its own in the second part, which never gets the client secret or a refresh token.
 
-#### Block 1: login, tokens and HTTP client
+Everything from outside is injected: HTTP client, clock, log. Addresses, codes and lifetimes come from facts, through options (§ Options and facts). The
+adapter imports only `core` and `config`, stores nothing and keeps no state between calls. Tokens go in and out as values.
+
+The types of requests, transport errors and log entries are those of the whole adapter, so that the second part does not have to change them. In this part
+`method` is always "POST", `op` is "exchange-code" or "refresh-tokens", and `attempt` and `attempts` are always 1.
 
 ```ts
 export type Sb1Result<T, E> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
@@ -38,7 +40,7 @@ export type Sb1Result<T, E> = { readonly ok: true; readonly value: T } | { reado
 export type OAuthErrorCode =
   | "invalid_request" | "invalid_client" | "invalid_grant" | "unauthorized_client" | "unsupported_grant_type" | "invalid_scope";
 
-/** Failures of one HTTP exchange, the same for login and reader. No variant carries a body, token, code, state or id. */
+/** Failures of one HTTP exchange, the same for both parts. No variant carries a body, token, code, state or id. */
 export type Sb1TransportError =
   | { readonly kind: "rate-limited"; readonly retryAfterSeconds: number | null }
   | { readonly kind: "client-error"; readonly status: number; readonly code: OAuthErrorCode | null }
@@ -158,7 +160,266 @@ export function createSb1Login(
 ): Sb1Login;
 ```
 
-#### Block 2: fetching and parsing
+<a id="login"></a>
+
+### Login and tokens
+
+The login is the authorization code flow of OAuth 2.0. The parameter and field names below are those of RFC 6749 [L: not read again for this section].
+Whether the API uses exactly these is [?] (facts `sb1.personal_client.api.login_request` and `sb1.personal_client.api.token_answer`). They are the
+rule until a checked fact says otherwise; then this section is changed before first use.
+
+**Address.** `loginUrl` gives `authorizeUrl`, `?`, and these parameters in this order, in the form encoding of `URLSearchParams`: `response_type=code`,
+`client_id`, `redirect_uri`, `state`, then `scope` when it is not null, then the bank parameter when there is one. The caller makes `state` from random
+bytes, keeps it in memory, prints the address and reads the redirect back (T134). The address holds the client id and the state, so it is shown to the
+user and never logged.
+
+**Exchange.** `exchangeCode` compares `state` with `expectedState` in constant time. When they differ, or `expectedState` is empty, it gives
+`state-mismatch`; after that check an empty `code` gives `code-refused`. Neither sends a request. Otherwise it sends one `POST` to `tokenUrl`:
+
+- The body is form text with, in this order: `grant_type=authorization_code`, `code`, `redirect_uri`, and with `clientAuthentication` "body" also
+  `client_id` and `client_secret`.
+- The headers are `content-type: application/x-www-form-urlencoded`, `accept: application/json`, and with "basic" also `authorization: Basic` with the
+  base64 of id, `:` and secret, where id and secret are each form-encoded first (RFC 6749 § 2.3.1 [L]). With "basic" neither is in the body.
+
+**Refresh.** `refreshTokens` sends the same request with `grant_type=refresh_token` and `refresh_token` in place of the code and the redirect address. It
+is sent also when `refreshTokenUntil` has passed: that end is only the latest one that is certain, and the caller decides whether to try.
+
+**Token answer.** A body that is not JSON gives `invalid-response` "json". These rules then apply, and what fails them gives "shape":
+
+- The body is an object. `access_token` is a usable token: 1 to 8192 characters from `!` to `~` (no white space, no control character).
+- `token_type` is absent, null, or `bearer` in any mix of capitals.
+- `refresh_token` is absent, null, `""` or a usable token. The first three mean that the answer has none. In the answer to an exchange that gives
+  "shape", because the access would end with the first access token.
+- A number of seconds is a JSON integer ≥ 0, else it counts as absent. It never makes an answer invalid, because a refused answer to a refresh can lose
+  the new refresh token.
+
+**When a token ends.** `t` is `now()`, read once, directly before the request.
+
+- `accessTokenUntil` is `t` + `accessTokenMinutes`, or `t` + `expires_in` seconds when that is earlier.
+- `refreshTokenUntil` after an exchange is `t` + `refreshTokenDays` days of 24 hours. After a refresh it is the end that the caller passed in; only when
+  the answer has a refresh token other than the one sent and `refreshRollsForward` is true is it `t` + `refreshTokenDays`. In all these cases, when
+  `refreshEndField` names a field with a number of seconds, `t` + that number is used if it is earlier.
+- So while it is unknown whether a refresh gives a new period [?] (fact `sb1.personal_client.refresh_rolls_forward`), the end is counted from the last
+  login, and a warning comes too early rather than too late.
+
+**Which refresh token to use.** When the answer has a refresh token that differs from the one sent, that one is returned with `saveFirst: true`: the old
+one may no longer work [?], so the new one is saved before the access token is used. When the answer has none, or the same one, the token that was sent
+is returned with `saveFirst: false`. After an exchange `saveFirst` is always true.
+
+**After a failed refresh** the caller needs to know whether the refresh token that it holds still works:
+
+| Error | The refresh token that was sent |
+|---|---|
+| `consent-expired` | does not work; a new login is needed |
+| `rate-limited`, `client-error` with a status from 400 to 499 | was not used [L]; keep it |
+| `network`, `server-error`, `invalid-response`, `client-error` with another status | unknown [?]: the bank may have replaced it, and the answer is lost. Keep it and try it again later; only `consent-expired` then means a new login |
+
+#### Client id and secret
+
+`createClient` takes the text of the secret that `banks[].credentials_ref` names (`src/secret-refs` `text`). It has two lines: the client id, then the
+client secret.
+
+- A line ends with `\n`; a `\r` before it is dropped. One line break at the end is allowed.
+- Both are 1 to 1024 characters from `!` to `~`. Anything else, also a third line, gives `invalid-credentials`.
+- No error or message holds a part of the text. `JSON.stringify` and `util.inspect` of the result show neither value.
+
+#### HTTP client
+
+Adapters never import each other, so this module has its own `createHttpClient`, with the rules and the limit of
+`src/adapters/enable-banking/SPEC.md` § Signer and HTTP client:
+
+- It calls `send` once per request with the method, headers and body, `redirect: "manual"`, and an abort signal that covers the whole answer after
+  `timeoutMs`.
+- It never rejects. The time limit gives `timeout`. Every other failure gives `network`, also a body above `MAX_RESPONSE_BYTES`, counted as `send`
+  delivers it; no more of it is then read.
+- Any status is a response, 3xx included. Header names are in lower case, and the body is decoded as UTF-8.
+
+#### Errors and retries
+
+Each answer to a request to `tokenUrl` is mapped in this order:
+
+1. A transport failure gives `network`.
+2. 2xx: the body is read by the rules of **Token answer** in § Login and tokens.
+3. 429 gives `rate-limited`. `retryAfterSeconds` is the `retry-after` header when it is digits only and a safe integer, else null.
+4. Another 4xx whose JSON body has an `error` in `grantRefusedCodes` gives `code-refused` for an exchange and `consent-expired` for a refresh.
+5. 5xx gives `server-error`.
+6. Every other status gives `client-error`. Its `code` is the `error` of the JSON body when that is one of `OAuthErrorCode`, else null.
+
+- A `POST` is never sent twice: a code can be used once, and a refresh may have replaced the token. `attempts` is then 1.
+- No redirect is followed, so no token is sent to an address that an answer names.
+- Which statuses and codes the API really uses is [?] (fact `sb1.personal_client.api.error_responses`). Until then the general meaning of the statuses in
+  HTTP is used [U].
+
+<a id="options-and-facts"></a>
+
+### Options and facts
+
+The composition root reads facts and config and builds the options; the adapter never reads a fact. A fact with the value "unknown" or not in its form
+refuses the options with the id of the fact, as `aggregatorOptions` does in `src/consent-command/SPEC.md`, unless the table says otherwise. So while a needed
+fact is unknown, no login can start. The ids below start with `sb1.personal_client.`; those with `api.` are new in T133 and still [?]. The facts that only the
+second part needs are in the draft.
+
+| Fact | Option or rule | Form | While it is unknown | Criteria that need it |
+|---|---|---|---|---|
+| `api.authorize_url`, `api.token_url` | `authorizeUrl`, `tokenUrl` | an address as below | no login | none; first use |
+| `api.client_authentication` | `clientAuthentication` | `body` or `basic` | no login | none; first use |
+| `api.login_scope` | `scope` | `none`, or the read-only scope | no login | none; first use |
+| `api.bank_parameter` | `bankParameter` | `none`, or the name; the value is `banks[].bank_key` | no login | none; first use |
+| `api.grant_refused_codes` | `grantRefusedCodes` | codes with one space between them | no login | none; first use |
+| `api.login_request`, `api.token_answer` | § Login and tokens | description | the names of RFC 6749 | LT1 to LT6 only if the names differ; first use |
+| `access_token_lifetime` [V], `refresh_token_lifetime` [V] | `accessTokenMinutes`, `refreshTokenDays` | minutes, days | no login | none |
+| `refresh_rolls_forward` [?] | `refreshRollsForward` | true only for `yes` | false; no refusal | none |
+| `api.refresh_end_field` | `refreshEndField` | `none`, or the name | null; no refusal | none |
+| `api.error_responses` | § Errors and retries | description | the general meaning of the statuses | none; first use |
+
+- **No checked fact is needed to build this part**: its tests use invented options. First use waits for the facts in the rows marked "first use".
+- **Address**: `https:`, no user name, password, query or fragment, and equal to its `URL.href`.
+- `createSb1Login` throws a `RangeError` with a fixed text when an address does not have its form, or a lifetime is not an integer ≥ 1. So the client secret
+  and a token are never sent without encryption, also after a mistake in a caller.
+
+<a id="read-only"></a>
+
+**Read-only.** The closed list of requests of this part is: `POST` to `tokenUrl`. The second part adds only `GET` requests, by three templates (draft). The API
+documents a transfer endpoint [V] (fact `sb1.personal_client.documented_apis`); no option, type or function of this module names it. Whether a token itself can
+be limited to reading depends on the scope [?] (fact `sb1.personal_client.api.login_scope`); while that fact is unknown, no login can start.
+
+## Acceptance criteria
+
+Tests use a stand-in for the HTTP client that records requests, a fake clock, and invented tokens, codes and ids. No test sends a request outside the machine.
+
+- [ ] LT1 **Address.** `loginUrl` gives exactly the texts of L1 and L2. A redirect address and a state with `&`, `=`, `#`, a space and `å` come back unchanged
+      from the query of the result. No request is sent.
+- [ ] LT2 **Exchange.** `exchangeCode` gives `state-mismatch` for another state and for an empty `expectedState` (also when `state` is empty), and
+      `code-refused` for an empty code, each without a request. Else it sends exactly one `POST` to `tokenUrl` with the body and headers of L3, for "body" and
+      for "basic", and with `timeoutMs` equal to `requestTimeoutMs`.
+- [ ] LT3 **Refresh.** `refreshTokens` sends exactly one `POST` to `tokenUrl` with the body and headers of L4, for "body" and "basic", also when
+      `refreshTokenUntil` is before `now()`.
+- [ ] LT4 **Token answer.** Each unusable answer of L9 gives the named `invalid-response`, for an exchange and, except for the last one, for a refresh. The
+      usable ones of L10 give a `TokenGrant`.
+- [ ] LT5 **Ends.** `accessTokenUntil` and `refreshTokenUntil` are those of L5 to L8, counted from the `now()` before the request, also when the clock moves on
+      while the request is open.
+- [ ] LT6 **New or same refresh token.** An answer to a refresh with another refresh token gives that one with `saveFirst: true`. One without a refresh token
+      (absent, null, `""`), or with the one that was sent, gives the one that was sent with `saveFirst: false`. After an exchange `saveFirst` is true.
+- [ ] LT7 **Errors of a POST.** Each answer of L11 gives the named error for an exchange and for a refresh. `client-error` has a `code` only when the body's
+      `error` is one of `OAuthErrorCode`; any other text gives null.
+- [ ] LT8 **No second POST.** After a transport failure, a time-out, a 429, a 4xx, a 5xx, a 302 and an unusable answer, exactly one request was sent, and
+      `attempts`, where the error has it, is 1.
+- [ ] LT9 **Client.** `createClient` accepts and refuses the texts of L12. No error, and no `JSON.stringify` or `util.inspect` (with `showHidden` and unlimited
+      depth) of a result, holds the id, the secret or another part of the text.
+- [ ] LT10 **HTTP client.** `createHttpClient` passes method, address, headers and body on unchanged. A 302 is returned as a response, also from a localhost
+      server through the real `fetch`, and its target gets no request. A rejecting `send`, a body that fails halfway and a body of `MAX_RESPONSE_BYTES` + 1
+      bytes give `network`; one of exactly `MAX_RESPONSE_BYTES` is a response. An answer or a body that does not come within `timeoutMs` gives `timeout`. It
+      never rejects.
+- [ ] LT11 **Secrecy.** With markers as client id, client secret, code, state, both tokens, and in every field and header of an answer, no error holds a
+      marker, and each log entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request. The result of `loginUrl` does not
+      hold the client secret.
+- [ ] LT12 **Wiring.** `createSb1Login` throws a `RangeError` whose text holds none of the options for an `authorizeUrl` or `tokenUrl` with `http:`, a user
+      name, a query or a fragment, and for a lifetime of 0, −1 or 1.5. An invalid `Date` as `refreshTokenUntil` makes `refreshTokens` reject with a
+      `RangeError` without a request. The module imports only `core`, `config`, its own files and `node:` built-ins, never `node:fs`, and does not use the
+      global `fetch`. `index.ts` exports the names of the code block in § Adapter interface and no other. Every fixture carries `"_synthetic": true`.
+
+## Invariants
+
+- Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only request is a `POST` to `tokenUrl`.
+- Never sees BankID credentials; the browser login is done by the user of the app.
+- Tokens, codes, states, the client id and secret and answers are never logged and never in an error, except an error code of the closed list
+  `OAuthErrorCode`. Nothing is stored by this module.
+- For any answers, at most one request is sent per call of `exchangeCode` and `refreshTokens`.
+- For any answer to a refresh with `refreshRollsForward` false, `refreshTokenUntil` is never later than the one passed in. With any options it is never later
+  than the later of that one and `t` + `refreshTokenDays`. `accessTokenUntil` is never later than `t` + `accessTokenMinutes`.
+- For any successful refresh: `saveFirst` is true exactly when `refreshToken` differs from the one passed in.
+- No rate, limit or tax literal in code; values are read from data/ by fact id, through options. No bank name and no bank-specific branch in code (ADR 0003).
+
+## Synthetic examples
+
+Every value is invented, and every fixture carries `"_synthetic": true`. Shared setup: `authorizeUrl` `https://login.example/authorize`, `tokenUrl`
+`https://login.example/token`, client id `synthetic-client`, client secret `SECRET-SYNTH`, `clientAuthentication` "body", `scope` null, `bankParameter` null,
+`accessTokenMinutes` 5, `refreshTokenDays` 20 (not the values of the facts), `refreshRollsForward` false, `refreshEndField` null, `grantRefusedCodes`
+`["invalid_grant"]`. The redirect address is `https://app.example/cb`. A login is at `2026-03-01T10:00:00Z`, and a refresh at `2026-03-11T10:00:00Z` with `RT-1`
+and its end `2026-03-21T10:00:00Z`.
+
+`GOOD` is `{"access_token":"AT-1","token_type":"Bearer","expires_in":240,"refresh_token":"RT-2"}`.
+
+| # | Input | Expected |
+|---|---|---|
+| L1 address | state `s-1` | `https://login.example/authorize?response_type=code&client_id=synthetic-client&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=s-1` |
+| L2 scope and bank | as L1, `scope` `syn.read`, `bankParameter` `{name: "syn_bank", value: "bank-x"}` | the text of L1 followed by `&scope=syn.read&syn_bank=bank-x` |
+| L3 exchange | code `CODE-1`; "body" / "basic" / "basic" with the id `c:1` and the secret `s+/2` | body `grant_type=authorization_code&code=CODE-1&redirect_uri=https%3A%2F%2Fapp.example%2Fcb`, followed by `&client_id=synthetic-client&client_secret=SECRET-SYNTH` / by nothing, and `authorization` is `Basic` and the base64 of `synthetic-client:SECRET-SYNTH` / the same with the base64 of `c%3A1:s%2B%2F2` |
+| L4 refresh | `RT-1`; "body" / "basic" | body `grant_type=refresh_token&refresh_token=RT-1`, then as L3 |
+| L5 end of an access token | login; `expires_in` 240 / 900 / absent / `"240"` / 0 / −1 | `10:04:00Z` / `10:05:00Z` / `10:05:00Z` / `10:05:00Z` / `10:00:00Z` / `10:05:00Z`, all on 2026-03-01 |
+| L6 end after a login | `GOOD`; without `refreshEndField` / with `syn_end` and `"syn_end": 864000` / the same with 2592000 | `2026-03-21T10:00:00Z` / `2026-03-11T10:00:00Z` / `2026-03-21T10:00:00Z` |
+| L7 end after a refresh, new token | `GOOD`; `refreshRollsForward` false / true | `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z`; both `RT-2`, `saveFirst` true |
+| L8 end after a refresh, other cases | `refreshRollsForward` true and no `refresh_token` / false, `RT-2`, `syn_end` 86400 / false, `RT-2`, `syn_end` 2592000 / true, `RT-2`, `syn_end` 2592000 | `2026-03-21T10:00:00Z` with `RT-1` / `2026-03-12T10:00:00Z` / `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z` |
+| L9 unusable | `<html>` / `[]` / `GOOD` without `access_token` / with `"access_token":"A T"` / `"access_token":7` / `"token_type":"mac"` / `"refresh_token":7` / `"refresh_token":"R\nT"` / for an exchange only: without `refresh_token` | "json" / "shape" for all others |
+| L10 usable | `GOOD` with `"token_type":"bearer"` / without `token_type` / with `"expires_in":"soon"` / with an unknown extra field | a `TokenGrant` with `AT-1` and `RT-2` |
+| L11 errors | 400 `{"error":"invalid_grant"}` / 401 `{"error":"invalid_client"}` / 400 `{"error":"SYN-TEXT"}` / 400 `no json` / 429 with `retry-after: 60` / 429 with `retry-after: soon` / 503 / 302 / no answer in time | exchange `code-refused`, refresh `consent-expired` / `client-error` 401 `invalid_client` / `client-error` 400 null / `client-error` 400 null / `rate-limited` 60 / `rate-limited` null / `server-error` 503, attempts 1 / `client-error` 302 null / `network` "timeout", attempts 1 |
+| L12 credentials | `synthetic-client\nSECRET-SYNTH`, also with `\r\n` and with a line break at the end / empty / only one line / three lines / an empty first line / a space in the id / `å` in the secret / a secret of 1025 characters | ok / `invalid-credentials` for all others |
+
+## Config options
+
+A follow-up config task adds these to the `src/config` schema. Owner values live in the private instance config; the values below are synthetic. The limits are
+technical and not the bank's. The login uses `redirect_url`, `request_timeout_ms`, `bank_key` and `credentials_ref`; the others are for the second part.
+
+| Name | Type | Default | Description | Example |
+|---|---|---|---|---|
+| `adapters.sb1` | object with the five fields below | absent | Settings of this route. Optional, so that an existing config stays valid; a command that needs it refuses the bank without it | the five examples below |
+| `adapters.sb1.redirect_url` | URL by the rule of `adapters.enable_banking.redirect_url` | required in `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank | `"https://app.example/consent/callback"` |
+| `adapters.sb1.max_retries` | integer 0 to 10 | required in `adapters.sb1` | How often a `GET` is sent again after a network error or 5xx | `2` |
+| `adapters.sb1.retry_backoff_ms` | integer 0 to 60000 | required in `adapters.sb1` | Wait before each of them | `1000` |
+| `adapters.sb1.max_pages` | integer 1 to 1000 | required in `adapters.sb1` | Most transaction pages per account and fetch | `50` |
+| `adapters.sb1.request_timeout_ms` | integer 1 to 600000 | required in `adapters.sb1` | Time limit of one request | `10000` |
+| `banks[].bank_key` | text `^[A-Za-z0-9._-]{1,64}$`; refused for another adapter than `sb1` | absent | Names the bank within the group at the login. When the fact `sb1.personal_client.api.bank_parameter` names a parameter, a bank without it is refused at the login; when the fact is `none`, it is not sent | `"bank-x"` |
+| `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret with the client id and the client secret, one on each line (§ Client id and secret) | `"secret:bank-a"` |
+| `banks[].profile` (existing) | id or null | required | null gives the default profile of this route, which the second part settles (draft, § Profiles) | `null` |
+
+What that config task changes in `src/config/SPEC.md`: `adapters` gets a second allowed key, `banks[]` gets `bank_key`, and the line about the `sb1` route leaves
+§ Out of scope there. No approved result becomes wrong: the test of the unknown key `adapters.sb1` uses the value 1, and a generator uses `{}`; both stay
+`invalid-schema`.
+
+## Out of scope
+
+Follow-up tasks, in the order in which they must be built:
+
+- Follow-up task: Consent command: login and stored access for the SB1 route (spec) (T134). The command, `state`, the pasted redirect, linking, where tokens are
+  stored, the order of a refresh, and the function that builds `Sb1LoginOptions`. For linking, `Sb1Account` in the draft shows what is planned; code that links
+  accounts waits until fetching is built.
+- Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
+- Follow-up task: Config: settings of the SB1 route. § Config options.
+- Follow-up task: SB1 adapter: fetching and parsing (spec). It completes § Draft: fetching and parsing after the facts named there are checked: the real names
+  replace `‹name›`, the open rules are settled, and it gets acceptance criteria, at most 12 for each task that builds it.
+- Follow-up task: SB1 adapter: fetching and parsing. The code of that part.
+- Follow-up task: Ingest: route for the SB1 adapter. `BankRoute` on `Sb1Reader`, what it does after `access-refused`, and how often it may fetch.
+- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`.
+- Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, and the default.
+- Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
+
+Not planned here:
+
+- Payments and transfers of any kind; loans, and cards that the API does not document.
+- Ending the access at the bank. If the API has a request for it [?] (fact `sb1.personal_client.api.revocation`), T134 says whether the adapter gets it, as a
+  change to the closed list under **Read-only**. Until then the user ends the access at the bank by hand.
+- PKCE (RFC 7636): whether the API takes it is [?] (fact `sb1.personal_client.api.login_request`). `state` and the client secret protect the exchange until then.
+- A test against the real API. No test environment is known [?] (fact `sb1.personal_client.sandbox`), so all tests use invented answers.
+
+## Open questions
+
+- Every fact `sb1.personal_client.api.*` is [?] (added 2026-12-28, to be checked from that day). The two tables of facts say what each one holds up. What no
+  public source gives is checked by hand by the user of the app.
+- Whether a refresh gives a new period [?] (an older page said 6 months [U]), and whether the old refresh token still works after a lost answer [?]. The rules
+  above hold in both cases.
+- The open questions of the second part are at the end of the draft.
+
+<a id="draft-fetching-and-parsing"></a>
+
+## Draft: fetching and parsing
+
+**Not approved with T133.** This is the design of the second part so far, kept for the follow-up spec task (§ Out of scope). Nothing is built from it: it has no
+acceptance criteria, most of it depends on facts that are still [?], and every rule in it can still change.
+
+`Sb1Reader` fetches raw answers and never parses transactions, so that the caller can store an answer first. `parseTransactions` and `parseBalance` turn stored
+raw answers into the shared types of `src/core/SPEC.md` § Adapter output types. `checkBank` gives the profile of a bank.
+
+### Types of the second part
 
 ```ts
 import type { AccountBalance, FetchBatch, FetchedTransaction, IsoDate } from "../../core/index.js";
@@ -263,7 +524,7 @@ export type Sb1Reader = {
   }): Promise<AccountFetch>;
 };
 
-/** Throws `RangeError` for options that are not usable (§ Options and facts). */
+/** Throws `RangeError` for options that are not usable (§ Facts and options of the second part). */
 export function createSb1Reader(
   deps: { readonly http: HttpClient; readonly sleep: (ms: number) => Promise<void>; readonly log?: (entry: Sb1LogEntry) => void },
   options: Sb1ReaderOptions,
@@ -286,105 +547,12 @@ export function parseTransactions(raw: RawTransactions, rawRef: string, profile:
 export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfile, rules: Sb1ParseRules): Sb1Result<AccountBalance, Sb1ParseError>;
 ```
 
-<a id="login"></a>
-
-### Login and tokens
-
-The login is the authorization code flow of OAuth 2.0. The parameter and field names below are those of RFC 6749 [L: not read again for this section].
-Whether the API uses exactly these is [?] (facts `sb1.personal_client.api.login_request` and `sb1.personal_client.api.token_answer`). They are the
-rule until a checked fact says otherwise; then this section is changed before first use.
-
-**Address.** `loginUrl` gives `authorizeUrl`, `?`, and these parameters in this order, in the form encoding of `URLSearchParams`: `response_type=code`,
-`client_id`, `redirect_uri`, `state`, then `scope` when it is not null, then the bank parameter when there is one. The caller makes `state` from random
-bytes, keeps it in memory, prints the address and reads the redirect back (T134). The address holds the client id and the state, so it is shown to the
-user and never logged.
-
-**Exchange.** `exchangeCode` compares `state` with `expectedState` in constant time. When they differ, or `expectedState` is empty, it gives
-`state-mismatch`; after that check an empty `code` gives `code-refused`. Neither sends a request. Otherwise it sends one `POST` to `tokenUrl`:
-
-- The body is form text with, in this order: `grant_type=authorization_code`, `code`, `redirect_uri`, and with `clientAuthentication` "body" also
-  `client_id` and `client_secret`.
-- The headers are `content-type: application/x-www-form-urlencoded`, `accept: application/json`, and with "basic" also `authorization: Basic` with the
-  base64 of id, `:` and secret, where id and secret are each form-encoded first (RFC 6749 § 2.3.1 [L]). With "basic" neither is in the body.
-
-**Refresh.** `refreshTokens` sends the same request with `grant_type=refresh_token` and `refresh_token` in place of the code and the redirect address. It
-is sent also when `refreshTokenUntil` has passed: that end is only the latest one that is certain, and the caller decides whether to try.
-
-**Token answer.** A body that is not JSON gives `invalid-response` "json". These rules then apply, and what fails them gives "shape":
-
-- The body is an object. `access_token` is a usable token: 1 to 8192 characters from `!` to `~` (no white space, no control character).
-- `token_type` is absent, null, or `bearer` in any mix of capitals.
-- `refresh_token` is absent, null, `""` or a usable token. The first three mean that the answer has none. In the answer to an exchange that gives
-  "shape", because the access would end with the first access token.
-- A number of seconds is a JSON integer ≥ 0, else it counts as absent. It never makes an answer invalid, because a refused answer to a refresh can lose
-  the new refresh token.
-
-**When a token ends.** `t` is `now()`, read once, directly before the request.
-
-- `accessTokenUntil` is `t` + `accessTokenMinutes`, or `t` + `expires_in` seconds when that is earlier.
-- `refreshTokenUntil` after an exchange is `t` + `refreshTokenDays` days of 24 hours. After a refresh it is the end that the caller passed in; only when
-  the answer has a refresh token other than the one sent and `refreshRollsForward` is true is it `t` + `refreshTokenDays`. In all these cases, when
-  `refreshEndField` names a field with a number of seconds, `t` + that number is used if it is earlier.
-- So while it is unknown whether a refresh gives a new period [?] (fact `sb1.personal_client.refresh_rolls_forward`), the end is counted from the last
-  login, and a warning comes too early rather than too late.
-
-**Which refresh token to use.** When the answer has a refresh token that differs from the one sent, that one is returned with `saveFirst: true`: the old
-one may no longer work [?], so the new one is saved before the access token is used. When the answer has none, or the same one, the token that was sent
-is returned with `saveFirst: false`. After an exchange `saveFirst` is always true.
-
-**After a failed refresh** the caller needs to know whether the refresh token that it holds still works:
-
-| Error | The refresh token that was sent |
-|---|---|
-| `consent-expired` | does not work; a new login is needed |
-| `rate-limited`, `client-error` with a status from 400 to 499 | was not used [L]; keep it |
-| `network`, `server-error`, `invalid-response`, `client-error` with another status | unknown [?]: the bank may have replaced it, and the answer is lost. Keep it and try it again later; only `consent-expired` then means a new login |
-
-#### Client id and secret
-
-`createClient` takes the text of the secret that `banks[].credentials_ref` names (`src/secret-refs` `text`). It has two lines: the client id, then the
-client secret.
-
-- A line ends with `\n`; a `\r` before it is dropped. One line break at the end is allowed.
-- Both are 1 to 1024 characters from `!` to `~`. Anything else, also a third line, gives `invalid-credentials`.
-- No error or message holds a part of the text. `JSON.stringify` and `util.inspect` of the result show neither value.
-
-#### HTTP client
-
-Adapters never import each other, so this module has its own `createHttpClient`, with the rules and the limit of
-`src/adapters/enable-banking/SPEC.md` § Signer and HTTP client:
-
-- It calls `send` once per request with the method, headers and body, `redirect: "manual"`, and an abort signal that covers the whole answer after
-  `timeoutMs`.
-- It never rejects. The time limit gives `timeout`. Every other failure gives `network`, also a body above `MAX_RESPONSE_BYTES`, counted as `send`
-  delivers it; no more of it is then read.
-- Any status is a response, 3xx included. Header names are in lower case, and the body is decoded as UTF-8.
-
-#### Errors and retries
-
-Each answer is mapped in this order. "Login" is a request to `tokenUrl`, "reader" every other request:
-
-1. A transport failure gives `network`.
-2. 2xx: the body is read by the rules of the operation.
-3. 429 gives `rate-limited`. `retryAfterSeconds` is the `retry-after` header when it is digits only and a safe integer, else null.
-4. Login: another 4xx whose JSON body has an `error` in `grantRefusedCodes` gives `code-refused` for an exchange and `consent-expired` for a refresh.
-   Reader: 401 gives `access-refused`.
-5. 5xx gives `server-error`.
-6. Every other status gives `client-error`. Its `code` is the `error` of the JSON body when that is one of `OAuthErrorCode` and the request was of the
-   login, else null.
-
-- A `POST` is never sent twice: a code can be used once, and a refresh may have replaced the token. `attempts` is then 1.
-- A `GET` is sent again after `network` or `server-error`, at most `maxRetries` times, each after `sleep(retryBackoffMs)`. No other error is tried again.
-- No redirect is followed, so no token is sent to an address that an answer names.
-- Which statuses and codes the API really uses is [?] (fact `sb1.personal_client.api.error_responses`). Until then the general meaning of the statuses in
-  HTTP is used [U].
-
 <a id="fetching"></a>
 
 ### Fetching
 
-In § Fetching, § Parsing and the examples, `‹name›` stands for the name or place of something in the API's answer that is still unknown [?]. The facts in
-§ Options and facts settle them. Before block 2 is built, the real names replace them in this SPEC.
+In this draft, `‹name›` stands for the name or place of something in the API's answer that is still unknown [?]. The facts in § Facts and options of the second
+part settle them. The follow-up spec task then replaces them by the real names.
 
 **Requests.** The reader sends only `GET`, to `baseUrl` followed by one of the three templates. `{account}`, `{from}` and `{to}` are replaced by the
 account key and the days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`. The headers are `accept` and `authorization: Bearer <accessToken>`. An
@@ -417,7 +585,11 @@ as its text in the body.
   that is not a text or a number gives "shape". A value that was seen before gives `pagination-loop`, and more than `maxPages` pages `pagination-limit`.
 - If it has none, `pages` has one body.
 - If it has none but cuts a long list at a fixed number of items, an answer with that many items must not be taken as complete, because items would be
-  missing without a sign. This SPEC then gets a rule for it before block 2 is built.
+  missing without a sign. The follow-up spec task then adds a rule for it.
+
+**Errors of a `GET`.** The order of § Errors and retries holds, with these differences: a 2xx body is read by the rules of the operation, 401 gives
+`access-refused` in place of step 4, and the `code` of `client-error` is always null. A `GET` is sent again after `network` or `server-error`, at most
+`maxRetries` times, each after `sleep(retryBackoffMs)`. No other error is tried again, and no redirect is followed.
 
 ### Parsing
 
@@ -436,7 +608,7 @@ flagged as old after `pending_stale_after_days`.
 or an exponent, and any other kind of value, gives `invalid-amount` for the whole account: nothing is rounded.
 
 **Sign.** With the profile's `amount_sign` "debit_negative" the amount is as delivered, and with "debit_positive" it is turned around. Zero is `0`, never
-`-0`. If the API gives the direction in a field of its own [?] (fact `sb1.personal_client.api.amount_format`), this rule changes before block 2 is built.
+`-0`. If the API gives the direction in a field of its own [?] (fact `sb1.personal_client.api.amount_format`), the follow-up spec task changes this rule.
 
 **Currency.** ‹currency› that is not three capital letters gives "shape"; another one than `NOK` gives `unsupported-currency`.
 
@@ -476,8 +648,8 @@ object "shape", and an absent or null balance `missing-balance-type`. Amount and
 sign stays as delivered (`src/core/SPEC.md` § Adapter output types, Rules). `referenceDate` is ‹balance date›, or null.
 
 - `balanceType` is "booked" or "available": here the name of a source field, where core speaks of a code as delivered.
-- If the API gives the balance only inside the list of accounts [?] (fact `sb1.personal_client.api.balance_fields`), this SPEC first gets a rule that keeps
-  the balances of other accounts out of the stored answer.
+- If the API gives the balance only inside the list of accounts [?] (fact `sb1.personal_client.api.balance_fields`), the follow-up spec task first adds a rule
+  that keeps the balances of other accounts out of the stored answer.
 
 <a id="profiles"></a>
 
@@ -506,165 +678,49 @@ A valid profile is otherwise returned unchanged. `consent_days` is not used on t
 | `balance_type` | `"booked"`; no `balance_check`, because the sign of a debt is unknown |
 
 `SB1_UNSTABLE_FIELDS` is `["transaction_id"]` while it is unknown whether that id stays the same [?] (fact `sb1.personal_client.api.transaction_fields`).
-When the checked fact says that it does, this SPEC is changed before block 2 is built: the list becomes empty, and `transaction_id` comes first in the
-default `dedup_fields`. That is decided before the first import, because changing `dedup_fields` later needs a migration (`src/ingest/SPEC.md` § Out of scope).
+When the checked fact says that it does, the follow-up spec task changes this: the list becomes empty, and `transaction_id` comes first in the default
+`dedup_fields`. That is decided before the first import, because changing `dedup_fields` later needs a migration (`src/ingest/SPEC.md` § Out of scope).
 
-<a id="options-and-facts"></a>
+### Facts and options of the second part
 
-### Options and facts
+The rules of § Options and facts hold here too. While a needed fact is unknown, nothing is fetched, and this part is not built before the facts in the rows
+"this part is not built" are checked.
 
-The composition root reads facts and config and builds the options; the adapter never reads a fact. A fact with the value "unknown" or not in its form
-refuses the options with the id of the fact, as `aggregatorOptions` does in `src/consent-command/SPEC.md`, unless the table says otherwise. So while a needed
-fact is unknown, no login can start and nothing is fetched. The ids below start with `sb1.personal_client.`; those with `api.` are new in T133 and still [?].
-
-| Fact | Option or rule | Form | While it is unknown | Criteria that need it |
+| Fact | Option or rule | Form | While it is unknown | Rules that need it |
 |---|---|---|---|---|
-| `api.authorize_url`, `api.token_url` | `authorizeUrl`, `tokenUrl` | an address as below | no login | none; first use |
-| `api.client_authentication` | `clientAuthentication` | `body` or `basic` | no login | none; first use |
-| `api.login_scope` | `scope` | `none`, or the read-only scope | no login | none; first use |
-| `api.bank_parameter` | `bankParameter` | `none`, or the name; the value is `banks[].bank_key` | no login | none; first use |
-| `api.grant_refused_codes` | `grantRefusedCodes` | codes with one space between them | no login | none; first use |
-| `api.login_request`, `api.token_answer` | § Login and tokens | description | the names of RFC 6749 | LT1 to LT6 only if the names differ; first use |
-| `access_token_lifetime` [V], `refresh_token_lifetime` [V] | `accessTokenMinutes`, `refreshTokenDays` | minutes, days | no login | none |
-| `refresh_rolls_forward` [?] | `refreshRollsForward` | true only for `yes` | false; no refusal | none |
-| `api.refresh_end_field` | `refreshEndField` | `none`, or the name | null; no refusal | none |
-| `api.base_url` | `baseUrl` | an address as below, only the origin | nothing is fetched | none; first use |
+| `api.base_url` | `baseUrl` | an https origin | nothing is fetched | none; first use |
 | `api.accept_header` | `accept` | the value of the header | nothing is fetched | none; first use |
-| `api.accounts_request`, `api.balance_request`, `api.transactions_request` | the three templates | a template as below | nothing is fetched | RD2 only if a template cannot describe the request; first use |
+| `api.accounts_request`, `api.balance_request`, `api.transactions_request` | the three templates | a template as below | nothing is fetched | Requests, only if a template cannot describe the request; first use |
 | `api.account_id_stable` | `accountKeyStable` | true only for `yes` | false; no refusal | none |
-| `api.account_fields` | ‹…› in `listAccounts` | description | block 2 is not built | RD1 |
-| `api.transaction_pages` | § Fetching, Pages | description | block 2 is not built | RD3 |
-| `api.transaction_fields` | ‹…› of an item, status, `SB1_UNSTABLE_FIELDS` | description | block 2 is not built | RD5, RD8, RD10 |
-| `api.amount_format` | amount, sign, currency | description | block 2 is not built | RD6, RD9 |
-| `api.date_format` | dates, and the days in a request | description | block 2 is not built | RD2, RD7 |
-| `api.balance_fields` | ‹…› of a balance | description | block 2 is not built | RD9 |
-| `api.error_responses` | § Errors and retries | description | the general meaning of the statuses | none; first use |
-| `pending_transactions` [?] | `pendingComplete`; whether ‹pending› exists | true only when the value begins with `yes, all` | false; no refusal | RD5, for the code ‹pending› |
+| `api.account_fields` | ‹…› in `listAccounts` | description | this part is not built | `listAccounts` |
+| `api.transaction_pages` | § Fetching, Pages | description | this part is not built | Pages |
+| `api.transaction_fields` | ‹…› of an item, status, `SB1_UNSTABLE_FIELDS` | description | this part is not built | Status, Fields, § Profiles |
+| `api.amount_format` | amount, sign, currency | description | this part is not built | Amount, Sign, Currency, Balance |
+| `api.date_format` | dates, and the days in a request | description | this part is not built | Requests, Dates |
+| `api.balance_fields` | ‹…› of a balance | description | this part is not built | Balance |
+| `pending_transactions` [?] | `pendingComplete`; whether ‹pending› exists | true only when the value begins with `yes, all` | false; no refusal | Status, for the code ‹pending› |
 | `api.request_limits` | how often the import may fetch (route in `src/ingest`) | description | no route is built | none here |
 
-- **Block 1 needs no checked fact to be built**: its tests use invented options. First use waits for the facts in the rows marked "first use".
-- **Block 2 is not built** before the facts named in its rows are checked and their names stand in this SPEC.
-- **Address**: `https:`, no user name, password, query or fragment, and equal to its `URL.href`; `baseUrl` equals its `URL.origin` instead.
+- `baseUrl` has `https:`, no user name or password, and equals its `URL.origin`.
 - **Template**: starts with exactly one `/`, has no `#`, `\`, white space or segment `.` or `..`. It holds `{account}` exactly once for a balance and for
   transactions, `{from}` and `{to}` exactly once for transactions, and no other brace.
-- `createSb1Login` and `createSb1Reader` throw a `RangeError` with a fixed text when an address or a template does not have its form, or a lifetime is not an
-  integer ≥ 1. So the client secret and a token are never sent without encryption, also after a mistake in a caller.
+- `createSb1Reader` throws a `RangeError` with a fixed text when `baseUrl` or a template does not have its form.
+- The reader cannot send a `POST`. With `POST` to `tokenUrl` and `GET` for the three templates, the closed list of requests of the adapter is complete.
 
-**Read-only.** The closed list of requests is: `POST` to `tokenUrl`, and `GET` for the three templates. The API documents a transfer endpoint [V] (fact
-`sb1.personal_client.documented_apis`); no option, type or function of this module names it, and the reader cannot send a `POST`. Whether a token itself can be
-limited to reading depends on the scope [?] (fact `sb1.personal_client.api.login_scope`).
+### Invariants of the second part
 
-## Acceptance criteria
-
-Tests use a stand-in for the HTTP client that records requests, a fake clock and a fake sleep, and invented tokens, codes and ids. No test sends a request
-outside the machine.
-
-### Block 1: login, tokens and HTTP client (T135)
-
-- [ ] LT1 **Address.** `loginUrl` gives exactly the texts of L1 and L2. A redirect address and a state with `&`, `=`, `#`, a space and `å` come back unchanged
-      from the query of the result. No request is sent.
-- [ ] LT2 **Exchange.** `exchangeCode` gives `state-mismatch` for another state and for an empty `expectedState` (also when `state` is empty), and
-      `code-refused` for an empty code, each without a request. Else it sends exactly one `POST` to `tokenUrl` with the body and headers of L3, for "body" and
-      for "basic", and with `timeoutMs` equal to `requestTimeoutMs`.
-- [ ] LT3 **Refresh.** `refreshTokens` sends exactly one `POST` to `tokenUrl` with the body and headers of L4, for "body" and "basic", also when
-      `refreshTokenUntil` is before `now()`.
-- [ ] LT4 **Token answer.** Each unusable answer of L9 gives the named `invalid-response`, for an exchange and, except for the last one, for a refresh. The
-      usable ones of L10 give a `TokenGrant`.
-- [ ] LT5 **Ends.** `accessTokenUntil` and `refreshTokenUntil` are those of L5 to L8, counted from the `now()` before the request, also when the clock moves on
-      while the request is open.
-- [ ] LT6 **New or same refresh token.** An answer to a refresh with another refresh token gives that one with `saveFirst: true`. One without a refresh token
-      (absent, null, `""`), or with the one that was sent, gives the one that was sent with `saveFirst: false`. After an exchange `saveFirst` is true.
-- [ ] LT7 **Errors of a POST.** Each answer of L11 gives the named error for an exchange and for a refresh. `client-error` has a `code` only when the body's
-      `error` is one of `OAuthErrorCode`; any other text gives null.
-- [ ] LT8 **No second POST.** After a transport failure, a time-out, a 429, a 4xx, a 5xx, a 302 and an unusable answer, exactly one request was sent, and
-      `attempts`, where the error has it, is 1.
-- [ ] LT9 **Client.** `createClient` accepts and refuses the texts of L12. No error, and no `JSON.stringify` or `util.inspect` (with `showHidden` and unlimited
-      depth) of a result, holds the id, the secret or another part of the text.
-- [ ] LT10 **HTTP client.** `createHttpClient` passes method, address, headers and body on unchanged. A 302 is returned as a response, also from a localhost
-      server through the real `fetch`, and its target gets no request. A rejecting `send`, a body that fails halfway and a body of `MAX_RESPONSE_BYTES` + 1
-      bytes give `network`; one of exactly `MAX_RESPONSE_BYTES` is a response. An answer or a body that does not come within `timeoutMs` gives `timeout`. It
-      never rejects.
-- [ ] LT11 **Secrecy.** With markers as client id, client secret, code, state, both tokens, and in every field and header of an answer, no error holds a
-      marker, and each log entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request. The result of `loginUrl` does not
-      hold the client secret.
-- [ ] LT12 **Wiring.** `createSb1Login` throws a `RangeError` whose text holds none of the options for an `authorizeUrl` or `tokenUrl` with `http:`, a user
-      name, a query or a fragment, and for a lifetime of 0, −1 or 1.5. An invalid `Date` as `refreshTokenUntil` makes `refreshTokens` reject with a
-      `RangeError` without a request. The module imports only `core`, `config`, its own files and `node:` built-ins, never `node:fs`, and does not use the
-      global `fetch`. `index.ts` exports the names of block 1 and no other. Every fixture carries `"_synthetic": true`.
-
-### Block 2: fetching and parsing (a later task)
-
-- [ ] RD1 **Accounts.** `listAccounts` sends one `GET` with the headers `accept` and `authorization` and gives the accounts of D1, with name, number end,
-      currency and match key by the rules. An unusable detail gives null and never an error; an entry without a usable id is counted. A body without the list,
-      and two entries with one id, give "shape".
-- [ ] RD2 **Requests of an account.** `fetchAccount` sends the requests of D2 in that order and returns the bodies character for character. `invalid-window`,
-      `invalid-link` and an unusable access token give the error for both parts without a request.
-- [ ] RD3 **Pages.** With pages, the fetch follows ‹next page› until it is null, absent or `""`, and `pages` holds the bodies in request order. A repeated
-      value gives `pagination-loop`; page `maxPages` with a further value gives `pagination-limit` and no further request. Without pages there is one request.
-- [ ] RD4 **Errors of a GET.** Each answer of D3 gives the named error after the named number of requests and sleeps. After `access-refused` for the
-      transactions no balance is requested; after every other error it is.
-- [ ] RD5 **Status and batch.** ‹booked› and ‹pending› give `booked` and `pending`; an item with another status is left out and listed with its index over all
-      pages. The batch has `window` equal to `raw.window`, `rawRef` on every transaction, and `pendingComplete` equal to the rule passed in, true and false.
-- [ ] RD6 **Amounts.** The amounts of D4 give the named øre or `invalid-amount` with the index, the same for a text and for a JSON number. "debit_positive"
-      turns the sign around, and zero is never `-0`. Another currency gives `unsupported-currency`.
-- [ ] RD7 **Dates.** The values of D5 give the named day or count as absent. A booked item without the date that `booking_date_field` names gives
-      `missing-date` with its index; a pending one has `bookingDate: null`. `transactionDate` follows the order of § Parsing.
-- [ ] RD8 **Fields.** Every transaction has exactly the keys of `SB1_FIELDS` in `fields`, with the values of the table in § Parsing; `description` is the same
-      text as `fields.description`, or `""`.
-- [ ] RD9 **Balance.** `parseBalance` gives the balance that the profile names, "booked" without one, with the sign as delivered for both values of
-      `amount_sign`, and the date or null. An absent balance gives `missing-balance-type` (D6).
-- [ ] RD10 **Profiles.** `checkBank` gives the errors of D7 in the order of § Profiles, the default profile exactly as in the table for `profile: null`, and a
-      valid own profile unchanged except for an absent `balance_type`.
-- [ ] RD11 **Secrecy.** With markers as access token and account key and in every field of an answer, no error and no log entry holds a marker, except the
-      currency of `unsupported-currency`. The result of `listAccounts` holds neither the full account number nor the holder's name.
-- [ ] RD12 **Read-only and wiring.** Over all operations of block 2, every request is a `GET` to `baseUrl` with one of the three templates. `createSb1Reader`
-      throws a `RangeError` for each unusable address and template of D8. The re-exported types are type-equal to core's, the import rules of LT12 hold,
-      `index.ts` exports the names of both blocks and no other, and every fixture carries `"_synthetic": true`.
-
-## Invariants
-
-- Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only `POST` goes to `tokenUrl`; every request to the API
-  itself is a `GET`.
-- Never sees BankID credentials; the browser login is done by the user of the app.
-- Tokens, codes, states, the client id and secret, account ids and answers are never logged and never in an error. Nothing is stored by this module.
-- For any answers, at most one request is sent per call of `exchangeCode` and `refreshTokens`.
-- For any answer to a refresh with `refreshRollsForward` false, `refreshTokenUntil` is never later than the one passed in. With any options it is never later
-  than the later of that one and `t` + `refreshTokenDays`. `accessTokenUntil` is never later than `t` + `accessTokenMinutes`.
-- For any successful refresh: `saveFirst` is true exactly when `refreshToken` differs from the one passed in.
+- Every request to the API itself is a `GET`.
+- Access tokens, account ids and answers are never logged and never in an error, except the currency of `unsupported-currency`.
 - Parsing is pure: it does not depend on the clock, and the same input gives a deep-equal result.
 - For any parsed transaction: it is `booked` exactly when `bookingDate` is not null, `amount` is a safe integer, and `fields` has exactly the keys of
   `SB1_FIELDS`.
 - For any amount text that `parseMoney` accepts and that is also a JSON number, the text and the number give the same øre.
 - Output uses the shared adapter types from `core`; no type of this route is needed outside an adapter's caller.
 - Money is integer øre; no floating point for money.
-- No rate, limit or tax literal in code; values are read from data/ by fact id, through options. No bank name and no bank-specific branch in code (ADR 0003).
 
-## Synthetic examples
+### Synthetic examples of the second part
 
-Every value is invented, and every fixture carries `"_synthetic": true`. Shared setup of block 1: `authorizeUrl` `https://login.example/authorize`, `tokenUrl`
-`https://login.example/token`, client id `synthetic-client`, client secret `SECRET-SYNTH`, `clientAuthentication` "body", `scope` null, `bankParameter` null,
-`accessTokenMinutes` 5, `refreshTokenDays` 20 (not the values of the facts), `refreshRollsForward` false, `refreshEndField` null, `grantRefusedCodes`
-`["invalid_grant"]`. The redirect address is `https://app.example/cb`. A login is at `2026-03-01T10:00:00Z`, and a refresh at `2026-03-11T10:00:00Z` with `RT-1`
-and its end `2026-03-21T10:00:00Z`.
-
-`GOOD` is `{"access_token":"AT-1","token_type":"Bearer","expires_in":240,"refresh_token":"RT-2"}`.
-
-| # | Input | Expected |
-|---|---|---|
-| L1 address | state `s-1` | `https://login.example/authorize?response_type=code&client_id=synthetic-client&redirect_uri=https%3A%2F%2Fapp.example%2Fcb&state=s-1` |
-| L2 scope and bank | as L1, `scope` `syn.read`, `bankParameter` `{name: "syn_bank", value: "bank-x"}` | the text of L1 followed by `&scope=syn.read&syn_bank=bank-x` |
-| L3 exchange | code `CODE-1`; "body" / "basic" / "basic" with the id `c:1` and the secret `s+/2` | body `grant_type=authorization_code&code=CODE-1&redirect_uri=https%3A%2F%2Fapp.example%2Fcb`, followed by `&client_id=synthetic-client&client_secret=SECRET-SYNTH` / by nothing, and `authorization` is `Basic` and the base64 of `synthetic-client:SECRET-SYNTH` / the same with the base64 of `c%3A1:s%2B%2F2` |
-| L4 refresh | `RT-1`; "body" / "basic" | body `grant_type=refresh_token&refresh_token=RT-1`, then as L3 |
-| L5 end of an access token | login; `expires_in` 240 / 900 / absent / `"240"` / 0 / −1 | `10:04:00Z` / `10:05:00Z` / `10:05:00Z` / `10:05:00Z` / `10:00:00Z` / `10:05:00Z`, all on 2026-03-01 |
-| L6 end after a login | `GOOD`; without `refreshEndField` / with `syn_end` and `"syn_end": 864000` / the same with 2592000 | `2026-03-21T10:00:00Z` / `2026-03-11T10:00:00Z` / `2026-03-21T10:00:00Z` |
-| L7 end after a refresh, new token | `GOOD`; `refreshRollsForward` false / true | `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z`; both `RT-2`, `saveFirst` true |
-| L8 end after a refresh, other cases | `refreshRollsForward` true and no `refresh_token` / false, `RT-2`, `syn_end` 86400 / false, `RT-2`, `syn_end` 2592000 / true, `RT-2`, `syn_end` 2592000 | `2026-03-21T10:00:00Z` with `RT-1` / `2026-03-12T10:00:00Z` / `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z` |
-| L9 unusable | `<html>` / `[]` / `GOOD` without `access_token` / with `"access_token":"A T"` / `"access_token":7` / `"token_type":"mac"` / `"refresh_token":7` / `"refresh_token":"R\nT"` / for an exchange only: without `refresh_token` | "json" / "shape" for all others |
-| L10 usable | `GOOD` with `"token_type":"bearer"` / without `token_type` / with `"expires_in":"soon"` / with an unknown extra field | a `TokenGrant` with `AT-1` and `RT-2` |
-| L11 errors | 400 `{"error":"invalid_grant"}` / 401 `{"error":"invalid_client"}` / 400 `{"error":"SYN-TEXT"}` / 400 `no json` / 429 with `retry-after: 60` / 429 with `retry-after: soon` / 503 / 302 / no answer in time | exchange `code-refused`, refresh `consent-expired` / `client-error` 401 `invalid_client` / `client-error` 400 null / `client-error` 400 null / `rate-limited` 60 / `rate-limited` null / `server-error` 503, attempts 1 / `client-error` 302 null / `network` "timeout", attempts 1 |
-| L12 credentials | `synthetic-client\nSECRET-SYNTH`, also with `\r\n` and with a line break at the end / empty / only one line / three lines / an empty first line / a space in the id / `å` in the secret / a secret of 1025 characters | ok / `invalid-credentials` for all others |
-
-Shared setup of block 2: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts`, `balanceRequest`
+Setup: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts`, `balanceRequest`
 `/syn/accounts/{account}/balance`, `transactionsRequest` `/syn/transactions?account={account}&from={from}&to={to}`, `maxRetries` 2, `retryBackoffMs` 1000,
 `maxPages` 3, access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window `2026-03-01` to `2026-03-31`, `timeZone` `Europe/Oslo`, the default
 profile. `{‹x›: …}` is an object in which `x` has that value. A value in quotes is a text; one without is a JSON number.
@@ -680,57 +736,10 @@ profile. `{‹x›: …}` is an object in which `x` has that value. A value in q
 | D7 profiles | adapter `enable-banking` / profile `p9`, which does not exist / `booking_date_field` `posted` / `balance_type` `ITAV` / `dedup_fields` `["entry_reference"]` / `stable_id_field` `transaction_id` | `wrong-adapter` / `profile-not-found` / `unknown-field` for the next three / `unstable-field` |
 | D8 options | `baseUrl` `http://api.example`, `https://api.example/`, `https://u@api.example`; `transactionsRequest` without `{to}`, with `{account}` twice, with `{page}`, `//other.example/x`, `/syn/../x`, with `#` | `RangeError` for each |
 
-## Config options
+### Out of scope and open questions of the second part
 
-A follow-up config task adds these to the `src/config` schema. Owner values live in the private instance config; the values below are synthetic. The limits are
-technical and not the bank's.
-
-| Name | Type | Default | Description | Example |
-|---|---|---|---|---|
-| `adapters.sb1` | object with the five fields below | absent | Settings of this route. Optional, so that an existing config stays valid; a command that needs it refuses the bank without it | the five examples below |
-| `adapters.sb1.redirect_url` | URL by the rule of `adapters.enable_banking.redirect_url` | required in `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank | `"https://app.example/consent/callback"` |
-| `adapters.sb1.max_retries` | integer 0 to 10 | required in `adapters.sb1` | How often a `GET` is sent again after a network error or 5xx | `2` |
-| `adapters.sb1.retry_backoff_ms` | integer 0 to 60000 | required in `adapters.sb1` | Wait before each of them | `1000` |
-| `adapters.sb1.max_pages` | integer 1 to 1000 | required in `adapters.sb1` | Most transaction pages per account and fetch | `50` |
-| `adapters.sb1.request_timeout_ms` | integer 1 to 600000 | required in `adapters.sb1` | Time limit of one request | `10000` |
-| `banks[].bank_key` | text `^[A-Za-z0-9._-]{1,64}$`; refused for another adapter than `sb1` | absent | Names the bank within the group at the login. When the fact `sb1.personal_client.api.bank_parameter` names a parameter, a bank without it is refused at the login; when the fact is `none`, it is not sent | `"bank-x"` |
-| `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret with the client id and the client secret, one on each line (§ Client id and secret) | `"secret:bank-a"` |
-| `banks[].profile` (existing) | id or null | required | null gives the default profile of § Profiles | `null` |
-
-What that config task changes in `src/config/SPEC.md`: `adapters` gets a second allowed key, `banks[]` gets `bank_key`, and the line about the `sb1` route leaves
-§ Out of scope there. No approved result becomes wrong: the test of the unknown key `adapters.sb1` uses the value 1, and a generator uses `{}`; both stay
-`invalid-schema`.
-
-## Out of scope
-
-Follow-up tasks, in the order in which they must be built:
-
-- Follow-up task: Consent command: login and stored access for the SB1 route (spec) (T134). The command, `state`, the pasted redirect, linking, where tokens are
-  stored, the order of a refresh, and the function that builds `Sb1LoginOptions`.
-- Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
-- Follow-up task: Config: settings of the SB1 route. § Config options.
-- Follow-up task: SB1 adapter: fetching and parsing. RD1 to RD12, after the facts of § Options and facts are checked and their names stand in this SPEC.
-- Follow-up task: Ingest: route for the SB1 adapter. `BankRoute` on `Sb1Reader`, what it does after `access-refused`, and how often it may fetch.
-- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`.
-- Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, and the default.
-- Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
-
-Not planned here:
-
-- Payments and transfers of any kind; loans, and cards that the API does not document.
-- Ending the access at the bank. If the API has a request for it [?] (fact `sb1.personal_client.api.revocation`), T134 says whether the adapter gets it, as a
-  change to § Read-only and block 1. Until then the user ends the access at the bank by hand.
-- PKCE (RFC 7636): whether the API takes it is [?] (fact `sb1.personal_client.api.login_request`). `state` and the client secret protect the exchange until then.
-- Accounts in another currency than NOK, and currency conversion.
-- Splitting a window that is too long for the API, and history before the first window.
-- A test against the real API. No test environment is known [?] (fact `sb1.personal_client.sandbox`), so all tests use invented answers.
-
-## Open questions
-
-- Every fact `sb1.personal_client.api.*` is [?] (added 2026-12-28, to be checked from that day). § Options and facts says what each one holds up. What no public
-  source gives is checked by hand by the user of the app.
-- Whether a refresh gives a new period [?] (an older page said 6 months [U]), and whether the old refresh token still works after a lost answer [?]. The rules
-  above hold in both cases.
+- Out of scope: accounts in another currency than NOK, and currency conversion; splitting a window that is too long for the API, and history before the first
+  window.
 - Whether pending items are delivered, and with which ids [?] (fact `sb1.personal_client.pending_transactions`).
 - Whether an account's id changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). A stored link with an old id gives
   `client-error` [L], so the import fails and says so.

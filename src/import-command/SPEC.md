@@ -599,8 +599,8 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 - The check of the two variables in the push command and the planner page (T082 covers this command and the consent command).
 - An upper limit for `retry_backoff_ms` and `request_timeout_ms`. A timer of Node.js above 2147483647 ms, about 24 days, ends
   after 1 ms [L, tried on 26.13.1 on 2026-12-26]; the config accepts such a value.
-- A route for the SB1 adapter, which is specified but not built (`src/adapters/sb1/SPEC.md` § Out of scope, T133). Until this command has
-  that route, its accounts are `no-route`.
+- A route for the SB1 adapter, of which only the login is specified so far (`src/adapters/sb1/SPEC.md` § Out of scope, T133). Until this
+  command has that route, its accounts are `no-route`.
 - Any change to the due rule, the order of a run, the import of a stored response or the aggregator route (`src/ingest`).
 - Fetching on demand, importing one bank only, and a preview: the command takes no arguments.
 - Service, timer or other installation files, and a schedule inside the app.

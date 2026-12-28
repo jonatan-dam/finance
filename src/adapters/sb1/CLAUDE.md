@@ -2,6 +2,7 @@
 
 Purpose: Reads accounts, balances and transactions through SpareBank 1's Personlig klient API.
 Read SPEC.md first. Public API: `src/adapters/sb1/index.ts` (nothing else is imported from outside).
+Its § Draft: fetching and parsing is not approved: build nothing from it before a follow-up spec task has completed it (T133).
 
 ## Invariants
 - Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only POST goes to the token address; every request to the API itself is a GET.

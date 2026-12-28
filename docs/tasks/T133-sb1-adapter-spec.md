@@ -42,10 +42,8 @@ Not in this task:
 - Loans, cards that the API does not document, and payments of any kind.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-These are the criteria of the adapter. T135 builds block 1, and a later task block 2. This task itself has no code. The examples L1 to L12 and D1 to D8 are
-in the SPEC, § Synthetic examples; `‹name›` stands for a name in the API's answer that is still unknown [?].
-
-Block 1: login, tokens and HTTP client (T135)
+These are the criteria of the first part of the adapter: login, tokens and HTTP client. T135 builds them; this task itself has no code. The examples L1 to L12
+are in the SPEC, § Synthetic examples. Fetching and parsing has no criteria here: it is a draft, for a follow-up spec task (see Decisions).
 
 - [ ] LT1 **Address.** `loginUrl` gives exactly the texts of L1 and L2. A redirect address and a state with `&`, `=`, `#`, a space and `å` come back unchanged
       from the query of the result. No request is sent.
@@ -76,41 +74,14 @@ Block 1: login, tokens and HTTP client (T135)
 - [ ] LT12 **Wiring.** `createSb1Login` throws a `RangeError` whose text holds none of the options for an `authorizeUrl` or `tokenUrl` with `http:`, a user
       name, a query or a fragment, and for a lifetime of 0, −1 or 1.5. An invalid `Date` as `refreshTokenUntil` makes `refreshTokens` reject with a
       `RangeError` without a request. The module imports only `core`, `config`, its own files and `node:` built-ins, never `node:fs`, and does not use the
-      global `fetch`. `index.ts` exports the names of block 1 and no other. Every fixture carries `"_synthetic": true`.
-
-Block 2: fetching and parsing (a later task)
-
-- [ ] RD1 **Accounts.** `listAccounts` sends one `GET` with the headers `accept` and `authorization` and gives the accounts of D1, with name, number end,
-      currency and match key by the rules. An unusable detail gives null and never an error; an entry without a usable id is counted. A body without the list,
-      and two entries with one id, give "shape".
-- [ ] RD2 **Requests of an account.** `fetchAccount` sends the requests of D2 in that order and returns the bodies character for character. `invalid-window`,
-      `invalid-link` and an unusable access token give the error for both parts without a request.
-- [ ] RD3 **Pages.** With pages, the fetch follows ‹next page› until it is null, absent or `""`, and `pages` holds the bodies in request order. A repeated
-      value gives `pagination-loop`; page `maxPages` with a further value gives `pagination-limit` and no further request. Without pages there is one request.
-- [ ] RD4 **Errors of a GET.** Each answer of D3 gives the named error after the named number of requests and sleeps. After `access-refused` for the
-      transactions no balance is requested; after every other error it is.
-- [ ] RD5 **Status and batch.** ‹booked› and ‹pending› give `booked` and `pending`; an item with another status is left out and listed with its index over all
-      pages. The batch has `window` equal to `raw.window`, `rawRef` on every transaction, and `pendingComplete` equal to the rule passed in, true and false.
-- [ ] RD6 **Amounts.** The amounts of D4 give the named øre or `invalid-amount` with the index, the same for a text and for a JSON number. "debit_positive"
-      turns the sign around, and zero is never `-0`. Another currency gives `unsupported-currency`.
-- [ ] RD7 **Dates.** The values of D5 give the named day or count as absent. A booked item without the date that `booking_date_field` names gives
-      `missing-date` with its index; a pending one has `bookingDate: null`. `transactionDate` follows the order of § Parsing.
-- [ ] RD8 **Fields.** Every transaction has exactly the keys of `SB1_FIELDS` in `fields`, with the values of the table in § Parsing; `description` is the same
-      text as `fields.description`, or `""`.
-- [ ] RD9 **Balance.** `parseBalance` gives the balance that the profile names, "booked" without one, with the sign as delivered for both values of
-      `amount_sign`, and the date or null. An absent balance gives `missing-balance-type` (D6).
-- [ ] RD10 **Profiles.** `checkBank` gives the errors of D7 in the order of § Profiles, the default profile exactly as in the table for `profile: null`, and a
-      valid own profile unchanged except for an absent `balance_type`.
-- [ ] RD11 **Secrecy.** With markers as access token and account key and in every field of an answer, no error and no log entry holds a marker, except the
-      currency of `unsupported-currency`. The result of `listAccounts` holds neither the full account number nor the holder's name.
-- [ ] RD12 **Read-only and wiring.** Over all operations of block 2, every request is a `GET` to `baseUrl` with one of the three templates. `createSb1Reader`
-      throws a `RangeError` for each unusable address and template of D8. The re-exported types are type-equal to core's, the import rules of LT12 hold,
-      `index.ts` exports the names of both blocks and no other, and every fixture carries `"_synthetic": true`.
+      global `fetch`. `index.ts` exports the names of the code block in § Adapter interface and no other. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/adapters/sb1/SPEC.md` (LT1 to LT12, RD1 to RD12, invariants, examples, config options, follow-up tasks) and its `CLAUDE.md`; 24 facts
-  `sb1.personal_client.api.*` with the label [?]; the lines about this adapter in the SPECs of ingest and the import command. Commit: `T133: hand-off spec`.
+- **Done:** the task is split after the runner's check of its size. `src/adapters/sb1/SPEC.md` now specifies login, tokens and HTTP client (LT1 to LT12, 12 criteria);
+  fetching and parsing is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope. The lines
+  about this adapter in its `CLAUDE.md` and in the SPECs of ingest and the import command agree with that. From the session before: 24 facts
+  `sb1.personal_client.api.*` with the label [?]. Commits: `T133: hand-off spec` (two).
 - **Next step:** the spec gate. Then the new facts are checked (`pnpm task facts --auto`, or `pnpm task facts` with their ids), and T134 follows.
 - **Failing checks:** `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail, as they do inside the AI sandbox (`docs/STATUS.md`); the other 13490 pass. Every other part
   of `pnpm check` was run by itself and passes.
@@ -135,13 +106,20 @@ Block 2: fetching and parsing (a later task)
 - No test environment is known [?] (fact `sb1.personal_client.sandbox`), so all tests use invented answers. [U]
 - The risk is security: the module handles tokens and a client secret and makes network calls. [U]
 
-Decided in the spec phase, without an interview:
+Decided in the spec phase, without an interview. What concerns the reader, parsing, the profile, `pendingComplete`, `matchKey` and 401 is now part of the draft, and
+the follow-up spec task can still change it:
 - Two objects in place of one adapter: `Sb1Login` sends only `POST` to the token address, and `Sb1Reader` only `GET` and never has the client secret. Read-only then
   follows from the form, and each block can be built and tested on its own. [U]
-- 24 criteria in two blocks of 12, as the goal asks. No further split: the blocks are separate tasks already. [U]
+- Split after the runner's check of the size (24 criteria, at most 12). This task keeps login, tokens and HTTP client (LT1 to LT12). Fetching and parsing goes to
+  a follow-up spec task. This differs from the goal, which asks for two blocks of criteria: the second one depends on facts that are still [?], and could not
+  be built from this SPEC anyway. [U]
+- The criteria RD1 to RD12 of the last session were never approved, and are removed from the SPEC and from this file. The rules, types and examples for them stay in
+  the SPEC as a draft that is marked as not approved, because T134 needs to see what is planned for an account, and the follow-up task starts from it. [U]
+- The 24 new facts stay in `data/facts.json`, also those of the second part: they must be checked before its spec task can start. [U]
+- The types of requests, transport errors and log entries keep the values for reading ("GET", three `op` names), so that the second part changes no approved type. [U]
 - The login follows the names of RFC 6749. [L] (not read again in this session) A checked fact that differs changes the SPEC before first use. So T135 needs no checked fact
   to be built, only invented options; first use waits for the facts. [U]
-- Names in the answers for block 2 are written as `‹name›`, not guessed. Block 2 is built after the facts are checked and the names stand in the SPEC. [U]
+- Names in the answers for the second part are written as `‹name›` in the draft, not guessed. That part is built after the facts are checked and the names stand in the SPEC. [U]
 - The end of the access counts from the last login, unless a fact says that a refresh gives a new period. An end in an answer can only make it earlier. [U]
 - A `POST` is never sent twice, also not a refresh after a lost answer: the bank may have replaced the token. A table says for each error what is known about the old one. [U]
 - An unusable period in a token answer never refuses the answer, because a new refresh token would be lost with it. [U]
