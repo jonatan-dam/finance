@@ -257,6 +257,10 @@ describe("LB2 (amended in T137) migration 6: user_version 7 and the table loan_b
       expect(before.filter((row) => row.startsWith("loan_balances: "))).toHaveLength(1);
       expectError(await openStore(options), { kind: "open-failed" });
       expect(userVersion(options.path)).toBe(5);
+      // It stops before migration 7, so there is no table investment_entries (T137).
+      expect(tableNames(options.path)).toEqual(
+        ALL_TABLES.filter((t) => t !== "investment_entries"),
+      );
       expect(dumpStore(options.path)).toEqual(before);
     });
   }

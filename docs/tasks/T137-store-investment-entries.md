@@ -61,9 +61,13 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
   - `tests/helpers/investment-entries.ts` and `investment-entries-child.ts`: helpers, and the second process of IS5.
   - The approved tests and helpers that the SPEC lists under Investment entries (T137): only the versions (7 and 8), the lists of tables and fields, and the entries that fill the
     new table. Titles that name a version or the amending task follow.
-- Proof: 424 tests in 24 files pass with the throwaway implementation. Shown to fail: 264 on the stubs, 30 on 23 deliberate faults, 1 by the type check only.
+  - Repair after round 1 of the tests gate: `src/store/loan-balances.open.test.ts` (LB2) now also checks that a store that a table in the way stops at version 5 has no table
+    `investment_entries`. No other test changed.
+- Proof (of all changed test files, against the merge base with main): 424 tests in 24 files pass with the throwaway implementation. Shown to fail: 264 on the stubs, 30 on 24 deliberate faults, 1 by the type check only.
   Not checked (names that existed before): 129. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
+- Proof (of this round, only the file that changed after `T137: hand-off tests`): 16 tests in 1 files pass with the throwaway implementation. Shown to fail: 8 on the stubs, 5 on 6
+  deliberate faults, 0 by the type check only. Not checked (names that existed before): 3. Slow (over 1 s): none.
+- **Next step:** the tests gate (round 2), then the plan phase.
 - **Failing checks:** `pnpm test` fails until the implementation exists: the new tests and the amended ones stop at the stub or at version 6, as intended. `pnpm typecheck`,
   `pnpm fixtures:check` and the format check of `src` and `tests` pass; lint passed in the proof.
 - **Files changed:** the files above, `src/store/index.ts`, `src/store/types.ts`, `docs/STATUS.md`, this file.
