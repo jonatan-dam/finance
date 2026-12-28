@@ -7,14 +7,15 @@ Read SPEC.md first. Public API: `src/investments/index.ts` (nothing else is impo
 - Only entered data: no price or name from outside, no advice, no ranking, no order (ADR 0023).
 - Documents are only added. For each key the one that was added last counts; a withdrawal is a document too. Nothing is deleted or repaired.
 - `createInvestmentDocument` never makes a document that `readInvestments` refuses: a stored one that is not valid would block the whole overview.
+- A file (SPEC § File; built by T140) is accepted as a whole or not at all, and only adds. It never guesses: an amount that can be read in two ways, or a fund that is not clear, refuses the file.
 - What cannot be computed is a result with a reason: never 0, never an exception (but see SPEC § Limits for sums outside core's range), and never left out of a total without its fund id in `without`.
 - A gain holds only movements up to the day of the value. Later ones are in `later`, and the value is then `outdated`.
 - Results are computed again and never stored.
 - The gain or loss is no taxable gain. No tax rule belongs here.
-- Names, days and amounts are private: no error message or log holds one. An id says nothing about the fund.
+- Names, days and amounts are private: no error message or log holds one. An error about a file has line numbers and rules only. An id says nothing about the fund.
 - No clock and no random number: the caller passes today's date and the ids.
 - Money is integer øre; never a float for money. Shares are whole hundredths of a per cent.
-- No rate, limit or tax literal in code; read it from data/ by fact id. The technical limit of SPEC § Limits is a named constant.
+- No rate, limit or tax literal in code; read it from data/ by fact id. The technical limits of SPEC § Limits and § File are named constants.
 - No real data. Synthetic fixtures only, each with "_synthetic": true. Funds are called "Example fund A" and so on.
 
 ## Imports
