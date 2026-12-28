@@ -477,6 +477,7 @@ uses the internet, a real key or the instance config.
       one is made, each account with balance check settings has the line `unknown, too-few-balances`, and the code is 0. While
       another connection holds a transaction begun with `BEGIN IMMEDIATE` in which it has changed rows, the command gives the
       result of the data before that transaction. Amended in T109: the store also holds a list of sent alerts.
+      Amended in T128: it also holds an entered loan balance.
 - [ ] CK7 Without `--show-amounts`, `accountLines` gives exactly the one line of §Output for each `kind`, each `reason` of `unknown`,
       each `code` of `error`, and for 0, 1 and 2 gaps, with different values for the three counts. A command prints the lines for
       the results that `checkBalances` gives for the stored data, one per configured account and in config order.
