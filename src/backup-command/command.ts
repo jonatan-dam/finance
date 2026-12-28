@@ -1,8 +1,8 @@
 // `runBackupCommand` (SPEC.md § Backup command): the steps in the order of § Order of a command, the exit code, and what
 // happens after an exception. Everything from the process is injected.
 import {
+  BACKUP_ERR_PREFIX,
   backupErrorLine,
-  ERR_PREFIX,
   safeWriter,
   UNEXPECTED,
   type WriteLine,
@@ -20,7 +20,7 @@ export async function runBackupCommand(io: BackupCommandIo): Promise<ExitCode> {
   });
   const err = safeWriter((line) => {
     io.err(line);
-  }, ERR_PREFIX);
+  }, BACKUP_ERR_PREFIX);
   try {
     return await run(io, out, err);
   } catch {
