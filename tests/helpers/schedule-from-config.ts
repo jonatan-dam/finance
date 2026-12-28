@@ -87,6 +87,7 @@ export const LOAN_F = {
   payment_holidays: [],
   detection: { from_account: "acc-001", payee_name_contains: "EXAMPLE LENDER" },
   balance_entry: "monthly_manual",
+  balance_tolerance_ore: m(0),
 } as const satisfies LoanConfig;
 
 /** Loan Q: annuity with a fixed payment 250 000, fee 5 000, payment day 15, default options, config rate 0 %. */
@@ -107,6 +108,7 @@ export const LOAN_Q = {
   payment_holidays: [],
   detection: { from_account: "acc-001", payee_account: "SYNTHETIC-PAYEE" },
   balance_entry: "monthly_manual",
+  balance_tolerance_ore: m(0),
 } as const satisfies LoanConfig;
 
 /** "Loan F with prefix X": Loan F with `fact_prefix` X. */

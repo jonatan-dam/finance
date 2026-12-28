@@ -301,6 +301,9 @@ export type LoanConfig = {
   readonly extra_payments: readonly ExtraPaymentConfig[];
   /** Planned payment holidays in date order, without overlap; `[]` when absent (T038). */
   readonly payment_holidays: readonly PaymentHolidayConfig[];
+  /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
+  // Stub: required in the SPEC (BT9); optional only until the schema returns the field.
+  readonly balance_tolerance_ore?: Money;
 };
 
 /** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */

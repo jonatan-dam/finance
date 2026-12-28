@@ -57,12 +57,22 @@ at that path.
       each of the two loans, `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/config/SPEC.md` § Loan balance tolerance with its rules, criteria BT1 to BT10, invariants, examples, config option, out of
-  scope and one open question (commit "T142: hand-off spec").
-- **Next step:** the spec gate, then the tests phase: the new config tests, and the one line in each of the four loans that BT1 names.
-- **Failing checks:** none known. `pnpm public:check` passes. The type check and the tests were not run, because only documents changed.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T142-config-loan-balance-tolerance.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; at the tests gate.
+- **Done:** the tests, the type stub and the four lines of BT1 (commit "T142: hand-off tests").
+  - `src/config/config.loan-tolerance.test.ts`: BT2 to BT8.
+  - `src/config/config.loan-tolerance-types.test.ts`: BT9.
+  - `src/config/config.loan-tolerance.properties.test.ts`: BT10, at least one test for each of the six T142 invariants.
+  - `tests/helpers/schedule-from-config.ts` and `tests/helpers/schedule-input.ts`: BT1, one line in each of `LOAN_F`, `LOAN_Q`, `LOAN_S`
+    and `LOAN_P`. No other approved test, helper or fixture changed. BT1 has no test of its own; `git diff` shows it.
+  - `src/config/types.ts`: the field in `LoanConfig`, optional in the stub only (see Decisions).
+- Proof: 46 tests in 3 files pass with the throwaway implementation. Shown to fail: 46 on the stubs, 0 on 18 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- The tests notice each of the 18 faults. The proof counts 0 there because all 46 tests fail on the stubs already.
+- **Next step:** the tests gate, then the plan phase. The implementation covers the schema, the required type and `config/example.json`.
+- **Failing checks:** all 46 new tests fail until the field is built, as intended. `pnpm typecheck`, `pnpm fixtures:check` and eslint on
+  `src/config` and `tests/helpers` pass.
+- **Files changed:** `src/config/types.ts`, the three test files and two helpers above, `docs/tasks/T142-config-loan-balance-tolerance.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, type and default come from T127 and are not chosen again here. [V] (read in `src/loans/SPEC.md` § Config options)
@@ -80,4 +90,9 @@ at that path.
 - No upper bound and no check against the size of the loan: the other amounts in config have none, and config has no way to warn. [U]
 - The example value `20000` comes from `src/loans/SPEC.md` § Config options. It goes on the example loan that already shows the other
   options, so the other loan still shows the defaults (LO9 and DX14 need that). [U]
+- The field is optional in the type stub only, because the loader returns the schema's output and a required field would fail
+  `pnpm typecheck` before the schema has it. The type test of BT9 fails until the field is required. T099 and T106 did the same. [U]
+- The proof ran the type check and all other tests with the field required: no approved test fails because of it, so the two files that
+  BT1 names are enough. [L]
+- The rejection tests first check that a valid amount loads, because today's schema rejects the unknown key at the same path. [U]
 - 10 criteria, so the task is not split. No new fact or ADR is needed: the default is a setting of the app, not a public value. [U]
