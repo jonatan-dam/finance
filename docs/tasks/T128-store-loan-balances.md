@@ -44,9 +44,10 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
 - [ ] LB9 The examples L1 to L9 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done: all tests are written and proven.
-- **Done:** the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests; the last session ran the proof and changed no
-  test. Commits: `T128: hand-off tests` (two).
+- **Phase and state:** plan phase done: `docs/tasks/T128-plan.md` is ready for the plan gate (5 steps, no open question).
+- **Done:** the plan, in the commit `T128: hand-off plan`. No code, test or SPEC was changed.
+- From the tests phase, for the later gates: the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests. Commits:
+  `T128: hand-off tests` (two).
 - Proof: 405 tests in 22 files pass with the throwaway implementation. Shown to fail: 254 on the stubs, 24 on 17 deliberate faults, 1 by the type check only.
   Not checked (names that existed before): 126. Slow (over 1 s): none.
   - `src/store/loan-balances.open.test.ts`: LB1 (exports, required field, the repositories leave each other's rows alone) and LB2 (migration 6, stores of
@@ -60,10 +61,11 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
   - Helpers: `tests/helpers/loan-balances.ts`, and `loan-balances-child.ts` for the tests with another process.
 - **Approved tests amended by LB2:** the files that the SPEC lists under "Loan balances (T128)", only for the versions (6, too new is 7), the tables, the fields
   and the entry that fills the new table.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** none in `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check`. The new tests fail on the stubs, as they must
-  until the implement phase.
-- **Files changed:** `index.ts`, `types.ts`, the six `loan-balances.*test.ts` files and the amended tests in `src/store`; `run.results.test.ts` in
+- **Next step:** the plan gate, then the implement phase, which starts with step 1 of the plan.
+- **Failing checks:** `pnpm typecheck` passes, and ESLint on `src/store` and `tests/helpers`. As they must until the implement phase, tests fail on the stubs and
+  on schema version 5: 268 of 1238 in `src/store`, 1 of 654 in `src/check-command` and 254 of 455 in `src/backup-command`. The full `pnpm check` was
+  not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T128-plan.md`, `docs/STATUS.md` and this file. In the tests phase `index.ts`, `types.ts`, the six `loan-balances.*test.ts` files and the amended tests in `src/store`; `run.results.test.ts` in
   `src/check-command`; `run.errors.test.ts`, `run.examples.test.ts` and `run.properties.test.ts` in `src/backup-command`; in `tests/helpers`
   `loan-balances.ts`, `loan-balances-child.ts`, `import-data.ts`, `store-backup.ts`, `backup-command.ts`, `backup-entry.ts` and `restore-command.ts`;
   `docs/STATUS.md` and this file.
