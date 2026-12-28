@@ -16,7 +16,8 @@ The command comes in parts, each tested and merged on its own:
    builds them.
 3. `runRestoreCommand`, the function that makes a store again from one backup (§Restore command). It belongs to this module, because it needs
    the same config, secrets and messages. T121 specifies and builds it.
-4. The entry file and the script of the restore. T122 specifies and builds them. Until then nothing starts `runRestoreCommand`.
+4. The entry file `restore-main.ts`, its script, how to start a restore and its check by hand (§Entry file of the restore). T122 specifies and
+   builds them. Only this entry file starts `runRestoreCommand`.
 
 What is said above, in §Backup command and in §Entry file is about the backup alone, unless it names the restore.
 
@@ -204,8 +205,9 @@ So a scheduler that reads only the exit code knows that every code but 0 means t
 timer, `fetch` or the clock of the machine. Disk is reached only through those modules. Only the file `src/backup-command/start.ts` imports
 `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
-The one exception is the entry file `main.ts` (T120). It imports only this module's index file, `node:module` and `node:path`. It is the only
-file of the module that uses the global `process`, `import.meta` and the clock of the machine. It uses no timer and no `fetch`.
+The only exceptions are the two entry files, `main.ts` (T120) and `restore-main.ts` (T122). Each imports only this module's index file,
+`node:module` and `node:path`, and never the other one. They are the only files of the module that use the global `process` and `import.meta`.
+Only `main.ts` uses the clock of the machine. Neither uses a timer or `fetch`.
 
 <a id="entry-file"></a>
 
@@ -395,7 +397,7 @@ read.
   its message says that the user of the app moves it away first. No outcome changes a backup or `backup.dir`.
 - It never calls `openStore`. A store of an older version comes back as it is, and the next command that opens it migrates it.
 - It has no lock of its own. Another command that opens the store after the old one was moved away makes a new, empty store there; the restore then
-  gives `already-exists`. That no other command runs during a restore is a requirement for whoever starts it (T122).
+  gives `already-exists`. That no other command runs during a restore is a requirement for whoever starts it (§Starting a restore).
 - It takes no stop signal. A process that is ended in the middle leaves no incomplete file under the name of the store. It can leave a temporary
   file `.store-restore-<16 hex digits>.tmp` beside it, which does not stop a later restore [L] (read in `src/store/SPEC.md` §Restore and §Open
   questions, not tried). Nothing removes it; the user of the app may delete it.
@@ -478,6 +480,116 @@ What §Messages says about paths, keys, arguments, the store and exceptions hold
 | Config and secrets | refused; the limits are those of `src/config` and `src/secret-refs` |
 | Backup file, place of the store | an error of `restoreStoreBackup`, exit code 2; the checks are those of `src/store` |
 
+<a id="restore-entry-file"></a>
+
+### Entry file of the restore
+
+`restore-main.ts` is the program behind the restore (T122). It exports nothing, and no other file imports it. It holds no logic of the restore:
+it gives `RestoreCommandIo` the parts of the real process, and everything else is `runRestoreCommand`. It is a program of its own and not a mode
+of `main.ts`, so a scheduler that starts the backup can never start a restore by a wrong argument.
+
+| Command | Runs |
+|---|---|
+| `pnpm finance:restore <name of the backup>` | `node --disable-sigusr1 src/backup-command/restore-main.ts <name of the backup>` |
+
+```ts
+// ---- restore-main.ts: the program. It exports nothing. ----
+```
+
+It does the steps of §Entry file, in the same order and for the same reasons, with these texts and values:
+
+1. **Check the start.** Two checks, in this order. Each one that fails writes one line to stderr and ends with exit code 1, so there is never
+   more than one line. No other file of the app has been loaded then, and no argument or file has been read.
+   - **The flag.** When `process.execArgv` does not hold `--disable-sigusr1`, the line is `finance restore: start Node.js with
+     --disable-sigusr1` (ADR 0017: the process holds the store key and the backup key). The flag in `NODE_OPTIONS` alone is refused too.
+   - **The environment.** When `NODE_DEBUG` is set, whatever its value, the line is `finance restore: unset NODE_DEBUG`. It never repeats the
+     value.
+2. **Output.** An error of the standard output or standard error is ignored, so it does not change the exit code.
+3. **Load** `src/backup-command/index.ts`, with the same second try of a relative `.js` specifier as `.ts`. When loading fails, it writes
+   `finance restore: unexpected error` and ends with exit code 1, without the error's text.
+4. **Run** `runRestoreCommand` with:
+
+   | Field | Value |
+   |---|---|
+   | `args` | the arguments after the program file, all of them and unchanged |
+   | `env` | the process's environment |
+   | `repoDir` | the repository's directory, from the location of `restore-main.ts` and never from the working directory |
+   | `out`, `err` | one line plus a line feed to stdout and stderr |
+
+   There is no `now`: a restore needs no time.
+5. **End** with its result as the exit code. Steps 1 and 3 end in the same way. It needs no `process.exit`.
+
+`main.ts` does not change. `restore-main.ts` repeats its few small functions, because an entry file imports no file of the app but the index file,
+and that one only after the checks of step 1.
+
+**Stop signal.** `restore-main.ts` has no handler for any signal, so SIGINT, SIGTERM and SIGHUP end the process at once, by that signal and without
+an exit code of its own. What is then in the directory of the store is one of these [L] (read in `src/store/SPEC.md` §Restore, steps 8 and 9, and
+`src/store/restore.ts`, not tried; RP7 tests it):
+
+| New in the directory of the store | Meaning | What the user of the app does |
+|---|---|---|
+| nothing | no store was restored | starts the restore again |
+| only `.store-restore-<16 hex digits>.tmp` | no store was restored; the file can be incomplete | starts the restore again; that file does not stop it |
+| the store | the restore is complete, also when no line says so | goes on with the next steps of §Output of a restore |
+| the store and such a temporary file | the same; the two names belong to one file | the same |
+
+So an end by a signal does not tell whether there is a store, but a file under the name of the store is always complete. A second start then
+gives `already-exists` and changes nothing. Nothing removes the temporary file. The user of the app may delete it when no restore is running; the
+store under its own name stays [L].
+
+The command makes no connection and opens no listening port.
+
+<a id="starting-a-restore"></a>
+
+#### Starting a restore
+
+Requirements for the user of the app, who starts the command. The app checks only `--disable-sigusr1`, `NODE_DEBUG`, the argument, the two
+variables, the config, the secrets, the backup, and that nothing is in the way at the place of the store.
+
+- **By hand only.** No timer, service or other program starts this command. Which state comes back, and whether an old store may go, is a decision
+  of a person.
+- **What it needs.** The config and the secrets are those of the instance: `store.path_ref` names the place where the store will be, `store.key_ref`
+  is the key of the store in the backup, and `backup.key_ref` is the key that the backup was written with. A lost key cannot be replaced. The
+  backup does not hold the config or the secrets.
+- **Nothing else runs.** Before the old store is moved, every scheduler that starts a command of the app is stopped, and so is the planner page.
+  No other command of the app runs until the restore has ended. A program that has the old store open would go on writing to the file that was
+  moved away [L], and a command that is started before the restore makes a new, empty store.
+- **The old store is moved away, not deleted**, together with its files that end in `-journal`, `-wal` or `-shm`, when there are any. They go to
+  another directory outside this repository and keep their names, because a journal belongs to the store with its name [L]. The old store is kept at
+  least until the next steps of §Output of a restore are done.
+- **The directory of the store** exists, and it is on a file system with hard links. When it is on a disk of its own, that disk is mounted.
+- **The system user** is the one that runs the other commands. The new store belongs to that user, with mode `0o600`, so a store that another user
+  has restored cannot be opened by the other commands.
+- **The name** of the backup is the only argument and follows directly after the command, without a path and without `--` before it. No secret is put
+  in an argument or in the environment. The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`.
+- **Options of Node.js.** Those that §Starting the command rules out are not used here either: other options that open the inspector, options that
+  write the memory or a report of the process to a file, and `NODE_DEBUG_NATIVE`.
+- The command may use memory of a few times the size of the store (`src/store/SPEC.md` §Restore).
+- **After exit code 0** the user of the app does the next steps that the command prints, in their order. The schedulers and the planner page are
+  started again only after them. After every other exit code no store was restored, and the message names the cause.
+
+<a id="check-by-hand-restore"></a>
+
+#### Check by hand of a restore
+
+The user of the app does this check once, **before first use**, after §Check by hand of the backup. It does not hold back the merge. No AI session
+and no automated test does it. It uses synthetic data only: the test store, the test config, the backup directory and the keys of that check. No
+scheduler and no planner page uses the test store.
+
+The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T122: never a path, host,
+key, file size or real value. Lines that `pnpm` itself adds do not count in any step.
+
+| # | Step | Expected |
+|---|---|---|
+| R1 | In a terminal, run `pnpm finance:check --show-imports` and `pnpm finance:consent status` and keep what they show. Then `pnpm finance:backup` | the backup command prints its one line with the name of the new backup |
+| R2 | `node --disable-sigusr1 src/backup-command/restore-main.ts <that name>`, then `echo $?`, while the test store is still there | only the line of `already-exists` (§Messages of a restore); 2; the test store is unchanged |
+| R3 | Move the test store to another directory, with its journal when there is one. Run no other command. Then `pnpm finance:restore <that name>` and `echo $?` | only the 12 lines of §Output of a restore; 0 |
+| R4 | List the directory of the store with hidden files, modes and sizes | the new store has mode `-rw-------` and the size of the first line of R3; no temporary file |
+| R5 | Run the two commands of R1 that show the store again, on the same day | the same lines as in R1 |
+| R6 | Read the output of R2 and R3 | no path, key, account, amount or other financial data |
+
+The next steps that R3 prints are not part of the check. If a step fails, a new task repairs it before first use.
+
 ## Acceptance criteria
 
 ### Backup command (T118)
@@ -488,7 +600,7 @@ directory means the same names, kinds, contents and modes of everything in it. "
 §Messages on `err`, nothing on `out`, and the directory of the store and the backup directory unchanged. A "wrapper" is a test double around
 an exported function of `src/store` or `src/secret-refs` that records its calls.
 
-- [ ] BC1 (amended by BE1 and BR1) `src/backup-command/index.ts` exports exactly `runBackupCommand` and the type `BackupCommandIo`. A test that reads the module's source
+- [ ] BC1 (amended by BE1, BR1 and RP1) `src/backup-command/index.ts` exports exactly `runBackupCommand` and the type `BackupCommandIo`. A test that reads the module's source
       files (not its tests) finds only the imports that §Imports and disk allows, no use of `openStore`, and `start.ts` as the only file
       that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/backup-command/start.ts` to the list of
       importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
@@ -539,7 +651,7 @@ packages; "a stand-in" is a copy whose module index file is replaced by one of t
 the line of §Output, with the size of E1 and a name whose time in UTC is not before the second in which the test started the process and not
 after the one in which it ended. BC2 to BC12 still hold.
 
-- [ ] BE1 (amends BC1) `src/backup-command/main.ts` exists, exports nothing and is imported by no file. It imports only what §Imports and disk
+- [ ] BE1 (amends BC1, amended by RP1) `src/backup-command/main.ts` exists, exports nothing and is imported by no file. It imports only what §Imports and disk
       names for it. Every other file of the module still meets BC1, and `index.ts` exports no new name. The test-writer changes the approved
       import tests of BC1 only so that they leave out `main.ts`. `package.json` has the script `finance:backup` with exactly
       `node --disable-sigusr1 src/backup-command/main.ts`, no other changed script and no new dependency.
@@ -628,6 +740,56 @@ BC2 to BC12 and BE1 to BE12 still hold.
 - [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore below pass, and every fixture carries `"_synthetic": true`
       where it has a place for it.
 
+### Entry file of the restore (T122)
+
+Tests are set up as in Entry file (T120), with `restore-main.ts` in the place of `main.ts`; "a copy" and "a stand-in" are meant as there. Unless
+stated, each test starts from the setup of E16: a backup with the name `F`, written by `runBackupCommand` with the time of E1, and the store then
+moved away. "Unchanged" is meant as in Backup command (T118). BC2 to BC12, BE2 to BE12 and BR1 to BR12 still hold.
+
+- [ ] RP1 (amends BC1 and BE1) `src/backup-command/restore-main.ts` exists, exports nothing and is imported by no file. It imports only what §Imports
+      and disk names for it, and uses no clock, no timer and no `fetch`. `index.ts` exports no new name, and `main.ts` does not change.
+      `package.json` has the script `finance:restore` with exactly `node --disable-sigusr1 src/backup-command/restore-main.ts`, no other changed
+      script and no new dependency. The test-writer changes only these approved tests, in `src/backup-command/backup-command.exports.test.ts`: the
+      tests of BC1 leave out `restore-main.ts` as they leave out `main.ts`, and the test of BE1 about the global `process`, `import.meta` and the
+      clock expects both entry files for the first two and only `main.ts` for the clock, its title included.
+- [ ] RP2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the command gives 1, an
+      empty stdout and on stderr only `finance restore: start Node.js with --disable-sigusr1`, and the directory of the store and the backup
+      directory are unchanged. This also holds without an argument, without `FINANCE_CONFIG`, with `NODE_DEBUG=http`, and in a directory that holds
+      no file of the app but `restore-main.ts`.
+- [ ] RP3 With the flag and with `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty text, the command gives 1, an empty stdout and on stderr
+      only `finance restore: unset NODE_DEBUG`, with both directories unchanged. This also holds without an argument, without `FINANCE_CONFIG`, and
+      in a directory that holds no file of the app but `restore-main.ts`.
+- [ ] RP4 The repository's own `main.ts` writes a backup of a synthetic store with data in every repository, and the store is moved away. The
+      repository's own `restore-main.ts`, started with the name in the line of the first program, gives 0, exactly the lines of §Output of a restore
+      with the size of the new file, and nothing on stderr. Every repository of the new store reads the same as the original. The new store has mode
+      `0o600`, nothing else in its directory is new, and the backup directory is unchanged.
+- [ ] RP5 The repository's own `restore-main.ts` gives the stdout, stderr and exit code of E17 to E25 (stderr with its prefix), and the directory of
+      the store and the backup directory are unchanged. With `backup.dir` a path directly below the repository at which nothing exists, it gives 1
+      with the message for the repository, and nothing has been made there. An unset `FINANCE_CONFIG` gives 1 with its message, and so does a secrets
+      directory inside the repository.
+- [ ] RP6 While a stand-in that has written a line waits for a timer of 60 s, each of SIGINT, SIGTERM and SIGHUP, sent once, ends the process by
+      that signal within 5 s, and stderr is empty. The same holds while the stand-in is in a synchronous loop.
+- [ ] RP7 The repository's own `restore-main.ts` is ended with SIGTERM at 10 or more moments, spread over the time that a whole command takes, with a
+      store that free pages make at least 16 MiB large. In more tries the signal is sent as soon as there is a temporary file, and as soon as there
+      is a store. Each time the backup directory is unchanged, and what is new in the directory of the store is one row of the table in §Entry file
+      of the restore: a store there reads the same as the original, and a temporary file has the name given there. The same command, started again,
+      gives 0 when there was no store, and otherwise 2 with `already-exists` and that store unchanged. A temporary file of the ended command is
+      then still there and unchanged.
+- [ ] RP8 While a stand-in waits, SIGUSR1 opens no inspector: stderr has no `Debugger listening`, the process listens on no port, and it goes on and
+      ends by itself with the result of the stand-in. The same check on a small test program that runs without the flag does see an inspector, so the
+      test can fail. Both use a free inspector port.
+- [ ] RP9 When the reading ends of stdout and stderr are closed before the first line, the setup of E16 still gives 0 and the store, that of E22
+      gives 2 and that of E18 gives 1.
+- [ ] RP10 In a copy without the link to the packages, and in one without `src/store`, the command gives 1, an empty stdout and on stderr only
+      `finance restore: unexpected error`, with no path, and both directories are unchanged.
+- [ ] RP11 A stand-in for `runRestoreCommand` gets exactly the fields of `RestoreCommandIo`, so no `now`: `args` are the arguments given, unchanged
+      and in their order, with an empty one and one with a space among them; `env` has a variable set by the test; and `repoDir` is the directory of
+      the copy. The stand-in's `runBackupCommand` is not called. Its results 0, 1 and 2 each become the exit code. When it writes 1 MiB of lines to
+      `out` and to `err` just before its result, every line arrives, also with a slow reader.
+- [ ] RP12 The examples E26 to E30 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
+
+Not a test: every step of §Check by hand of a restore is done by the user of the app before first use.
+
 ## Invariants
 
 Property tests with generated arguments, environments, configs with and without `backup`, paths, keys and times:
@@ -662,6 +824,13 @@ Of the restore command (T121), property tests with generated arguments, scenario
   least one on `err`, with code 2 exactly one, and the directory of the store is unchanged.
 - The backup directory is the same before and after a command, whatever its code.
 - No line holds an argument that has a marker, or a key as hex.
+
+Of the entry file of the restore (T122; RP2, RP3 and RP7 test these, no property test is needed):
+
+- Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the app but `restore-main.ts` is loaded and no file of the
+  instance is read or written.
+- Whenever the process ends, by itself or by a signal, every backup is unchanged, a store that was there before is unchanged, and a new file under the
+  name of the store is a complete store.
 
 The commands handle no amount of money. No rate, limit or tax literal in code.
 
@@ -715,6 +884,16 @@ store was moved away. `args` is `[F]`. Lines on stderr are shown without `financ
 | E24 another store key | `store-key` is `0b` repeated 32 times | nothing | `no store restored: wrong-store-key, the store key does not open the store in the backup` | 2 |
 | E25 an old journal | an empty file at the path of the store followed by `-journal` | nothing; that file is still there | `no store restored: journal-exists, a file of an older store that ends in -journal, -wal or -shm is still there; move it away first` | 2 |
 
+Entry file of the restore (T122), started as a process with the setup of E16. Lines on stderr are shown without `finance restore: `:
+
+| # | Start | stdout | stderr | Exit |
+|---|---|---|---|---|
+| E26 no flag | `node src/backup-command/restore-main.ts <F>` | nothing | `start Node.js with --disable-sigusr1` | 1 |
+| E27 Node.js would print | with the flag, `<F>` and `NODE_DEBUG=http` | nothing | `unset NODE_DEBUG` | 1 |
+| E28 both | without the flag, with `<F>` and `NODE_DEBUG=http` | nothing | as E26, and no other line | 1 |
+| E29 a restore | with the flag and `<F>` | as E16 | nothing | 0 |
+| E30 no name | with the flag, without an argument | nothing | as E18 | 1 |
+
 ## Config options
 
 No new config option and no new fact. Both commands read these existing fields (`src/config/SPEC.md`); all values are synthetic:
@@ -735,7 +914,7 @@ Built later, in this order:
 - Follow-up task: Backup command: read the config and the secrets and write one backup (T119, BC1 to BC12).
 - Follow-up task: Backup command: entry file and script (T120, BE1 to BE12).
 - Follow-up task: Backup command: read the config and the secrets and restore one backup (T121, §Restore command, BR1 to BR12).
-- Follow-up task: Backup command: entry file and script for the restore (T122): how to start the command, its requirements and its check by hand.
+- Follow-up task: Backup command: entry file and script for the restore (T122, §Entry file of the restore, RP1 to RP12).
 
 Not part of the backup command:
 
@@ -758,6 +937,8 @@ Not part of the restore command:
 - Correcting the content of a restored store, restoring a part of it, migrating it, and only checking a backup.
 - Looking at what the store holds, to name only the points that apply, and running the next steps.
 - Removing a temporary file that a stopped restore left behind.
+- Starting a restore without a person, a question to confirm it, and a service or timer file for it (T122).
+- Finding out whether another command of the app or the planner page is running, and stopping it (T122).
 
 ## Open questions
 
@@ -788,3 +969,10 @@ Not part of the restore command:
   kind for both [V] (read in `src/store/SPEC.md`, RS8). Whether the message must name the directory shows in use [U] (T121).
 - The fixed lines after a restore name commands of `package.json`. When a script gets another name, the lines must change too, and no test notices
   it [U] (T121).
+- A restore that a signal ends after the store has its name prints none or only some of its lines, so the user of the app may miss the next steps [L].
+  Accepted for now: the moment is short, and §Entry file of the restore says what to do then [U] (T122).
+- Nothing checks that no other command or planner page runs during a restore; it is only a requirement (§Starting a restore) [U]. Accepted for now: a
+  store that such a command has made gives `already-exists`, and no file is replaced (T122).
+- `pnpm` prints the command that it runs, with the name of the backup [L]. The name holds only a time. A text that was pasted there by mistake would be
+  shown too; the app cannot prevent that, and the message never repeats it (T122).
+- `pnpm` gives a `--` before the name on to the program [L], and the command then refuses it (BR2). §Starting a restore says to leave it out (T122).

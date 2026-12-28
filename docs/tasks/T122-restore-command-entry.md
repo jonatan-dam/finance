@@ -25,10 +25,31 @@ Not in this task:
 - Any new dependency.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry file of the restore (T122)".
+
+- [ ] RP1 (amends BC1 and BE1) `restore-main.ts` exists, exports nothing, is imported by no file and imports only what is allowed; the script
+      `finance:restore`; no new dependency; `main.ts` does not change; which approved tests change.
+- [ ] RP2 Without `--disable-sigusr1` on the command line: 1, only the line about the flag, and nothing of the instance is changed.
+- [ ] RP3 With `NODE_DEBUG` set, whatever its value: 1, only the line about it, and nothing of the instance is changed.
+- [ ] RP4 The real backup program writes a backup of a synthetic store, and the real restore program makes a store from it that reads the same.
+- [ ] RP5 The real program gives the outcomes of E17 to E25, and those for the repository, the config and the secrets directory.
+- [ ] RP6 SIGINT, SIGTERM and SIGHUP each end the process by that signal within 5 s, also in a synchronous loop.
+- [ ] RP7 Ended with SIGTERM at 10 or more moments with a large store: no incomplete store, the backups unchanged, and the next start as stated.
+- [ ] RP8 SIGUSR1 opens no inspector and no port; the test can fail.
+- [ ] RP9 Closed outputs do not change the exit code or the result.
+- [ ] RP10 A missing package or program file gives 1 and only `unexpected error`, without a path.
+- [ ] RP11 What the entry file gives `runRestoreCommand`, the three exit codes, and 1 MiB of lines on each output.
+- [ ] RP12 The examples E26 to E30, with synthetic fixtures.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Entry file of the restore in `src/backup-command/SPEC.md`, with § Starting a restore and § Check by hand of a restore, the criteria RP1
+  to RP12, the invariants, the examples E26 to E30 and four open questions. § Purpose, § Imports and disk and § Out of scope there, and `CLAUDE.md`
+  of the module, now name the second entry file. Commit: `T122: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for RP1 to RP12, and the two changes in the approved
+  `src/backup-command/backup-command.exports.test.ts` that RP1 names. `tests/helpers/backup-entry.ts` has the helpers of the backup's entry file.
+- **Failing checks:** none known. No code changed, so the tests were not run.
+- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own beside `main.ts`, for example `src/backup-command/restore-main.ts`, and not a mode of the backup command. So a scheduler
@@ -43,7 +64,32 @@ Not started.
 - The approved import tests of BC1 and BE1 leave out or name only `main.ts`. The SPEC says how they change for the second entry file. [U]
 - The risk is security: the process holds two keys and private data. [U]
 
+Decided in the spec phase, without an interview:
+- Every assumption above is used. The file is `src/backup-command/restore-main.ts`. There are 12 criteria, so the task is not split. [U]
+- A signal can come after the store has its name and before the lines are printed. So an end by a signal does not tell whether there is a store. The
+  SPEC has a table of what can be in the directory then, and what the user of the app does. [L] (read in `src/store/SPEC.md` § Restore and
+  `src/store/restore.ts`, not tried; RP7 tests it)
+- The planner page is stopped too before the old store is moved: a program that has the store open would go on writing to the moved file. [L]
+- The old store is kept until the next steps after the restore are done. [U]
+- The restore runs as the system user of the other commands, because the new store has mode `0o600`. [U]
+- The command asks no question before it starts, because it never replaces a file. [U]
+- `restore-main.ts` repeats the small functions of `main.ts` instead of sharing a file, because an entry file loads nothing of the app before its
+  checks, and `main.ts` does not change. [U]
+- `NODE_TLS_REJECT_UNAUTHORIZED` is not checked and gets no criterion: the command makes no connection. [U]
+- RP1 names the changes in approved tests: both files are left out of the tests of BC1, and one test of BE1 lists both. The other tests of BE1 stay
+  as they are. [V] (read in `src/backup-command/backup-command.exports.test.ts`)
+- No new fact, config option, dependency or ADR. [V] (read from the SPEC)
+
 ## Before first use
-Done by the user of the app, never by an AI session or a test. It does not hold back the merge. The spec phase writes the steps in
-`src/backup-command/SPEC.md`. They use a test store, a test config and keys made for the check, with synthetic data only: write a backup, move the
-test store away, restore it, and look at it with the other commands. Generic results only: `ok`, or what went wrong.
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/backup-command/SPEC.md` § Check by hand of a
+restore has the steps in full, with what to expect. It comes after H1 to H5 of T120, and uses the same test store, test config and keys, with synthetic
+data only. Generic results only: `ok`, or what went wrong. Never a path, host, key, file size or real value.
+
+| Step | Date | Result |
+|---|---|---|
+| R1 what the check command and the consent command show of the test store, and a new backup | | |
+| R2 a restore while the test store is still there: `already-exists`, exit code 2, the test store unchanged | | |
+| R3 the test store moved away, then `pnpm finance:restore` with the name: the 12 lines, exit code 0 | | |
+| R4 the new store has mode `-rw-------` and the size of the first line, and there is no temporary file | | |
+| R5 the two commands of R1 show the same as before | | |
+| R6 the output of R2 and R3 holds no path, key or financial data | | |
