@@ -24,28 +24,87 @@ Not in this task:
 - Any change to the rules of the function (T118, T119), and any new dependency.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/backup-command/SPEC.md` § Acceptance criteria, "Entry file (T120)". Section names are those of that SPEC, and its introduction there
+says what "a copy", "a stand-in" and "the line of E1" mean.
+
+- [ ] BE1 (amends BC1) `src/backup-command/main.ts` exists, exports nothing and is imported by no file. It imports only what §Imports and disk
+      names for it. Every other file of the module still meets BC1, and `index.ts` exports no new name. The test-writer changes the approved
+      import tests of BC1 only so that they leave out `main.ts`. `package.json` has the script `finance:backup` with exactly
+      `node --disable-sigusr1 src/backup-command/main.ts`, no other changed script and no new dependency.
+- [ ] BE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the command gives 1, an
+      empty stdout and on stderr only `finance backup: start Node.js with --disable-sigusr1`, and the backup directory stays empty. This also
+      holds with an argument, without `FINANCE_CONFIG`, with `NODE_DEBUG=http`, and in a directory that holds no file of the app but `main.ts`.
+- [ ] BE3 With the flag and with `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty text, the command gives 1, an empty stdout and on
+      stderr only `finance backup: unset NODE_DEBUG`, and the backup directory stays empty. This also holds with an argument, without
+      `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`. With `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, the
+      setup of E1 gives 0 and the line of E1.
+- [ ] BE4 With the setup of E1, the repository's own `main.ts` gives 0, the line of E1 and nothing on stderr, also with `TZ` set to
+      `Pacific/Kiritimati`. The backup directory holds exactly the file that the line names, with mode `0o600`, and `restoreStoreBackup` makes a
+      store from it that reads the same as the original. The directory of the store is unchanged.
+- [ ] BE5 The repository's own `main.ts` gives the stdout, stderr and exit code of E3, E4 and E6 to E10 (stderr with its prefix). With
+      `backup.dir` a path directly below the repository at which nothing exists, it gives those of E5, and nothing has been made there. An unset
+      `FINANCE_CONFIG` gives 1 with its message, and so does a secrets directory inside the repository.
+- [ ] BE6 While a stand-in that has written a line waits for a timer of 60 s, each of SIGINT, SIGTERM and SIGHUP, sent once, ends the process by
+      that signal within 5 s, and stderr is empty. The same holds while the stand-in is in a synchronous loop.
+- [ ] BE7 The repository's own `main.ts` is ended with SIGTERM at 10 or more moments, spread over the time that a whole command takes, with a
+      store that free pages make at least 16 MiB large. Each time the directory of the store is unchanged, and the backup directory holds at
+      most one new file: a backup that `restoreStoreBackup` accepts, or a temporary file with the name of §Stop signal. A command that is
+      started in a later second then gives 0, and the file of the ended command is still there and unchanged.
+- [ ] BE8 While a stand-in waits, SIGUSR1 opens no inspector: stderr has no `Debugger listening`, the process listens on no port, and it goes on
+      and ends by itself with the result of the stand-in. The same check on a small test program that runs without the flag does see an
+      inspector, so the test can fail. Both use a free inspector port.
+- [ ] BE9 When the reading ends of stdout and stderr are closed before the first line, the setup of E1 still gives 0 and one new backup, that of
+      E8 gives 2 and that of E3 gives 1.
+- [ ] BE10 In a copy without the link to the packages, and in one without `src/store`, the command gives 1, an empty stdout and on stderr only
+      `finance backup: unexpected error`, with no path.
+- [ ] BE11 A stand-in gets exactly the fields of `BackupCommandIo`: `args` are the arguments given, `env` has a variable set by the test, and
+      `repoDir` is the directory of the copy. Two calls of `now` with a wait of 50 ms between them give two valid times, the second one later,
+      and both between the start and the end of the process. Its results 0, 1 and 2 each become the exit code. When it writes 1 MiB of lines to
+      `out` and to `err` just before its result, every line arrives, also with a slow reader.
+- [ ] BE12 The examples E11 to E15 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Done:** § Entry file with "Starting the command" and "Check by hand", BE1 to BE12, the examples E11 to E15, two invariants and two open
+  questions in `src/backup-command/SPEC.md`; BC1 amended; the module's `CLAUDE.md` (`T120: hand-off spec`).
+- **Next step:** the spec gate, then the tests phase for BE1 to BE12. `tests/helpers/check-entry.ts` and the `entry.*.test.ts` files of
+  `src/check-command` are the pattern.
+- **Failing checks:** none known. `pnpm public:check` passes; the rest of `pnpm check` was not run, because only documents changed.
+- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own, as for the other commands, so that the function stays testable without a process. [U]
 
-Proposed for the spec phase:
+Decided in the spec phase, without an interview:
 - The checks at the start are those of the check command: `--disable-sigusr1` on the command line (ADR 0017), and no `NODE_DEBUG`. The command makes no
-  connection and opens no port. [U]
+  connection and opens no port, so `NODE_TLS_REJECT_UNAUTHORIZED` is not checked. [U]
 - The time of the backup is read from the clock of the machine once, when the function asks for it. [U]
-- No handler for a stop signal. A process that is ended in the middle can leave a temporary file in the backup directory, but never an incomplete
-  file under the final name, and the store stays as it is. The spec phase checks this against `src/store/SPEC.md` § Backup. [L]
+- No handler for a stop signal. A process that is ended in the middle can leave a temporary file with sealed bytes in the backup directory, but
+  never an incomplete file under the final name, and the store stays as it is. [L] (read in `src/store/SPEC.md` § Backup and
+  `src/store/backup.ts`, not tried; BE7 tests it)
+- A signal can come after the backup is complete and before its line is printed. So an end by a signal counts as no new backup. [U]
 - A scheduler starts `node` with the file itself and not through `pnpm`, so that it sees the exit code of the command. After exit code 1 or 2 it
   waits for the next planned time. [U]
-- It is best started after the import command has ended, so that the backup holds the newest data. Starting it during an import is safe, because
-  § Backup copies one state of the store. [U]
+- It is best started after the import command has ended, so that the backup holds the newest data. Starting it during an import is safe for the
+  backup, because § Backup copies one state of the store. [U]
+- The backup holds a read lock while it copies. With a very large store, a write of an import at the same time can therefore fail. It stays an
+  open question of the SPEC, and no lock or other timeout is added. [L]
+- BE7 waits for a later second before the next command, because two backups of one second have the same name. Free pages make its store large, so
+  that some of the moments can fall in the copying and the writing. [U]
+- E2 (the same second) is not run through `main.ts`, because the clock there is the real one. BC11 and BC12 cover it. [U]
+- There are 12 criteria, so the task is not split. [V] (counted)
 - The implementer adds only the script `finance:backup` to `package.json`; no existing script changes. [V] (allowed by `.claude/roles.json`)
+- No new fact, config option, dependency or ADR. [V] (read from the SPEC)
 
 ## Before first use
-The user of the app does this once, with a test store, a test config and synthetic data only. The spec phase writes the exact steps in
-§ Check by hand and copies them here:
-- Run `pnpm finance:backup` in a terminal, and look at the line, the exit code, and the new file and its mode in the backup directory.
-- Let the scheduler start the command, and look at the exit code and the log: no path, key or financial data.
+Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/backup-command/SPEC.md` § Check by hand has
+the steps in full, with what to expect. It uses a test store, a test config and a backup key made for this check, with synthetic data only.
+Generic results only: `ok`, or what went wrong. Never a path, host, key, file size or real value.
+
+| Step | Date | Result |
+|---|---|---|
+| H1 `pnpm finance:backup` in a terminal: one line, exit code 0 | | |
+| H2 one new file, with the name and size of H1 and mode `-rw-------`, and no temporary file | | |
+| H3 without the backup directory: `directory-missing`, exit code 2, and the directory is not made | | |
+| H4 two starts by the scheduler, one as H1 and one as H3, with the exit codes it reports | | |
+| H5 the output of H1, H3 and H4 holds no path, key or financial data | | |
