@@ -43,8 +43,16 @@ Not in this task:
 - [ ] IV12 Property tests (fast-check) check every invariant of the SPEC, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T138-plan.md` is ready for the plan gate (6 steps, no open questions).
-- **Done:** the plan. Commit: `T138: hand-off plan`. Before it, the interface stubs and the tests for IV1 to IV12. Commit: `T138: hand-off tests`.
+- **Phase and state:** implement phase done: all 6 steps of `docs/tasks/T138-plan.md`. All 364 tests of the module pass (IV1 to IV12).
+- **Done:** the functions of § Entries and § Overview. Commit: `T138: check the entries, read the stored documents, compute the overview`. Steps 1 to 5 are one commit.
+- **Next step:** the review of the branch. Run `pnpm check` as one command outside the AI sandbox.
+- **Failing checks:** the parts of `pnpm check` were run on their own, side by side, not as the one command.
+  - `pnpm test`: 9 of 13952 tests fail, all B11 and B14 of `src/actual-sync`, which `docs/STATUS.md` lists as failing in the AI sandbox only. That module does not use this one.
+  - `pnpm format:check` reports one unreadable placeholder file of the sandbox (`.mcp.json`), and nothing in the repository's own files.
+  - Types, lint, tool tests (474), golden, fixtures, secrets and `public:check` pass.
+- **Files changed (implement phase):** `src/investments/dates.ts`, `src/investments/rules.ts`, `src/investments/entries.ts`, `src/investments/overview.ts`, `src/investments/index.ts`,
+  `docs/STATUS.md`, this file. No test, helper, SPEC, `src/core` or `package.json` changed.
+- **Tests (from the tests phase):**
   - `src/investments/investments.exports.test.ts`: IV1 (exports, signatures and types, the value of the limit, imports, no clock, no chance, no float).
   - `src/investments/entries.new.test.ts`: IV2 and IV3 (IN1 to IN20, the text rule at its ends, the order of the entry rules).
   - `src/investments/entries.stored.test.ts`: IV4 and IV5 (IR1 to IR10, every key missing or extra for each kind, and what is valid at the ends of the rules).
@@ -54,10 +62,7 @@ Not in this task:
   - `src/investments/investments.properties.test.ts`: IV12 (each invariant; every kind of case is counted).
   - `tests/helpers/investments.ts` has the builders and the examples IO1 to IO16; `tests/helpers/investment-lists.ts` has the generated lists.
 - Proof, as the tests phase noted it: 361 tests in 7 files pass with the throwaway implementation. Shown to fail: 353 on the stubs, 5 on 59 deliberate faults, 3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- The run of the plan phase gives 364 tests, not 361: 356 fail on the stubs and 8 pass. No test file changed since; why the note differs is not known.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/investments` fails on the stubs, as intended. `pnpm typecheck` and ESLint on `src/investments` and `tests/helpers` pass. The other parts of `pnpm check` were not run in the plan phase.
-- **Files changed (plan phase):** `docs/tasks/T138-plan.md`, `docs/STATUS.md`, this file.
+- The runs of the plan and implement phases give 364 tests, not 361. No test file changed since; why the note differs is not known.
 
 ## Decisions and assumptions (with labels)
 - The spec phase has no new rules to write: it copies the criteria of the first block, and changes the SPEC only where the block is unclear or contradicts itself. [U]
@@ -86,3 +91,7 @@ Decided in the plan phase:
 - One function checks rules 1 to 6, for a new document and for a stored one, so that a document that is made is never refused later. [U]
 - `name-taken` compares both names after the text rule, also the stored one, whose Unicode form is not checked when it is read. [L] (the SPEC compares "these results")
 - The date check is written again inside the module: `src/loans` has the same one, but may not be imported, and `src/core` stays unchanged. [V] (scope of this task)
+
+Decided in the implement phase:
+- `isDay` gives only true or false, and the characters that a text may not hold are a list of ranges and no pattern. No rule differs from the plan. [U]
+- A stored object with a symbol as a key counts as one with an extra key. JSON cannot hold one. [U]
