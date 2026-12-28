@@ -57,7 +57,7 @@ criteria.
 - [ ] LP12 Nothing is mutated; property tests check every T129 invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; round 2 is next.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Payment detection of `src/loans/SPEC.md` with its criteria (LP1 to LP12), invariants, synthetic examples, config options, out of scope and
   open questions; `src/loans/CLAUDE.md`; two placeholder facts. Repair of round 1 (S5): division rules 1 and 4 now add the interest of a `full` holiday at the
   start of the period, so the invariant "It agrees with the forecast" holds without an exception for holidays; new examples PS18 and PS19 (LP7). Commits:
