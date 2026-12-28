@@ -49,8 +49,9 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
 - [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** the stub of `runRestoreCommand`, the type `RestoreCommandIo`, and the tests below. Commit: `T121: hand-off tests`. In
+- **Phase and state:** plan, done; `docs/tasks/T121-plan.md` is ready for the plan gate (5 steps, no open questions).
+- **Done in the plan phase:** the plan only; no code, test or SPEC changed. Commit: `T121: hand-off plan`.
+- **Done in the tests phase:** the stub of `runRestoreCommand`, the type `RestoreCommandIo`, and the tests below. Commit: `T121: hand-off tests`. In
   `src/backup-command/`:
   - `backup-command.exports.test.ts` (approved, changed): BR1, only the two lists of exports and the list of values from `src/store`, with their
     titles.
@@ -71,11 +72,12 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
   tests of BE1 to BE12 cover `main.ts`. The review of the merge looks at both.
 - Proof: 159 tests in 9 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 2 on 12 deliberate faults, 1 by the type
   check only. Not checked (names that existed before): 9. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the new tests fail on the stub, as they must, and so does the changed test of the values from `src/store`. The 9
-  tests of B11 and B14 (`src/actual-sync`) fail inside the AI sandbox only (`docs/STATUS.md`). Types, lint, format, `pnpm fixtures:check` and
-  `pnpm public:check` pass.
-- **Files changed:** the files above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test src/backup-command src/secret-refs`: 152 of 505 tests fail on the stub, as they must. In the plan phase
+  `pnpm typecheck` and `pnpm lint` passed; the rest of `pnpm check` was not run. From the tests phase: format, `pnpm fixtures:check` and
+  `pnpm public:check` passed, and the 9 tests of B11 and B14 (`src/actual-sync`) fail inside the AI sandbox only (`docs/STATUS.md`).
+- **Files changed in the plan phase:** `docs/tasks/T121-plan.md`, `docs/STATUS.md`, this file.
+- **Files changed in the tests phase:** the files above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - "Another command restores it, with a test that restores a synthetic store" is part of the goal. [V] (read in `docs/ROADMAP.md`, G7)
@@ -122,3 +124,7 @@ Decided in the spec phase, without an interview:
 Decided in the tests phase, without an interview:
 - The wrong pattern in `tests/helpers/boundaries.ts` is repaired, although BR1 names only three changes in approved tests. The rule of BC1 stays
   the same, and otherwise the implementation would have to be written around a fault of the test. [U]
+
+Decided in the plan phase, without an interview:
+- Both commands share one internal function that reads the secrets and overwrites the keys, instead of a second copy of that code. The behaviour of
+  `runBackupCommand` does not change, and its approved tests check that. [U]
