@@ -70,7 +70,7 @@ test", "unchanged" and "nothing restored" are in that file.
       example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 6 steps of `docs/tasks/T116-plan.md`.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T116: share the file and database helpers of the backup and the baseline` (step 1), `T116: read side of the backup file format`
   (step 2), `T116: restore a store from an encrypted backup` (steps 3 to 5). All 1155 tests of `src/store` pass, the 96 new ones included. No test,
   helper, fixture, SPEC, ADR or `package.json` was changed.
