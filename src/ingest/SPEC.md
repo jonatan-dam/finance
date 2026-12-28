@@ -1187,7 +1187,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
   has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
   the state, its checks or the rules of an import.
-- A route for the SB1 adapter, until that adapter has a spec.
+- A route for the SB1 adapter. Of that adapter the login is specified (`src/adapters/sb1/SPEC.md`, T133), and fetching is only a
+  draft; its § Out of scope has the order of the follow-up tasks, the route among them.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
   `src/alerts/SPEC.md` §Import that fails or stops (T103, built by T108). What this module offers for it is §Import progress.
@@ -1213,7 +1214,8 @@ Dedup and pending to booked (T004, T019, T024):
 
 ## Open questions
 
-- Which source fields are stable enough for dedup per route, and the adapters' default profiles [?] (T005; SB1 adapter spec).
+- Which source fields are stable enough for dedup per route [?] (T005; `src/adapters/sb1/SPEC.md` § Profiles, T133). The aggregator route has
+  no default profile. That of the SB1 route is a draft there; a follow-up spec task settles it before the first import on that route.
 - Resolved [V] (fact `enable_banking.pending_id_stable_on_booking`, checked 2026-12-10): on the
   aggregator route, `entry_reference` stays the same from pending to booked, and is set on pending
   items, only when the bank keeps its id; otherwise pending items carry no `entry_reference`.
