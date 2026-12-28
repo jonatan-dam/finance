@@ -70,13 +70,22 @@ test", "unchanged" and "nothing restored" are in that file.
       example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Restore in `src/store/SPEC.md` with the rules, RS1 to RS12, the invariants, the examples RE1 to RE17, the arguments, what is out of
-  scope and the open questions; one invariant in `src/store/CLAUDE.md`. Commit: `T116: hand-off spec`.
-- **Next step:** after the gate, the tests phase: a stub of `restoreStoreBackup` with its three types, and the tests for RS1 to RS12. The helper
-  `tests/helpers/store-backup.ts` opens backups already; sealing one by the file format is new.
-- **Failing checks:** none known. Only documents changed; `pnpm public:check` passes, and the other checks were not run.
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `docs/STATUS.md` and this file.
+- **Phase and state:** tests phase in progress: stub, types and tests are written, but not proven. The session reached its context limit while
+  the first `pnpm test:prove` was running, so there is no `Proof:` line, and it is not known yet that every new test passes.
+- **Done:** the stub of `restoreStoreBackup` with its three types, one helper and six test files (commit `T116: hand-off tests`):
+  - `src/store/restore.exports.test.ts`: RS1.
+  - `src/store/restore.test.ts`: RS2, RS3, RS4 (older versions), and the examples RE1 to RE17 (RS12).
+  - `src/store/restore.arguments.test.ts`: RS5, RS6.
+  - `src/store/restore.errors.test.ts`: RS4 (a newer version), RS7, RS8, RS9, RS10, and the order of the steps.
+  - `src/store/restore.concurrent.test.ts`: RS11, with the name and the mode of the temporary file (step 8).
+  - `src/store/restore.properties.test.ts`: the three Restore invariants.
+  - RS12 (exact fields, no marker or key, no `console`) is checked in every file, through `tests/helpers/store-restore.ts` and `installGuards`.
+- **Next step:** run `pnpm test:prove`; what it needs is in the gitignored `.scratch/`. It can take longer than ten minutes, so run it in the
+  background with a longer limit. Correct what it reports and put the `Proof:` line here. Look first at RS11: it needs a round that the other
+  process wins and a round in which it sees the temporary file.
+- **Failing checks:** none known. On the committed stub, `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass. The new
+  tests have not been run to an end. `pnpm format:check` reported only `.mcp.json`, a placeholder of the sandbox that cannot be read.
+- **Files changed:** `src/store/index.ts`, `src/store/types.ts`, the six test files, `tests/helpers/store-restore.ts`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - "Another command restores it, with a test that restores a synthetic store" is part of the goal. The test of the function belongs here; the command
