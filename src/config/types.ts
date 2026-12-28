@@ -57,6 +57,59 @@ export type InstanceConfig = {
   readonly reconcile?: ReconcileConfig;
   /** Absent when the input has none; no backup is then set up (T117). */
   readonly backup?: BackupConfig;
+  /** Absent when the input has none; no baseline is then built from stored data (T131). */
+  readonly planner_baseline?: PlannerBaselineConfig;
+};
+
+/** Rules for the baseline from stored data (T131, `src/planner-baseline/SPEC.md` § Config options). */
+export type PlannerBaselineConfig = {
+  /** First day from which the records of all on-budget accounts are complete. */
+  readonly from: IsoDate;
+  /** `[]` when absent. */
+  readonly incomes: readonly IncomeRuleConfig[];
+  /** `[]` when absent. */
+  readonly fixed_costs: readonly FixedCostRuleConfig[];
+  /** `[]` when absent. */
+  readonly categories: readonly CategoryRuleConfig[];
+};
+
+/** A spending category. The order of the rules is kept, because the first rule that fits wins (T131). */
+export type CategoryRuleConfig = {
+  /** Id of the item in the plan; unique in its list; never `unsorted` for a category. */
+  readonly id: string;
+  /** Name shown; 1 to 100 UTF-16 code units. */
+  readonly label: string;
+  /** Non-empty; one matcher that fits is enough. */
+  readonly match: readonly RecordMatcherConfig[];
+};
+
+/** A fixed monthly cost (T131). */
+export type FixedCostRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+};
+
+/** A net income (T131). */
+export type IncomeRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+  /** Whether the holiday-pay month and the half-tax month are used; "leave-out" when absent. */
+  readonly special_months: "leave-out" | "count";
+};
+
+/** All fields that are present must fit; at least one of the three texts is present (T131). */
+export type RecordMatcherConfig = {
+  /** Id of an account with `on_budget: true`. */
+  readonly account?: string;
+  readonly party_account?: string;
+  readonly party_name_contains?: string;
+  readonly description_contains?: string;
 };
 
 /** Settings of store backups (T117, `src/store/SPEC.md` § Backup). */
