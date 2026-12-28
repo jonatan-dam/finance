@@ -61,7 +61,7 @@ criteria.
 - [ ] MB12 Wrong arguments throw `TypeError` without a value; nothing is mutated; property tests check every T127 invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Monthly balances of `src/loans/SPEC.md` with its criteria (MB1 to MB12), invariants, synthetic examples, the config option, out of scope and
   open questions; three lines in `src/loans/CLAUDE.md`. Commit: `T127: hand-off spec`.
 - **Next step:** the spec gate. After the merge T128 builds the store part, and then a task of the module `config` adds the tolerance.
