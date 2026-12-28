@@ -380,6 +380,7 @@ const loan = z.strictObject({
     .default(() => []),
   detection,
   balance_entry: z.literal("monthly_manual", { error: "balance_entry must be monthly_manual" }),
+  balance_tolerance_ore: money.default(ZERO),
 });
 
 const tax = z.strictObject({
