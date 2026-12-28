@@ -42,14 +42,21 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
 - [ ] RP12 The examples E26 to E30, with synthetic fixtures.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Entry file of the restore in `src/backup-command/SPEC.md`, with § Starting a restore and § Check by hand of a restore, the criteria RP1
-  to RP12, the invariants, the examples E26 to E30 and four open questions. § Purpose, § Imports and disk and § Out of scope there, and `CLAUDE.md`
-  of the module, now name the second entry file. Commit: `T122: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for RP1 to RP12, and the two changes in the approved
-  `src/backup-command/backup-command.exports.test.ts` that RP1 names. `tests/helpers/backup-entry.ts` has the helpers of the backup's entry file.
-- **Failing checks:** none known. No code changed, so the tests were not run.
-- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress. All tests are written; the proof had not finished when the session reached its context limit.
+- **Done:** the tests for RP1 to RP12. Commit: `T122: hand-off tests`.
+  - `src/backup-command/backup-command.exports.test.ts`: RP1, with the two changes in approved tests that RP1 names (the tests of BC1 leave out
+    both entry files; the test of BE1 about `process`, `import.meta` and the clock lists both). The rest of RP1 is new tests in the same file.
+  - `src/backup-command/restore-entry.start.test.ts`: RP2, RP3, RP4, RP5, RP9, RP10, RP12.
+  - `src/backup-command/restore-entry.signals.test.ts`: RP6, RP7, RP8.
+  - `src/backup-command/restore-entry.stand-in.test.ts`: RP11.
+- **Not a test:** the `package.json` part of RP1 (the script `finance:restore`, no other changed script, no new dependency) and that `main.ts` does
+  not change. No fault in `src/` can prove the first, as with BE1. The merge review compares both with the diff.
+- **Next step:** run `pnpm lint` and `pnpm test:prove` (it takes long: run it in the background). `.scratch/` is ready for it. Correct what they
+  name, add the `Proof:` line here, and end the phase.
+- **Failing checks:** none known. `pnpm typecheck` and `pnpm fixtures:check` pass. `pnpm lint` and `pnpm test:prove` had not finished, so no new
+  test has been seen to pass or fail yet. In the sandbox `pnpm format:check` reports only a placeholder file that it cannot read.
+- **Files changed:** the four test files above, `tests/helpers/restore-entry.ts`, `fixtures/backup-command/restore-entry-examples.json`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own beside `main.ts`, for example `src/backup-command/restore-main.ts`, and not a mode of the backup command. So a scheduler
