@@ -6,8 +6,10 @@ Read SPEC.md first. Public API: `src/loans/index.ts` (nothing else is imported f
 ## Invariants
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
 - A manual balance entry is the source of truth; the model is a forecast and a check.
-- Interest + principal of a split payment equals the payment exactly, in øre.
+- Interest + principal of a split payment equals the payment exactly, in øre; with the fee, for a payment in the bank's records.
 - Detection rules come only from config; no payee account or KID in code.
+- Payment detection (SPEC § Payment detection): every matcher of a loan must fit. What is not certain is reported as unclear and never
+  given to a loan. The division is an estimate, is never stored and never changes an entered balance. The caller passes the records.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
