@@ -49,12 +49,14 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
       renamed funds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done, waiting for the plan gate.
-- **Done:** `docs/tasks/T140-plan.md`: 6 steps, no open questions. Commit: `T140: hand-off plan`.
-- **Next step:** the plan gate, then the implement phase: steps 1 to 5 of the plan in one session, because the Stop hook fails until step 5.
-- **Failing checks:** `pnpm exec vitest run src/investments`: 252 of 618 tests fail, all in the five `file.*` test files, because the function is a stub. `pnpm typecheck` and ESLint on the module and
-  the test helpers pass. `pnpm check` was not run in this phase.
-- **Files changed:** `docs/tasks/T140-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement phase done: all 6 steps of the plan, without a deviation.
+- **Done:** `readInvestmentFile` and its exports. Commits: `T140: form of the file and rules for the whole file`, `T140: rules 1 to 7 for one row`, `T140: what is stored already for a row`,
+  `T140: readInvestmentFile, its documents and its exports`. All 618 tests of the module pass. No test, helper, SPEC or `package.json` changed.
+- **Next step:** the review of the branch. The counting of movements in `src/investments/file-stored.ts` and `src/investments/file.ts` is the part to read most closely.
+- **Failing checks:** `pnpm test`: 9 of 14 948 tests fail, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`); that module does not use this one. The other
+  parts of `pnpm check` pass. They were run one by one, because `pnpm check` stops at the first part that fails.
+- **Files changed:** `src/investments/file-form.ts`, `src/investments/file-row.ts`, `src/investments/file-stored.ts`, `src/investments/file.ts`, `src/investments/index.ts`,
+  `src/investments/rules.ts`, this file, `docs/STATUS.md`.
 
 The approved tests, from the tests phase (commit `T140: hand-off tests`):
   - `src/investments/investments.exports.test.ts`: IF1. The approved list of exports got the new names and a new title, as the SPEC asks; the constants and the signatures of § File are two new tests.
