@@ -51,10 +51,11 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
   - `src/backup-command/restore-entry.stand-in.test.ts`: RP11.
 - **Not a test:** the `package.json` part of RP1 (the script `finance:restore`, no other changed script, no new dependency) and that `main.ts` does
   not change. No fault in `src/` can prove the first, as with BE1. The merge review compares both with the diff.
-- **Next step:** run `pnpm lint` and `pnpm test:prove` (it takes long: run it in the background). `.scratch/` is ready for it. Correct what they
+- **Next step:** run `pnpm test:prove` (it takes long: run it in the background). `.scratch/` is ready for it. Correct what they
   name, add the `Proof:` line here, and end the phase.
-- **Failing checks:** none known. `pnpm typecheck` and `pnpm fixtures:check` pass. `pnpm lint` and `pnpm test:prove` had not finished, so no new
-  test has been seen to pass or fail yet. In the sandbox `pnpm format:check` reports only a placeholder file that it cannot read.
+- **Failing checks:** none known. The type check, lint, format check and `fixtures:check` pass (the commit hook ran them). `pnpm test:prove` was
+  stopped before it had a result, so no new test has been seen to pass or fail yet. While a command runs in the background, the sandbox keeps
+  placeholder files that make the format check of the commit hook fail: commit when none runs.
 - **Files changed:** the four test files above, `tests/helpers/restore-entry.ts`, `fixtures/backup-command/restore-entry-examples.json`,
   `docs/STATUS.md`, this file.
 
