@@ -81,9 +81,11 @@ are in the SPEC, § Synthetic examples. Fetching and parsing has no criteria her
 - **Done:** the task is split after the runner's check of its size. `src/adapters/sb1/SPEC.md` now specifies login, tokens and HTTP client (LT1 to LT12, 12 criteria);
   fetching and parsing is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope. The lines
   about this adapter in its `CLAUDE.md` and in the SPECs of ingest and the import command agree with that. From the session before: 24 facts
-  `sb1.personal_client.api.*` with the label [?]. This session: the four facts that the gate refused (`authorize_url`, `token_url`, `bank_parameter`, `base_url`) are
-  placeholders again; no rule or criterion changed. Commits: `T133: hand-off spec` (three).
-- **Cause of the refusal:** no spec session gave the four values. The runner's own fact step did (commit `T133: check facts`, two checks, `docs/facts-log.md` 2026-12-28).
+  `sb1.personal_client.api.*` with the label [?], four of them (`authorize_url`, `token_url`, `bank_parameter`, `base_url`) set back to placeholders after round 1 of the gate.
+- **This session, for round 2 of the gate (S6):** § Config options of the SPEC said that no approved result becomes wrong. That was not true. It now has a table of every
+  place in `src/config` that the follow-up config task changes, with the approved type test of E12, which fails once `AdaptersConfig` has `sb1`. § Out of scope also
+  names the `no-route` rules and tests that the follow-up task for the import command changes. No rule or criterion of T135 changed. Commit: `T133: hand-off spec`.
+- **Cause of the refusal in round 1:** no spec session gave the four values. The runner's own fact step did (commit `T133: check facts`, two checks, `docs/facts-log.md` 2026-12-28).
   `unblock` in `scripts/task.mjs` then keeps only some keys of the task's automatic state, and `facts`, the record of that step, is not one of them, so the gate took the
   values for unchecked ones. A role session cannot repair the runner. It can happen again to any task that is unblocked after its fact step.
 - **Next step:** the spec gate, then T134. The runner does not check the four facts again by itself before 2027-06-28, because it tried them on 2026-12-28. Before first
@@ -138,7 +140,10 @@ the follow-up spec task can still change it:
 - `pendingComplete` stays false until a fact says that an answer lists every pending item. A pending item is then flagged as old, not marked as vanished. [U]
 - `matchKey` is null until a fact says that an account's id stays the same after a new login. A hash of the account number was not chosen: so few numbers are possible that
   it can be turned back. [U]
-- `adapters.sb1` is optional in the config, so that existing configs and approved tests stay valid; its fields are required and have upper limits. The limits are technical. [U]
+- `adapters.sb1` is optional in the config, so that existing configs stay valid; its fields are required and have upper limits. The limits are technical. [U]
+- The config task makes one approved test wrong: the type test of E12 in `src/config/config.enable-banking-types.test.ts`, which allows only `enable_banking` in
+  `AdaptersConfig`. [V] (read in the test) That task changes it in its own spec and tests phases; T135 does not touch `src/config`. § Config options of the SPEC lists every
+  place. A type of its own beside `AdaptersConfig` was not chosen: the settings of both routes belong in one place. [U]
 - One fact per value that code reads, with only the value in it, as for `enable_banking.api.jwt_issuer`; one descriptive fact per answer. [U]
 - No ADR: ADR 0003 decides the route, and ADR 0012 the secret. Storing a refresh token is for T134. [U]
 - `docs/runbooks/sb1-personal-client.md` cannot be changed in this phase; its follow-up task is in § Out of scope of the SPEC. [V] (role rules)

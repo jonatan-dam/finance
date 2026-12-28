@@ -372,9 +372,20 @@ technical and not the bank's. The login uses `redirect_url`, `request_timeout_ms
 | `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret with the client id and the client secret, one on each line (§ Client id and secret) | `"secret:bank-a"` |
 | `banks[].profile` (existing) | id or null | required | null gives the default profile of this route, which the second part settles (draft, § Profiles) | `null` |
 
-What that config task changes in `src/config/SPEC.md`: `adapters` gets a second allowed key, `banks[]` gets `bank_key`, and the line about the `sb1` route leaves
-§ Out of scope there. No approved result becomes wrong: the test of the unknown key `adapters.sb1` uses the value 1, and a generator uses `{}`; both stay
-`invalid-schema`.
+**What that config task changes.** T135 changes nothing in `src/config`. The config task does, and one approved test becomes wrong with it. Its spec and tests phases
+change these places in `src/config`:
+
+| Place | Now | With the new fields |
+|---|---|---|
+| Criterion E12 of `SPEC.md` and its approved test "AdaptersConfig has exactly one optional readonly field, enable_banking: EnableBankingConfig" in `config.enable-banking-types.test.ts` | the test asks for a type equal to `{ readonly enable_banking?: EnableBankingConfig }` | **fails** as soon as the type has `sb1`. The tests phase changes the name and the type of this test: two optional readonly fields, `enable_banking` and `sb1` |
+| `AdaptersConfig` in § Public API of `SPEC.md` | only `enable_banking` | also an optional `sb1`, with a type of its own that `index.ts` exports |
+| `BankConfig` in § Public API of `SPEC.md` | no `bank_key` | an optional `bank_key`. The tests of E12 check single fields of this type, so they stay right |
+| § Validation rules of `SPEC.md`, Enable Banking options: "Its only key is `enable_banking`" | one key | two optional keys, and the rules of the table above |
+| § Config options and § Out of scope of `SPEC.md` ("Settings for the `sb1` route under `adapters`") | no `sb1` fields; named as left out | the new rows; the line leaves § Out of scope |
+| The case `adapters.sb1` in the list of unknown keys of E3, in `config.enable-banking.test.ts` | the value 1 gives `invalid-schema` at `adapters.sb1` | the result stays the same, because 1 is not an object, but the key is no longer unknown: the tests phase moves the case to the tests of the new fields |
+| The generator in `config.enable-banking.properties.test.ts` with `{ sb1: {} }` | `invalid-schema` | stays right: the five fields are missing |
+
+`config/example.json` and `fixtures/config/valid.json` stay valid as they are, because both new fields are optional, also for their bank with the adapter `sb1`.
 
 ## Out of scope
 
@@ -384,12 +395,14 @@ Follow-up tasks, in the order in which they must be built:
   stored, the order of a refresh, and the function that builds `Sb1LoginOptions`. For linking, `Sb1Account` in the draft shows what is planned; code that links
   accounts waits until fetching is built.
 - Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
-- Follow-up task: Config: settings of the SB1 route. § Config options.
+- Follow-up task: Config: settings of the SB1 route. § Config options, with the approved test of E12 in `src/config` that it changes.
 - Follow-up task: SB1 adapter: fetching and parsing (spec). It completes § Draft: fetching and parsing after the facts named there are checked: the real names
   replace `‹name›`, the open rules are settled, and it gets acceptance criteria, at most 12 for each task that builds it.
 - Follow-up task: SB1 adapter: fetching and parsing. The code of that part.
 - Follow-up task: Ingest: route for the SB1 adapter. `BankRoute` on `Sb1Reader`, what it does after `access-refused`, and how often it may fetch.
-- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`.
+- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
+  makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
+  tests in that module that expect `no-route` for a bank with the adapter `sb1`.
 - Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, and the default.
 - Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
 
