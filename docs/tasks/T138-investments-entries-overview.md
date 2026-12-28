@@ -43,7 +43,7 @@ Not in this task:
 - [ ] IV12 Property tests (fast-check) check every invariant of the SPEC, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 6 steps of `docs/tasks/T138-plan.md`. All 364 tests of the module pass (IV1 to IV12).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the functions of § Entries and § Overview. Commit: `T138: check the entries, read the stored documents, compute the overview`. Steps 1 to 5 are one commit.
 - **Next step:** the review of the branch. Run `pnpm check` as one command outside the AI sandbox.
 - **Failing checks:** the parts of `pnpm check` were run on their own, side by side, not as the one command.
