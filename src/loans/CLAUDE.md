@@ -13,6 +13,9 @@ Read SPEC.md first. Public API: `src/loans/index.ts` (nothing else is imported f
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 - Schedules are pure: interest is balance × annual rate ÷ 12 rounded once (core `multiplyDivide`), with
   the rounding mode and row cap passed in as `LoanConventions`; never a float, never a closed-form exponent.
+- Entered balances (SPEC § Monthly balances): for each day the document that was added last counts, and none is changed or deleted.
+  A balance that cannot be compared is named as such, never as equal. Comparisons are computed again and never stored.
+- No clock: the caller passes the day.
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/store/index.ts`.
