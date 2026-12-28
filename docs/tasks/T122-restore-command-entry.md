@@ -42,7 +42,7 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
 - [ ] RP12 The examples E26 to E30, with synthetic fixtures.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All 3 steps of `docs/tasks/T122-plan.md` are finished, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T122: add the entry file of the restore` and `T122: add the script finance:restore`. Earlier: the spec, the plan, and the tests for RP1
   to RP12 (`T122: hand-off tests`):
   - `src/backup-command/backup-command.exports.test.ts`: RP1, with the two changes in approved tests that RP1 names (the tests of BC1 leave out
