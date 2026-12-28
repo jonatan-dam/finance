@@ -45,10 +45,32 @@ Not in this task:
 - Recognising purchases in the bank's records, and writing anything to Actual Budget.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/investments/SPEC.md` § Acceptance criteria. This task has no code: T138 meets them.
+
+- [ ] IV1 Exports the three functions, `MAX_AMOUNT_ORE` and the types of § Entries and § Overview with exactly those signatures; imports `core` only.
+- [ ] IV2 New entry: IN1 to IN8 give the stated documents with exactly the keys of their type.
+- [ ] IV3 Refusals: IN9 to IN20 give the stated error in the order of the table, without anything that was entered.
+- [ ] IV4 Which entry counts: IR1 to IR9 give the stated funds, openings, movements and values.
+- [ ] IV5 Each stored document of IR10 that is not valid gives exactly `stored-invalid`.
+- [ ] IV6 One fund, purchases, sales, payouts and later movements: IO1 to IO7.
+- [ ] IV7 One fund with an opening: IO8 to IO12, `coveredByOpening` included.
+- [ ] IV8 One fund with something missing: IO13 to IO16 give the stated reasons, and no 0 in place of one.
+- [ ] IV9 Total: IT1 to IT5 give the stated sums, `without`, `valueDays` and `outdated`.
+- [ ] IV10 Shares and groups: IT1 to IT6; they add up to 10 000 whenever the total value is above 0.
+- [ ] IV11 Wrong arguments throw `TypeError` without a value; nothing is mutated.
+- [ ] IV12 Property tests check every invariant.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** ADR 0023 (proposed); `src/investments/SPEC.md` with § Entries, § Overview, 12 criteria, invariants, synthetic examples, out of scope and open questions;
+  `src/investments/CLAUDE.md`. The second session split the task, because 24 criteria are more than the runner accepts: § File went out of the SPEC with its criteria,
+  invariants and examples, and is a follow-up spec task. Nothing else in the rules changed. All commits: `T136: hand-off spec`.
+  The third session repaired the reason of round 1 (S5): the bound "less than 1" on a rounded share holds for a fund only. A group, whose share is the sum of its funds' shares, has a bound of its own,
+  in § How the value is divided and in the invariant. No rule, criterion or example changed.
+- **Next step:** the spec gate. After the merge T137 builds the store part and T138 the entries and the overview. A planning session makes the task for the file; the full draft of
+  § File is in the first commit of this branch, 596a747, as long as the branch is kept.
+- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
+- **Files changed:** `docs/adr/0023-investment-overview-entered-data.md`, `src/investments/SPEC.md`, `src/investments/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The goal needs a new ADR and a new module. [V] (searched in `docs/adr` and `src`; only ADR 0007 has the word, for the optimiser)
@@ -66,3 +88,34 @@ Not started.
 - The file is one that the user makes or fills in. No format of a bank or broker is copied, because none is known from a primary source. [?] No package is needed to read it. [U]
 - Names of funds in the SPEC and in the examples are invented, such as "Example fund A". [V] (the hard rules of `CLAUDE.md`)
 - The risk is money: the module computes amounts and shares. [V]
+
+Decided in the spec phase, without an interview:
+- The lasting decisions are in `docs/adr/0023-investment-overview-entered-data.md` (proposed). It adds one page and its entries to the lists of ADR 0013, as roadmap G12 asks, and changes no line of an accepted
+  ADR. [U]
+- Four kinds of document: a fund, an opening, a movement and a value. Each has a key, and for each key the document that was added last counts; null withdraws it. A movement needs an id of its own,
+  because two equal purchases on one day can both be right. [U]
+- A payout is a type of its own next to a sale, although it is computed in the same way: stored entries that do not tell them apart could never be split later. [U]
+- No units in this version: nothing is computed from them. [U]
+- "Paid in" is never lowered by a sale. What came out is a second amount, `received`. Without units the app has no cost price for what is left. [U]
+- A fee is part of the amount of a purchase or a sale. One that is paid apart is entered as a purchase. [U]
+- A fund that was sold in full has a value of 0, which the user enters. The app does not guess it. [U]
+- A movement on or before the day of the opening is part of it and is not counted twice; its number is shown. [U]
+- A fund with a value but no opening and no purchase up to that day has an unknown gain: otherwise the whole value would look like a gain. [U]
+- A total adds up what is known and names the funds that are missing, instead of being unknown as a whole. [U]
+- Shares are hundredths of a per cent by largest remainder (core `allocateByWeights`), so they add up to 100 %. Groups are optional texts, and a group's share is the sum of its funds' shares. [U]
+- A group's share is not rounded on its own: then it could differ from the sum of the shares that the page shows for its funds. So it is only known to be less than 0.01 percentage points from the exact one for
+  each of its funds that has a value. [U]
+- One amount is at most 1 000 000 000 kroner. It is a technical limit of the app, no fact. [U]
+- The task was split: the goal asks for § File and a second block of 12 criteria too, but the runner accepts at most 12 in one task. § Entries and § Overview stay, because T137 and T138 need them
+  and nothing in them needs the file. § File is the first follow-up after T138 (`src/investments/SPEC.md` § Out of scope). 12 criteria are left. [U]
+- No new fact and no config field. [U]
+- The figures of IO1 to IO16 and the shares were computed with a short calculation that is not kept, which repeats the rules of the section and those of `allocateByWeights` [V]. The totals and the examples of the
+  other tables were worked out by hand [U].
+
+Proposals for the follow-up spec of the file, which settles them again:
+- At most 262 144 bytes and 2 000 rows, as technical limits. Whether 2 000 rows are enough is open. [U]
+- The file has `;` between the fields, days as `YYYY-MM-DD` only, a comma or a point for decimals, and no quotes. A thousands separator is refused, because `1.000` can be read in two ways. [U]
+- A file never replaces a stored entry. An equal one is skipped, also when the user has corrected or withdrawn it since; a value or an opening that differs from the one that counts makes the file wrong. [U]
+- A name in the file that no fund has makes a new fund, so that a first file works without preparation. The caller shows the new funds before it saves. [U]
+- Two equal purchases on one day can both be right, so equal rows are counted against the stored ones, and only the rows beyond that number are new. [U]
+- Whether spreadsheets keep a day in the form `YYYY-MM-DD` when they write a file with `;` is not known. If not, the row is refused and nothing is read wrongly. [U]
