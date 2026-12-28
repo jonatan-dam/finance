@@ -26,10 +26,28 @@ Not in this task:
 - Prices from outside, advice, tax on a gain, and any change to `src/core`.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+- [ ] IV1 Exports and imports: `src/investments/index.ts` exports the functions `createInvestmentDocument`, `readInvestments` and `investmentOverview`, the constant
+      `MAX_AMOUNT_ORE`, and the types of § Entries and § Overview, with exactly those signatures, and nothing else. The module imports `src/core/index.ts` only: no
+      Node built-in, no `Date`, no `Math.random`, no floating point on money.
+- [ ] IV2 New entry: IN1 to IN8 give the stated documents, each with exactly the keys of its type.
+- [ ] IV3 Refusals: IN9 to IN20 give the stated error, in the order of the table. An error has no key but `kind` and `field`.
+- [ ] IV4 Which entry counts: IR1 to IR9 give the stated funds, openings, movements and values, in the stated order.
+- [ ] IV5 Stored documents that are not valid: each case of IR10 gives exactly `{ kind: "stored-invalid" }`, also when a later document has the same key and is valid.
+- [ ] IV6 One fund, with purchases, sales, payouts and later movements: IO1 to IO7 give the stated figures.
+- [ ] IV7 One fund, with an opening: IO8 to IO12 give the stated figures, `coveredByOpening` included.
+- [ ] IV8 One fund, with something missing: IO13 to IO16 give the stated reasons, and no 0 in place of one.
+- [ ] IV9 Total: IT1 to IT6 give the stated sums, `without`, `valueDays` and `outdated`.
+- [ ] IV10 Shares and groups: IT1 to IT6 give the stated shares, which add up to 10 000 for the funds and for the groups whenever the total value is above 0.
+- [ ] IV11 Wrong arguments: each case of "Thrown errors" of § Entries throws a `TypeError` with a message that holds none of the values. No function changes an argument, and all
+      accept frozen ones.
+- [ ] IV12 Property tests (fast-check) check every invariant of the SPEC, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** the criteria of the block are copied to this file, and `src/investments/SPEC.md` is clearer where it could be read in two ways (see the decisions). Commit: `T138: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for IV1 to IV12 in `src/investments/`.
+- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
+- **Files changed:** `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase has no new rules to write: it copies the criteria of the first block, and changes the SPEC only where the block is unclear or contradicts itself. [U]
@@ -37,3 +55,14 @@ Not started.
 - Amounts use `Money` of `src/core`, and shares use its exact helpers with the rounding that the SPEC names. No floating point. [V] (`CLAUDE.md`, ADR 0002)
 - What cannot be computed is a result with a reason, never 0 and never an exception. [U]
 - No package, fact or config field is needed. [U]
+
+Decided in the spec phase, without an interview. No public signature and no expected figure changed:
+- The place of an id in the order is that of its first document, also when that one has null instead of content. The SPEC said only "first added". [U]
+- A valid calendar date has a year from `0000` to `9999`, as in the date check of `src/loans`. [U]
+- Wrong arguments are thrown before the entry rules, and `today` is checked for every draft. An array is no object, and a missing `fund`, `opening` or `movement` is not null. `current` is not checked: it is
+  always what `readInvestments` gave. [U]
+- `outdated`, and `fundIds` and `without` of a group, are in the order of the funds, as the SPEC already said for `without` of the total. [U]
+- The invariants about an added movement hold for a new `movementId` only: a sale that corrects a stored purchase does change what was paid in. [V] (follows from the rules of the SPEC)
+- IV9 takes IT6 too, whose sums no criterion checked. [U]
+- IO1 to IO16 and IT1 to IT6 were worked out again by hand from the rules, and agree with the tables. [U]
+- 12 criteria, so the task is not split. [U]
