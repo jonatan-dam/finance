@@ -100,17 +100,19 @@ named, at that path. "Exactly" a number of issues at some paths means these and 
 "Below" in BL12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T131)".
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate. The run was unattended.
-- **Done:** `docs/tasks/T131-plan.md`, 4 steps and no open questions. Commit "T131: hand-off plan".
+- **Phase and state:** implement phase done; all 4 steps of the plan. The run was unattended.
+- **Done:** commits "T131: schema of the baseline rules, returned by the loader", "T131: rules across fields for the baseline rules" and
+  "T131: baseline rules in the example config". All tests of `src/config` pass. No test, helper, fixture or SPEC changed (`git diff`).
 - The approved tests, from the tests phase (commit "T131: hand-off tests"; the types and their export are in place too):
   - `src/config/config.baseline-rules.test.ts`: BL1 to BL11, and the freezing of BL12.
   - `src/config/config.baseline-rules-types.test.ts`: the types of BL12.
   - `src/config/config.baseline-rules.properties.test.ts`: the property tests of BL12, one or more for each T131 invariant.
   - `tests/helpers/baseline-rules.ts` (no tests): `P`, `R`, the base config and the check for exact issues.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
-- **Failing checks:** `pnpm test`: 267 T131 tests fail until the section is implemented, as intended, and 9 of `src/actual-sync` (B11 and B14,
-  inside the AI sandbox only). `pnpm typecheck` passes. The other parts of `pnpm check` were not run: this phase changed documents only.
-- **Files changed:** `docs/tasks/T131-plan.md`, `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
+- **Next step:** the review of the branch, with `pnpm check` run outside the AI sandbox.
+- **Failing checks:** `pnpm test`: 9 tests of `src/actual-sync` (B11 and B14), the same 9 as before this phase; `docs/STATUS.md` records them as
+  failing inside the AI sandbox only. They stop `pnpm check` there, so its parts were run one by one: all the others pass.
+- **Files changed:** `src/config/schema.ts`, `src/config/load.ts`, `src/config/rules.ts`, `config/example.json`,
+  `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, forms, limits and defaults come from T130 and are not chosen again here. [U]
@@ -144,3 +146,7 @@ Decided in the tests phase:
 
 Decided in the plan phase:
 - One rule in the code reports a missing `planner`, for `planner_web` and `planner_baseline` together, so its fixed message from T014 changes to name both. [U]
+
+Decided in the implement phase:
+- Deviation from the plan: the length of a label is checked with `length` in one refinement, not with zod's `.min` and `.max`. The plan says that
+  `.max` counts UTF-16 code units, but the installed zod (4.6.7) counts code points and accepted 50 × 😀 plus `x`, against BL5. [V] (its source, and the test)
