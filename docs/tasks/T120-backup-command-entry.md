@@ -64,7 +64,7 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
 - [ ] BE12 The examples E11 to E15 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T120: add the entry file of the backup command` and `T120: add the script finance:backup`. Earlier: `T120: hand-off spec`,
   `T120: hand-off tests` and `T120: hand-off plan`. The approved tests are unchanged:
   - `src/backup-command/backup-command.exports.test.ts` (changed): BE1 (`main.ts` exists, exports nothing, what it imports and uses, imported
