@@ -100,7 +100,7 @@ named, at that path. "Exactly" a number of issues at some paths means these and 
 "Below" in BL12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T131)".
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of the plan. The run was unattended.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T131: schema of the baseline rules, returned by the loader", "T131: rules across fields for the baseline rules" and
   "T131: baseline rules in the example config". All tests of `src/config` pass. No test, helper, fixture or SPEC changed (`git diff`).
 - The approved tests, from the tests phase (commit "T131: hand-off tests"; the types and their export are in place too):
