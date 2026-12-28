@@ -1,4 +1,4 @@
-// Types of src/investments (SPEC.md § Entries and § Overview, T138).
+// Types of src/investments (SPEC.md § Entries and § Overview, T138; § File, T140).
 import type { IsoDate, Money } from "../core/index.js";
 
 // ---- Entries ----
@@ -137,4 +137,46 @@ export type InvestmentOverview = {
     /** The ids of the funds whose value is outdated. */
     readonly outdated: readonly string[];
   };
+};
+
+// ---- File ----
+
+/** Which rule a row of a file breaks (§ Rules for a row). */
+export type InvestmentRowRule =
+  | "quote"
+  | "columns"
+  | "fund"
+  | "kind"
+  | "day"
+  | "day-in-future"
+  | "amount"
+  | "ambiguous-fund"
+  | "former-fund"
+  | "repeated"
+  | "differs-from-stored";
+
+/** Why a file is refused. `row` is a line number, the header being line 1. It holds nothing else from the file. */
+export type InvestmentFileError =
+  | {
+      readonly kind:
+        | "too-large"
+        | "encoding"
+        | "header"
+        | "no-rows"
+        | "too-many-rows"
+        | "stored-invalid";
+    }
+  | {
+      readonly kind: "rows";
+      readonly rows: readonly { readonly row: number; readonly rule: InvestmentRowRule }[];
+    };
+
+/** What a file adds. Nothing is stored yet. */
+export type InvestmentFileResult = {
+  /** The documents to add in one step, in this order; `[]` when the file adds nothing. */
+  readonly documents: readonly InvestmentDocument[];
+  /** The names of the funds that the file adds, in the order of `documents`. */
+  readonly newFunds: readonly string[];
+  /** The rows that add nothing, by line number. "stored": the entry counts already. "corrected": it was stored, and was changed or withdrawn since. */
+  readonly skipped: readonly { readonly row: number; readonly reason: "stored" | "corrected" }[];
 };
