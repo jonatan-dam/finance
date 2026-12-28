@@ -316,12 +316,13 @@ of a fund with later movements. A gain is no taxable gain and no yearly return, 
   others get `total-zero`.
 - Otherwise the shares are the core `allocateByWeights` of 10 000 hundredths of a per cent, with the values as weights, in the order of the funds. That
   is rounding by **largest remainder**: each share is rounded down, and the hundredths that are left go to the largest remainders, the
-  earlier fund first when two are equal. **The shares add up to exactly 100 %**, and each is less than 0.01 percentage points from the
-  exact one.
+  earlier fund first when two are equal. **The shares add up to exactly 100 %**, and that of each fund is less than 0.01 percentage
+  points from the exact one.
 - A share can be 0 with a value above 0. The page then shows "less than 0.01 %".
 - **Groups**: each text in `group` is one group, and all funds without a group are one more, with `group` null. The value of a group is a
   `PartialSum` over its funds. Its share is the sum of the known shares of its funds, so the groups add up to 100 % too. A group in which no fund
-  has a value gets `no-value`; else `total-zero` when the total is 0.
+  has a value gets `no-value`; else `total-zero` when the total is 0. A group's share is not rounded on its own, so it can be further from
+  the exact one than that of a fund: less than 0.01 percentage points for each of its funds that has a value.
 
 **Results are computed again each time and never stored.** A correction or a late entry therefore changes them.
 
@@ -366,8 +367,9 @@ For every list of documents that `readInvestments` accepts:
 - For each fund with a known gain: `gain.amount = value.amount + (received − later.received) − (paidIn.amount − later.paidIn)`, exactly.
 - A sale or payout added to a fund never changes `paidIn`. A movement after the day of the value never changes `gain`.
 - Each fund is in a `PartialSum` or in its `without`, and never in both. `amount` is null exactly when no fund is in the sum, and else it is exactly the sum of the figures of those funds.
-- When the total value is above 0, the known shares of the funds add up to 10 000, and so do those of the groups. Each is a whole number from 0 to 10 000, and less than 1 from
-  `10 000 × value ÷ total`. The values of the groups add up to the total value.
+- When the total value is above 0, the known shares of the funds add up to 10 000, and so do those of the groups. Each is a whole number from 0 to 10 000. The
+  known share of a fund is less than 1 from `10 000 × value ÷ total`. That of a group is exactly the sum of the known shares of its funds, and so less than `n` from `10 000 × value ÷ total`,
+  where `n` is the number of its funds that have a value (one of 0 included). The values of the groups add up to the total value.
 - Pure and deterministic: no clock, no I/O, and no argument is mutated.
 
 ## Synthetic examples

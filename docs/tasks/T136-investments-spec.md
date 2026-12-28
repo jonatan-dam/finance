@@ -61,10 +61,12 @@ The full text is in `src/investments/SPEC.md` § Acceptance criteria. This task 
 - [ ] IV12 Property tests check every invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done, ready for the spec gate.
+- **Phase and state:** spec done, ready for the spec gate (round 2).
 - **Done:** ADR 0023 (proposed); `src/investments/SPEC.md` with § Entries, § Overview, 12 criteria, invariants, synthetic examples, out of scope and open questions;
   `src/investments/CLAUDE.md`. The second session split the task, because 24 criteria are more than the runner accepts: § File went out of the SPEC with its criteria,
-  invariants and examples, and is a follow-up spec task. Nothing else in the rules changed. Both commits: `T136: hand-off spec`.
+  invariants and examples, and is a follow-up spec task. Nothing else in the rules changed. All commits: `T136: hand-off spec`.
+  The third session repaired the reason of round 1 (S5): the bound "less than 1" on a rounded share holds for a fund only. A group, whose share is the sum of its funds' shares, has a bound of its own,
+  in § How the value is divided and in the invariant. No rule, criterion or example changed.
 - **Next step:** the spec gate. After the merge T137 builds the store part and T138 the entries and the overview. A planning session makes the task for the file; the full draft of
   § File is in the first commit of this branch, 596a747, as long as the branch is kept.
 - **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
@@ -101,6 +103,8 @@ Decided in the spec phase, without an interview:
 - A fund with a value but no opening and no purchase up to that day has an unknown gain: otherwise the whole value would look like a gain. [U]
 - A total adds up what is known and names the funds that are missing, instead of being unknown as a whole. [U]
 - Shares are hundredths of a per cent by largest remainder (core `allocateByWeights`), so they add up to 100 %. Groups are optional texts, and a group's share is the sum of its funds' shares. [U]
+- A group's share is not rounded on its own: then it could differ from the sum of the shares that the page shows for its funds. So it is only known to be less than 0.01 percentage points from the exact one for
+  each of its funds that has a value. [U]
 - One amount is at most 1 000 000 000 kroner. It is a technical limit of the app, no fact. [U]
 - The task was split: the goal asks for § File and a second block of 12 criteria too, but the runner accepts at most 12 in one task. § Entries and § Overview stay, because T137 and T138 need them
   and nothing in them needs the file. § File is the first follow-up after T138 (`src/investments/SPEC.md` § Out of scope). 12 criteria are left. [U]
