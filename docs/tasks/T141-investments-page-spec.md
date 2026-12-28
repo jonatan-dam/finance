@@ -63,7 +63,9 @@ T141 writes no code. The task that builds § Investments of `src/planner-web/SPE
 - [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40 documents for 1 to 5 funds, with corrections, withdrawals and groups.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, waits for the spec gate.
+- **Phase and state:** spec phase done, waits for the spec gate again (round 1 said no on S5 and S6, both repaired).
+- **Repaired after round 1:** S5: the invariant on bar widths asks for 100 % by group only when at least one fund has a group, in line with W122 and J4. S6: § Used from other modules names the exception
+  for `demo.ts` to "Only `run.ts` imports store", and the import rules of § Investments say that they amend that line too. No criterion changed, so the list above is still the same.
 - **Done:** `src/planner-web/SPEC.md` has § Investments: the port, two routes, the answer for each error, the texts for figures, reasons and marks, both pages, shares and bars, and the demo; W116 to W127,
   invariants, examples J1 to J9 and the approved tests that must change; § Purpose, § Local server, W1, § Config options, § Out of scope and § Open questions in line. The rules in `src/planner-web/CLAUDE.md`
   and § Out of scope of `src/investments/SPEC.md` too. Commit: `T141: hand-off spec`.

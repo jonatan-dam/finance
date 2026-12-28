@@ -349,7 +349,8 @@ the directory it made.
 All of these are merged [V: the modules' `index.ts`], apart from those marked T032:
 
 - **`src/store`** (T015): `openStore` gives the `ScenarioRepository` (encrypted at rest) and
-  `createBaselineSource` the `BaselineSource`. Only `run.ts` imports store. The port types are
+  `createBaselineSource` the `BaselineSource`. Only `run.ts` imports store; amended by T141: `demo.ts` does
+  too, for its invented entries (§ Demo with investments). The port types are
   structural, declared with the same shape in both modules. `createAccessLinkFile` is new in T032.
 - **`src/secret-refs`** (T032, new): `openSecrets` and `formatSecretError`. Only `run.ts` imports it.
 - **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
@@ -1404,8 +1405,9 @@ field `investmentEntries`, `RouteName` gets `investments` and `investment-fund`,
 open. There is no new port, host, secret, dependency or config option.
 
 **Import rules**: every file of the module outside `client/`, apart from `client-files.ts`, may import
-`src/investments/index.ts`, and `demo.ts` may also import `src/store/index.ts` (§ Demo with investments). The rest
-of W1 stays as it is.
+`src/investments/index.ts`, and `demo.ts` may also import `src/store/index.ts` (§ Demo with investments). This
+amends W1 and the rule in § Used from other modules that only `run.ts` imports store. The rest of both stays as it
+is: `run.ts` is still the only file that imports `facts`, `tax` and `secret-refs`.
 
 #### Investment routes
 
@@ -2157,7 +2159,8 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   holding`, and of the others exactly those with a day after that of the newest value are `After the day of the
   value`.
 - (T141) The width of each bar, read as hundredths of a per cent, is the share of the overview. When the total value
-  is above 0, the widths by fund add up to 100 %, and so do those by group.
+  is above 0, the widths by fund add up to 100 %. When at least one fund also has a group, the widths by group add
+  up to 100 % too; without one there is no bar by group.
 - (T141) No request, whatever its method, path, query and body, causes a call of `add`.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
