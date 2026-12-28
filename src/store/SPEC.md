@@ -1850,8 +1850,8 @@ planner-web's `limits.ts`:
 | `BaselineSourceOptions.maxBytes` | integer ≥ 1 | constant `MAX_BASELINE_BYTES` | `1_048_576` |
 | `createAccessLinkFile` `path` (T032) | absolute path | `planner_web.access_link_file` (`src/config/SPEC.md`) | `"/run/example-app/access-link"` |
 
-T115 adds no config option either. The config fields for the directory and the key are T117, and the command that passes the arguments is a
-later task:
+T115 adds no config option either. The config fields for the directory and the key are T117, and the backup command
+(`src/backup-command/SPEC.md`, built by T119) passes the arguments:
 
 | Argument of `StoreBackupOptions` | Type | Comes from | Synthetic example |
 |---|---|---|---|
@@ -1925,7 +1925,8 @@ T109 (Sent alerts):
 
 T115 (Backup):
 - Reading, checking or restoring a backup file (T116, §Restore); the config fields for the directory and the key (T117).
-- The command that calls the function, its messages, its values for the busy timeout and the size limit, its script and a schedule.
+- The command that calls the function, its messages, its values for the busy timeout and the size limit, and its script
+  (`src/backup-command/SPEC.md`); a schedule.
 - Deleting or replacing old backups, removing a temporary file that a killed call left behind, and copying backups to another place.
 - Backing up the config, the secrets, the baseline file or the withholding tables.
 - Checking the mode or the place of the directory, for example that it is on another disk or outside this repository.
@@ -1933,8 +1934,8 @@ T115 (Backup):
 
 T116 (Restore):
 - Replacing, moving or deleting a store or a journal that exists; creating the directory of the store.
-- Follow-up task: Command that restores a backup. It has the messages, the warnings of "What an older store means", the values of the arguments and
-  the script. Choosing a file, for example the newest, belongs there too.
+- The command that restores a backup, a follow-up task in `src/backup-command/SPEC.md` § Out of scope. It has the messages, the warnings of "What
+  an older store means", the values of the arguments and the script. Choosing a file, for example the newest, belongs there too.
 - Restoring single accounts, banks or scenarios; merging a backup with a store; only checking a backup without restoring it.
 - Changing the content: correcting the import state, the pushed lists, the consents or the sent alerts after a restore, and any migration.
 - Restoring with another store key; key rotation. Any change to the file format or to `writeStoreBackup`.

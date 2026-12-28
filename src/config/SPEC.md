@@ -2375,7 +2375,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A change to the other fields of `alerts` or to `sync`, or a rule or warning across these fields.
 - T117 leaves these out:
   - Reading the settings, resolving `key_ref`, and refusing to start without the section: the backup and restore commands
-    (follow-up tasks in `src/store/SPEC.md` § Out of scope).
+    (`src/backup-command/SPEC.md`, with the follow-up tasks in § Out of scope there).
   - Checks of `dir` on the file system: whether it exists, its mode, and whether it is outside this repository. Config reads no file
     but the config file.
   - Comparing the content of the two secrets, which `src/store` does (`same-key`), and comparing `key_ref` with other references
@@ -2469,5 +2469,6 @@ values in `config/example.json`. Owner values live in the private instance confi
   The user of the app can set another number (T106).
 - The bounds 1 and 3650 of `alerts.import_max_age_days` are technical range checks, not a bank's limit, so they are not
   facts [U: decision] (T106, chosen in T103).
-- Whether a backup directory inside this repository should be refused, as a secrets directory there is (ADR 0012) [?]. Config
-  cannot see it; the backup command can decide it. A backup is encrypted, but does not belong in a public repository (T117).
+- Whether a backup directory inside this repository should be refused, as a secrets directory there is (ADR 0012): settled in T118,
+  the backup command refuses it (`src/backup-command/SPEC.md` § Directory in the repository) [U: decision]. Config still accepts it,
+  because it does not know where the repository is (T117).
