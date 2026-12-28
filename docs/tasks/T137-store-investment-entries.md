@@ -50,8 +50,9 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - [ ] IS10 The examples J1 to J10 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T137-plan.md`, 5 steps, no open questions. Commit: `T137: hand-off plan`. Before it, the tests phase (`T137: hand-off tests`) wrote the stubs and these tests:
+- **Phase and state:** implement phase done; ready for review.
+- **Done:** all 5 steps of the plan. Commit: `T137: keep the investment entries in the store (migration 7, repository, subkey)`. No test, helper, fixture, SPEC or `package.json`
+  changed in this phase. Before it, the tests phase (`T137: hand-off tests`) wrote these tests:
   - `src/store/investment-entries.open.test.ts`: IS1 and IS2.
   - `src/store/investment-entries.test.ts`: IS3, IS4, IS5, and IS10 with the examples J1 to J10.
   - `src/store/investment-entries.encryption.test.ts`: IS6 and IS7.
@@ -67,10 +68,13 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
   Not checked (names that existed before): 129. Slow (over 1 s): none.
 - Proof (of this round, only the file that changed after `T137: hand-off tests`): 16 tests in 1 files pass with the throwaway implementation. Shown to fail: 8 on the stubs, 5 on 6
   deliberate faults, 0 by the type check only. Not checked (names that existed before): 3. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/store/seal.ts`).
-- **Failing checks:** the tests, until the implementation exists: `src/store` 278 of 1327, `src/check-command` 1 of 654, `src/backup-command` 255 of 455 (run in the plan
-  phase). `pnpm typecheck` and ESLint on `src/store` and `tests/helpers` pass. `pnpm check` was not run in the plan phase.
-- **Files changed:** `docs/tasks/T137-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the code review and the security review of the branch.
+- **Failing checks:** in the AI sandbox, `pnpm test` has 9 failures of 13588 tests: B11 and B14 of `src/actual-sync` (`create-client.offline-budget.test.ts`,
+  `create-client.download.test.ts`). The plan expects them there; that module does not use the store. The cause was not examined again in this phase [L], so the runner's own
+  `pnpm check` outside the sandbox has to confirm it. The parts of `pnpm check` were run one by one, the test suite in two shards; every other part passes. `format:check` passes and
+  only reports a placeholder file of the sandbox that it cannot read. All tests of `src/store`, `src/check-command` and `src/backup-command` pass.
+- **Files changed:** `src/store/seal.ts`, `args.ts`, `calls.ts`, `investment-entries.ts` (new), `schema.ts`, `open.ts`, `types.ts` and `index.ts`, all in `src/store`;
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Names of funds, days and amounts are sealed. Plain text is only what a query needs, and nothing with financial detail (ADR 0011). [U]
@@ -82,6 +86,9 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - A backup copies the whole store, so it holds the new table without a change to `writeStoreBackup`. A test shows that a restored store still has the entries. [U]
 - Approved tests that name the newest schema version have to follow the new one, also those of the check and backup commands, as in T128. The SPEC lists them, and the tests phase changes only those lines. [U]
 - The risk is security: the task adds sealed private data to the store. [U]
+
+Decided in the implement phase:
+- Steps 1 to 4 of the plan are one commit, not one for each step: the version, the migration and the wiring only work together. No other deviation from the plan. [U]
 
 Decided in the plan phase:
 - The check of the array is a new function `serialiseDocuments` in `args.ts`, on top of `serialiseDocument`. It goes over the array in a way that also visits a hole. [U]
