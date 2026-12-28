@@ -100,18 +100,17 @@ named, at that path. "Exactly" a number of issues at some paths means these and 
 "Below" in BL12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T131)".
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; it waits for the tests gate. The run was unattended.
-- **Done:** the five types and `InstanceConfig.planner_baseline` as interface stubs, and the tests of BL1 to BL12. Commit "T131: hand-off tests".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate. The run was unattended.
+- **Done:** `docs/tasks/T131-plan.md`, 4 steps and no open questions. Commit "T131: hand-off plan".
+- The approved tests, from the tests phase (commit "T131: hand-off tests"; the types and their export are in place too):
   - `src/config/config.baseline-rules.test.ts`: BL1 to BL11, and the freezing of BL12.
   - `src/config/config.baseline-rules-types.test.ts`: the types of BL12.
   - `src/config/config.baseline-rules.properties.test.ts`: the property tests of BL12, one or more for each T131 invariant.
-  - `tests/helpers/baseline-rules.ts` (new, no tests): `P`, `R`, the base config and the check for exact issues.
-- Proof: 279 tests in 3 files pass with the throwaway implementation. Shown to fail: 267 on the stubs, 12 on 44 deliberate faults, 0 by the type check
-  only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. The section also goes into `config/example.json` (BL1), which this role may not write.
-- **Failing checks:** `pnpm test`: the new tests fail until the section is implemented, as intended. The type check, lint and `pnpm fixtures:check` pass.
-- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files and the helper above,
-  `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
+  - `tests/helpers/baseline-rules.ts` (no tests): `P`, `R`, the base config and the check for exact issues.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
+- **Failing checks:** `pnpm test`: 267 T131 tests fail until the section is implemented, as intended, and 9 of `src/actual-sync` (B11 and B14,
+  inside the AI sandbox only). `pnpm typecheck` passes. The other parts of `pnpm check` were not run: this phase changed documents only.
+- **Files changed:** `docs/tasks/T131-plan.md`, `docs/tasks/T131-config-baseline-rules.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, forms, limits and defaults come from T130 and are not chosen again here. [U]
@@ -142,3 +141,6 @@ Decided in the tests phase:
 - No approved test, helper or fixture was changed, and none failed in the proof run with the section in place (BL1). [L] (the plan and implement phases run them again)
 - A few cases come from § Validation rules (T131) and not from a criterion: `on_budget` missing, and `planner` or `reconcile` `null` next to the section. [U]
 - The date generator starts at year 0001: the SPEC does not say whether year 0000 is a valid date, and no test depends on it. [U]
+
+Decided in the plan phase:
+- One rule in the code reports a missing `planner`, for `planner_web` and `planner_baseline` together, so its fixed message from T014 changes to name both. [U]
