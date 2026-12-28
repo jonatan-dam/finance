@@ -75,7 +75,7 @@ From `src/consent-command/SPEC.md` § Login on the SB1 route, "Acceptance criter
       disk allows. Every example that belongs to the task passes as a test, and fixtures carry `"_synthetic": true` where they have a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/consent-command/SPEC.md` has the section § Login on the SB1 route: the functions for a run, the stored document and how the two kinds are told apart, reading
   for the alerts, the order of a refresh and every failure in it, the options from facts, the four commands, SL1 to SL12, invariants, examples, the existing rules and tests that
   the code tasks change, and the follow-up tasks in order. ADR 0024 (proposed) has the lasting decisions. Small matching lines in the rest of that SPEC, in its `CLAUDE.md` and in
