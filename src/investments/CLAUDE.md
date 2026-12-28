@@ -11,11 +11,10 @@ Read SPEC.md first. Public API: `src/investments/index.ts` (nothing else is impo
 - A gain holds only movements up to the day of the value. Later ones are in `later`, and the value is then `outdated`.
 - Results are computed again and never stored.
 - The gain or loss is no taxable gain. No tax rule belongs here.
-- A file is accepted as a whole or not at all. Its errors name the row and the rule, never a value from the file.
 - Names, days and amounts are private: no error message or log holds one. An id says nothing about the fund.
 - No clock and no random number: the caller passes today's date and the ids.
 - Money is integer øre; never a float for money. Shares are whole hundredths of a per cent.
-- No rate, limit or tax literal in code; read it from data/ by fact id. The technical limits of SPEC § Limits are named constants.
+- No rate, limit or tax literal in code; read it from data/ by fact id. The technical limit of SPEC § Limits is a named constant.
 - No real data. Synthetic fixtures only, each with "_synthetic": true. Funds are called "Example fund A" and so on.
 
 ## Imports

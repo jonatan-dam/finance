@@ -45,9 +45,8 @@ Not in this task:
 - Recognising purchases in the bank's records, and writing anything to Actual Budget.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-The full text is in `src/investments/SPEC.md` § Acceptance criteria. This task has no code: T138 meets the first block, and a later task the second one.
+The full text is in `src/investments/SPEC.md` § Acceptance criteria. This task has no code: T138 meets them.
 
-Entries and overview (T138):
 - [ ] IV1 Exports the three functions, `MAX_AMOUNT_ORE` and the types of § Entries and § Overview with exactly those signatures; imports `core` only.
 - [ ] IV2 New entry: IN1 to IN8 give the stated documents with exactly the keys of their type.
 - [ ] IV3 Refusals: IN9 to IN20 give the stated error in the order of the table, without anything that was entered.
@@ -59,27 +58,15 @@ Entries and overview (T138):
 - [ ] IV9 Total: IT1 to IT5 give the stated sums, `without`, `valueDays` and `outdated`.
 - [ ] IV10 Shares and groups: IT1 to IT6; they add up to 10 000 whenever the total value is above 0.
 - [ ] IV11 Wrong arguments throw `TypeError` without a value; nothing is mutated.
-- [ ] IV12 Property tests check every invariant of the first block.
-
-File (a later task):
-- [ ] IF1 Exports `readInvestmentFile`, two constants and the types of § File besides those of IV1.
-- [ ] IF2 The example: FF1 gives the stated documents, the two new funds and no skipped row.
-- [ ] IF3 Form: each variant of FF2 gives the documents of FF1.
-- [ ] IF4 Files refused as a whole: FF3 to FF8 in the order of the table; a file exactly at a limit is accepted.
-- [ ] IF5 One wrong row: each row of FF9 gives the stated rule with its line number.
-- [ ] IF6 Several wrong rows: FF10 gives each once; right rows in the same file add nothing.
-- [ ] IF7 The same file twice: FF11 adds nothing.
-- [ ] IF8 Equal movements: FF12 to FF14 give the stated numbers of new and skipped rows.
-- [ ] IF9 Corrected and withdrawn entries: FF15 to FF17 are skipped as `corrected`.
-- [ ] IF10 Values and openings that differ from the stored ones: FF18 gives `differs-from-stored`.
-- [ ] IF11 An error holds nothing from the file; wrong arguments throw `TypeError` without a value.
-- [ ] IF12 Property tests check every invariant of the second block.
+- [ ] IV12 Property tests check every invariant.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec done, ready for the spec gate.
-- **Done:** ADR 0023 (proposed); `src/investments/SPEC.md` with § Entries, § Overview, § File, two blocks of 12 criteria, invariants, synthetic examples, out of scope and
-  open questions; `src/investments/CLAUDE.md`. Commit: `T136: hand-off spec`.
-- **Next step:** the spec gate. After the merge T137 builds the store part and T138 the entries and the overview.
+- **Done:** ADR 0023 (proposed); `src/investments/SPEC.md` with § Entries, § Overview, 12 criteria, invariants, synthetic examples, out of scope and open questions;
+  `src/investments/CLAUDE.md`. The second session split the task, because 24 criteria are more than the runner accepts: § File went out of the SPEC with its criteria,
+  invariants and examples, and is a follow-up spec task. Nothing else in the rules changed. Both commits: `T136: hand-off spec`.
+- **Next step:** the spec gate. After the merge T137 builds the store part and T138 the entries and the overview. A planning session makes the task for the file; the full draft of
+  § File is in the first commit of this branch, 596a747, as long as the branch is kept.
 - **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
 - **Files changed:** `docs/adr/0023-investment-overview-entered-data.md`, `src/investments/SPEC.md`, `src/investments/CLAUDE.md`, `docs/STATUS.md`, this file.
 
@@ -114,10 +101,17 @@ Decided in the spec phase, without an interview:
 - A fund with a value but no opening and no purchase up to that day has an unknown gain: otherwise the whole value would look like a gain. [U]
 - A total adds up what is known and names the funds that are missing, instead of being unknown as a whole. [U]
 - Shares are hundredths of a per cent by largest remainder (core `allocateByWeights`), so they add up to 100 %. Groups are optional texts, and a group's share is the sum of its funds' shares. [U]
-- One amount is at most 1 000 000 000 kroner, a file at most 262 144 bytes and 2 000 rows. They are technical limits of the app, no facts. [U]
+- One amount is at most 1 000 000 000 kroner. It is a technical limit of the app, no fact. [U]
+- The task was split: the goal asks for § File and a second block of 12 criteria too, but the runner accepts at most 12 in one task. § Entries and § Overview stay, because T137 and T138 need them
+  and nothing in them needs the file. § File is the first follow-up after T138 (`src/investments/SPEC.md` § Out of scope). 12 criteria are left. [U]
+- No new fact and no config field. [U]
+- The figures of IO1 to IO16 and the shares were computed with a short calculation that is not kept, which repeats the rules of the section and those of `allocateByWeights` [V]. The totals and the examples of the
+  other tables were worked out by hand [U].
+
+Proposals for the follow-up spec of the file, which settles them again:
+- At most 262 144 bytes and 2 000 rows, as technical limits. Whether 2 000 rows are enough is open. [U]
 - The file has `;` between the fields, days as `YYYY-MM-DD` only, a comma or a point for decimals, and no quotes. A thousands separator is refused, because `1.000` can be read in two ways. [U]
 - A file never replaces a stored entry. An equal one is skipped, also when the user has corrected or withdrawn it since; a value or an opening that differs from the one that counts makes the file wrong. [U]
 - A name in the file that no fund has makes a new fund, so that a first file works without preparation. The caller shows the new funds before it saves. [U]
-- 24 criteria in two blocks of 12, as the task asks: each block is a task of its own. No new fact and no config field. [U]
-- The figures of IO1 to IO16 and the shares were computed with a short calculation that is not kept, which repeats the rules of the section and those of `allocateByWeights` [V]. The totals and the examples of the
-  other tables were worked out by hand [U].
+- Two equal purchases on one day can both be right, so equal rows are counted against the stored ones, and only the rows beyond that number are new. [U]
+- Whether spreadsheets keep a day in the form `YYYY-MM-DD` when they write a file with `;` is not known. If not, the row is refused and nothing is read wrongly. [U]

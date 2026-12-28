@@ -5,8 +5,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 ## Purpose
 
 An overview of the funds that the user of the app holds (ADR 0023). The user enters funds, holdings from before the first entry, purchases,
-sales, payouts and current values, by hand or from a file. The module checks the entries, picks the ones that count, and computes for each
-fund and in total what was paid in, the value, its day, the gain or loss, and how the value is divided. It fetches no prices, gives no advice
+sales, payouts and current values. ADR 0023 also allows a file of the app's own format; its rules are a later task (§ Out of scope).
+The module checks the entries, picks the ones that count, and computes for each fund and in total what was paid in, the value, its day, the gain or loss, and how the value is divided. It fetches no prices, gives no advice
 and places no orders.
 
 The module is pure. The stored documents, today's date and new ids are arguments. The store keeps the documents (T137), and a page in
@@ -201,10 +201,8 @@ not an array; `draft` is not an object with one of the four kinds; `fund`, `open
 | Constant (exported) | Value | Meaning |
 |---|---|---|
 | `MAX_AMOUNT_ORE` | 100 000 000 000 | Largest amount of one entry (1 000 000 000 kroner) |
-| `MAX_FILE_BYTES` | 262 144 | Largest file (§ File) |
-| `MAX_FILE_ROWS` | 2 000 | Most rows in a file, without the header and the empty lines (§ File) |
 
-They are technical limits and no facts. They belong to the app, and are no config option. A sum leaves the safe range of core only with more than 90 000 entries
+It is a technical limit and no fact. It belongs to the app, and is no config option. A sum leaves the safe range of core only with more than 90 000 entries
 of the largest amount. Core then throws its `RangeError`, which is not caught.
 
 <a id="overview"></a>
@@ -335,124 +333,9 @@ of a fund with later movements. A gain is no taxable gain and no yearly return, 
 - For a fund with an opening, the gain is measured from the amount that the user entered there. Sales before that day are not known.
 - What was paid in for units that were sold later stays in `paidIn`. The app has no cost price for the units that are left.
 
-<a id="file"></a>
-
-### File
-
-```ts
-export type InvestmentRowRule =
-  | "columns" | "quote" | "fund" | "kind" | "day" | "day-in-future" | "amount"
-  | "ambiguous-fund" | "repeated" | "differs-from-stored";
-
-/** Why a file is refused. It names rows by their line number, the header being line 1, and holds nothing from the file. */
-export type InvestmentFileError =
-  | { readonly kind: "too-large" | "encoding" | "header" | "no-rows" | "too-many-rows" | "stored-invalid" }
-  | { readonly kind: "rows"; readonly rows: readonly { readonly row: number; readonly rule: InvestmentRowRule }[] };
-
-export type InvestmentFileResult = {
-  /** The documents to add in one step, in this order; `[]` when the store already has every row. */
-  readonly documents: readonly InvestmentDocument[];
-  /** Names of the funds that the file adds, in the order of their first row. */
-  readonly newFunds: readonly string[];
-  /** Rows that add nothing. "stored": the entry counts already. "corrected": it was stored, and was changed or withdrawn since. */
-  readonly skipped: readonly { readonly row: number; readonly reason: "stored" | "corrected" }[];
-};
-
-/** Check a whole file against the stored documents, and make the documents to add. `newId` gives a new random id at each call. */
-export function readInvestmentFile(
-  bytes: Uint8Array,
-  documents: readonly unknown[],
-  today: IsoDate,
-  newId: () => string,
-): MoneyResult<InvestmentFileResult, InvestmentFileError>;
-```
-
-This is a format of the app's own, which the user fills in, for example in a spreadsheet. It is not the format of a bank or broker.
-
-```text
-fund;kind;day;amount
-Example fund A;opening;2029-12-31;10000
-Example fund A;purchase;2030-01-10;500
-Example fund A;value;2030-01-31;11000,50
-Example fund B;opening;2029-12-31;
-Example fund B;payout;2030-04-10;30.00
-```
-
-#### Form
-
-- UTF-8 text, with or without a byte order mark. A line ends with LF or CRLF; the last one needs no end.
-- Line 1 is the header, exactly `fund;kind;day;amount`. Every other line is a row with these four fields, with `;` between them. White space
-  at both ends of a field is removed, also in the header.
-- A line with nothing but white space and `;` is empty. It is skipped, but keeps its line number.
-- There are no quotes: a `"` anywhere in a row is an error, and so is a `;` too many. A fund with one of them in its name cannot be in a file; the user of the app renames it.
-- **fund**: the name, by the text rule. A fund that counts and has the same name is meant. A name that no such fund has makes a new fund without a group.
-- **kind**: `opening`, `purchase`, `sale`, `payout` or `value`, in small letters.
-- **day**: `YYYY-MM-DD` only.
-- **amount**: kroner, `^[0-9]{1,12}([.,][0-9]{1,2})?$`. A comma and a point both mean decimals, and there is no sign, currency or thousands separator.
-  So `1.000` is refused and not read as 1 or 1000. The limits are those of § Entries. The amount may be empty for an `opening` only: unknown.
-- A file cannot withdraw or correct an entry, and cannot name a group. That is done on the page.
-
-#### Checks
-
-The file is accepted as a whole or not at all. The first of these that fails is returned:
-
-| Order | Rule | Error |
-|---|---|---|
-| 1 | at most `MAX_FILE_BYTES` bytes | `too-large` |
-| 2 | valid UTF-8 | `encoding` |
-| 3 | line 1 is the header; an empty file has none | `header` |
-| 4 | at least one row that is not empty | `no-rows` |
-| 5 | at most `MAX_FILE_ROWS` such rows | `too-many-rows` |
-| 6 | `readInvestments(documents)` is `ok` | `stored-invalid` |
-| 7 | every row meets every rule below | `rows`, with each wrong row once, by line number |
-
-For one row, the first rule that fails is reported:
-
-| Order | `rule` | The row is wrong when |
-|---|---|---|
-| 1 | `columns` | it does not have exactly four fields |
-| 2 | `quote` | it has a `"` |
-| 3 | `fund` | the name breaks the text rule |
-| 4 | `kind` | the kind is not one of the five |
-| 5 | `day` | the day is not a valid calendar date `YYYY-MM-DD` |
-| 6 | `day-in-future` | the day is after `today` |
-| 7 | `amount` | the amount does not have the form, is empty where it may not be, or is outside the limits of § Entries |
-| 8 | `ambiguous-fund` | two or more funds that count have the name |
-| 9 | `repeated` | it is a `value`, and an earlier row that meets rules 1 to 8 is a `value` for the same fund and day; or both are an `opening` of the same fund. Also when the amounts are equal |
-| 10 | `differs-from-stored` | see below |
-
-#### Entries that are already stored
-
-A file can be given twice, and can hold entries that were entered by hand. So the rows are compared with all stored
-documents: a content **was held before** when a document has it that no longer counts, because it was corrected or withdrawn.
-
-- **`value`** (content: fund, day, amount) and **`opening`** (content: fund, day, amount or unknown):
-  1. The entry that counts for the key has the same content: skipped, `stored`.
-  2. Otherwise, the content was held before: skipped, `corrected`. The file does not bring back what the user has put right.
-  3. Otherwise, another entry counts for the key: the row is wrong, `differs-from-stored`. The user of the app decides which one is right, and
-     changes the file or the entry.
-  4. Otherwise it is new.
-- **`purchase`, `sale`, `payout`** (content: fund, type, day, amount): two equal ones on a day can both be right, so they are counted. Let `c` be the number of
-  movements that count and have the content, and `h` the number of other `movementId`s with a document that has it. Of the rows with this content, in the order of the
-  file, the first `c` are skipped as `stored`, the next `h` as `corrected`, and the rest are new.
-
-A second equal purchase that the user really made is therefore added only when the file has a row for each, or by hand. The page shows the skipped rows, so that the user can see this.
-
-#### Result
-
-- `documents` has first the new funds, in the order of their first row, and then the new entries, in the order of the rows. Each has the form of § Entries.
-- `newId` is called once for each new fund and then once for each new movement, in the order of `documents`. It is not called when the file is refused.
-- The function stores nothing. The caller shows `newFunds`, the number of new entries and `skipped`, and adds the documents in one step after the user
-  agrees. A misspelt or an old name appears as a new fund there. The caller calls the function again with the documents stored at that time when it saves.
-
-**Thrown errors**: `TypeError`, with a message that holds no value: `bytes` is not a `Uint8Array`; `documents` or `today` as in § Entries; `newId` gives something
-that is not an id, or one that a stored document or this result already has.
-
 ## Acceptance criteria
 
-T136 writes no code. T138 meets the first block, and a later task the second one.
-
-### Entries and overview (T138)
+T136 writes no code. T138 builds § Entries and § Overview and meets these criteria.
 
 - [ ] IV1 Exports and imports: `src/investments/index.ts` exports the functions `createInvestmentDocument`, `readInvestments` and `investmentOverview`, the constant
       `MAX_AMOUNT_ORE`, and the types of § Entries and § Overview, with exactly those signatures, and nothing else. The module imports `src/core/index.ts` only: no
@@ -468,28 +351,11 @@ T136 writes no code. T138 meets the first block, and a later task the second one
 - [ ] IV10 Shares and groups: IT1 to IT6 give the stated shares, which add up to 10 000 for the funds and for the groups whenever the total value is above 0.
 - [ ] IV11 Wrong arguments: each case of "Thrown errors" of § Entries throws a `TypeError` with a message that holds none of the values. No function changes an argument, and all
       accept frozen ones.
-- [ ] IV12 Property tests (fast-check) check every invariant of the first block below, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
-
-### File (a later task)
-
-- [ ] IF1 Exports: `readInvestmentFile`, `MAX_FILE_BYTES`, `MAX_FILE_ROWS` and the types of § File are added to the exports of IV1, and nothing else. The import rules of IV1 hold.
-- [ ] IF2 The example: FF1 gives the stated documents in the stated order, the two new funds and no skipped row. `newId` was called 4 times.
-- [ ] IF3 Form: FF2 gives the result of FF1 for each of its variants.
-- [ ] IF4 Files that are refused as a whole: FF3 to FF8 give the stated error, in the order of the table. A file of exactly `MAX_FILE_BYTES` bytes and one with exactly
-      `MAX_FILE_ROWS` rows are accepted.
-- [ ] IF5 One wrong row: each row of FF9 gives the stated rule with its line number.
-- [ ] IF6 Several wrong rows: FF10 gives each wrong row once, by line number. Right rows in the same file add nothing, and `newId` is not called.
-- [ ] IF7 The same file twice: FF11 gives no documents, no new funds, and every row as `stored`.
-- [ ] IF8 Equal movements: FF12 to FF14 give the stated numbers of new and skipped rows.
-- [ ] IF9 Corrected and withdrawn entries: FF15 to FF17 are skipped as `corrected`.
-- [ ] IF10 Values and openings that differ from the stored ones: FF18 gives `differs-from-stored`.
-- [ ] IF11 No leak: for every file of the examples, an error holds only `kind`, `rows`, `row` and `rule`. Each case of "Thrown errors" of § File throws a `TypeError` with a message
-      that holds none of the values. No argument is changed.
-- [ ] IF12 Property tests (fast-check) check every invariant of the second block below, over files of 1 to 40 rows for 1 to 5 funds.
+- [ ] IV12 Property tests (fast-check) check every invariant below, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
 
 ## Invariants
 
-Entries and overview (T138), for every list of documents that `readInvestments` accepts:
+For every list of documents that `readInvestments` accepts:
 - A document that `createInvestmentDocument` gives for the result of a list can be added to the end of that list, and the longer list is accepted. This also holds after `JSON.stringify`
   and `JSON.parse`, and when other accepted documents were added in between.
 - Adding an `opening`, a `movement` or a `value` changes nothing of any other key. Adding a `fund` changes only that fund, and whether its entries count. The same document added twice in a row
@@ -504,17 +370,9 @@ Entries and overview (T138), for every list of documents that `readInvestments` 
   `10 000 × value ÷ total`. The values of the groups add up to the total value.
 - Pure and deterministic: no clock, no I/O, and no argument is mutated.
 
-File, for every file and every list of documents that `readInvestments` accepts:
-- The result is `ok` with documents, or an error without any. It is never a part of the file.
-- After an `ok` result, the stored documents with the new ones at their end are accepted by `readInvestments`. The same file against that list gives no documents and no new funds.
-- Everything that counted before still counts afterwards, unchanged. A file only adds funds, openings, movements and values.
-- The number of rows that are not empty is the number of skipped rows plus the number of documents that are not a `fund`.
-- Within the limits, an empty line, white space around a field, CRLF instead of LF, or a byte order mark changes nothing but the line numbers.
-- Pure: the result depends on the arguments and on what `newId` gives only, and no argument is mutated.
-
 ## Synthetic examples
 
-All funds, amounts and days are invented. Amounts are in øre, but in a file in kroner. `A`, `B` and `C` are the ids `fund-a`, `fund-b` and `fund-c`, with the names "Example fund A" and so on.
+All funds, amounts and days are invented. Amounts are in øre. `A`, `B` and `C` are the ids `fund-a`, `fund-b` and `fund-c`, with the names "Example fund A" and so on.
 `today` is 2030-06-30.
 
 ### New entries
@@ -597,56 +455,19 @@ Documents in the order in which they were added. `fund A` is A with its name and
 
 In IT1 the exact shares are 8 552.63 and 1 447.37: rounded down they add up to 9 999, and the last hundredth goes to A. In IT5 every `without` is `[]`.
 
-### Files
-
-`newId` gives `id-1`, `id-2` and so on. "The example" is the file in § File; its rows are lines 2 to 6. Without a mention there are no stored documents.
-
-| # | File and stored documents | Expected |
-|---|---|---|
-| FF1 | the example | 7 documents: fund `id-1` "Example fund A" and fund `id-2` "Example fund B", each without a group; opening of `id-1`, 2029-12-31, 1 000 000; movement `id-3`, purchase, `id-1`, 2030-01-10, 50 000; value of `id-1`, 2030-01-31: 1 100 050; opening of `id-2`, 2029-12-31, null; movement `id-4`, payout, `id-2`, 2030-04-10, 3 000 |
-| FF2 | the example with CRLF; with a byte order mark; without an end at the last line; with spaces around each field; with `;;;` and an empty line at the end | each: the documents of FF1 |
-| FF3 | `MAX_FILE_BYTES` + 1 bytes that are not valid UTF-8 | `too-large` |
-| FF4 | the example with the single byte E6 in a name | `encoding` |
-| FF5 | an empty file; the example without line 1; with the header `fund,kind,day,amount`; with `Fund;Kind;Day;Amount` | each: `header` |
-| FF6 | the header alone; the header and `;;;` | each: `no-rows` |
-| FF7 | the header and `MAX_FILE_ROWS` + 1 rows | `too-many-rows` |
-| FF8 | the example, with a stored document `{}` | `stored-invalid` |
-| FF9 | the header and one of the rows in the table below | `rows`, with row 2 and the stated rule |
-| FF10 | the header; a right row; a row with the kind `fee`; an empty line; a row with the day `2030-02-30` and the amount `x` | `rows`: row 3 `kind`, row 5 `day` |
-| FF11 | the example, with the documents of FF1 stored | no documents, no new funds, rows 2 to 6 `stored` |
-| FF12 | twice the row `Example fund A;purchase;2030-01-10;500`, with fund A stored and no movement | two new movements |
-| FF13 | the file of FF12, with one such purchase entered by hand | row 2 `stored`, row 3 new |
-| FF14 | one such row, with two such purchases stored | row 2 `stored`, no documents |
-| FF15 | one such row, with that purchase stored and then corrected to 60 000 | row 2 `corrected`, no documents |
-| FF16 | two such rows, with `m1` as such a purchase that counts and `m2` as one that was withdrawn | row 2 `stored`, row 3 `corrected` |
-| FF17 | `Example fund A;value;2030-01-31;1100`, with that value stored, and after it 120 000 for the same day, or null | each: row 2 `corrected`, no documents |
-| FF18 | `Example fund A;value;2030-01-31;1100`, with 120 000 stored for that day; `Example fund A;opening;2029-12-31;5000`, with an opening of 2029-11-30 and 500 000 stored | each: `rows`, row 2 `differs-from-stored` |
-
-One wrong row (FF9). A fund A is stored; for the last but one, two funds are stored that both have the name "Example fund B".
-
-| Row | Rule |
-|---|---|
-| `Example fund A;purchase;2030-01-10`; the same with `;500;x` at the end | `columns` |
-| `"Example fund A";purchase;2030-01-10;500` | `quote` |
-| `;purchase;2030-01-10;500`; a name of 101 letters | `fund` |
-| `Example fund A;Purchase;2030-01-10;500`; the kind `fee`; an empty kind | `kind` |
-| `Example fund A;purchase;10.01.2030;500`; the day `2030-02-30` | `day` |
-| `Example fund A;purchase;2030-07-01;500` | `day-in-future` |
-| `Example fund A;purchase;2030-01-10;` followed by nothing, `0`, `-500`, `1 000`, `1.000`, `1.000,00`, `5,`, `500 kr` or `1000000000,01` | `amount` |
-| `Example fund A;value;2030-01-31;` | `amount` |
-| `Example fund B;purchase;2030-01-10;500` | `ambiguous-fund` |
-| `Example fund A;value;2030-01-31;1100` in line 2 and again in line 3; the rule is then for row 3 | `repeated` |
-
 ## Config options
 
-None. The funds are private and are kept in the store, not in the config. The limits are constants (§ Limits). The page uses `sync.timezone`, which exists.
+None. The funds are private and are kept in the store, not in the config. The limit is a constant (§ Limits). The page uses `sync.timezone`, which exists.
 
 ## Out of scope
 
 Later pieces, in the order in which they must be built:
 - Follow-up task: Store: keep the investment entries (T137).
 - Follow-up task: Investments: check the entries and compute the overview (T138, IV1 to IV12).
-- Follow-up task: Investments: read a file with entries (IF1 to IF12).
+- Follow-up task: Investments: format of a file with entries (spec). A new § File, with at most 12 criteria: one simple format of the app's own with an example, its limits on size and rows, how
+  amounts and days are written, a wrong row, a file that is given twice, and entries that are already stored. A file is accepted as a whole or not at all, and an error names the row and the
+  rule, never a value. It uses the documents of § Entries as they are.
+- Follow-up task: Investments: read a file with entries. It builds that section.
 - Follow-up task: Planner web: page for the investment overview (spec). It settles the routes, forms and texts, among them the way to enter a sale in full with its value of 0, the marks for
   `without`, `outdated` and `coveredByOpening`, and the sentence that a gain is no taxable gain and the page is no advice. It adds `src/investments` to the
   imports that the SPEC, the `CLAUDE.md` and an approved test of `src/planner-web` allow.
@@ -661,12 +482,10 @@ Not planned:
 - Tax on a gain, tax accounts and deductions.
 - Shares, currencies other than NOK, units, prices per unit, a cost price for the units that are left, a yearly return and charts over time.
 - Recognising purchases in the bank's records, and writing to Actual Budget.
-- Deleting or rewriting a stored entry, writing a file, and correcting entries or naming groups in a file.
+- Deleting or rewriting a stored entry, and writing a file with entries.
 
 ## Open questions
 
 None of them blocks a task.
 - Which day a provider shows for a purchase: that of the order, of the trade or of the settlement [?]. The user of the app takes the day from which the holding includes it.
 - Whether the amount that a provider shows as paid in is lowered by earlier sales [?]. The opening takes the amount as entered, and the gain is then measured from it.
-- Whether spreadsheets keep a day in the form `YYYY-MM-DD` when they write a file with `;` [U]. If not, the row is refused with `day`, and nothing is read wrongly. The runbook must say how to set the column.
-- Whether 2 000 rows are enough for one file [U]. If not, several files can be used, one after the other.
