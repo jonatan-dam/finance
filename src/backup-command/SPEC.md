@@ -91,9 +91,10 @@ A backup is encrypted, but it holds private data and does not belong in the dire
 `backups/` [V] (read in `.gitignore`), but no other name. So step 4 refuses every directory there, whatever it is called, before a secret or
 the store is read.
 
-The two paths are compared as text, by whole segments. Empty segments and segments `.` do not count, so `/srv/app//x/./y/` is the same as
-`/srv/app/x/y`. Upper and lower case differ. The directory is refused when its segments begin with all those of `repoDir`. So a directory
-beside the repository whose name starts with the same letters is accepted, and so is one above it.
+The two paths are compared as text, by whole segments. Only `/` separates them, as in the config; a `\` is a character like any other. Empty
+segments and segments `.` do not count, so `/srv/app//x/./y/` is the same as `/srv/app/x/y`. Upper and lower case differ. The directory is
+refused when its segments begin with all those of `repoDir`. So a directory beside the repository whose name starts with the same letters is
+accepted, and so is one above it.
 
 The module has no access to the disk of its own (§Imports and disk), so a symbolic link that leads into the repository is not seen
 (§Open questions). `openSecrets` does follow links for the secrets directory.
@@ -179,7 +180,9 @@ So a scheduler that reads only the exit code knows that every code but 0 means t
 - `runBackupCommand` never rejects and never throws. An exception from `out` or `err` is ignored and does not change the exit code.
 - Any other exception, one from `now` and a rejected `writeStoreBackup` included, gives `unexpected error` and exit code 1. The text of the
   exception is never used. `writeStoreBackup` rejects only for a wrong argument, before it touches the disk. The config and the secrets rule
-  out wrong paths and keys, so that is only a `now` that is not a valid time of the years 1970 to 9999.
+  out wrong keys and nearly every wrong path, so two causes are left: a `now` that is not a valid time of the years 1970 to 9999, and a
+  `backup.dir` with a `..` between backslashes, such as `/srv/x\..\y`. The config accepts that one, because only `/` separates there, but
+  `src/store` takes `\` as a separator too [V] (read in the code of both, T119). It gets no message of its own.
 - The command does not try again. The next start is the next try.
 
 #### Input from outside
@@ -202,8 +205,8 @@ timer, `fetch` or the clock of the machine. Disk is reached only through those m
 
 ### Backup command (T118)
 
-Specified in T118, built by T119. Tests use temporary directories for the config, the secrets, the store, the backups and `repoDir`, a real
-store with synthetic data, and synthetic keys made in the test. No test uses the internet, a real key or the instance config. "Unchanged" for a
+Specified in T118, made more exact in BC4, BC7 and BC10 by T119, which builds it. Tests use temporary directories for the config, the secrets,
+the store, the backups and `repoDir`, a real store with synthetic data, and synthetic keys made in the test. No test uses the internet, a real key or the instance config. "Unchanged" for a
 directory means the same names, kinds, contents and modes of everything in it. "Refused" means: exit code 1, exactly the message of
 §Messages on `err`, nothing on `out`, and the directory of the store and the backup directory unchanged. A "wrapper" is a test double around
 an exported function of `src/store` or `src/secret-refs` that records its calls.
@@ -219,8 +222,8 @@ an exported function of `src/store` or `src/secret-refs` that records its calls.
 - [ ] BC4 With `repoDir` `/srv/example-app/repo`, each of these as `backup.dir` is refused with the message for the repository, also with
       `FINANCE_SECRETS_DIR` unset: `/srv/example-app/repo`, `/srv/example-app/repo/`, `/srv/example-app/repo/backups`,
       `/srv/example-app/repo/a/b` and `/srv//example-app/./repo/backups`. With `repoDir` `/srv/example-app/repo/` the results are the
-      same. `/srv/example-app/repo-backups`, `/srv/example-app/Repo/backups`, `/srv/example-app` and `/` pass this step: with
-      `FINANCE_SECRETS_DIR` unset, the message is that for the secrets directory.
+      same. `/srv/example-app/repo-backups`, `/srv/example-app/repo\backups`, `/srv/example-app/Repo/backups`, `/srv/example-app` and `/`
+      pass this step: with `FINANCE_SECRETS_DIR` unset, the message is that for the secrets directory.
 - [ ] BC5 Refused with the text of `formatSecretError`: an unset `FINANCE_SECRETS_DIR`; a secrets directory inside `repoDir`; a missing store path,
       store key and backup key; a store key and a backup key of 31 bytes. With two causes of BC2 to BC5, the first one in §Order of a
       command is reported.
@@ -229,19 +232,20 @@ an exported function of `src/store` or `src/secret-refs` that records its calls.
       unchanged. `restoreStoreBackup` makes a store from the file with both keys, and every repository of it reads the same as the original.
       The directory of the store is unchanged. The same holds with no account in the config.
 - [ ] BC7 `backupErrorLine` gives exactly the text of §Messages for every `kind`, with `<found>` 6 and `<supported>` 5 for `schema-too-new`. A
-      command gives 2, that line on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret files; a
-      missing backup directory, which is still missing afterwards; a store path without a file, where none is made; synthetic text as the
-      store file; an empty store file; another store key; and a store with `user_version` 6.
+      command gives 2, that line on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret files
+      (`same-key`); a missing backup directory, which is still missing afterwards (`directory-missing`); a store path without a file, where
+      none is made (`store-missing`); synthetic text as the store file (`store-unreadable`); an empty store file (`not-a-store`); another
+      store key (`wrong-key`); and a store with `user_version` 6 (`schema-too-new`).
 - [ ] BC8 With a wrapper around `writeStoreBackup`, a command calls it once, with exactly the arguments of §Order of a command, and `now` once.
       When the command is refused, neither is called.
 - [ ] BC9 With a wrapper around `writeStoreBackup` that returns a promise which is not settled yet, both key arrays of the call hold only zeros
       as soon as the test runs again, before it settles the promise. With wrappers that keep the key arrays, the ones that were read hold only
       zeros after a command whose `now` throws, one whose `writeStoreBackup` throws, and one whose backup key is missing.
 - [ ] BC10 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every call, the code is the same as when they do
-      not, for a backup, a refusal and an error. When reading `io.args` or `io.env` throws, when `now` throws or gives an invalid `Date`, and
-      when a wrapper of `writeStoreBackup` throws or rejects, the result is 1 with only `unexpected error`, and the text of the exception is in
-      no line. With distinctive markers in the arguments, the account and bank ids, the documents of the store, the keys and every path but that
-      of the config file, no line of BC2 to BC7 holds a marker or a key as hex.
+      not, for a backup, a refusal and an error. When reading `io.args` or `io.env` throws, when `now` throws or gives an invalid `Date`, when
+      `backup.dir` is `/srv/x\..\y`, and when a wrapper of `writeStoreBackup` throws or rejects, the result is 1 with only `unexpected error`,
+      and the text of the exception is in no line. With distinctive markers in the arguments, the account and bank ids, the documents of the
+      store, the keys and every path but that of the config file, no line of BC2 to BC7 holds a marker or a key as hex.
 - [ ] BC11 While another connection holds a transaction begun with `BEGIN IMMEDIATE` in which it has changed rows, the command gives 0, and the
       restored store does not have the change. While one holds `BEGIN EXCLUSIVE`, the command gives 2 with `store-unreadable`, and after its
       release 0. A second command with the same `now` gives 2 with `already-exists`, and the first file is unchanged. A store of version 4 gives
@@ -260,8 +264,9 @@ Property tests with generated arguments, environments, configs with and without 
   one.
 - The directory of the store is the same before and after a command, whatever its code.
 - With at least one argument, the result is the refusal for arguments, whatever the argument, the environment and the config are.
-- For any two absolute paths without a `..` segment, `backup.dir` is refused as inside the repository exactly when the list of its segments
-  begins with that of `repoDir`, both without empty segments and `.`. Adding such segments to either path changes nothing.
+- For any two absolute paths without a `..` segment, where only `/` separates segments, `backup.dir` is refused as inside the repository
+  exactly when the list of its segments begins with that of `repoDir`, both without empty segments and `.`. Adding such segments to either
+  path changes nothing.
 - No line holds a key as hex, or a marker from a path (but that of the config file), an argument or the store.
 
 The command handles no amount of money. No rate, limit or tax literal in code.
@@ -334,6 +339,8 @@ Not part of the command:
 - `store-unreadable` has several causes that the function does not tell apart: a lock, an error of the disk, a file that is no database, or the
   journal of a command that was killed (`src/store/SPEC.md` §Backup, "The store stays as it is"). In the last case the next command that opens the
   store repairs it [L]. Whether the message must name this shows in use [U].
+- A `backup.dir` with a `..` between backslashes loads in the config and then gives only `unexpected error` (§Failures). Accepted for now: no
+  backup is written, the exit code says so, and such a path hardly occurs. A clear message needs one rule for both modules [U].
 - An empty store that a wrong path once made is a valid store, so it is backed up with exit code 0 [L]. The size in the line is the only sign.
 - Nothing warns when no backup has been written for a long time, for example because the scheduler does not run [U]. The exit code tells only
   about a command that was started.
