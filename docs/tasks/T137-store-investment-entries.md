@@ -50,7 +50,7 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - [ ] IS10 The examples J1 to J10 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 5 steps of the plan. Commit: `T137: keep the investment entries in the store (migration 7, repository, subkey)`. No test, helper, fixture, SPEC or `package.json`
   changed in this phase. Before it, the tests phase (`T137: hand-off tests`) wrote these tests:
   - `src/store/investment-entries.open.test.ts`: IS1 and IS2.
@@ -75,6 +75,8 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
   only reports a placeholder file of the sandbox that it cannot read. All tests of `src/store`, `src/check-command` and `src/backup-command` pass.
 - **Files changed:** `src/store/seal.ts`, `args.ts`, `calls.ts`, `investment-entries.ts` (new), `schema.ts`, `open.ts`, `types.ts` and `index.ts`, all in `src/store`;
   `docs/STATUS.md`, this file.
+
+Follow-up task: Backup command: name the investment entries after a restore
 
 ## Decisions and assumptions (with labels)
 - Names of funds, days and amounts are sealed. Plain text is only what a query needs, and nothing with financial detail (ADR 0011). [U]
