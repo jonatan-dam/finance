@@ -49,7 +49,7 @@ criteria.
 - [ ] LP4 Which records: PF10 to PF12 (money back, status, amount 0, another account, order of the lists).
 - [ ] LP5 Due day: PD1 to PD6 give the stated `dueDay`.
 - [ ] LP6 Division: PS1 to PS6 (on time, late, early, on the day of a balance, twice in one period, after a missing payment).
-- [ ] LP7 Fee, rates and holidays: PS7 to PS11 give the stated parts.
+- [ ] LP7 Fee, rates and holidays: PS7 to PS11, PS18 and PS19 give the stated parts.
 - [ ] LP8 Not divided: PS12 to PS17 give the stated reasons, and the next balance starts the estimate afresh.
 - [ ] LP9 Missing payments: PM1 to PM9 give the stated days.
 - [ ] LP10 Totals: PT1 to PT5 give the stated amounts and numbers.
@@ -57,11 +57,13 @@ criteria.
 - [ ] LP12 Nothing is mutated; property tests check every T129 invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the spec gate is next.
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; round 2 is next.
 - **Done:** § Payment detection of `src/loans/SPEC.md` with its criteria (LP1 to LP12), invariants, synthetic examples, config options, out of scope and
-  open questions; `src/loans/CLAUDE.md`; two placeholder facts. Commit: `T129: hand-off spec`.
-- **Next step:** check the two new facts (`pnpm task facts enable_banking.api.transaction_payment_reference` and
-  `pnpm task facts payments.norway.iban_format`), then the spec gate. After the merge the functions are built, once those of § Monthly balances exist.
+  open questions; `src/loans/CLAUDE.md`; two placeholder facts. Repair of round 1 (S5): division rules 1 and 4 now add the interest of a `full` holiday at the
+  start of the period, so the invariant "It agrees with the forecast" holds without an exception for holidays; new examples PS18 and PS19 (LP7). Commits:
+  `T129: hand-off spec`, twice.
+- **Next step:** the spec gate. Both facts were looked up on 2026-12-28 and are still [?] (`docs/facts-log.md`); neither blocks. After the merge the functions
+  are built, once those of § Monthly balances exist.
 - **Failing checks:** none from this change. In the full test run only B11 and B14 fail (9 tests), as they do inside the AI sandbox (`docs/STATUS.md`). All other steps of
   `pnpm check` pass: types, lint, format, `test:tools`, golden, fixtures, secrets and `public:check`.
 - **Files changed:** `src/loans/SPEC.md`, `src/loans/CLAUDE.md`, `data/facts.json`, `docs/STATUS.md`, this file.
@@ -102,3 +104,10 @@ Decided in the spec phase, without an interview:
 - LP1 adds names to the list of exports in MB1; MB1 itself is unchanged. [U]
 - No new config option and no ADR. 12 criteria, so no split. [U]
 - The numbers in the examples were made by hand; PS7 and PS9 agree with the existing examples MC9 and V10. [V]
+
+Decided after the spec gate (round 1):
+- In a period with a `full` holiday the interest is added to the balance at the start of the period, before any payment, and no longer at its end. The forecast
+  row has it in `balanceAfter` too, so a payment of only the fee now gives the forecast's balance. An extra payment in such a period is all principal,
+  as in the forecast, so the exception for it in the invariant "It agrees with the forecast" is gone. [U]
+- The changed rule was compared with `loanScheduleFromConfig` in a script that is not kept: 20 000 random loans with a config rate, extras and holidays, no
+  difference. The old rule differed in 2 693 of 20 000. PS18 and PS19 have the numbers of that function. Rates from facts were not in the script. [V]

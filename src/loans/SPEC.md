@@ -1236,15 +1236,15 @@ entered). From there the periods follow one by one, also those without a payment
 1. **Owed.** The period's fee owed is `fees_per_payment_ore`, and `u` grows by
    `monthlyInterest(b, rate, interest_rounding)`. When `b` is 0 the interest is 0 and no rate is looked up. When a payment on
    this loan with this `dueDay` is dated on or before `from.day`, the period is already paid: nothing is added for it, neither fee
-   nor interest, and no rate is looked up.
+   nor interest, and no rate is looked up. When `D` is inside a payment holiday of kind `full`, all of `u` is then added to `b`
+   and `u` becomes 0, before any payment of the period, as `capitalised` in § Plan rules.
 2. **Rate.** The rate is `resolveLoanRate` on `from.day` for the group's first period, and on the day after the payment day
    before it for each later one, as in § Row rate rules. Unlike the forecast, no rate is carried on: when none is found, or it
    is below 0, no payment from this period on is divided (`no-rate`).
 3. **Each payment** with this `dueDay`, in the order of `payments`: `fee` = the smaller of the fee still owed and the amount;
    `interest` = the smaller of `u` and what is left; `principal` = the rest. The fee owed, `u` and `b` go down by these
    parts, and `balanceAfter` is the new `b`. When the principal would be above `b`, the payment is not divided (`above-balance`).
-4. **End of the period.** A fee that is still owed is dropped. Interest that is still owed stays in `u`, without interest on it; but
-   when `D` is inside a payment holiday of kind `full`, it is added to `b` and `u` becomes 0, as in § Plan rules.
+4. **End of the period.** A fee that is still owed is dropped. Interest that is still owed stays in `u`, without interest on it.
 
 **When the balance is no longer known.** After a payment with `no-rate` or `above-balance`, every later payment of the group gets the
 same reason. After a return, every later payment of the group gets `after-return`, because nobody knows which parts the lender
@@ -1252,7 +1252,8 @@ gave back. The first such event of the group decides the reason. The next entere
 itself always gives `return`.
 
 So the first payment of a period carries the fee and the interest, and any other one is principal. A missing payment leaves its
-interest to the next one. An unclear record has no part in the estimate.
+interest to the next one. In a period with a `full` holiday no interest is owed: a payment is the fee first, and the rest is
+principal. An unclear record has no part in the estimate.
 
 #### Missing payments (`missingLoanPayments`)
 
@@ -1317,8 +1318,9 @@ matchers in `notFound`. Amounts and dates are shown only at a terminal and on re
 - When a payment was too small to cover a period and a balance is entered after it, the rest of that period's interest is forgotten: the
   entered balance is taken as it is.
 - A payment through another party, for example a payment service, has that party's account and name.
-- An extra payment during a `full` holiday counts as interest first, while the forecast takes it all as principal. The balance after
-  it is the same.
+- Interest that a missing payment left owed becomes part of the balance at the next `full` holiday. A payment after that counts it
+  as principal, so the estimate of the interest paid is then too low.
+- A fee that is not paid during a `full` holiday is not reported as a missing payment.
 
 ### Year-end check
 
@@ -1674,7 +1676,7 @@ T129 writes no code. The task that builds the functions meets these criteria.
 - [ ] LP5 Due day: each row of the PD table gives the stated `dueDay`, with a tie, a shorter month and a day before the first payment.
 - [ ] LP6 Division: PS1 to PS6 give the stated parts: on time, late, early, on the day of a balance, twice in one period and
       after a missing payment.
-- [ ] LP7 Fee, rates and holidays: PS7 to PS11 give the stated parts.
+- [ ] LP7 Fee, rates and holidays: PS7 to PS11, PS18 and PS19 give the stated parts.
 - [ ] LP8 Not divided: PS12 to PS17 give the stated reasons, and the next balance starts the estimate afresh.
 - [ ] LP9 Missing payments: PM1 to PM9 give the stated days.
 - [ ] LP10 Totals: PT1 to PT5 give the stated amounts and numbers, by `day` and with both ends of `days` included.
@@ -1849,9 +1851,10 @@ Payment detection (T129), for every loan that config accepts and every valid arg
   parts are ≥ 0 and add up to `payment.amount` exactly, and `balanceAfter` is ≥ 0.
 - A group's results do not depend on any balance but its `from`. Without a `full` holiday, `balanceAfter` never rises
   within a group.
-- **It agrees with the forecast**: take a schedule of `loanScheduleFromConfig` for a balance, without a carried rate and without an
-  extra payment on a row of a `full` holiday, and make one payment on each row's payment day of `payment + extra + fee` (none when that is 0). When that balance is the only one, every payment
-  is `estimated`, with the row's `interest`, `fee` and `balanceAfter`, and with `principal` equal to the row's `principal + extra`.
+- **It agrees with the forecast**: take a schedule of `loanScheduleFromConfig` for a balance, without a carried rate, and make one
+  payment on each row's payment day of `payment + extra + fee` (none when that is 0). When that balance is the only one, every
+  payment is `estimated`, with the row's `interest`, `fee` and `balanceAfter`, and with `principal` equal to the row's
+  `principal + extra`. This holds on holiday rows of both kinds too, with a fee and with an extra payment (PS18, PS19).
 - `missingLoanPayments` gives planned payment days inside `days` that rise strictly, and none is the `dueDay` of a payment.
 - `paid` = `fee + interest + principal + undivided`. The totals of two ranges that follow each other add up to those of the
   whole range.
@@ -2273,6 +2276,8 @@ Loan C (12 %, so 1 % a month, no fee) unless stated. Q12 is Loan Q with config r
 | PS15 | 2030-01-10: 1 200 000; 2030-02-28: 1 088 000 | 2030-01-20: 112 000; 2030-01-25: return of 112 000; 2030-02-20: 111 000; 2030-03-20: 110 880 | 0 / 12 000 / 100 000 → 1 100 000; `return`; `after-return`; 0 / 10 880 / 100 000 → 988 000 |
 | PS16 | 2030-11-25: 100 000 | 2030-12-20: 101 000; 2031-01-20: 5 000 | 0 / 1 000 / 100 000 → 0; `above-balance` |
 | PS17 | 2030-11-25: 100 000 | 2030-12-20: 101 001 | `above-balance` |
+| PS18 | as PS10 with a fee of 5 000 | 2030-02-20: 5 000 (only the fee); 2030-03-20: 117 110 | 5 000 / 0 / 0 → 1 111 000; 5 000 / 11 110 / 101 000 → 1 010 000 (as the forecast) |
+| PS19 | as PS18 with extras `[2030-02-20: 50 000]` | 2030-02-20: 55 000; 2030-03-20: 112 065 | 5 000 / 0 / 50 000 → 1 061 000; 5 000 / 10 610 / 96 455 → 964 545 (as the forecast) |
 
 `missingLoanPayments` for Loan C, with payments on 2030-01-20 and 2030-03-22, no balances and `days` 2030-01-01 to 2030-04-30
 unless stated. The due day is 2030-02-20 for the days 2030-02-05 to 2030-03-06, and 2030-04-20 for those from 2030-04-05 to 2030-05-05.
