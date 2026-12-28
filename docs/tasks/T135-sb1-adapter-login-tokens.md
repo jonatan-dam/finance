@@ -69,36 +69,14 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   RFC 6749 or from the rules for errors, the SPEC and the code change first.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done (round 2, after the tests gate said no); waits for the tests gate.
-- **Done:** interface stubs in `index.ts` and `types.ts`, one synthetic fixture, a shared test helper and eleven test files. Commit: `T135: hand-off tests`.
-  - `sb1.requests.test.ts`: LT1, LT2, LT3 (L1 to L4), with properties for the address and for the client id and secret in a request.
-  - `sb1.tokens.test.ts`: LT4, LT5, LT6 (L5 to L10).
-  - `sb1.errors.test.ts`: LT7, LT8 (L11).
-  - `sb1.client.test.ts`: LT9 (L12), with properties.
-  - `sb1.http-client.test.ts`: LT10, also with the real `fetch` and a server on localhost.
-  - `sb1.secrets.test.ts`: LT11.
-  - `sb1.options.test.ts`: LT12, the options and the invalid `Date`.
-  - `sb1.wiring.test.ts`: LT12, exports, imports, global `fetch`, fixtures; also that `log` is optional.
-  - `sb1.types.test.ts`: LT12, the types of § Adapter interface; decided by the type check only.
-  - `sb1.properties.test.ts`: § Invariants, for any answer.
-  - `sb1.invariants.test.ts` (new in round 2): § Invariants, what the code may hold: no rate, limit or tax literal, no bank name, no bank-specific branch, no BankID credentials.
-- **Round 2:** the gate asked for a test of the invariants on literals and bank names and on BankID. Both have tests now; no earlier test or stub changed. Each line of § Invariants and
-  its tests:
-  - Read-only, only a `POST` to `tokenUrl`: `sb1.properties.test.ts`, `sb1.requests.test.ts`.
-  - BankID: `sb1.invariants.test.ts`. No name or text in the code is about BankID, the address and the requests hold only the closed list of parameters, and no request goes to
-    `authorizeUrl`. That the user logs in in their own browser is outside the module, so no test here can show it.
-  - Secrecy: `sb1.secrets.test.ts`, `sb1.client.test.ts`. Nothing is stored: the import test in `sb1.wiring.test.ts`.
-  - One request per call, the ends of the tokens, `saveFirst`: `sb1.properties.test.ts`.
-  - No rate, limit or tax literal, no bank name, no bank-specific branch: `sb1.invariants.test.ts`.
-- Proof: 463 tests in 11 files pass with the throwaway implementation. Shown to fail: 450 on the stubs, 9 on 80 deliberate faults, 4 by the type check only. Not checked (names that existed
-  before): 0. Slow (over 1 s): none. (All tests of the task, `--base` the merge base with `main`.)
-- Proof of round 2 alone: 10 tests in 1 files pass with the throwaway implementation. Shown to fail: 6 on the stubs, 4 on 10 deliberate faults, 0 by the type check only. Not checked: 0.
-  Slow: none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails in `src/adapters/sb1` until the code exists, as intended. `pnpm typecheck`, `pnpm lint` (as part of the proof), `pnpm fixtures:check`,
-  `pnpm secrets:scan` and `pnpm public:check` pass.
-- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, `src/adapters/sb1/sb1.*.test.ts` (the eleven above), `tests/helpers/sb1.ts`, `fixtures/adapters/sb1/login.json`,
-  `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
+- **Phase and state:** plan, done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T135-plan.md`, 6 steps and no open question. Commit: `T135: hand-off plan`. The spec and tests phases are done before it: eleven approved test files
+  `src/adapters/sb1/sb1.*.test.ts`, the helper `tests/helpers/sb1.ts`, the fixture `fixtures/adapters/sb1/login.json`, and the stubs. The plan says which file tests which criterion.
+- Proof from the tests phase: 463 tests in 11 files pass with the throwaway implementation. Shown to fail: 450 on the stubs, 9 on 80 deliberate faults, 4 by the type check only.
+- **Next step:** the plan gate, then the implement phase: steps 1 to 6 of the plan, steps 1 to 5 in one session.
+- **Failing checks:** `pnpm test`: 450 tests in `src/adapters/sb1` fail on the stubs, as intended, and 9 in `src/actual-sync` (B11, B14) fail, which earlier tasks saw only in the AI
+  sandbox [L]. `pnpm typecheck` passes, and ESLint on the module and the helper passes. The other parts of `pnpm check` were not run in this phase.
+- **Files changed:** `docs/tasks/T135-plan.md`, `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section stays that of T133, with 12 criteria, so the task is not split. T134 asks for no change to the adapter: its calls, errors and ends of tokens are those of the SPEC. [V] (read
