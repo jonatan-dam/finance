@@ -89,6 +89,7 @@ export function parseConfig(input: unknown, file: string): ConfigResult<Instance
     ...(d.planner_web === undefined ? {} : { planner_web: d.planner_web }),
     ...(d.reconcile === undefined ? {} : { reconcile: d.reconcile }),
     ...(d.backup === undefined ? {} : { backup: d.backup }),
+    ...(d.planner_baseline === undefined ? {} : { planner_baseline: d.planner_baseline }),
   };
   return { ok: true, value: deepFreeze(config) };
 }

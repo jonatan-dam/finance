@@ -698,6 +698,114 @@ const reconcile = z.strictObject(
   { error: "reconcile must be an object with transfer_match_days" },
 );
 
+// ---- Baseline rules (T131) ----
+
+/** The three rule lists of `planner_baseline`. */
+export const BASELINE_RULE_LISTS = ["incomes", "fixed_costs", "categories"] as const;
+type BaselineRuleList = (typeof BASELINE_RULE_LISTS)[number];
+/**
+ * Largest rule id and label, in UTF-16 code units: limits of the app, not public facts. They repeat the
+ * plan rules of src/planner, because config may not import it.
+ */
+const MAX_RULE_ID_LENGTH = 64;
+const MAX_RULE_LABEL_LENGTH = 100;
+/** Category id that the baseline itself uses for spending without a rule. */
+const RESERVED_CATEGORY_ID = "unsorted";
+/** At least one character other than white space. */
+const RULE_TEXT_PATTERN = /\S/;
+/** At least one character other than white space, `.` and `-`, which the comparison removes. */
+const PARTY_ACCOUNT_PATTERN = /[^\s.-]/;
+
+/** True when `s` is a valid rule id for `list`; rules.ts compares only such ids. */
+export function isBaselineRuleId(s: string, list: BaselineRuleList): boolean {
+  return (
+    ID_PATTERN.test(s) &&
+    s.length <= MAX_RULE_ID_LENGTH &&
+    !(list === "categories" && s === RESERVED_CATEGORY_ID)
+  );
+}
+
+const ruleText = (pattern: RegExp, message: string) =>
+  z.string({ error: message }).refine((s) => pattern.test(s), { error: message });
+
+/** That a matcher has a text, and what `account` refers to, is checked in rules.ts. */
+const recordMatcher = z.strictObject(
+  {
+    account: id.exactOptional(),
+    party_account: ruleText(
+      PARTY_ACCOUNT_PATTERN,
+      "party_account must be a string with a character other than white space, . and -",
+    ).exactOptional(),
+    party_name_contains: ruleText(
+      RULE_TEXT_PATTERN,
+      "party_name_contains must be a string with a character other than white space",
+    ).exactOptional(),
+    description_contains: ruleText(
+      RULE_TEXT_PATTERN,
+      "description_contains must be a string with a character other than white space",
+    ).exactOptional(),
+  },
+  { error: "match entry must be an object" },
+);
+
+const RULE_LABEL_MESSAGE = "label must be a string of 1 to 100 characters";
+const RULE_MATCH_MESSAGE = "match must be a non-empty list";
+const RULE_MESSAGE = "rule must be an object with id, label and match";
+
+/** Fields of every rule. One refinement for the id, so a wrong id gives one issue. */
+const ruleFields = (list: BaselineRuleList) => {
+  const idMessage =
+    list === "categories"
+      ? "id must match the id pattern, have at most 64 characters and not be the reserved category id"
+      : "id must match the id pattern and have at most 64 characters";
+  return {
+    id: z.string({ error: idMessage }).refine((s) => isBaselineRuleId(s, list), {
+      error: idMessage,
+    }),
+    // Counted here and not with .max, so that the unit is UTF-16 code units whatever zod counts.
+    label: z
+      .string({ error: RULE_LABEL_MESSAGE })
+      .refine((s) => s.length >= 1 && s.length <= MAX_RULE_LABEL_LENGTH, {
+        error: RULE_LABEL_MESSAGE,
+      }),
+    match: z
+      .array(recordMatcher, { error: RULE_MATCH_MESSAGE })
+      .min(1, { error: RULE_MATCH_MESSAGE }),
+  };
+};
+
+const monthly = z
+  .enum(["average", "newest"], { error: "monthly must be average or newest" })
+  .default("average");
+
+const incomeRule = z.strictObject(
+  {
+    ...ruleFields("incomes"),
+    monthly,
+    special_months: z
+      .enum(["leave-out", "count"], { error: "special_months must be leave-out or count" })
+      .default("leave-out"),
+  },
+  { error: RULE_MESSAGE },
+);
+const fixedCostRule = z.strictObject(
+  { ...ruleFields("fixed_costs"), monthly },
+  { error: RULE_MESSAGE },
+);
+const categoryRule = z.strictObject(ruleFields("categories"), { error: RULE_MESSAGE });
+
+/** Rules for the baseline from stored data (T131); the sections it needs are checked in rules.ts. */
+const plannerBaseline = z.strictObject(
+  {
+    from: isoDate,
+    // Function defaults, as for loans: a frozen list is never shared.
+    incomes: z.array(incomeRule, { error: "incomes must be a list" }).default(() => []),
+    fixed_costs: z.array(fixedCostRule, { error: "fixed_costs must be a list" }).default(() => []),
+    categories: z.array(categoryRule, { error: "categories must be a list" }).default(() => []),
+  },
+  { error: "planner_baseline must be an object with from and lists of rules" },
+);
+
 export const configSchema = z.strictObject({
   _comment: z.string({ error: "_comment must be a string" }).exactOptional(),
   _synthetic: z.literal(true, { error: "_synthetic must be true" }).exactOptional(),
@@ -721,4 +829,5 @@ export const configSchema = z.strictObject({
   planner_web: plannerWeb.exactOptional(),
   reconcile: reconcile.exactOptional(),
   backup: backup.exactOptional(),
+  planner_baseline: plannerBaseline.exactOptional(),
 });
