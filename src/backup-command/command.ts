@@ -8,7 +8,7 @@ import {
   type WriteLine,
   writtenLine,
 } from "./output.js";
-import { readConfig, startBackup } from "./start.js";
+import { checkNoArguments, readConfig, startBackup } from "./start.js";
 import type { BackupCommandIo } from "./types.js";
 
 type ExitCode = 0 | 1 | 2;
@@ -36,6 +36,8 @@ function refused(err: WriteLine, lines: readonly string[]): 1 {
 }
 
 async function run(io: BackupCommandIo, out: WriteLine, err: WriteLine): Promise<ExitCode> {
+  const checked = checkNoArguments(io.args);
+  if (!checked.ok) return refused(err, checked.error);
   const configured = readConfig(io);
   if (!configured.ok) return refused(err, configured.error);
   const started = startBackup(io, configured.value);
