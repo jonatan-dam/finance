@@ -50,57 +50,43 @@ Not in this task:
 - Recognising loan payments (T129) and entering balances, which belong to roadmap G8.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-This task writes no code. The criteria are for the two follow-up tasks that build the module (`src/planner-baseline/SPEC.md` § Acceptance criteria).
+These are the criteria of the first part of the module: building the baseline. One follow-up code task builds them; this task itself has no code. The sections and the examples E1 to E3
+are in `src/planner-baseline/SPEC.md`. Reading and debts have no criteria here: they are a draft, for a follow-up spec task (see Decisions).
 
-### Reading and debts (first follow-up task)
-
-- [ ] PB1 `readBaselineData` returns one entry per configured account, loan and `credit_card` account, in config order, off-budget accounts included. It makes
-      the reads in the order of § Reading, each once, and calls no function of the store that writes.
-- [ ] PB2 A store call that gives an error, throws or rejects gives `storage`, and a stored state, record, loan-balance document or balance that is not valid gives
-      `stored-invalid`, each with the right `part` and `id`. Nothing is read after the first failure, the promise never rejects, and the error has only the three keys.
-- [ ] PB3 The card balance is the one with the highest number of the configured type. `owed` is right for both values of `sign`, and all three reasons for
-      `unknown` occur (examples E1).
-- [ ] PB4 A loan with a fixed payment and one with a term (annuity and serial) give a debt with every field as in § Debts from the loans, in the order of the loans
-      (examples E2).
-- [ ] PB5 The newest balance on or before `today` counts, and `balanceDay` is its day. A loan without one is absent with `no-balance`, also when it has a `principal_ore`,
-      and one with balance 0 with `paid-off`, also when its rate is unknown.
-- [ ] PB6 The rate is that on `today`, from the config or from a fact with its id and label unchanged. A missing series, period or value and a rate below 0 give `no-rate`.
-- [ ] PB7 The months of a term are those that remained on the day of the balance. A term that has ended by `today` gives `term-ended`, also when it had not on the day of the
-      balance. A payment that does not cover the interest gives `no-schedule`.
-- [ ] PB8 Wrong use of `baselineDebts` throws `TypeError` without a value in the message. The module imports only what `src/planner-baseline/CLAUDE.md` allows.
-
-### Building the baseline (second follow-up task)
-
-- [ ] PB9 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
-      one day later, `today`, more and fewer whole months than wanted (examples E3).
-- [ ] PB10 Without counted months the three reasons are right, every rule that is not replaced by hand is absent with `no-months`, `rest` and `historyMonths` are null, and debts and items by
-      hand are in the plan unchanged.
-- [ ] PB11 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
+- [ ] PB1 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
+      one day later, `today`, more and fewer whole months than wanted (examples E1).
+- [ ] PB2 Without counted months the three reasons are right, every rule that is not replaced by hand is absent with `no-months`, `rest` and `historyMonths` are null, and debts and items
+      by hand are in the plan unchanged.
+- [ ] PB3 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
       A field without a value does not fit, apart from the name, which then uses the description.
-- [ ] PB12 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
+- [ ] PB4 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
       rule never takes money out. Pending, vanished and off-budget records and those of other months are in no amount.
-- [ ] PB13 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out and counted in
-      `transfers`, with `fitsRule`. A sure payment on a loan with a debt from the store or by hand, or a paid-off loan, is left out and counted in `loanPayments`.
-- [ ] PB14 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
+- [ ] PB5 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out, and each side that is in a counted account
+      and month is counted in `transfers`, with `fitsRule`. A sure payment on a loan with a debt from `input.debts` or by hand, or on a paid-off loan, is left out and counted in `loanPayments`.
+- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
       `doubtful` has the right reason, number and amount for each.
-- [ ] PB15 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
-      special months only, the income is absent.
-- [ ] PB16 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
+- [ ] PB7 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
+      special months only, the income is absent with `only-special-months`.
+- [ ] PB8 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
       fixed costs and for categories.
-- [ ] PB17 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
+- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
       without a rule per month.
-- [ ] PB18 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
+- [ ] PB10 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
       A debt by hand with a loan's id also makes that loan's payments left out.
-- [ ] PB19 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and wrong use throws `TypeError` without a
-      value in the message.
-- [ ] PB20 The whole of example E4 gives the plan, the items with their notes and the rest shown there, and `evaluateScenario` accepts that plan.
+- [ ] PB11 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and each wrong use of § Errors and wrong use
+      throws `TypeError` without a value in the message.
+- [ ] PB12 The whole of example E2 gives the plan, the items with their notes and the rest shown there, each change of E3 has its effect, and `evaluateScenario` accepts the plan of E2.
+      The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec done; waits for the spec gate.
-- **Done:** `src/planner-baseline/SPEC.md` § Baseline from stored data and `src/planner-baseline/CLAUDE.md` (commit "T130: hand-off spec"). The line about building the baseline in
-  `src/planner/SPEC.md` § Out of scope points there. No new fact was needed.
-- **Next step:** the spec gate. Then T131 (config fields) and T132 (page, spec), and the two code tasks, which first need the functions of `src/loans`.
-- **Failing checks:** none known; no code changed. `pnpm check` was not run in this session.
+- **Done:** the task is split after the runner's check of its size. `src/planner-baseline/SPEC.md` now specifies building the baseline (`buildBaseline`, PB1 to PB12) and its config options;
+  reading the store and making the debts is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope.
+  `src/planner-baseline/CLAUDE.md` agrees with that. From the session before: the line in `src/planner/SPEC.md` § Out of scope. No new fact was needed. Commits: `T130: hand-off spec`.
+- **Next step:** the spec gate. Then T131 (config fields) and the follow-up tasks in the order of § Out of scope. T132 (page, spec) depends only on this task, but is best written after the
+  spec of reading and debts. The code tasks first need functions of `src/loans` that are not built yet.
+- **Failing checks:** none known. Types, lint, format, fixtures, secrets and `pnpm public:check` were run and pass (the format check prints a
+  message about `.mcp.json`, an unreadable placeholder of the AI sandbox that is not in the repository). The tests were not run: no code changed.
 - **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `src/planner/SPEC.md`, `docs/tasks/T130-planner-baseline-spec.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -121,7 +107,13 @@ This task writes no code. The criteria are for the two follow-up tasks that buil
   SPEC sections; the follow-up tasks that build this module need the code. [V] (searched in `src/loans`)
 
 Taken in the spec phase, without an interview (unattended run); each is the recommended option:
-- There are 20 criteria, so the work is divided over two code tasks: reading and debts (PB1 to PB8), and building the baseline (PB9 to PB20). [U]
+- Split after the runner's check of the size (20 criteria, at most 12). This task keeps building the baseline (PB1 to PB12, which were PB9 to PB20 in the version that was sent back).
+  Reading the store and making the debts go to a follow-up spec task. This differs from the goal, which allows two code tasks from one SPEC. [U]
+- Building is the first part, and not reading, because T131 (config fields) and T132 (page) start from its rules, options and result types. So that it can be tested and merged alone, it takes
+  the records and the finished debts as arguments. The result no longer passes card balances through, which it only copied: the caller has them from the reading. [U]
+- The eight criteria for reading and debts were never approved and are removed. Their rules, types and examples stay in the SPEC as a draft that is marked as not approved: the
+  follow-up task starts from it, and T132 can see what is planned. The decisions below about a card's balance, the rate and age of a debt, and the first read that fails belong to the
+  draft, and that task can still change them. [U]
 - Where the data leaves a doubt, the budget must not look better than the data. So a doubtful transfer or loan payment goes on to the rules and else counts as spending, and so do the payments
   on a loan that gives no debt. [U]
 - Spending without a rule is a category `unsorted` in the plan, so that the budget and the stress test count it. Money in without a rule is shown but is not an income. [U]

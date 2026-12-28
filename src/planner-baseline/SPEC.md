@@ -2,6 +2,10 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
+T130 specifies the first part: building the baseline (`buildBaseline`, PB1 to PB12) and the config fields for its rules. Nothing is built yet. The second part, reading the store
+and making the debts, is only a draft at the end of this file (§ Draft: reading and debts). It has no acceptance criteria, and nothing is built from it before a follow-up spec
+task has completed it.
+
 ## Purpose
 
 Builds the baseline of the planner (`Plan`, `src/planner/SPEC.md` § Scenarios) from the stored bank records, the entered loan balances, the
@@ -14,59 +18,25 @@ counts as spending, and doubtful money in does not count as income.
 
 ## Baseline from stored data
 
-Specified in T130. Three functions: `readBaselineData` reads the store, `baselineDebts` makes the debts, and `buildBaseline` makes the whole
-result. Only the first one does I/O, and it never writes.
+Specified in T130. One pure function: the caller passes the stored records, the debts and the day. It does no I/O and reads no clock.
 
 ### Public API
 
 ```ts
 import type { IsoDate, Money, MoneyResult } from "../core/index.js";
-import type { InstanceConfig, LoanConfig } from "../config/index.js";
-import type { FactIndex } from "../facts/index.js";
+import type { InstanceConfig } from "../config/index.js";
 import type { IngestRecord } from "../ingest/index.js";
-import type { LoanBalance, ResolvedRate } from "../loans/index.js";
+import type { ResolvedRate } from "../loans/index.js";
 import type { Debt, Plan } from "../planner/index.js";
-import type { Store } from "../store/index.js";
 
-// ---- Read ----
+// ---- Input ----
 
-/** The stored data of all configured accounts and loans, checked. Financial data: never logged. */
-export type BaselineData = {
-  /** One per configured account, in config order. `records` is what `storedRecords` gave. */
-  readonly accounts: readonly {
-    readonly accountId: string;
-    readonly importedTo: IsoDate | null;
-    readonly records: readonly IngestRecord[];
-  }[];
-  /** One per configured loan, in config order. `balances` is what `readLoanBalances` gave. */
-  readonly loans: readonly { readonly loanId: string; readonly balances: readonly LoanBalance[] }[];
-  /** One per configured account of kind `credit_card`, in config order. */
-  readonly cards: readonly CardBalance[];
+/** What the store holds for one configured account: the answers of `storedImportedTo` and `storedRecords`. Financial data: never logged. */
+export type StoredAccount = {
+  readonly accountId: string;
+  readonly importedTo: IsoDate | null;
+  readonly records: readonly IngestRecord[];
 };
-
-/** What the bank says is owed on a card. `owed` below 0: the bank owes the user of the app. */
-export type CardBalance =
-  | { readonly kind: "balance"; readonly accountId: string; readonly day: IsoDate; readonly owed: Money }
-  | {
-      readonly kind: "unknown";
-      readonly accountId: string;
-      readonly reason: "not-configured" | "balance-includes-pending" | "no-balance";
-    };
-
-/** Which read failed. `id` is the id of the account or loan in the config. */
-export type BaselineReadError = {
-  readonly kind: "storage" | "stored-invalid";
-  readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
-  readonly id: string;
-};
-
-/** Reads everything that `buildBaseline` needs. Only reads the store. Never rejects. */
-export function readBaselineData(
-  store: Pick<Store, "imports" | "loanBalances">,
-  config: InstanceConfig,
-): Promise<MoneyResult<BaselineData, BaselineReadError>>;
-
-// ---- Debts (pure) ----
 
 /** A debt made from a configured loan, with the day of its balance and the rate that was used. */
 export type LoanDebt = { readonly debt: Debt; readonly balanceDay: IsoDate; readonly rate: ResolvedRate };
@@ -74,30 +44,24 @@ export type LoanDebt = { readonly debt: Debt; readonly balanceDay: IsoDate; read
 /** Why a configured loan gives no debt. */
 export type NoDebtReason = "no-balance" | "paid-off" | "no-rate" | "term-ended" | "no-schedule";
 
+/** Each configured loan is in exactly one of the lists; both are in config order. `debt.id` is the id of the loan. */
 export type LoanDebts = {
   readonly debts: readonly LoanDebt[];
   readonly absent: readonly { readonly loanId: string; readonly reason: NoDebtReason }[];
 };
 
-/** One debt, or the reason for none, per loan; both lists in the order of `loans`. */
-export function baselineDebts(
-  loans: readonly LoanConfig[],
-  balances: BaselineData["loans"],
-  facts: FactIndex,
-  today: IsoDate,
-): LoanDebts;
-
-// ---- Build (pure) ----
-
 export type BaselineInput = {
   readonly config: InstanceConfig;
-  readonly data: BaselineData;
+  /** One per configured account, in config order, whatever its `kind` or `on_budget`. */
+  readonly accounts: readonly StoredAccount[];
+  readonly debts: LoanDebts;
   /** What the user of the app entered by hand; five empty lists when nothing. */
   readonly manual: Plan;
-  readonly facts: FactIndex;
   /** The current day in `sync.timezone`. */
   readonly today: IsoDate;
 };
+
+// ---- Result ----
 
 /** A calendar month, `YYYY-MM`. */
 export type Month = string;
@@ -127,7 +91,7 @@ export type BaselineItem = {
   readonly list: BaselineList;
   readonly id: string;
   readonly origin:
-    /** `stored` holds what the records of the rule with this id add up to; null when there is no such rule or no month. */
+    /** `stored` holds what the records of the rule with this id add up to; null when there is no such rule or no month to use for it. */
     | { readonly kind: "manual"; readonly stored: RecordTotals | null }
     | { readonly kind: "records"; readonly stored: RecordTotals; readonly monthly: "average" | "newest" | "each-month" }
     | { readonly kind: "loan"; readonly balanceDay: IsoDate; readonly rate: ResolvedRate };
@@ -171,8 +135,6 @@ export type StoredBaseline = {
   readonly historyMonths: number | null;
   /** Null when `months` is `none`. */
   readonly rest: BaselineRest | null;
-  /** `data.cards`, unchanged. For show only: no card balance is in the plan. */
-  readonly cards: readonly CardBalance[];
 };
 
 export type BaselineBuildError =
@@ -182,73 +144,23 @@ export type BaselineBuildError =
   | { readonly kind: "manual-history-empty"; readonly id: string }
   | { readonly kind: "amount-out-of-range" };
 
-/** Builds the baseline from what was read and what was entered by hand. Pure. */
+/** Builds the baseline from the stored records, the debts and what was entered by hand. Pure. */
 export function buildBaseline(input: BaselineInput): MoneyResult<StoredBaseline, BaselineBuildError>;
 ```
 
-`src/planner-baseline/index.ts` exports these three functions and the types above, and nothing else.
+`src/planner-baseline/index.ts` exports this function and the types above, and nothing else.
 
 ### Where each part comes from
 
 | Part of `Plan` | From stored data | By hand only |
 |---|---|---|
 | `incomes` | a net income per rule in `planner_baseline.incomes` | a gross income with its tax card |
-| `debts` | one per loan in `loans[]` with an entered balance | a credit line with its limit, any other debt |
+| `debts` | those of `input.debts`, unchanged | a credit line with its limit, any other debt |
 | `fixedCosts` | one per rule in `planner_baseline.fixed_costs` | a cost that the records do not hold |
 | `categories` | one per rule in `planner_baseline.categories`, and `unsorted` | – |
 | `borrowers` | – | all: income and other debt |
 
-An income from records is net, because a bank record holds what was received [L].
-
-### Reading (`readBaselineData`)
-
-The reads are one at a time, in this order:
-
-1. for each configured account, in config order: `storedImportedTo`, then `storedRecords`;
-2. for each configured loan, in config order: `loanBalances.list`, then `readLoanBalances` on the result;
-3. for each account of kind `credit_card`, in config order: `readStoredBalances` (`src/reconcile`).
-
-All accounts are read, whatever their kind or `on_budget`: a transfer can have its other side in any of them. The day comes before the records,
-so an import at the same time can only add records that are newer than the day says, which does no harm.
-
-**The first failure ends the whole read**, and no result is built from a part of the data. A store call that gives an error, throws or rejects
-is `storage`; a document that is not valid is `stored-invalid`, and so is any other error of `readStoredBalances`. The error names the part and the id and holds nothing else.
-
-**Card balance.** Of the stored balances whose type is the `balance_type` of the bank's profile, the one with the highest number counts.
-`day` is its `day`. `owed` is its amount with the sign turned round for `balance_check.sign` `owed_negative`, and unchanged for `owed_positive`.
-Without a rule for the account the reason is that of `balanceCheckRules`; without a balance of that type it is `no-balance`. An unknown card
-balance is not a failure.
-
-A card balance is **never put in the plan**. The purchases on the card are spending already, so a debt for the same purchases would count
-them twice, and a `Debt` needs a rate, a term and a limit, which the bank's balance does not give. The user of the app enters a credit line by
-hand and can compare it with `cards`. The balances of other accounts are not used at all: a `Plan` has no place for savings.
-
-### Debts from the loans (`baselineDebts`)
-
-For each loan, the first line that applies decides:
-
-| # | Condition | Result |
-|---|---|---|
-| 1 | `latestLoanBalance(balances, today)` is null | absent, `no-balance`. `principal_ore` is never used instead |
-| 2 | that balance is 0 | absent, `paid-off`; no rate is looked up |
-| 3 | `resolveLoanRate(loan.rate, today, facts)` fails, or the rate is below 0 | absent, `no-rate` |
-| 4 | `scheduleInputFromConfig` with the balance, the rate and `today` gives `term-ended` | absent, `term-ended` |
-| 5 | the schedule that the planner will build fails (below) | absent, `no-schedule` |
-| 6 | else | a debt |
-
-The debt comes from a second call of `scheduleInputFromConfig`, now with **the day of the balance** as `asOf`, because the remaining months must
-fit the balance:
-
-- `id` is `loan.id`, `label` is `loan.nickname`, `balance` is the entered balance, unchanged, and `annualRate` is the rate on `today`.
-- `amortisation` is `loan.amortisation`. `term` is `{ kind: "months", months: termMonths }` for a result of kind `term`, and
-  `{ kind: "payment", payment }` for one of kind `payment`. `feePerPayment` is `fees_per_payment_ore`.
-- `creditLimit` and `propertyValue` are null, and `otherSecuredDebt` is 0.
-
-Line 5 calls `amortisationSchedule` or `scheduleFromPayment` with the debt's values and without conventions, exactly as the planner does. Any error is
-`no-schedule`, for example a payment that does not cover the interest. So a debt in the result never stops the planner.
-
-The balance is not brought forward from its day to `today`; `balanceDay` shows how old it is. The label of a rate from a fact is copied and never
-upgraded.
+An income from records is net, because a bank record holds what was received [L]. A balance that a bank gives is not an argument, so none is in the plan.
 
 ### Months that count
 
@@ -283,7 +195,7 @@ applies decides:
 
 | # | The record is | Place |
 |---|---|---|
-| 1 | in `payments` of `findLoanPayments`, and its loan is in the debts (from the store or by hand, by id) or is `paid-off` | `rest.loanPayments` |
+| 1 | in `payments` of `findLoanPayments`, and its loan is in the debts (from `input.debts` or by hand, by id) or is absent with `paid-off` | `rest.loanPayments` |
 | 2 | in a pair of `matchTransfers` | `rest.transfers` |
 | 3 | money in, and an income rule fits | that income |
 | 4 | a fixed-cost rule fits | that fixed cost |
@@ -355,7 +267,8 @@ category. Sums are exact, and the order of the records never decides.
 - An item without records is in the plan with 0. For an income that is the careful reading, and for a cost the money is in `unsorted`.
 
 **`unsorted`** is a category with this fixed id and the label `Spending without a rule`. It is there whenever months are counted, also when all its amounts are
-0. So the planner's budget and its stress test always count all spending. Its origin is `records` with `each-month`, as for every category.
+0. So the planner's budget and its stress test always count all spending. Its origin is `records` with `each-month`, as for every category. It has no
+rule and takes only money out, so its `notes` are always empty.
 
 ### Putting the parts together
 
@@ -364,7 +277,7 @@ In each list of the plan, the items by hand come first, in their own order and u
 - **An item by hand counts before a stored one** with the same id in the same list. The stored one is left out, and no value of the two is mixed. For an income, fixed
   cost or category the rule still takes its records, and `origin.stored` shows what they add up to. That is how the user of the app sets an amount by hand for
   something the records also hold: with the id of a rule. A cost by hand under another id is counted twice, once by hand and once in the records.
-- A debt by hand with the id of a loan replaces that loan's debt. The loan is then in neither list of stored debts, and its payments are left out as in line 1.
+- A debt by hand with the id of a loan replaces what `input.debts` has for that loan, a debt or a reason. Its payments are left out as in line 1.
 - **History.** The planner needs the same number of past months for every category. When months are counted, `historyMonths` is the smallest of the number of
   counted months and the lengths of all categories by hand, and every category keeps its newest `historyMonths` amounts, those by hand too. This is the one change to
   an item by hand. A category by hand without any month gives the error `manual-history-empty` (the first one), because all history would be lost.
@@ -381,8 +294,11 @@ planner can also be broken by a loan in the config, whose id and nickname have n
 safe-integer range gives `amount-out-of-range`; a partial sum never does. The errors hold no amount, date or text; an `id` is one that the user of the app chose.
 
 `TypeError`, with a message that names only the argument, for programmer errors: `today` is not a valid calendar date; `config` has no `planner_baseline`, `planner`
-or `reconcile` section; `data` does not have exactly the configured accounts and loans, in config order. In `baselineDebts` the same holds for `today`, and
-for `balances` against `loans`. What the functions of `src/loans` and `src/reconcile` throw for wrong use propagates.
+or `reconcile` section; `accounts` does not have exactly the configured accounts, in config order; `debts` does not have each configured loan in exactly one of its lists, in config
+order. What `findLoanPayments` and `matchTransfers` throw for wrong use propagates.
+
+The records are those that `storedRecords` accepted, so they are not checked again. A stored document that is missing or not valid is found by the reading (draft), before this function is
+called.
 
 ### Privacy
 
@@ -391,95 +307,53 @@ amounts, days and months (T132).
 
 ## Acceptance criteria
 
-Two tasks build this module, because reading with the debts and building the rest can each be tested and merged alone.
+One follow-up code task builds them (§ Out of scope). T130 itself has no code.
 
-### Reading and debts (first follow-up task)
-
-- [ ] PB1 `readBaselineData` returns one entry per configured account, loan and `credit_card` account, in config order, off-budget accounts included. It makes
-      the reads in the order of § Reading, each once, and calls no function of the store that writes.
-- [ ] PB2 A store call that gives an error, throws or rejects gives `storage`, and a stored state, record, loan-balance document or balance that is not valid gives
-      `stored-invalid`, each with the right `part` and `id`. Nothing is read after the first failure, the promise never rejects, and the error has only the three keys.
-- [ ] PB3 The card balance is the one with the highest number of the configured type. `owed` is right for both values of `sign`, and all three reasons for
-      `unknown` occur (examples E1).
-- [ ] PB4 A loan with a fixed payment and one with a term (annuity and serial) give a debt with every field as in § Debts from the loans, in the order of the loans
-      (examples E2).
-- [ ] PB5 The newest balance on or before `today` counts, and `balanceDay` is its day. A loan without one is absent with `no-balance`, also when it has a `principal_ore`,
-      and one with balance 0 with `paid-off`, also when its rate is unknown.
-- [ ] PB6 The rate is that on `today`, from the config or from a fact with its id and label unchanged. A missing series, period or value and a rate below 0 give `no-rate`.
-- [ ] PB7 The months of a term are those that remained on the day of the balance. A term that has ended by `today` gives `term-ended`, also when it had not on the day of the
-      balance. A payment that does not cover the interest gives `no-schedule`.
-- [ ] PB8 Wrong use of `baselineDebts` throws `TypeError` without a value in the message. The module imports only what `src/planner-baseline/CLAUDE.md` allows.
-
-### Building the baseline (second follow-up task)
-
-- [ ] PB9 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
-      one day later, `today`, more and fewer whole months than wanted (examples E3).
-- [ ] PB10 Without counted months the three reasons are right, every rule that is not replaced by hand is absent with `no-months`, `rest` and `historyMonths` are null, and debts and items by hand are in the
-      plan unchanged.
-- [ ] PB11 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
+- [ ] PB1 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
+      one day later, `today`, more and fewer whole months than wanted (examples E1).
+- [ ] PB2 Without counted months the three reasons are right, every rule that is not replaced by hand is absent with `no-months`, `rest` and `historyMonths` are null, and debts and items
+      by hand are in the plan unchanged.
+- [ ] PB3 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
       A field without a value does not fit, apart from the name, which then uses the description.
-- [ ] PB12 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
+- [ ] PB4 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
       rule never takes money out. Pending, vanished and off-budget records and those of other months are in no amount.
-- [ ] PB13 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out and counted in
-      `transfers`, with `fitsRule`. A sure payment on a loan with a debt from the store or by hand, or a paid-off loan, is left out and counted in `loanPayments`.
-- [ ] PB14 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
+- [ ] PB5 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out, and each side that is in a counted account
+      and month is counted in `transfers`, with `fitsRule`. A sure payment on a loan with a debt from `input.debts` or by hand, or on a paid-off loan, is left out and counted in `loanPayments`.
+- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
       `doubtful` has the right reason, number and amount for each.
-- [ ] PB15 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
-      special months only, the income is absent.
-- [ ] PB16 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
+- [ ] PB7 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
+      special months only, the income is absent with `only-special-months`.
+- [ ] PB8 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
       fixed costs and for categories.
-- [ ] PB17 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
+- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
       without a rule per month.
-- [ ] PB18 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
+- [ ] PB10 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
       A debt by hand with a loan's id also makes that loan's payments left out.
-- [ ] PB19 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and wrong use throws `TypeError` without a
-      value in the message.
-- [ ] PB20 The whole of example E4 gives the plan, the items with their notes and the rest shown there, and `evaluateScenario` accepts that plan.
+- [ ] PB11 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and each wrong use of § Errors and wrong use
+      throws `TypeError` without a value in the message.
+- [ ] PB12 The whole of example E2 gives the plan, the items with their notes and the rest shown there, each change of E3 has its effect, and `evaluateScenario` accepts the plan of E2.
+      The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Invariants
 
-- **Each record once.** When every rule has `average` and `special_months` `count`, the sum of the amounts of all booked records of the counted accounts in the counted months
-  equals the income totals, minus the fixed-cost totals, minus the category totals (`unsorted` included), plus `moneyIn`, plus `transfers.amount`, plus
+- **Each record once.** When every rule has `average` and every income `special_months` `count`, the sum of the amounts of all booked records of the counted accounts in the counted months
+  equals the income totals, minus the fixed-cost totals, minus the category totals (`unsorted` included), plus the sum of `moneyIn`, plus `transfers.amount`, plus
   `loanPayments.amount`. The totals are those of `origin.stored`, so replaced items are included.
 - Money out of a counted account in a counted month belongs to `transfers`, to `loanPayments`, or to a fixed cost or category. It is never dropped.
 - The order of the records within an account never changes the result. The same input always gives the same result.
-- Every amount in the plan from the store is a whole number of øre, at least 0. All categories have the same number of months, when months are counted.
+- Every amount in the plan from the records is a whole number of øre, at least 0. All categories have the same number of months, when months are counted.
 - `items` has exactly one entry per item of `plan`. Each configured loan and each rule is in `items` or in `absent`, never in both.
-- With nothing entered by hand and loan ids and nicknames within the planner's limits, `evaluateScenario` gives no `invalid-plan`, `duplicate-id` or `loan` error for the baseline.
-- `buildBaseline` and `baselineDebts` read no clock and no store, and change no argument. Nothing is stored: the baseline is computed again each time.
-- A label of a rate in the result equals that of the fact.
+- With nothing entered by hand and debts that the planner accepts, `evaluateScenario` gives no `invalid-plan` or `duplicate-id` error for the baseline.
+- The function reads no clock and no store, and changes no argument. Nothing is stored: the baseline is computed again each time.
+- A debt, its day and its rate with the label are in the result as they came in.
 
 ## Synthetic examples
 
 All values are invented. Amounts are in øre.
 
-### E1 Card balance
+### E1 Months, `past_spending_months` 3
 
-Card `acc-003` with `balance_type` `ITAV`:
-
-| Stored balances (number, day, type, amount) | `sign` | Result |
-|---|---|---|
-| 1, 2026-04-01, ITAV, -100000 / 2, 2026-05-09, ITAV, -250000 | `owed_negative` | day 2026-05-09, `owed` 250000 |
-| the same with +250000 as number 2 | `owed_positive` | day 2026-05-09, `owed` 250000 |
-| 1, 2026-05-09, ITAV, 3000 | `owed_negative` | day 2026-05-09, `owed` -3000 |
-| 1, 2026-05-09, OTHR, -250000 | `owed_negative` | `unknown`, `no-balance` |
-| any, profile without `balance_check` | – | `unknown`, `not-configured` |
-| any, `includes_pending` true | – | `unknown`, `balance-includes-pending` |
-
-### E2 Debts, `today` 2026-05-10
-
-| Loan | Entered balance | Result |
-|---|---|---|
-| `loan-001`: annuity, `monthly_payment_ore` 250000, rate `"6"` | 2026-04-30: 12000000 | balance 12000000, term payment 250000, `balanceDay` 2026-04-30 |
-| `loan-002`: serial, `term_months` 12, `start_date` 2026-01-01, `payment_day` 20, rate `"6"`, fee 5000 | 2026-03-31: 900000 | term 9 months (January to March were paid), fee 5000 |
-| the same with `term_months` 4 | 2026-03-31: 100000 | absent, `term-ended`: the last payment day was 2026-04-20 |
-| `loan-001` with `monthly_payment_ore` 50000 | 2026-04-30: 12000000 | absent, `no-schedule`: the first month's interest is 60000 |
-| `loan-001` | 2026-04-30: 0 | absent, `paid-off` |
-| `loan-001` | only 2026-05-11: 12000000 | absent, `no-balance` |
-
-### E3 Months, `past_spending_months` 3
-
-One counted account; `today` is 2026-05-10 unless stated.
+One counted account; `today` is 2026-05-10.
 
 | `from` | First booked record | `importedTo` | Months |
 |---|---|---|---|
@@ -491,13 +365,15 @@ One counted account; `today` is 2026-05-10 unless stated.
 | 2026-01-01 | 2026-05-02 | 2026-05-09 | `none`, `no-whole-month` |
 | 2026-01-01 | 2026-01-05 | null | `none`, `not-imported` |
 
-A second counted account with `importedTo` 2026-03-15 makes the first row `01, 02`.
+A second counted account with `importedTo` 2026-03-15 makes the first row 01, 02. With `today` 2026-04-30 and `importedTo` 2026-04-30 the first row is 01, 02, 03.
 
-### E4 A whole baseline
+### E2 A whole baseline
 
 `today` 2026-05-10, `from` 2026-01-01, `past_spending_months` 3, `transfer_match_days` 3, holiday-pay month 6 and half-tax month 12. Accounts: `acc-001` (checking) is on budget
-and `acc-002` (savings) is not. Both are imported to 2026-05-09, and the first record of `acc-001` is from 2026-01-05. So the months are February, March and April. `loan-001` is that of E2 with its
-balance of 2026-04-30, nickname `student`, and detection by `payee_account` `SYNTHETIC-PAYEE-ACCOUNT` from `acc-001`.
+and `acc-002` (savings) is not. Both are imported to 2026-05-09, and the first record of `acc-001` is from 2026-01-05. So the months are February, March and April.
+
+The only loan is `loan-001`, with detection by `payee_account` `SYNTHETIC-PAYEE-ACCOUNT` from `acc-001`. `debts` holds one debt for it: label `example loan`, balance 12000000, rate `"6"`
+from the config, annuity, term payment 250000, fee 0, no limit or property value, other secured debt 0, `balanceDay` 2026-04-30.
 
 Rules: income `inc-pay` (label `pay`), `party_name_contains` `EXAMPLE EMPLOYER`; fixed cost `fc-rent` (`rent`), `party_account` `SYNTHETIC-RENT-ACCOUNT`; category `cat-food`
 (`food`), `party_name_contains` `EXAMPLE GROCER`. All other options have their defaults.
@@ -509,30 +385,33 @@ Rules: income `inc-pay` (label `pay`), `party_name_contains` `EXAMPLE EMPLOYER`;
 | with EXAMPLE GROCER | -400000 | -500000, +50000 | -450000 |
 | to another shop | – | – | -70000 |
 | to the loan's account | -250000 | -250000 | -250000 |
-| to savings, 2 days before +200000 on `acc-002` | – | -200000 | – |
+| to savings, on the 10th; `acc-002` has +200000 on the 12th | – | -200000 | – |
 | from a person, without a rule | – | – | 30000 |
 
-Entered by hand: a fixed cost `fc-club` (`club`) of 20000 and a borrower `b1`. Result:
+Entered by hand: a fixed cost `fc-club` (`club`) of 20000, and a borrower `b1` with a gross yearly income of 60000000 and other debt 0. Result:
 
 | List | Items in the plan | Origin and notes |
 |---|---|---|
-| `incomes` | `inc-pay`, net 3033333 (9100000 / 3, rounded down) | records, totals 3000000, 3000000, 3100000 |
+| `incomes` | `inc-pay`, net 3033333 (9100000 / 3, rounded down) | records, totals 3000000, 3000000, 3100000, 3 records |
 | `debts` | `loan-001`, 12000000 | loan, balance of 2026-04-30, rate from the config |
-| `fixedCosts` | `fc-club` 20000; `fc-rent` 1000000 (3000000 / 3) | manual; records, totals 1000000, 2000000, 0, note `none-in-newest-month` |
-| `categories` | `cat-food` 400000, 450000, 450000; `unsorted` 0, 0, 70000 | records, no notes |
-| `borrowers` | `b1` | manual |
+| `fixedCosts` | `fc-club` 20000; `fc-rent` 1000000 (3000000 / 3) | manual, `stored` null; records, totals 1000000, 2000000, 0, 3 records, note `none-in-newest-month` |
+| `categories` | `cat-food` 400000, 450000, 450000; `unsorted` 0, 0, 70000 | records (4 and 1), no notes |
+| `borrowers` | `b1` | manual, `stored` null |
 
 `rest`: `transfers` 1 record, -200000, `fitsRule` 0; `loanPayments` 3 records, -750000; `moneyIn` 0, 0, 30000; `doubtful` empty. `absent` is empty and `historyMonths` is 3.
 
-Changes to this example:
+### E3 Changes to E2
+
+Each row is one change to E2 alone.
 
 | Change | Effect |
 |---|---|
-| no entered balance for `loan-001` | absent, `no-balance`; `unsorted` 250000, 250000, 320000; `doubtful` `loan-without-debt`, 3 records, -750000 |
-| a second +200000 on `acc-002`, on the same day as the first | no pair; `unsorted` 0, 200000, 70000; `doubtful` `ambiguous-transfer`, 1 record, -200000 |
+| `debts` has `loan-001` as absent, `no-balance` | `absent` has it; `unsorted` 250000, 250000, 320000; `loanPayments` 0 records; `doubtful` `loan-without-debt`, 3 records, -750000 |
+| `debts` has `loan-001` as absent, `paid-off` | `absent` has it; `loanPayments` and the categories are unchanged |
+| a second +200000 on `acc-002`, on the same day as the first | no pair; `unsorted` 0, 200000, 70000; `transfers` 0 records; `doubtful` `ambiguous-transfer`, 1 record, -200000 |
 | `fc-rent` with `monthly` `newest` | 0, because only April is used: totals 0, 0 records; the note `none-in-newest-month` stays |
 | `inc-pay` with `monthly` `newest` | 3100000 |
-| a fixed cost by hand `fc-rent` of 1100000 | 1100000 in the plan, `origin.stored` with the totals above |
+| a fixed cost by hand `fc-rent` of 1100000 | 1100000 in the plan, manual, with the totals of E2 in `origin.stored` |
 | `tax.holiday_pay_month` 4 | April is not used for `inc-pay`: 3000000; the costs are unchanged |
 | a category by hand with the months 100000, 90000 | `historyMonths` 2; `cat-food` 450000, 450000; `unsorted` 0, 70000 |
 
@@ -582,25 +461,28 @@ What the config must refuse, besides unknown keys and wrong types:
 - one of these texts that is empty after the rewriting of § How a rule compares;
 - an `account` that is not in `accounts`, or that has `on_budget: false`.
 
-Fields that exist and are read here: `planner.past_spending_months`, `accounts[].on_budget`, `accounts[].kind`, `reconcile.transfer_match_days`, `tax.holiday_pay_month`,
-`tax.half_tax_month`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `loans[]`.
+Fields that exist and are read here: `planner.past_spending_months`, `accounts[].on_budget`, `reconcile.transfer_match_days`, `tax.holiday_pay_month`,
+`tax.half_tax_month`, and `loans[]` for the payment detection.
 
 ## Out of scope
 
-In the order in which they must be built. Both code tasks of this module need the functions of `src/loans/SPEC.md` § Monthly balances, and the second one also those of
-§ Payment detection.
+Follow-up tasks, in the order in which they must be built:
 
-- Follow-up task: Config: rules for the baseline from stored data (T131).
-- Follow-up task: Planner baseline: read the stored data and make the debts (PB1 to PB8).
-- Follow-up task: Planner baseline: build the baseline from the records and the entries by hand (PB9 to PB20).
-- Follow-up task: Planner page: show a baseline from stored data (T132, spec; it needs only this SPEC), and then the task that builds it.
+- Follow-up task: Config: rules for the baseline from stored data (T131). § Config options.
+- Follow-up task: Planner baseline: build the baseline from the records and the entries by hand. PB1 to PB12. It needs the function of `src/loans/SPEC.md` § Payment detection,
+  `findLoanPayments`, which is not built yet.
+- Follow-up task: Planner baseline: read the stored data and make the debts (spec). It completes § Draft: reading and debts and gives it at most 12 acceptance criteria.
+- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part. It needs the functions of `src/loans/SPEC.md` § Monthly balances, which are not
+  built yet.
+- Follow-up task: Planner page: show a baseline from stored data (T132, spec). It can use § Public API and § Config options as they are. The errors of the reading and the balance of a card are only in
+  the draft and can still change, so it is best written after the draft is completed; if it comes earlier, it names what it takes from the draft.
+- Follow-up task: Planner page: the code for a baseline from stored data, after T132 and both code tasks above.
 
 Not planned:
 
 - Finding an income or a cost without a rule, and rules proposed by the app.
 - Reading categories or amounts from Actual, and any write to the store, to Actual or to the file by hand.
-- Bringing an old loan balance forward to today, and the dated extra payments and payment holidays of a loan: a `Debt` has no place for them.
-- A debt from a card's balance, and savings.
+- Savings: a `Plan` has no place for them.
 - Yearly costs that are older than the counted months, price changes and seasons.
 
 Known limits:
@@ -609,13 +491,144 @@ Known limits:
   shows it when a rule would have taken one.
 - A card bill whose two sides are not found as a pair (dates too far apart, a different amount) counts as spending in `unsorted`, on top of the purchases. A rule cannot leave a record out.
 - An income that has ended stays in an average until its months are over. `none-in-newest-month` shows it.
-- A balance entered some time ago gives a debt that is a little too high.
 
 ## Open questions
 
 - [?] Whether a bank gives a payee the same name and account from month to month. Not blocking: § How a rule compares says what happens when it changes. It can only be checked with the user's own data,
   outside this repository, before first use.
-- [?] Fact `payments.norway.iban_format`: the comparison of account numbers follows `src/loans/SPEC.md`. Not blocking.
+- [?] Fact `payments.norway.iban_format`: the comparison of account numbers follows `src/loans/SPEC.md` § How a matcher compares. Not blocking: if the fact turns out otherwise, a number written in
+  the other form does not fit, the money is in `unsorted` or `moneyIn`, and the user of the app writes the number in the rule as the bank delivers it.
 - [U] The names and values that the adapter `sb1` will give its fields for the other party are not decided. A route without them leaves only `description_contains` and the fallback of the name.
 - [U] That the pay is higher in the holiday-pay month and the half-tax month holds for most payers in Norway, not for all. The option `special_months` settles it per income.
 - [L] A record holds what was received, so an income from records is net.
+
+<a id="draft-reading-and-debts"></a>
+
+## Draft: reading and debts
+
+**Not approved with T130.** This is the design of the second part so far, kept for the follow-up spec task (§ Out of scope), which can still change it. Nothing is built from it: it has no
+acceptance criteria. The types of § Public API are not part of the draft.
+
+Two functions: `readBaselineData` reads the store and never writes, and `baselineDebts` (pure) makes the `LoanDebts` that `buildBaseline` takes.
+
+### Types of the second part
+
+```ts
+/** The stored data of all configured accounts and loans, checked. Financial data: never logged. */
+export type BaselineData = {
+  /** One per configured account, in config order: `input.accounts` of `buildBaseline`. */
+  readonly accounts: readonly StoredAccount[];
+  /** One per configured loan, in config order. `balances` is what `readLoanBalances` gave. */
+  readonly loans: readonly { readonly loanId: string; readonly balances: readonly LoanBalance[] }[];
+  /** One per configured account of kind `credit_card`, in config order. For show only. */
+  readonly cards: readonly CardBalance[];
+};
+
+/** What the bank says is owed on a card. `owed` below 0: the bank owes the user of the app. */
+export type CardBalance =
+  | { readonly kind: "balance"; readonly accountId: string; readonly day: IsoDate; readonly owed: Money }
+  | {
+      readonly kind: "unknown";
+      readonly accountId: string;
+      readonly reason: "not-configured" | "balance-includes-pending" | "no-balance";
+    };
+
+/** Which read failed. `id` is the id of the account or loan in the config. */
+export type BaselineReadError = {
+  readonly kind: "storage" | "stored-invalid";
+  readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
+  readonly id: string;
+};
+
+/** Reads everything that the baseline needs. Only reads the store. Never rejects. */
+export function readBaselineData(
+  store: Pick<Store, "imports" | "loanBalances">,
+  config: InstanceConfig,
+): Promise<MoneyResult<BaselineData, BaselineReadError>>;
+
+/** One debt, or the reason for none, per loan; both lists in the order of `loans`. */
+export function baselineDebts(
+  loans: readonly LoanConfig[],
+  balances: BaselineData["loans"],
+  facts: FactIndex,
+  today: IsoDate,
+): LoanDebts;
+```
+
+### Reading (`readBaselineData`)
+
+The reads are one at a time, in this order:
+
+1. for each configured account, in config order: `storedImportedTo`, then `storedRecords`;
+2. for each configured loan, in config order: `loanBalances.list`, then `readLoanBalances` on the result;
+3. for each account of kind `credit_card`, in config order: `readStoredBalances` (`src/reconcile`).
+
+All accounts are read, whatever their kind or `on_budget`: a transfer can have its other side in any of them. The day comes before the records,
+so an import at the same time can only add records that are newer than the day says, which does no harm.
+
+**The first failure ends the whole read**, and no result is built from a part of the data. A store call that gives an error, throws or rejects
+is `storage`; a document that is not valid is `stored-invalid`, and so is any other error of `readStoredBalances`. The error names the part and the id and holds nothing else.
+
+**Card balance.** Of the stored balances whose type is the `balance_type` of the bank's profile, the one with the highest number counts.
+`day` is its `day`. `owed` is its amount with the sign turned round for `balance_check.sign` `owed_negative`, and unchanged for `owed_positive`.
+Without a rule for the account the reason is that of `balanceCheckRules`; without a balance of that type it is `no-balance`. An unknown card
+balance is not a failure.
+
+A card balance is **never put in the plan**. The purchases on the card are spending already, so a debt for the same purchases would count
+them twice, and a `Debt` needs a rate, a term and a limit, which the bank's balance does not give. The user of the app enters a credit line by
+hand and can compare it with `cards`. The balances of other accounts are not used at all.
+
+### Debts from the loans (`baselineDebts`)
+
+For each loan, the first line that applies decides:
+
+| # | Condition | Result |
+|---|---|---|
+| 1 | `latestLoanBalance(balances, today)` is null | absent, `no-balance`. `principal_ore` is never used instead |
+| 2 | that balance is 0 | absent, `paid-off`; no rate is looked up |
+| 3 | `resolveLoanRate(loan.rate, today, facts)` fails, or the rate is below 0 | absent, `no-rate` |
+| 4 | `scheduleInputFromConfig` with the balance, the rate and `today` gives `term-ended` | absent, `term-ended` |
+| 5 | the schedule that the planner will build fails (below) | absent, `no-schedule` |
+| 6 | else | a debt |
+
+The debt comes from a second call of `scheduleInputFromConfig`, now with **the day of the balance** as `asOf`, because the remaining months must
+fit the balance:
+
+- `id` is `loan.id`, `label` is `loan.nickname`, `balance` is the entered balance, unchanged, and `annualRate` is the rate on `today`.
+- `amortisation` is `loan.amortisation`. `term` is `{ kind: "months", months: termMonths }` for a result of kind `term`, and
+  `{ kind: "payment", payment }` for one of kind `payment`. `feePerPayment` is `fees_per_payment_ore`.
+- `creditLimit` and `propertyValue` are null, and `otherSecuredDebt` is 0.
+
+Line 5 calls `amortisationSchedule` or `scheduleFromPayment` with the debt's values and without conventions, exactly as the planner does. Any error is
+`no-schedule`, for example a payment that does not cover the interest. So a debt in the result never stops the planner.
+
+The balance is not brought forward from its day to `today`; `balanceDay` shows how old it is, and a balance entered some time ago gives a debt that is a little too high. The dated
+extra payments and payment holidays of a loan are not used: a `Debt` has no place for them. The label of a rate from a fact is copied and never upgraded.
+
+`TypeError`, with a message that names only the argument, when `today` is not a valid calendar date or `balances` does not have exactly the given loans in their order.
+
+Config fields that exist and that this part reads: `accounts[].kind`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `loans[]`.
+
+### Synthetic examples of the second part
+
+Card `acc-003` with `balance_type` `ITAV`:
+
+| Stored balances (number, day, type, amount) | `sign` | Result |
+|---|---|---|
+| 1, 2026-04-01, ITAV, -100000 / 2, 2026-05-09, ITAV, -250000 | `owed_negative` | day 2026-05-09, `owed` 250000 |
+| the same with +250000 as number 2 | `owed_positive` | day 2026-05-09, `owed` 250000 |
+| 1, 2026-05-09, ITAV, 3000 | `owed_negative` | day 2026-05-09, `owed` -3000 |
+| 1, 2026-05-09, OTHR, -250000 | `owed_negative` | `unknown`, `no-balance` |
+| any, profile without `balance_check` | – | `unknown`, `not-configured` |
+| any, `includes_pending` true | – | `unknown`, `balance-includes-pending` |
+
+Debts, `today` 2026-05-10:
+
+| Loan | Entered balance | Result |
+|---|---|---|
+| `loan-001`: annuity, `monthly_payment_ore` 250000, rate `"6"` | 2026-04-30: 12000000 | balance 12000000, term payment 250000, `balanceDay` 2026-04-30 |
+| `loan-002`: serial, `term_months` 12, `start_date` 2026-01-01, `payment_day` 20, rate `"6"`, fee 5000 | 2026-03-31: 900000 | term 9 months (January to March were paid), fee 5000 |
+| the same with `term_months` 4 | 2026-03-31: 100000 | absent, `term-ended`: the last payment day was 2026-04-20 |
+| `loan-001` with `monthly_payment_ore` 50000 | 2026-04-30: 12000000 | absent, `no-schedule`: the first month's interest is 60000 |
+| `loan-001` | 2026-04-30: 0 | absent, `paid-off` |
+| `loan-001` | only 2026-05-11: 12000000 | absent, `no-balance` |
