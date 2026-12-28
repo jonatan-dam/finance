@@ -42,8 +42,9 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
 - [ ] RP12 The examples E26 to E30, with synthetic fixtures.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. The plan is ready for the plan gate: `docs/tasks/T122-plan.md`, 3 steps, no open questions.
-- **Done:** the plan. Commit: `T122: hand-off plan`. Earlier: the spec, and the tests for RP1 to RP12 (`T122: hand-off tests`):
+- **Phase and state:** implement phase done. All 3 steps of `docs/tasks/T122-plan.md` are finished, without a deviation.
+- **Done:** `T122: add the entry file of the restore` and `T122: add the script finance:restore`. Earlier: the spec, the plan, and the tests for RP1
+  to RP12 (`T122: hand-off tests`):
   - `src/backup-command/backup-command.exports.test.ts`: RP1, with the two changes in approved tests that RP1 names (the tests of BC1 leave out
     both entry files; the test of BE1 about `process`, `import.meta` and the clock lists both). The rest of RP1 is new tests in the same file.
   - `src/backup-command/restore-entry.start.test.ts`: RP2, RP3, RP4, RP5, RP9, RP10, RP12.
@@ -54,12 +55,15 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
 - Proof: 90 tests in 4 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 0 on 13 deliberate faults, 0 by the type check
   only. Not checked (names that existed before): 11. Slow (over 1 s): RP7 at 12 moments (3.8 s), RP8 (1.1 s), RP11 with a slow reader (1.5 s); each
   has a time limit of its own. (A test counts once, so the faults add none to the 79; every fault was noticed by a test.)
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the new file `src/backup-command/restore-main.ts`.
-- **Failing checks:** `pnpm vitest run src/backup-command`: 79 of 455 tests fail on purpose until `restore-main.ts` exists. `pnpm typecheck` and
-  `pnpm lint` pass. The other parts of `pnpm check` were not run in this phase. While a command runs in the background, the sandbox keeps
-  placeholder files that make the format check of the commit hook fail: commit when none runs.
-- **Files changed:** in this phase `docs/tasks/T122-plan.md`, `docs/STATUS.md`, this file. In the tests phase the four test files above,
-  `tests/helpers/restore-entry.ts` and `fixtures/backup-command/restore-entry-examples.json`.
+- **Next step:** the review of the branch and the merge gate. `git diff main -- package.json pnpm-lock.yaml src/backup-command/main.ts` shows one
+  added line, the script.
+- **Failing checks:** none in this task: all 455 tests in `src/backup-command` pass. `pnpm check` as one command was not run, because it stops at the
+  first failing part; every part was run separately. Types, lint, tools, golden, fixtures, secrets and public check pass. Two parts fail in the AI
+  sandbox:
+  - `pnpm test`: 9 of 13411 tests, all B11 and B14 in `src/actual-sync`, known to fail in the sandbox only (`docs/STATUS.md`).
+  - `pnpm format:check`: only an unreadable placeholder file of the sandbox. Biome passes on the tracked files.
+- **Files changed:** in this phase `src/backup-command/restore-main.ts`, `package.json`, `docs/STATUS.md`, this file. In the tests phase the four
+  test files above, `tests/helpers/restore-entry.ts` and `fixtures/backup-command/restore-entry-examples.json`.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own beside `main.ts`, for example `src/backup-command/restore-main.ts`, and not a mode of the backup command. So a scheduler
