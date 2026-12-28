@@ -72,9 +72,11 @@ there says what "unchanged", "refused" and "wrapper" mean.
 "Below" in BC12 means SPEC § Invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T119-plan.md`, 6 steps, no open questions. Commit: `T119: hand-off plan`. Earlier, in the tests phase (`T119: hand-off
-  tests`): interface stubs and the tests for BC1 to BC12. Which file covers what:
+- **Phase and state:** implement phase done; all 6 steps of the plan are built and committed.
+- **Done:** `T119: constants and lines of the backup command`, `T119: compare the backup directory with the repository`, `T119: read the config
+  and the secrets and start the backup`, `T119: run the backup command and give its exit code`. No approved test, helper, fixture, SPEC or
+  `package.json` was changed in this phase. Earlier, in the tests phase (`T119: hand-off tests`): the tests for BC1 to BC12. Which file covers
+  what:
   - `src/backup-command/backup-command.exports.test.ts`: BC1 (exports, types, imports, no `openStore`, `start.ts` alone reads secrets).
   - `src/backup-command/output.test.ts`: BC7, `backupErrorLine` for every `kind`.
   - `src/backup-command/run.refusals.test.ts`: BC2 to BC5, with every pair of two causes from different steps.
@@ -90,10 +92,13 @@ there says what "unchanged", "refused" and "wrapper" mean.
 - Proof: 147 tests in 9 files pass with the throwaway implementation. Shown to fail: 137 on the stubs, 4 on 22 deliberate faults, 1 by the type
   check only. Not checked (names that existed before): 5. Slow (over 1 s): the test of BC11 with `BEGIN EXCLUSIVE` (1.0 s, it waits for the busy
   timeout and has a time limit of its own).
-- **Next step:** the plan gate, then the implement phase, which starts with step 1 of the plan (`limits.ts` and `output.ts`).
-- **Failing checks:** `pnpm test src/backup-command src/secret-refs`: 130 of 274 tests fail and 12 are skipped, all because of the stub and the files
-  that are not built yet. `pnpm typecheck` and `pnpm lint` pass. The other parts of `pnpm check` were not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T119-plan.md`, `docs/STATUS.md` and this file.
+- **Next step:** the review and the security pass of the branch.
+- **Failing checks:** `pnpm test`: 9 of 13102 tests fail, those of B11 and B14 in `src/actual-sync`, which are known to fail in the AI sandbox only
+  (`docs/STATUS.md`); this branch changes nothing there. So `pnpm check` as one command stops at that part here. Its parts were run
+  separately, and all the others pass: `typecheck`, `lint`, `format:check` (with a message about an unreadable placeholder file of the sandbox),
+  `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`. `pnpm test src/backup-command src/secret-refs`: all 274 pass.
+- **Files changed:** `src/backup-command/` (`limits.ts`, `output.ts`, `repository.ts`, `start.ts`, `command.ts`, `index.ts`), `docs/STATUS.md` and
+  this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are those that T118 writes for the function. The spec phase of this task copies them and changes the SPEC only where it finds a
