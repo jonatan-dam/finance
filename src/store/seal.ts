@@ -25,6 +25,10 @@ const INFO_BALANCE = "finance-store/balance/v1";
 const INFO_RECORD_KEY = "finance-store/record-key/v1";
 const INFO_CONSENT = "finance-store/bank-consent/v1";
 const INFO_SENT_ALERTS = "finance-store/sent-alerts/v1";
+const INFO_BACKUP = "finance-store/backup/v1";
+
+/** The 16-byte header of a backup: its name, a zero byte and the format version 1 (T115, § Backup). */
+const BACKUP_HEADER_V1 = Buffer.from("finance-backup\0\x01", "latin1");
 
 /** Plain text sealed under `store_meta` name `key-check`. */
 export const KEY_CHECK_PLAINTEXT = "finance-store key check v1";
@@ -154,4 +158,27 @@ export function openBlob(subkey: Buffer, blob: Uint8Array, aad: Buffer): Buffer 
   } catch {
     return null;
   }
+}
+
+/** Whether `value`, as read from the `key-check` row, opens with the subkey and holds the right text. */
+export function opensKeyCheck(subkey: Buffer, value: unknown): boolean {
+  if (!(value instanceof Uint8Array)) return false;
+  return openBlob(subkey, value, KEY_CHECK_AAD)?.toString("utf8") === KEY_CHECK_PLAINTEXT;
+}
+
+/** The subkey of the backup key that seals a backup (T115, § Backup). */
+export function deriveBackupSubkey(backupKey: Uint8Array): Buffer {
+  return hkdf(backupKey, INFO_BACKUP);
+}
+
+/**
+ * The parts of a backup file in their order: header, nonce, ciphertext and tag (T115, § Backup). The
+ * header is the associated data. The parts are not joined, so that no further copy of the store is made.
+ */
+export function sealBackup(subkey: Buffer, database: Uint8Array): readonly Buffer[] {
+  const nonce = randomBytes(NONCE_BYTES);
+  const cipher = createCipheriv(CIPHER, subkey, nonce, { authTagLength: TAG_BYTES });
+  cipher.setAAD(BACKUP_HEADER_V1);
+  const ciphertext = [cipher.update(database), cipher.final()];
+  return [BACKUP_HEADER_V1, nonce, ...ciphertext, cipher.getAuthTag()];
 }

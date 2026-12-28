@@ -291,3 +291,43 @@ export type AccessLinkFile = {
   /** Deletes the file if it still holds the last link this object wrote; otherwise does nothing. */
   remove(): MoneyResult<null, AccessLinkFileError>;
 };
+
+// ---- Backup (T115): src/store/SPEC.md § Backup ----
+
+/** Arguments of `writeStoreBackup`; the caller resolves the paths and keys and gives the time. */
+export type StoreBackupOptions = {
+  /** Absolute path of the store file, no `..` segment; the `path` of `openStore`. */
+  readonly storePath: string;
+  /** The data key of the store: exactly 32 bytes. Only checked against the store; it seals nothing here. */
+  readonly storeKey: Uint8Array;
+  /** Absolute path of an existing directory for the backup, no `..` segment. */
+  readonly backupDir: string;
+  /** The backup key: exactly 32 bytes, other bytes than `storeKey`. */
+  readonly backupKey: Uint8Array;
+  /** The time of the backup; it gives the file its name. */
+  readonly now: Date;
+  /** SQLite busy timeout in milliseconds, as in `OpenStoreOptions`. */
+  readonly busyTimeoutMs: number;
+  /** Largest store that is copied, in bytes; an integer from 1 to 1073741824. */
+  readonly maxStoreBytes: number;
+};
+
+/** A written backup: the name of the file in `backupDir`, and its size in bytes. */
+export type StoreBackup = { readonly fileName: string; readonly bytes: number };
+
+/** Why no backup was written. Carries no path, key or library message. */
+export type StoreBackupError =
+  | {
+      readonly kind:
+        | "same-key"
+        | "directory-missing"
+        | "store-missing"
+        | "store-unreadable"
+        | "not-a-store"
+        | "store-too-large"
+        | "wrong-key"
+        | "damaged"
+        | "already-exists"
+        | "write-failed";
+    }
+  | { readonly kind: "schema-too-new"; readonly found: number; readonly supported: number };
