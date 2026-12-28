@@ -70,21 +70,21 @@ test", "unchanged" and "nothing restored" are in that file.
       example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress: stub, types and tests are written, but not proven. The session reached its context limit while
-  the first `pnpm test:prove` was running, so there is no `Proof:` line, and it is not known yet that every new test passes.
-- **Done:** the stub of `restoreStoreBackup` with its three types, one helper and six test files (commit `T116: hand-off tests`):
+- **Phase and state:** tests phase done: stub, types and tests are written and proven.
+- Proof: 96 tests in 6 files pass with the throwaway implementation. Shown to fail: 93 on the stubs, 1 on 28 deliberate faults, 2 by the type check
+  only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Done:** the stub of `restoreStoreBackup` with its three types, one helper and six test files (two commits `T116: hand-off tests`). The second
+  session added three tests: the hard link of step 9, and a store with `user_version` 0 and −1 that has its key check (step 7.1).
   - `src/store/restore.exports.test.ts`: RS1.
   - `src/store/restore.test.ts`: RS2, RS3, RS4 (older versions), and the examples RE1 to RE17 (RS12).
   - `src/store/restore.arguments.test.ts`: RS5, RS6.
   - `src/store/restore.errors.test.ts`: RS4 (a newer version), RS7, RS8, RS9, RS10, and the order of the steps.
-  - `src/store/restore.concurrent.test.ts`: RS11, with the name and the mode of the temporary file (step 8).
+  - `src/store/restore.concurrent.test.ts`: RS11, with the name and the mode of the temporary file (step 8) and the hard link (step 9; Linux only).
   - `src/store/restore.properties.test.ts`: the three Restore invariants.
   - RS12 (exact fields, no marker or key, no `console`) is checked in every file, through `tests/helpers/store-restore.ts` and `installGuards`.
-- **Next step:** run `pnpm test:prove`; what it needs is in the gitignored `.scratch/`. It can take longer than ten minutes, so run it in the
-  background with a longer limit. Correct what it reports and put the `Proof:` line here. Look first at RS11: it needs a round that the other
-  process wins and a round in which it sees the temporary file.
-- **Failing checks:** none known. On the committed stub, `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm public:check` pass. The new
-  tests have not been run to an end. `pnpm format:check` reported only `.mcp.json`, a placeholder of the sandbox that cannot be read.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none, apart from the new tests, which fail on the stub until the function is built. `pnpm typecheck`, `pnpm lint`,
+  `pnpm fixtures:check` and `pnpm public:check` pass, and the format check passes for `src/store` and `tests/helpers`.
 - **Files changed:** `src/store/index.ts`, `src/store/types.ts`, the six test files, `tests/helpers/store-restore.ts`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
@@ -131,3 +131,8 @@ Decided in the spec phase, which was unattended, so without an interview:
   forbidden file calls in `tests/helpers/boundaries.ts` is not used for `src/store`. Searched in `src/store` and `tests/helpers` for the export
   tests, `boundaries.js` and `linkSync`. [V] (read 2026-12-28)
 - 12 criteria, so the task is not split. The command is a follow-up task already. [U]
+
+Decided in the tests phase:
+- The hard link of step 9 is tested by the order in which names appear and disappear in the directory. A race cannot show the difference from a look
+  at the path followed by a rename, because the time in between is too short. The test runs on Linux only: other systems may report such events
+  differently [L]. [U]

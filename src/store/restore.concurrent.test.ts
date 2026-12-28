@@ -1,9 +1,9 @@
 // T116 restore: another call or another process that wants the same path (src/store/SPEC.md § Restore › steps 8 to 10;
 // § Acceptance criteria › Restore RS11). The other process creates its file with flag `wx`, so it never replaces one.
 // Console is spied in every test.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, watch, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   docA,
@@ -19,6 +19,7 @@ import { namesIn, openBackup } from "../../tests/helpers/store-backup.js";
 import {
   backedUpStore,
   expectRestoreError,
+  restoreOk,
   restoreOptions,
   RIVAL_CONTENT,
   type RivalStart,
@@ -60,6 +61,34 @@ describe("RS11 two calls with one storePath", () => {
     expect(namesIn(a.target)).toEqual(["one.db", "two.db"]);
     expect(namesIn(b.target)).toEqual([]);
   });
+});
+
+describe("Step 9: the new store gets its name by a hard link", () => {
+  // A look at the path followed by a rename could replace a file that appears in between, which is too short a time for
+  // a race to hit. The order of the names in the directory shows the difference: a rename removes the old name first.
+  it.skipIf(process.platform !== "linux")(
+    "the directory gets the temporary name and then storePath, and only then loses the temporary name",
+    async () => {
+      const setup = await backedUpStore();
+      const names: (string | null)[] = [];
+      // "rename" is the event for a name that appears or disappears.
+      const watcher = watch(setup.target, (event, name) => {
+        if (event === "rename") names.push(name);
+      });
+      try {
+        await restoreOk(restoreOptions(setup));
+        writeFileSync(join(setup.target, "end"), "synthetic");
+        await vi.waitFor(() => {
+          expect(names).toContain("end");
+        });
+      } finally {
+        watcher.close();
+      }
+      const [temporary] = names;
+      expect(temporary).toMatch(/^\.store-restore-[0-9a-f]{16}\.tmp$/);
+      expect(names).toEqual([temporary, "one.db", temporary, "end"]);
+    },
+  );
 });
 
 describe("RS11 another process that creates a file at storePath while the call runs", () => {

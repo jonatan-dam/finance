@@ -374,6 +374,14 @@ describe("RS10 not-a-store: contents sealed by the test", () => {
       () => databaseOf("CREATE TABLE other (x TEXT); DROP TABLE other;"),
     ],
     [
+      "a store with its key-check row but user_version 0 (step 7.1)",
+      ({ storePath }) => changedCopy(storePath, "PRAGMA user_version = 0"),
+    ],
+    [
+      "a store with its key-check row but user_version -1 (step 7.1)",
+      ({ storePath }) => changedCopy(storePath, "PRAGMA user_version = -1"),
+    ],
+    [
       "a database with user_version 1 and no store_meta",
       () => databaseOf("CREATE TABLE other (x TEXT); PRAGMA user_version = 1;"),
     ],
