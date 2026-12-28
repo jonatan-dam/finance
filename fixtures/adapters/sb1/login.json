@@ -1,0 +1,31 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic examples L1 to L12 in src/adapters/sb1/SPEC.md. Every address, id, token, code and lifetime is invented; the lifetimes are not those of the facts.",
+  "source": "src/adapters/sb1/SPEC.md, Synthetic examples, shared setup",
+  "options": {
+    "authorizeUrl": "https://login.example/authorize",
+    "tokenUrl": "https://login.example/token",
+    "clientAuthentication": "body",
+    "scope": null,
+    "bankParameter": null,
+    "accessTokenMinutes": 5,
+    "refreshTokenDays": 20,
+    "refreshRollsForward": false,
+    "refreshEndField": null,
+    "grantRefusedCodes": ["invalid_grant"],
+    "requestTimeoutMs": 10000
+  },
+  "clientId": "synthetic-client",
+  "clientSecret": "SECRET-SYNTH",
+  "redirectUrl": "https://app.example/cb",
+  "loginAt": "2026-03-01T10:00:00Z",
+  "refreshAt": "2026-03-11T10:00:00Z",
+  "refreshToken": "RT-1",
+  "refreshTokenUntil": "2026-03-21T10:00:00Z",
+  "good": {
+    "access_token": "AT-1",
+    "token_type": "Bearer",
+    "expires_in": 240,
+    "refresh_token": "RT-2"
+  }
+}
