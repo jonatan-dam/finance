@@ -1570,41 +1570,31 @@
     },
     {
       "id": "sb1.personal_client.api.authorize_url",
-      "value": "https://api-auth.sparebank1.no/oauth/authorize",
+      "value": "unknown",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "current",
-      "label": "V",
-      "source": {
-        "title": "SpareBank 1 open API tutorials",
-        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
-        "publisher": "SpareBank 1",
-        "published": "2024-03-26"
-      },
-      "checked_on": "2026-12-28",
-      "next_check": "2027-06-28",
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
       "trigger": null,
-      "notes": "Only the https address that the user opens in a browser to log in (OAuth authorization endpoint), without a query and with no other text, so that code can read it (T133, option authorizeUrl). Both official tutorials give the same address. The developer portal could not be read."
+      "notes": "Only the https address that the user opens in a browser to log in (OAuth authorization endpoint), without a query and with no other text, so that code can read it (T133, option authorizeUrl). Set back to a placeholder at the spec gate; docs/facts-log.md (2026-12-28) has what a check read."
     },
     {
       "id": "sb1.personal_client.api.token_url",
-      "value": "https://api-auth.sparebank1.no/oauth/token",
+      "value": "unknown",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "current",
-      "label": "V",
-      "source": {
-        "title": "SpareBank 1 personal client Python tutorial",
-        "url": "https://github.com/SpareBank1/sb1-personal-client-python-tutorial",
-        "publisher": "SpareBank 1",
-        "published": "2024-03-26"
-      },
-      "checked_on": "2026-12-28",
-      "next_check": "2027-06-28",
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
       "trigger": null,
-      "notes": "Only the https address at which a code is exchanged for tokens and a refresh token is used (OAuth token endpoint), without a query and with no other text, so that code can read it (T133, option tokenUrl). Both official tutorials give the same address. The developer portal could not be read."
+      "notes": "Only the https address at which a code is exchanged for tokens and a refresh token is used (OAuth token endpoint), without a query and with no other text, so that code can read it (T133, option tokenUrl). Set back to a placeholder at the spec gate; docs/facts-log.md (2026-12-28) has what a check read."
     },
     {
       "id": "sb1.personal_client.api.client_authentication",
@@ -1636,22 +1626,17 @@
     },
     {
       "id": "sb1.personal_client.api.bank_parameter",
-      "value": "finInst",
+      "value": "unknown",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "current",
-      "label": "V",
-      "source": {
-        "title": "SpareBank 1 open API tutorials",
-        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
-        "publisher": "SpareBank 1",
-        "published": "2024-03-26"
-      },
-      "checked_on": "2026-12-28",
-      "next_check": "2027-06-28",
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
       "trigger": null,
-      "notes": "Only the name of the parameter with which the login address names the bank within the group, or exactly 'none' when there is none. Never a value for one bank: that is instance config (T133, option bankParameter). The Python tutorial calls the parameter optional."
+      "notes": "Only the name of the parameter with which the login address names the bank within the group, or exactly 'none' when there is none. Never a value for one bank: that is instance config (T133, option bankParameter). Set back to a placeholder at the spec gate; docs/facts-log.md (2026-12-28) has what a check read."
     },
     {
       "id": "sb1.personal_client.api.grant_refused_codes",
@@ -1725,22 +1710,17 @@
     },
     {
       "id": "sb1.personal_client.api.base_url",
-      "value": "https://api.sparebank1.no",
+      "value": "unknown",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "current",
-      "label": "V",
-      "source": {
-        "title": "SpareBank 1 open API tutorials",
-        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
-        "publisher": "SpareBank 1",
-        "published": "2024-03-26"
-      },
-      "checked_on": "2026-12-28",
-      "next_check": "2027-06-28",
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
       "trigger": null,
-      "notes": "Only the https origin of the Accounts and Transactions APIs, without a path or trailing slash and with no other text, so that code can read it (T133, option baseUrl). Both official tutorials give the same origin. The developer portal could not be read."
+      "notes": "Only the https origin of the Accounts and Transactions APIs, without a path or trailing slash and with no other text, so that code can read it (T133, option baseUrl). Set back to a placeholder at the spec gate; docs/facts-log.md (2026-12-28) has what a check read."
     },
     {
       "id": "sb1.personal_client.api.accept_header",

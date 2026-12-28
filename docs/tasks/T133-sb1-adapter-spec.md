@@ -81,8 +81,14 @@ are in the SPEC, § Synthetic examples. Fetching and parsing has no criteria her
 - **Done:** the task is split after the runner's check of its size. `src/adapters/sb1/SPEC.md` now specifies login, tokens and HTTP client (LT1 to LT12, 12 criteria);
   fetching and parsing is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope. The lines
   about this adapter in its `CLAUDE.md` and in the SPECs of ingest and the import command agree with that. From the session before: 24 facts
-  `sb1.personal_client.api.*` with the label [?]. Commits: `T133: hand-off spec` (two).
-- **Next step:** the spec gate. Then the new facts are checked (`pnpm task facts --auto`, or `pnpm task facts` with their ids), and T134 follows.
+  `sb1.personal_client.api.*` with the label [?]. This session: the four facts that the gate refused (`authorize_url`, `token_url`, `bank_parameter`, `base_url`) are
+  placeholders again; no rule or criterion changed. Commits: `T133: hand-off spec` (three).
+- **Cause of the refusal:** no spec session gave the four values. The runner's own fact step did (commit `T133: check facts`, two checks, `docs/facts-log.md` 2026-12-28).
+  `unblock` in `scripts/task.mjs` then keeps only some keys of the task's automatic state, and `facts`, the record of that step, is not one of them, so the gate took the
+  values for unchecked ones. A role session cannot repair the runner. It can happen again to any task that is unblocked after its fact step.
+- **Next step:** the spec gate, then T134. The runner does not check the four facts again by itself before 2027-06-28, because it tried them on 2026-12-28. Before first
+  use, and best after the merge: `pnpm task facts sb1.personal_client.api.authorize_url sb1.personal_client.api.token_url sb1.personal_client.api.bank_parameter sb1.personal_client.api.base_url`.
+  Until then `docs/facts-log.md` says that they have a value and `data/facts.json` says that they are unknown; the second one counts.
 - **Failing checks:** `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail, as they do inside the AI sandbox (`docs/STATUS.md`); the other 13490 pass. Every other part
   of `pnpm check` was run by itself and passes.
 - **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`, `data/facts.json`, `docs/STATUS.md`,
@@ -116,6 +122,8 @@ the follow-up spec task can still change it:
 - The criteria RD1 to RD12 of the last session were never approved, and are removed from the SPEC and from this file. The rules, types and examples for them stay in
   the SPEC as a draft that is marked as not approved, because T134 needs to see what is planned for an account, and the follow-up task starts from it. [U]
 - The 24 new facts stay in `data/facts.json`, also those of the second part: they must be checked before its spec task can start. [U]
+- Four of them had a value from the runner's fact step and are set back to "unknown" and [?], as the spec gate asked, although two checks had confirmed them. T135 needs no
+  checked fact, so nothing waits for them before first use. [U]
 - The types of requests, transport errors and log entries keep the values for reading ("GET", three `op` names), so that the second part changes no approved type. [U]
 - The login follows the names of RFC 6749. [L] (not read again in this session) A checked fact that differs changes the SPEC before first use. So T135 needs no checked fact
   to be built, only invented options; first use waits for the facts. [U]

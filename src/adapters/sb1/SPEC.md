@@ -404,7 +404,7 @@ Not planned here:
 ## Open questions
 
 - Every fact `sb1.personal_client.api.*` is [?] (added 2026-12-28, to be checked from that day). The two tables of facts say what each one holds up. What no
-  public source gives is checked by hand by the user of the app.
+  public source gives is checked by hand by the user of the app. `docs/facts-log.md` (2026-12-28) has what a first check read; no rule here relies on it.
 - Whether a refresh gives a new period [?] (an older page said 6 months [U]), and whether the old refresh token still works after a lost answer [?]. The rules
   above hold in both cases.
 - The open questions of the second part are at the end of the draft.
