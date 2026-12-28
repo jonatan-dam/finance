@@ -56,15 +56,16 @@ describe("BU1 index.ts exports writeStoreBackup and its three types; Store keeps
     >();
   });
 
-  it("Store has the same fields as before, in the type and in an open store", async () => {
+  it("Store has the same fields as before and loanBalances (T128), in the type and in an open store", async () => {
     expectTypeOf<keyof Store>().toEqualTypeOf<
-      "scenarios" | "pushedLists" | "imports" | "consents" | "sentAlerts" | "close"
+      "scenarios" | "pushedLists" | "imports" | "consents" | "sentAlerts" | "loanBalances" | "close"
     >();
     const { store: open } = await freshStore();
     expect(Object.keys(open).sort()).toEqual([
       "close",
       "consents",
       "imports",
+      "loanBalances",
       "pushedLists",
       "scenarios",
       "sentAlerts",

@@ -51,14 +51,14 @@ export const RESTORE_TEXTS: Readonly<Record<RestoreKind, string>> = {
   "write-failed":
     "the store could not be written; its directory must be writable, on a file system with hard links",
   "format-too-new": "the backup has format version 2, and this app knows up to version 1",
-  "schema-too-new": "the store in the backup has version 6, and this app knows up to version 5",
+  "schema-too-new": "the store in the backup has version 7, and this app knows up to version 6",
 };
 export const RESTORE_KINDS = Object.keys(RESTORE_TEXTS) as readonly RestoreKind[];
 
 /** The error with this `kind`, with the versions of `RESTORE_TEXTS`. */
 export function restoreErrorOf(kind: RestoreKind): StoreRestoreError {
   if (kind === "format-too-new") return { kind, found: 2, supported: 1 };
-  if (kind === "schema-too-new") return { kind, found: 6, supported: 5 };
+  if (kind === "schema-too-new") return { kind, found: 7, supported: 6 };
   return { kind };
 }
 

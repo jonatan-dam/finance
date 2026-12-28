@@ -44,13 +44,28 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
 - [ ] LB9 The examples L1 to L9 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Loan balances of `src/store/SPEC.md` with its criteria (LB1 to LB9), invariants, examples (L1 to L9), out of scope and open questions; the older
-  criteria and examples that name the schema version, there and in the SPECs of the check command and the backup command; one rule in
-  `src/store/CLAUDE.md`. Commit: `T128: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase. It starts from the list of approved files under "Loan balances (T128)" in § Acceptance criteria.
-- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/check-command/SPEC.md`, `src/backup-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress: all tests are written, but they are not proven yet.
+- **Done:** the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests. Commit: `T128: hand-off tests`.
+  - `src/store/loan-balances.open.test.ts`: LB1 (exports, required field, the repositories leave each other's rows alone) and LB2 (migration 6, stores of
+    version 1 to 5, a version that is too new, a table in the way, another key).
+  - `src/store/loan-balances.test.ts`: LB3 (order, each loan on its own, any JSON value, copies), LB4 (two stores, two processes, the highest number, a write
+    lock) and LB9 (L1 to L9, on one open store and with a reopen before every call).
+  - `src/store/loan-balances.encryption.test.ts`: LB5 (no plain text, the stored form, different blobs) and LB6 (entries that cannot be read or are missing).
+  - `src/store/loan-balances.arguments.test.ts`: LB7 (both arguments, their order, after `close()`). Every test file spies on `console`.
+  - `src/store/loan-balances.backup.test.ts`: LB8 (entries of two loans, and a store of version 5).
+  - `src/store/loan-balances.properties.test.ts`: the three invariants of § Invariants, Loan balances.
+  - Helpers: `tests/helpers/loan-balances.ts`, and `loan-balances-child.ts` for the tests with another process.
+- **Approved tests amended by LB2:** the files that the SPEC lists under "Loan balances (T128)", only for the versions (6, too new is 7), the tables, the fields
+  and the entry that fills the new table.
+- **Next step:** run `pnpm test:prove` again (in the background, it takes minutes). `.scratch/` holds what it needs. Repair what it names, put its `Proof:` line
+  here, and end the tests phase.
+- **Failing checks:** `pnpm test:prove` was run once and gave NOT PROVEN: one approved test of BU3 in `src/store/backup.test.ts` still expected version 5. That
+  line now says 6, but the proof was not run again, so the faults have not been checked yet. `pnpm typecheck` and lint of the changed folders passed before
+  that edit; `pnpm fixtures:check` and `pnpm public:check` pass. The new tests fail on the stubs, as they must until the implement phase.
+- **Files changed:** `index.ts`, `types.ts`, the six `loan-balances.*test.ts` files and the amended tests in `src/store`; `run.results.test.ts` in
+  `src/check-command`; `run.errors.test.ts`, `run.examples.test.ts` and `run.properties.test.ts` in `src/backup-command`; in `tests/helpers`
+  `loan-balances.ts`, `loan-balances-child.ts`, `import-data.ts`, `store-backup.ts`, `backup-command.ts`, `backup-entry.ts` and `restore-command.ts`;
+  `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - Amounts are sealed. Which columns are plain text is decided in the spec phase by the rule of ADR 0011: only what a query needs, and nothing with financial
@@ -81,3 +96,10 @@ Decided in the spec phase (unattended, so each is the recommended option):
 - The fixed output of the restore command does not name loan balances. That is another module, so it is a follow-up task, needed before the command that
   enters balances is used: Backup command: name the loan balances after a restore. [U]
 - 9 acceptance criteria, so no split. No config option, no public fact and no ADR: ADR 0011 covers sealed values with plain ids and numbers. [U]
+
+Decided in the tests phase (unattended):
+- The stub adds `loanBalances` in `index.ts`, around `openStore`, because this phase may not change `open.ts`. The implementation moves the field to
+  `types.ts` and `open.ts` and removes the stub, as in T109. [U]
+- "The message names `loanId` or `document`" is tested as: it has that word, and not the other one. [U]
+- `list` still reads while another connection holds a write lock, because the SPEC makes it a plain read. [U]
+- That `add` reads the highest number under the write lock is tested with another process that holds the lock, inserts an entry and then commits. [U]

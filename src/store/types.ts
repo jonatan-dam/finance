@@ -168,6 +168,16 @@ export type Store = {
   close(): void;
 };
 
+// ---- Loan balances (T128): src/store/SPEC.md § Loan balances ----
+
+/** The entered balances of each loan. Entries are only added. Each call is atomic; documents are encrypted at rest. */
+export type LoanBalanceRepository = {
+  /** Every document of the loan, in the order in which they were added; `[]` when there is none. */
+  list(loanId: string): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds one document after all others of the loan. */
+  add(loanId: string, document: unknown): Promise<MoneyResult<null, RepositoryError>>;
+};
+
 // ---- Pushed lists (T061): src/store/SPEC.md § Pushed lists ----
 
 /** The `pushed` list of each configured account. Each call is atomic; lists are encrypted at rest. */
