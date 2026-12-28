@@ -166,6 +166,10 @@
     "key_ref": "secret:store-key",
     "tables_dir": "/var/lib/example-app/tables"
   },
+  "backup": {
+    "dir": "/var/lib/example-app/backups",
+    "key_ref": "secret:backup-key"
+  },
   "planner": {
     "savings": { "kind": "percent", "percent": "10" },
     "past_spending_months": 6
