@@ -69,7 +69,7 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   RFC 6749 or from the rules for errors, the SPEC and the code change first.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; steps 1 to 6 of the plan are built and committed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** login, token exchange, refresh, client credentials and HTTP client. Commits: `T135: HTTP client and client credentials` (steps 1 and 2) and
   `T135: login, token exchange and refresh` (steps 3 to 5). All 463 tests in `src/adapters/sb1` pass. No test, helper, fixture, SPEC, `types.ts` or `package.json` was changed.
 - **Next step:** the code review and the security review of the branch. The security review looks at the comparison of `state` in `src/adapters/sb1/login.ts`, which no test can judge.
