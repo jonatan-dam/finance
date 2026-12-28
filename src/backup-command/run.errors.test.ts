@@ -63,11 +63,11 @@ describe("BC7 a command that writes no backup", () => {
       },
     ],
     [
-      "a store with user_version 7",
+      "a store with user_version 8",
       "schema-too-new",
       (w) => {
         withRaw(w.storePath, (db) => {
-          db.exec("PRAGMA user_version = 7");
+          db.exec("PRAGMA user_version = 8");
         });
       },
     ],

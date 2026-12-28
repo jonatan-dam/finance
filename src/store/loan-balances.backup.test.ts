@@ -67,7 +67,7 @@ describe("LB8 a backup that is restored to another path", () => {
     expect(fileSha(setup.storePath)).toBe(sha);
   });
 
-  it("a store of version 5 gives a backup and a restored file of version 5 with the same rows; openStore then gives version 6 and an empty list for every loan", async () => {
+  it("a store of version 5 gives a backup and a restored file of version 5 with the same rows; openStore then gives version 7 and an empty list for every loan", async () => {
     const dir = tempDir();
     const list = { accountId: "acc-001", actualAccountId: "act-001", ids: ["r1"] };
     makeVersion5Store(storePath(dir), keyK(), { id: ID, document: docA() }, list);
@@ -81,7 +81,7 @@ describe("LB8 a backup that is restored to another path", () => {
     expect(describeDatabase(storePath(dir))).toEqual(original);
 
     const restored = await openOk({ ...optionsFor(dir), path });
-    expect(userVersion(path)).toBe(6);
+    expect(userVersion(path)).toBe(7);
     expect(describeDatabase(path).rows).toEqual(original.rows);
     for (const loanId of LOANS)
       expect(okOf(await restored.loanBalances.list(loanId))).toStrictEqual([]);

@@ -230,3 +230,15 @@ export function serialiseDocument(document: unknown, name = "document"): string 
   if (text === undefined) throw new TypeError(`${name} must be serialisable as JSON`);
   return text;
 }
+
+/**
+ * The JSON text of each element of `documents`, in order (§ Investment entries, T137). Throws `TypeError` unless it
+ * is an array of which every element can be written. The message never says which element was refused.
+ */
+export function serialiseDocuments(documents: unknown): string[] {
+  if (!Array.isArray(documents)) throw new TypeError("documents must be an array");
+  // Not `documents.map`, which skips a hole: here a hole reads as `undefined`, so it is refused.
+  return Array.from(documents as readonly unknown[], (document) =>
+    serialiseDocument(document, "documents"),
+  );
+}

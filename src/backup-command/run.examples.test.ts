@@ -121,13 +121,13 @@ describe("BC12 the examples of the SPEC", () => {
   it("E10 newer store", async () => {
     const w = await world("scenario");
     withRaw(w.storePath, (db) => {
-      db.exec("PRAGMA user_version = 7");
+      db.exec("PRAGMA user_version = 8");
     });
     expect(await command(w)).toMatchObject({
       code: 2,
       out: [],
       err: [
-        "no backup written: schema-too-new, the store has version 7, and this app knows up to version 6",
+        "no backup written: schema-too-new, the store has version 8, and this app knows up to version 7",
       ],
     });
   });

@@ -2256,6 +2256,34 @@
       "notes": "Placeholder from T085 (balance check). For the balance_type codes of enable_banking.api.balances: which ones include pending items, what sign the amount has when the account owes money, and what reference_date means."
     },
     {
+      "id": "enable_banking.api.transaction_payment_reference",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
+      "trigger": null,
+      "notes": "Placeholder from T129 (loan payment detection). Whether the transaction schema of the API has a field for a structured payment reference (in Norway the KID), apart from remittance_information, and what the field is called."
+    },
+    {
+      "id": "payments.norway.iban_format",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-03-28",
+      "trigger": null,
+      "notes": "Placeholder from T129 (loan payment detection). How a Norwegian IBAN is built: its length, the country code and check digits, and whether the rest is exactly the 11-digit national account number."
+    },
+    {
       "id": "lending.regulation.in_force",
       "value": "Forskrift om finansforetakenes utlånspraksis (utlånsforskriften), FOR-2020-12-09-2648, Finansdepartementet, hjemmel finansforetaksloven § 1-7. In force 2021-01-01; last amended by FOR-2024-12-04-2925 (in force 2024-12-31). No end date in the regulation text.",
       "unit": "text",

@@ -1,7 +1,7 @@
 // T015 scenarios: openStore, the schema version and the key check (src/store/SPEC.md § Acceptance
 // criteria › Scenarios, Schema and Encryption (T015) › Open, schema and encryption S9–S14, S18;
 // § Schema; § Scenarios › Rules › Open; § Synthetic examples › Scenarios rows 1, 12, 13). S9 and S12
-// as amended in T128 (LB2): the schema version is now 6, with the tables of migrations 1 to 6. Database
+// as amended in T137 (IS2): the schema version is now 7, with the tables of migrations 1 to 7. Database
 // files are prepared and inspected through a raw node:sqlite connection of the test. Every returned
 // error is checked for exact fields and synthetic markers (S37); console is spied (S38).
 import { chmodSync, mkdirSync, writeFileSync } from "node:fs";
@@ -56,7 +56,7 @@ function rawDatabase(path: string, sql: string): void {
   });
 }
 
-describe("S9 (amended in T128) a new store: directory 0o700, file 0o600, user_version 6, tables and key check", () => {
+describe("S9 (amended in T137) a new store: directory 0o700, file 0o600, user_version 7, tables and key check", () => {
   it.skipIf(IS_WINDOWS)(
     "creates the missing directory and file with the SPEC modes (example 1)",
     async () => {
@@ -68,10 +68,10 @@ describe("S9 (amended in T128) a new store: directory 0o700, file 0o600, user_ve
     },
   );
 
-  it("user_version is 6; exactly the tables of migrations 1 to 6; the key-check row exists", async () => {
+  it("user_version is 7; exactly the tables of migrations 1 to 7; the key-check row exists", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(6);
+    expect(userVersion(path)).toBe(7);
     expect(tableNames(path)).toEqual(ALL_TABLES);
     const names = withRaw(
       path,
@@ -85,12 +85,12 @@ describe("S9 (amended in T128) a new store: directory 0o700, file 0o600, user_ve
     expect(names).toEqual(["key-check"]);
   });
 
-  it("creates missing parent directories recursively (user_version 6)", async () => {
+  it("creates missing parent directories recursively (user_version 7)", async () => {
     const dir = tempDir();
     const path = join(dir, "a", "b", "app.db");
     const store = await openOk(optionsFor(dir, { path }));
     store.close();
-    expect(userVersion(path)).toBe(6);
+    expect(userVersion(path)).toBe(7);
   });
 });
 
@@ -157,29 +157,29 @@ describe("S11 reopen: the same key gives the earlier scenarios, another key give
   });
 });
 
-describe("S12 (amended in T128) a newer schema is refused: schema-too-new, nothing written", () => {
-  it("a store whose user_version the test set to 7 (example 13, amended in T128)", async () => {
+describe("S12 (amended in T137) a newer schema is refused: schema-too-new, nothing written", () => {
+  it("a store whose user_version the test set to 8 (example 13, amended in T137)", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 7");
+      db.exec("PRAGMA user_version = 8");
     });
     const sha = fileSha(path);
     const r = await openStore(optionsFor(dir));
-    expectError(r, { kind: "schema-too-new", found: 7, supported: 6 });
+    expectError(r, { kind: "schema-too-new", found: 8, supported: 7 });
     expect(fileSha(path)).toBe(sha);
-    expect(userVersion(path)).toBe(7);
+    expect(userVersion(path)).toBe(8);
   });
 
-  it("a raw database with user_version 7 and an unrelated table (amended in T128)", async () => {
+  it("a raw database with user_version 8 and an unrelated table (amended in T137)", async () => {
     const dir = tempDir();
     const path = storePath(dir);
-    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 7;");
+    rawDatabase(path, "CREATE TABLE future_table (x BLOB); PRAGMA user_version = 8;");
     const sha = fileSha(path);
     expect(await openErr(optionsFor(dir))).toStrictEqual({
       kind: "schema-too-new",
-      found: 7,
-      supported: 6,
+      found: 8,
+      supported: 7,
     });
     expect(fileSha(path)).toBe(sha);
   });

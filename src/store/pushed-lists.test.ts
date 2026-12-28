@@ -91,22 +91,22 @@ describe("PL1 index.ts exports the type PushedListRepository, and an open store 
   });
 });
 
-describe("PL2 (amended in T128) migration 2: the table pushed_lists; user_version is now 6", () => {
-  it("a new store has user_version 6 and exactly the tables of migrations 1 to 6, with no list", async () => {
+describe("PL2 (amended in T137) migration 2: the table pushed_lists; user_version is now 7", () => {
+  it("a new store has user_version 7 and exactly the tables of migrations 1 to 7, with no list", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(6);
+    expect(userVersion(path)).toBe(7);
     expect(tableNames(path)).toEqual(ALL_TABLES);
     expect(listRows(path)).toEqual([]);
   });
 
-  it("a version-1 store made by the test opens with ok, is then at version 6 with pushed_lists, and its scenario reads back unchanged", async () => {
+  it("a version-1 store made by the test opens with ok, is then at version 7 with pushed_lists, and its scenario reads back unchanged", async () => {
     const dir = tempDir();
     const options = optionsFor(dir);
     makeVersion1Store(options.path, options.key, { id: ID, document: docA() });
     expect(userVersion(options.path)).toBe(1);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(6);
+    expect(userVersion(options.path)).toBe(7);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(await store.scenarios.get(ID)).toStrictEqual({
       ok: true,
@@ -117,17 +117,17 @@ describe("PL2 (amended in T128) migration 2: the table pushed_lists; user_versio
     expectList(await listsOf(store).get("acc-001", "act-001"), ["r1"]);
   });
 
-  it("a database with user_version 7 gives schema-too-new, found 7, supported 6, and its file bytes are unchanged", async () => {
+  it("a database with user_version 8 gives schema-too-new, found 8, supported 7, and its file bytes are unchanged", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 7");
+      db.exec("PRAGMA user_version = 8");
     });
     const sha = fileSha(path);
     expectError(await openStore(optionsFor(dir)), {
       kind: "schema-too-new",
-      found: 7,
-      supported: 6,
+      found: 8,
+      supported: 7,
     });
     expect(fileSha(path)).toBe(sha);
   });

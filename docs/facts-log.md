@@ -1328,3 +1328,34 @@ a9aca93, 2024-03-25); "Python" is https://github.com/SpareBank1/sb1-personal-cli
 - sb1.personal_client.api.amount_format: not confirmed by a second check; the old value stays.
 - sb1.personal_client.api.balance_fields: not confirmed by a second check; the old value stays.
 - sb1.personal_client.api.error_responses: not confirmed by a second check; the old value stays.
+## 2026-12-28 — reverify enable_banking.api.transaction_payment_reference payments.norway.iban_format (T129 placeholders)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes.
+- enable_banking.api.transaction_payment_reference: "unknown"/? -> reference_number, with reference_number_schema (NORF
+  for the KID)/V, status current. next_check 2027-06-28 (no trigger).
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated, so `published` stays null, as for the
+  other facts from this page). Quotes: Transaction.reference_number (optional) "Credit transfer reference number (also
+  known as the creditor reference or the structured creditor reference)."; "The value is set when it is known that the
+  transaction data contains a reference number" "(in either ISO 11649 or another format)."; "If the format is known it is
+  provided in the reference_number_schema field."; reference_number_schema (optional) "Indicates what kind of reference
+  number is used."; ReferenceNumberScheme NORF "Norwegian KID (OCR)"; remittance_information "When it is known that
+  remittance information contains a reference number (either based on ISO 11649 or a local scheme)," "the reference number
+  is also available via the `reference_number` field."
+  Not stated: which banks fill the field. The FAQ https://enablebanking.com/docs/faq/ and the Norway page
+  https://enablebanking.com/docs/markets/no/ (both undated) say nothing about it.
+- payments.norway.iban_format: "unknown"/? -> "unknown"/?, status unknown. next_check 2027-03-28 (no trigger).
+  The sources that define the format were not read. The session's permissions refused the fetch of the IBAN registry
+  (https://www.swift.com/swift-resource/11971/download) and of two Bits pages
+  (https://bits.no/document/standard-for-kontonummer-i-norsk-banknaering-ver10/ and
+  https://bits.no/infrastruktur/iban/). A report on account number portability
+  (https://www.regjeringen.no/globalassets/upload/fin/fma/rapport_kontonummerportabilitet.pdf, dated 2007-06-15 in the
+  search result) was fetched, but its PDF text could not be read here.
+  Read, but not enough for a label: Skatteetaten pages (undated) that give IBANs of its own accounts and do not define the
+  format. https://www.skatteetaten.no/en/person/payment-and-collection/tema/fines-penalty-notices-and-traffic-fees/pay/:
+  "the first two characters are letters, the remaining are numbers".
+  https://www.skatteetaten.no/en/business-and-organisation/vat-and-duties/vat/paying-vat/create-kid-number/ gives two
+  accounts in both forms; each IBAN is NO, two digits and the 11 digits of the account number (the numbers are left out
+  here).
+  Search summaries of the registry and of the Bits standard give the same form: 15 characters, NO, two check digits and
+  the 11-digit account number. They are not used as a source. No contradiction was seen.
+- enable_banking.api.transaction_payment_reference: not confirmed by a second check; the old value stays.
