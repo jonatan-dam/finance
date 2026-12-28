@@ -81,7 +81,7 @@ These are the criteria of the files, which T125 builds. This task itself has no 
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the SPEC and `CLAUDE.md` of `src/deployment` (DP1 to DP12, invariants, examples E1 to E7, a check by hand H1 to H10).
   Commit: `T124: hand-off spec`.
 - **Next step:** the spec gate. After the merge T125 builds the files and their tests, and then T126 writes the install guide.
