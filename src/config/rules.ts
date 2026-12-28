@@ -3,7 +3,7 @@
 // that have the right type; the schema reports wrong types.
 
 import { childPath } from "./issues.js";
-import { ID_PATTERN, isValidIsoDate } from "./schema.js";
+import { ID_PATTERN, isValidIsoDate, SECRET_REF_PATTERN } from "./schema.js";
 import type { ConfigIssue, ConfigIssueKind } from "./types.js";
 
 type Obj = Readonly<Record<string, unknown>>;
@@ -333,6 +333,20 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
       }
       seen.add(h);
     });
+  }
+
+  // The backup key is a secret of its own (T117). An invalid reference is left to the schema, so it
+  // gives one issue, not two. The message never shows the reference.
+  const { store, backup } = input;
+  if (isObj(store) && isObj(backup)) {
+    const ref = backup.key_ref;
+    if (typeof ref === "string" && SECRET_REF_PATTERN.test(ref) && ref === store.key_ref) {
+      add(
+        "invalid-schema",
+        "backup.key_ref",
+        "key_ref must name another secret than store.key_ref",
+      );
+    }
   }
 
   return issues;

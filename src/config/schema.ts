@@ -22,8 +22,8 @@ export const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
  * import facts.
  */
 export const FACT_ID_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9][a-z0-9_-]*)*$/;
-/** `secret:<name>` (SPEC). */
-const SECRET_REF_PATTERN = /^secret:[a-z0-9][a-z0-9-]*$/;
+/** `secret:<name>` (SPEC); rules.ts compares only references that match it (T117). */
+export const SECRET_REF_PATTERN = /^secret:[a-z0-9][a-z0-9-]*$/;
 /** Non-negative decimal string; the sign and exponent forms are rejected before parsePercent. */
 const DECIMAL_PATTERN = /^[0-9]+(\.[0-9]+)?$/;
 /** HH:MM, 00:00–23:59 (SPEC). */
