@@ -164,6 +164,8 @@ export type Store = {
   readonly consents: ConsentRepository;
   /** The keys of the alerts that were sent (T109, SPEC § Sent alerts). */
   readonly sentAlerts: SentAlertRepository;
+  /** The entered balances of each loan (T128, SPEC § Loan balances). */
+  readonly loanBalances: LoanBalanceRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
 };
