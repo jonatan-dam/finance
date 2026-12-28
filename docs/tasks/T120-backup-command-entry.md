@@ -64,10 +64,9 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
 - [ ] BE12 The examples E11 to E15 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** the plan, `docs/tasks/T120-plan.md`: 3 steps, no open question (`T120: hand-off plan`). Earlier: the spec phase (`T120: hand-off spec`),
-  and the tests of BE1 to BE12, proven (`T120: hand-off tests`). No stub was needed:
-  `index.ts` and `types.ts` do not change, and `main.ts` exports nothing. Without `main.ts` the 79 new tests fail with `not implemented`.
+- **Phase and state:** implement phase done; all 3 steps of the plan are finished, without deviations.
+- **Done:** `T120: add the entry file of the backup command` and `T120: add the script finance:backup`. Earlier: `T120: hand-off spec`,
+  `T120: hand-off tests` and `T120: hand-off plan`. The approved tests are unchanged:
   - `src/backup-command/backup-command.exports.test.ts` (changed): BE1 (`main.ts` exists, exports nothing, what it imports and uses, imported
     by no file). The tests of BC1 now leave out `main.ts`; nothing else in them changed.
   - `src/backup-command/entry.start.test.ts`: BE2, BE3, BE4, BE5, BE9, BE10, and the examples E11 to E15 of BE12.
@@ -81,11 +80,12 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
   (1.0 s), BE8 (1.1 s), BE11 with a slow reader (1.5 s).
 - **Not covered by a test:** the `package.json` half of BE1 (the script `finance:backup`, no other changed script). The proof cannot change
   `package.json`, so the review checks it by reading, as for T081 and T094. B15 pins the dependencies.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, `src/backup-command/main.ts`.
-- **Failing checks:** `pnpm vitest run src/backup-command`: 79 of 225 tests fail, as they must until `main.ts` exists. `pnpm typecheck` and `pnpm lint`
-  pass. The plan phase did not run the other checks of the whole repository. In the tests phase `pnpm format:check` named only a placeholder file of
-  the AI sandbox that cannot be read.
-- **Files changed:** plan phase: `docs/tasks/T120-plan.md`, `docs/STATUS.md` and this file. Tests phase: the six files above.
+- **Next step:** the review and the security pass of the branch. The review reads `git diff main -- package.json`: one added line.
+- **Failing checks:** `pnpm test`: 9 of 13181 tests fail, all of B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` lists as failing in the AI
+  sandbox only. Outside it they were not run in this phase. The parts of `pnpm check` were run one by one, because `check` stops at the first
+  failing part. The others pass: types, lint, format, tooling tests, golden, fixtures, secrets and public check. All 225 tests of
+  `src/backup-command` pass. `pnpm format:check` still names a placeholder file of the AI sandbox that cannot be read, but it passes.
+- **Files changed:** implement phase: `src/backup-command/main.ts`, `package.json`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own, as for the other commands, so that the function stays testable without a process. [U]
