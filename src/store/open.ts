@@ -136,6 +136,7 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     importKeys: subkeys.importData,
     consentKey: subkeys.consent,
     sentAlertsKey: subkeys.sentAlerts,
+    loanBalanceKey: subkeys.loanBalance,
     maxScenarioBytes,
     closed: false,
   };
