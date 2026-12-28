@@ -29,10 +29,33 @@ Not in this task:
 - Any change to the tables, documents and calls that exist, or to the format of a backup.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/store/SPEC.md` § Acceptance criteria, Investment entries (T137), which has the full text and the list of the approved test files and helpers that
+change. The schema version becomes 7, which amends S9, S12, PL2, IM2, CO2, SA2, LB2, LB8, BU8, RS4, Scenarios examples 1 and 13, U12 and RE16 there, the lists of
+fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 and E10 of `src/backup-command/SPEC.md`. The implementer changes no test.
+
+- [ ] IS1 The type `InvestmentEntryRepository` is exported, an open store has `investmentEntries` with exactly `list` and `add`, and the repositories leave
+      each other's rows alone.
+- [ ] IS2 Migration 7: a new store has version 7 and the table of the SPEC; stores of version 1 to 6 are migrated with no earlier row changed; version 8 is too
+      new; a table in the way gives `open-failed` at version 6; another key changes nothing.
+- [ ] IS3 `list` and `add` behave as in the examples, also after a reopen: the order given over several calls, 2 000 documents in one call, any JSON value, no
+      shared objects.
+- [ ] IS4 All or none: a refused row, too few numbers left or a held write lock gives `storage` and changes no row; the same call works when the cause is gone.
+- [ ] IS5 Two open stores, and two processes with 10 calls of 3 entries each, lose no entry, and the entries of a call stay together. `list` never shows rows
+      that are not committed.
+- [ ] IS6 No marker, name, id, day, amount or key byte in a file of the store directory; the stored form is that of the SPEC; equal documents give different blobs.
+- [ ] IS7 An entry that was changed, moved, sealed for another purpose, is no JSON or is missing before the last one gives `storage` from `list`; `add` still
+      works and changes no row that was there.
+- [ ] IS8 A backup that is restored has the entries and takes new ones; a store of version 6 is copied and restored as it is.
+- [ ] IS9 `TypeError` for anything but an array of documents that can be written, no value in a message, `storage` after `close()`, no `console`.
+- [ ] IS10 The examples J1 to J10 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** `src/store/SPEC.md` § Investment entries with rules, IS1 to IS10, invariants, examples J1 to J10, out of scope and open questions; the amendments for schema version 7 in
+  the older criteria and examples there, in `src/backup-command/SPEC.md` and in `src/check-command/SPEC.md`; two rules in `src/store/CLAUDE.md`. Commit: `T137: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: the tests of IS1 to IS10 and the approved files that the SPEC lists under Investment entries (T137).
+- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
+- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/backup-command/SPEC.md`, `src/check-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Names of funds, days and amounts are sealed. Plain text is only what a query needs, and nothing with financial detail (ADR 0011). [U]
@@ -44,3 +67,19 @@ Not started.
 - A backup copies the whole store, so it holds the new table without a change to `writeStoreBackup`. A test shows that a restored store still has the entries. [U]
 - Approved tests that name the newest schema version have to follow the new one, also those of the check and backup commands, as in T128. The SPEC lists them, and the tests phase changes only those lines. [U]
 - The risk is security: the task adds sealed private data to the store. [U]
+
+Decided in the spec phase (unattended, so each is the recommended option):
+- The repository is `investmentEntries`, a required field of `Store`, with only `list` and `add`. `list` returns the bare documents, which is what `readInvestments` takes. [U]
+- `add` takes an array, also for one entry, so there is one way to add and the order in a call is always clear. [U]
+- An empty array is allowed and adds nothing: a file can hold only entries that are stored already. It still gives `storage` when the store is closed or locked. [U]
+- Every wrong argument of `add` is a `TypeError` that names `documents`. The message gives no position in the array. [U]
+- No revision: `src/investments/SPEC.md` § Invariants says that a checked document is still accepted when other accepted ones were added in between. [V] (read there)
+- Plain text is only the number. The kind stays sealed too, because no query needs it. The length of a sealed entry still lets a reader of the file guess its kind; accepted without
+  padding, as ADR 0011 does for sizes. [U]
+- No limit on the number or the size of the documents. The limits of a file belong to the SPEC of the file. [U]
+- The SQL of migration 7, and the rollback after a trigger has refused a row, behave as the SPEC says. [V] (tried with Node 26.13.1 and a synthetic temporary database, 2026-12-28)
+- The files that name the newest version, the tables or the fields are those that T128 changed, and two tests that T128 added. [V] (searched in `src` and `tests`)
+- `src/backup-command/SPEC.md` and `src/check-command/SPEC.md` get only the new versions, the new row of CK6 and the mention of the follow-up, as in T128. [U]
+- The line in the output of the restore command is a follow-up task: Backup command: name the investment entries after a restore. One task can do it together with that of the loan
+  balances. It is needed before the page that enters the entries is used. [U]
+- 10 acceptance criteria, so no split. No config option, no public fact and no ADR: ADR 0011 and ADR 0023 cover it. [U]
