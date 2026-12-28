@@ -69,12 +69,25 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   RFC 6749 or from the rules for errors, the SPEC and the code change first.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** the section of T133 was checked against what the consent command needs (T134); the adapter needs no change for it. Two rules were made exact, each with a case in the examples or
-  criteria: the form of an address (LT12), and which numbers count as seconds (L5, LT5). The criteria are copied above. Commit: `T135: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase for LT1 to LT12.
-- **Failing checks:** none; no code was changed and no check was run.
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** interface stubs in `index.ts` and `types.ts`, one synthetic fixture, a shared test helper and ten test files. Commit: `T135: hand-off tests`.
+  - `sb1.requests.test.ts`: LT1, LT2, LT3 (L1 to L4), with properties for the address and for the client id and secret in a request.
+  - `sb1.tokens.test.ts`: LT4, LT5, LT6 (L5 to L10).
+  - `sb1.errors.test.ts`: LT7, LT8 (L11).
+  - `sb1.client.test.ts`: LT9 (L12), with properties.
+  - `sb1.http-client.test.ts`: LT10, also with the real `fetch` and a server on localhost.
+  - `sb1.secrets.test.ts`: LT11.
+  - `sb1.options.test.ts`: LT12, the options and the invalid `Date`.
+  - `sb1.wiring.test.ts`: LT12, exports, imports, global `fetch`, fixtures; also that `log` is optional.
+  - `sb1.types.test.ts`: LT12, the types of § Adapter interface; decided by the type check only.
+  - `sb1.properties.test.ts`: § Invariants, for any answer.
+- Proof: 453 tests in 10 files pass with the throwaway implementation. Shown to fail: 444 on the stubs, 5 on 70 deliberate faults, 4 by the type check only. Not checked (names that existed
+  before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails in `src/adapters/sb1` until the code exists, as intended. `pnpm typecheck`, `pnpm lint` (as part of the proof), `pnpm fixtures:check`,
+  `pnpm secrets:scan` and `pnpm public:check` pass.
+- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, `src/adapters/sb1/sb1.*.test.ts` (the ten above), `tests/helpers/sb1.ts`, `fixtures/adapters/sb1/login.json`,
+  `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section stays that of T133, with 12 criteria, so the task is not split. T134 asks for no change to the adapter: its calls, errors and ends of tokens are those of the SPEC. [V] (read
@@ -90,4 +103,9 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   facts is not guessed: if a criterion of this block cannot be built without it, the task ends as blocked and names the fact. [U]
 - Fetching and parsing get their task when the facts about the answers are checked. [U]
 - No package is needed: `node:crypto`, `URL` and an injected `fetch` are enough, as in `src/adapters/enable-banking`. [L]
+- The stub of `MAX_RESPONSE_BYTES` is 0, so that its test fails until the value of the SPEC is there. [U]
+- The tests compare the headers of a request exactly, with names in lower case, as § Login and tokens writes them. [U]
+- The SPEC gives no upper limit for a lifetime, so no test uses one that is too large for a `Date`. The caller takes the lifetimes from checked facts. [U]
+- Constant time of the comparison of `state` cannot be tested by behaviour. The tests cover states of other lengths, in characters and in bytes; the review checks the rest. [U]
+- The import test also refuses the built-ins for processes and the network, not only `node:fs`: `src/adapters/sb1/CLAUDE.md` allows network only through the injected client. [U]
 - The checks of the runner need no real login. The first login with the user's own access is a check by hand of the later command, on the machine where the app is installed. [U]
