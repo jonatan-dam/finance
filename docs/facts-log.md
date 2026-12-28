@@ -1359,3 +1359,28 @@ quotes.
   Search summaries of the registry and of the Bits standard give the same form: 15 characters, NO, two check digits and
   the 11-digit account number. They are not used as a source. No contradiction was seen.
 - enable_banking.api.transaction_payment_reference: not confirmed by a second check; the old value stays.
+
+## 2026-12-28 — reverify sb1.personal_client.api.new_login_effect (T134 placeholder)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries; nothing was run.
+- sb1.personal_client.api.new_login_effect: "unknown"/? -> "unknown"/?, status unknown. checked_on left empty, next_check
+  2027-01-28 (no trigger). No source that was read says whether a new login ends an earlier one, or what happens when a
+  replaced refresh token is used again.
+  Not readable: https://developer.sparebank1.no/ gave only its title; https://developer.sparebank1.no/personlig-klient
+  redirects to a login that was not followed; the session's permissions refused the fetch of
+  https://www.sparebank1.no/nb/ostfold-akershus/bedrift/open-api/gettingstarted.html.
+  Read, but silent on both questions (no dates were shown on the pages):
+  - https://github.com/SpareBank1/sb1-open-api-tutorial (SpareBank 1), README: "The token endpoint returns a refresh token
+    together with the access token, that can be used to get a new oauth token."; "Refresh token is not implemented in this
+    application."
+  - https://github.com/SpareBank1/sb1-personal-client-python-tutorial (SpareBank 1), README: "The refresh token is valid
+    for 30 days, and can be used to get a new access token."
+- Partial finds for other facts, which were not changed (sb1.personal_client.api.token_answer and login_request):
+  - dto/OauthDto.kt in the Kotlin tutorial has the fields access_token, token_type, expires_in and scope, and no refresh
+    token.
+  - adapters/SB1ApiAdapter.kt in https://github.com/sparebank1utvikling/SB1_open_api_kotlin_example (SpareBank 1 Utvikling)
+    refreshes with the form fields client_id, client_secret, grant_type, refresh_token and redirect_uri, and saves
+    `response.refresh_token!!` from the answer. So the example expects a refresh token in the answer to a refresh. It does
+    not show whether that token is a new one, or whether the old one still works.
+- Lead, not a primary source and not used: a third-party issue says that the portal gives 365 days for the refresh token,
+  while sb1.personal_client.refresh_token_lifetime says 30 days [V]. That fact was not changed.
