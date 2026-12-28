@@ -72,7 +72,7 @@ there says what "unchanged", "refused" and "wrapper" mean.
 "Below" in BC12 means SPEC § Invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built and committed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T119: constants and lines of the backup command`, `T119: compare the backup directory with the repository`, `T119: read the config
   and the secrets and start the backup`, `T119: run the backup command and give its exit code`. No approved test, helper, fixture, SPEC or
   `package.json` was changed in this phase. Earlier, in the tests phase (`T119: hand-off tests`): the tests for BC1 to BC12. Which file covers
