@@ -1718,9 +1718,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "Whether a new login of the same client and user ends the access of an earlier login, and whether using a refresh token that was already replaced ends the whole access (T134)."
+      "notes": "Whether a new login of the same client and user ends the access of an earlier login, and whether using a refresh token that was already replaced ends the whole access (T134). The parts of the official tutorials and example code that were read on 2026-12-28 say nothing about either; the API documentation is behind a login and was not read."
     },
     {
       "id": "sb1.personal_client.api.base_url",
