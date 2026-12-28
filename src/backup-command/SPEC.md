@@ -14,8 +14,11 @@ The command comes in parts, each tested and merged on its own:
 1. `runBackupCommand`, with everything from the process injected (§Backup command). T118 specifies it, T119 builds it.
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§Entry file). T120 specifies and
    builds them.
-3. The command that restores a backup. It gets a section of its own in this SPEC and belongs to this module, because it needs the same
-   config, secrets and messages.
+3. `runRestoreCommand`, the function that makes a store again from one backup (§Restore command). It belongs to this module, because it needs
+   the same config, secrets and messages. T121 specifies and builds it.
+4. The entry file and the script of the restore. T122 specifies and builds them. Until then nothing starts `runRestoreCommand`.
+
+What is said above, in §Backup command and in §Entry file is about the backup alone, unless it names the restore.
 
 §Out of scope lists the tasks in this order.
 
@@ -197,7 +200,7 @@ So a scheduler that reads only the exit code knows that every code but 0 means t
 #### Imports and disk
 
 `src/backup-command` imports only the index files of `src/core`, `src/config`, `src/secret-refs` and `src/store`. From `src/store` it uses only
-`writeStoreBackup` and types. It imports no package and no `node:` built-in, adds no dependency and does not use the global `process`, a
+`writeStoreBackup`, `restoreStoreBackup` (T121, only for §Restore command) and types. It imports no package and no `node:` built-in, adds no dependency and does not use the global `process`, a
 timer, `fetch` or the clock of the machine. Disk is reached only through those modules. Only the file `src/backup-command/start.ts` imports
 `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
@@ -313,6 +316,168 @@ host, key, file size or real value. Lines that `pnpm` itself adds do not count i
 
 If a step fails, a new task repairs it before first use.
 
+<a id="restore-command"></a>
+
+### Restore command
+
+The composition root of one restore (T121). The user of the app starts it by hand and names one backup. It reads the same config and secrets as
+the backup command, calls `restoreStoreBackup` (`src/store/SPEC.md` §Restore) once, and gives lines and an exit code. How the backup is opened
+and checked and how the store is written is the work of that function; this module repeats none of it.
+
+```ts
+/** Everything the restore command takes from the process; injected so tests need no real one. */
+export type RestoreCommandIo = {
+  /** The command-line arguments after the program: exactly one, the name of a backup in `backup.dir`. */
+  readonly args: readonly string[];
+  /** Only FINANCE_CONFIG and FINANCE_SECRETS_DIR are read. */
+  readonly env: Readonly<Record<string, string | undefined>>;
+  /** Absolute path of this repository, no `..` segment; a secrets or backup directory inside it is refused. */
+  readonly repoDir: string;
+  /** Writes one line to stdout: the store that was restored, what it does not know, and the next steps. */
+  readonly out: (line: string) => void;
+  /** Writes one line to stderr: refusals and errors. */
+  readonly err: (line: string) => void;
+};
+
+/** Makes the store again from one backup in `backup.dir`, where no store exists; resolves with the exit code. Never rejects. */
+export function runRestoreCommand(io: RestoreCommandIo): Promise<0 | 1 | 2>;
+```
+
+`src/backup-command/index.ts` exports both. There is no clock: a restore needs no time.
+
+Internal, in `src/backup-command/output.ts`, for the same reason as `backupErrorLine`:
+
+```ts
+/** The line for an error of `restoreStoreBackup`, without the prefix (§Messages of a restore). Pure. */
+export function restoreErrorLine(error: StoreRestoreError): string;
+```
+
+#### Name of the backup
+
+The only argument is the name of a file in `backup.dir`, in the form that `src/store/SPEC.md` §Backup gives to backups: `store-backup-`, 8 digits,
+`T`, 6 digits, `Z.enc`, and nothing before or after it. Digits are `0` to `9`, and upper and lower case differ. Whether the digits are a real time
+is not checked: a file with that name exists or not.
+
+- Everything else is refused: no argument, more than one, a path, an option, another name. So the argument can never lead out of `backup.dir`.
+- An argument is never repeated in a line, because it could be a pasted secret. That holds for a good name too.
+- The command never chooses a file itself, for example the newest, and gives no list. The user of the app decides which state comes back.
+- A backup that was kept in another place is first copied to `backup.dir` by the user of the app, under its own name.
+
+#### Order of a restore
+
+A failure in steps 1 to 5 is a refusal: exit code 1 and its message. The first one is reported.
+
+1. **Argument** (§Name of the backup).
+2. **Config**: as step 2 of §Order of a command.
+3. **No section**: a config without `backup` is refused.
+4. **Directory in the repository**: as step 4 there.
+5. **Secrets**: as step 5 there, in the same order: `store.path_ref`, `store.key_ref`, `backup.key_ref`.
+6. **Restore**: `restoreStoreBackup`, called once. Both keys are overwritten with zeros.
+7. **Lines** and exit code: those of the restored store (§Output of a restore), or that of the error (§Messages of a restore).
+
+The arguments of `restoreStoreBackup`:
+
+| Argument | Value |
+|---|---|
+| `backupPath` | `backup.dir` as it is in the config, then `/`, then the argument |
+| `storePath`, `storeKey` | the two store secrets |
+| `backupKey` | the secret of `backup.key_ref` |
+| `maxStoreBytes` | the constant `MAX_STORE_BYTES` of the backup command, so that every backup of that command is accepted |
+
+**Keys.** §Keys holds here too, with `restoreStoreBackup` in the place of `writeStoreBackup`; §Restore of `src/store` allows it. Both arrays are
+overwritten as soon as the function has returned its promise, also when the call throws, and the store key also when the backup key cannot be
+read.
+
+#### Effect of a restore
+
+- With exit code 0 there is one new file: the store at the path of `store.path_ref`. With exit code 1 or 2 nothing is new, changed or gone.
+- The command never replaces, moves or deletes a store or a journal, and never creates the directory of the store. When something is in the way,
+  its message says that the user of the app moves it away first. No outcome changes a backup or `backup.dir`.
+- It never calls `openStore`. A store of an older version comes back as it is, and the next command that opens it migrates it.
+- It has no lock of its own. Another command that opens the store after the old one was moved away makes a new, empty store there; the restore then
+  gives `already-exists`. That no other command runs during a restore is a requirement for whoever starts it (T122).
+- It takes no stop signal. A process that is ended in the middle leaves no incomplete file under the name of the store. It can leave a temporary
+  file `.store-restore-<16 hex digits>.tmp` beside it, which does not stop a later restore [L] (read in `src/store/SPEC.md` §Restore and §Open
+  questions, not tried). Nothing removes it; the user of the app may delete it.
+
+#### Output of a restore
+
+On `out`, only when a store was restored, exactly these 12 lines, each one call of `out`:
+
+```text
+store restored: <n> bytes
+This store does not know what happened after the backup was written:
+- Consents: a consent that was given or renewed since then is unknown, and the app cannot end its session. The older one here may have ended.
+- Imports: the next import asks for the days since then, and a bank may not give days that far back. Fetches since then do not count for the daily limit.
+- Pushes: an entry that was pushed since then and deleted in Actual can come back. An entry of a pending item that is unknown here stays in Actual.
+- Alerts: an alert that was sent since then can be sent again.
+- Scenarios: changes since then are gone.
+Next steps, in this order, before a scheduler runs any command again:
+1. pnpm finance:consent status --check, and give a consent again where it is not active
+2. pnpm finance:import
+3. pnpm finance:check
+4. pnpm finance:push, only when the steps before it show no problem
+```
+
+`<n>` is `bytes` of the result, a decimal integer without separators. All other text is fixed: the command does not look into the store, so it
+names every point also when it does not apply. The points are those of `src/store/SPEC.md` §Restore, "What an older store means".
+
+Step 1 has `--check` for a reason. Renewing a consent ends the session of the earlier one. So when a consent was renewed after the backup, this
+store holds a session that has ended, with an end date that may still be to come. `status` alone then calls it usable [V] (read in
+`src/consent-command/SPEC.md` §Give and renew and §Status).
+
+#### Messages of a restore
+
+On `err`, each line starts with `finance restore: `. A message of several lines is one call of `err` per line. Nothing but these messages is
+written on `err`.
+
+| Cause | Rest of the line | Exit code |
+|---|---|---|
+| Argument | `give the name of one backup in backup.dir, without a path: store-backup-<YYYYMMDD>T<HHMMSS>Z.enc` (with the angle brackets, as written here) | 1 |
+| Config, no section, directory in the repository, secrets, exception | the text of §Messages for the same cause | 1 |
+| Error of `restoreStoreBackup` | `no store restored: <kind>, <text>`, from the table below | 2 |
+
+| `kind` | `<text>` |
+|---|---|
+| `same-key` | `the store key and the backup key are the same` |
+| `directory-missing` | `the directory of the store does not exist, and it is never created` |
+| `already-exists` | `something has the name of the store already; move it away first, together with its files that end in -journal, -wal or -shm` |
+| `journal-exists` | `a file of an older store that ends in -journal, -wal or -shm is still there; move it away first` |
+| `backup-missing` | `there is no backup with this name in backup.dir` |
+| `backup-unreadable` | `the backup cannot be read or is not a regular file` |
+| `backup-too-large` | `the backup is larger than the size limit` |
+| `not-a-backup` | `the file is not a backup of this app` |
+| `backup-not-opened` | `the backup was written with another backup key, or it was changed or cut off` |
+| `not-a-store` | `the backup does not hold a store of this app` |
+| `wrong-store-key` | `the store key does not open the store in the backup` |
+| `damaged` | `the store in the backup is damaged` |
+| `write-failed` | `the store could not be written; its directory must be writable, on a file system with hard links` |
+| `format-too-new` | `the backup has format version <found>, and this app knows up to version <supported>` |
+| `schema-too-new` | `the store in the backup has version <found>, and this app knows up to version <supported>` |
+
+What §Messages says about paths, keys, arguments, the store and exceptions holds for every line on `out` and `err` here too.
+
+#### Exit codes of a restore
+
+- **0**: a store was restored.
+- **1**: refused before `restoreStoreBackup` was called, or ended by an exception.
+- **2**: `restoreStoreBackup` gave an error. No store was restored.
+
+#### Failures of a restore
+
+- `runRestoreCommand` never rejects and never throws. An exception from `out` or `err` is ignored, the other lines are still written, and the exit
+  code does not change.
+- Any other exception, a rejected `restoreStoreBackup` included, gives `unexpected error` and exit code 1; its text is never used. The function
+  rejects only for a wrong argument, before it touches the disk. One such cause is left: the `backup.dir` with a `..` between backslashes of
+  §Failures.
+- The command does not try again.
+
+| Input from outside | Missing, malformed or too large |
+|---|---|
+| Argument | refused (step 1) |
+| Config and secrets | refused; the limits are those of `src/config` and `src/secret-refs` |
+| Backup file, place of the store | an error of `restoreStoreBackup`, exit code 2; the checks are those of `src/store` |
+
 ## Acceptance criteria
 
 ### Backup command (T118)
@@ -323,7 +488,7 @@ directory means the same names, kinds, contents and modes of everything in it. "
 §Messages on `err`, nothing on `out`, and the directory of the store and the backup directory unchanged. A "wrapper" is a test double around
 an exported function of `src/store` or `src/secret-refs` that records its calls.
 
-- [ ] BC1 (amended by BE1) `src/backup-command/index.ts` exports exactly `runBackupCommand` and the type `BackupCommandIo`. A test that reads the module's source
+- [ ] BC1 (amended by BE1 and BR1) `src/backup-command/index.ts` exports exactly `runBackupCommand` and the type `BackupCommandIo`. A test that reads the module's source
       files (not its tests) finds only the imports that §Imports and disk allows, no use of `openStore`, and `start.ts` as the only file
       that imports `src/secret-refs`. `package.json` has no new dependency. The test-writer adds `src/backup-command/start.ts` to the list of
       importers in the approved test of SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
@@ -412,6 +577,57 @@ after the one in which it ended. BC2 to BC12 still hold.
 
 Not a test: every step of §Check by hand is done by the user of the app before first use.
 
+### Restore command (T121)
+
+Tests are set up as in Backup command (T118), and "unchanged" is meant as there. "Refused" means: exit code 1, exactly the message of §Messages of a
+restore on `err`, nothing on `out`, and the backup directory and the directory of the store unchanged. "Moved away" means that the test has given
+the original store another name in another directory. Unless stated, the backup was written by `runBackupCommand` and the store then moved away.
+BC2 to BC12 and BE1 to BE12 still hold.
+
+- [ ] BR1 (amends BC1) `src/backup-command/index.ts` exports exactly `runBackupCommand`, `runRestoreCommand` and the types `BackupCommandIo` and
+      `RestoreCommandIo`, with the signatures above. From `src/store` the module uses only the values `writeStoreBackup` and `restoreStoreBackup`.
+      Everything else of BC1 holds: no use of `openStore`, `start.ts` as the only file that imports `src/secret-refs`, and no new dependency.
+      `package.json` and `main.ts` do not change. The test-writer changes only these approved tests, in
+      `src/backup-command/backup-command.exports.test.ts`: the two lists of exported names and the list of values from `src/store`, their titles
+      included.
+- [ ] BR2 Each of these `args` is refused with the message for the argument, also with `FINANCE_CONFIG` unset, and no marker in them is in a line:
+      `[]`; `[""]`; `["--help"]`; a good name twice; `["--", <good name>]`; a good name after `./`, `../`, `/` or the path of `backup.dir`; a good
+      name with a space or a line feed after it, with `z` for `Z`, with one digit less, with a digit that is not ASCII, or without `.enc`; the
+      name of a temporary file of a backup; and one argument with a marker.
+- [ ] BR3 Refused with the message of their cause: an unset `FINANCE_CONFIG`, a config that is not valid, a valid config without `backup`, and a
+      `backup.dir` that is `repoDir` or a directory below it. The last two also with `FINANCE_SECRETS_DIR` unset. A `backup.dir` beside the
+      repository whose name starts with the same letters passes this step: with `FINANCE_SECRETS_DIR` unset, the message is that for the secrets
+      directory.
+- [ ] BR4 Refused with the text of `formatSecretError`: an unset `FINANCE_SECRETS_DIR`; a secrets directory inside `repoDir`; a missing store path,
+      store key and backup key; a store key and a backup key of 31 bytes. With two causes of BR2 to BR4, the first one in §Order of a restore is
+      reported.
+- [ ] BR5 `runBackupCommand` writes a backup of a synthetic store with data in every repository, and the store is moved away. The restore gives 0,
+      exactly the lines of §Output of a restore on `out` with the size of the new file, and nothing on `err`. Every repository of the new store
+      reads the same as the original. The directory of the store holds that one new file and nothing else new, and the backup directory is
+      unchanged. The same holds with no account in the config.
+- [ ] BR6 With two backups of two different states in the directory, the store that comes back is that of the name in the argument, for the older
+      and for the newer one. A backup of a store of version 4 gives 0, and the new file still has version 4.
+- [ ] BR7 `restoreErrorLine` gives exactly the text of §Messages of a restore for every `kind`, with `<found>` 2 and `<supported>` 1 for
+      `format-too-new`, and 6 and 5 for `schema-too-new`.
+- [ ] BR8 A command gives 2, the line of the error on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret
+      files (`same-key`); a missing directory of the store, which is still missing afterwards (`directory-missing`); a store that was not moved
+      away (`already-exists`); only an empty file at the path of the store followed by `-journal` (`journal-exists`); a good name without a file,
+      and a missing backup directory (`backup-missing`); a directory with a good name (`backup-unreadable`); synthetic text under a good name
+      (`not-a-backup`); a backup without its last byte, and another backup key (`backup-not-opened`); another store key (`wrong-store-key`); and a
+      backup in which byte 15 (counted from 0) is 2 (`format-too-new`).
+- [ ] BR9 With a wrapper around `restoreStoreBackup`, a command calls it once, with exactly the arguments of §Order of a restore. When the command
+      is refused, it is not called. `writeStoreBackup` is never called.
+- [ ] BR10 With a wrapper around `restoreStoreBackup` that returns a promise which is not settled yet, both key arrays of the call hold only zeros
+      as soon as the test runs again, before it settles the promise. With wrappers that keep the key arrays, the ones that were read hold only
+      zeros after a command whose `restoreStoreBackup` throws, and after one whose backup key is missing.
+- [ ] BR11 The command resolves with 0, 1 or 2 and never rejects. When `out` and `err` throw on every call, the code and the number of calls are the
+      same as when they do not, for a restore, a refusal and an error. When reading `io.args` or `io.env` throws, when `backup.dir` is
+      `/srv/x\..\y`, and when a wrapper of `restoreStoreBackup` throws or rejects, the result is 1 with only `unexpected error`. With distinctive
+      markers in the arguments, the account and bank ids, the documents of the store, the text of the exceptions, the keys and every path but that
+      of the config file, no line of BR2 to BR8 and of this criterion holds a marker, the name of a backup or a key as hex.
+- [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore below pass, and every fixture carries `"_synthetic": true`
+      where it has a place for it.
+
 ## Invariants
 
 Property tests with generated arguments, environments, configs with and without `backup`, paths, keys and times:
@@ -435,7 +651,19 @@ Of the entry file (T120; BE2, BE3 and BE7 test these, no property test is needed
 - Whenever the process ends, by itself or by a signal, the store is unchanged, and every new file in `backup.dir` whose name ends in `.enc` is a
   complete backup.
 
-The command handles no amount of money. No rate, limit or tax literal in code.
+Of the restore command (T121), property tests with generated arguments, scenarios and environments:
+
+- `runRestoreCommand` resolves with 0, 1 or 2 and never rejects.
+- For any set of scenarios, a store that is backed up with `runBackupCommand`, moved away and restored with `runRestoreCommand` lists the same
+  scenarios as the original.
+- For any list of arguments that is not exactly one name of the form of §Name of the backup, the result is the refusal for the argument, whatever
+  the environment and the config are.
+- With code 0 there are exactly the lines of §Output of a restore on `out` and none on `err`. With code 1 or 2 there is no line on `out` and at
+  least one on `err`, with code 2 exactly one, and the directory of the store is unchanged.
+- The backup directory is the same before and after a command, whatever its code.
+- No line holds an argument that has a marker, or a key as hex.
+
+The commands handle no amount of money. No rate, limit or tax literal in code.
 
 ## Synthetic examples
 
@@ -471,17 +699,34 @@ Entry file (T120), started as a process with the same setup, but with the real c
 | E14 a backup | with the flag | `backup written: store-backup-<the present time in UTC>.enc, <N + 44> bytes` | nothing | 0 |
 | E15 an argument | with the flag, and `--now` after the program file | nothing | `the command takes no arguments` | 1 |
 
+Restore command (T121), with the setup of E1. First E1 has run, so `backup.dir` holds `F`, which is `store-backup-20260310T040506Z.enc`, and then the
+store was moved away. `args` is `[F]`. Lines on stderr are shown without `finance restore: `. Each row starts from this setup, E17 excepted.
+
+| # | Situation | stdout | stderr | Exit |
+|---|---|---|---|---|
+| E16 a restore | the setup | the 12 lines of §Output of a restore, the first one `store restored: <N> bytes` | nothing | 0 |
+| E17 a store is there | E16 again, directly after it | nothing; the store is unchanged | `no store restored: already-exists, something has the name of the store already; move it away first, together with its files that end in -journal, -wal or -shm` | 2 |
+| E18 no name | `args` is `[]` | nothing | `give the name of one backup in backup.dir, without a path: store-backup-<YYYYMMDD>T<HHMMSS>Z.enc` | 1 |
+| E19 a path | `args` is one argument, the path of `F` | nothing | as E18 | 1 |
+| E20 no section | the config has no `backup` | nothing | `the config has no section "backup"` | 1 |
+| E21 no backup key | there is no file `backup-key` | nothing | the text of `formatSecretError` for `{ kind: "missing", name: "backup-key" }` | 1 |
+| E22 no such backup | `args` is `["store-backup-20260311T040506Z.enc"]` | nothing | `no store restored: backup-missing, there is no backup with this name in backup.dir` | 2 |
+| E23 another backup key | `backup-key` is `0b` repeated 32 times | nothing | `no store restored: backup-not-opened, the backup was written with another backup key, or it was changed or cut off` | 2 |
+| E24 another store key | `store-key` is `0b` repeated 32 times | nothing | `no store restored: wrong-store-key, the store key does not open the store in the backup` | 2 |
+| E25 an old journal | an empty file at the path of the store followed by `-journal` | nothing; that file is still there | `no store restored: journal-exists, a file of an older store that ends in -journal, -wal or -shm is still there; move it away first` | 2 |
+
 ## Config options
 
-No new config option and no new fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
+No new config option and no new fact. Both commands read these existing fields (`src/config/SPEC.md`); all values are synthetic:
 
 | Name | Type | Default | Use here | Example |
 |---|---|---|---|---|
-| `store.path_ref`, `store.key_ref` | secret references | required | the store that is copied | `"secret:store-path"`, `"secret:store-key"` |
-| `backup.dir` | absolute path | absent with the section: refused | the directory for the file; it must exist, outside this repository | `"/var/lib/example-app/backups"` |
+| `store.path_ref`, `store.key_ref` | secret references | required | the store that is copied; for a restore, the path and the key of the store that is made | `"secret:store-path"`, `"secret:store-key"` |
+| `backup.dir` | absolute path | absent with the section: refused | the directory for the file, and for a restore the one it is read from; it must exist, outside this repository | `"/var/lib/example-app/backups"` |
 | `backup.key_ref` | secret reference | absent with the section: refused | the backup key, 64 hex digits | `"secret:backup-key"` |
 
-The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. There is no argument.
+The two environment variables are `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. The backup command has no argument. The restore
+command has one, the name of a backup, for example `store-backup-20260310T040506Z.enc`.
 
 ## Out of scope
 
@@ -489,11 +734,10 @@ Built later, in this order:
 
 - Follow-up task: Backup command: read the config and the secrets and write one backup (T119, BC1 to BC12).
 - Follow-up task: Backup command: entry file and script (T120, BE1 to BE12).
-- Follow-up task: Backup command: restore a backup. Its spec phase writes a section of its own in this SPEC first: how the user of the app
-  names the file, the messages, the warnings of `src/store/SPEC.md` §Restore, "What an older store means", the exit codes and the script.
-  It uses the same `MAX_STORE_BYTES`, so that it accepts every backup of this command.
+- Follow-up task: Backup command: read the config and the secrets and restore one backup (T121, §Restore command, BR1 to BR12).
+- Follow-up task: Backup command: entry file and script for the restore (T122): how to start the command, its requirements and its check by hand.
 
-Not part of the command:
+Not part of the backup command:
 
 - Any change to the file format or to the rules of `writeStoreBackup` and `restoreStoreBackup` (`src/store`).
 - Deleting old backups, a number of backups to keep, removing a temporary file that a stopped command left behind, and copying backups to
@@ -506,6 +750,14 @@ Not part of the command:
 - An argument for another directory, another name or a preview, and output in another format such as JSON.
 - Service, timer or other installation files, the install guide, and a schedule inside the app.
 - An alert when a backup fails or when the last one is old.
+
+Not part of the restore command:
+
+- Replacing, moving or deleting a store or a journal that exists, and creating the directory of the store.
+- Choosing a backup, listing the backups, a file outside `backup.dir`, and an argument for another place of the store.
+- Correcting the content of a restored store, restoring a part of it, migrating it, and only checking a backup.
+- Looking at what the store holds, to name only the points that apply, and running the next steps.
+- Removing a temporary file that a stopped restore left behind.
 
 ## Open questions
 
@@ -528,3 +780,11 @@ Not part of the command:
   disk, and nothing warns about it [U]. Accepted for now: a stop in the middle is rare, and the command deletes no file of another start.
 - That the command works beside another connection that has begun to write follows from how SQLite locks its file with the default journal
   mode [L]. BC11 tests it.
+- How far back a bank gives transactions is unknown here [?] (`src/store/SPEC.md` §Open questions). The line about imports says only that it may not
+  be far enough, so no fact is needed (T121).
+- The restore command does not check whether the path of the store lies inside this repository, and nor does the backup command [U]. Accepted for
+  now: a rule for one command alone would refuse a place that the others may use (T121).
+- `backup-missing` does not tell a wrong name from a missing `backup.dir`, for example on a disk that is not mounted: `restoreStoreBackup` gives one
+  kind for both [V] (read in `src/store/SPEC.md`, RS8). Whether the message must name the directory shows in use [U] (T121).
+- The fixed lines after a restore name commands of `package.json`. When a script gets another name, the lines must change too, and no test notices
+  it [U] (T121).

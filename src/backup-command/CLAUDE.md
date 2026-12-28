@@ -1,7 +1,8 @@
 # src/backup-command
 
 Purpose: Composition root of one backup: config with its section `backup`, the two store secrets and the backup key, one call of
-`writeStoreBackup`, one line and an exit code. The command that restores a backup will belong to this module too.
+`writeStoreBackup`, one line and an exit code. And of one restore: the same config and secrets, one call of `restoreStoreBackup`, lines and an
+exit code (T121). § Invariants is about the backup, unless it names the restore.
 Read SPEC.md first. Public API: `src/backup-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants
@@ -10,7 +11,7 @@ Read SPEC.md first. Public API: `src/backup-command/index.ts` (nothing else is i
 - A config without `backup` is refused, never a silent 0. Any argument is refused and never repeated: it could be a pasted secret.
 - A backup directory that is this repository or lies inside it is refused before a secret is read. The paths are compared as text.
 - How the store is copied, checked, sealed and written belongs to `src/store`: never repeat or adjust it here.
-- Never call `openStore`: it can create or migrate a store. The command never changes the store, creates the directory, or replaces or deletes
+- Never call `openStore`, also not for a restore: it can create or migrate a store. The command never changes the store, creates the directory, or replaces or deletes
   a backup.
 - Both keys are overwritten with zeros as soon as `writeStoreBackup` has returned its promise, and after every failure before that.
 - Output holds only fixed texts, the name and size of the new file, two version numbers, and the lines of `formatConfigIssues` (which name the
@@ -21,9 +22,19 @@ Read SPEC.md first. Public API: `src/backup-command/index.ts` (nothing else is i
 - No rate, limit or tax literal in code; read it from data/ by fact id. The busy timeout and the size limit are technical constants.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
+## Restore (SPEC §Restore command, T121)
+- `runRestoreCommand` never rejects. Exit codes: 0 a store was restored; 1 refused before `restoreStoreBackup` was called, or an exception;
+  2 `restoreStoreBackup` gave an error.
+- Exactly one argument: the name of a backup in `backup.dir`, never a path. No line repeats it, also not a good name. The command never chooses a
+  backup itself.
+- It makes a store only where nothing exists: it never replaces, moves or deletes a store, a journal or a backup, and never creates a directory.
+- Both keys are overwritten with zeros as soon as `restoreStoreBackup` has returned its promise, and after every failure before that.
+- After a restore, fixed lines name what an older store does not know, and the next steps in order: consents, import, check, and only then push.
+- No clock. The entry file is a task of its own (T122); until then nothing starts the function.
+
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/secret-refs/index.ts` (only in `start.ts`), `src/store/index.ts` (only
-  `writeStoreBackup` and types).
+  `writeStoreBackup`, `restoreStoreBackup` and types).
 - No package, no `node:` built-in, no global `process`. Only the entry file `main.ts` may import `node:module` and `node:path` and use the
   global `process`, `import.meta` and the clock; of the app it imports only this module's index file.
 - Nothing imports this module but its entry file and its tests. Nothing imports `main.ts`.

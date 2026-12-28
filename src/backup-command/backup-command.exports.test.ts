@@ -64,14 +64,19 @@ function valuesFrom(text: string, from: string): string[] {
 }
 
 describe("BC1 exports", () => {
-  it("index.ts exports exactly runBackupCommand at run time", () => {
-    expect(Object.keys(backupCommand)).toEqual(["runBackupCommand"]);
+  it("index.ts exports exactly runBackupCommand and runRestoreCommand at run time", () => {
+    expect(Object.keys(backupCommand).sort()).toEqual(["runBackupCommand", "runRestoreCommand"]);
     expect(typeof backupCommand.runBackupCommand).toBe("function");
   });
 
-  it("with the types counted, index.ts exports exactly runBackupCommand and BackupCommandIo", () => {
+  it("with the types counted, index.ts exports exactly the two functions, BackupCommandIo and RestoreCommandIo", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
-    expect(exportedNames(text).sort()).toEqual(["BackupCommandIo", "runBackupCommand"]);
+    expect(exportedNames(text).sort()).toEqual([
+      "BackupCommandIo",
+      "RestoreCommandIo",
+      "runBackupCommand",
+      "runRestoreCommand",
+    ]);
   });
 
   it("both have the SPEC's types (type checker)", () => {
@@ -122,9 +127,9 @@ describe("BC1 imports", () => {
     }
   });
 
-  it("of src/store, writeStoreBackup is the only value that is used, and openStore is named nowhere", () => {
+  it("of src/store, writeStoreBackup and restoreStoreBackup are the only values that are used, and openStore is named nowhere", () => {
     const values = sources.flatMap(({ text }) => valuesFrom(text, "../store/index.js"));
-    expect([...new Set(values)]).toEqual(["writeStoreBackup"]);
+    expect([...new Set(values)].sort()).toEqual(["restoreStoreBackup", "writeStoreBackup"]);
     for (const { file, text } of sources)
       expect(stripComments(text), file).not.toMatch(/\bopenStore\b/);
   });

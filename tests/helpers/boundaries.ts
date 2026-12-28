@@ -58,7 +58,8 @@ export function importSpecifiers(text: string): string[] {
   const code = stripComments(text);
   const patterns = [
     /\bimport\s+(?:type\s+)?[^;'"`]*?\bfrom\s*["'`]([^"'`]+)["'`]/g,
-    /\bimport\s*["'`]([^"'`]+)["'`]/g,
+    // Not after a colon: there it is the end of a text such as "pnpm finance:import", never a statement.
+    /(?<!:)\bimport\s*["'`]([^"'`]+)["'`]/g,
     /\bexport\s+(?:type\s+)?[^;'"`]*?\bfrom\s*["'`]([^"'`]+)["'`]/g,
     /\bimport\s*\(\s*["'`]([^"'`]+)["'`]/g,
     /\brequire\s*\(\s*["'`]([^"'`]+)["'`]/g,
