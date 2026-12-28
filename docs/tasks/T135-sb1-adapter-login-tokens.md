@@ -69,8 +69,8 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   RFC 6749 or from the rules for errors, the SPEC and the code change first.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** interface stubs in `index.ts` and `types.ts`, one synthetic fixture, a shared test helper and ten test files. Commit: `T135: hand-off tests`.
+- **Phase and state:** tests, done (round 2, after the tests gate said no); waits for the tests gate.
+- **Done:** interface stubs in `index.ts` and `types.ts`, one synthetic fixture, a shared test helper and eleven test files. Commit: `T135: hand-off tests`.
   - `sb1.requests.test.ts`: LT1, LT2, LT3 (L1 to L4), with properties for the address and for the client id and secret in a request.
   - `sb1.tokens.test.ts`: LT4, LT5, LT6 (L5 to L10).
   - `sb1.errors.test.ts`: LT7, LT8 (L11).
@@ -81,12 +81,23 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   - `sb1.wiring.test.ts`: LT12, exports, imports, global `fetch`, fixtures; also that `log` is optional.
   - `sb1.types.test.ts`: LT12, the types of § Adapter interface; decided by the type check only.
   - `sb1.properties.test.ts`: § Invariants, for any answer.
-- Proof: 453 tests in 10 files pass with the throwaway implementation. Shown to fail: 444 on the stubs, 5 on 70 deliberate faults, 4 by the type check only. Not checked (names that existed
-  before): 0. Slow (over 1 s): none.
+  - `sb1.invariants.test.ts` (new in round 2): § Invariants, what the code may hold: no rate, limit or tax literal, no bank name, no bank-specific branch, no BankID credentials.
+- **Round 2:** the gate asked for a test of the invariants on literals and bank names and on BankID. Both have tests now; no earlier test or stub changed. Each line of § Invariants and
+  its tests:
+  - Read-only, only a `POST` to `tokenUrl`: `sb1.properties.test.ts`, `sb1.requests.test.ts`.
+  - BankID: `sb1.invariants.test.ts`. No name or text in the code is about BankID, the address and the requests hold only the closed list of parameters, and no request goes to
+    `authorizeUrl`. That the user logs in in their own browser is outside the module, so no test here can show it.
+  - Secrecy: `sb1.secrets.test.ts`, `sb1.client.test.ts`. Nothing is stored: the import test in `sb1.wiring.test.ts`.
+  - One request per call, the ends of the tokens, `saveFirst`: `sb1.properties.test.ts`.
+  - No rate, limit or tax literal, no bank name, no bank-specific branch: `sb1.invariants.test.ts`.
+- Proof: 463 tests in 11 files pass with the throwaway implementation. Shown to fail: 450 on the stubs, 9 on 80 deliberate faults, 4 by the type check only. Not checked (names that existed
+  before): 0. Slow (over 1 s): none. (All tests of the task, `--base` the merge base with `main`.)
+- Proof of round 2 alone: 10 tests in 1 files pass with the throwaway implementation. Shown to fail: 6 on the stubs, 4 on 10 deliberate faults, 0 by the type check only. Not checked: 0.
+  Slow: none.
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** `pnpm test` fails in `src/adapters/sb1` until the code exists, as intended. `pnpm typecheck`, `pnpm lint` (as part of the proof), `pnpm fixtures:check`,
   `pnpm secrets:scan` and `pnpm public:check` pass.
-- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, `src/adapters/sb1/sb1.*.test.ts` (the ten above), `tests/helpers/sb1.ts`, `fixtures/adapters/sb1/login.json`,
+- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, `src/adapters/sb1/sb1.*.test.ts` (the eleven above), `tests/helpers/sb1.ts`, `fixtures/adapters/sb1/login.json`,
   `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -107,5 +118,9 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
 - The tests compare the headers of a request exactly, with names in lower case, as § Login and tokens writes them. [U]
 - The SPEC gives no upper limit for a lifetime, so no test uses one that is too large for a `Date`. The caller takes the lifetimes from checked facts. [U]
 - Constant time of the comparison of `state` cannot be tested by behaviour. The tests cover states of other lengths, in characters and in bytes; the review checks the rest. [U]
+- The literal test compares the numbers in the code with those in `data/`, and with the two lifetimes in seconds and milliseconds. Left out are 0 to 9, 100, units of time, HTTP statuses and
+  the lengths that the SPEC names, and the 10 of `parseInt(text, 10)`; so a value from `data/` that equals one of these is not found by the test, and the review looks at it. [U]
+- The test for bank names finds a text with "bank" joined to another word or a number, and any comparison written directly on `bankParameter`. A name without "bank" in it is not found that
+  way, and a list of names is not written into a public test; the properties show that any bank parameter gives the same behaviour, and the review looks at the rest. [U]
 - The import test also refuses the built-ins for processes and the network, not only `node:fs`: `src/adapters/sb1/CLAUDE.md` allows network only through the injected client. [U]
 - The checks of the runner need no real login. The first login with the user's own access is a check by hand of the later command, on the machine where the app is installed. [U]
