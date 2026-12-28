@@ -99,11 +99,11 @@ describe("LB1 index.ts exports LoanBalanceRepository, and an open store has loan
   });
 });
 
-describe("LB2 migration 6: user_version 6 and the table loan_balances", () => {
-  it("a new store has user_version 6 and exactly the tables of migrations 1 to 6, with no entry", async () => {
+describe("LB2 (amended in T137) migration 6: user_version 7 and the table loan_balances", () => {
+  it("a new store has user_version 7 and exactly the tables of migrations 1 to 7, with no entry", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(6);
+    expect(userVersion(path)).toBe(7);
     expect(tableNames(path)).toEqual(ALL_TABLES);
     expect(ALL_TABLES).toContain("loan_balances");
     expect(loanRows(path)).toEqual([]);
@@ -181,13 +181,13 @@ describe("LB2 migration 6: user_version 6 and the table loan_balances", () => {
     ],
   ];
   for (const [version, holds, make] of older) {
-    it(`a version-${String(version)} store with ${holds} opens at user_version 6; no earlier row changes, and an entry can be added`, async () => {
+    it(`a version-${String(version)} store with ${holds} opens at user_version 7; no earlier row changes, and an entry can be added`, async () => {
       const options = optionsFor(tempDir());
       make(options.path, options.key);
       expect(userVersion(options.path)).toBe(version);
       const before = dumpStore(options.path);
       const store = await openOk(options);
-      expect(userVersion(options.path)).toBe(6);
+      expect(userVersion(options.path)).toBe(7);
       expect(tableNames(options.path)).toEqual(ALL_TABLES);
       expect(dumpStore(options.path)).toEqual(before);
       expect(okOf(await store.scenarios.list())).toStrictEqual([
@@ -202,11 +202,11 @@ describe("LB2 migration 6: user_version 6 and the table loan_balances", () => {
     });
   }
 
-  it("what a version-5 store holds reads back unchanged after the migration to version 6", async () => {
+  it("what a version-5 store holds reads back unchanged after the migration to version 7", async () => {
     const options = optionsFor(tempDir());
     makeVersion5Store(options.path, options.key, SCENARIO, LIST);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(6);
+    expect(userVersion(options.path)).toBe(7);
     expect(okOf(await listsOf(store).get(LIST.accountId, LIST.actualAccountId))).toEqual(LIST.ids);
     const c = oneOfEach();
     expect(await readAll(store.imports, IMPORT_ACCOUNT, [1])).toStrictEqual({
@@ -223,18 +223,18 @@ describe("LB2 migration 6: user_version 6 and the table loan_balances", () => {
     expect(okOf(await store.sentAlerts.get())).toStrictEqual({ revision: 1, keys: ALERT_KEYS });
   });
 
-  it("user_version 7 gives schema-too-new, found 7, supported 6, and the file bytes are unchanged", async () => {
+  it("user_version 8 gives schema-too-new, found 8, supported 7, and the file bytes are unchanged", async () => {
     const { dir, path, store } = await freshStore();
     okOf(await store.loanBalances.add("loan-a", ENTRY));
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 7");
+      db.exec("PRAGMA user_version = 8");
     });
     const sha = fileSha(path);
     expectError(await openStore(optionsFor(dir)), {
       kind: "schema-too-new",
-      found: 7,
-      supported: 6,
+      found: 8,
+      supported: 7,
     });
     expect(fileSha(path)).toBe(sha);
   });
@@ -257,6 +257,10 @@ describe("LB2 migration 6: user_version 6 and the table loan_balances", () => {
       expect(before.filter((row) => row.startsWith("loan_balances: "))).toHaveLength(1);
       expectError(await openStore(options), { kind: "open-failed" });
       expect(userVersion(options.path)).toBe(5);
+      // It stops before migration 7, so there is no table investment_entries (T137).
+      expect(tableNames(options.path)).toEqual(
+        ALL_TABLES.filter((t) => t !== "investment_entries"),
+      );
       expect(dumpStore(options.path)).toEqual(before);
     });
   }

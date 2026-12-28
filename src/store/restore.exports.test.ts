@@ -60,15 +60,23 @@ describe("RS1 index.ts exports restoreStoreBackup and its three types; Store kee
     >();
   });
 
-  it("Store has the same fields as before and loanBalances (T128), in the type and in an open store", async () => {
+  it("Store has the same fields as before, loanBalances (T128) and investmentEntries (T137), in the type and in an open store", async () => {
     expectTypeOf<keyof Store>().toEqualTypeOf<
-      "scenarios" | "pushedLists" | "imports" | "consents" | "sentAlerts" | "loanBalances" | "close"
+      | "scenarios"
+      | "pushedLists"
+      | "imports"
+      | "consents"
+      | "sentAlerts"
+      | "loanBalances"
+      | "investmentEntries"
+      | "close"
     >();
     const { store: open } = await freshStore();
     expect(Object.keys(open).sort()).toEqual([
       "close",
       "consents",
       "imports",
+      "investmentEntries",
       "loanBalances",
       "pushedLists",
       "scenarios",

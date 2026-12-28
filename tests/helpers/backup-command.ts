@@ -41,7 +41,7 @@ export const UNEXPECTED = "unexpected error";
 
 export type Kind = StoreBackupError["kind"];
 
-/** The table of SPEC § Messages for the errors of `writeStoreBackup`; with version 7 found and 6 supported. */
+/** The table of SPEC § Messages for the errors of `writeStoreBackup`; with version 8 found and 7 supported. */
 export const ERROR_TEXTS: Readonly<Record<Kind, string>> = {
   "same-key": "the store key and the backup key are the same",
   "directory-missing": "backup.dir is not an existing directory, and it is never created",
@@ -53,13 +53,13 @@ export const ERROR_TEXTS: Readonly<Record<Kind, string>> = {
   damaged: "the store is damaged",
   "already-exists": "there is already a backup or a temporary file of this second",
   "write-failed": "the file could not be written to backup.dir",
-  "schema-too-new": "the store has version 7, and this app knows up to version 6",
+  "schema-too-new": "the store has version 8, and this app knows up to version 7",
 };
 export const KINDS = Object.keys(ERROR_TEXTS) as readonly Kind[];
 
 /** The error with this `kind`, with the versions of `ERROR_TEXTS`. */
 export const errorOf = (kind: Kind): StoreBackupError =>
-  kind === "schema-too-new" ? { kind, found: 7, supported: 6 } : { kind };
+  kind === "schema-too-new" ? { kind, found: 8, supported: 7 } : { kind };
 
 /** The whole line for an error, without the prefix. */
 export const errorLine = (kind: Kind): string => `no backup written: ${kind}, ${ERROR_TEXTS[kind]}`;

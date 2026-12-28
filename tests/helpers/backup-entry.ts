@@ -218,7 +218,7 @@ export const EXAMPLES = {
     name: "E10 newer store",
     change: (w) => {
       withRaw(w.storePath, (db) => {
-        db.exec("PRAGMA user_version = 7");
+        db.exec("PRAGMA user_version = 8");
       });
     },
     expected: noBackup(errorLine("schema-too-new")),

@@ -1,6 +1,6 @@
 # src/store
 
-Purpose: Encrypted SQLite store for raw responses, transactions, balances, tokens and loan entries.
+Purpose: Encrypted SQLite store for raw responses, transactions, balances, tokens, loan entries and investment entries.
 Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported from outside).
 
 ## Invariants
@@ -19,6 +19,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   cannot be read is an error: never read as empty, and never replaced by `save`.
 - Entered loan balances (T128; SPEC § Loan balances) are only added, never changed or removed: one sealed document per entry, and only the loan id
   and the number are plain text. An entry that is missing or cannot be read is an error for the whole list, because it could be the one that counts.
+- Investment entries (T137; SPEC § Investment entries, ADR 0023) follow the same rules, in one series for all funds: only the number is plain text. One `add`
+  stores all its documents next to each other, or none.
 - Migrations other than 1 run after the key check, so a wrong key never changes the file.
 - The baseline file is read only: never created, written or followed through a symlink (T015). Opening it never waits,
   also not for a named pipe (T076).
@@ -38,7 +40,7 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`.
-- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `tax`, `actual-sync`, `alerts`, `planner`, `planner-web` (port types are structural copies); never another module's internal files.
+- Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `reconcile`, `loans`, `investments`, `tax`, `actual-sync`, `alerts`, `planner`, `planner-web` (port types are structural copies); never another module's internal files.
 - The only module that writes to disk (`config` and `facts` only read their own files).
 - Network: only `fetchWithholdingTables`, and only through the injected `options.fetch`; never the
   global `fetch`, `http`, `https` or `net`.

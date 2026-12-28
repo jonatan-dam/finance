@@ -99,6 +99,12 @@ export async function fillStore(store: Store): Promise<void> {
   okOf(await store.sentAlerts.save(0, [`other:${mark}`]));
   okOf(await store.loanBalances.add(ID_MARKERS.loan, { _synthetic: true, note: mark }));
   okOf(await store.loanBalances.add(ID_MARKERS.loan, { _synthetic: true, note: "second" }));
+  okOf(
+    await store.investmentEntries.add([
+      { _synthetic: true, note: mark },
+      { _synthetic: true, note: "second" },
+    ]),
+  );
 }
 
 /** What every repository reads for the ids of `fillStore`. */
@@ -111,6 +117,7 @@ export async function readEverything(store: Store) {
     consent: okOf(await store.consents.get(ID_MARKERS.bank)),
     alerts: okOf(await store.sentAlerts.get()),
     loanBalances: okOf(await store.loanBalances.list(ID_MARKERS.loan)),
+    investmentEntries: okOf(await store.investmentEntries.list()),
   };
 }
 
