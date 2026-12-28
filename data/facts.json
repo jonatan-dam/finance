@@ -1942,8 +1942,8 @@
       "status": "unknown",
       "label": "?",
       "source": null,
-      "checked_on": null,
-      "next_check": "2026-12-28",
+      "checked_on": "2026-12-28",
+      "next_check": "2027-03-28",
       "trigger": null,
       "notes": "Placeholder from T129 (loan payment detection). How a Norwegian IBAN is built: its length, the country code and check digits, and whether the rest is exactly the 11-digit national account number."
     },
