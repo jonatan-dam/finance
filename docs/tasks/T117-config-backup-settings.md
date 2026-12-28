@@ -67,8 +67,9 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
       `backup` absent, valid and invalid, paths with and without a `..` segment, and equal and different secret names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; the tests wait for the tests gate.
-- **Done:** the type `BackupConfig`, its export and `InstanceConfig.backup`, and three test files (commit `T117: hand-off tests`):
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T117-plan.md`, 4 steps, no open questions (commit `T117: hand-off plan`).
+- **Done in the tests phase:** the type `BackupConfig`, its export and `InstanceConfig.backup`, and three test files (commit `T117: hand-off tests`):
   - `src/config/config.backup.test.ts`: BK2 to BK9.
   - `src/config/config.backup-types.test.ts`: BK10.
   - `src/config/config.backup.properties.test.ts`: BK11, every invariant of T117.
@@ -76,11 +77,12 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
     breaks.
 - Proof: 76 tests in 3 files pass with the throwaway implementation. Shown to fail: 68 on the stubs, 8 on 14 deliberate faults, 0 by the type
   check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase. `config/example.json` gets its `backup` section in the implement phase (BK2).
-- **Failing checks:** 68 of the 76 new tests fail until the section is built, as they should. `typecheck`, `fixtures:check` and the lint of
-  `src/config` pass.
-- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files above, `docs/tasks/T117-config-backup-settings.md`,
-  `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/config/schema.ts` and `src/config/load.ts`).
+- **Failing checks:** `pnpm test`: 77 failures. 68 are in the three new test files and stay until the section is built, as they should. The
+  other 9 are B11 and B14 of `src/actual-sync`, known to fail inside the AI sandbox only. `pnpm typecheck` passes. The plan phase did not run
+  lint or the other parts of `pnpm check`.
+- **Files changed:** in the plan phase `docs/tasks/T117-plan.md`, `docs/tasks/T117-config-backup-settings.md` and `docs/STATUS.md`; in the
+  tests phase `src/config/index.ts`, `src/config/types.ts` and the three test files above.
 
 ## Decisions and assumptions (with labels)
 - The directory comes from the config, and the backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -114,3 +116,7 @@ Decided in the spec phase. The run was unattended, so there was no interview:
 Decided in the tests phase:
 - The types are already as in the SPEC, because `backup` is optional and `pnpm typecheck` passes without the schema. The two type tests of BK10
   therefore pass now; deliberate faults show that they can fail. [U]
+
+Decided in the plan phase:
+- The rule about the two keys goes in `src/config/rules.ts`, not in the zod object, because zod skips such a rule when another field has an
+  issue. `SECRET_REF_PATTERN` is exported from `schema.ts` for it, inside the module only. [U]
