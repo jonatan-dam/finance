@@ -49,8 +49,10 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
 - [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; `docs/tasks/T121-plan.md` is ready for the plan gate (5 steps, no open questions).
-- **Done in the plan phase:** the plan only; no code, test or SPEC changed. Commit: `T121: hand-off plan`.
+- **Phase and state:** implement, done; all 5 steps of `docs/tasks/T121-plan.md`, ready for the review.
+- **Done in the implement phase:** `runRestoreCommand`, its lines and `restoreErrorLine`, and the reading of the secrets that both commands share.
+  Commits: `T121: the lines of the restore`, `T121: share the reading of the secrets, and the steps of the restore`, `T121: the restore function and
+  its export`. No test, helper, fixture, SPEC, `main.ts` or `package.json` changed in this phase (`git diff`).
 - **Done in the tests phase:** the stub of `runRestoreCommand`, the type `RestoreCommandIo`, and the tests below. Commit: `T121: hand-off tests`. In
   `src/backup-command/`:
   - `backup-command.exports.test.ts` (approved, changed): BR1, only the two lists of exports and the list of values from `src/store`, with their
@@ -72,10 +74,16 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
   tests of BE1 to BE12 cover `main.ts`. The review of the merge looks at both.
 - Proof: 159 tests in 9 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 2 on 12 deliberate faults, 1 by the type
   check only. Not checked (names that existed before): 9. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test src/backup-command src/secret-refs`: 152 of 505 tests fail on the stub, as they must. In the plan phase
-  `pnpm typecheck` and `pnpm lint` passed; the rest of `pnpm check` was not run. From the tests phase: format, `pnpm fixtures:check` and
-  `pnpm public:check` passed, and the 9 tests of B11 and B14 (`src/actual-sync`) fail inside the AI sandbox only (`docs/STATUS.md`).
+- **Next step:** the code review and the security review of the branch, then the merge gate.
+- **Failing checks:** none from this task. The parts of `pnpm check` were run separately, because in the AI sandbox the chain stops at the format
+  check. All 505 tests of `src/backup-command` and `src/secret-refs` pass. Types, lint, `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan` and `public:check` pass. Two parts fail in the AI sandbox:
+  - `pnpm test` (in two shards): 9 of 13333 tests fail, the known ones of B11 and B14 in `src/actual-sync` (`docs/STATUS.md`), which this branch does
+    not touch.
+  - `pnpm format:check`: only for `.mcp.json`, an unreadable placeholder of the sandbox that is not in the repository. `biome ci` passes on `src`,
+    `docs`, `tests`, `config`, `data` and `package.json`.
+- **Files changed in the implement phase:** `src/backup-command/command.ts`, `index.ts`, `limits.ts`, `output.ts` and `start.ts` there,
+  `docs/STATUS.md`, this file.
 - **Files changed in the plan phase:** `docs/tasks/T121-plan.md`, `docs/STATUS.md`, this file.
 - **Files changed in the tests phase:** the files above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
 
@@ -128,3 +136,9 @@ Decided in the tests phase, without an interview:
 Decided in the plan phase, without an interview:
 - Both commands share one internal function that reads the secrets and overwrites the keys, instead of a second copy of that code. The behaviour of
   `runBackupCommand` does not change, and its approved tests check that. [U]
+
+Decided in the implement phase, without an interview:
+- The internal constant `ERR_PREFIX` is now `BACKUP_ERR_PREFIX`, beside `RESTORE_ERR_PREFIX`. So step 1 also touched `command.ts`, which the plan
+  names only for step 4. Its text does not change. [U]
+- Steps 2 and 3 of the plan are one commit, because both change only the steps in `start.ts` and their use. The `run.*` tests ran once, after both
+  steps, and passed. [U]
