@@ -781,7 +781,7 @@ config; the values below are synthetic.
 ## Out of scope
 
 - Building the baseline (reading incomes, balances, fixed costs and past spending from the store or
-  Actual Budget): the page task T007 or a later task.
+  Actual Budget): `src/planner-baseline/SPEC.md` (T130), from the store only.
 - The page, HTTP routes and saving scenarios to the store (T007, `src/store`).
 - Month-by-month projections, holiday pay, the half-tax month and changes that start at a date.
 - How a paid-off debt is paid, and transfers between savings and debt.
