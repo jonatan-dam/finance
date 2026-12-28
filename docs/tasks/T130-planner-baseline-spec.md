@@ -80,7 +80,7 @@ are in `src/planner-baseline/SPEC.md`. Reading and debts have no criteria here: 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; waits for the spec gate (round 2).
+- **Phase and state:** merge gate: status written as merged
 - **Done:** repaired what round 1 of the spec gate found (S5): one rule for doubtful money in. It skips all rules and goes to `moneyIn`, so it is never an income and lowers no cost. Changed for
   this: § Purpose, the table and the text of § Which item a record belongs to, two comments in § Public API, PB4, PB6, PB9, one new invariant, two new rows in E3, one known limit,
   and the invariant in `src/planner-baseline/CLAUDE.md`. From the sessions before: the task is split after the runner's check of its size. `src/planner-baseline/SPEC.md` now specifies building the baseline (`buildBaseline`, PB1 to PB12) and its config options;
