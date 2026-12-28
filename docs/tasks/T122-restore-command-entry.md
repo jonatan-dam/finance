@@ -42,8 +42,10 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
 - [ ] RP12 The examples E26 to E30, with synthetic fixtures.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. All tests are written; the proof had not finished when the session reached its context limit.
-- **Done:** the tests for RP1 to RP12. Commit: `T122: hand-off tests`.
+- **Phase and state:** tests phase done. All tests are written and proven.
+- **Done:** the tests for RP1 to RP12. Commits: `T122: hand-off tests`. The last session ran the proof and corrected one RP7 test: "as soon as there
+  is a store" asked for the store alone, but a signal at that moment can also leave the temporary file beside it, which is a row of the SPEC's table
+  too. The test failed for that reason when the test files ran at the same time. It now takes both rows with a store; its other checks are the same.
   - `src/backup-command/backup-command.exports.test.ts`: RP1, with the two changes in approved tests that RP1 names (the tests of BC1 leave out
     both entry files; the test of BE1 about `process`, `import.meta` and the clock lists both). The rest of RP1 is new tests in the same file.
   - `src/backup-command/restore-entry.start.test.ts`: RP2, RP3, RP4, RP5, RP9, RP10, RP12.
@@ -51,11 +53,12 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Entry 
   - `src/backup-command/restore-entry.stand-in.test.ts`: RP11.
 - **Not a test:** the `package.json` part of RP1 (the script `finance:restore`, no other changed script, no new dependency) and that `main.ts` does
   not change. No fault in `src/` can prove the first, as with BE1. The merge review compares both with the diff.
-- **Next step:** run `pnpm test:prove` (it takes long: run it in the background). `.scratch/` is ready for it. Correct what they
-  name, add the `Proof:` line here, and end the phase.
-- **Failing checks:** none known. The type check, lint, format check and `fixtures:check` pass (the commit hook ran them). `pnpm test:prove` was
-  stopped before it had a result, so no new test has been seen to pass or fail yet. While a command runs in the background, the sandbox keeps
-  placeholder files that make the format check of the commit hook fail: commit when none runs.
+- Proof: 90 tests in 4 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 0 on 13 deliberate faults, 0 by the type check
+  only. Not checked (names that existed before): 11. Slow (over 1 s): RP7 at 12 moments (3.8 s), RP8 (1.1 s), RP11 with a slow reader (1.5 s); each
+  has a time limit of its own. (A test counts once, so the faults add none to the 79; every fault was noticed by a test.)
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none with the proof. Until `restore-main.ts` exists, the new tests fail on purpose. While a command runs in the background, the
+  sandbox keeps placeholder files that make the format check of the commit hook fail: commit when none runs.
 - **Files changed:** the four test files above, `tests/helpers/restore-entry.ts`, `fixtures/backup-command/restore-entry-examples.json`,
   `docs/STATUS.md`, this file.
 

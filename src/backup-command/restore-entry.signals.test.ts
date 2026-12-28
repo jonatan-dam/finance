@@ -210,22 +210,34 @@ describe("RP7 the repository's own restore-main.ts, ended with SIGTERM, with a s
     expect(ended).toBe(MOMENTS);
   });
 
-  it.each([
-    { what: "temporary file", next: "gives 0" },
-    { what: "store", next: "gives 2 with `already-exists`" },
-  ] as const)(
+  /** `rows`: the rows of the table that this moment must reach; both rows with a store give the same next command. */
+  const AS_SOON_AS: readonly {
+    readonly what: "store" | "temporary file";
+    readonly rows: readonly Left[];
+    readonly next: string;
+  }[] = [
+    { what: "temporary file", rows: ["temporary file"], next: "gives 0" },
+    {
+      what: "store",
+      rows: ["store", "store and temporary file"],
+      next: "gives 2 with `already-exists`",
+    },
+  ];
+
+  it.each(AS_SOON_AS)(
     "as soon as there is a $what: a $what can be left, and the next command $next",
-    async ({ what }) => {
+    async ({ what, rows }) => {
       const w = await largeBackup();
       // The command can be faster than the signal, so it gets more than one try.
       const seen: (Left | null)[] = [];
-      while (!seen.includes(what) && seen.length < 20)
+      const reached = (): boolean => seen.some((left) => left !== null && rows.includes(left));
+      while (!reached() && seen.length < 20)
         seen.push(
           await endAt(w, () => {
             untilThereIs(w, what);
           }),
         );
-      expect(seen).toContain(what);
+      expect(reached(), `left after each try: ${seen.join(", ")}`).toBe(true);
     },
   );
 });
