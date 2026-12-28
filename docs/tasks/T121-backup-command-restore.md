@@ -49,12 +49,33 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
 - [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** § Restore command in `src/backup-command/SPEC.md` (BR1 to BR12, invariants, examples E16 to E25), the amendments of BC1, § Purpose,
-  § Imports and disk, § Config options and § Out of scope there, and the rules of the restore in `CLAUDE.md`. Commit: `T121: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for BR1 to BR12, with the three changes in the approved test of BC1 that BR1 names.
-- **Failing checks:** none (`pnpm check:fast`: types pass, and no test is affected; `pnpm public:check` passes). The full `pnpm check` was not run.
-- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** the stub of `runRestoreCommand`, the type `RestoreCommandIo`, and the tests below. Commit: `T121: hand-off tests`. In
+  `src/backup-command/`:
+  - `backup-command.exports.test.ts` (approved, changed): BR1, only the two lists of exports and the list of values from `src/store`, with their
+    titles.
+  - `restore.exports.test.ts`: BR1, the signatures.
+  - `restore.refusals.test.ts`: BR2, BR3 and BR4, with every pair of causes in the order of the SPEC.
+  - `restore.run.test.ts`: BR5 and BR6.
+  - `restore.output.test.ts`: BR7, `restoreErrorLine`.
+  - `restore.errors.test.ts`: BR8, and BR11 (outputs or input that throw, the `backup.dir` with backslashes).
+  - `restore.wiring.test.ts`: BR9 and BR10, BR11 (a call that throws or rejects), and BR7 in a whole command.
+  - `restore.examples.test.ts`: BR12, E16 to E25.
+  - `restore.properties.test.ts`: BR12, the invariants of the restore.
+  - `tests/helpers/restore-command.ts` (new helper): checks after nearly every command that the lines fit the code, that nothing but the new store
+    has changed, and that no line holds a marker, a key, a path or the name of a backup (BR5, BR8, BR11).
+- **Changed outside the list of BR1:** one pattern in the shared helper `tests/helpers/boundaries.ts`. It read a text that ends in
+  `finance:import`, followed by another text, as an import statement, so the approved import test of BC1 could refuse a line that § Output of a
+  restore requires. The pattern now skips the word directly after a colon, where no import statement can stand. No approved test file changed for it.
+- **Not a test:** that `package.json` and `main.ts` do not change (BR1). No change in `src/` can make a test of `package.json` fail; the approved
+  tests of BE1 to BE12 cover `main.ts`. The review of the merge looks at both.
+- Proof: 159 tests in 9 files pass with the throwaway implementation. Shown to fail: 147 on the stubs, 2 on 12 deliberate faults, 1 by the type
+  check only. Not checked (names that existed before): 9. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the new tests fail on the stub, as they must, and so does the changed test of the values from `src/store`. The 9
+  tests of B11 and B14 (`src/actual-sync`) fail inside the AI sandbox only (`docs/STATUS.md`). Types, lint, format, `pnpm fixtures:check` and
+  `pnpm public:check` pass.
+- **Files changed:** the files above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - "Another command restores it, with a test that restores a synthetic store" is part of the goal. [V] (read in `docs/ROADMAP.md`, G7)
@@ -97,3 +118,7 @@ Decided in the spec phase, without an interview:
 - The line about imports says that a bank may not give days that far back. How far each bank goes is unknown [?]; the text needs no fact, so
   `data/facts.json` gets no new entry. [U]
 - `src/store/SPEC.md` stays as it is: its references to § Out of scope of this module still lead to this task. [V] (read there)
+
+Decided in the tests phase, without an interview:
+- The wrong pattern in `tests/helpers/boundaries.ts` is repaired, although BR1 names only three changes in approved tests. The rule of BC1 stays
+  the same, and otherwise the implementation would have to be written around a fault of the test. [U]
