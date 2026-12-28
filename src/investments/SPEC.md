@@ -395,8 +395,9 @@ Like `MAX_AMOUNT_ORE` they are technical limits of the app, no facts and no conf
 
 #### Form of the file
 
-- **Encoding**: UTF-8. One byte order mark at the start is left out.
-- **Lines** end with LF or CRLF; the last one needs no end. Lines are counted from 1, empty ones too.
+- **Encoding**: UTF-8. One byte order mark at the start is left out. U+FEFF is also white space for `trim`, so a second one at the start is removed with the white space of the first field.
+- **Lines** end with LF or CRLF; the last one needs no end. Lines are counted from 1, empty ones too. A CR without an LF ends no line: it is white space at the end of a field, and a
+  character like any other inside one. So a file with only CR between its lines is one long line, and gives `header`.
 - **Fields** have `;` between them. White space at both ends of a field is removed, in the header too. White space is what `trim` removes, as in § Text rule.
 - **Header**: line 1 has exactly the four fields `fund`, `kind`, `day` and `amount`, in this order and in small letters.
 - **Rows**: every later line that is not empty is a row with the same four fields.
@@ -473,6 +474,8 @@ movement: the app cannot know that it was meant as a correction. The caller show
 #### Result
 
 - `documents` has first the new funds, in the order of their first row, and then the new entries, in the order of the rows. Each has exactly the keys of § Entries.
+- Each document meets § Entry rules, with the stored documents and the earlier new ones as `current`. Of `current` those rules use only the funds, so the list need not be read again after
+  each row, as § Entry rules says for several entries: once after the new funds is enough, because no later document adds or changes a fund.
 - `newId` is called once for each new fund and then once for each new movement, in the order of `documents`. It is not called when the file is refused.
 - Nothing is stored. Before anything is saved, the caller shows the names in `newFunds`, the entries in `documents` and the rows in `skipped`. After the user agrees, it adds `documents` in one step
   (`src/store/SPEC.md` § Investment entries). Entries can be stored between showing and saving, so the caller reads the file again with the documents of that moment, and saves only
@@ -651,10 +654,10 @@ In IT1 the exact shares are 8 552.63 and 1 447.37: rounded down they add up to 9
 | # | File, and stored documents | Expected |
 |---|---|---|
 | FF1 | the example | 7 documents: fund `id-1` "Example fund A"; fund `id-2` "Example fund B", both with group null; opening of `id-1`, 2029-12-31, 1 000 000; movement `id-3`: purchase, `id-1`, 2030-01-10, 50 000; value of `id-1` on 2030-01-31: 1 100 050; opening of `id-2`, 2029-12-31, null; movement `id-4`: payout, `id-2`, 2030-04-10, 3 000. `newFunds`: "Example fund A", "Example fund B". Nothing skipped |
-| FF2 | the example with CRLF; with a byte order mark; without an end at the last line; with a space on both sides of each field, header included; with `;;;` and an empty line at the end; with the amounts `0500,0` and `11000.5` in lines 3 and 4 | each: the result of FF1 |
+| FF2 | the example with CRLF; with a byte order mark; with two of them; without an end at the last line; with a space on both sides of each field, header included; with `;;;` and an empty line at the end; with the amounts `0500,0` and `11000.5` in lines 3 and 4 | each: the result of FF1 |
 | FF3 | `MAX_FILE_BYTES` + 1 bytes, each FF, which is not valid UTF-8 | `too-large` |
 | FF4 | the example with the single byte E6 in a name; the bytes FF FE 66 00 | each: `encoding` |
-| FF5 | an empty file; the example without line 1; the example after an empty line; the example with `,` in place of each `;`; with the header `Fund;Kind;Day;Amount`; with `fund;kind;day;amount;` | each: `header` |
+| FF5 | an empty file; the example without line 1; the example after an empty line; the example with `,` in place of each `;`; with CR in place of each LF; with the header `Fund;Kind;Day;Amount`; with `fund;kind;day;amount;` | each: `header` |
 | FF6 | the header alone; the header and `;;;` | each: `no-rows` |
 | FF7 | the header and `MAX_FILE_ROWS` + 1 times line 3 of the example, with a stored document `{}` | `too-many-rows` |
 | FF8 | the example, with a stored document `{}` | `stored-invalid` |
@@ -747,7 +750,7 @@ None. The funds are private and are kept in the store, not in the config. The li
 Later pieces, in the order in which they must be built:
 - Store: keep the investment entries (T137, done).
 - Investments: check the entries and compute the overview (T138, IV1 to IV12, done).
-- Investments: format of a file with entries (T139, spec only: § File).
+- Investments: format of a file with entries (T139, spec only: § File, done).
 - Follow-up task: Investments: read a file with entries (T140, IF1 to IF12). It builds § File.
 - Follow-up task: Planner web: page for the investment overview (spec). It settles the routes, forms and texts, among them the way to enter a sale in full with its value of 0, the marks for
   `without`, `outdated` and `coveredByOpening`, and the sentence that a gain is no taxable gain and the page is no advice. It adds `src/investments` to the

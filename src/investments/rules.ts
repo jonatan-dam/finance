@@ -41,7 +41,7 @@ function isForbidden(character: string): boolean {
 }
 
 /** The text rule for a text as it is stored. Its Unicode form is not checked. */
-function isStoredText(x: unknown): boolean {
+export function isStoredText(x: unknown): boolean {
   return (
     typeof x === "string" &&
     x === x.trim() &&
@@ -52,12 +52,12 @@ function isStoredText(x: unknown): boolean {
   );
 }
 
-function isId(x: unknown): boolean {
+export function isId(x: unknown): boolean {
   return typeof x === "string" && ID_PATTERN.test(x);
 }
 
 /** A Money from `least` to the limit. */
-function isAmount(x: unknown, least: number): boolean {
+export function isAmount(x: unknown, least: number): boolean {
   return isMoney(x) && x >= least && x <= MAX_AMOUNT_ORE;
 }
 
