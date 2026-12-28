@@ -53,7 +53,7 @@ criteria.
 - [ ] BC12 The examples E1 to E10 and a property test for each invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the SPEC and `CLAUDE.md` of `src/backup-command` (BC1 to BC12, invariants, examples E1 to E10); the amendment of SR1 for
   `src/backup-command/start.ts`; the answer to the open question in `src/config/SPEC.md`; matching references in `src/store/SPEC.md`.
   Commit: `T118: hand-off spec`.
