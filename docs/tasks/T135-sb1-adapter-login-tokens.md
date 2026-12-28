@@ -69,14 +69,16 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
   RFC 6749 or from the rules for errors, the SPEC and the code change first.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T135-plan.md`, 6 steps and no open question. Commit: `T135: hand-off plan`. The spec and tests phases are done before it: eleven approved test files
-  `src/adapters/sb1/sb1.*.test.ts`, the helper `tests/helpers/sb1.ts`, the fixture `fixtures/adapters/sb1/login.json`, and the stubs. The plan says which file tests which criterion.
-- Proof from the tests phase: 463 tests in 11 files pass with the throwaway implementation. Shown to fail: 450 on the stubs, 9 on 80 deliberate faults, 4 by the type check only.
-- **Next step:** the plan gate, then the implement phase: steps 1 to 6 of the plan, steps 1 to 5 in one session.
-- **Failing checks:** `pnpm test`: 450 tests in `src/adapters/sb1` fail on the stubs, as intended, and 9 in `src/actual-sync` (B11, B14) fail, which earlier tasks saw only in the AI
-  sandbox [L]. `pnpm typecheck` passes, and ESLint on the module and the helper passes. The other parts of `pnpm check` were not run in this phase.
-- **Files changed:** `docs/tasks/T135-plan.md`, `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
+- **Phase and state:** implement, done; steps 1 to 6 of the plan are built and committed.
+- **Done:** login, token exchange, refresh, client credentials and HTTP client. Commits: `T135: HTTP client and client credentials` (steps 1 and 2) and
+  `T135: login, token exchange and refresh` (steps 3 to 5). All 463 tests in `src/adapters/sb1` pass. No test, helper, fixture, SPEC, `types.ts` or `package.json` was changed.
+- **Next step:** the code review and the security review of the branch. The security review looks at the comparison of `state` in `src/adapters/sb1/login.ts`, which no test can judge.
+- **Failing checks:** `pnpm check` does not pass as a whole in the AI sandbox, so its parts were run one by one, `pnpm test` in two halves and `pnpm test:tools` by folder. Two fail:
+  - `pnpm test`: 9 tests in `src/actual-sync` fail (B11, B14), 14685 pass. Earlier tasks saw the 9 fail only in the AI sandbox [L]; this task changes nothing there.
+  - `pnpm format:check`: one error, "Permission denied" on `.mcp.json`, a placeholder of the sandbox that is not in the repository [L]. It names no other file.
+  - Typecheck, lint, the tools tests (474), golden, fixtures, secrets and public check pass.
+- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/http-client.ts`, `src/adapters/sb1/client.ts`, `src/adapters/sb1/json.ts`, `src/adapters/sb1/token-answer.ts`,
+  `src/adapters/sb1/token-request.ts`, `src/adapters/sb1/login.ts`, `docs/tasks/T135-sb1-adapter-login-tokens.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section stays that of T133, with 12 criteria, so the task is not split. T134 asks for no change to the adapter: its calls, errors and ends of tokens are those of the SPEC. [V] (read
@@ -101,4 +103,6 @@ No check by hand is needed for this task, since nothing calls the code yet. Befo
 - The test for bank names finds a text with "bank" joined to another word or a number, and any comparison written directly on `bankParameter`. A name without "bank" in it is not found that
   way, and a list of names is not written into a public test; the properties show that any bank parameter gives the same behaviour, and the review looks at the rest. [U]
 - The import test also refuses the built-ins for processes and the network, not only `node:fs`: `src/adapters/sb1/CLAUDE.md` allows network only through the injected client. [U]
+- Steps 3 to 5 of the plan are one commit instead of three: the files of steps 3 and 4 are used, and tested, only through step 5. [U]
+- A `log` that throws makes an exchange or a refresh reject after the request, and a new refresh token is then lost. The SPEC has no rule for it; the callers' logs must not throw. [U]
 - The checks of the runner need no real login. The first login with the user's own access is a check by hand of the later command, on the machine where the app is installed. [U]
