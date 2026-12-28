@@ -55,7 +55,7 @@ From `src/investments/SPEC.md` § Acceptance criteria › File (T140). This task
       renamed funds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done, ready for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/investments/SPEC.md` has § File: signature, form, limits, rules for the file and for a row, matching of funds, entries that are stored already, result and thrown errors; IF1 to IF12,
   invariants and examples; § Purpose, § Config options, § Out of scope and § Open questions in line. Three lines in `src/investments/CLAUDE.md`. Commit: `T139: hand-off spec`.
 - **Next step:** the spec gate. Then T140 builds § File.
