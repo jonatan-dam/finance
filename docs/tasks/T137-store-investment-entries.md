@@ -50,12 +50,23 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - [ ] IS10 The examples J1 to J10 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/store/SPEC.md` § Investment entries with rules, IS1 to IS10, invariants, examples J1 to J10, out of scope and open questions; the amendments for schema version 7 in
-  the older criteria and examples there, in `src/backup-command/SPEC.md` and in `src/check-command/SPEC.md`; two rules in `src/store/CLAUDE.md`. Commit: `T137: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: the tests of IS1 to IS10 and the approved files that the SPEC lists under Investment entries (T137).
-- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
-- **Files changed:** `src/store/SPEC.md`, `src/store/CLAUDE.md`, `src/backup-command/SPEC.md`, `src/check-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the interface stubs, the tests of IS1 to IS10 and of the invariants, and the amended approved files. Commit: `T137: hand-off tests`.
+  - `src/store/investment-entries.open.test.ts`: IS1 and IS2.
+  - `src/store/investment-entries.test.ts`: IS3, IS4, IS5, and IS10 with the examples J1 to J10.
+  - `src/store/investment-entries.encryption.test.ts`: IS6 and IS7.
+  - `src/store/investment-entries.backup.test.ts`: IS8.
+  - `src/store/investment-entries.arguments.test.ts`: IS9.
+  - `src/store/investment-entries.properties.test.ts`: the three invariants of T137.
+  - `tests/helpers/investment-entries.ts` and `investment-entries-child.ts`: helpers, and the second process of IS5.
+  - The approved tests and helpers that the SPEC lists under Investment entries (T137): only the versions (7 and 8), the lists of tables and fields, and the entries that fill the
+    new table. Titles that name a version or the amending task follow.
+- Proof: 424 tests in 24 files pass with the throwaway implementation. Shown to fail: 264 on the stubs, 30 on 23 deliberate faults, 1 by the type check only.
+  Not checked (names that existed before): 129. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails until the implementation exists: the new tests and the amended ones stop at the stub or at version 6, as intended. `pnpm typecheck`,
+  `pnpm fixtures:check` and the format check of `src` and `tests` pass; lint passed in the proof.
+- **Files changed:** the files above, `src/store/index.ts`, `src/store/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Names of funds, days and amounts are sealed. Plain text is only what a query needs, and nothing with financial detail (ADR 0011). [U]
@@ -67,6 +78,11 @@ fields in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7,
 - A backup copies the whole store, so it holds the new table without a change to `writeStoreBackup`. A test shows that a restored store still has the entries. [U]
 - Approved tests that name the newest schema version have to follow the new one, also those of the check and backup commands, as in T128. The SPEC lists them, and the tests phase changes only those lines. [U]
 - The risk is security: the task adds sealed private data to the store. [U]
+
+Decided in the tests phase:
+- The stub adds `investmentEntries` in `index.ts`, around `openStore`, because this phase may not change `open.ts`. The implementation moves the field to `types.ts` and
+  `open.ts` and removes the stub, as in T128. [U]
+- "No error carries a count or a position" is tested as: the `TypeError` message of `add` holds no digit. [U]
 
 Decided in the spec phase (unattended, so each is the recommended option):
 - The repository is `investmentEntries`, a required field of `Store`, with only `list` and `add`. `list` returns the bare documents, which is what `readInvestments` takes. [U]
