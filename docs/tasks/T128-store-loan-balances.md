@@ -44,7 +44,7 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
 - [ ] LB9 The examples L1 to L9 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 5 steps of `docs/tasks/T128-plan.md`, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T128: subkey and associated data of loan balances`, `T128: check of the loan id`, `T128: repository of loan balances` and
   `T128: migration 6 and loanBalances in an open store`. The stub in `index.ts` is gone. No test, helper, fixture, SPEC or `package.json` was changed.
 - From the tests phase, for the later gates: the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests. Commits:
