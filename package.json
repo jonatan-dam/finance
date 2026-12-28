@@ -19,6 +19,7 @@
     "finance:check": "node --disable-sigusr1 src/check-command/main.ts",
     "finance:consent": "node --disable-sigusr1 src/consent-command/main.ts",
     "finance:backup": "node --disable-sigusr1 src/backup-command/main.ts",
+    "finance:restore": "node --disable-sigusr1 src/backup-command/restore-main.ts",
     "build:client": "node src/planner-web/build-client.ts",
     "format": "biome format --write .",
     "format:check": "biome ci .",
