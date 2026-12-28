@@ -77,7 +77,7 @@ are in the SPEC, § Synthetic examples. Fetching and parsing has no criteria her
       global `fetch`. `index.ts` exports the names of the code block in § Adapter interface and no other. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the task is split after the runner's check of its size. `src/adapters/sb1/SPEC.md` now specifies login, tokens and HTTP client (LT1 to LT12, 12 criteria);
   fetching and parsing is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope. The lines
   about this adapter in its `CLAUDE.md` and in the SPECs of ingest and the import command agree with that. From the session before: 24 facts
