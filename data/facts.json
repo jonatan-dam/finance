@@ -1709,6 +1709,20 @@
       "notes": "Whether the API has a request that ends the access (revokes the tokens), with address and parameters, and how a user ends the access at the bank by hand (T133, T134)."
     },
     {
+      "id": "sb1.personal_client.api.new_login_effect",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
+      "trigger": null,
+      "notes": "Whether a new login of the same client and user ends the access of an earlier login, and whether using a refresh token that was already replaced ends the whole access (T134)."
+    },
+    {
       "id": "sb1.personal_client.api.base_url",
       "value": "unknown",
       "unit": "text",

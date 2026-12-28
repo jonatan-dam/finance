@@ -391,9 +391,9 @@ change these places in `src/config`:
 
 Follow-up tasks, in the order in which they must be built:
 
-- Follow-up task: Consent command: login and stored access for the SB1 route (spec) (T134). The command, `state`, the pasted redirect, linking, where tokens are
-  stored, the order of a refresh, and the function that builds `Sb1LoginOptions`. For linking, `Sb1Account` in the draft shows what is planned; code that links
-  accounts waits until fetching is built.
+- Specified in T134 (`src/consent-command/SPEC.md` § Login on the SB1 route): the command, `state`, the pasted redirect, linking, where tokens are stored, the
+  order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
+  tasks below. For linking, `Sb1Account` in the draft shows what is planned; code that links accounts waits until fetching is built.
 - Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
 - Follow-up task: Config: settings of the SB1 route. § Config options, with the approved test of E12 in `src/config` that it changes.
 - Follow-up task: SB1 adapter: fetching and parsing (spec). It completes § Draft: fetching and parsing after the facts named there are checked: the real names
