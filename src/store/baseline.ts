@@ -1,10 +1,9 @@
 // `createBaselineSource` (SPEC.md § Scenarios › Rules › Baseline, T015). Read only: never creates,
 // writes, renames, deletes or changes the mode of anything, and never follows a symbolic link as
 // the last path component. Nothing is cached between calls; nothing here logs.
-import { constants } from "node:fs";
-import { open, type FileHandle } from "node:fs/promises";
 import type { MoneyResult } from "../core/index.js";
 import { checkAbsolutePath, checkPositiveSafeInteger } from "./args.js";
+import { readRegularFile } from "./files.js";
 import type { BaselineReadError, BaselineSource, BaselineSourceOptions } from "./types.js";
 
 type Read = MoneyResult<unknown, BaselineReadError>;
@@ -14,27 +13,6 @@ const BOM = [0xef, 0xbb, 0xbf] as const;
 
 function fail(kind: BaselineReadError["kind"]): Read {
   return { ok: false, error: { kind } };
-}
-
-/** Read chunk size in bytes (an I/O buffer size, not a financial value). */
-const CHUNK_BYTES = 64 * 1024;
-
-/**
- * Reads until end of file or until more than `maxBytes` bytes were read, whichever comes first, so
- * at most `maxBytes + 1` bytes are kept. Buffers grow with the file, never to `maxBytes` up front.
- */
-async function readUpTo(handle: FileHandle, maxBytes: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  while (total <= maxBytes) {
-    const want = Math.min(CHUNK_BYTES, maxBytes + 1 - total);
-    const chunk = Buffer.alloc(want);
-    const { bytesRead } = await handle.read(chunk, 0, want, null);
-    if (bytesRead === 0) break;
-    chunks.push(chunk.subarray(0, bytesRead));
-    total += bytesRead;
-  }
-  return Buffer.concat(chunks, total);
 }
 
 function parse(bytes: Buffer): Read {
@@ -50,28 +28,9 @@ function parse(bytes: Buffer): Read {
 }
 
 async function readBaseline(path: string, maxBytes: number): Promise<Read> {
-  let handle: FileHandle;
-  try {
-    // O_NONBLOCK: opening a named pipe must not wait for a writer (T076); `isFile()` refuses it below.
-    handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  } catch (e) {
-    return fail((e as NodeJS.ErrnoException).code === "ENOENT" ? "missing" : "unreadable");
-  }
-  let bytes: Buffer;
-  try {
-    const st = await handle.stat();
-    if (!st.isFile() || st.size > maxBytes) return fail("unreadable");
-    bytes = await readUpTo(handle, maxBytes);
-    if (bytes.length > maxBytes) return fail("unreadable");
-  } catch {
-    return fail("unreadable");
-  } finally {
-    try {
-      await handle.close();
-    } catch {
-      // the result does not depend on close
-    }
-  }
+  const bytes = await readRegularFile(path, maxBytes);
+  if (bytes === "missing") return fail("missing");
+  if (typeof bytes === "string") return fail("unreadable");
   return parse(bytes);
 }
 
