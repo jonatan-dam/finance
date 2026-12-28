@@ -8,7 +8,8 @@ A small local page for the planner (ADR 0007, ADR 0010). The user of the app lis
 each one from changes, edits or unlocks suggested budget values and compares the scenario with the
 baseline. The server renders plain HTML forms, and they work without scripts. Since T039 (ADR 0013),
 the app's own scripts add a live preview and charts (§ Interactive pages). Every number comes from
-`src/planner`, and the page does no money arithmetic of its own. It listens on loopback only.
+`src/planner`, and the page does no money arithmetic of its own. It listens on loopback only. Amended by T132: the
+amounts that say where a baseline from stored data comes from are given by `src/planner-baseline`.
 It reads the baseline read-only and saves scenarios through `src/store`. It never writes to Actual
 Budget or to real transactions. Results are estimates for planning, not financial advice.
 
@@ -347,7 +348,10 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
 - **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
   and `withholdingRules`. Only `run.ts` imports them.
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
-- **`src/config`** (T014): the `planner` and `planner_web` sections.
+- **`src/config`** (T014): the `planner` and `planner_web` sections. With `stored_baseline` (T132), `run.ts` also passes
+  the whole config on to `src/planner-baseline`, and reads `sync.timezone` and `loans`.
+- **`src/planner-baseline`** (T132, not built yet): `readBaselineData`, `baselineDebts` and `buildBaseline`. Only `run.ts`
+  imports it.
 - **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
   `evaluateScenario` and their types.
 
@@ -564,7 +568,8 @@ Fields of the change forms, by kind:
   panel; it has no content (T039; before T039 no page had a `script` element).
 - Every piece of text from the baseline, the scenarios or form input is HTML-escaped (`&`, `<`, `>`,
   `"`, `'`) in text and attribute values.
-- The **list** page shows the baseline status: "Baseline loaded", or the baseline error below. It
+- The **list** page shows the baseline status: "Baseline loaded", or the baseline error below. With stored
+  data (T132) it has another text and the source block (§ Baseline from stored data). It
   lists every scenario by name, sorted by name and then id (compared by UTF-16 code units), and shows
   the create form. An unreadable scenario is listed after the others, sorted by id, as "Unreadable
   scenario" with its id and a delete link.
@@ -977,6 +982,7 @@ warning about unsaved amounts to them (§ Live updates, Warning about unsaved am
 | Compare page: summary band (T044) | `formatKroner` | `formatKronerDifference` |
 | Compare page: texts of the bars (T045) | `formatKroner` | none |
 | Compare page: interest deduction | `formatKroner` | none |
+| List page and compare page: the source block (T132) | `formatMoney` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
 | Compare page: live updates, through `WireLive` (T046) | that of the element it replaces | that of the element it replaces |
 
@@ -1021,6 +1027,9 @@ Every figure is a field the planner already gives.
 6. "Lending checks";
 7. "Interest deduction";
 8. "Rename", "Duplicate", the delete link and the link to all scenarios.
+
+With a baseline from stored data (T132) there are two more parts: a note right after the disclaimer of part 1, and the
+section "Where the baseline comes from" between parts 7 and 8 (§ Baseline from stored data, Places).
 
 **Summary band**: `<section class="summary">` with the heading "Summary" and the note "Amounts a month in
 the scenario. Differences are from the baseline." It has five figures in this order. Each has a heading,
@@ -1076,6 +1085,7 @@ No form and no error message is inside a `details`.
   `<rule>.` or `<rule>: <subject>.`, then ` Baseline: <status>.` and ` Scenario: <status>.`, each only when
   that side has the check. So a failed or unknown check is always visible [V: decision, owner, T044].
   Since T045 each `<status>` is a badge (§ Bars and badges).
+- "Where the baseline comes from" has one (T132), and is there only with a baseline from stored data.
 
 **Narrow screens** [V: decision, owner, T044]: at a width of 360 CSS pixels the page itself does not scroll
 sideways. Every table the server puts on the compare page stands in its own `<div class="table-scroll">`,
@@ -1449,15 +1459,39 @@ the function `stored`. `settingsFromConfig` keeps its result; `run.ts` reads the
 `access_link_file`. No stored data is read during the start, so a problem with it never stops the start.
 
 Each call of `stored` does this, in order:
-1. `today` is the calendar day of `now()` in `sync.timezone`, and `oldBefore` is `old_after_days` days earlier.
+1. `today` is `dayIn(now(), sync.timezone)`, and `oldBefore` is `daysBefore(today, old_after_days)` (below).
 2. `readBaselineData(store, config)`. An error ends the call.
 3. `baselineDebts(config.loans, data.loans, facts, today)`.
 4. `buildBaseline` with these, the config and `manual`. An error ends the call.
+
+**The day** is worked out in a new internal file, `day.ts`, which only `run.ts` and tests import. No index file that
+`run.ts` may import gives such a function, and this module may not import `alerts` or `ingest`, which have one of their
+own [V: read in the code].
+
+```ts
+// day.ts
+
+/** The calendar day in `timezone` at `now`, in milliseconds since the epoch. Reads no clock. */
+export function dayIn(now: number, timezone: string): IsoDate;
+
+/** The day that is `days` calendar days before `day`. */
+export function daysBefore(day: IsoDate, days: number): IsoDate;
+```
+
+- Both use `Intl.DateTimeFormat` with the Gregorian calendar and Latin digits, on a number of milliseconds. `daysBefore`
+  gets that number from `Date.UTC` and formats it in UTC, so a change of the clock has no effect. Neither needs `new Date`,
+  which stays forbidden outside the entry files, or `Temporal`, which has no types here (`tsconfig.json`) [V: tried in the
+  pinned Node.js on 2026-12-28].
+- `day.ts` is the only file of the module with `Intl`. Amounts are still never formatted with it.
+- `dayIn` throws `RangeError`, with a message that holds no value, when the day is not in the years 1970 to 9999. The page
+  then answers 500, as for any exception from `stored`. Config has checked the time zone already.
 
 Per request that needs the baseline (the same requests as today):
 - The file is read and parsed first. Only when `parseBaseline` accepts it, `stored` is called, once.
 - The plan of the answer is used everywhere the file's plan is used today: the evaluation, the change forms and their
   targets, the ids for added items, the edits, the previews and the fingerprint.
+- Where an older section of this SPEC speaks of the baseline, the parsed baseline or a baseline that `parseBaseline`
+  accepts, it means the plan of this answer, and a baseline error is also one of § Errors and log below.
 - Nothing is kept between requests. A new import, a new loan balance and a changed file show at the next page
   load, without a restart. A change to the config needs a restart, as today.
 - The repairs of § Routes call neither the file nor `stored`.
@@ -1608,11 +1642,44 @@ No element of this section has a `data-value`, `data-summary` or `data-live`, so
 The demo keeps showing the baseline file alone. `config/example.json` does not get `stored_baseline`, since the demo
 runs on it and its store is empty. A demo with synthetic stored data is a follow-up task (§ Out of scope).
 
-#### Approved tests that change (T132)
+#### Existing rules and approved tests that change (T132)
 
-Only one, in `planner-web.exports.test.ts` (W1): "every import is an own file, …, with the exceptions for the startup files".
-`run.ts` may then also import `src/planner-baseline/index.ts`. The option is optional and has no filled-in default,
-and `PlannerWebDeps.stored` is optional, so every other approved test holds unchanged.
+Found by searching the SPECs, the `CLAUDE.md` files, the tests and the helpers for the config type, the clock, the time
+zone and the baseline. The tests phase of the named follow-up task (§ Out of scope) amends each test below, and changes
+nothing else in it.
+
+**With the config option** (`src/config`):
+
+| Test or rule | Why it is wrong then | Amendment |
+|---|---|---|
+| `config.planner-types.test.ts` (PL14): "PlannerWebConfig has exactly the five required readonly fields (…) and the optional access_link_file (T032)" | it compares the exact type | the type and the title also have the optional `stored_baseline` |
+| `src/config/SPEC.md`, type `PlannerWebConfig`, and its comment "config fills in a default for every field but `baseline_path_ref` and `access_link_file`" (also in `types.ts`) | the field is not there, and an absent `stored_baseline` is not filled in either | the field is added, and the comment names it as the third exception |
+| the same SPEC, § Validation rules, Planner options | the field has no rules | those of § Config options here |
+| the same SPEC, § Baseline rules: `planner_baseline` is "optional", and "A config without the section stays valid" | it is required with `stored_baseline` | "required when `planner_web.stored_baseline` is present, else optional" |
+| the same SPEC, § Invariants (T131): "Removing `planner_baseline` from a valid config keeps it valid" | not with `stored_baseline` | "a valid config without `planner_web.stored_baseline`" |
+| the same SPEC, § Config options, the rows of `planner_web` and `planner_baseline` | the fields and the condition are not there | both are added |
+
+The field has the inline type `{ readonly old_after_days: number }`, so config exports no new name and its export tests
+hold. BL1 to BL12 and the property test of the invariant (`config.baseline-rules.properties.test.ts`) hold unchanged: none
+of their configs has `stored_baseline`.
+
+**With the page** (`src/planner-web`), both in `planner-web.exports.test.ts` (W1):
+
+| Test | Why it is wrong then | Amendment |
+|---|---|---|
+| "every import is an own file, …, with the exceptions for the startup files" | `run.ts` imports one more module | `planner-baseline` is added to the modules of `run.ts` |
+| "no floating-point helpers (…)", which forbids `Intl` in every file | `day.ts` uses it | `Intl` is allowed in `day.ts` only; the rest of the test also holds for `day.ts` |
+
+- "no computed import, …; process and the clock only in the two entry files" holds unchanged, since `day.ts` has no
+  `new Date` and no `Date.now`. So does the test on literals that equal a value in `data/`.
+- The older rules of this SPEC that change are amended where they stand, marked T132: § Purpose, § Used from other modules,
+  § Pages (list page), the table of display forms in § Scenario page, § Layout, W1, W23, W72, W78, and the invariant on
+  money values. Apart from those of W1, their tests hold unchanged, because their pages have no `stored`.
+- Shared helpers and fixtures: `setUp` in `tests/helpers/planner-web.ts` gets an optional `stored`; without it, it does the
+  same as before. `fixtures/config/valid.json` and `setUpStartup` do not change: a startup test adds `planner_baseline`,
+  `reconcile` and `stored_baseline` with `editConfig`.
+- `scenarios.exports.test.ts` of `src/store` and `secret-refs.boundaries.test.ts` hold unchanged: the five port types stay
+  as they are, and `run.ts` may import `secret-refs` already. No approved test limits who imports `src/planner-baseline`.
 
 ## Acceptance criteria
 
@@ -1634,7 +1701,7 @@ Exports and boundaries
       file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
       `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
       browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W127 is built: `run.ts` may
-      also import the index file of `planner-baseline`.
+      also import the index file of `planner-baseline`, and `Intl` is in `day.ts` and in no other file.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -1714,7 +1781,8 @@ Logging and config
       baseline and scenarios never appear in any entry. An exception in a handler gives 500 and the
       event `internal-error` with no message.
 - [ ] W23 `settingsFromConfig` maps every row of § Config options, defaults included. It returns null
-      for a config without `planner_web`.
+      for a config without `planner_web`. Amended by T132: apart from `access_link_file` and `stored_baseline`,
+      which `run.ts` reads itself.
 
 General
 - [ ] W24 Every synthetic example below passes as a test. Every fixture carries `"_synthetic": true`.
@@ -1933,7 +2001,7 @@ Preview
 Page
 - [ ] W72 (order amended by T045) With an evaluation, the parts of the compare page come in the order of
       § Layout. W18 still holds: each `data-value` path is on the page at most once, with the same text
-      as before.
+      as before. W124 checks the two parts of T132.
 - [ ] W73 The band has the five figures in the stated order, each with its heading, caption and two
       `data-summary` elements. The amounts have the text `formatKroner(value)` and the differences
       `formatKronerDifference(value)` of the planner's exact values, a negative `available` included.
@@ -1952,7 +2020,7 @@ Page
       locked line that was emptied has no `placeholder` (example V9).
 - [ ] W78 The three full tables each stand in a `details` with the stated `summary` and `aria-label`. No
       `details` on the page has `open`, and none contains a `form`, an `input` or an element with class
-      `errors`.
+      `errors`. This also holds for the `details` of T132 (W124).
 - [ ] W79 (status words amended by T045) Each lending check has one `details` with the stated `summary`,
       for each of the four statuses and for a check that only one side has. Inside are the status,
       reason, limit, actual and sources as before (W18).
@@ -2097,8 +2165,9 @@ Page tests pass a fake `stored`. Startup tests use a synthetic store that the te
 - [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
       records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
       has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
-- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and just after midnight there), and `oldBefore` is
-      `old_after_days` days earlier, also over a month's and a year's end; without the field it is 45 days.
+- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
+      `oldBefore` is `old_after_days` days earlier, also over the end of a month and of a year and over 29 February; without
+      the field it is 45 days (example S8). A clock before 1970 or after 9999 gives 500 with `internal-error`.
 - [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
       error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
       Over every route, the page calls no writing method of the store for the baseline.
@@ -2122,7 +2191,8 @@ Page tests pass a fake `stored`. Startup tests use a synthetic store that the te
       back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
       from the page's `data-baseline`; after a change of only the origins it does not.
 - [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
-      types declared again are mutually assignable with its own. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
+      types declared again are mutually assignable with its own. Only `run.ts` and tests import `day.ts`, and `Intl` is in no other file of
+      the module. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Invariants
@@ -2184,7 +2254,8 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   is unchanged.
 - Every money value on the compare page is one of the module's display forms of the planner's exact value
   (§ Scenario page, T043). The module never computes money itself; rounding to whole kroner is for
-  display only.
+  display only. Amended by T132: an amount in the source block is `formatMoney` of an exact value of the
+  `StoredBaselineView`.
 - `formatMoney` round trip: removing the U+00A0 characters and the `kr` suffix and replacing `,` with
   `.` gives `toDecimalString(m)`.
 - Session expiry is monotonic: once a session is refused as idle, it is never accepted again.
@@ -2449,6 +2520,17 @@ Each of these is applied to V alone. S2 to S4 are rows of E3 there:
 | S6 | `months` `none`, `not-imported`; `items` without those from records; every rule absent with `no-months`; `rest` and `historyMonths` null | `No months used: an account on budget has not been imported.`; `pay: no months to use` and the same for `rent` and `food`; no part 4; the note's second sentence |
 | S7 | `balanceDay` 2026-03-26, then 2026-03-25; newest month 2026-03, then 2026-02 | the first of each pair is not marked; the second is `2026-03-25, older than 45 days`, and ` The newest month is older than 45 days.` |
 
+**S8**, the day, with `sync.timezone` `Europe/Oslo` and 45 days:
+
+| `now` | `today` | `oldBefore` |
+|---|---|---|
+| 2030-01-14T22:59:59.999Z | 2030-01-14 | 2029-11-30 |
+| 2030-01-14T23:00:00.000Z | 2030-01-15 | 2029-12-01 |
+| 2030-07-14T21:59:59.999Z | 2030-07-14 | 2030-05-30 |
+| 2030-07-14T22:00:00.000Z | 2030-07-15 | 2030-05-31 |
+
+`daysBefore("2028-03-01", 1)` is `2028-02-29`, and `daysBefore("2030-03-01", 1)` is `2030-02-28`.
+
 ## Config options
 
 In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, not
@@ -2463,7 +2545,7 @@ there yet). Real values live in the private instance config. The values below ar
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the cookie (HTTPS through a proxy) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required | Reference to the baseline file's path | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` (T032) | absolute path | absent | Private file for the access link; needed when stdout is not a terminal, for example under a service manager | `"/run/example-app/access-link"` |
-| `planner_web.stored_baseline` (T132) | object | absent | Present: the baseline is built from stored data and the baseline file. Absent: the baseline file alone. The key is not filled in when absent. Present, it requires the section `planner_baseline`; a missing one is reported at `planner_baseline` | `{ "old_after_days": 45 }` |
+| `planner_web.stored_baseline` (T132) | object | absent | Present: the baseline is built from stored data and the baseline file. Absent: the baseline file alone. The key is not filled in when absent. When the key is present, whatever its value, the section `planner_baseline` is required; a missing one is one `invalid-schema` issue at `planner_baseline`. A value that is no object, `null` included, and an unknown key are `invalid-schema` at their own path | `{ "old_after_days": 45 }` |
 | `planner_web.stored_baseline.old_after_days` (T132) | integer 1–3650 | `45` | The page marks a loan balance, or the newest month used, that is more days old than this. 45 leaves about two weeks to enter the next month-end balance | `45` |
 | `store.path_ref`, `store.key_ref`, `store.tables_dir` (existing) | | | Store path, store key (64 hex digits) and tables directory, used at startup | see config SPEC |
 | `FINANCE_CONFIG`, `FINANCE_SECRETS_DIR` (env) | path | required | The config file and the secrets directory | see config and secret-refs SPECs |
@@ -2485,8 +2567,9 @@ the port is part of the private instance setup (ADR 0010).
 - T132, follow-up tasks in the order in which they must be built. The building, the reading and the debts of
   `src/planner-baseline` (§ Out of scope there) come before the second one:
   - Follow-up task: Config: let the planner page use a baseline from stored data. The two fields `planner_web.stored_baseline`
-    of § Config options. They do not go into `config/example.json` yet (§ Demo).
-  - Follow-up task: Planner page: show a baseline from stored data. W116 to W127.
+    of § Config options, and the rules and the test of `src/config` in § Existing rules and approved tests that change. The fields
+    do not go into `config/example.json` yet (§ Demo).
+  - Follow-up task: Planner page: show a baseline from stored data. W116 to W127, and the two tests of `src/planner-web` named there.
   - Follow-up task: Planner demo: synthetic stored data (spec). The demo fills its own temporary store, and the example config gets the option.
   - Follow-up task: Planner page: show the card balances next to the baseline (spec). `readBaselineData` gives them, but they are never
     in the plan.

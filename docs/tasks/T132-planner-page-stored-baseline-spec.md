@@ -46,8 +46,9 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
 - [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
       records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
       has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
-- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and just after midnight there), and `oldBefore` is
-      `old_after_days` days earlier, also over a month's and a year's end; without the field it is 45 days.
+- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
+      `oldBefore` is `old_after_days` days earlier, also over the end of a month and of a year and over 29 February; without
+      the field it is 45 days (example S8). A clock before 1970 or after 9999 gives 500 with `internal-error`.
 - [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
       error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
       Over every route, the page calls no writing method of the store for the baseline.
@@ -71,19 +72,22 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
       from the page's `data-baseline`; after a change of only the origins it does not.
 - [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
-      types declared again are mutually assignable with its own. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
+      types declared again are mutually assignable with its own. Only `run.ts` and tests import `day.ts`, and `Intl` is in no other file of
+      the module. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W116 to W127, four invariants, examples S1 to S7,
+- **Phase and state:** spec phase done; waits for the spec gate (round 2).
+- **Repaired after round 1:** the SPEC now says where the current day is worked out (`day.ts`, W118, example S8), and § Existing rules and approved tests that change names
+  the three approved tests, the rules of `src/config/SPEC.md` and the shared helper that the change touches. The older rules of the page's own SPEC are amended where they stand.
+- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W116 to W127, four invariants, examples S1 to S8,
   two config fields, the follow-up tasks and three open questions. `src/planner-web/CLAUDE.md` has the import rule and one invariant. The lines about the page in `src/planner-baseline/SPEC.md` § Out of
   scope agree with it. No new fact was needed. Commit: `T132: hand-off spec`.
 - **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of
   `src/planner-baseline` are built.
-- **Failing checks:** none known. Run and passed: types, fixtures, secrets and `pnpm public:check`. No test file was affected by the change; the full test suite, lint and the format check were not run,
-  because only Markdown changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
+- **Failing checks:** none from this change. The types and `pnpm public:check` pass. In the full test suite only the 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as
+  failing inside the AI sandbox only; they were not run outside it here. Lint and the format check were not run, because only Markdown changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/adr/0010-planner-page-access.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Without a new setting the page uses the file by hand, exactly as today. So no existing config or file changes its meaning. [U]
@@ -102,8 +106,13 @@ Taken in the spec phase, without an interview (unattended run); each is the reco
 - `planner_web.baseline_path_ref` stays required. With stored data the file holds what is entered by hand, and a missing file is an error and not an empty list, because the budget could otherwise
   look better than it is. [U]
 - An error in the stored data is shown. The page never goes on with the file alone. [U]
-- The page gets the stored part as an optional injected function, and declares its types again with the same shape, as for the ports of the store. So only `run.ts` gets a new import, and only one
-  approved test changes: the import test of W1 in `planner-web.exports.test.ts`. [U]
+- The page gets the stored part as an optional injected function, and declares its types again with the same shape, as for the ports of the store. So only `run.ts` gets a new import. [U]
+- The current day is worked out in a new internal file `src/planner-web/day.ts` with `Intl`, because no module that `run.ts` may import exports such a function, and `new Date` stays forbidden outside
+  the entry files. A shared function in `src/core` would be a change to another module for a third copy of a few lines. [U]
+- Three approved tests change: PL14 in `config.planner-types.test.ts` with the config option, and two tests of W1 in `planner-web.exports.test.ts` (imports, and `Intl`) with the page.
+  The SPEC names them with the rules of other SPECs that change. [V] (searched in the SPECs, tests and helpers)
+- The field `stored_baseline` has an inline type, so `src/config` exports no new name. [U]
+- ADR 0010 gets a note and no change to its decision: the baseline file stays plain JSON that the user of the app maintains, and the app only reads it. [U]
 - The source of each number is a table on the list page, and a closed section near the end of the compare page. A note near the top of the compare page says when something is old, missing or in doubt. [U]
 - Old is marked for a loan balance and for the newest month used, not for each item from records: an income without its special months would be marked wrongly. An item by hand has no day in the
   document, so its age is unknown and the page says so. [U]
