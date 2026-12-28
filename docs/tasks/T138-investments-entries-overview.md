@@ -43,11 +43,20 @@ Not in this task:
 - [ ] IV12 Property tests (fast-check) check every invariant of the SPEC, over lists of 0 to 40 documents for 1 to 5 funds, with corrections and withdrawals.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the criteria of the block are copied to this file, and `src/investments/SPEC.md` is clearer where it could be read in two ways (see the decisions). Commit: `T138: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for IV1 to IV12 in `src/investments/`.
-- **Failing checks:** none (`pnpm public:check` passes; no code changed, so no test was run).
-- **Files changed:** `src/investments/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** interface stubs, and tests for IV1 to IV12. Commit: `T138: hand-off tests`.
+  - `src/investments/investments.exports.test.ts`: IV1 (exports, signatures and types, the value of the limit, imports, no clock, no chance, no float).
+  - `src/investments/entries.new.test.ts`: IV2 and IV3 (IN1 to IN20, the text rule at its ends, the order of the entry rules).
+  - `src/investments/entries.stored.test.ts`: IV4 and IV5 (IR1 to IR10, every key missing or extra for each kind, and what is valid at the ends of the rules).
+  - `src/investments/entries.arguments.test.ts`: IV11 (thrown errors, private values in messages, frozen and unchanged arguments).
+  - `src/investments/overview.fund.test.ts`: IV6, IV7 and IV8 (IO1 to IO16, and combinations that the rules decide).
+  - `src/investments/overview.total.test.ts`: IV9 and IV10 (IT1 to IT6, order, days, remainders, groups).
+  - `src/investments/investments.properties.test.ts`: IV12 (each invariant; every kind of case is counted).
+  - `tests/helpers/investments.ts` has the builders and the examples IO1 to IO16; `tests/helpers/investment-lists.ts` has the generated lists.
+- Proof: 361 tests in 7 files pass with the throwaway implementation. Shown to fail: 353 on the stubs, 5 on 59 deliberate faults, 3 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test -- src/investments` fails on the stubs, as intended. Type check, lint, format, `pnpm fixtures:check`, `pnpm secrets:scan` and `pnpm public:check` pass.
+- **Files changed:** `src/investments/index.ts`, `src/investments/types.ts`, the seven test files and two helpers above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase has no new rules to write: it copies the criteria of the first block, and changes the SPEC only where the block is unclear or contradicts itself. [U]
@@ -66,3 +75,8 @@ Decided in the spec phase, without an interview. No public signature and no expe
 - IV9 takes IT6 too, whose sums no criterion checked. [U]
 - IO1 to IO16 and IT1 to IT6 were worked out again by hand from the rules, and agree with the tables. [U]
 - 12 criteria, so the task is not split. [U]
+
+Decided in the tests phase:
+- The SPEC gives no type for `MAX_AMOUNT_ORE`. The stub makes it a `Money`; the tests check its value only. [U]
+- An id, a day, a name or a group that is not a text is refused with the error of its rule, also when it would become a valid text (a number, or a list with one text). [L] (the types of the SPEC name a text)
+- "No floating point on money" is checked in the source as: no number with decimals, and no `parseFloat`, `toFixed`, `toPrecision` or `round`. The exact figures are checked by the examples and the properties. [U]
