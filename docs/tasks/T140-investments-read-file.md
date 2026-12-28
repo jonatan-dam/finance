@@ -49,8 +49,14 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
       renamed funds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, waiting for the tests gate.
-- **Done:** interface stubs (the function throws "not implemented", the two constants have their values) and the tests below. Commit: `T140: hand-off tests`.
+- **Phase and state:** plan phase done, waiting for the plan gate.
+- **Done:** `docs/tasks/T140-plan.md`: 6 steps, no open questions. Commit: `T140: hand-off plan`.
+- **Next step:** the plan gate, then the implement phase: steps 1 to 5 of the plan in one session, because the Stop hook fails until step 5.
+- **Failing checks:** `pnpm exec vitest run src/investments`: 252 of 618 tests fail, all in the five `file.*` test files, because the function is a stub. `pnpm typecheck` and ESLint on the module and
+  the test helpers pass. `pnpm check` was not run in this phase.
+- **Files changed:** `docs/tasks/T140-plan.md`, this file, `docs/STATUS.md`.
+
+The approved tests, from the tests phase (commit `T140: hand-off tests`):
   - `src/investments/investments.exports.test.ts`: IF1. The approved list of exports got the new names and a new title, as the SPEC asks; the constants and the signatures of § File are two new tests.
     Its other tests are unchanged.
   - `src/investments/file.whole.test.ts`: IF2 (FF1), IF3 (FF2), IF4 (FF3 to FF9, both limits, the order of the table) and IF8 (FF11, FF12).
@@ -61,9 +67,6 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
   - `tests/helpers/investment-files.ts` has the examples of the SPEC, and `tests/helpers/investment-file-lists.ts` the generated files and what the SPEC says of each row.
 - Proof: 260 tests in 6 files pass with the throwaway implementation. Shown to fail: 250 on the stubs, 2 on 57 deliberate faults, 8 by the type check only. Not checked (names that existed before): 0.
   Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails in the new test files, because the function is a stub. Types, lint, `pnpm fixtures:check` and `pnpm public:check` pass.
-- **Files changed:** `src/investments/index.ts`, `src/investments/types.ts`, the six test files and two helpers above, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The spec phase has no new rules to write: it copies the criteria of the block that T139 adds, and changes the SPEC only where that block is unclear or contradicts itself. [U]
@@ -91,3 +94,8 @@ Decided in the tests phase:
 - The generated files are checked against a small model of rules 6 and 8 to 11 and of § Entries that are stored already, written from the SPEC in the test helper. Rules 1 to 5 and 7 are covered by the
   tables and by one wrong row put into a right file. [U]
 - Every example of the SPEC agreed with its rules when it was run; no question for the SPEC came up. [V] (`pnpm test:prove` on 2026-12-28)
+
+Decided in the plan phase:
+- The helpers for a text, an id and an amount in `src/investments/rules.ts` get the keyword `export`, for use inside the module only. The other way is a second copy of those rules. [U]
+- What counts comes only from the result of `readInvestments`. The stored documents are read only for names, contents and ids that were there before. [U]
+- Row rules are checked on their own, because their order differs from that of the entry rules. The documents are then made by `createInvestmentDocument`. [V] (both tables of the SPEC, read on 2026-12-28)
