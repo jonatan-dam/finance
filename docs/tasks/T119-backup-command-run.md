@@ -72,8 +72,9 @@ there says what "unchanged", "refused" and "wrapper" mean.
 "Below" in BC12 means SPEC § Invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done:** interface stubs and the tests for BC1 to BC12. Commit: `T119: hand-off tests`. Which file covers what:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T119-plan.md`, 6 steps, no open questions. Commit: `T119: hand-off plan`. Earlier, in the tests phase (`T119: hand-off
+  tests`): interface stubs and the tests for BC1 to BC12. Which file covers what:
   - `src/backup-command/backup-command.exports.test.ts`: BC1 (exports, types, imports, no `openStore`, `start.ts` alone reads secrets).
   - `src/backup-command/output.test.ts`: BC7, `backupErrorLine` for every `kind`.
   - `src/backup-command/run.refusals.test.ts`: BC2 to BC5, with every pair of two causes from different steps.
@@ -89,10 +90,10 @@ there says what "unchanged", "refused" and "wrapper" mean.
 - Proof: 147 tests in 9 files pass with the throwaway implementation. Shown to fail: 137 on the stubs, 4 on 22 deliberate faults, 1 by the type
   check only. Not checked (names that existed before): 5. Slow (over 1 s): the test of BC11 with `BEGIN EXCLUSIVE` (1.0 s, it waits for the busy
   timeout and has a time limit of its own).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests, and the changed test of SR1, fail on the stubs until the function is built. `pnpm typecheck`,
-  `pnpm fixtures:check`, `pnpm format:check` and `pnpm public:check` pass.
-- **Files changed:** the test files and the helper above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, which starts with step 1 of the plan (`limits.ts` and `output.ts`).
+- **Failing checks:** `pnpm test src/backup-command src/secret-refs`: 130 of 274 tests fail and 12 are skipped, all because of the stub and the files
+  that are not built yet. `pnpm typecheck` and `pnpm lint` pass. The other parts of `pnpm check` were not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T119-plan.md`, `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are those that T118 writes for the function. The spec phase of this task copies them and changes the SPEC only where it finds a
@@ -122,3 +123,9 @@ Decided in the tests phase, without an interview:
   missing or not JSON, and the first and last millisecond of the years 1970 to 9999. [L]
 - The wrapper of `openSecrets` records the arrays that its `key` returns, so the tests expect the keys to be read with that method, the store key
   first (SPEC § Order of a command, step 5). [L]
+
+Decided in the plan phase, without an interview:
+- The function that holds the keys is not `async` and gives the promise of `writeStoreBackup` inside a result object. So the keys are zeros before
+  anything waits (BC9). [U]
+- `writeStoreBackup` has no `await`, so it has finished with both keys when it returns its promise. [V] (read in `src/store/backup.ts`)
+- The writer that ignores exceptions is written again in this module, as in the other commands, because the SPEC limits the imports. [U]
