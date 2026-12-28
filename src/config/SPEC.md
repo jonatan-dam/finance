@@ -392,6 +392,7 @@ export type StoreConfig = {
   - `planner` and `planner_web` are optional top-level objects. When the input has neither, the
     returned config has neither key. `planner` may be present without `planner_web`.
   - When `planner_web` is present, `planner` is required; a missing one is reported at `planner`.
+    `planner_baseline` requires it in the same way (T131, § Baseline rules).
   - `planner.savings` is required. Its `kind` is `"amount"` or `"percent"`. `"amount"` requires
     `monthly_ore` (Money ≥ 0) and forbids `percent`; `"percent"` requires `percent` and forbids
     `monthly_ore`. A missing or forbidden field is reported at its own path
@@ -786,7 +787,7 @@ range check, not a bank's limit, so it is not a fact.
 
 **No default is filled in**, neither for the section nor for the field: the number of days decides which stored records
 are shown as one transfer, so it is never guessed. A config without the section stays valid, and its returned value is
-the same as before T091.
+the same as before T091. Since T131 the section is required when `planner_baseline` is present (§ Baseline rules).
 
 **No other rule.** These combinations load:
 - `reconcile` with one account or none. There is then nothing to match, and the section has no effect.
@@ -940,6 +941,138 @@ A misspelled key gives two issues: one at the unknown key and one at the missing
 - `dir` equal to `store.tables_dir` or `actual.work_dir`, or a directory inside or above one of them.
 - `key_ref` equal to any reference other than `store.key_ref`. As with `actual.api_key_ref` and `actual.budget_ref`, config does
   not ask what the other secrets are for.
+
+<a id="baseline-rules"></a>
+
+### Baseline rules
+
+Specified in T131. This is the instance-config section that `src/planner-baseline/SPEC.md` § Config options (T130) defines: the
+rules by which stored records become the incomes, fixed costs and spending categories of the planner's baseline, and the first
+day from which the records are complete. Config validates the section, fills in its defaults and returns it. It does not read a
+stored record or apply a rule; `buildBaseline` in `src/planner-baseline` does that (a follow-up task). What a rule means, and how
+a matcher compares, is only there.
+
+```ts
+import type { IsoDate } from "../core/index.js";
+
+/** Rules for the baseline from stored data (T131, `src/planner-baseline/SPEC.md` § Config options). */
+export type PlannerBaselineConfig = {
+  /** First day from which the records of all on-budget accounts are complete. */
+  readonly from: IsoDate;
+  /** `[]` when absent. */
+  readonly incomes: readonly IncomeRuleConfig[];
+  /** `[]` when absent. */
+  readonly fixed_costs: readonly FixedCostRuleConfig[];
+  /** `[]` when absent. */
+  readonly categories: readonly CategoryRuleConfig[];
+};
+
+/** A spending category. The order of the rules is kept, because the first rule that fits wins. */
+export type CategoryRuleConfig = {
+  /** Id of the item in the plan; unique in its list; never `unsorted` for a category. */
+  readonly id: string;
+  /** Name shown; 1 to 100 UTF-16 code units. */
+  readonly label: string;
+  /** Non-empty; one matcher that fits is enough. */
+  readonly match: readonly RecordMatcherConfig[];
+};
+
+/** A fixed monthly cost. */
+export type FixedCostRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+};
+
+/** A net income. */
+export type IncomeRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+  /** Whether the holiday-pay month and the half-tax month are used; "leave-out" when absent. */
+  readonly special_months: "leave-out" | "count";
+};
+
+/** All fields that are present must fit; at least one of the three texts is present. */
+export type RecordMatcherConfig = {
+  /** Id of an account with `on_budget: true`. */
+  readonly account?: string;
+  readonly party_account?: string;
+  readonly party_name_contains?: string;
+  readonly description_contains?: string;
+};
+
+/** (T002; T131 adds `planner_baseline`) The instance config. Fields not shown are unchanged. */
+export type InstanceConfig = {
+  // ...every field of InstanceConfig above, unchanged...
+  /** Absent when the input has none; no baseline is then built from stored data (T131). */
+  readonly planner_baseline?: PlannerBaselineConfig;
+};
+```
+
+`src/config/index.ts` exports the five new types. No function is added or changed.
+
+#### Validation rules (T131)
+
+All problems are reported together, as everywhere in config. They are `invalid-schema`, except the two marked
+`invalid-reference`. Messages are fixed and contain no value from the file: a rule can hold the name of a payee or an account
+number. Unknown keys are rejected as everywhere. In the paths, `<list>` is `incomes`, `fixed_costs` or `categories`, and `i` and
+`j` are indexes.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `planner_baseline` | optional; an object with the four keys below. When absent, the returned config has no such key | `planner_baseline` |
+| `from` | required; a date as in § Validation rules | `planner_baseline.from` |
+| `<list>` | optional, default `[]`; a list of objects | `planner_baseline.<list>`, or `planner_baseline.<list>[i]` for an entry that is no object |
+| rule `id` | required; matches `^[a-z0-9][a-z0-9-]*$` and has at most 64 characters. In `categories` it is not `unsorted` | `planner_baseline.<list>[i].id` |
+| rule `id` | unique in its list | the same path, for each repeat and not for the first use |
+| rule `label` | required; a string of 1 to 100 UTF-16 code units (`length`), counted as given | `planner_baseline.<list>[i].label` |
+| rule `match` | required; a list with at least one entry, each an object | `planner_baseline.<list>[i].match`, or `….match[j]` for an entry that is no object |
+| rule `monthly` | only in `incomes` and `fixed_costs`; optional; `"average"` or `"newest"`, default `"average"` | `planner_baseline.<list>[i].monthly` |
+| rule `special_months` | only in `incomes`; optional; `"leave-out"` or `"count"`, default `"leave-out"` | `planner_baseline.incomes[i].special_months` |
+| matcher | has at least one of the keys `party_account`, `party_name_contains` and `description_contains` | `planner_baseline.<list>[i].match[j]` |
+| matcher `party_account` | optional; a string with at least one character other than white space, `.` and `-` | `….match[j].party_account` |
+| matcher `party_name_contains`, `description_contains` | optional; a string with at least one character other than white space | `….match[j].<field>` |
+| matcher `account` | optional; an account id by its form (`^[a-z0-9][a-z0-9-]*$`) | `….match[j].account` |
+| matcher `account` | is the id of an entry of `accounts`: `invalid-reference` | `….match[j].account` |
+| matcher `account` | that account does not have `on_budget: false`: `invalid-reference` | `….match[j].account` |
+| `planner` | required when `planner_baseline` is present | `planner` |
+| `reconcile` | required when `planner_baseline` is present | `reconcile` |
+
+**The three texts.** White space is what JavaScript's `\s` matches. A text without any other character is empty after the
+rewriting of `src/planner-baseline/SPEC.md` § How a rule compares, and could never fit. Config repeats this rule because it may
+not import that module. A text is returned exactly as written, not rewritten: the comparison does that.
+
+**One problem, one issue.**
+- A value that breaks several parts of one row of the table, such as an id that is too long and has a wrong character, gives one issue.
+- Only an id that meets its first rule is compared with the others, so a wrong id that is there twice is not also a repeat.
+- Only an `account` of the right form is looked up. When the account's `on_budget` is missing or not a boolean, there is
+  only the issue at that field.
+- A matcher whose only text has a wrong value or type has the issue at the text and none at the matcher.
+- A missing `planner` is one issue, also when `planner_web` requires it too (T014).
+
+**The two sections.** Presence of the key `planner_baseline` decides, whatever its value, as for `planner_web`. A `planner` or
+`reconcile` that is present with a wrong value has its own issues only. Without `reconcile`, transfers would not be looked for,
+and moving money between accounts would count as spending; without `planner` there is no number of months.
+
+**Defaults** are filled in by config: the returned section always has the three lists, every income has `monthly` and
+`special_months`, and every fixed cost has `monthly`. `from` has none, because nothing in the app can tell from when the records
+are complete. A config without the section stays valid, and its returned value is the same as before T131. An absent section is
+never filled in. Lists, rules and matchers are returned in the order of the input.
+
+A misspelled key gives an issue at the unknown key, and one more at the field that is then missing when that field is required.
+
+**No other rule.** These combinations load:
+- A section with no rule at all, or with empty lists. All spending is then without a rule.
+- The same id in two of the lists, or equal to the id of a loan, account or bank; and `unsorted` as the id of an income or fixed cost.
+- Two rules with the same label or the same matchers, and the same matcher twice in one rule. The first rule that fits wins.
+- Any `from`, in the past or the future: config reads no clock. It is not compared with a date of an account or a loan.
+- A matcher that also fits the payments of a loan, and any relation to `loans[].detection`.
+- The section with or without `planner_web`.
 
 ## Acceptance criteria
 
@@ -1743,6 +1876,81 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
 - [ ] BK11 Property tests (fast-check) check every T117 invariant below. The generators cover `backup` absent, valid and invalid,
       paths with and without a `..` segment, and equal and different secret names.
 
+### Baseline rules (T131)
+
+The *base* of every case is `fixtures/config/valid.json` with `reconcile` `{"transfer_match_days": 3}` and `planner_baseline` `P`
+added. The fixture itself stays unchanged and has neither key; its `acc-001` is on budget and its `acc-002` is not. `P` is:
+
+```json
+{
+  "from": "2026-01-01",
+  "incomes": [
+    { "id": "inc-pay", "label": "pay", "match": [{ "party_name_contains": "EXAMPLE EMPLOYER", "account": "acc-001" }] }
+  ],
+  "fixed_costs": [
+    { "id": "fc-rent", "label": "rent", "monthly": "newest", "match": [{ "party_account": "SYNTHETIC-RENT-ACCOUNT" }] },
+    { "id": "fc-insurance", "label": "insurance", "match": [{ "description_contains": "EXAMPLE INSURANCE" }] }
+  ],
+  "categories": [
+    { "id": "cat-food", "label": "food", "match": [{ "party_name_contains": "EXAMPLE GROCER" }, { "party_name_contains": "EXAMPLE MARKET" }] }
+  ]
+}
+```
+
+`R` is `P` with its defaults: `monthly` `"average"` and `special_months` `"leave-out"` on `inc-pay`, and `monthly` `"average"` on
+`fc-insurance`. Paths below are inside `planner_baseline` unless they start with another section, and `M` is
+`categories[0].match[0]`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema` unless another kind is
+named, at that path. "Exactly" a number of issues at some paths means these and no others.
+
+- [ ] BL1 Example, and approved tests: `config/example.json` has `planner_baseline` equal to `P`. It loads with `ok: true`, and the
+      returned section deep-equals `R`. No approved test, helper or fixture changes; if an approved test fails, the phase stops and
+      reports it.
+- [ ] BL2 Absent and defaults: the fixture loads, and the returned config has no `planner_baseline` key (`in` is false). The base
+      loads, the returned section deep-equals `R`, and every other key of the returned config is the same as for the base without
+      `planner_baseline`. With the section `{"from": "2026-01-01"}`, the returned one has exactly that `from` and three times `[]`.
+- [ ] BL3 The section and its lists: `null`, `[]`, `"x"`, `3` and `true` are rejected at `planner_baseline`, and `{}` at `from`.
+      `from` rejects `"2026-02-30"`, `"2026-1-1"`, `"01.01.2026"`, `""`, `20260101`, `null` and `true` at `from`. Each of the three
+      lists rejects `null`, `{}`, `"x"` and `3` at its own path, and `[null]`, `["x"]` and `[[]]` at its entry `[0]`. A rule `{}` gives
+      exactly three issues, at its `id`, `label` and `match`, in each list.
+- [ ] BL4 Ids, in each list: `a`, `2-x`, and 64 times `a` load. `""`, `"Cat"`, `"-a"`, `"a_b"`, `"a b"`, 65 times `a`, 65 times `A`, `1`
+      and `null` are rejected at the `id`. Two rules of one list with the id `same` are rejected at the `id` of the second, and three give
+      exactly two issues, at the second and the third. Two rules with the id `Cat` give exactly two issues, one for each.
+      `unsorted` is rejected in `categories`, at each use, and loads in the other two lists.
+- [ ] BL5 Labels and choices: a label of 1 and of 100 × `x`, 50 × 😀, and `" "` load unchanged. `""`, 101 × `x`, 50 × 😀 plus `x`, `1` and
+      `null` are rejected at the `label`. `monthly` accepts `"average"` and `"newest"`, and `special_months` `"leave-out"` and
+      `"count"`, each returned unchanged; both reject `"Average"`, `""`, `null`, `true` and `3` at their own path.
+- [ ] BL6 Keys: `monthly` on a category, `special_months` on a fixed cost and on a category, `note` on a rule of each list, on a
+      matcher and on the section, and `fixed_cost` instead of `fixed_costs` are each rejected at the unknown key. `lable` instead
+      of `label` gives exactly two issues, at `lable` and `label`.
+- [ ] BL7 Matchers: `match` rejects `[]`, `{}`, `"x"` and `null` at `match`. An entry `null`, `"x"`, `[]` or `3` is rejected at `match[0]`,
+      and so are `{}` and `{"account": "acc-001"}`. `{"party_name": "EXAMPLE"}` gives exactly two issues, at `M.party_name` and `M`.
+      A matcher with one text, with two of them, and with all four fields loads and is returned unchanged.
+- [ ] BL8 Texts: `party_account` accepts `"SYNTHETIC-RENT-ACCOUNT"`, `" x "` and `"-.1"`, and rejects `""`, `" "`, `"- . -"`, `"\t\n"`, U+00A0,
+      `1` and `null`. `party_name_contains` and `description_contains` accept `"EXAMPLE GROCER"`, `" x "`, `"-"` and `"."`, and reject `""`,
+      `" "`, `"\t\n"`, U+00A0, `1` and `null`. Accepted texts are returned as written; each rejected one gives one issue, at the text.
+- [ ] BL9 Accounts: `M` with `account` `"acc-001"` loads. `"acc-999"`, which no account has, and `"acc-002"`, which is off budget, are
+      rejected with `invalid-reference` at `M.account`. `"Acc 001"`, `""`, `1` and `null` are rejected with `invalid-schema` there. With
+      `accounts[0].on_budget` `false` the base is rejected with `invalid-reference` at `incomes[0].match[0].account`; with `"yes"` it is
+      rejected with `invalid-schema` at `accounts[0].on_budget`.
+- [ ] BL10 The sections `planner` and `reconcile`: the base without `reconcile` is rejected at `reconcile`. Without `planner` it is
+      rejected at `planner`, both with and without `planner_web`. Without `planner`, `planner_web` and `reconcile` there are exactly two
+      issues, at `planner` and `reconcile`. With `reconcile` `{}` the base is rejected at `reconcile.transfer_match_days`. With
+      `planner_baseline` `null` and no `reconcile` there are exactly two issues, at `planner_baseline` and `reconcile`. The base without
+      `planner_web` loads.
+- [ ] BL11 No other rule, and no values in messages. Each of these loads: one id in all three lists; the ids `loan-x`, `acc-001` and
+      `bank-a`; two categories with the same label and the same `match`; one matcher twice in a rule; `from` `"1900-01-01"` and
+      `"2999-12-31"`; a category with `party_account` `"SYNTHETIC-PAYEE"`, which `loans[1].detection` has too. The base with `version`
+      `2`, `from` `"zz-distinct-from"` and `incomes[0]` with `id` `"zz-distinct_id"`, `label` 10 × `zz-distinct`, `monthly`
+      `"zz-distinct-monthly"`, `special_months` `"zz-distinct-special"` and `match`
+      `[{"party_name_contains": "zz-distinct-name", "account": "zz-distinct-account"}]` gives exactly seven issues: at `version` and at
+      the six fields other than `party_name_contains`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct`, also not
+      when two categories have the id `zz-distinct-twice`.
+- [ ] BL12 Types, freezing and properties. Type-level test: the five types are exported from `src/config/index.ts` and are exactly
+      those of § Baseline rules, and `InstanceConfig` has `readonly planner_baseline?: PlannerBaselineConfig`. In the loaded base the
+      section, its lists, rules, `match` lists and matchers are frozen (`Object.isFrozen`), and so are lists that a default filled in.
+      Property tests (fast-check) check every T131 invariant below; the generators cover the section absent, valid and invalid,
+      zero to several rules per list, repeated and different ids, and all four matcher fields.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1790,7 +1998,7 @@ Property-test invariants (T014; the T002 generators cover `planner` and `planner
   `session_idle_minutes` in 1–1440, and `allowed_hosts` has no repeats and every entry matches the
   host grammar in §Validation rules.
 - Removing `planner_web` from a valid config keeps it valid. Removing `planner` from a valid config
-  keeps it valid exactly when `planner_web` is absent.
+  keeps it valid exactly when `planner_web` is absent (since T131: and `planner_baseline` too).
 - Removing any defaulted field (`past_spending_months`, `port`, `allowed_hosts`,
   `session_idle_minutes`, `cookie_secure`) from a valid config gives the same returned config, except
   that field equals its default.
@@ -1916,7 +2124,8 @@ Property-test invariants (T091; generators as in RC9):
   `n` is from 0 to 31. When it is not, there is exactly one issue, at `reconcile.transfer_match_days`.
 - For any JSON value other than an integer from 0 to 31 set as `transfer_match_days`, there is exactly one issue, at
   that field.
-- Removing `reconcile` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `reconcile` from a valid config without `planner_baseline` (T131) keeps it valid and changes nothing else in the returned
+  config.
 - Validity does not depend on how `transfer_match_days` relates to `ingest.pending_match_window_days` or
   `ingest.pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
   removes no issue.
@@ -1956,6 +2165,26 @@ Property-test invariants (T117; generators as in BK11):
 - Removing `backup` from a valid config keeps it valid and changes nothing else in the returned config.
 - Validity does not depend on how `backup` relates to `store.path_ref`, `store.tables_dir` or `actual.work_dir`: changing one of
   these to another value that is valid by its own rule adds or removes no issue.
+
+Property-test invariants (T131; generators as in BL12):
+- In every `ok` config, `planner_baseline` is absent, or `planner` and `reconcile` are present and the section has a valid `from` and
+  its three lists. The ids of each list are pairwise different and match the id rule, and no category has the id `unsorted`. Every
+  rule has at least one matcher, and every matcher has at least one of the three texts. Every `account` in a matcher is the id of an
+  account with `on_budget: true`.
+- For a valid config, the returned section equals the input, in the same order, with only the defaults added. Removing a field
+  whose value is its default changes nothing in the returned config.
+- Removing `planner_baseline` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `planner` from a valid config that has the section gives exactly one issue, at `planner`, with and without `planner_web`.
+  Removing `reconcile` from it gives exactly one issue, at `reconcile`.
+- For a list whose ids all match the id rule, the number of repeat issues is the number of rules minus the number of different ids.
+  Each is at a rule whose id an earlier rule of the list already has.
+- For any string `s` set as `party_name_contains` or `description_contains` in a valid config, the config is valid exactly when `s` has
+  a character that `\s` does not match. For `party_account` the character is also not `.` or `-`. When the config is not
+  valid, there is exactly one issue, at that text.
+- For any string `s` set as a `label`, the config is valid exactly when `s.length` is from 1 to 100.
+- Reversing the rules of a list, or the matchers of a rule, keeps a valid config valid and only reverses them in the returned config.
+- Validity does not depend on how `from` relates to any other date, or a rule to `loans[].detection`: changing one of these to another
+  value that is valid by its own rule adds or removes no issue.
 
 ## Synthetic examples
 
@@ -2094,6 +2323,14 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | the same without `key_ref` | `invalid-schema` at `backup.key_ref` |
 | the same with `"key_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `backup.key_ref` |
 | `backup: {}` | `invalid-schema` at `backup.dir` and at `backup.key_ref` |
+| no `planner_baseline` (T131) | `ok: true`; no such key in the returned config |
+| `planner_baseline: {"from": "2026-01-01"}`, with `planner` and `reconcile` (T131) | `ok: true`; the three lists are returned as `[]` |
+| the same without `reconcile` | `invalid-schema` at `reconcile` |
+| a category with the id `unsorted` | `invalid-schema` at `planner_baseline.categories[0].id` |
+| two incomes with the id `inc-pay` | `invalid-schema` at `planner_baseline.incomes[1].id` |
+| an income with `match: [{"account": "acc-001"}]` | `invalid-schema` at `planner_baseline.incomes[0].match[0]` |
+| a fixed cost with `match: [{"party_account": "- . -"}]` | `invalid-schema` at `planner_baseline.fixed_costs[0].match[0].party_account` |
+| a matcher with the `account` of no account, or of one with `on_budget: false` | `invalid-reference` at `planner_baseline.<list>[i].match[j].account` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -2136,6 +2373,9 @@ with `ok: true`. Without `import_max_age_days` it also loads, and the returned v
 
 Backup example (synthetic, T117): `"store": {"path_ref": "secret:store-path", "key_ref": "secret:store-key"}` and
 `"backup": {"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}`. This loads with `ok: true`.
+
+Baseline rules example (synthetic, T131): the section `P` of § Acceptance criteria, Baseline rules, which is also the one in
+`config/example.json`. It loads with `ok: true` next to a `planner` and a `reconcile` section.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -2216,7 +2456,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
 | `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required with the section | Timeout for one HTTP request, in milliseconds (T011) | `10000` |
-| `planner` | object | absent; required when `planner_web` is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
+| `planner` | object | absent; required when `planner_web` or `planner_baseline` (T131) is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
 | `planner.savings.kind` | `"amount"` \| `"percent"` | required with the section | How the monthly savings target is set (T014) | `"percent"` |
 | `planner.savings.monthly_ore` | Money ≥ 0 | required iff kind is `amount`, else forbidden | Fixed monthly savings target (T014) | `400000` |
 | `planner.savings.percent` | percent string, 0–100 | required iff kind is `percent`, else forbidden | Savings target as a share of net income (T014) | `"10"` |
@@ -2244,11 +2484,25 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked (T087) | `false` |
 | `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance (T087) | `"owed_negative"` |
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent (all saved balances) | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day (T087) | `"2026-03-01"` |
-| `reconcile` | object | absent (transfers are not looked for) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
+| `reconcile` | object | absent (transfers are not looked for); required when `planner_baseline` is present (T131) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
 | `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one (T091) | `3` |
 | `backup` | object | absent (no backup is set up) | Settings of store backups (T117, `src/store/SPEC.md` § Backup) | see below |
 | `backup.dir` | absolute path without `..` | required within `backup` | Directory for the encrypted backups. It must exist when a backup is written, and the app never creates it. Choose one outside this repository; on another disk than the store, a backup also survives the loss of that disk (T117) | `"/var/lib/example-app/backups"` |
 | `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
+| `planner_baseline` | object | absent (no baseline is built from stored data; the file by hand is used) | Rules for the baseline from stored data; needs `planner` and `reconcile` (T131, `src/planner-baseline/SPEC.md` § Config options) | see `config/example.json` |
+| `planner_baseline.from` | `YYYY-MM-DD` | required within the section | First day from which the records of all on-budget accounts are complete. The app cannot tell when it is too early (T131) | `"2026-01-01"` |
+| `planner_baseline.incomes` | list of rules | `[]` | Rules for net incomes. In each list the first rule that fits wins, so put a narrow rule before a wide one (T131) | see `config/example.json` |
+| `planner_baseline.fixed_costs` | list of rules | `[]` | Rules for fixed monthly costs (T131) | see `config/example.json` |
+| `planner_baseline.categories` | list of rules | `[]` | Rules for spending categories. Spending without a rule goes to the category `unsorted`, which the app makes itself (T131) | see `config/example.json` |
+| rule `id` | id, at most 64 characters, unique in its list; not `unsorted` in `categories` | required | Id of the item in the plan. An item by hand with the same id replaces it (T131) | `"cat-food"` |
+| rule `label` | text of 1 to 100 UTF-16 code units | required | Name shown (T131) | `"food"` |
+| rule `match` | non-empty list of matchers | required | One matcher that fits is enough. When a bank changes a text, add a matcher and keep the old one (T131) | `[{"party_name_contains": "EXAMPLE GROCER"}]` |
+| rule `monthly` (income, fixed cost) | `"average"` \| `"newest"` | `"average"` | How one monthly amount is made; `newest` is for an amount that has changed for good (T131) | `"newest"` |
+| rule `special_months` (income) | `"leave-out"` \| `"count"` | `"leave-out"` | Whether `tax.holiday_pay_month` and `tax.half_tax_month` are used for the income (T131) | `"count"` |
+| matcher `account` | id of an account with `on_budget: true` | absent | Only records of this account; it narrows a matcher and is not enough alone (T131) | `"acc-001"` |
+| matcher `party_account` | text with a character other than white space, `.` and `-` | absent; a matcher needs one of the three texts | Account of the other party (T131) | `"SYNTHETIC-RENT-ACCOUNT"` |
+| matcher `party_name_contains` | text with a character other than white space | absent, as above | Part of the other party's name (T131) | `"EXAMPLE GROCER"` |
+| matcher `description_contains` | text with a character other than white space | absent, as above | Part of the record's description (T131) | `"EXAMPLE INSURANCE"` |
 
 ## Out of scope
 
@@ -2382,6 +2636,14 @@ values in `config/example.json`. Owner values live in the private instance confi
     than `store.key_ref`.
   - A schedule, a number of backups to keep, a second directory or a remote address.
   - A change to the fields of `store`.
+- T131 leaves these out:
+  - Applying a rule to a record, choosing the months and building the baseline (`src/planner-baseline`, follow-up tasks in § Out of
+    scope there), and showing it on the page (T132 and its code task).
+  - Rewriting a text for the comparison. Config checks only that something is left of it.
+  - A warning for a rule that never fits or that an earlier rule hides, for two rules with the same matchers, or for a `from`
+    that is too early. The notes of the baseline show what a rule took.
+  - A greatest number of rules or matchers, a least or greatest length of a text, and a pattern for account numbers.
+  - A change to `planner`, `planner_web`, `reconcile`, `tax` or `loans[].detection`, and to the baseline document by hand.
 
 ## Open questions
 
@@ -2472,3 +2734,9 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Whether a backup directory inside this repository should be refused, as a secrets directory there is (ADR 0012): settled in T118,
   the backup command refuses it (`src/backup-command/SPEC.md` § Directory in the repository) [U: decision]. Config still accepts it,
   because it does not know where the repository is (T117).
+- Whether a text that fits very much, such as one letter, should be refused in a rule of `planner_baseline` [?]. It loads today: a least
+  length would also refuse a short name that is right, and the baseline shows how many records a rule took (T131).
+- White space in the texts of `planner_baseline` is what `\s` matches [U: decision]. The code of `src/planner-baseline` must use the same
+  set; else a text that config accepts could be empty there, and it then never fits (T131).
+- The limits 64 and 100 for `id` and `label` repeat the plan rules of `src/planner` (§ Rules, plan validation) [V: read there]. They are
+  limits of the app, not public facts. Config may not import the planner, so a test of `src/planner-baseline` finds a difference (T131).
