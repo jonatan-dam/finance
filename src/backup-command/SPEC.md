@@ -423,7 +423,7 @@ Next steps, in this order, before a scheduler runs any command again:
 
 `<n>` is `bytes` of the result, a decimal integer without separators. All other text is fixed: the command does not look into the store, so it
 names every point also when it does not apply. The points are those of `src/store/SPEC.md` §Restore, "What an older store means", but for the
-loan balances (T128): a line about them is a follow-up task (`src/store/SPEC.md` §Out of scope, T128).
+loan balances (T128) and the investment entries (T137): a line about each is a follow-up task (`src/store/SPEC.md` §Out of scope, T128 and T137).
 
 Step 1 has `--check` for a reason. Renewing a consent ends the session of the earlier one. So when a consent was renewed after the backup, this
 store holds a session that has ended, with an end date that may still be to come. `status` alone then calls it usable [V] (read in
@@ -626,7 +626,7 @@ an exported function of `src/store` or `src/secret-refs` that records its calls.
       (`same-key`); a missing backup directory, which is still missing afterwards (`directory-missing`); a store path without a file, where
       none is made (`store-missing`); synthetic text as the store file (`store-unreadable`); an empty store file (`not-a-store`); another
       store key (`wrong-key`); and a store with `user_version` 6 (`schema-too-new`). Amended in T128: the two versions are 7 and 6, and the
-      store that is too new has `user_version` 7.
+      store that is too new has `user_version` 7. Amended in T137: they are 8 and 7, and that store has `user_version` 8.
 - [ ] BC8 With a wrapper around `writeStoreBackup`, a command calls it once, with exactly the arguments of §Order of a command, and `now` once.
       When the command is refused, neither is called.
 - [ ] BC9 With a wrapper around `writeStoreBackup` that returns a promise which is not settled yet, both key arrays of the call hold only zeros
@@ -722,7 +722,7 @@ BC2 to BC12 and BE1 to BE12 still hold.
 - [ ] BR6 With two backups of two different states in the directory, the store that comes back is that of the name in the argument, for the older
       and for the newer one. A backup of a store of version 4 gives 0, and the new file still has version 4.
 - [ ] BR7 `restoreErrorLine` gives exactly the text of §Messages of a restore for every `kind`, with `<found>` 2 and `<supported>` 1 for
-      `format-too-new`, and 6 and 5 for `schema-too-new` (7 and 6 since T128).
+      `format-too-new`, and 6 and 5 for `schema-too-new` (7 and 6 since T128, 8 and 7 since T137).
 - [ ] BR8 A command gives 2, the line of the error on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret
       files (`same-key`); a missing directory of the store, which is still missing afterwards (`directory-missing`); a store that was not moved
       away (`already-exists`); only an empty file at the path of the store followed by `-journal` (`journal-exists`); a good name without a file,
@@ -858,7 +858,7 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 | E7 one key for both | `backup-key` is `07` repeated 32 times | nothing | `no backup written: same-key, the store key and the backup key are the same` | 2 |
 | E8 disk not mounted | `<B>` does not exist | nothing; `<B>` still does not exist | `no backup written: directory-missing, backup.dir is not an existing directory, and it is never created` | 2 |
 | E9 no store | `store-path` names a file that does not exist | nothing; no store has been made | `no backup written: store-missing, there is no store file` | 2 |
-| E10 newer store | the test has set `user_version` of the store to 7 (6 before T128) | nothing | `no backup written: schema-too-new, the store has version 7, and this app knows up to version 6` (6 and 5 before T128) | 2 |
+| E10 newer store | the test has set `user_version` of the store to 8 (6 before T128, 7 before T137) | nothing | `no backup written: schema-too-new, the store has version 8, and this app knows up to version 7` (6 and 5 before T128, 7 and 6 before T137) | 2 |
 
 Entry file (T120), started as a process with the same setup, but with the real clock. Lines on stderr are shown without `finance backup: `:
 
