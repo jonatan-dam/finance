@@ -751,11 +751,11 @@ Later pieces, in the order in which they must be built:
 - Store: keep the investment entries (T137, done).
 - Investments: check the entries and compute the overview (T138, IV1 to IV12, done).
 - Investments: format of a file with entries (T139, spec only: § File, done).
-- Follow-up task: Investments: read a file with entries (T140, IF1 to IF12). It builds § File.
-- Follow-up task: Planner web: page for the investment overview (spec). It settles the routes, forms and texts, among them the way to enter a sale in full with its value of 0, the marks for
-  `without`, `outdated` and `coveredByOpening`, and the sentence that a gain is no taxable gain and the page is no advice. It adds `src/investments` to the
-  imports that the SPEC, the `CLAUDE.md` and an approved test of `src/planner-web` allow.
-- Follow-up task: Planner web: the page for the investment overview.
+- Investments: read a file with entries (T140, IF1 to IF12, done). It built § File.
+- Planner web: page that shows the investment overview (T141, spec only: `src/planner-web/SPEC.md` § Investments, done). It settles the routes, the texts and the marks.
+- Follow-up task: Planner web: the page for the investment overview (W116 to W127 there).
+- Follow-up task: Planner web: forms for investment entries (spec). It settles how each entry is made, corrected and withdrawn, among them the way to enter a sale in full with its value of 0.
+- Follow-up task: Planner web: the forms for investment entries.
 - Follow-up task: Planner web: bring in a file with investment entries. It settles how the file reaches the server, because a request body may have 65 536 bytes today, and shows the result
   before anything is saved. It also settles what the user sees when the result has changed between showing and saving (§ File › Result), and the text for each rule of a row.
 - Follow-up task: Runbook: enter investments by hand and from a file. For a file: how a spreadsheet writes the days, the amounts and the `;` that § File asks for.
