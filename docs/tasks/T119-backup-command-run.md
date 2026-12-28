@@ -72,13 +72,27 @@ there says what "unchanged", "refused" and "wrapper" mean.
 "Below" in BC12 means SPEC § Invariants.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** the SPEC of T118 compared with the merged code of `src/store`, `src/config` and `src/secret-refs`; one gap filled (a `..` between
-  backslashes in `backup.dir`), BC4, BC7 and BC10 made more exact; the criteria copied here. Commit: `T119: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: the tests for BC1 to BC12 and the invariants, with `src/backup-command/start.ts` added to
-  the list and the title of the SR1 test.
-- **Failing checks:** none (`pnpm check:fast`: types pass, and no test is affected; `pnpm public:check` passes). The full `pnpm check` was not run.
-- **Files changed:** `src/backup-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done:** interface stubs and the tests for BC1 to BC12. Commit: `T119: hand-off tests`. Which file covers what:
+  - `src/backup-command/backup-command.exports.test.ts`: BC1 (exports, types, imports, no `openStore`, `start.ts` alone reads secrets).
+  - `src/backup-command/output.test.ts`: BC7, `backupErrorLine` for every `kind`.
+  - `src/backup-command/run.refusals.test.ts`: BC2 to BC5, with every pair of two causes from different steps.
+  - `src/backup-command/run.backup.test.ts`: BC6 (backup, restore, no account) and BC11 (locks, the same second, a store of version 4).
+  - `src/backup-command/run.errors.test.ts`: BC7 in a whole command, and BC10 without a wrapper.
+  - `src/backup-command/run.wiring.test.ts`: BC8, BC9, BC10 with a wrapper, and the line of every `kind` in a whole command.
+  - `src/backup-command/run.examples.test.ts`: BC12, E1 to E10.
+  - `src/backup-command/run.properties.test.ts`: BC12, the invariants.
+  - `src/secret-refs/secret-refs.boundaries.test.ts` (approved test of SR1): `src/backup-command/start.ts` added to the list and the title, as BC1
+    says.
+  - `tests/helpers/backup-command.ts`: after every command that runs through it, it checks the number of lines for the code, that only the one
+    named file is new, and that no line holds a marker, a key or a path but that of the config file (BC10, invariants).
+- Proof: 147 tests in 9 files pass with the throwaway implementation. Shown to fail: 137 on the stubs, 4 on 22 deliberate faults, 1 by the type
+  check only. Not checked (names that existed before): 5. Slow (over 1 s): the test of BC11 with `BEGIN EXCLUSIVE` (1.0 s, it waits for the busy
+  timeout and has a time limit of its own).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new tests, and the changed test of SR1, fail on the stubs until the function is built. `pnpm typecheck`,
+  `pnpm fixtures:check`, `pnpm format:check` and `pnpm public:check` pass.
+- **Files changed:** the test files and the helper above, `src/backup-command/index.ts`, `src/backup-command/types.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are those that T118 writes for the function. The spec phase of this task copies them and changes the SPEC only where it finds a
@@ -100,3 +114,11 @@ Decided in the spec phase, without an interview:
   `package.json` is covered by B15, as for the earlier commands. A wrapper that checks the arguments of BC8 must copy the keys during the
   call, because they are zeros right after it. [L]
 - No new fact, config option, dependency or ADR. [V] (read from the SPEC)
+
+Decided in the tests phase, without an interview:
+- The tests take no JSON fixture of their own: the config is `fixtures/config/valid.json` with `backup` added, and the stores and keys are made in
+  the tests. [U]
+- A few cases go beyond the examples in the criteria, but not beyond the SPEC: keys of 33 bytes, an empty `FINANCE_CONFIG`, a config file that is
+  missing or not JSON, and the first and last millisecond of the years 1970 to 9999. [L]
+- The wrapper of `openSecrets` records the arrays that its `key` returns, so the tests expect the keys to be read with that method, the store key
+  first (SPEC § Order of a command, step 5). [L]
