@@ -27,8 +27,14 @@ const INFO_CONSENT = "finance-store/bank-consent/v1";
 const INFO_SENT_ALERTS = "finance-store/sent-alerts/v1";
 const INFO_BACKUP = "finance-store/backup/v1";
 
-/** The 16-byte header of a backup: its name, a zero byte and the format version 1 (T115, § Backup). */
-const BACKUP_HEADER_V1 = Buffer.from("finance-backup\0\x01", "latin1");
+/** The first 15 bytes of a backup of any format version: its name and a zero byte (T115, § Backup). */
+const BACKUP_NAME = Buffer.from("finance-backup\0", "latin1");
+/** The format version of a backup that this code writes and reads (not a financial value). */
+export const BACKUP_FORMAT_VERSION = 1;
+/** The 16-byte header of a backup: the name and the format version. */
+const BACKUP_HEADER_V1 = Buffer.concat([BACKUP_NAME, Buffer.from([BACKUP_FORMAT_VERSION])]);
+/** Bytes of a backup around the database: header, nonce and tag (44). */
+export const BACKUP_OVERHEAD_BYTES = BACKUP_HEADER_V1.length + NONCE_BYTES + TAG_BYTES;
 
 /** Plain text sealed under `store_meta` name `key-check`. */
 export const KEY_CHECK_PLAINTEXT = "finance-store key check v1";
@@ -181,4 +187,33 @@ export function sealBackup(subkey: Buffer, database: Uint8Array): readonly Buffe
   cipher.setAAD(BACKUP_HEADER_V1);
   const ciphertext = [cipher.update(database), cipher.final()];
   return [BACKUP_HEADER_V1, nonce, ...ciphertext, cipher.getAuthTag()];
+}
+
+/** The format version in the header of `file`, or null when it is not a backup (T116, § Restore, step 5). */
+export function backupFormat(file: Buffer): number | null {
+  if (!file.subarray(0, BACKUP_NAME.length).equals(BACKUP_NAME)) return null;
+  const version = file[BACKUP_NAME.length];
+  return version === undefined || version === 0 ? null : version;
+}
+
+/**
+ * The database in the backup `file` of format version 1, or null when the file is too short or does not verify
+ * (T116, § Restore, step 6; cases not distinguished). Nothing of the plain text leaves before the tag has verified.
+ */
+export function openBackup(subkey: Buffer, file: Buffer): Buffer | null {
+  if (file.length < BACKUP_OVERHEAD_BYTES) return null;
+  const bodyStart = BACKUP_HEADER_V1.length + NONCE_BYTES;
+  const bodyEnd = file.length - TAG_BYTES;
+  try {
+    const nonce = file.subarray(BACKUP_HEADER_V1.length, bodyStart);
+    const decipher = createDecipheriv(CIPHER, subkey, nonce, { authTagLength: TAG_BYTES });
+    decipher.setAAD(BACKUP_HEADER_V1);
+    decipher.setAuthTag(file.subarray(bodyEnd));
+    const database = decipher.update(file.subarray(bodyStart, bodyEnd));
+    // Throws unless the tag verifies. It gives no bytes in GCM, so nothing is joined: that would copy the store.
+    decipher.final();
+    return database;
+  } catch {
+    return null;
+  }
 }
