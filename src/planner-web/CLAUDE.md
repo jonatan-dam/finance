@@ -43,13 +43,16 @@ Read SPEC.md first. Public API: `src/planner-web/index.ts` (nothing else is impo
   else (T063, ADR 0017). `NODE_OPTIONS` alone does not count.
 - Startup messages name rules, kinds and secret names only, never a config or secret value.
 - The demo never reads the instance's environment variables and writes only in its own temporary directory.
+- Baseline from stored data (T132, not built yet): only with `planner_web.stored_baseline`; without it nothing changes. An error in
+  the file or the stored data is shown, never replaced by the other source alone. Each item shows its source and its day, months or
+  "no day"; what is missing, old or in doubt is named, and a rate label is never changed. No text from a bank is shown.
 - Results are estimates for planning, not advice; the compare page says so.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id. Protocol limits live in `limits.ts`.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
-- May import: `src/core/index.ts`, `src/config/index.ts`, `src/planner/index.ts`; `src/facts/index.ts`, `src/tax/index.ts`, `src/store/index.ts`, `src/secret-refs/index.ts` only in `run.ts` and in tests.
+- May import: `src/core/index.ts`, `src/config/index.ts`, `src/planner/index.ts`; `src/facts/index.ts`, `src/tax/index.ts`, `src/store/index.ts`, `src/secret-refs/index.ts`, `src/planner-baseline/index.ts` (T132) only in `run.ts` and in tests.
 - Node built-ins: `node:http` only in `server.ts`; `node:crypto`; `node:fs` only in `demo.ts`; those of the entry files `main.ts` and `demo-main.ts` are listed in SPEC W1. No `node:net`, `node:https`, `node:child_process`, no global `fetch`.
 - `client/*.ts` runs in the browser: values only from `./<name>.js` in `client/`, types only from `../wire.js`;
   browser globals only in `client/planner.ts`. `build-client.ts` is a dev tool (SPEC W1, T039).

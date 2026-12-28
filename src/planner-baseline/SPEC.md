@@ -485,9 +485,9 @@ Follow-up tasks, in the order in which they must be built:
 - Follow-up task: Planner baseline: read the stored data and make the debts (spec). It completes § Draft: reading and debts and gives it at most 12 acceptance criteria.
 - Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part. It needs the functions of `src/loans/SPEC.md` § Monthly balances, which are not
   built yet.
-- Follow-up task: Planner page: show a baseline from stored data (T132, spec). It can use § Public API and § Config options as they are. The errors of the reading and the balance of a card are only in
-  the draft and can still change, so it is best written after the draft is completed; if it comes earlier, it names what it takes from the draft.
-- Follow-up task: Planner page: the code for a baseline from stored data, after T132 and both code tasks above.
+- Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It came before the draft was completed, and names what it takes from it: `readBaselineData`,
+  `baselineDebts` and the kinds and parts of the read error. The spec task that completes the draft brings that section in line when it changes one of them.
+- The config option and the code of the page, after T132 and both code tasks above: the follow-up tasks in § Out of scope of `src/planner-web/SPEC.md`.
 
 Not planned:
 

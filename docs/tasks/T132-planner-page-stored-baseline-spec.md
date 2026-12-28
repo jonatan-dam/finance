@@ -39,10 +39,51 @@ Not in this task:
 - Any change to the access token, the sessions, the security headers or the address on which the page listens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data. A follow-up code task builds them. "View V" is that of § Synthetic examples there.
+
+- [ ] W116 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
+      loan balance, and no page has `data-baseline-sources` or `data-baseline-note`. The list says exactly `Baseline loaded`.
+- [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
+      records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
+      has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
+- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and just after midnight there), and `oldBefore` is
+      `old_after_days` days earlier, also over a month's and a year's end; without the field it is 45 days.
+- [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
+      error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
+      Over every route, the page calls no writing method of the store for the baseline.
+- [ ] W120 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
+      `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
+      then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
+      after the lock is gone the next load works.
+- [ ] W121 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
+- [ ] W122 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
+      and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
+      as many months as amounts (examples S2 to S6).
+- [ ] W123 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
+      always says `no day`.
+- [ ] W124 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
+      planner error and after a refused write (422). It has neither with a baseline error or for an unreadable scenario. The second sentence of the note is there
+      exactly in the stated cases, each tried alone, and not for a loan that is only paid off.
+- [ ] W125 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
+      block is escaped (`<>&"'`). The set of `data-value`, `data-summary` and `data-live` elements is that of a page with the same plan from a file.
+- [ ] W126 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
+      show the source block. Removing the change, or saving the edits, repairs it, and the stored document is unchanged until then. When the item is
+      back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
+      from the page's `data-baseline`; after a change of only the origins it does not.
+- [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
+      types declared again are mutually assignable with its own. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
+      line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W116 to W127, four invariants, examples S1 to S7,
+  two config fields, the follow-up tasks and three open questions. `src/planner-web/CLAUDE.md` has the import rule and one invariant. The lines about the page in `src/planner-baseline/SPEC.md` § Out of
+  scope agree with it. No new fact was needed. Commit: `T132: hand-off spec`.
+- **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of
+  `src/planner-baseline` are built.
+- **Failing checks:** none known. Run and passed: types, fixtures, secrets and `pnpm public:check`. No test file was affected by the change; the full test suite, lint and the format check were not run,
+  because only Markdown changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Without a new setting the page uses the file by hand, exactly as today. So no existing config or file changes its meaning. [U]
@@ -54,3 +95,28 @@ Not started.
 - A text from a bank is not shown. The page shows the labels that the user of the app gave in the config or in the file. [U]
 - The page holds the store open already, for the scenarios, so no new secret, port or host is needed. [V] (read in `src/planner-web/run.ts`)
 - A log line gets no new key and holds no amount, day, id or label. [V] (`src/planner-web/CLAUDE.md`)
+
+Taken in the spec phase, without an interview (unattended run); each is the recommended option:
+- The switch is one new optional object, `planner_web.stored_baseline`. Its presence turns the stored data on, and its field `old_after_days` (default 45) says when a number is old. The section
+  `planner_baseline` alone changes nothing, so a config from before this task keeps its meaning. [U]
+- `planner_web.baseline_path_ref` stays required. With stored data the file holds what is entered by hand, and a missing file is an error and not an empty list, because the budget could otherwise
+  look better than it is. [U]
+- An error in the stored data is shown. The page never goes on with the file alone. [U]
+- The page gets the stored part as an optional injected function, and declares its types again with the same shape, as for the ports of the store. So only `run.ts` gets a new import, and only one
+  approved test changes: the import test of W1 in `planner-web.exports.test.ts`. [U]
+- The source of each number is a table on the list page, and a closed section near the end of the compare page. A note near the top of the compare page says when something is old, missing or in doubt. [U]
+- Old is marked for a loan balance and for the newest month used, not for each item from records: an income without its special months would be marked wrongly. An item by hand has no day in the
+  document, so its age is unknown and the page says so. [U]
+- The page compares days as texts to find what is old. `run.ts` works out the first day that is not old. This is the only thing the page does with a day besides showing it. [U]
+- A scenario is not marked when a baseline amount changed, because it stores no baseline amounts to compare with. [U]
+- The wire format and the client code do not change. The fingerprint is already taken from the plan, and there is a message for a changed baseline. [V] (read in `src/planner-web/SPEC.md` § Live updates)
+- The demo keeps the file alone, and `config/example.json` does not get the option yet: the demo runs on that file and its store is empty. A demo with synthetic stored data is a follow-up task. [U]
+- The balance of a card is not shown yet; it is a follow-up task. [U]
+- From the draft in `src/planner-baseline/SPEC.md` the section uses `readBaselineData`, `baselineDebts` and the kinds and parts of the read error. The spec task that completes the draft brings this
+  section in line if it changes one of them. [U]
+- 12 criteria, so the task is not split. The config option is a follow-up task of its own, which comes before the page's code. [U]
+
+## Before first use
+Checks by hand for the code task, with synthetic data only:
+- Read the source block on the list page and the compare page in a browser, also in a narrow window.
+- With a synthetic store of several years, see that the live updates still answer quickly enough while typing.

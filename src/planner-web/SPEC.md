@@ -274,7 +274,7 @@ result is 1. A failing step reports every problem it finds, and later steps do n
 7. **Store**: `openStore` with the constants below. An error gives `store: <kind>`. The key array is
    overwritten with zeros as soon as `openStore` has settled, whatever the result.
 8. **Page**: `createBaselineSource`, `createPlannerWeb` and `start()`. The link that `start()` announces
-   is held back.
+   is held back. With `planner_web.stored_baseline`, the page also gets `stored` (§ Baseline from stored data).
 9. **Server**: `startServer`. An error gives `cannot listen on the configured port (<code>)`.
 10. **Link**: the link held back is delivered. If that fails, the message is `access link file:
     <kind>`, and the server is closed. The line `Planner page is ready` then goes to stderr.
@@ -622,7 +622,8 @@ exception's message and stack are not logged. The access link goes only to `anno
 #### Baseline document (JSON, version 1)
 
 This is a plain JSON file that the user of the app maintains. It sits in the instance's private data
-directory, outside this repository, and is found through `planner_web.baseline_path_ref`. The app
+directory, outside this repository, and is found through `planner_web.baseline_path_ref`. It is the whole
+baseline, or with `planner_web.stored_baseline` the part entered by hand (§ Baseline from stored data). The app
 reads it fresh for each list or show page and never writes it. The example below shows the format;
 the test fixture for baseline B is a separate document. The conventions are the same as the
 planner's scenario document: snake_case keys, integer øre in fields ending `_ore`, rates as decimal
@@ -1369,6 +1370,250 @@ says that the amounts are saved [V: decision, T046].
 - `startPlannerClient` calls `addLeaveListener` exactly once on a page where the live updates start, and never
   on another page.
 
+<a id="baseline-from-stored-data"></a>
+
+### Baseline from stored data (T132)
+
+Specified in T132, not built yet. The page can use the baseline that `src/planner-baseline` builds from the
+stored records, the entered loan balances, the rules in the config and the **baseline file** (§ Baseline
+document). It shows where each number comes from, which day or months it is from, and what is missing. "Item"
+means one entry of a list of the `Plan`.
+
+**Which baseline is used** [U: decision]:
+
+| Config | Baseline |
+|---|---|
+| no `planner_web.stored_baseline` | the baseline file alone. Pages, answers, log and startup are exactly as before T132, also when the config has the section `planner_baseline` |
+| with `planner_web.stored_baseline`, also as `{}` | stored data together with the baseline file |
+
+- `planner_web.baseline_path_ref` stays required, and the document stays version 1. With stored data the file
+  holds what the records cannot give (`src/planner-baseline/SPEC.md` § Where each part comes from). It can be
+  five empty lists.
+- With stored data a missing or broken file is still an error, never read as "nothing entered": the budget
+  could otherwise look better because a cost entered by hand is gone.
+- When the stored data cannot be used, the page shows the error. It never goes on with the file alone.
+
+#### Port and types (T132)
+
+The page gets the stored part as a function, so only `run.ts` imports `src/planner-baseline`. The types stand
+in `types.ts` and are not exported from `index.ts`. `BaselineMonths`, `RecordTotals`, `BaselineNote`,
+`BaselineItem`, `AbsentItem` and `BaselineRest` are declared there again with the shape they have in
+`src/planner-baseline/SPEC.md` § Public API, as store's ports are. The rate of a loan in `BaselineItem` is written out
+there too (the shape of `ResolvedRate` of `src/loans`), because this module does not import `loans`.
+
+```ts
+/** Why there is no baseline although the file was fine. `id` is an id from the config or the baseline file. */
+export type StoredBaselineProblem =
+  // Taken from the draft of `readBaselineData`
+  | {
+      readonly kind: "storage" | "stored-invalid";
+      readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
+      readonly id: string;
+    }
+  // `BaselineBuildError`
+  | { readonly kind: "reserved-id" }
+  | { readonly kind: "manual-history-empty"; readonly id: string }
+  | { readonly kind: "amount-out-of-range" };
+
+/** The answer of `buildBaseline`, with what the page needs to show it. Financial data: never logged. */
+export type StoredBaselineView = {
+  readonly plan: Plan;
+  readonly months: BaselineMonths;
+  readonly items: readonly BaselineItem[];
+  /** `label` is the rule's label, or the loan's nickname. */
+  readonly absent: readonly (AbsentItem & { readonly label: string })[];
+  readonly historyMonths: number | null;
+  readonly rest: BaselineRest | null;
+  /** `days` is `old_after_days`. A day before `oldBefore` (`YYYY-MM-DD`, today minus `days`) is old. */
+  readonly age: { readonly days: number; readonly oldBefore: string };
+};
+
+/** Builds the baseline from the stored data and the parsed baseline file. Only reads. */
+export type StoredBaselineSource = (
+  manual: Plan,
+) => Promise<MoneyResult<StoredBaselineView, StoredBaselineProblem>>;
+
+// PlannerWebDeps gains one optional field:
+//   /** Absent: the baseline file is the whole baseline. */
+//   readonly stored?: StoredBaselineSource;
+```
+
+**From the draft.** `readBaselineData`, `baselineDebts` and the kinds and parts of the read error are only in
+`src/planner-baseline/SPEC.md` § Draft: reading and debts. If the spec task that completes the draft changes
+one of them, it also brings this section in line. Nothing else here depends on the draft.
+
+#### Startup and reading (T132)
+
+Only step 8 of § Startup changes, and only with `stored_baseline`: `run.ts` also gives `createPlannerWeb`
+the function `stored`. `settingsFromConfig` keeps its result; `run.ts` reads the option itself, as it does
+`access_link_file`. No stored data is read during the start, so a problem with it never stops the start.
+
+Each call of `stored` does this, in order:
+1. `today` is the calendar day of `now()` in `sync.timezone`, and `oldBefore` is `old_after_days` days earlier.
+2. `readBaselineData(store, config)`. An error ends the call.
+3. `baselineDebts(config.loans, data.loans, facts, today)`.
+4. `buildBaseline` with these, the config and `manual`. An error ends the call.
+
+Per request that needs the baseline (the same requests as today):
+- The file is read and parsed first. Only when `parseBaseline` accepts it, `stored` is called, once.
+- The plan of the answer is used everywhere the file's plan is used today: the evaluation, the change forms and their
+  targets, the ids for added items, the edits, the previews and the fingerprint.
+- Nothing is kept between requests. A new import, a new loan balance and a changed file show at the next page
+  load, without a restart. A change to the config needs a restart, as today.
+- The repairs of § Routes call neither the file nor `stored`.
+- Nothing is written to the store, also on a GET.
+
+**While an import writes to the same store**: a store call waits at most `STORE_BUSY_TIMEOUT_MS` for the lock and
+then gives `storage`, which the page shows as an error. It does not try again by itself. The reads of one
+request are not one transaction, so an import between two of them can give a page that has the new records of
+one account but not yet those of another; one side of a transfer can then count as spending until the next page load.
+`src/planner-baseline` reads the imported day before the records, so no month counts as complete too early.
+
+#### Errors and log (T132)
+
+The problems are baseline errors like those of § Pages: the same statuses (200 on the list, compare and
+change-form pages, 422 where a write or a preview needs the baseline), the same event `baseline-error`, and in
+the JSON routes `baseline-error` with the same line. Repairs work. No new event, key or status is added.
+
+| Problem | Line |
+|---|---|
+| `storage` | `Stored data could not be read (<part> of <id>). Reload the page to try again.` |
+| `stored-invalid` | `Stored data is not valid (<part> of <id>)` |
+| `reserved-id` | `Baseline file: the category id unsorted is reserved` |
+| `manual-history-empty` | `Baseline file: the category <id> has no past months` |
+| `amount-out-of-range` | `Amounts are too large to calculate` |
+
+`<part>` is `imported day`, `records`, `loan balances` or `card balance`. An exception from `stored` gives 500
+with the event `internal-error`, as any other.
+
+#### What the pages show (T132)
+
+Everything here is there only with a `StoredBaselineView`. It is HTML from the server, without a script. All
+amounts are `formatMoney` and all rates `formatPercent`. Days are shown as `YYYY-MM-DD` and months as `YYYY-MM`.
+The page compares days and months as texts to find what is old. It adds up nothing. No text of a bank is there, because the view has none.
+
+**The source block** is `<div data-baseline-sources>` with these parts, in this order:
+
+1. **Months**, one paragraph:
+
+   | `months` | Text |
+   |---|---|
+   | `counted` | `Months used: <months, joined by ", "> (<number of months> of <wanted> wanted).` |
+   | `none`, `no-account` | `No months used: no account is on budget.` |
+   | `none`, `not-imported` | `No months used: an account on budget has not been imported.` |
+   | `none`, `no-whole-month` | `No months used: no whole month has been imported.` |
+
+   When the newest month is old, ` The newest month is older than <days> days.` follows. When `historyMonths` is
+   smaller than the number of months, ` Past spending uses only the newest <historyMonths>, because a category
+   entered by hand has no more.` follows.
+2. **Items**, a table in a `<div class="table-scroll">`, with the columns Item, Amount, Source, Day or months
+   and Notes. It has one row per entry of `items`, in that order, with `data-item="<list>.<id>"`. Each cell is
+   described below. A row with the label `Spending without a rule` is the spending that fits no rule.
+3. **Not in the baseline**, a list with one line per entry of `absent`: `<label>: <reason>`. Left out when
+   `absent` is empty.
+4. **Stored money that is in no item**, a list. Left out when `rest` is null.
+
+Cells of an item:
+
+| Item in list | Text of Amount |
+|---|---|
+| `incomes` | the net amount and ` a month`, or the gross amount and ` a month before tax` |
+| `debts` | the balance |
+| `fixedCosts` | the monthly amount and ` a month` |
+| `categories` | each amount of `pastMonthly`, joined by `; ` |
+| `borrowers` | `<gross yearly income> a year, other debt <other debt>` |
+
+The Item cell is `Income`, `Debt`, `Fixed cost`, `Category` or `Borrower`, then `: ` and the label; for a
+borrower, which has no label, the id.
+
+| Origin | Source | Day or months |
+|---|---|---|
+| `manual` | `Entered by hand` | `no day` |
+| `records`, `average` | `Stored records, average` | the months of `stored` |
+| `records`, `newest` | `Stored records, newest month` | the month of `stored` |
+| `records`, `each-month` | `Stored records, each month` | the newest `historyMonths` months of `stored`, so one per amount |
+| `loan`, rate from the config | `Entered loan balance, rate <rate> from the config` | `balanceDay` |
+| `loan`, rate from a fact | `Entered loan balance, rate <rate> from <fact id> [<label>]` | `balanceDay` |
+
+- Months are joined by `, `. The label of a rate is shown as it is stored, never as another one.
+- An old `balanceDay` is followed by `, older than <days> days`.
+
+Notes has these texts, joined by `; `, and is empty without any:
+
+| When | Text |
+|---|---|
+| `manual` with `stored` | `stored records of the rule with this id: ` and per month `<month> <total>`, joined by `, ` |
+| `no-records` | `no record fits the rule` |
+| `none-in-newest-month` | `no record in the newest month` |
+| `raised-to-zero` | `a month where more came back than was paid counts as 0` |
+| `fits-several` | `some records also fit another rule` |
+
+| Reason in `absent` | Text |
+|---|---|
+| `no-balance` | `no loan balance is entered` |
+| `paid-off` | `paid off` |
+| `no-rate` | `no rate is known for today` |
+| `term-ended` | `the term has ended` |
+| `no-schedule` | `the balance, rate and payment give no payment plan` |
+| `no-months` | `no months to use` |
+| `only-special-months` | `only holiday-pay and half-tax months` |
+
+Lines of part 4, in this order. `<n>` and `<sum>` are `records` and `amount`, and `1 records` is written `1 record`:
+- `Money in without a rule or in doubt, not counted as income: ` and per month of `months` `<month> <amount>`, joined by `, `;
+- `Transfers between accounts: <n> records, <sum>`, and when `fitsRule` is above 0 `; <fitsRule> of them also fit a rule`;
+- `Payments on loans: <n> records, <sum>`;
+- per entry of `doubtful`: `In doubt, ` and the reason, then `: <n> records, <sum>`. The reasons are `may be loan
+  payments` (`unclear-loan`), `payments on a loan that is not in the baseline` (`loan-without-debt`) and `may be transfers`
+  (`ambiguous-transfer`). After the last one, a paragraph: `Money out in doubt counts as spending. Money in in doubt counts nowhere.`
+
+**What is old** [U: decision]: a loan balance is old when its day is before `oldBefore`. The newest counted
+month is old when its last day is before `oldBefore`, which is when it is before the month of `oldBefore`.
+Items from records are not marked one by one, since the months line covers them. An item entered by hand has no day, so the page
+cannot tell its age, and says `no day`.
+
+**Places**:
+
+- **List page**: the status is `Baseline loaded from stored data and the baseline file` instead of `Baseline
+  loaded`. Right after it comes the source block, under the heading "Where the baseline comes from".
+- **Compare page**, on every compare page whose baseline has no error, so also with a planner error and after a
+  refused write:
+  - Right after the disclaimer, `<p class="note" data-baseline-note>` with `The baseline is built from stored data and
+    the baseline file.` When something needs a look, ` Some of it is old, missing or in doubt. See "Where the baseline comes
+    from" below.` follows. That is when a balance or the newest month is old, `months` is `none` or has fewer months than wanted,
+    `absent` has a reason other than `paid-off`, or `doubtful` is not empty.
+  - Between "Interest deduction" and "Rename", a section with the heading "Where the baseline comes from" and one closed
+    `details` with the `summary` "Sources of the baseline" that holds the source block.
+- No other page and no answer of the JSON routes shows it.
+
+No element of this section has a `data-value`, `data-summary` or `data-live`, so the rules for these stay as they are.
+
+#### Saved scenarios and live updates (T132)
+
+- A scenario holds ids and its own amounts, never an amount of the baseline. When a baseline **amount** changes,
+  the scenario is calculated from the new one, with no message.
+- When a change names an **item that is no longer there**, the planner gives `unknown-reference`, and for a locked amount
+  of a category that is gone `invalid-edit`. The compare page shows this as any planner error, together with the source
+  block, where "Not in the baseline" can say why. The app never changes or deletes anything in the scenario by itself. The user
+  of the app removes the change, or saves the edits, which drops amounts of categories that are gone (§ Routes). When the
+  item comes back, the unchanged scenario works again.
+- **Previews and live updates** build the baseline again for each request. The fingerprint is that of the built plan, so after an
+  import that changes the plan, the compare page says "The baseline has changed. Save the amounts or reload the
+  page." The preview panel of the change form shows both sides from the same, new baseline, so it is never mixed.
+- When an import changes only what the source block says and not the plan, the fingerprint is the same: the results are still
+  right, and the block is brought up to date at the next page load.
+- `wire.ts`, `client/` and `client-files.ts` do not change.
+
+#### Demo (T132)
+
+The demo keeps showing the baseline file alone. `config/example.json` does not get `stored_baseline`, since the demo
+runs on it and its store is empty. A demo with synthetic stored data is a follow-up task (§ Out of scope).
+
+#### Approved tests that change (T132)
+
+Only one, in `planner-web.exports.test.ts` (W1): "every import is an own file, …, with the exceptions for the startup files".
+`run.ts` may then also import `src/planner-baseline/index.ts`. The option is optional and has no filled-in default,
+and `PlannerWebDeps.stored` is optional, so every other approved test holds unchanged.
+
 ## Acceptance criteria
 
 ### Local server (T007)
@@ -1388,7 +1633,8 @@ Exports and boundaries
       `node:path`, `node:url` and the tool the plan chooses (`node:module` or `typescript`), and no other
       file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
       `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
-      browser globals listed in § Interactive pages, `fetch` included.
+      browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W127 is built: `run.ts` may
+      also import the index file of `planner-baseline`.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -1841,6 +2087,44 @@ when it did neither. "Shown" and "ignored" answers are those of § Live updates.
       security headers, the routes, the wire format and the exports of `index.ts` are as before T110, and
       W46 to W48 and W92 to W103 still hold.
 
+### Baseline from stored data (T132)
+
+Page tests pass a fake `stored`. Startup tests use a synthetic store that the test fills. "View V" is that of
+§ Synthetic examples, Baseline from stored data.
+
+- [ ] W116 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
+      loan balance, and no page has `data-baseline-sources` or `data-baseline-note`. The list says exactly `Baseline loaded`.
+- [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
+      records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
+      has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
+- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and just after midnight there), and `oldBefore` is
+      `old_after_days` days earlier, also over a month's and a year's end; without the field it is 45 days.
+- [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
+      error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
+      Over every route, the page calls no writing method of the store for the baseline.
+- [ ] W120 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
+      `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
+      then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
+      after the lock is gone the next load works.
+- [ ] W121 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
+- [ ] W122 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
+      and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
+      as many months as amounts (examples S2 to S6).
+- [ ] W123 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
+      always says `no day`.
+- [ ] W124 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
+      planner error and after a refused write (422). It has neither with a baseline error or for an unreadable scenario. The second sentence of the note is there
+      exactly in the stated cases, each tried alone, and not for a loan that is only paid off.
+- [ ] W125 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
+      block is escaped (`<>&"'`). The set of `data-value`, `data-summary` and `data-live` elements is that of a page with the same plan from a file.
+- [ ] W126 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
+      show the source block. Removing the change, or saving the edits, repairs it, and the stored document is unchanged until then. When the item is
+      back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
+      from the page's `data-baseline`; after a change of only the origins it does not.
+- [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
+      types declared again are mutually assignable with its own. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
+      line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
+
 ## Invariants
 
 Property tests over generated synthetic requests, baselines, scenarios and clocks:
@@ -1908,6 +2192,13 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
 - Startup (T032): for any subset of the three secrets that is missing or malformed, the result is 1,
   stderr names exactly that subset, and neither output contains a secret's value.
 - stdout only ever gets access links, and only when it is a terminal or the demo runs.
+- (T132) For any view, the source block has exactly one row per item of the plan, in its order, and one line per
+  absent item. Each row names a source, and a day, months or `no day`.
+- (T132) For any plan, the money values, checks and fingerprint of a page are the same whether the plan comes from the file alone
+  or from `stored`.
+- (T132) A page never shows a baseline made from only a part of its sources: the file and `stored` both succeed, or the
+  page shows an error and no result.
+- (T132) No request writes a baseline, a record, a loan balance or an imported day.
 
 ## Synthetic examples
 
@@ -2128,10 +2419,40 @@ Manual check (not a test): with `pnpm finance:demo` in a current browser, the pa
 the browser console shows no CSP or Trusted Types errors, and with scripts turned off the pages behave
 as before.
 
+Baseline from stored data (T132). View V is the result of `src/planner-baseline/SPEC.md` § Synthetic examples, E2,
+with `age` `{ days: 45, oldBefore: "2026-03-26" }`, so today is 2026-05-10. Spaces in amounts are U+00A0.
+
+**S1**, the source block of V. The months line is `Months used: 2026-02, 2026-03, 2026-04 (3 of 3 wanted).`
+
+| `data-item` | Item | Amount | Source | Day or months | Notes |
+|---|---|---|---|---|---|
+| `incomes.inc-pay` | Income: pay | 30 333,33 kr a month | Stored records, average | 2026-02, 2026-03, 2026-04 | |
+| `debts.loan-001` | Debt: example loan | 120 000,00 kr | Entered loan balance, rate 6 % from the config | 2026-04-30 | |
+| `fixedCosts.fc-club` | Fixed cost: club | 200,00 kr a month | Entered by hand | no day | |
+| `fixedCosts.fc-rent` | Fixed cost: rent | 10 000,00 kr a month | Stored records, average | 2026-02, 2026-03, 2026-04 | no record in the newest month |
+| `categories.cat-food` | Category: food | 4 000,00 kr; 4 500,00 kr; 4 500,00 kr | Stored records, each month | 2026-02, 2026-03, 2026-04 | |
+| `categories.unsorted` | Category: Spending without a rule | 0,00 kr; 0,00 kr; 700,00 kr | Stored records, each month | 2026-02, 2026-03, 2026-04 | |
+| `borrowers.b1` | Borrower: b1 | 600 000,00 kr a year, other debt 0,00 kr | Entered by hand | no day | |
+
+There is no "Not in the baseline". The lines of part 4 are `Money in without a rule or in doubt, not counted as income: 2026-02 0,00 kr,
+2026-03 0,00 kr, 2026-04 300,00 kr`, `Transfers between accounts: 1 record, -2 000,00 kr` and `Payments on loans: 3 records, -7 500,00 kr`.
+On the compare page the note has only its first sentence.
+
+Each of these is applied to V alone. S2 to S4 are rows of E3 there:
+
+| # | Change | Shown |
+|---|---|---|
+| S2 | `loan-001` absent, `no-balance` | `example loan: no loan balance is entered`; `In doubt, payments on a loan that is not in the baseline: 3 records, -7 500,00 kr`; the note's second sentence |
+| S3 | a fixed cost by hand `fc-rent` of 1100000, label `rent` | 11 000,00 kr a month; Entered by hand; no day; `stored records of the rule with this id: 2026-02 10 000,00 kr, 2026-03 20 000,00 kr, 2026-04 0,00 kr` |
+| S4 | a category by hand with the months 100000, 90000 | the sentence `Past spending uses only the newest 2, …`; `cat-food` has 4 500,00 kr; 4 500,00 kr and 2026-03, 2026-04 |
+| S5 | `loan-001` with the rate 5.25 from the fact `synthetic.rate`, label `U` | `Entered loan balance, rate 5,25 % from synthetic.rate [U]` |
+| S6 | `months` `none`, `not-imported`; `items` without those from records; every rule absent with `no-months`; `rest` and `historyMonths` null | `No months used: an account on budget has not been imported.`; `pay: no months to use` and the same for `rent` and `food`; no part 4; the note's second sentence |
+| S7 | `balanceDay` 2026-03-26, then 2026-03-25; newest month 2026-03, then 2026-02 | the first of each pair is not marked; the second is `2026-03-25, older than 45 days`, and ` The newest month is older than 45 days.` |
+
 ## Config options
 
-In the instance-config schema since T014, apart from `access_link_file` (T032). Real values live in the
-private instance config. The values below are synthetic.
+In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, not
+there yet). Real values live in the private instance config. The values below are synthetic.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -2142,6 +2463,8 @@ private instance config. The values below are synthetic.
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the cookie (HTTPS through a proxy) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required | Reference to the baseline file's path | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` (T032) | absolute path | absent | Private file for the access link; needed when stdout is not a terminal, for example under a service manager | `"/run/example-app/access-link"` |
+| `planner_web.stored_baseline` (T132) | object | absent | Present: the baseline is built from stored data and the baseline file. Absent: the baseline file alone. The key is not filled in when absent. Present, it requires the section `planner_baseline`; a missing one is reported at `planner_baseline` | `{ "old_after_days": 45 }` |
+| `planner_web.stored_baseline.old_after_days` (T132) | integer 1–3650 | `45` | The page marks a loan balance, or the newest month used, that is more days old than this. 45 leaves about two weeks to enter the next month-end balance | `45` |
 | `store.path_ref`, `store.key_ref`, `store.tables_dir` (existing) | | | Store path, store key (64 hex digits) and tables directory, used at startup | see config SPEC |
 | `FINANCE_CONFIG`, `FINANCE_SECRETS_DIR` (env) | path | required | The config file and the secrets directory | see config and secret-refs SPECs |
 | `planner.*` (T006, T014) | | | Savings target and past months; mapped to `PlannerOptions` | see planner SPEC |
@@ -2158,8 +2481,18 @@ the port is part of the private instance setup (ADR 0010).
 
 ## Out of scope
 
-- Building the baseline from stored transactions, balances and loan entries (a later task, after the
-  store schema).
+- Building the baseline from stored data: that is `src/planner-baseline`, which `run.ts` calls (T132).
+- T132, follow-up tasks in the order in which they must be built. The building, the reading and the debts of
+  `src/planner-baseline` (§ Out of scope there) come before the second one:
+  - Follow-up task: Config: let the planner page use a baseline from stored data. The two fields `planner_web.stored_baseline`
+    of § Config options. They do not go into `config/example.json` yet (§ Demo).
+  - Follow-up task: Planner page: show a baseline from stored data. W116 to W127.
+  - Follow-up task: Planner demo: synthetic stored data (spec). The demo fills its own temporary store, and the example config gets the option.
+  - Follow-up task: Planner page: show the card balances next to the baseline (spec). `readBaselineData` gives them, but they are never
+    in the plan.
+- T132 also leaves out: editing the baseline, a rule or a loan balance on the page; a switch on the page between the two baselines; an age
+  for items entered by hand (the document has no day); a mark on the scenario when a baseline amount changed; the names of payees or
+  single records; keeping a built baseline in memory.
 - Comparing several scenarios with each other, export and printing.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
   pages without scripts (added in T045 as bars); saving from the script (autosave); updating the compare page's own tables in
@@ -2257,6 +2590,12 @@ the port is part of the private instance setup (ADR 0010).
   `viewBox` as expected [L]. The manual check covers this.
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
+- T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
+  ten years to be fast enough [L], but it is not measured. Not blocking: a slow answer shows "Updating…". It is measured with
+  a synthetic store in the code task; if it is too slow, a cache needs a task of its own.
+- T132: whether the draft of reading and debts keeps the names and errors used here [U]. § Port and types says what is taken
+  from it, and that its spec task brings this section in line.
+- T132: whether 45 days is a good default for "old" [U: decision]. It is a config option.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
   covers this.
