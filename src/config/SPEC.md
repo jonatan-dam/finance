@@ -885,6 +885,62 @@ A misspelled key gives one issue, at the unknown key, because the field itself m
 - A number below, equal to or above any of `alerts.consent_warn_days`. Those count the days before a consent ends.
 - Any number with any `sync.times` and `sync.max_fetches_per_day`, and with `ingest.fetch` absent or with any day counts.
 
+<a id="backup-options"></a>
+
+### Backup options
+
+Specified in T117. This is the instance-config section for backups of the store (`src/store/SPEC.md` § Backup and § Restore,
+ADR 0022): the directory they go to, and the secret that holds the backup key. Config validates the section and returns it. It
+does not write or restore a backup, touch the directory or resolve the reference.
+
+```ts
+/** Settings of store backups (T117, `src/store/SPEC.md` § Backup). */
+export type BackupConfig = {
+  /** Absolute path of the directory for the backups, no `..` segment. */
+  readonly dir: string;
+  /** Reference to the backup key; never the secret that `store.key_ref` names. */
+  readonly key_ref: SecretRef;
+};
+
+/** (T002; T117 adds `backup`) The instance config. Fields not shown are unchanged. */
+export type InstanceConfig = {
+  // ...every field of InstanceConfig above, unchanged...
+  /** Absent when the input has none; no backup is then set up (T117). */
+  readonly backup?: BackupConfig;
+};
+```
+
+`src/config/index.ts` exports the type `BackupConfig`. No function is added or changed.
+
+#### Validation rules (T117)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no
+value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `backup` | optional; an object with exactly the two keys below, both required. When absent, the returned config has no `backup` key | `backup`; a missing or unknown key at `backup.<key>` |
+| `backup.dir` | the rule of `store.tables_dir`: a non-empty string that starts with `/` and has no `..` path segment. Returned as written | `backup.dir` |
+| `backup.key_ref` | a `SecretRef`, like every other `*_ref` field | `backup.key_ref` |
+| `backup.key_ref` | names another secret than `store.key_ref` | `backup.key_ref` |
+
+**Two keys.** The backup key is a secret of its own, so one secret for both is rejected. The rule compares the two references as
+strings. It applies only when both are valid references: a reference that is not valid gives its own issue and no second one. It
+applies also when other fields have problems, `backup.dir` included.
+
+Config does not see what is in a secret, so two names whose files hold the same key load. `writeStoreBackup` and
+`restoreStoreBackup` refuse such keys with `same-key` (`src/store/SPEC.md` § Backup).
+
+**No default is filled in**, neither for the section nor for a field: where a copy of the store goes, and which key opens it, is
+never guessed. A config without the section stays valid, and its returned value is the same as before T117.
+
+A misspelled key gives two issues: one at the unknown key and one at the missing field.
+
+**No other rule.** These combinations load:
+- `dir` equal to `store.tables_dir` or `actual.work_dir`, or a directory inside or above one of them.
+- `key_ref` equal to any reference other than `store.key_ref`. As with `actual.api_key_ref` and `actual.budget_ref`, config does
+  not ask what the other secrets are for.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1644,6 +1700,49 @@ issue, `invalid-schema`, at that path.
 - [ ] MA10 Property tests (fast-check) check every T106 invariant below. The generators cover `import_max_age_days` absent,
       valid and invalid, and integers inside, at and outside both bounds.
 
+### Backup options (T117)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: it has no `backup` key and no `store.tables_dir`, and
+its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}`.
+"Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`, at that path.
+
+- [ ] BK1 Approved tests: no approved test, helper or fixture changes, because none lists all top-level keys of the config or uses
+      `backup` as an unknown key. If an approved test fails, the phase stops and reports it.
+- [ ] BK2 Example: `config/example.json` has `backup` equal to `B`. It loads with `ok: true`, and the returned `backup`
+      deep-equals `B`.
+- [ ] BK3 Without the section: the fixture loads, and the returned config has no `backup` key (`in` is false). With `backup` `B`
+      added it also loads, the returned `backup` deep-equals `B`, and every other key of the returned config is the same as
+      without it.
+- [ ] BK4 `backup.dir` accepts `/var/lib/example-app/backups`, `/`, `/srv/backups/`, `/srv/..backups`, `/srv/backups..` and
+      `/srv/a.b/backups`, each returned unchanged. It rejects `"backups"`, `"./backups"`, `"~/backups"`, `".."`, `"../backups"`,
+      `"/.."`, `"/srv/../backups"`, `"/srv/backups/.."`, `""`, `1`, `null`, `true`, `["/srv/backups"]` and
+      `{"path": "/srv/backups"}` at `backup.dir`.
+- [ ] BK5 `backup.key_ref` accepts `secret:backup-key`, `secret:b` and `secret:2-backup`, each returned unchanged. It rejects
+      `"backup-key"`, `"secret:"`, `"secret:Backup-Key"`, `"secret:backup_key"`, `"secret:-backup"`, `" secret:backup-key"`,
+      `"/run/example-app/backup-key"`, a string of 64 zeros (the form of a key), `""`, `1`, `null`, `true`,
+      `["secret:backup-key"]` and `{}` at `backup.key_ref`.
+- [ ] BK6 `backup` as a whole: `null`, `[]`, `"x"`, `3` and `true` are rejected at `backup`. `B` without `dir` is rejected at
+      `backup.dir`, and `B` without `key_ref` at `backup.key_ref`. `{}` gives exactly two `invalid-schema` issues, at these two
+      paths. `B` with an extra key `note` is rejected at `backup.note`. `B` with `dir` renamed to `directory` gives exactly two
+      `invalid-schema` issues, at `backup.directory` and `backup.dir`.
+- [ ] BK7 Two keys: `B` with `key_ref` `secret:store-key` is rejected at `backup.key_ref`. It loads when `store.key_ref` is
+      `secret:store-key-2` instead. With `key_ref` `secret:store-key` and `dir` `"backups"` there are exactly two `invalid-schema`
+      issues, at `backup.dir` and `backup.key_ref`. With `store-key` (no `secret:`) in both references there are exactly two too,
+      at `store.key_ref` and `backup.key_ref`.
+- [ ] BK8 No other rule; each of these loads, with `backup` returned unchanged: `dir` `/run/example-app/actual`, which is
+      `actual.work_dir`; `dir` `/var/lib/example-app/tables`, `/var/lib/example-app/tables/backups` and `/var/lib/example-app`,
+      each with `store.tables_dir` `/var/lib/example-app/tables`; `key_ref` `secret:store-path`, `secret:actual-key` and
+      `secret:bank-a`, which other fields of the fixture name.
+- [ ] BK9 Together and without values: a config with `version` `2` and `backup`
+      `{"dir": "zz-distinct-dir-zz", "key_ref": "zz-distinct-key-zz"}` gives exactly three issues, at `version`, `backup.dir` and
+      `backup.key_ref`. With `secret:zz-distinct-same-zz` in both `store.key_ref` and `backup.key_ref`, the config is rejected at
+      `backup.key_ref`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct`.
+- [ ] BK10 Types and freezing (type-level test, plus `Object.isFrozen`): `BackupConfig` is exported from `src/config/index.ts` and
+      is exactly `{ readonly dir: string; readonly key_ref: SecretRef }`. `InstanceConfig` has `readonly backup?: BackupConfig`.
+      In a loaded config with `B`, the returned `backup` is frozen.
+- [ ] BK11 Property tests (fast-check) check every T117 invariant below. The generators cover `backup` absent, valid and invalid,
+      paths with and without a `..` segment, and equal and different secret names.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1846,6 +1945,18 @@ Property-test invariants (T106; generators as in MA10):
 - Validity does not depend on how `import_max_age_days` relates to `alerts.consent_warn_days` or to the day counts of
   `ingest.fetch`: changing one of these to another value that is valid by its own rule adds or removes no issue.
 
+Property-test invariants (T117; generators as in BK11):
+- In every `ok` config, `backup` is absent or has exactly the fields `dir` and `key_ref`. `dir` starts with `/` and has no `..`
+  segment, and `key_ref` is a `SecretRef` other than `store.key_ref`.
+- The section is returned exactly as in the input: present with the same values, or absent.
+- For any two secret names `m` and `n`, a valid config with `store.key_ref` set to `secret:<m>` and `backup.key_ref` to
+  `secret:<n>` is valid exactly when `m` and `n` differ. When they are equal, there is exactly one issue, at `backup.key_ref`.
+- For any JSON value that is not a `SecretRef` set as `key_ref` of a valid `backup`, there is exactly one issue, at that field.
+  The same holds for `dir` and any JSON value that breaks its rule.
+- Removing `backup` from a valid config keeps it valid and changes nothing else in the returned config.
+- Validity does not depend on how `backup` relates to `store.path_ref`, `store.tables_dir` or `actual.work_dir`: changing one of
+  these to another value that is valid by its own rule adds or removes no issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -1977,6 +2088,12 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | `tax.card_interest_ore: -1` | `invalid-schema` at `tax.card_interest_ore` |
 | `tax.card_interest_ore: "10000000"` | `invalid-schema` at `tax.card_interest_ore` |
 | `tax.card_interest: 10000000` (misspelled) | `invalid-schema` at `tax.card_interest` |
+| no `backup` (T117) | `ok: true`; no such key in the returned config |
+| `backup: {"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}` (T117) | `ok: true`, returned unchanged |
+| the same with `"dir": "backups"` | `invalid-schema` at `backup.dir` |
+| the same without `key_ref` | `invalid-schema` at `backup.key_ref` |
+| the same with `"key_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `backup.key_ref` |
+| `backup: {}` | `invalid-schema` at `backup.dir` and at `backup.key_ref` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -2016,6 +2133,9 @@ Tax card interest example (synthetic, T099):
 Import age example (synthetic, T106): `"alerts": {..., "consent_warn_days": [14, 3], "import_max_age_days": 5}`. This loads
 with `ok: true`. Without `import_max_age_days` it also loads, and the returned value is `3`. With `0` it is rejected at
 `alerts.import_max_age_days`.
+
+Backup example (synthetic, T117): `"store": {"path_ref": "secret:store-path", "key_ref": "secret:store-key"}` and
+`"backup": {"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}`. This loads with `ok: true`.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -2126,6 +2246,9 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent (all saved balances) | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day (T087) | `"2026-03-01"` |
 | `reconcile` | object | absent (transfers are not looked for) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
 | `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one (T091) | `3` |
+| `backup` | object | absent (no backup is set up) | Settings of store backups (T117, `src/store/SPEC.md` § Backup) | see below |
+| `backup.dir` | absolute path without `..` | required within `backup` | Directory for the encrypted backups. It must exist when a backup is written, and the app never creates it. Choose one outside this repository; on another disk than the store, a backup also survives the loss of that disk (T117) | `"/var/lib/example-app/backups"` |
+| `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
 
 ## Out of scope
 
@@ -2250,6 +2373,15 @@ values in `config/example.json`. Owner values live in the private instance confi
     task (`src/alerts/SPEC.md` § Out of scope).
   - A value that turns the alert off, or a number of days per bank or account.
   - A change to the other fields of `alerts` or to `sync`, or a rule or warning across these fields.
+- T117 leaves these out:
+  - Reading the settings, resolving `key_ref`, and refusing to start without the section: the backup and restore commands
+    (follow-up tasks in `src/store/SPEC.md` § Out of scope).
+  - Checks of `dir` on the file system: whether it exists, its mode, and whether it is outside this repository. Config reads no file
+    but the config file.
+  - Comparing the content of the two secrets, which `src/store` does (`same-key`), and comparing `key_ref` with other references
+    than `store.key_ref`.
+  - A schedule, a number of backups to keep, a second directory or a remote address.
+  - A change to the fields of `store`.
 
 ## Open questions
 
@@ -2337,3 +2469,5 @@ values in `config/example.json`. Owner values live in the private instance confi
   The user of the app can set another number (T106).
 - The bounds 1 and 3650 of `alerts.import_max_age_days` are technical range checks, not a bank's limit, so they are not
   facts [U: decision] (T106, chosen in T103).
+- Whether a backup directory inside this repository should be refused, as a secrets directory there is (ADR 0012) [?]. Config
+  cannot see it; the backup command can decide it. A backup is encrypted, but does not belong in a public repository (T117).
