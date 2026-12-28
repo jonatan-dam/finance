@@ -44,8 +44,11 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
 - [ ] LB9 The examples L1 to L9 pass; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress: all tests are written, but they are not proven yet.
-- **Done:** the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests. Commit: `T128: hand-off tests`.
+- **Phase and state:** tests phase done: all tests are written and proven.
+- **Done:** the interface stubs, the tests of LB1 to LB9 and of the invariants, and the amended approved tests; the last session ran the proof and changed no
+  test. Commits: `T128: hand-off tests` (two).
+- Proof: 405 tests in 22 files pass with the throwaway implementation. Shown to fail: 254 on the stubs, 24 on 17 deliberate faults, 1 by the type check only.
+  Not checked (names that existed before): 126. Slow (over 1 s): none.
   - `src/store/loan-balances.open.test.ts`: LB1 (exports, required field, the repositories leave each other's rows alone) and LB2 (migration 6, stores of
     version 1 to 5, a version that is too new, a table in the way, another key).
   - `src/store/loan-balances.test.ts`: LB3 (order, each loan on its own, any JSON value, copies), LB4 (two stores, two processes, the highest number, a write
@@ -57,11 +60,9 @@ in the tests of BU1 and RS1, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 an
   - Helpers: `tests/helpers/loan-balances.ts`, and `loan-balances-child.ts` for the tests with another process.
 - **Approved tests amended by LB2:** the files that the SPEC lists under "Loan balances (T128)", only for the versions (6, too new is 7), the tables, the fields
   and the entry that fills the new table.
-- **Next step:** run `pnpm test:prove` again (in the background, it takes minutes). `.scratch/` holds what it needs. Repair what it names, put its `Proof:` line
-  here, and end the tests phase.
-- **Failing checks:** `pnpm test:prove` was run once and gave NOT PROVEN: one approved test of BU3 in `src/store/backup.test.ts` still expected version 5. That
-  line now says 6, but the proof was not run again, so the faults have not been checked yet. `pnpm typecheck` and lint of the changed folders passed before
-  that edit; `pnpm fixtures:check` and `pnpm public:check` pass. The new tests fail on the stubs, as they must until the implement phase.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none in `pnpm test:prove`, `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check`. The new tests fail on the stubs, as they must
+  until the implement phase.
 - **Files changed:** `index.ts`, `types.ts`, the six `loan-balances.*test.ts` files and the amended tests in `src/store`; `run.results.test.ts` in
   `src/check-command`; `run.errors.test.ts`, `run.examples.test.ts` and `run.properties.test.ts` in `src/backup-command`; in `tests/helpers`
   `loan-balances.ts`, `loan-balances-child.ts`, `import-data.ts`, `store-backup.ts`, `backup-command.ts`, `backup-entry.ts` and `restore-command.ts`;
