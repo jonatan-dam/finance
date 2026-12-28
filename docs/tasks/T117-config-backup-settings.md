@@ -67,12 +67,20 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
       `backup` absent, valid and invalid, paths with and without a `..` segment, and equal and different secret names.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the section waits for the spec gate.
-- **Done:** `src/config/SPEC.md` § Backup options, with its validation rules, criteria BK1 to BK11, invariants, examples, config options, out of
-  scope and one open question (commit `T117: hand-off spec`).
-- **Next step:** the spec gate, then the tests phase: tests for BK1 to BK11 and a type stub for `BackupConfig`.
-- **Failing checks:** none known; no test was run, because only documents changed.
-- **Files changed:** `src/config/SPEC.md`, `docs/tasks/T117-config-backup-settings.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; the tests wait for the tests gate.
+- **Done:** the type `BackupConfig`, its export and `InstanceConfig.backup`, and three test files (commit `T117: hand-off tests`):
+  - `src/config/config.backup.test.ts`: BK2 to BK9.
+  - `src/config/config.backup-types.test.ts`: BK10.
+  - `src/config/config.backup.properties.test.ts`: BK11, every invariant of T117.
+  - BK1 has no test of its own: no approved test, helper or fixture changed, and the proof run of all tests found none that the new section
+    breaks.
+- Proof: 76 tests in 3 files pass with the throwaway implementation. Shown to fail: 68 on the stubs, 8 on 14 deliberate faults, 0 by the type
+  check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. `config/example.json` gets its `backup` section in the implement phase (BK2).
+- **Failing checks:** 68 of the 76 new tests fail until the section is built, as they should. `typecheck`, `fixtures:check` and the lint of
+  `src/config` pass.
+- **Files changed:** `src/config/index.ts`, `src/config/types.ts`, the three test files above, `docs/tasks/T117-config-backup-settings.md`,
+  `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The directory comes from the config, and the backup key is a secret file of its own, apart from the store key. [V] (read in `docs/ROADMAP.md`, G7)
@@ -102,3 +110,7 @@ Decided in the spec phase. The run was unattended, so there was no interview:
   refuse it. [U]
 - 11 acceptance criteria (BK1 to BK11), so the task is not split. [U]
 - No new fact and no ADR is needed: ADR 0012 and ADR 0022 cover the secret file and the two keys. [L]
+
+Decided in the tests phase:
+- The types are already as in the SPEC, because `backup` is optional and `pnpm typecheck` passes without the schema. The two type tests of BK10
+  therefore pass now; deliberate faults show that they can fail. [U]

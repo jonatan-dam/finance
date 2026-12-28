@@ -55,6 +55,16 @@ export type InstanceConfig = {
   readonly planner_web?: PlannerWebConfig;
   /** Absent when the input has none; transfers are then not looked for (T091). */
   readonly reconcile?: ReconcileConfig;
+  /** Absent when the input has none; no backup is then set up (T117). */
+  readonly backup?: BackupConfig;
+};
+
+/** Settings of store backups (T117, `src/store/SPEC.md` § Backup). */
+export type BackupConfig = {
+  /** Absolute path of the directory for the backups, no `..` segment. */
+  readonly dir: string;
+  /** Reference to the backup key; never the secret that `store.key_ref` names. */
+  readonly key_ref: SecretRef;
 };
 
 /** Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options). */
