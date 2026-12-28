@@ -49,7 +49,7 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
       renamed funds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 6 steps of the plan, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `readInvestmentFile` and its exports. Commits: `T140: form of the file and rules for the whole file`, `T140: rules 1 to 7 for one row`, `T140: what is stored already for a row`,
   `T140: readInvestmentFile, its documents and its exports`. All 618 tests of the module pass. No test, helper, SPEC or `package.json` changed.
 - **Next step:** the review of the branch. The counting of movements in `src/investments/file-stored.ts` and `src/investments/file.ts` is the part to read most closely.
