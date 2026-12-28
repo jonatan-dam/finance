@@ -17,6 +17,8 @@ Read SPEC.md first. Public API: `src/store/index.ts` (nothing else is imported f
   and the revision are plain text. No call removes a row, so an old revision is never valid again.
 - The keys of sent alerts (T109; SPEC § Sent alerts) are one sealed list in one row; only its revision is plain text. A list that
   cannot be read is an error: never read as empty, and never replaced by `save`.
+- Entered loan balances (T128; SPEC § Loan balances) are only added, never changed or removed: one sealed document per entry, and only the loan id
+  and the number are plain text. An entry that is missing or cannot be read is an error for the whole list, because it could be the one that counts.
 - Migrations other than 1 run after the key check, so a wrong key never changes the file.
 - The baseline file is read only: never created, written or followed through a symlink (T015). Opening it never waits,
   also not for a named pipe (T076).

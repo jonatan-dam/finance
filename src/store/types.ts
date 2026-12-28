@@ -164,8 +164,20 @@ export type Store = {
   readonly consents: ConsentRepository;
   /** The keys of the alerts that were sent (T109, SPEC § Sent alerts). */
   readonly sentAlerts: SentAlertRepository;
+  /** The entered balances of each loan (T128, SPEC § Loan balances). */
+  readonly loanBalances: LoanBalanceRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
+};
+
+// ---- Loan balances (T128): src/store/SPEC.md § Loan balances ----
+
+/** The entered balances of each loan. Entries are only added. Each call is atomic; documents are encrypted at rest. */
+export type LoanBalanceRepository = {
+  /** Every document of the loan, in the order in which they were added; `[]` when there is none. */
+  list(loanId: string): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds one document after all others of the loan. */
+  add(loanId: string, document: unknown): Promise<MoneyResult<null, RepositoryError>>;
 };
 
 // ---- Pushed lists (T061): src/store/SPEC.md § Pushed lists ----

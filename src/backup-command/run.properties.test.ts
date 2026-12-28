@@ -129,7 +129,7 @@ async function build(plan: Plan): Promise<{ w: World; over: Over }> {
     writeWithMode(w.storePath, readFileSync(options.path));
     if (plan.store === "newer")
       withRaw(w.storePath, (db) => {
-        db.exec("PRAGMA user_version = 6");
+        db.exec("PRAGMA user_version = 7");
       });
   }
 

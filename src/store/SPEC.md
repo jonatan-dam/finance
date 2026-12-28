@@ -21,8 +21,8 @@ Minimal, introduced by T015 (ADR 0011). The store is one SQLite file opened with
 Migrations are forward-only, numbered from 1, and each runs in one transaction together with the
 `user_version` update. The code knows `SUPPORTED_SCHEMA_VERSION` (1 after T015) as a named constant in
 `src/store/schema.ts` (a format version, not a financial value). T061 adds migration 2 and makes it 2
-(§Pushed lists). Migration 3 makes it 3 (§Import data, T064), migration 4 makes it 4 (§Consents, T070), and
-migration 5 makes it 5 (§Sent alerts, T109).
+(§Pushed lists). Migration 3 makes it 3 (§Import data, T064), migration 4 makes it 4 (§Consents, T070),
+migration 5 makes it 5 (§Sent alerts, T109), and migration 6 makes it 6 (§Loan balances, T128).
 
 Version 1 (migration 1):
 
@@ -800,6 +800,79 @@ argument only). `revision` is a safe integer ≥ 0. `keys` is a valid list. They
 - Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
 - The calls do not log. No error carries a key, a revision or any part of the list.
 
+<a id="loan-balances"></a>
+
+### Loan balances
+
+The balances that the user of the app enters for each loan (T128). `src/loans/SPEC.md` § Monthly balances defines the document of one entry and
+which entry counts for a day: the one that was added last. So the store only adds entries and returns them in the order in which they were
+added. Store may not import `loans`; a document is opaque JSON here.
+
+```ts
+import type { MoneyResult } from "../core/index.js";
+
+/** The entered balances of each loan. Entries are only added. Each call is atomic; documents are encrypted at rest. */
+export type LoanBalanceRepository = {
+  /** Every document of the loan, in the order in which they were added; `[]` when there is none. */
+  list(loanId: string): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds one document after all others of the loan. */
+  add(loanId: string, document: unknown): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+/** (T015; T061; T064; T070; T109; T128 adds `loanBalances`) An open store. Fields not shown are unchanged. */
+export type Store = {
+  // ...scenarios, pushedLists, imports, consents, sentAlerts and close, unchanged...
+  readonly loanBalances: LoanBalanceRepository;
+};
+```
+
+`src/store/index.ts` also exports the type `LoanBalanceRepository`. No function is added. `loanBalances` is a required field of `Store`,
+as `sentAlerts` is.
+
+#### Rules
+
+**Schema** (migration 6, T128). `SUPPORTED_SCHEMA_VERSION` becomes 6. Stores at versions 1 to 5 are migrated when they are opened, by the
+rules of §Scenarios ("Open", step 6); what they hold stays as it is.
+
+```sql
+CREATE TABLE loan_balances (
+  loan_id TEXT NOT NULL, number INTEGER NOT NULL CHECK (number >= 1), document BLOB NOT NULL,
+  PRIMARY KEY (loan_id, number)
+) WITHOUT ROWID;
+```
+
+**What is plain text**: the loan id, which is a configured id like that of an account, and the number of the entry, which gives the order.
+The day and the amount are only in the sealed document, because no query needs them. The file therefore shows how many entries a loan has and
+how long each document is, but not the day or the amount (ADR 0011; §Open questions).
+
+**Numbers.** The store gives each entry a number: 1 for the first one of a loan, then the highest one plus 1. No call removes or
+replaces an entry, so the numbers of a loan are 1, 2, 3, … without gaps. They stay inside the store: no result carries one.
+
+**Encryption.** As in §Encryption, with the subkey info `"finance-store/loan-balance/v1"` and the associated data
+`"loan-balance\0" + loanId + "\0" + number` (number in decimal). The sealed text is the JSON of `document`. A blob that is copied to another
+number or another loan therefore fails to open.
+
+**Arguments** (programmer errors: the promise rejects, nothing is read or written, and the message names the argument only). `RangeError` for
+a `loanId` that does not match `^[a-z0-9][a-z0-9-]*$`, the rule for loan ids in `src/config/SPEC.md` § Validation rules. `TypeError` for a
+`document` that `JSON.stringify` cannot write, as in §Scenarios ("Arguments", rule 4), `undefined` included. The `RangeError` check comes
+first, and the document is serialised before the database is used, so a later change to it never reaches the store. Any JSON value is
+allowed, also `null`: whether it is a valid entry is checked by `src/loans` when it reads.
+
+**Calls.** Each call is one SQLite transaction (`BEGIN IMMEDIATE` for `add`, a plain read for `list`).
+
+- `list`: the documents ascending by number, as numbers and not as text (2 comes before 10). A loan without rows gives `[]`, also when the id is
+  in no config. The whole call gives `storage` when one document fails to open or to parse, or when the numbers of the rows are not exactly 1,
+  2, 3, … up to the number of rows. An entry that is missing or cannot be read could be the one that counts, so it is never skipped.
+- `add`: takes the write lock before it reads the highest number, so two callers that add at the same time both succeed and neither entry is
+  lost; the one that gets the lock first comes first. There is no revision, because an entry never depends on the ones before it. A new number
+  above `Number.MAX_SAFE_INTEGER` gives `storage`. The result is `ok` with `null`.
+- `add` opens no stored document, so it also works when `list` gives `storage`. Nothing is lost by that: the entries stay as they are, and `list` goes
+  on giving `storage`. A caller reads before it adds, as for §Import data.
+- The same document added twice is two entries. After a `storage` result nothing has been added, so the caller can add the document again.
+- There is no size limit beyond SQLite's own. Returned values are fresh on every call.
+- Other `RepositoryError` kinds never occur here. Storage errors, and every call after `close()`, give `storage`.
+- The calls do not log. No error carries a loan id, a number or any part of a document.
+
 <a id="backup"></a>
 
 ### Backup
@@ -1040,6 +1113,8 @@ sections and SPECs, for the command and the guide that will warn about it; this 
   newer session, because its id is lost (ADR 0020) [L].
 - Sent alerts: alerts that were sent after the backup can be sent again [L].
 - Scenarios: changes made after the backup are gone.
+- Loan balances (T128): entries that were added after the backup are gone, a correction or withdrawal among them, so an older balance can count
+  again. The user of the app enters them again. The restore command does not print this point yet (§Out of scope, T128).
 
 **Errors and logs.** The function does not log. No error or message carries a path, a key, a file name or a library message. The memory needed
 is a few times the size of the store, and the event loop may be blocked during the call.
@@ -1181,7 +1256,8 @@ Open, schema and encryption
       table `pushed_lists` exists too. Amended in T065 (IM2): `user_version` is 3, and the five tables
       of migration 3 exist too. Amended in T071 (CO2): `user_version` is 4, and the table
       `bank_consents` exists too. Amended in T109 (SA2): `user_version` is 5, and the table
-      `sent_alerts` exists too.
+      `sent_alerts` exists too. Amended in T128 (LB2): `user_version` is 6, and the table
+      `loan_balances` exists too.
 - [ ] S10 An existing directory with mode `0o750` and an existing store file with mode `0o640` keep
       their modes after open (POSIX only).
 - [ ] S11 Closing and reopening with the same key gives `ok: true`, and the earlier scenarios are
@@ -1191,6 +1267,7 @@ Open, schema and encryption
       supported: 2`. Amended in T065 (IM2): `user_version` 4 gives `found: 4, supported: 3`.
       Amended in T071 (CO2): `user_version` 5 gives `found: 5, supported: 4`.
       Amended in T109 (SA2): `user_version` 6 gives `found: 6, supported: 5`.
+      Amended in T128 (LB2): `user_version` 7 gives `found: 7, supported: 6`.
 - [ ] S13 A database with `user_version` 0 that holds any table gives `corrupt` `unknown-tables`. A
       version-1 database without the `key-check` row gives `corrupt` `missing-key-check`. Neither is
       changed.
@@ -1292,7 +1369,8 @@ criteria, and every test that sets a version above the supported one uses 3. The
       migrated one have `user_version` 3 and also the five tables of migration 3, and the version that is too new is 4,
       with `supported: 3`. Amended in T071 (CO2): they have `user_version` 4 and also the table `bank_consents`, and the
       version that is too new is 5, with `supported: 4`. Amended in T109 (SA2): they have `user_version` 5 and also the
-      table `sent_alerts`, and the version that is too new is 6, with `supported: 5`.
+      table `sent_alerts`, and the version that is too new is 6, with `supported: 5`. Amended in T128 (LB2): they have
+      `user_version` 6 and also the table `loan_balances`, and the version that is too new is 7, with `supported: 6`.
 - [ ] PL3 `get` and `save` behave as in the Pushed lists examples: `[]` without a row; the saved ids for the same
       pair; `[]` for another Actual account id; `save` replaces, also with another Actual account id and with `[]`;
       saving one account leaves another account's list unchanged; a list is still there after closing and reopening
@@ -1327,7 +1405,8 @@ uses 4. The implementer changes no test.
       its file bytes are unchanged. Amended in T071 (CO2): the new store and the migrated ones have `user_version` 4 and
       also the table `bank_consents`, and the version that is too new is 5, with `supported: 4`. Amended in T109 (SA2):
       they have `user_version` 5 and also the table `sent_alerts`, and the version that is too new is 6, with
-      `supported: 5`.
+      `supported: 5`. Amended in T128 (LB2): they have `user_version` 6 and also the table `loan_balances`, and the version
+      that is too new is 7, with `supported: 6`.
 - [ ] IM3 `commit` and the reads behave as in the Import data examples, also after closing and reopening. Changes to one
       account never change what another account's reads return, also when both use the same record id, numbers and day.
       Changing a returned value, or an argument after `commit` resolves, does not change what is stored.
@@ -1365,7 +1444,9 @@ one uses 5. The implementer changes no test.
       unchanged. A version-3 store that already holds a table `bank_consents` gives `open-failed` and stays at version 3.
       A version-3 store opened with another key gives `wrong-key`, and its file bytes are unchanged. Amended in T109 (SA2):
       the new store and the migrated ones have `user_version` 5 and also the table `sent_alerts`, and the version that is
-      too new is 6, with `supported: 5`. A store that stops at version 3 does not get the table `sent_alerts`.
+      too new is 6, with `supported: 5`. A store that stops at version 3 does not get the table `sent_alerts`. Amended in
+      T128 (LB2): the new store and the migrated ones have `user_version` 6 and also the table `loan_balances`, and the
+      version that is too new is 7, with `supported: 6`. A store that stops at version 3 does not get that table either.
 - [ ] CO3 `get`, `save` and `bankIds` behave as in the Consents examples, also after closing and reopening. Changing a
       returned value, or an argument after `save` resolves, does not change what is stored.
 - [ ] CO4 Of two `save` calls with the same `revision`, made through two open stores on one file, exactly one succeeds and
@@ -1406,7 +1487,9 @@ approved files that change:
       holding what its version can hold, open with `ok` at `user_version` 5, and no earlier row changes. `user_version` 6 gives
       `{ kind: "schema-too-new", found: 6, supported: 5 }` with the file bytes unchanged. A version-4 store that already holds a table
       `sent_alerts` gives `open-failed`, stays at version 4 and keeps its rows. A version-4 store opened with another key gives
-      `wrong-key`, and its file bytes are unchanged.
+      `wrong-key`, and its file bytes are unchanged. Amended in T128 (LB2): the new store and the migrated ones have `user_version` 6
+      and also the table `loan_balances`, and the version that is too new is 7, with `supported: 6`. A store that stops at version 4
+      does not get that table.
 - [ ] SA3 `get` and `save` behave as in the Sent alerts examples, also after closing and reopening. A list with the empty string, a lone
       surrogate, `"\u{10000}"` before `"\uffff"` (code-unit order) and a key of an unknown form reads back exactly. Changing a returned
       value, or the input array after `save` was called, does not change what is stored.
@@ -1427,6 +1510,61 @@ approved files that change:
       `revision` or `keys`; with both wrong it names `revision`. Nothing is written, and no message holds a marker from an argument.
       After `close()`, both calls with valid arguments give `storage`. No call writes to `console`.
 - [ ] SA8 Every Sent alerts example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
+
+### Loan balances (T128)
+
+Tests use temporary directories, synthetic documents and synthetic keys. The schema version becomes 6, which amends S9, S12, PL2, IM2, CO2,
+SA2, BU8, RS4, Scenarios examples 1 and 13, U12, RE16, CK6 of `src/check-command/SPEC.md`, and BC7, BR7 and E10 of
+`src/backup-command/SPEC.md`. `Store` gets one more field, so the tests of BU1 and RS1 that list its fields list `loanBalances` too. The
+test-writer of T128 changes these approved files, only for the version (6), the version that is too new (7), the list of tables, the list of
+fields and the entry that fills the new table. The implementer changes no test.
+
+- `src/store/scenarios.open.test.ts`, `scenarios.repository.test.ts`, `pushed-lists.test.ts`, `import-data.open.test.ts`,
+  `consents.open.test.ts` and `sent-alerts.open.test.ts`, all in `src/store`: the two versions and the list of tables. In the last two, a
+  store that a table in the way stops at version 3 or 4 has no table `loan_balances`. `import-data.open.test.ts` also builds the SPEC's
+  tables from the SQL of every migration.
+- `backup.test.ts`, `backup.errors.test.ts`, `restore.test.ts` and `restore.errors.test.ts` in `src/store`: the two versions.
+- `backup.exports.test.ts` and `restore.exports.test.ts` in `src/store`: the list of fields.
+- `src/check-command/run.results.test.ts`: CK6 expects a row in every table, so its store gets an entry too.
+- `run.errors.test.ts`, `run.examples.test.ts` and `run.properties.test.ts` in `src/backup-command`: the version that is too new and the two
+  versions in its message.
+- `tests/helpers/import-data.ts`: `ALL_TABLES`. `tests/helpers/backup-command.ts`, `backup-entry.ts` and `restore-command.ts`: the two
+  versions. `tests/helpers/store-backup.ts`: `fillStore` adds entries for a loan with a marker as its id and in a document, and
+  `readEverything` reads them, so that every test that means "data in every repository" covers the new table.
+
+- [ ] LB1 `src/store/index.ts` also exports the type `LoanBalanceRepository`, and an open store has `loanBalances` with exactly the functions
+      `list` and `add`. The other repositories behave as before: adding an entry changes no row of another table, and their writes change no
+      row of `loan_balances`.
+- [ ] LB2 A new store has `user_version` 6 and exactly the tables of migrations 1 to 6, and `loan_balances` has the columns and the key of §Loan
+      balances and refuses a number below 1 and a second row with the same loan id and number. Stores of version 1, 2, 3, 4 and 5 made by the
+      test, each holding what its version can hold, open with `ok` at `user_version` 6, and no earlier row changes. `user_version` 7 gives
+      `{ kind: "schema-too-new", found: 7, supported: 6 }` with the file bytes unchanged. A version-5 store that already holds a table
+      `loan_balances` gives `open-failed`, stays at version 5 and keeps its rows. A version-5 store opened with another key gives `wrong-key`,
+      and its file bytes are unchanged.
+- [ ] LB3 `list` and `add` behave as in the Loan balances examples, also after closing and reopening. Twelve entries come back in the order in
+      which they were added, also when their days fall. Entries of one loan never appear in the list of another. The documents `null`, `[]`,
+      `"x"` and `{ a: undefined, b: 1 }` read back as `JSON.parse(JSON.stringify(document))`. Changing a returned value, or the document after
+      `add` was called, does not change what is stored.
+- [ ] LB4 Two stores that are open on one file add to one loan in turn: every `add` gives `ok`, and both then list all entries in the order of
+      the calls. Two processes that each add 20 entries to one loan at the same time, with `busyTimeoutMs` 10 000, both succeed with every
+      call; the list then holds all 40, and those of each process are in its own order. When the test has sealed an entry for the number
+      `Number.MAX_SAFE_INTEGER`, `add` gives `storage`. So does an `add` with `busyTimeoutMs` 0 while another connection holds a write lock.
+      None of these failures changes a row.
+- [ ] LB5 After entries whose documents hold distinctive markers, a day and an amount among them, no file in the store directory contains a
+      marker as UTF-8, nor the key bytes. The same document added twice gives two different blobs. A stored blob opens in the test with the
+      subkey and the associated data of §Loan balances, and holds exactly the JSON text of the document.
+- [ ] LB6 For a loan with three entries, each of these changes by the test gives `storage` from `list`: one flipped byte in the blob of the first,
+      the second or the third; the blobs of two entries exchanged; a blob copied from the same number of another loan; a document sealed
+      with the subkey of another table; a text that is not JSON, sealed by the test for its row; the first or the second row removed. The
+      list of another loan is still `ok`. An `add` to the loan then gives `ok` and changes no row that was there, and `list` still gives `storage`.
+- [ ] LB7 `list` and `add` reject with `RangeError` for the loan ids `""`, `"Loan-A"`, `"-a"`, `"a b"`, `"loan-a\n"` and a number. `add` rejects
+      with `TypeError` for the documents `undefined`, a function, a cyclic object and `1n`. With both a wrong id and such a document, the error
+      is the `RangeError`. The message names `loanId` or `document`, nothing is written, and no message holds a marker from an argument.
+      After `close()`, both calls with valid arguments give `storage`. No call writes to `console`.
+- [ ] LB8 A store with entries of two loans is copied by `writeStoreBackup` and restored by `restoreStoreBackup` to another path: both lists there
+      equal the original ones, and an entry that is added there comes last. A store of version 5 made by the test gives a backup and a
+      restored file of version 5 with the same rows; `openStore` then gives version 6 and an empty list for every loan.
+- [ ] LB9 Every Loan balances example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ### Backup (T115)
 
@@ -1461,7 +1599,8 @@ names, kinds, contents and modes of everything in it. No older criterion changes
       `store-too-large`, while N gives `ok`.
 - [ ] BU8 Stores of version 1, 2, 3 and 4 made by the test, each holding what its version can hold, give `ok`; the opened copy has the same
       version, tables and rows, and the store file is byte-identical to before. A store with `user_version` 6 gives
-      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and no file.
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and no file. Amended in T128 (LB2): the
+      store that is too new has `user_version` 7, with `found: 7, supported: 6`. LB8 adds the store of version 5.
 - [ ] BU9 With a store that is open in the same process, the call gives `ok`, and that store can read and write afterwards. While a raw connection
       has an open transaction with an insert that is not committed, the call gives `ok`, and the copy does not hold the row. While one holds
       `BEGIN EXCLUSIVE`, a call with `busyTimeoutMs` 0 gives `store-unreadable`, and after its release `ok`. While another process or thread commits
@@ -1503,7 +1642,9 @@ approved test or helper has to change.
       saved in it and read again after closing and reopening. The original store file stays byte-identical all the while.
 - [ ] RS4 Backups of stores of version 1, 2, 3 and 4, each holding what its version can hold, give `ok`, and the new file has the same version,
       tables and rows. `openStore` then gives version 5 with the same scenarios. A database with `user_version` 6, sealed by the test, gives
-      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and nothing restored.
+      `{ kind: "schema-too-new", found: 6, supported: 5 }` with the right and with another store key, and nothing restored. Amended in T128
+      (LB2): `openStore` gives version 6, and the database that is too new has `user_version` 7, with `found: 7, supported: 6`. LB8 adds the
+      store of version 5.
 - [ ] RS5 The call rejects with `RangeError`, and nothing is restored, for: a relative `backupPath` or `storePath`, and one with a `..` segment; a
       `backupKey` or `storeKey` of 31 or 33 bytes, or that is not a `Uint8Array`; `maxStoreBytes` 0, −1, 1.5 or 1073741825. The message names the
       argument, with two wrong ones the first in the order of "Arguments", and holds no marker from a value. `maxStoreBytes` 1073741824 is accepted.
@@ -1545,6 +1686,7 @@ approved test or helper has to change.
   Import data are sealed the same way; plain text are only the columns listed in § Import data (T064).
   Consent documents are sealed the same way; plain text are only the bank id and the revision (T070).
   The list of sent alerts is sealed the same way; plain text are only the fixed row id and the revision (T109).
+  Entered loan balances are sealed the same way; plain text are only the loan id and the number of the entry (T128).
   A backup is sealed as a whole with a key of its own; only its header, size and name are plain (T115).
   The baseline file is the user's plain JSON file, which store only reads.
 - No financial data in logs or error messages (ids and counts only).
@@ -1624,6 +1766,14 @@ Sent alerts (property tests, T109):
 - For any list, opening the stored blob with another key or for another revision fails. When the JSON text has at least 16 bytes, the
   blob does not contain it.
 
+Loan balances (property tests, T128):
+- Model test: for any sequence of `list` and `add` calls with loan ids from a small valid set and any JSON documents, every result equals that
+  of an in-memory map from loan id to a list to which `JSON.parse(JSON.stringify(document))` is added. The same holds after closing and
+  reopening the store between any two calls.
+- No call changes or removes a stored row, and an `add` that gives `ok` adds exactly one. The numbers of a loan are 1, 2, 3, … without gaps. A
+  call that fails or rejects changes nothing.
+- For any document, opening the stored blob with another key, or for another loan id or number, fails.
+
 Backup (property tests, T115):
 - For any set of scenarios with arbitrary JSON documents within the size cap, the opened backup has exactly the rows of the store, and the
   store file is byte-identical before and after the call.
@@ -1677,7 +1827,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 
 | # | Call | Expected |
 |---|---|---|
-| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065, 4 since T071, 5 since T109) |
+| 1 | `openStore(O)` | `ok: true`; `D/store` mode `0o700`, `P` mode `0o600`, `user_version` 1 (2 since T061, 3 since T065, 4 since T071, 5 since T109, 6 since T128) |
 | 2 | `scenarios.list()` | `{ ok: true, value: [] }` |
 | 3 | `scenarios.create(id, A)` | `{ ok: true, value: { id, revision: 1, document: A } }` |
 | 4 | `scenarios.create(id, B)` | `{ ok: false, error: { kind: "already-exists" } }` |
@@ -1689,7 +1839,7 @@ same with name `"Synthetic plan B"`. `id = "scn-0000000000000001"`.
 | 10 | `scenarios.create(id, undefined)` | rejects with `TypeError` |
 | 11 | `create` of a document whose JSON text is 65 537 bytes | `storage`; nothing written |
 | 12 | `close()`, then `openStore({ ...O, key: K2 })` | `{ kind: "wrong-key" }` |
-| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4`; since T109: version 6, `found: 6, supported: 5` |
+| 13 | test sets `user_version` to 2, then `openStore(O)` | `{ kind: "schema-too-new", found: 2, supported: 1 }`; since T061: version 3, `found: 3, supported: 2`; since T065: version 4, `found: 4, supported: 3`; since T071: version 5, `found: 5, supported: 4`; since T109: version 6, `found: 6, supported: 5`; since T128: version 7, `found: 7, supported: 6` |
 | 14 | `openStore({ ...O, path: "app.db" })` | rejects with `RangeError` |
 | 15 | `openStore({ ...O, busyTimeoutMs: 2_147_483_648 })` | rejects with `RangeError` (T076) |
 
@@ -1791,6 +1941,26 @@ is the `value` of an `ok` result.
 | N10 | `a.save(9, [])` | error `revision-conflict`; still revision 4 |
 | N11 | the test sets the stored revision to 5, then `a.get()`, `a.save(5, [])` and `a.save(4, [])` | errors `storage`, `storage` and `revision-conflict`; the row is unchanged |
 
+### Loan balances (T128)
+
+`O` as in the Scenarios examples. `b` is `store.loanBalances` of `openStore(O)`. The documents have the form of `src/loans/SPEC.md` § Monthly
+balances, with invented round amounts in øre; the store does not check it. `X1 = { version: 1, loanId: "loan-a", day: "2030-01-31", balance:
+110000 }`, `X2` is `X1` with `balance: 1100000` (a correction), `X3` is `X1` with `day: "2029-12-31"` and `balance: 1200000` (an earlier day),
+and `X4` is `X1` with `balance: null` (a withdrawal). `Y1` is `X1` with `loanId: "loan-b"`. The rows run in order on one store; "value" is the
+`value` of an `ok` result.
+
+| # | Call | Expected |
+|---|---|---|
+| L1 | `b.list("loan-a")` on a new store | value `[]` |
+| L2 | `b.add("loan-a", X1)`, then `b.list("loan-a")` | values `null`; `[X1]` |
+| L3 | `b.add("loan-a", X2)`, `b.add("loan-a", X3)`, then `b.list("loan-a")` | values `null`, `null`; `[X1, X2, X3]`, in the order added and not by day |
+| L4 | `b.add("loan-b", Y1)`, then `b.list("loan-b")` and `b.list("loan-a")` | values `null`; `[Y1]`; as in L3 |
+| L5 | `close()`, reopen with `O`, `b.add("loan-a", X4)`, then `b.list("loan-a")` | values `null`; `[X1, X2, X3, X4]` |
+| L6 | `b.add("loan-a", X4)` again, then `b.list("loan-a")` | values `null`; `[X1, X2, X3, X4, X4]` |
+| L7 | `b.add("Loan-A", X1)`; `b.add("loan-a", undefined)` | rejects with `RangeError`; rejects with `TypeError`; the list is as in L6 |
+| L8 | the test copies the row 1 of `loan-b` to `loan-c`, then `b.list("loan-c")` | error `storage` |
+| L9 | the test removes the row 2 of `loan-a`, then `b.list("loan-a")` and `b.list("loan-b")` | error `storage`; value `[Y1]` |
+
 ### Backup (T115)
 
 `D`, `P`, `K`, `K2`, `A` and `id` as in the Scenarios examples. The store at `P` was made with `openStore(O)`, holds the scenario `A` under `id`
@@ -1811,7 +1981,7 @@ maxStoreBytes: 16_777_216 }`. `N` is the size of the file at `P`. The rows run i
 | U9 | with `storePath: D + "/store/other.db"` | error `store-missing`; that file does not exist afterwards |
 | U10 | with `now` of U1 and `maxStoreBytes: N - 1` | error `store-too-large` |
 | U11 | with `backupDir: "backups"` | rejects with `RangeError` |
-| U12 | the test sets `user_version` of the store to 6, then the call with `now` `2026-03-10T04:05:08.000Z` | error `{ kind: "schema-too-new", found: 6, supported: 5 }`; `B` still holds two files |
+| U12 | the test sets `user_version` of the store to 7 (6 before T128), then the call with `now` `2026-03-10T04:05:08.000Z` | error `{ kind: "schema-too-new", found: 7, supported: 6 }` (before T128 6 and 5); `B` still holds two files |
 
 ### Restore (T116)
 
@@ -1838,7 +2008,7 @@ files in `D`.
 | RE13 | `R` with `storePath: D + "/not-mounted/app.db"` | error `directory-missing`; that directory does not exist afterwards |
 | RE14 | `R` with `storePath: "app.db"` | rejects with `RangeError` |
 | RE15 | `R` with `storePath: P` | error `already-exists`; the store at `P` is unchanged |
-| RE16 | `R3` with a copy of the store with `user_version` 6, sealed by the test with `KB` | error `{ kind: "schema-too-new", found: 6, supported: 5 }` |
+| RE16 | `R3` with a copy of the store with `user_version` 7 (6 before T128), sealed by the test with `KB` | error `{ kind: "schema-too-new", found: 7, supported: 6 }` (before T128 6 and 5) |
 | RE17 | `restoreStoreBackup(R3)` | value `{ bytes: N }` |
 
 ## Config options
@@ -1900,6 +2070,9 @@ T116 adds no config option. The command that passes the arguments of `StoreResto
 | `backupKey` | 32 bytes | as for `StoreBackupOptions` | `new Uint8Array(32).fill(9)` (tests only) |
 | `maxStoreBytes` | integer from 1 to 1073741824 | the constant of the backup command; a smaller one could refuse the app's own backups | `16_777_216` |
 
+T128 adds no config option and no argument of `openStore`. The loan ids that a caller passes are the configured `loans[].id`
+(synthetic example: `"loan-a"`).
+
 ## Out of scope
 
 - Wiring at startup: reading the facts into a `PinnedTablesSource`, calling
@@ -1951,6 +2124,15 @@ T109 (Sent alerts):
 - Removing old keys, a list of past alerts, and storing the time or the text of a message.
 - A way to delete, repair or start again with a list that cannot be read (§Open questions); any migration other than 5.
 - A new config option: the list has none.
+
+T128 (Loan balances):
+- The form of an entry, which one counts and the comparison with the forecast (`src/loans/SPEC.md` § Monthly balances).
+- Deleting, replacing or repairing an entry; removing or listing the entries of loans that are no longer in the config.
+- The command that enters and shows balances, and any config field.
+- Detected loan payments and the figures of the pre-filled tax return; any migration other than 6.
+- Any change to the other repositories, to `writeStoreBackup`, `restoreStoreBackup` or the format of a backup.
+- Follow-up task: Backup command: name the loan balances after a restore. It adds a line about them to the fixed output of
+  `src/backup-command/SPEC.md` §Output of a restore. It is needed before the command that enters balances is used.
 
 T115 (Backup):
 - Reading, checking or restoring a backup file (T116, §Restore); the config fields for the directory and the key (T117).
@@ -2043,8 +2225,8 @@ T076 (wrong input):
 - A `pushed` list only grows, apart from the ids of deleted entries, and is sealed whole on every save
   [L]. Ten years of a busy account stay far below SQLite's limits [L], so no size limit is set (T061).
 - A store at version 2 is refused by an older build of the app (`schema-too-new`). Going back to such
-  a build needs a backup from before the migration [L] (T061). The same holds for versions 3 (T064), 4 (T070) and 5
-  (T109).
+  a build needs a backup from before the migration [L] (T061). The same holds for versions 3 (T064), 4 (T070), 5
+  (T109) and 6 (T128).
 - `record_key` shows that two rows, for example in two copies of the file, have the same record id, but not the id
   [L]. This is accepted, because a random key per record would need a scan of all rows to find a record (T064).
 - `records` opens every record of an account on each call. That is fast enough for ten years of a busy account [L];
@@ -2061,3 +2243,14 @@ T076 (wrong input):
   that cannot be read, so it is a decision of the user of the app and needs a task of its own (T109).
 - The list of sent alerts grows by a few keys per consent and one per gap [L] (`src/alerts/SPEC.md` §What the app remembers) and is
   sealed whole on every save. That stays far below SQLite's limits [L], so no size limit is set (T109).
+- Someone who can write to the file can remove the newest entries of a loan, or put a whole older list back, without an error [L]: an older balance
+  then counts again. `list` notices only a missing entry before the last one. Accepted for the reason given for the other tables [U: decision] (T128).
+- The length of a sealed entry shows about how many digits its amount has, and whether it is a withdrawal [L]. ADR 0011 accepts that sizes are
+  visible, and the length of a stored account balance shows the same. No padding is added [U: decision] (T128).
+- Whether the user of the app needs a way to go on when an entry cannot be read [U]. Recommended: not now. Until then that loan has no
+  balances to compare, and a restore of a backup from before the damage brings them back. Repair changes stored data, so it is a decision of the
+  user of the app and needs a task of its own (T128).
+- `openStore` migrates a store before the command that opened it does its work, without a backup first, as for every migration [V] (read in
+  §Scenarios, "Open"). Migration 6 only adds a table (T128).
+- The SQL of migration 6 refuses a number below 1 and a second row with the same loan id and number, and orders by number up to
+  `Number.MAX_SAFE_INTEGER` [V] (tried on 2026-12-28 with Node.js 26.13.1 and a database in memory) (T128).

@@ -25,6 +25,7 @@ const INFO_BALANCE = "finance-store/balance/v1";
 const INFO_RECORD_KEY = "finance-store/record-key/v1";
 const INFO_CONSENT = "finance-store/bank-consent/v1";
 const INFO_SENT_ALERTS = "finance-store/sent-alerts/v1";
+const INFO_LOAN_BALANCE = "finance-store/loan-balance/v1";
 const INFO_BACKUP = "finance-store/backup/v1";
 
 /** The first 15 bytes of a backup of any format version: its name and a zero byte (T115, § Backup). */
@@ -59,6 +60,8 @@ export type Subkeys = {
   readonly importData: ImportSubkeys;
   readonly consent: Buffer;
   readonly sentAlerts: Buffer;
+  /** Entered loan balances; not `importData.balance`, which seals account balances. */
+  readonly loanBalance: Buffer;
 };
 
 function hkdf(key: Uint8Array, info: string): Buffer {
@@ -83,6 +86,7 @@ export function deriveSubkeys(key: Uint8Array): Subkeys {
       },
       consent: hkdf(copy, INFO_CONSENT),
       sentAlerts: hkdf(copy, INFO_SENT_ALERTS),
+      loanBalance: hkdf(copy, INFO_LOAN_BALANCE),
     };
   } finally {
     copy.fill(0);
@@ -134,7 +138,12 @@ export function sentAlertsAad(revision: number): Buffer {
   return Buffer.from(`sent-alerts\0${String(revision)}`, "utf8");
 }
 
-/** The row key of a record: HMAC-SHA256 of `accountId + "\0" + id` in UTF-8. The id must be well-formed. */
+/** Associated data of an entered loan balance: `"loan-balance\0" + loanId + "\0" + number` (T128). */
+export function loanBalanceAad(loanId: string, number: number): Buffer {
+  return Buffer.from(`loan-balance\0${loanId}\0${String(number)}`, "utf8");
+}
+
+/** The row key of a record:HMAC-SHA256 of `accountId + "\0" + id` in UTF-8. The id must be well-formed. */
 export function recordKey(subkey: Buffer, accountId: string, id: string): Buffer {
   return createHmac("sha256", subkey).update(`${accountId}\0${id}`, "utf8").digest();
 }

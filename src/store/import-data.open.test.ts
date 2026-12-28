@@ -17,6 +17,8 @@ import {
   readAll,
 } from "../../tests/helpers/import-data.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
+import { MIGRATION_6_SQL } from "../../tests/helpers/loan-balances.js";
+// eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { listsOf, makeVersion1Store, MIGRATION_1_SQL } from "../../tests/helpers/pushed-lists.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -116,11 +118,11 @@ function describeTables(db: DatabaseSync): unknown {
   }));
 }
 
-describe("IM2 (amended in T109) migration 3: five new tables; user_version is now 5", () => {
-  it("a new store has user_version 5 and exactly the tables of migrations 1 to 5, all new ones empty", async () => {
+describe("IM2 (amended in T128) migration 3: five new tables; user_version is now 6", () => {
+  it("a new store has user_version 6 and exactly the tables of migrations 1 to 6, all new ones empty", async () => {
     const { path, store } = await freshStore();
     store.close();
-    expect(userVersion(path)).toBe(5);
+    expect(userVersion(path)).toBe(6);
     expect(tableNames(path)).toEqual(ALL_TABLES);
     for (const row of dumpStore(path)) expect(row).toMatch(/^store_meta: "key-check"/);
   });
@@ -131,7 +133,12 @@ describe("IM2 (amended in T109) migration 3: five new tables; user_version is no
     const spec = new DatabaseSync(":memory:");
     try {
       spec.exec(
-        MIGRATION_1_SQL + MIGRATION_2_SQL + MIGRATION_3_SQL + MIGRATION_4_SQL + MIGRATION_5_SQL,
+        MIGRATION_1_SQL +
+          MIGRATION_2_SQL +
+          MIGRATION_3_SQL +
+          MIGRATION_4_SQL +
+          MIGRATION_5_SQL +
+          MIGRATION_6_SQL,
       );
       expect(withRaw(path, describeTables, true)).toEqual(describeTables(spec));
     } finally {
@@ -157,11 +164,11 @@ describe("IM2 (amended in T109) migration 3: five new tables; user_version is no
     });
   });
 
-  it("a version-1 store with a scenario opens at user_version 5, and the scenario reads back unchanged", async () => {
+  it("a version-1 store with a scenario opens at user_version 6, and the scenario reads back unchanged", async () => {
     const options = optionsFor(tempDir());
     makeVersion1Store(options.path, options.key, SCENARIO);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(5);
+    expect(userVersion(options.path)).toBe(6);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(okOf(await store.scenarios.get(ID))).toStrictEqual({
       id: ID,
@@ -170,12 +177,12 @@ describe("IM2 (amended in T109) migration 3: five new tables; user_version is no
     });
   });
 
-  it("a version-2 store with a scenario and a pushed list opens at user_version 5, and both read back unchanged", async () => {
+  it("a version-2 store with a scenario and a pushed list opens at user_version 6, and both read back unchanged", async () => {
     const options = optionsFor(tempDir());
     makeVersion2Store(options.path, options.key, SCENARIO, LIST);
     expect(userVersion(options.path)).toBe(2);
     const store = await openOk(options);
-    expect(userVersion(options.path)).toBe(5);
+    expect(userVersion(options.path)).toBe(6);
     expect(tableNames(options.path)).toEqual(ALL_TABLES);
     expect(okOf(await store.scenarios.get(ID))).toStrictEqual({
       id: ID,
@@ -200,12 +207,12 @@ describe("IM2 (amended in T109) migration 3: five new tables; user_version is no
     });
   });
 
-  it("a version-5 store opens again without a change to its file", async () => {
+  it("a version-6 store opens again without a change to its file", async () => {
     const { dir, path, store } = await freshStore();
     okOf(await store.imports.commit("acc-001", 0, oneOfEach()));
     const reads = await readAll(store.imports, "acc-001");
     store.close();
-    expect(userVersion(path)).toBe(5);
+    expect(userVersion(path)).toBe(6);
     const sha = fileSha(path);
     const again = await openOk(optionsFor(dir));
     expect(await readAll(again.imports, "acc-001")).toEqual(reads);
@@ -213,17 +220,17 @@ describe("IM2 (amended in T109) migration 3: five new tables; user_version is no
     expect(fileSha(path)).toBe(sha);
   });
 
-  it("user_version 6 gives schema-too-new, found 6, supported 5, and the file bytes are unchanged", async () => {
+  it("user_version 7 gives schema-too-new, found 7, supported 6, and the file bytes are unchanged", async () => {
     const { dir, path, store } = await freshStore();
     store.close();
     withRaw(path, (db) => {
-      db.exec("PRAGMA user_version = 6");
+      db.exec("PRAGMA user_version = 7");
     });
     const sha = fileSha(path);
     expectError(await openStore(optionsFor(dir)), {
       kind: "schema-too-new",
-      found: 6,
-      supported: 5,
+      found: 7,
+      supported: 6,
     });
     expect(fileSha(path)).toBe(sha);
   });
