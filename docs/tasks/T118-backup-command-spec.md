@@ -36,10 +36,32 @@ Not in this task:
 - Service and timer files, and the install guide.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/backup-command/SPEC.md` § Acceptance criteria. This task has no code; T119, which builds the function, meets the
+criteria.
+
+- [ ] BC1 Exports, imports, no use of `openStore`, no new dependency, and the list of SR1 with `src/backup-command/start.ts`.
+- [ ] BC2 Every argument is refused with 1 and never repeated, before the config is read.
+- [ ] BC3 No config, a config that is not valid, and a config without `backup` are refused with 1 and their message.
+- [ ] BC4 A backup directory that is the repository or lies inside it is refused before the secrets; one beside or above it is not.
+- [ ] BC5 Each refusal for the secrets gives 1 with its message; the first cause is reported.
+- [ ] BC6 A backup gives 0, one line with the name and the size, and one new file that restores to the same data; the store is unchanged.
+- [ ] BC7 The fixed line for every kind of `StoreBackupError`, with 2, and both directories unchanged.
+- [ ] BC8 `writeStoreBackup` is called once with exactly the stated arguments, and `now` once; neither after a refusal.
+- [ ] BC9 Both keys are zeros once `writeStoreBackup` has returned its promise, and after each failure before that.
+- [ ] BC10 Never rejects, also when the outputs, the input, the clock or the call throw; no line holds a marker or a key.
+- [ ] BC11 Works beside an open write transaction; `store-unreadable` for a lock, `already-exists` in the same second, no migration.
+- [ ] BC12 The examples E1 to E10 and a property test for each invariant.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** the SPEC and `CLAUDE.md` of `src/backup-command` (BC1 to BC12, invariants, examples E1 to E10); the amendment of SR1 for
+  `src/backup-command/start.ts`; the answer to the open question in `src/config/SPEC.md`; matching references in `src/store/SPEC.md`.
+  Commit: `T118: hand-off spec`.
+- **Next step:** the spec gate. After the merge T119 builds the function, and then T120 the entry file. The command that restores a backup has
+  no task yet: the last `Follow-up task:` line in `src/backup-command/SPEC.md` § Out of scope.
+- **Failing checks:** none (`pnpm check:fast`: types pass, and no test is affected; `pnpm public:check` passes). The full `pnpm check` was not run.
+- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `src/secret-refs/SPEC.md`, `src/secret-refs/CLAUDE.md`,
+  `src/config/SPEC.md`, `src/store/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - "One command writes an encrypted backup of the store to a directory from the config" is part of the goal. [V] (read in `docs/ROADMAP.md`, G7)
@@ -49,7 +71,21 @@ Not started.
   stored. [V] (read in `src/config/SPEC.md` § Backup options)
 - The risk is security: the command handles two keys and writes a copy of private data. [U]
 
-Proposed for the spec phase:
+Decided in the spec phase, without an interview:
+- Every proposed answer below is used, with the refinements that follow. [U]
+- The order of the refusals is arguments, config, no section, directory in the repository, secrets. So a wrong directory is reported before
+  any secret is read. [U]
+- The paths are compared by whole segments, without empty segments and `.`. A directory above the repository is accepted. [U]
+- Each error of `writeStoreBackup` gets its kind and a short fixed explanation; `schema-too-new` also shows its two version numbers. The
+  texts are made by an internal pure function, so that kinds such as `write-failed` can be tested without bringing them about. [U]
+- An exception from the clock, or a time that `writeStoreBackup` does not take, is `unexpected error` with exit code 1. [U]
+- The keys are overwritten also when something fails before the call, and the tests see that through wrappers around the calls. [U]
+- A config without an account is no reason to refuse: the store can hold scenarios. [U]
+- That a stopped command leaves at most a sealed temporary file was read in § Backup and in the code of `src/store`, not tried. [L]
+- 12 criteria, so no split: the function and the entry file are already separate tasks. [U]
+- No ADR, no new fact and no new config option: ADR 0012 and ADR 0022 cover the keys and the file. [U]
+
+Settled in the spec phase; these were the proposed answers:
 - The later restore command gets a section in this SPEC, not a module of its own: it needs the same config, secrets and messages. [U]
 - A config without `backup` is a refusal with a fixed message and exit code 1, never a silent 0: a scheduler that starts the command expects a
   backup. [U]
