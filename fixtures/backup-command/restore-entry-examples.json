@@ -1,0 +1,64 @@
+{
+  "_synthetic": true,
+  "_comment": "Examples E26 to E30 of src/backup-command/SPEC.md (Synthetic examples, Entry file of the restore). Every value is invented. Each is a start of restore-main.ts as a process with the setup of E16. `flag` tells whether Node.js gets --disable-sigusr1. A key `env` that is absent means: no extra variable. `err` is shown without its prefix. In `out`, the test fills in the size of the original store for <N>.",
+  "source": "src/backup-command/SPEC.md, Synthetic examples (T122)",
+  "examples": [
+    {
+      "name": "E26 no flag",
+      "flag": false,
+      "args": ["store-backup-20260310T040506Z.enc"],
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "E27 Node.js would print",
+      "flag": true,
+      "args": ["store-backup-20260310T040506Z.enc"],
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["unset NODE_DEBUG"],
+      "exit": 1
+    },
+    {
+      "name": "E28 both",
+      "flag": false,
+      "args": ["store-backup-20260310T040506Z.enc"],
+      "env": { "NODE_DEBUG": "http" },
+      "out": [],
+      "err": ["start Node.js with --disable-sigusr1"],
+      "exit": 1
+    },
+    {
+      "name": "E29 a restore",
+      "flag": true,
+      "args": ["store-backup-20260310T040506Z.enc"],
+      "out": [
+        "store restored: <N> bytes",
+        "This store does not know what happened after the backup was written:",
+        "- Consents: a consent that was given or renewed since then is unknown, and the app cannot end its session. The older one here may have ended.",
+        "- Imports: the next import asks for the days since then, and a bank may not give days that far back. Fetches since then do not count for the daily limit.",
+        "- Pushes: an entry that was pushed since then and deleted in Actual can come back. An entry of a pending item that is unknown here stays in Actual.",
+        "- Alerts: an alert that was sent since then can be sent again.",
+        "- Scenarios: changes since then are gone.",
+        "Next steps, in this order, before a scheduler runs any command again:",
+        "1. pnpm finance:consent status --check, and give a consent again where it is not active",
+        "2. pnpm finance:import",
+        "3. pnpm finance:check",
+        "4. pnpm finance:push, only when the steps before it show no problem"
+      ],
+      "err": [],
+      "exit": 0
+    },
+    {
+      "name": "E30 no name",
+      "flag": true,
+      "args": [],
+      "out": [],
+      "err": [
+        "give the name of one backup in backup.dir, without a path: store-backup-<YYYYMMDD>T<HHMMSS>Z.enc"
+      ],
+      "exit": 1
+    }
+  ]
+}
