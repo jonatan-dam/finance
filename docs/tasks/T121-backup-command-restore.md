@@ -49,7 +49,7 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Restor
 - [ ] BR12 The examples E16 to E25 and a property test for each invariant of the restore.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 5 steps of `docs/tasks/T121-plan.md`, ready for the review.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** `runRestoreCommand`, its lines and `restoreErrorLine`, and the reading of the secrets that both commands share.
   Commits: `T121: the lines of the restore`, `T121: share the reading of the secrets, and the steps of the restore`, `T121: the restore function and
   its export`. No test, helper, fixture, SPEC, `main.ts` or `package.json` changed in this phase (`git diff`).
