@@ -50,11 +50,12 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done, waiting for the spec gate.
-- **Done:** read § File, IF1 to IF12, their invariants and examples against the code of T138 and `parseMoney` of core, by hand. No contradiction found, so the SPEC did not change. The criteria are
-  copied above. Commit: `T140: hand-off spec`.
+- **Done:** read § File, IF1 to IF12, their invariants and examples against the code of T138 and `parseMoney` of core, by hand, and copied the criteria above. The first session changed nothing in the
+  SPEC, and the runner did not accept that. The second one read it again and wrote out three unclear points: a CR without an LF, a second byte order mark, and how often the stored list must be read.
+  FF2 and FF5 got one variant each. No rule and no criterion changed. Commits: `T140: hand-off spec` (two).
 - **Next step:** the spec gate. Then the tests phase: the examples and invariants of § File, and the new names in the approved exports test of IV1.
 - **Failing checks:** none known. Types, lint and tests were not run: no code changed.
-- **Files changed:** this file, `docs/STATUS.md`.
+- **Files changed:** `src/investments/SPEC.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The spec phase has no new rules to write: it copies the criteria of the block that T139 adds, and changes the SPEC only where that block is unclear or contradicts itself. [U]
@@ -64,8 +65,13 @@ types" in `src/investments/investments.exports.test.ts`. "Every invariant below"
 - Test files are made in the tests from invented funds and amounts. A fixture file, if there is one, carries the synthetic mark in the way the repository's fixture check asks for. [U]
 
 Decided in the spec phase, without an interview:
-- § File stays as T139 wrote it. It was compared by hand with `entries.ts`, `rules.ts` and `dates.ts` of the module and with `parseMoney`; no example was run by a program. When a test shows that an
-  example contradicts a rule, that is a question for the SPEC, and the test is not bent to fit. [U]
+- The rules of § File stay as T139 wrote them, and so do IF1 to IF12. The section was compared by hand with `entries.ts`, `rules.ts` and `dates.ts` of the module and with `parseMoney`; the examples
+  were not run by a program. When a test shows that an example contradicts a rule, that is a question for the SPEC, and the test is not bent to fit. [U]
+- A second reading, after the runner refused a spec phase without a change in the SPEC, found three points that a reader could take in two ways. They are now written out:
+  - A CR without an LF ends no line, so a file with only CR gives `header` (new variant in FF5). [U]
+  - A second byte order mark is white space and is removed with it (new variant in FF2). [V] (follows from `trim` and `TextDecoder`; tried on Node.js 26.13.1 on 2026-12-28)
+  - The list need not be read again after each row, although § Entry rules says so for several entries: the rules use only the funds of `current`. For 2 000 rows it would be slow.
+    [V] (read in `src/investments/entries.ts` on 2026-12-28)
 - 12 criteria, so the task is not split. [U]
 - Every text that the form of an amount allows is one that `parseMoney` reads after the comma is made a point, leading zeros included, and its largest one is inside the safe range. So the limit of
   § Limits is checked on an exact amount. [V] (read in `src/core/money.ts` and `src/core/SPEC.md` on 2026-12-28)
