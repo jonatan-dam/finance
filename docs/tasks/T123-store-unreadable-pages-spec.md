@@ -41,7 +41,7 @@ holds a synthetic document that fills several pages of its own, and every other 
       `user_version`, the tables and the rows of the store, every column and blob included, and its integrity check gives `ok`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Backup of `src/store/SPEC.md`: the check of the store itself (step 4.4), the check of the copy (step 6), "Pages that cannot be
   read" with the exception for free pages, the memory, BU13 and BU14, the follow-up line and the open questions. Commit: `T123: hand-off spec`.
 - **Next step:** the spec gate, then the merge. After it, a tests-only task "Store: test a read error in the backup" for BU13 and BU14.
