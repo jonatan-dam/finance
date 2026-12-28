@@ -64,8 +64,9 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
 - [ ] BE12 The examples E11 to E15 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; it waits for the tests gate.
-- **Done:** the tests of BE1 to BE12, proven (`T120: hand-off tests`). Earlier: the spec phase (`T120: hand-off spec`). No stub was needed:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** the plan, `docs/tasks/T120-plan.md`: 3 steps, no open question (`T120: hand-off plan`). Earlier: the spec phase (`T120: hand-off spec`),
+  and the tests of BE1 to BE12, proven (`T120: hand-off tests`). No stub was needed:
   `index.ts` and `types.ts` do not change, and `main.ts` exports nothing. Without `main.ts` the 79 new tests fail with `not implemented`.
   - `src/backup-command/backup-command.exports.test.ts` (changed): BE1 (`main.ts` exists, exports nothing, what it imports and uses, imported
     by no file). The tests of BC1 now leave out `main.ts`; nothing else in them changed.
@@ -80,11 +81,11 @@ says what "a copy", "a stand-in" and "the line of E1" mean.
   (1.0 s), BE8 (1.1 s), BE11 with a slow reader (1.5 s).
 - **Not covered by a test:** the `package.json` half of BE1 (the script `finance:backup`, no other changed script). The proof cannot change
   `package.json`, so the review checks it by reading, as for T081 and T094. B15 pins the dependencies.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** none known. `pnpm test:prove` ran lint and all other tests with the throwaway implementation. `pnpm typecheck`,
-  `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass. `pnpm format:check` names only a placeholder
-  file that the AI sandbox makes and that cannot be read; it finds nothing in the files of the repository. Until `main.ts` exists, the 79 new tests fail, as they must.
-- **Files changed:** the six files above, `docs/STATUS.md` and this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan, `src/backup-command/main.ts`.
+- **Failing checks:** `pnpm vitest run src/backup-command`: 79 of 225 tests fail, as they must until `main.ts` exists. `pnpm typecheck` and `pnpm lint`
+  pass. The plan phase did not run the other checks of the whole repository. In the tests phase `pnpm format:check` named only a placeholder file of
+  the AI sandbox that cannot be read.
+- **Files changed:** plan phase: `docs/tasks/T120-plan.md`, `docs/STATUS.md` and this file. Tests phase: the six files above.
 
 ## Decisions and assumptions (with labels)
 - An entry file of its own, as for the other commands, so that the function stays testable without a process. [U]
@@ -115,6 +116,9 @@ Decided in the tests phase:
 - Moments spread over time can all miss the short writing. So two more tests of BE7 send the signal as soon as the temporary file, or the
   finished file, is in the directory. They require that each of the two is left at least once in at most 20 tries. [U]
 - The tests of BC1 keep their names, although they now leave out `main.ts`, as for the check command. [U]
+
+Decided in the plan phase:
+- `main.ts` follows `src/check-command/main.ts` and repeats its small functions, because it may import no other file of the app. [U]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. `src/backup-command/SPEC.md` § Check by hand has
