@@ -12,7 +12,7 @@ Builds the baseline of the planner (`Plan`, `src/planner/SPEC.md` § Scenarios) 
 rules in the instance config and what the user of the app entered by hand. It also says where each number comes from and what is missing.
 
 The result is an estimate for planning. **Where the data leaves a doubt, the budget must not look better than the data**: a doubtful expense
-counts as spending, and doubtful money in does not count as income.
+counts as spending, and doubtful money in does not count as income and lowers no cost, also when a rule fits it (§ Which item a record belongs to).
 
 <a id="baseline-from-stored-data"></a>
 
@@ -117,9 +117,9 @@ export type BaselineRest = {
   readonly transfers: RecordSum & { readonly fitsRule: number };
   /** Sure payments on, and returns from, a loan that the debts hold or that is paid off. */
   readonly loanPayments: RecordSum;
-  /** Money in that no rule fits, one total per counted month. It is not in the plan. */
+  /** Money in that no rule fits, and all doubtful money in; one total per counted month. It is not in the plan. */
   readonly moneyIn: readonly Money[];
-  /** Records that were treated as ordinary ones although they may be something else. They are in an item, or in `moneyIn`. */
+  /** Records that may be something else than ordinary ones. Those with money out are in an item, those with money in are in `moneyIn`. */
   readonly doubtful: readonly (RecordSum & {
     readonly reason: "unclear-loan" | "loan-without-debt" | "ambiguous-transfer";
   })[];
@@ -197,30 +197,37 @@ applies decides:
 |---|---|---|
 | 1 | in `payments` of `findLoanPayments`, and its loan is in the debts (from `input.debts` or by hand, by id) or is absent with `paid-off` | `rest.loanPayments` |
 | 2 | in a pair of `matchTransfers` | `rest.transfers` |
-| 3 | money in, and an income rule fits | that income |
-| 4 | a fixed-cost rule fits | that fixed cost |
-| 5 | a category rule fits | that category |
-| 6 | money out | the category `unsorted` |
-| 7 | money in | `rest.moneyIn` |
+| 3 | money in, and doubtful (below) | `rest.moneyIn`, also when a rule fits |
+| 4 | money in, and an income rule fits | that income |
+| 5 | a fixed-cost rule fits | that fixed cost |
+| 6 | a category rule fits | that category |
+| 7 | money out | the category `unsorted` |
+| 8 | money in | `rest.moneyIn` |
 
 `findLoanPayments` gets all loans and `matchTransfers` gets `reconcile.transfer_match_days`; both get the booked records of **all** configured accounts
 and of all days, so their answer does not depend on which months count.
 
-**Several rules fit.** Lines 3 to 5 go in this order, and within a list the rule that comes first in the config wins. The order is the user's own choice, so
-a narrow rule can be put before a wide one. An item that got a record which another rule of lines 3 to 5 would also have taken has the note `fits-several`.
+**Several rules fit.** Lines 4 to 6 go in this order, and within a list the rule that comes first in the config wins. The order is the user's own choice, so
+a narrow rule can be put before a wide one. An item that got a record which another rule of lines 4 to 6 would also have taken has the note `fits-several`.
 
-**Doubtful records.** A record goes on to the later lines, and is counted in `rest.doubtful` too, when it is:
+**Doubtful records.** A record that lines 1 and 2 do not take is doubtful when it is:
 
 - in `unclear` of `findLoanPayments` (`unclear-loan`);
 - a sure payment on, or return from, a loan that is absent for another reason than `paid-off` (`loan-without-debt`). Its cost is in no debt, so
   leaving it out would make the budget better than the data;
 - in an ambiguous group of `matchTransfers` (`ambiguous-transfer`).
 
-With two reasons, the first of this list is used. A record that line 2 takes is never doubtful. `doubtful` holds only reasons with at least one
+Every doubtful record is counted in `rest.doubtful`, and its place depends only on its sign:
+
+- **money out** goes on to lines 5 to 7, so it always counts as spending;
+- **money in** skips all rules and goes to `rest.moneyIn` (line 3). It is never an income, and it never lowers a fixed cost or a category. When it was an
+  income after all, the user of the app sees it in `doubtful` and can enter that income by hand with the id of the rule.
+
+With two reasons, the first of this list is used. A record that line 1 or 2 takes is never doubtful. `doubtful` holds only reasons with at least one
 record, in this order.
 
-**Money that comes back.** Lines 4 and 5 take money in as well as money out, and money in lowers the total of its month. An income rule takes money in
-only: money paid back to a payer is spending.
+**Money that comes back.** Lines 5 and 6 take money in as well as money out, and money in lowers the total of its month. Doubtful money in does not get that
+far. An income rule takes money in only: money paid back to a payer is spending.
 
 ### How a rule compares
 
@@ -315,18 +322,19 @@ One follow-up code task builds them (§ Out of scope). T130 itself has no code.
       by hand are in the plan unchanged.
 - [ ] PB3 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
       A field without a value does not fit, apart from the name, which then uses the description.
-- [ ] PB4 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
+- [ ] PB4 A record that reaches the rules and fits several goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
       rule never takes money out. Pending, vanished and off-budget records and those of other months are in no amount.
 - [ ] PB5 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out, and each side that is in a counted account
       and month is counted in `transfers`, with `fitsRule`. A sure payment on a loan with a debt from `input.debts` or by hand, or on a paid-off loan, is left out and counted in `loanPayments`.
-- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
-      `doubtful` has the right reason, number and amount for each.
+- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a sure payment on, or return from, a loan without a debt are doubtful. With money out they go to the
+      fixed-cost and category rules, and else to `unsorted`. With money in they go to `moneyIn`, also when an income, fixed-cost or category rule fits. `doubtful` has the right
+      reason, number and amount for each.
 - [ ] PB7 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
       special months only, the income is absent with `only-special-months`.
 - [ ] PB8 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
       fixed costs and for categories.
-- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
-      without a rule per month.
+- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has, per month,
+      the money in without a rule and the doubtful money in.
 - [ ] PB10 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
       A debt by hand with a loan's id also makes that loan's payments left out.
 - [ ] PB11 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and each wrong use of § Errors and wrong use
@@ -340,6 +348,7 @@ One follow-up code task builds them (§ Out of scope). T130 itself has no code.
   equals the income totals, minus the fixed-cost totals, minus the category totals (`unsorted` included), plus the sum of `moneyIn`, plus `transfers.amount`, plus
   `loanPayments.amount`. The totals are those of `origin.stored`, so replaced items are included.
 - Money out of a counted account in a counted month belongs to `transfers`, to `loanPayments`, or to a fixed cost or category. It is never dropped.
+- Doubtful money in is in `moneyIn` and in no total of an item, whatever the rules are. So it never raises an income and never lowers a cost.
 - The order of the records within an account never changes the result. The same input always gives the same result.
 - Every amount in the plan from the records is a whole number of øre, at least 0. All categories have the same number of months, when months are counted.
 - `items` has exactly one entry per item of `plan`. Each configured loan and each rule is in `items` or in `absent`, never in both.
@@ -402,13 +411,15 @@ Entered by hand: a fixed cost `fc-club` (`club`) of 20000, and a borrower `b1` w
 
 ### E3 Changes to E2
 
-Each row is one change to E2 alone.
+Each row is applied to E2 alone.
 
 | Change | Effect |
 |---|---|
 | `debts` has `loan-001` as absent, `no-balance` | `absent` has it; `unsorted` 250000, 250000, 320000; `loanPayments` 0 records; `doubtful` `loan-without-debt`, 3 records, -750000 |
 | `debts` has `loan-001` as absent, `paid-off` | `absent` has it; `loanPayments` and the categories are unchanged |
 | a second +200000 on `acc-002`, on the same day as the first | no pair; `unsorted` 0, 200000, 70000; `transfers` 0 records; `doubtful` `ambiguous-transfer`, 1 record, -200000 |
+| `acc-002` has -3100000 twice on the day of the pay in April | the pay of April is doubtful money in, although `inc-pay` fits: `inc-pay` 2000000, totals 3000000, 3000000, 0, 2 records, note `none-in-newest-month`; `moneyIn` 0, 0, 3130000; `doubtful` `ambiguous-transfer`, 1 record, 3100000 |
+| `debts` has `loan-001` as absent, `no-balance`; a second fixed-cost rule `fc-loan` with `party_account` `SYNTHETIC-PAYEE-ACCOUNT`; and +50000 from that account in April | `absent` has the loan; `fc-loan` 250000, totals 250000, 250000, 250000, 3 records: the return does not lower it; `unsorted` 0, 0, 70000; `moneyIn` 0, 0, 80000; `loanPayments` 0 records; `doubtful` `loan-without-debt`, 4 records, -700000 |
 | `fc-rent` with `monthly` `newest` | 0, because only April is used: totals 0, 0 records; the note `none-in-newest-month` stays |
 | `inc-pay` with `monthly` `newest` | 3100000 |
 | a fixed cost by hand `fc-rent` of 1100000 | 1100000 in the plan, manual, with the totals of E2 in `origin.stored` |
@@ -489,6 +500,8 @@ Known limits:
 
 - A pair of `matchTransfers` looks like one transfer but is not a proof. An expense and an income of the same amount in two accounts within a few days are left out together. `fitsRule`
   shows it when a rule would have taken one.
+- An income that is doubtful, for example because the same amount left another account of the user twice on that day, is missing from its month. `doubtful` shows it, and the
+  user of the app can enter the income by hand.
 - A card bill whose two sides are not found as a pair (dates too far apart, a different amount) counts as spending in `unsorted`, on top of the purchases. A rule cannot leave a record out.
 - An income that has ended stays in an average until its months are over. `none-in-newest-month` shows it.
 

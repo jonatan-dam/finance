@@ -5,7 +5,7 @@ Read SPEC.md first. Public API: `src/planner-baseline/index.ts` (nothing else is
 Approved is only the building (`buildBaseline`). SPEC § Draft: reading and debts is not approved: build nothing from it before its own spec task.
 
 ## Invariants
-- The budget never looks better than the data: a doubtful expense counts as spending, and doubtful money in is no income.
+- The budget never looks better than the data: a doubtful expense counts as spending, and doubtful money in skips all rules: it is no income and lowers no cost.
 - Every counted record is in exactly one place. Spending without a rule is the category `unsorted`, never dropped.
 - `buildBaseline` is pure: no clock, no store; the caller passes the records, the debts and the day.
 - Rules come only from the config. No name of a payee, shop, bank or employer in code, SPEC or fixtures.

@@ -59,18 +59,19 @@ are in `src/planner-baseline/SPEC.md`. Reading and debts have no criteria here: 
       by hand are in the plan unchanged.
 - [ ] PB3 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
       A field without a value does not fit, apart from the name, which then uses the description.
-- [ ] PB4 A record that fits several rules goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
+- [ ] PB4 A record that reaches the rules and fits several goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
       rule never takes money out. Pending, vanished and off-budget records and those of other months are in no amount.
 - [ ] PB5 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out, and each side that is in a counted account
       and month is counted in `transfers`, with `fitsRule`. A sure payment on a loan with a debt from `input.debts` or by hand, or on a paid-off loan, is left out and counted in `loanPayments`.
-- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a payment on a loan without a debt go on to the rules, and else to `unsorted` or `moneyIn`.
-      `doubtful` has the right reason, number and amount for each.
+- [ ] PB6 A record of an ambiguous transfer, an unclear loan record and a sure payment on, or return from, a loan without a debt are doubtful. With money out they go to the
+      fixed-cost and category rules, and else to `unsorted`. With money in they go to `moneyIn`, also when an income, fixed-cost or category rule fits. `doubtful` has the right
+      reason, number and amount for each.
 - [ ] PB7 The amount of an income is right for `average` (rounded down) and `newest`, with special months left out and counted, with two payments in a month and with none. With
       special months only, the income is absent with `only-special-months`.
 - [ ] PB8 The amount of a fixed cost is right for `average` (rounded up) and `newest`. Money that comes back lowers its month, and a total below 0 is raised to 0 with its note, for
       fixed costs and for categories.
-- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has the money in
-      without a rule per month.
+- [ ] PB9 Every category has one amount per month, with 0 for a month without spending. `unsorted` is the last category whenever months are counted, and `moneyIn` has, per month,
+      the money in without a rule and the doubtful money in.
 - [ ] PB10 An item by hand replaces the stored one with its id in the same list only, with `origin.stored` as specified, and the order of the lists, of `items` and of `absent` is right.
       A debt by hand with a loan's id also makes that loan's payments left out.
 - [ ] PB11 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and each wrong use of § Errors and wrong use
@@ -79,8 +80,10 @@ are in `src/planner-baseline/SPEC.md`. Reading and debts have no criteria here: 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec done; waits for the spec gate.
-- **Done:** the task is split after the runner's check of its size. `src/planner-baseline/SPEC.md` now specifies building the baseline (`buildBaseline`, PB1 to PB12) and its config options;
+- **Phase and state:** spec done; waits for the spec gate (round 2).
+- **Done:** repaired what round 1 of the spec gate found (S5): one rule for doubtful money in. It skips all rules and goes to `moneyIn`, so it is never an income and lowers no cost. Changed for
+  this: § Purpose, the table and the text of § Which item a record belongs to, two comments in § Public API, PB4, PB6, PB9, one new invariant, two new rows in E3, one known limit,
+  and the invariant in `src/planner-baseline/CLAUDE.md`. From the sessions before: the task is split after the runner's check of its size. `src/planner-baseline/SPEC.md` now specifies building the baseline (`buildBaseline`, PB1 to PB12) and its config options;
   reading the store and making the debts is a draft at its end, marked as not approved and without criteria, with two follow-up tasks (spec, then code) in § Out of scope.
   `src/planner-baseline/CLAUDE.md` agrees with that. From the session before: the line in `src/planner/SPEC.md` § Out of scope. No new fact was needed. Commits: `T130: hand-off spec`.
 - **Next step:** the spec gate. Then T131 (config fields) and the follow-up tasks in the order of § Out of scope. T132 (page, spec) depends only on this task, but is best written after the
@@ -114,8 +117,10 @@ Taken in the spec phase, without an interview (unattended run); each is the reco
 - The eight criteria for reading and debts were never approved and are removed. Their rules, types and examples stay in the SPEC as a draft that is marked as not approved: the
   follow-up task starts from it, and T132 can see what is planned. The decisions below about a card's balance, the rate and age of a debt, and the first read that fails belong to the
   draft, and that task can still change them. [U]
-- Where the data leaves a doubt, the budget must not look better than the data. So a doubtful transfer or loan payment goes on to the rules and else counts as spending, and so do the payments
-  on a loan that gives no debt. [U]
+- Where the data leaves a doubt, the budget must not look better than the data. So doubtful money out (an ambiguous transfer, an unclear loan
+  record, a payment on a loan that gives no debt) goes on to the rules for costs and else counts as spending without a rule. [U]
+- After round 1 of the spec gate: doubtful money in skips all rules, not only those for incomes, and is shown in `moneyIn` and `doubtful`. Lowering a cost would make the budget better
+  than the data just as an income would. The price is that a real income can be missing in a month; the user of the app can enter it by hand. [U]
 - Spending without a rule is a category `unsorted` in the plan, so that the budget and the stress test count it. Money in without a rule is shown but is not an income. [U]
 - Only booked records of on-budget accounts in whole months count. The existing `on_budget` is used and not a new list of accounts. A new date `planner_baseline.from` says from when the records
   are complete, because the store does not keep it. [U]
