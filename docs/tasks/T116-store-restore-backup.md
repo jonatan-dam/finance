@@ -70,8 +70,11 @@ test", "unchanged" and "nothing restored" are in that file.
       example below passes as a test; every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done: `docs/tasks/T116-plan.md` is ready for the plan gate (6 steps, no open questions).
-- **Done:** the plan (commit `T116: hand-off plan`). Before it, the tests phase, with the results and files below.
+- **Phase and state:** implement phase done: all 6 steps of `docs/tasks/T116-plan.md`.
+- **Done:** `T116: share the file and database helpers of the backup and the baseline` (step 1), `T116: read side of the backup file format`
+  (step 2), `T116: restore a store from an encrypted backup` (steps 3 to 5). All 1155 tests of `src/store` pass, the 96 new ones included. No test,
+  helper, fixture, SPEC, ADR or `package.json` was changed.
+- From the tests phase, for the merge gate:
 - Proof: 96 tests in 6 files pass with the throwaway implementation. Shown to fail: 93 on the stubs, 1 on 28 deliberate faults, 2 by the type check
   only. Not checked (names that existed before): 0. Slow (over 1 s): none.
 - Tests phase: the stub of `restoreStoreBackup` with its three types, one helper and six test files (two commits `T116: hand-off tests`). The second
@@ -83,11 +86,11 @@ test", "unchanged" and "nothing restored" are in that file.
   - `src/store/restore.concurrent.test.ts`: RS11, with the name and the mode of the temporary file (step 8) and the hard link (step 9; Linux only).
   - `src/store/restore.properties.test.ts`: the three Restore invariants.
   - RS12 (exact fields, no marker or key, no `console`) is checked in every file, through `tests/helpers/store-restore.ts` and `installGuards`.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 102 tests fail. 93 are the new tests, which fail on the stub until the function is built; 9 are B11 and B14 of
-  `src/actual-sync`, which fail in the AI sandbox only. `pnpm typecheck` and `pnpm lint` pass. The other parts of `pnpm check` were not run in this
-  phase.
-- **Files changed:** `docs/tasks/T116-plan.md`, `docs/STATUS.md` and this file.
+- **Next step:** the review and the security pass, then the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 12880 tests fail, B11 and B14 of `src/actual-sync`, as at plan time; they fail in the AI sandbox only. The
+  parts of `pnpm check` were run separately, because it would stop there; every other part passes.
+- **Files changed:** `src/store/restore.ts`, `src/store/files.ts`, `src/store/database.ts` (new); `src/store/backup.ts`, `src/store/baseline.ts`,
+  `src/store/seal.ts`, `src/store/args.ts`, `src/store/index.ts`; `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - "Another command restores it, with a test that restores a synthetic store" is part of the goal. The test of the function belongs here; the command
@@ -144,3 +147,7 @@ Decided in the plan phase:
   of these rules could drift apart. The behaviour of the backup and the baseline does not change; their frozen tests check that. [U]
 - Hard links were tried on Linux in a temporary directory (2026-12-28): a link to a name that is taken is refused, also when a symbolic link without a
   target has the name [V]. A file system without hard links was not tried [L].
+
+Decided in the implement phase:
+- When SQLite cannot open or close its database in memory at all, the result is `damaged`, so that no library message leaves the function. The SPEC
+  does not name this case, and no test reaches it. [U]
