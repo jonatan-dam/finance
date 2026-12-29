@@ -40,7 +40,7 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Lines 
 - [ ] RN5 The refusal of E18 and the error of E17 still give nothing on `out`, and their line and exit code are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; both steps of the plan are finished, without a deviation. RN1 to RN5 are met.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the two lines in `restoredLines` in `src/backup-command/output.ts`. Commit: `T145: name loan balances and investment entries after a restore`. All 458 tests of `src/backup-command` pass.
   Since the tests hand-off, no other file under `src`, `tests` or `fixtures` changed. The tests for RN1 to RN5, from the tests phase:
   - `src/backup-command/restore.entered-data.test.ts` (new): RN1, RN2 and RN3.
