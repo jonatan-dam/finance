@@ -1,6 +1,6 @@
 # ADR 0022: Store backups: one sealed copy of the whole file, with a key of its own
 
-- Status: proposed
+- Status: accepted (2026-12-29, owner)
 - Date: 2026-12-28
 
 ## Context

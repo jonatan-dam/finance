@@ -1,6 +1,6 @@
 # ADR 0024: Stored access on the SB1 route
 
-- Status: proposed
+- Status: accepted (2026-12-29, owner)
 - Date: 2026-12-28
 
 ## Context
