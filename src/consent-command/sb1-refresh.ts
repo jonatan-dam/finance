@@ -13,7 +13,7 @@ import {
 } from "./limits.js";
 import { randomText } from "./random-text.js";
 import { accessToChange, type StoredAccess } from "./stored-access.js";
-import { isAfter } from "./stored-changes.js";
+import { dropExpiredAccess, isAfter } from "./stored-changes.js";
 import type { Sb1Access, Sb1AccessDeps, Sb1AccessError } from "./types.js";
 
 type Refusal = Exclude<Sb1AccessError["kind"], "refresh-failed">;
@@ -33,11 +33,24 @@ type Held = {
 const refuse = (kind: Refusal) => ({ ok: false, error: { kind } }) as const;
 
 /** Gets a new access token with one refresh, and saves a new refresh token before it returns. */
-export async function refreshSb1Access(
+export function refreshSb1Access(
   deps: Sb1AccessDeps,
   bankId: string,
   /** The `id` of the consent whose links the caller uses. */
   consentId: string,
+): Promise<MoneyResult<Sb1Access, Sb1AccessError>> {
+  return refreshAccess(deps, bankId, consentId, "refuse");
+}
+
+/** What to do when the end that the app counts has passed. Only `status --check` asks the bank then. */
+type AfterEnd = "refuse" | "ask";
+
+/** The steps of `refreshSb1Access`. Internal; not exported from index.ts, so an import never refreshes after the end. */
+export async function refreshAccess(
+  deps: Sb1AccessDeps,
+  bankId: string,
+  consentId: string,
+  afterEnd: AfterEnd,
 ): Promise<MoneyResult<Sb1Access, Sb1AccessError>> {
   // Both before the first load, so that nothing can fail on them once there is a claim or a new token.
   const claim = randomText(deps, CONSENT_ID_BYTES, "hex");
@@ -45,7 +58,7 @@ export async function refreshSb1Access(
   const change: Change = (edit) =>
     changeDocument(deps.consents, bankId, deps.now, accessToChange, edit);
 
-  const claimed = await change(claimRefresh(claim, consentId));
+  const claimed = await change(claimRefresh(claim, consentId, afterEnd));
   if (!claimed.ok) return refuse(claimed.error);
   if (!claimed.value.ok) return refuse(claimed.value.error);
   const held = claimed.value.value;
@@ -59,23 +72,13 @@ export async function refreshSb1Access(
   if (answer.error.kind === "consent-expired") return refuse(await saveRefusal(change, held));
   // A failure changes no result: the claim runs out by itself.
   await change((newest, now) => ({
-    save: newest === "other-route" ? null : withoutClaim(dropExpired(newest, now), held),
+    save: newest === "other-route" ? null : withoutClaim(dropExpiredAccess(newest, now), held),
     value: null,
   }));
   return { ok: false, error: { kind: "refresh-failed", cause: causeOf(answer.error) } };
 }
 
 // ---- Parts of the edits ----
-
-/** Every change drops what has ended. A claim that has run out stays. */
-function dropExpired(stored: StoredAccess, now: Date): StoredAccess {
-  const { unlinked, mayBeOpen } = stored;
-  return {
-    ...stored,
-    unlinked: unlinked !== null && isAfter(unlinked.validUntil, now) ? unlinked : null,
-    mayBeOpen: mayBeOpen.filter((instant) => isAfter(instant, now)),
-  };
-}
 
 /** Only the claim of this call goes; one of another process stays. */
 function withoutClaim(stored: StoredAccess, { claim }: Held): StoredAccess {
@@ -89,17 +92,22 @@ function counts(until: string, now: Date): boolean {
 
 // ---- Step 2: the claim ----
 
-function claimRefresh(claim: string, consentId: string): Edit<MoneyResult<Held, Refusal>> {
+function claimRefresh(
+  claim: string,
+  consentId: string,
+  afterEnd: AfterEnd,
+): Edit<MoneyResult<Held, Refusal>> {
   const no = (error: Refusal) => ({ save: null, value: { ok: false, error } }) as const;
   return (newest, now) => {
     if (newest === "other-route" || newest.current === null) return no("no-consent");
     const { id, refreshToken, validUntil } = newest.current;
     if (id !== consentId) return no("conflict");
-    if (refreshToken === null || !isAfter(validUntil, now)) return no("consent-expired");
+    if (refreshToken === null) return no("consent-expired");
+    if (afterEnd === "refuse" && !isAfter(validUntil, now)) return no("consent-expired");
     if (newest.refreshing !== null && counts(newest.refreshing.until, now)) return no("busy");
     const until = new Date(now.getTime() + REFRESH_CLAIM_MS).toISOString();
     return {
-      save: { ...dropExpired(newest, now), refreshing: { claim, until } },
+      save: { ...dropExpiredAccess(newest, now), refreshing: { claim, until } },
       value: { ok: true, value: { claim, id, refreshToken, validUntil } },
     };
   };
@@ -116,7 +124,7 @@ function useGrant(held: Held, grant: TokenGrant, newId: string): Edit<Saved> {
   return (newest, now) => {
     // It may not be changed, so the end of the grant cannot be noted.
     if (newest === "other-route") return { save: null, value: "conflict" };
-    const rest = withoutClaim(dropExpired(newest, now), held);
+    const rest = withoutClaim(dropExpiredAccess(newest, now), held);
     const { current, mayBeOpen } = rest;
     // A token that is null was refused to another process while this call waited; the grant is newer.
     const same =
@@ -167,7 +175,7 @@ async function saveRefusal(change: Change, held: Held): Promise<"consent-expired
   await change((newest, now) => {
     judged.result = "conflict";
     if (newest === "other-route") return { save: null, value: null };
-    const stored = dropExpired(newest, now);
+    const stored = dropExpiredAccess(newest, now);
     const rest = withoutClaim(stored, held);
     const { current } = stored;
     if (

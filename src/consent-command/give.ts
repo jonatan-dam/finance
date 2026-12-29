@@ -279,7 +279,7 @@ async function summary(run: Run, used: boolean, works: boolean): Promise<0 | 2> 
   const stored = await loadOrReport(bank);
   const allEnded = stored !== null && !showStatus(bank, stored);
   if (!used) err(notChangedLine(bank.bankId));
-  return works && allEnded && !bank.unreadable ? 0 : 2;
+  return works && allEnded && !bank.unreadable && !bank.otherRoute ? 0 : 2;
 }
 
 // ---- Exceptions ----
