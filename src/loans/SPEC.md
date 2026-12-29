@@ -2504,8 +2504,8 @@ Not planned:
 
 Payment detection (T129). Later pieces, in the order in which they must be built:
 - Built by T147: Loans: find, divide and add up the payments on a loan (the four functions, LP1 to LP12).
-- Follow-up task: Loan command: show the payments, what is unclear and what is missing (spec, then the command). It reads the
-  records as in § How the stored records reach these functions.
+- Specified by T152, not built yet: Loan command: show the payments, what is unclear and what is missing
+  (`src/loan-command/SPEC.md` § Payments, LY1 to LY12). It reads the records as in § How the stored records reach these functions.
 - Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `totalLoanPayments` and
   `yearEndLoanBalance`.
 - Follow-up task: Enable Banking adapter: deliver the payment reference in a field of its own, and compare `kid` with it. Only
