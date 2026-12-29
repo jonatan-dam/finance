@@ -164,8 +164,32 @@ export type Store = {
   readonly consents: ConsentRepository;
   /** The keys of the alerts that were sent (T109, SPEC § Sent alerts). */
   readonly sentAlerts: SentAlertRepository;
+  /** The entered balances of each loan (T128, SPEC § Loan balances). */
+  readonly loanBalances: LoanBalanceRepository;
+  /** The entries about all funds, in one series (T137, SPEC § Investment entries). */
+  readonly investmentEntries: InvestmentEntryRepository;
   /** Closes the database; idempotent. Every repository call after it gives `storage`. */
   close(): void;
+};
+
+// ---- Loan balances (T128): src/store/SPEC.md § Loan balances ----
+
+/** The entered balances of each loan. Entries are only added. Each call is atomic; documents are encrypted at rest. */
+export type LoanBalanceRepository = {
+  /** Every document of the loan, in the order in which they were added; `[]` when there is none. */
+  list(loanId: string): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds one document after all others of the loan. */
+  add(loanId: string, document: unknown): Promise<MoneyResult<null, RepositoryError>>;
+};
+
+// ---- Investment entries (T137): src/store/SPEC.md § Investment entries ----
+
+/** The entries about all funds, in one series. Entries are only added. Each call is atomic; documents are encrypted at rest. */
+export type InvestmentEntryRepository = {
+  /** Every document, in the order in which they were added; `[]` when there is none. */
+  list(): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds the documents after all others, in the order given: all of them or none. */
+  add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>>;
 };
 
 // ---- Pushed lists (T061): src/store/SPEC.md § Pushed lists ----

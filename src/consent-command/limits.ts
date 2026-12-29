@@ -17,6 +17,16 @@ export const MAX_PASTE_LENGTH = 8_192;
 export const STATE_BYTES = 32;
 export const CONSENT_ID_BYTES = 16;
 
+/** Longest refresh token that is stored, in characters (SPEC.md § Stored document of an SB1 bank). */
+export const MAX_REFRESH_TOKEN_LENGTH = 8_192;
+
+/** How long a claim on the refresh counts: more than the longest `request_timeout_ms` that the config allows. */
+export const REFRESH_CLAIM_MS = 660_000;
+
+/** How often the change after a grant is made when it fails, and the wait between two of them, in milliseconds. */
+export const MAX_GRANT_CHANGES = 5;
+export const GRANT_CHANGE_WAIT_MS = 1_000;
+
 /** SQLite busy timeout of the store, in milliseconds; the same as the push command. */
 export const STORE_BUSY_TIMEOUT_MS = 1_000;
 
@@ -25,9 +35,3 @@ export const MAX_SCENARIO_BYTES = 262_144;
 
 /** Length of the store's data key in bytes (src/store/SPEC.md § Encryption). */
 export const STORE_KEY_BYTES = 32;
-
-/** How long the terminal's input must be quiet before a prompt and before the end of a question, in milliseconds. */
-export const QUIET_INPUT_MS = 100;
-
-/** Longest hidden line that is an answer, in characters. */
-export const MAX_HIDDEN_LINE_LENGTH = 16_384;

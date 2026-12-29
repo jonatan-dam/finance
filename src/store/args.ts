@@ -155,7 +155,7 @@ export function checkRevision(revision: unknown): void {
     throw new RangeError("revision must be a safe integer of at least 1");
 }
 
-/** Account and bank ids as in `src/config/SPEC.md` § Validation rules (T061, T065, T071). */
+/** Account, bank and loan ids as in `src/config/SPEC.md` § Validation rules (T061, T065, T071, T128). */
 const CONFIG_ID = /^[a-z0-9][a-z0-9-]*$/;
 
 export function checkAccountId(accountId: unknown): asserts accountId is string {
@@ -166,6 +166,12 @@ export function checkAccountId(accountId: unknown): asserts accountId is string 
 export function checkBankId(bankId: unknown): asserts bankId is string {
   if (typeof bankId !== "string" || !CONFIG_ID.test(bankId))
     throw new RangeError("bankId must match ^[a-z0-9][a-z0-9-]*$");
+}
+
+export function checkLoanId(loanId: unknown): asserts loanId is string {
+  // The type comes first: the pattern alone would accept a list that holds one valid id.
+  if (typeof loanId !== "string" || !CONFIG_ID.test(loanId))
+    throw new RangeError("loanId must match ^[a-z0-9][a-z0-9-]*$");
 }
 
 /** Throws `RangeError` unless `id` is a non-empty string without a lone surrogate (§ Import data). */
@@ -223,4 +229,16 @@ export function serialiseDocument(document: unknown, name = "document"): string 
   }
   if (text === undefined) throw new TypeError(`${name} must be serialisable as JSON`);
   return text;
+}
+
+/**
+ * The JSON text of each element of `documents`, in order (§ Investment entries, T137). Throws `TypeError` unless it
+ * is an array of which every element can be written. The message never says which element was refused.
+ */
+export function serialiseDocuments(documents: unknown): string[] {
+  if (!Array.isArray(documents)) throw new TypeError("documents must be an array");
+  // Not `documents.map`, which skips a hole: here a hole reads as `undefined`, so it is refused.
+  return Array.from(documents as readonly unknown[], (document) =>
+    serialiseDocument(document, "documents"),
+  );
 }

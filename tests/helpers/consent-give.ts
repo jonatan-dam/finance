@@ -25,6 +25,7 @@ import {
   type StoredDoc,
   type StoredLink,
 } from "./consent-command.js";
+import type { AccessDoc } from "./consent-sb1.js";
 import { consentRow, consentRows, openConsent, putConsentRow, sealConsent } from "./consents.js";
 import { docOf, fact } from "./facts.js";
 import { openFilesUnder, tempDir, writeWithMode } from "./files.js";
@@ -189,6 +190,44 @@ export function withoutBankB(doc: JsonObject): void {
   doc.accounts = (doc.accounts as JsonObject[]).filter((a) => a.bank !== BANK);
 }
 
+/**
+ * Takes the SB1 banks, their accounts and the loans that name these out of the config (T156). `writeConfig` keeps
+ * them, because the tests of other commands need them.
+ */
+export function withoutSb1Banks(doc: JsonObject): void {
+  const banks = doc.banks as JsonObject[];
+  const accounts = doc.accounts as JsonObject[];
+  const gone = banks.filter((b) => b.adapter === "sb1").map((b) => b.id);
+  const left = accounts.filter((a) => !gone.includes(a.bank));
+  const ids = left.map((a) => a.id);
+  doc.banks = banks.filter((b) => b.adapter !== "sb1");
+  doc.accounts = left;
+  doc.loans = (doc.loans as JsonObject[]).filter((loan) =>
+    ids.includes((loan.detection as JsonObject).from_account),
+  );
+}
+
+/** Puts the SB1 bank `bank-a` in the config, before the others, with these accounts (T156). */
+export const withBankA =
+  (...accountIds: readonly string[]) =>
+  (doc: JsonObject): void => {
+    (doc.banks as JsonObject[]).unshift({
+      id: "bank-a",
+      adapter: "sb1",
+      institution: "Example Bank A",
+      profile: null,
+      credentials_ref: "secret:bank-a",
+    });
+    const accounts = accountIds.map((id) => ({
+      id,
+      bank: "bank-a",
+      nickname: `nick-${id}`,
+      kind: "checking",
+      on_budget: true,
+    }));
+    (doc.accounts as JsonObject[]).unshift(...accounts);
+  };
+
 /** Leaves no bank on this route, and no settings of its adapter. */
 export function withoutRoute(doc: JsonObject): void {
   withoutBankB(doc);
@@ -249,11 +288,14 @@ function storedOrNone(setup: Setup, bankId: string = BANK): StoredDoc {
   }
 }
 
-/** The documents of every bank that has a row. */
-const allStored = (setup: Setup): StoredDoc[] =>
+/** The documents of every bank that has a row, of either route. */
+export const allDocs = (setup: Setup): StoredDoc[] =>
   existsSync(setup.storePath)
     ? consentRows(setup.storePath).map(({ bankId }) => storedOrNone(setup, bankId))
     : [];
+const isSb1Doc = (doc: object | null): boolean => doc !== null && Object.hasOwn(doc, "route");
+/** Those of the aggregator's route: only they are about sessions. */
+const allStored = (setup: Setup): StoredDoc[] => allDocs(setup).filter((doc) => !isSb1Doc(doc));
 
 /**
  * Another process saves a document for the bank: one synchronous write with the next revision, so it can
@@ -458,6 +500,7 @@ export type World = {
 export type WorldOptions = {
   readonly sessions?: readonly SessionPlan[];
   readonly marked?: boolean;
+  /** Changes the config, which has no SB1 bank before it (T156). */
   readonly config?: (doc: JsonObject) => void;
   /** What is stored before the run; nothing by default. False: there is no store file yet. */
   readonly doc?: unknown;
@@ -469,7 +512,10 @@ export type WorldOptions = {
 
 export async function world(o: WorldOptions = {}): Promise<World> {
   const setup = setUp(o.marked);
-  if (o.config !== undefined) writeConfig(setup, o.config);
+  writeConfig(setup, (doc) => {
+    withoutSb1Banks(doc);
+    o.config?.(doc);
+  });
   if (o.doc !== false)
     await withStore(setup, async (store) => {
       const docs = { ...(o.doc === undefined ? {} : { [BANK]: o.doc }), ...o.others };
@@ -603,7 +649,7 @@ export function unknownSessions(w: World): string[] {
 }
 
 const isEmpty = (doc: StoredDoc): boolean =>
-  doc.current === null && doc.toEnd.length === 0 && doc.mayBeOpen.length === 0;
+  !isSb1Doc(doc) && doc.current === null && doc.toEnd.length === 0 && doc.mayBeOpen.length === 0;
 
 /** `status`, `status --check`, `revoke` or `revoke --forget`: without a terminal, and without a question. */
 export const run = (w: World, args: readonly string[], o: GiveOptions = {}): Promise<Ran> =>
@@ -625,7 +671,7 @@ export async function give(
   let state = "";
   const args = o.args ?? ["give", BANK];
   const forgets = args[0] === "revoke" && args[1] === "--forget" ? (args[2] ?? "") : null;
-  const storedBefore = allStored(setup).flatMap(secretsOfDoc);
+  const storedBefore = allDocs(setup).flatMap(secretsOfDoc);
   const openBefore = [...agg.open.keys()];
   // The files are counted when no other run is going, so runs that overlap do not see each other's.
   if (w.running.count === 0) w.running.openBefore = openFilesUnder(setup.dataDir).length;
@@ -841,6 +887,17 @@ export const OTHER_OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: removed from the store$`),
   new RegExp(`^${ID}: sessions that may be open until ${TIME}: ${N}$`),
 ];
+/** The lines of these commands that only an SB1 bank or its document can give (T156). */
+export const SB1_OUT_FORMS: readonly RegExp[] = [
+  new RegExp(
+    `^${ID}: access that the app no longer uses may last until ${TIME}; end it at the bank by hand$`,
+  ),
+  new RegExp(`^${ID}: checked, active after the end that the app counts$`),
+];
+/** A document of the other route, which every command can find (T156). */
+const OTHER_ROUTE_FORM = new RegExp(
+  `^${ID}: what is stored is for the other route; remove it with revoke --forget$`,
+);
 /** The lines of § Output: those of a `give` that has passed § Start. */
 export const ERR_RUN_FORMS: readonly RegExp[] = [
   /^call (start-authorization|complete-authorization|revoke-session), status ([1-5][0-9]{2}|-), attempt 1$/,
@@ -868,6 +925,12 @@ export const OTHER_ERR_RUN_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: the stored consent cannot be read: (storage|stored-invalid)$`),
   /^stopped by a signal$/,
 ];
+/** The same for an SB1 bank (T156). The other new texts after `check failed: ` have the form of a kind. */
+export const SB1_ERR_RUN_FORMS: readonly RegExp[] = [
+  /^call refresh-tokens, status ([1-5][0-9]{2}|-), attempt 1$/,
+  new RegExp(`^${ID}: check failed: fact-(unknown|invalid) [a-z0-9_]+([.][a-z0-9_]+)+$`),
+  OTHER_ROUTE_FORM,
+];
 /** § Messages. */
 const REFUSAL_FORMS: readonly RegExp[] = [
   /^usage: give <bank> \| status \[--check\] \| revoke \[--forget\] <bank>$/,
@@ -881,17 +944,22 @@ const REFUSAL_FORMS: readonly RegExp[] = [
   /^facts: cannot be read$/,
   /^fact [a-z0-9_]+(\.[a-z0-9_]+)+: (unknown|invalid)$/,
   /^store: [a-z]+(-[a-z]+)*$/,
+  OTHER_ROUTE_FORM,
   /^stopped by a signal$/,
   /^unexpected error$/,
 ];
 export const ERR_FORMS: readonly RegExp[] = [...ERR_RUN_FORMS, ...REFUSAL_FORMS];
-const OTHER_ERR_FORMS: readonly RegExp[] = [...OTHER_ERR_RUN_FORMS, ...REFUSAL_FORMS];
+const OTHER_ERR_FORMS: readonly RegExp[] = [
+  ...OTHER_ERR_RUN_FORMS,
+  ...SB1_ERR_RUN_FORMS,
+  ...REFUSAL_FORMS,
+];
 
 /** The bank's address is the line after `OPEN_THIS`; it is the only line without a form. */
 const isAddress = (out: readonly string[], i: number): boolean => out[i - 1] === OPEN_THIS;
 
 function wrongLines(isGive: boolean, out: readonly string[], err: readonly string[]): string[] {
-  const outForms = isGive ? OUT_FORMS : OTHER_OUT_FORMS;
+  const outForms = isGive ? OUT_FORMS : [...OTHER_OUT_FORMS, ...SB1_OUT_FORMS];
   const errForms = isGive ? ERR_FORMS : OTHER_ERR_FORMS;
   const wrongOut = out.filter((l, i) => !isAddress(out, i) && !outForms.some((f) => f.test(l)));
   const wrongErr = err.filter(
@@ -935,8 +1003,20 @@ export function secretsOf(w: World): {
   };
 }
 
+/** The refresh tokens, claim, account keys and match keys of a stored document of an SB1 bank (T156). */
+function secretsOfAccess(doc: Partial<AccessDoc>): string[] {
+  const { current, refreshing, unlinked } = doc;
+  return [
+    current?.refreshToken,
+    ...(current?.links ?? []).flatMap(({ accountKey, matchKey }) => [accountKey, matchKey]),
+    refreshing?.claim,
+    unlinked?.refreshToken,
+  ].filter((text): text is string => typeof text === "string" && text !== "");
+}
+
 /** The session ids, uids and match keys of a stored document, which may be one that is not valid. */
 function secretsOfDoc(doc: Partial<StoredDoc> | null): string[] {
+  if (isSb1Doc(doc)) return secretsOfAccess(doc as unknown as Partial<AccessDoc>);
   const { current, toEnd } = doc ?? {};
   return [
     ...(current == null ? [] : [current.sessionId]),

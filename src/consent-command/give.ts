@@ -34,6 +34,7 @@ import {
   UNEXPECTED,
 } from "./output.js";
 import { readBankAddress, readPaste } from "./paste.js";
+import { randomText } from "./random-text.js";
 import type { GiveReady } from "./start.js";
 import {
   addPossibleSession,
@@ -42,7 +43,6 @@ import {
   removeSession,
   stopUsing,
 } from "./stored-changes.js";
-import type { ConsentCommandIo } from "./types.js";
 
 /** How far the run has come; an exception is handled by it. */
 type Progress = {
@@ -101,12 +101,6 @@ async function ask({ io }: Run, prompt: string, hidden: boolean): Promise<string
   if (io.stopped()) return null;
   const answer = await io.ask(prompt, { hidden });
   return io.stopped() ? null : answer;
-}
-
-function randomText(io: ConsentCommandIo, count: number, encoding: "base64url" | "hex"): string {
-  const bytes = io.randomBytes(count);
-  if (bytes.length !== count) throw new RangeError("randomBytes gave another number of bytes");
-  return Buffer.from(bytes).toString(encoding);
 }
 
 // ---- Steps 1 to 3 ----
@@ -285,7 +279,7 @@ async function summary(run: Run, used: boolean, works: boolean): Promise<0 | 2> 
   const stored = await loadOrReport(bank);
   const allEnded = stored !== null && !showStatus(bank, stored);
   if (!used) err(notChangedLine(bank.bankId));
-  return works && allEnded && !bank.unreadable ? 0 : 2;
+  return works && allEnded && !bank.unreadable && !bank.otherRoute ? 0 : 2;
 }
 
 // ---- Exceptions ----

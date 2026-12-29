@@ -83,10 +83,11 @@ export function backupOptions(
 export const ID_MARKERS = {
   account: "acctmarker-v4k",
   bank: "bankmarker-j8p",
+  loan: "loanmarker-q5d",
   scenario: "scnmarker-t2h",
 } as const;
 
-/** Writes data to every repository. Every document, and the list of sent alerts, holds the document marker. */
+/** Writes data to every repository. In each of them a document, or the list, holds the document marker. */
 export async function fillStore(store: Store): Promise<void> {
   const mark = MARKERS.document;
   okOf(await store.scenarios.create(ID, docA()));
@@ -96,6 +97,14 @@ export async function fillStore(store: Store): Promise<void> {
   okOf(await store.imports.commit(ID_MARKERS.account, 0, oneOfEach(mark)));
   okOf(await store.consents.save(ID_MARKERS.bank, 0, { _synthetic: true, session: mark }));
   okOf(await store.sentAlerts.save(0, [`other:${mark}`]));
+  okOf(await store.loanBalances.add(ID_MARKERS.loan, { _synthetic: true, note: mark }));
+  okOf(await store.loanBalances.add(ID_MARKERS.loan, { _synthetic: true, note: "second" }));
+  okOf(
+    await store.investmentEntries.add([
+      { _synthetic: true, note: mark },
+      { _synthetic: true, note: "second" },
+    ]),
+  );
 }
 
 /** What every repository reads for the ids of `fillStore`. */
@@ -107,6 +116,8 @@ export async function readEverything(store: Store) {
     bankIds: okOf(await store.consents.bankIds()),
     consent: okOf(await store.consents.get(ID_MARKERS.bank)),
     alerts: okOf(await store.sentAlerts.get()),
+    loanBalances: okOf(await store.loanBalances.list(ID_MARKERS.loan)),
+    investmentEntries: okOf(await store.investmentEntries.list()),
   };
 }
 

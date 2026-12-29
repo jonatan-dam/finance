@@ -162,34 +162,34 @@
       "status": "current",
       "label": "V",
       "source": {
-        "title": "SpareBank 1 open API tutorials",
-        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
       "trigger": null,
-      "notes": ""
+      "notes": "The example answer in the guide has expires_in 15552000, which does not fit 10 minutes. The earlier end counts (src/adapters/sb1/SPEC.md)."
     },
     {
       "id": "sb1.personal_client.refresh_token_lifetime",
-      "value": "30",
+      "value": "365",
       "unit": "days",
       "applies_from": null,
       "applies_to": null,
       "status": "current",
       "label": "V",
       "source": {
-        "title": "SpareBank 1 open API tutorials",
-        "url": "https://github.com/SpareBank1/sb1-open-api-tutorial",
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
       "trigger": "Observe one refresh cycle",
-      "notes": "An older SpareBank 1 page said 6 months [U]."
+      "notes": "The tutorials of 2024 said 30 days, and an older SpareBank 1 page 6 months. The guide has no date; it was read on 2026-12-29."
     },
     {
       "id": "sb1.personal_client.refresh_rolls_forward",
@@ -205,10 +205,10 @@
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "Whether refreshing extends access indefinitely is unknown."
+      "notes": "Whether refreshing extends access indefinitely is unknown. The tutorials (last changed 2024-03-26) say only that the refresh token gives a new access token. The guide in the developer portal (read 2026-12-29) shows a new refresh token in the answer to a refresh and says that a refresh token is valid for 365 days, but not whether the new one has a period of its own."
     },
     {
       "id": "sb1.personal_client.documented_apis",
@@ -243,10 +243,10 @@
         "publisher": "SpareBank 1",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-01-28",
       "trigger": null,
-      "notes": "The tutorials mention no sandbox."
+      "notes": "SpareBank 1 removed the sandbox instructions from its tutorials (2021-11-25 and 2024-03-25), but the repository description and a code comment still mention one. No source says whether one exists now."
     },
     {
       "id": "enable_banking.restricted_mode.terms",
@@ -1098,10 +1098,10 @@
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-29",
+      "next_check": "2027-03-29",
       "trigger": null,
-      "notes": "Do not commit the file; fetch it with a checksum."
+      "notes": "Do not commit the file; fetch it with a checksum. Checked 2026-12-29: the publisher's table pages (Norwegian and English) state no licence or reuse terms, and none were found on its other pages that were read or in its trekktabell repository on GitHub. General law, not terms for this file: offentleglova § 7 lets information that the public has a right to access be used for any purpose, unless other law or a third party's right prevents it; åndsverkloven § 14 leaves decisions and some other texts of public authorities without copyright, and § 24 applies § 14 to databases. That these cover the table file is an inference [U]. Dataforvaltningsloven (LOV-2026-06-19-36, § 5 and § 13) has new rules on reuse and licences; no commencement date was found."
     },
     {
       "id": "tax.random_work_income_deduction",
@@ -1556,6 +1556,82 @@
     },
     {
       "id": "sb1.personal_client.pending_transactions",
+      "value": "bookingStatus has the value PENDING; whether all reserved items are returned, and what stays the same when an item is booked, is not stated",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "The value must begin with 'yes, all' before pendingComplete can be true (T133). The ids of items are in sb1.personal_client.api.transaction_fields (T004)."
+    },
+    {
+      "id": "sb1.personal_client.api.authorize_url",
+      "value": "https://api.sparebank1.no/oauth/authorize",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: news on the front page",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-03-31",
+      "trigger": null,
+      "notes": "Only the https address that the user opens in a browser to log in, without a query and with no other text, so that code can read it (T133, option authorizeUrl). The host api-auth.sparebank1.no of the tutorials is planned to be phased out by the end of March 2027."
+    },
+    {
+      "id": "sb1.personal_client.api.token_url",
+      "value": "https://api.sparebank1.no/oauth/token",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: news on the front page",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-03-31",
+      "trigger": null,
+      "notes": "Only the https address at which a code is exchanged for tokens and a refresh token is used, without a query and with no other text, so that code can read it (T133, option tokenUrl). The host api-auth.sparebank1.no of the tutorials is planned to be phased out by the end of March 2027."
+    },
+    {
+      "id": "sb1.personal_client.api.client_authentication",
+      "value": "body",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Exactly 'body' (form fields client_id and client_secret) or 'basic' (HTTP Basic), with no other text (T133, option clientAuthentication). L because the guide has no date and the official Python tutorial (2024-03-26) uses basic."
+    },
+    {
+      "id": "sb1.personal_client.api.login_scope",
       "value": "unknown",
       "unit": "text",
       "applies_from": null,
@@ -1564,9 +1640,388 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2027-01-10",
+      "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "Whether the Transactions API returns pending (reserved) items, and which id fields they carry and keep when booked (T004)."
+      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). Both official tutorials log in without a scope (read 2026-12-28), but they do not say that no scope exists, so it is not known whether read-only access can be asked for. The developer portal (read 2026-12-29) logs in without a scope and names none on any page that was read, and its FAQ says that the tokens can be used to transfer money. The owner decided on 2026-12-29 to keep this unknown, so no login starts."
+    },
+    {
+      "id": "sb1.personal_client.api.bank_parameter",
+      "value": "finInst",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Only the name of the parameter with which the login address names the bank within the group, or exactly 'none' when there is none. Never a value for one bank: that is instance config (T133, option bankParameter). The official Python tutorial (2024-03-26) calls it optional."
+    },
+    {
+      "id": "sb1.personal_client.api.grant_refused_codes",
+      "value": "invalid_grant",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "RFC 6749, The OAuth 2.0 Authorization Framework, section 5.2",
+        "url": "https://www.rfc-editor.org/rfc/rfc6749.html",
+        "publisher": "IETF",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Every value of the field error in an answer of the token address that means that the code or the refresh token is not valid or has ended, separated by one space and with no other text (T133, option grantRefusedCodes). L because this is the code of the standard: the developer portal names no code and says that errors in the OAuth flow are often a generic message. A third-party client also looks for it. The owner accepted L on 2026-12-29. To check at the first refused refresh. The RFC is from October 2012."
+    },
+    {
+      "id": "sb1.personal_client.api.login_request",
+      "value": "login: client_id, state, redirect_uri, finInst, response_type=code; redirect after an approval: code, state; exchange: POST form with client_id, client_secret, code, grant_type=authorization_code, state, redirect_uri; refresh: POST form with client_id, client_secret, refresh_token, grant_type=refresh_token; PKCE and the redirect after a refusal are not described",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "The code is valid for 2 minutes. The field state in the exchange comes on top of RFC 6749; whether it is required is not stated, and the app does not send it (src/adapters/sb1/SPEC.md, Open questions). L because the guide has no date."
+    },
+    {
+      "id": "sb1.personal_client.api.token_answer",
+      "value": "access_token, token_type, expires_in, refresh_token, state and fields that are not named, after an exchange and after a refresh; a refresh gives a new refresh token",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Not stated: which fields are always present, and whether the old refresh token still works after a refresh. L because the guide has no date (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.refresh_end_field",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Only the name of the field of a token answer that holds the number of seconds until the refresh token ends, or exactly 'none' when there is no such field (T133, option refreshEndField). The example in the guide (read 2026-12-29) names no such field but shows that there are more fields."
+    },
+    {
+      "id": "sb1.personal_client.api.revocation",
+      "value": "by hand: delete the client in the developer portal; a logout address /oauth/logout with id_token_hint and post_logout_redirect_uri exists, but whether it ends the refresh token is not stated",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Whether the API has a request that ends the access is therefore still open (T133, T134). L because the guide has no date."
+    },
+    {
+      "id": "sb1.personal_client.api.new_login_effect",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Whether a new login of the same client and user ends the access of an earlier login, and whether using a refresh token that was already replaced ends the whole access (T134). The parts of the official tutorials and example code that were read on 2026-12-28 say nothing about either; the API documentation is behind a login and was not read. The guide and the FAQ (read 2026-12-29) say nothing about either."
+    },
+    {
+      "id": "sb1.personal_client.api.base_url",
+      "value": "https://api.sparebank1.no",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Accounts, version 5",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "Only the https origin of the Accounts and Transactions APIs, without a path or trailing slash and with no other text, so that code can read it (T133, option baseUrl)."
+    },
+    {
+      "id": "sb1.personal_client.api.accept_header",
+      "value": "application/vnd.sparebank1.v1+json; charset=utf-8",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "Only the value of the accept header that the Accounts and Transactions APIs ask for, with no other text (T133, option accept). The page Accounts shows the same value; the FAQ has v5 in its example for accounts."
+    },
+    {
+      "id": "sb1.personal_client.api.accounts_request",
+      "value": "/personal/banking/accounts?includeNokAccounts=true&includeCurrencyAccounts=true&includeBsuAccounts=true&includeCreditCardAccounts=true&includeAskAccounts=true&includePensionAccounts=true",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Accounts, version 5",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "Only the path and query of the GET request that lists the user's accounts, starting with a slash and with no other text (T133, option accountsRequest). Without a query, credit cards, ASK accounts and pension agreements are not listed."
+    },
+    {
+      "id": "sb1.personal_client.api.balance_request",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Only the path and query of the GET request for the balance of one account, starting with a slash, with {account} where the account's id goes and with no other text (T133, option balanceRequest). The page Accounts (updated 2026-12-18) has no such GET request: the balance is in the list of accounts, and in the answer to a POST."
+    },
+    {
+      "id": "sb1.personal_client.api.transactions_request",
+      "value": "/personal/banking/transactions?accountKey={account}&fromDate={from}&toDate={to}",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "Only the path and query of the GET request for the transactions of one account in a range of days, starting with a slash, with {account}, {from} and {to} where the account's id and the days (YYYY-MM-DD) go and with no other text (T133, option transactionsRequest)."
+    },
+    {
+      "id": "sb1.personal_client.api.account_id_stable",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Whether the id with which an account is asked for stays the same after a refresh and after a new login: exactly 'yes' only when the source says so for both, else 'no' (T133, option accountKeyStable). The id is the field key of an account; the official tutorials do not say how long it stays the same (read 2026-12-28). The page Accounts (updated 2026-12-18) does not say it either."
+    },
+    {
+      "id": "sb1.personal_client.api.account_fields",
+      "value": "list accounts, with a list errors beside it; per account key, name (own name), owner.name (holder), accountNumber and currencyCode, all text; owner is absent for credit cards and pension agreements; kinds: NOK, currency, BSU, credit card, ASK, pension",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Accounts, version 5",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "Credit cards that cannot be fetched are left out without a failed request. The key of a credit card or a pension agreement does not work in the other requests of the Accounts API. The answer also holds data about the holder that the app does not need (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.transaction_pages",
+      "value": "no request for a next page; rowLimit is the maximum number of items returned; the days filter on the date when the transaction was performed, in Norwegian time; the default of rowLimit, whether both days are included and how far back the history goes are not stated",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "The export to CSV takes at most 5 years at a time and has booked items only (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.transaction_fields",
+      "value": "list transactions, with an optional errors beside it; per item always id, source, bookingStatus, transactionTitle and canShowDetails; optional date, interestDate, amount, currencyCode, accountCurrency, description, remoteAccountName, remoteAccountNumber, typeCode and nonUniqueId; the id is not persistent and may change over sessions",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "bookingStatus has PENDING in the example; the page as read does not list its other values. A third-party copy of the bank's specification has PENDING and BOOKED [L]. errors has CREDIT_ACCOUNTS_FAILED in the example, so a list can be incomplete in an answer that did not fail (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.amount_format",
+      "value": "JSON number, two decimals in the examples; the sign of money out is not stated, and there is no field for the direction; an account has currencyCode, a transaction has the optional currencyCode, currencyAmount and accountCurrency",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Not stated: in which currency amount is when the account and the purchase have different ones. The sign is checked by hand after the first login (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.date_format",
+      "value": "in the list of transactions a JSON number, milliseconds since 1970; in the details of one transaction YYYY-MM-DD; the days in a request are YYYY-MM-DD in Norwegian time",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-17"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-06-29",
+      "trigger": null,
+      "notes": "The page does not name the unit. The example 1612738800000 is only a sensible date in milliseconds: midnight at the start of 2021-02-08 in Norway (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.balance_fields",
+      "value": "in the list of accounts: balance and availableBalance, both always present, in currencyCode, without a date; whether balance is the booked one, whether either includes pending items and the sign when the account owes money are not stated",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "V",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Accounts, version 5",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "There is also POST /personal/banking/accounts/balance with the account number in the body, which gives only accountBalance (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.error_responses",
+      "value": "token address: often a generic message; APIs: 429 when the quota is used, 404 for an account key that is unknown or belongs to somebody else; body with a list errors of code, message, traceId and httpCode; an access token or refresh token that has ended is not described",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: API page Accounts, version 5",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": "2026-12-18"
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "404 and the body are on the page Accounts, 429 in the FAQ, the generic message in the guide; the last two have no date. retry-after is not mentioned. The page Transactions names no statuses (T133)."
+    },
+    {
+      "id": "sb1.personal_client.api.request_limits",
+      "value": "normally 60 requests each hour for each API; whether automatic calls without the user are allowed is not stated",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SpareBank 1 Developer Portal: Frequently Asked Questions",
+        "url": "https://developer.sparebank1.no/",
+        "publisher": "SpareBank 1",
+        "published": null
+      },
+      "checked_on": "2026-12-29",
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
       "id": "enable_banking.api.base_url",
@@ -1918,6 +2373,34 @@
       "next_check": "2027-03-26",
       "trigger": null,
       "notes": "Placeholder from T085 (balance check). For the balance_type codes of enable_banking.api.balances: which ones include pending items, what sign the amount has when the account owes money, and what reference_date means."
+    },
+    {
+      "id": "enable_banking.api.transaction_payment_reference",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-28",
+      "trigger": null,
+      "notes": "Placeholder from T129 (loan payment detection). Whether the transaction schema of the API has a field for a structured payment reference (in Norway the KID), apart from remittance_information, and what the field is called."
+    },
+    {
+      "id": "payments.norway.iban_format",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": "2026-12-28",
+      "next_check": "2027-03-28",
+      "trigger": null,
+      "notes": "Placeholder from T129 (loan payment detection). How a Norwegian IBAN is built: its length, the country code and check digits, and whether the rest is exactly the 11-digit national account number."
     },
     {
       "id": "lending.regulation.in_force",

@@ -159,13 +159,17 @@ export function startStandIn(
   return { copy, command: startCheck({ env: {} }, { ...start, main: copy.main }) };
 }
 
-/** Runs the repository's own main.ts with stdout to this path: a regular file, or a device such as /dev/null. */
+/**
+ * Runs the repository's own main.ts with stdout to this path: a regular file, or a device such as /dev/null. `main` is
+ * the entry file of another command, relative to the repository.
+ */
 export async function runWithStdoutTo(
   path: string,
   setup: Setup,
   args: readonly string[],
+  main: string = MAIN,
 ): Promise<Ended & { readonly err: string }> {
-  const program = mainFile(MAIN);
+  const program = mainFile(main);
   const fd = openSync(path, "w");
   try {
     const child = spawn(process.execPath, [FLAG, program, ...args], {

@@ -154,7 +154,7 @@ describe("RS3 the restored store works, and the original stays as it is", () => 
 
 describe("RS4 a store of an older schema version is restored as it is, and openStore migrates it", () => {
   for (const [version, make] of OLDER_STORES) {
-    it(`version ${String(version)}: the new file has its version, tables and rows; openStore then gives version 5 with the same scenario`, async () => {
+    it(`version ${String(version)}: the new file has its version, tables and rows; openStore then gives version 7 with the same scenario`, async () => {
       const dir = tempDir();
       make(storePath(dir));
       const setup = await withBackup(withBackupDir(dir));
@@ -168,7 +168,7 @@ describe("RS4 a store of an older schema version is restored as it is, and openS
       expect(okOf(await store.scenarios.list())).toHaveLength(1);
       expect(okOf(await store.scenarios.get(ID))).toStrictEqual({ ...OLD_SCENARIO, revision: 1 });
       store.close();
-      expect(userVersion(path)).toBe(5);
+      expect(userVersion(path)).toBe(7);
     });
   }
 });
@@ -246,12 +246,12 @@ describe("RS12 Synthetic examples › Restore, RE1–RE17 in order", () => {
     // RE15
     await expectNothingRestored(D, R({ storePath: P }), "already-exists");
     // RE16
-    const version6 = sealedByTest(changedCopy(P, "PRAGMA user_version = 6"));
-    const later = file("version-6.enc", version6);
+    const version8 = sealedByTest(changedCopy(P, "PRAGMA user_version = 8"));
+    const later = file("version-8.enc", version8);
     await expectNothingRestored(D, R3({ backupPath: later }), {
       kind: "schema-too-new",
-      found: 6,
-      supported: 5,
+      found: 8,
+      supported: 7,
     });
     expect(namesIn(target)).toEqual(["one.db", "two.db-journal"]);
     // RE17

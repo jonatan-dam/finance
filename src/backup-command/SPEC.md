@@ -404,7 +404,7 @@ read.
 
 #### Output of a restore
 
-On `out`, only when a store was restored, exactly these 12 lines, each one call of `out`:
+On `out`, only when a store was restored, exactly these 14 lines, each one call of `out`:
 
 ```text
 store restored: <n> bytes
@@ -414,6 +414,8 @@ This store does not know what happened after the backup was written:
 - Pushes: an entry that was pushed since then and deleted in Actual can come back. An entry of a pending item that is unknown here stays in Actual.
 - Alerts: an alert that was sent since then can be sent again.
 - Scenarios: changes since then are gone.
+- Loan balances: entries since then are gone, corrections and withdrawals included, so an older balance can count again. Enter them again.
+- Investments: entries since then are gone, corrections and withdrawals included, so an older entry can count again. Enter them again.
 Next steps, in this order, before a scheduler runs any command again:
 1. pnpm finance:consent status --check, and give a consent again where it is not active
 2. pnpm finance:import
@@ -423,6 +425,10 @@ Next steps, in this order, before a scheduler runs any command again:
 
 `<n>` is `bytes` of the result, a decimal integer without separators. All other text is fixed: the command does not look into the store, so it
 names every point also when it does not apply. The points are those of `src/store/SPEC.md` §Restore, "What an older store means".
+
+The lines about loan balances and investments were added by T145; before it there were 12 lines. They are printed too when the store holds no such
+entries, and when its version has no table for them. They name no command, and entering the entries again is not one of the next steps: the
+import, the check and the push do not read them.
 
 Step 1 has `--check` for a reason. Renewing a consent ends the session of the earlier one. So when a consent was renewed after the backup, this
 store holds a session that has ended, with an end date that may still be to come. `status` alone then calls it usable [V] (read in
@@ -577,13 +583,14 @@ and no automated test does it. It uses synthetic data only: the test store, the 
 scheduler and no planner page uses the test store.
 
 The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T122: never a path, host,
-key, file size or real value. Lines that `pnpm` itself adds do not count in any step.
+key, file size or real value. Lines that `pnpm` itself adds do not count in any step. Row R3 of that table still says 12 lines, the number before
+T145; the 14 lines in the table below hold.
 
 | # | Step | Expected |
 |---|---|---|
 | R1 | In a terminal, run `pnpm finance:check --show-imports` and `pnpm finance:consent status` and keep what they show. Then `pnpm finance:backup` | the backup command prints its one line with the name of the new backup |
 | R2 | `node --disable-sigusr1 src/backup-command/restore-main.ts <that name>`, then `echo $?`, while the test store is still there | only the line of `already-exists` (§Messages of a restore); 2; the test store is unchanged |
-| R3 | Move the test store to another directory, with its journal when there is one. Run no other command. Then `pnpm finance:restore <that name>` and `echo $?` | only the 12 lines of §Output of a restore; 0 |
+| R3 | Move the test store to another directory, with its journal when there is one. Run no other command. Then `pnpm finance:restore <that name>` and `echo $?` | only the 14 lines of §Output of a restore; 0 |
 | R4 | List the directory of the store with hidden files, modes and sizes | the new store has mode `-rw-------` and the size of the first line of R3; no temporary file |
 | R5 | Run the two commands of R1 that show the store again, on the same day | the same lines as in R1 |
 | R6 | Read the output of R2 and R3 | no path, key, account, amount or other financial data |
@@ -624,7 +631,8 @@ an exported function of `src/store` or `src/secret-refs` that records its calls.
       command gives 2, that line on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret files
       (`same-key`); a missing backup directory, which is still missing afterwards (`directory-missing`); a store path without a file, where
       none is made (`store-missing`); synthetic text as the store file (`store-unreadable`); an empty store file (`not-a-store`); another
-      store key (`wrong-key`); and a store with `user_version` 6 (`schema-too-new`).
+      store key (`wrong-key`); and a store with `user_version` 6 (`schema-too-new`). Amended in T128: the two versions are 7 and 6, and the
+      store that is too new has `user_version` 7. Amended in T137: they are 8 and 7, and that store has `user_version` 8.
 - [ ] BC8 With a wrapper around `writeStoreBackup`, a command calls it once, with exactly the arguments of §Order of a command, and `now` once.
       When the command is refused, neither is called.
 - [ ] BC9 With a wrapper around `writeStoreBackup` that returns a promise which is not settled yet, both key arrays of the call hold only zeros
@@ -720,7 +728,7 @@ BC2 to BC12 and BE1 to BE12 still hold.
 - [ ] BR6 With two backups of two different states in the directory, the store that comes back is that of the name in the argument, for the older
       and for the newer one. A backup of a store of version 4 gives 0, and the new file still has version 4.
 - [ ] BR7 `restoreErrorLine` gives exactly the text of §Messages of a restore for every `kind`, with `<found>` 2 and `<supported>` 1 for
-      `format-too-new`, and 6 and 5 for `schema-too-new`.
+      `format-too-new`, and 6 and 5 for `schema-too-new` (7 and 6 since T128, 8 and 7 since T137).
 - [ ] BR8 A command gives 2, the line of the error on `err` and nothing on `out`, with both directories unchanged, for: equal keys in the two secret
       files (`same-key`); a missing directory of the store, which is still missing afterwards (`directory-missing`); a store that was not moved
       away (`already-exists`); only an empty file at the path of the store followed by `-journal` (`journal-exists`); a good name without a file,
@@ -790,6 +798,31 @@ moved away. "Unchanged" is meant as in Backup command (T118). BC2 to BC12, BE2 t
 
 Not a test: every step of §Check by hand of a restore is done by the user of the app before first use.
 
+### Lines about entered data after a restore (T145)
+
+Tests are set up as in Restore command (T121) and Entry file of the restore (T122). BC2 to BC12, BE2 to BE12, BR1 to BR12 and RP1 to RP12 still
+hold; where they, E16 or E29 name the lines of §Output of a restore, the 14 lines are meant. No signature, message, exit code or import changes.
+
+The test-writer changes these approved files, and only for the two new lines and for 14 in the place of 12. The implementer changes no test.
+
+- `tests/helpers/restore-command.ts`: the list in `restoredLines`, and its comment.
+- `tests/helpers/restore-entry.ts`: the comment of `expectRestored`.
+- `fixtures/backup-command/restore-entry-examples.json`: `out` of E29.
+- `src/backup-command/restore.run.test.ts`: the title of the test of BR5, and the number of lines it expects.
+- `src/backup-command/restore-entry.start.test.ts`: the title of the test of RP4.
+- `src/backup-command/restore-entry.signals.test.ts`: the message in the test of RP7 that names the 12 lines.
+
+New tests for RN1 to RN3 go in a new test file or in `src/backup-command/restore.output.test.ts`, whose tests stay as they are.
+
+- [ ] RN1 A restore with code 0 calls `out` exactly 14 times, with exactly the lines of §Output of a restore in that order: line 7 is about scenarios,
+      line 8 about loan balances, line 9 about investments, and line 10 begins the next steps. The test has the text of lines 8 and 9 written out.
+- [ ] RN2 Lines 2 to 14 are the same after the restore of a store with one scenario and no loan balance or investment entry, of a store with data in
+      every repository, and of a store of version 4, which has no table for such entries.
+- [ ] RN3 After the restore of a store with data in every repository, no line holds the marker in the documents of its loan balances and investment
+      entries, or the marker that is the id of its loan.
+- [ ] RN4 The repository's own `restore-main.ts` gives the 14 lines on stdout, nothing on stderr and exit code 0 for E29.
+- [ ] RN5 The refusal of E18 and the error of E17 still give nothing on `out`, and their line and exit code are unchanged.
+
 ## Invariants
 
 Property tests with generated arguments, environments, configs with and without `backup`, paths, keys and times:
@@ -822,6 +855,8 @@ Of the restore command (T121), property tests with generated arguments, scenario
   the environment and the config are.
 - With code 0 there are exactly the lines of §Output of a restore on `out` and none on `err`. With code 1 or 2 there is no line on `out` and at
   least one on `err`, with code 2 exactly one, and the directory of the store is unchanged.
+- With code 0 every line but the first is the same, whatever the store holds (T145). The property tests that compare a restore with the lines of
+  §Output of a restore cover this, so no new one is needed.
 - The backup directory is the same before and after a command, whatever its code.
 - No line holds an argument that has a marker, or a key as hex.
 
@@ -856,7 +891,7 @@ Every file and fixture carries `"_synthetic": true` where it has a place for it.
 | E7 one key for both | `backup-key` is `07` repeated 32 times | nothing | `no backup written: same-key, the store key and the backup key are the same` | 2 |
 | E8 disk not mounted | `<B>` does not exist | nothing; `<B>` still does not exist | `no backup written: directory-missing, backup.dir is not an existing directory, and it is never created` | 2 |
 | E9 no store | `store-path` names a file that does not exist | nothing; no store has been made | `no backup written: store-missing, there is no store file` | 2 |
-| E10 newer store | the test has set `user_version` of the store to 6 | nothing | `no backup written: schema-too-new, the store has version 6, and this app knows up to version 5` | 2 |
+| E10 newer store | the test has set `user_version` of the store to 8 (6 before T128, 7 before T137) | nothing | `no backup written: schema-too-new, the store has version 8, and this app knows up to version 7` (6 and 5 before T128, 7 and 6 before T137) | 2 |
 
 Entry file (T120), started as a process with the same setup, but with the real clock. Lines on stderr are shown without `finance backup: `:
 
@@ -873,7 +908,7 @@ store was moved away. `args` is `[F]`. Lines on stderr are shown without `financ
 
 | # | Situation | stdout | stderr | Exit |
 |---|---|---|---|---|
-| E16 a restore | the setup | the 12 lines of §Output of a restore, the first one `store restored: <N> bytes` | nothing | 0 |
+| E16 a restore | the setup | the 14 lines of §Output of a restore, the first one `store restored: <N> bytes` | nothing | 0 |
 | E17 a store is there | E16 again, directly after it | nothing; the store is unchanged | `no store restored: already-exists, something has the name of the store already; move it away first, together with its files that end in -journal, -wal or -shm` | 2 |
 | E18 no name | `args` is `[]` | nothing | `give the name of one backup in backup.dir, without a path: store-backup-<YYYYMMDD>T<HHMMSS>Z.enc` | 1 |
 | E19 a path | `args` is one argument, the path of `F` | nothing | as E18 | 1 |
@@ -935,7 +970,8 @@ Not part of the restore command:
 - Replacing, moving or deleting a store or a journal that exists, and creating the directory of the store.
 - Choosing a backup, listing the backups, a file outside `backup.dir`, and an argument for another place of the store.
 - Correcting the content of a restored store, restoring a part of it, migrating it, and only checking a backup.
-- Looking at what the store holds, to name only the points that apply, and running the next steps.
+- Looking at what the store holds, to name only the points that apply or to count entries, and running the next steps.
+- Naming a command or page that enters loan balances or investment entries (T145; §Open questions).
 - Removing a temporary file that a stopped restore left behind.
 - Starting a restore without a person, a question to confirm it, and a service or timer file for it (T122).
 - Finding out whether another command of the app or the planner page is running, and stopping it (T122).
@@ -969,6 +1005,8 @@ Not part of the restore command:
   kind for both [V] (read in `src/store/SPEC.md`, RS8). Whether the message must name the directory shows in use [U] (T121).
 - The fixed lines after a restore name commands of `package.json`. When a script gets another name, the lines must change too, and no test notices
   it [U] (T121).
+- Whether the lines about loan balances and investments should name the command or page that enters them, once there is one [U]. Recommended: not
+  now. The lines say what to do without it, and a name in a fixed text can go out of date (T145).
 - A restore that a signal ends after the store has its name prints none or only some of its lines, so the user of the app may miss the next steps [L].
   Accepted for now: the moment is short, and §Entry file of the restore says what to do then [U] (T122).
 - Nothing checks that no other command or planner page runs during a restore; it is only a requirement (§Starting a restore) [U]. Accepted for now: a

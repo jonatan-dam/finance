@@ -121,6 +121,8 @@ export type BankConfig = {
   readonly credentials_ref: SecretRef;
   /** The bank as the aggregator lists it; present exactly when `adapter` is `enable-banking` (T011). */
   readonly aspsp?: AspspConfig;
+  /** Names the bank within its group at the login of the SB1 route; only on a bank with `adapter` `sb1` (T154, § SB1 route options). */
+  readonly bank_key?: string;
 };
 
 /** Bank name and country at the aggregator, used to start consent (T011). */
@@ -131,9 +133,11 @@ export type AspspConfig = {
   readonly country: string;
 };
 
-/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
+/** Adapter settings by route. `enable_banking` is required when any bank uses that route (T011); `sb1` is always optional (T154). */
 export type AdaptersConfig = {
   readonly enable_banking?: EnableBankingConfig;
+  /** Settings for the SB1 route; the type is in § SB1 route options (T154). */
+  readonly sb1?: Sb1Config;
 };
 
 /** Settings for the Enable Banking route (`src/adapters/enable-banking/SPEC.md` §Config options, T011). */
@@ -314,7 +318,8 @@ export type StoreConfig = {
     `actual.server_url`. A missing value or a non-string gives one too.
 - Shared character, host and port rules for `actual.server_url` and
   `adapters.enable_banking.redirect_url` (T030). They are checked on the raw string, in addition to
-  each field's own rules, and are the same for both fields. The *authority* is the text after `//` up
+  each field's own rules, and are the same for both fields. Since T154 `adapters.sb1.redirect_url`
+  follows the whole rule of `adapters.enable_banking.redirect_url`, these parts included. The *authority* is the text after `//` up
   to the first `/` or `?`, or to the end of the string. The *host* is the authority up to its first
   `:`, or the whole `[...]` part when the authority starts with `[`.
   - Every character of the value is ASCII: none is above U+007F. With the whitespace and control rule,
@@ -352,8 +357,8 @@ export type StoreConfig = {
 - Cross-references (`invalid-reference`): `banks[].profile` names a key of `profiles`;
   `accounts[].bank` names a bank id; `loans[].detection.from_account` names an account id.
 - Enable Banking options (T011), all `invalid-schema`:
-  - `adapters` is an optional top-level object. Its only key is `enable_banking`, which is optional.
-    When the input has no `adapters`, the returned config has `adapters: {}`.
+  - `adapters` is an optional top-level object. Its keys are `enable_banking` and, since T154, `sb1`
+    (§ SB1 route options). Both are optional, and any other key is rejected. When the input has no `adapters`, the returned config has `adapters: {}`.
   - When at least one bank has `adapter: "enable-banking"`, `adapters.enable_banking` is required. A
     missing one is reported at `adapters.enable_banking`, also when `adapters` itself is absent.
     When no bank uses that route, `adapters.enable_banking` may still be present, and it is validated
@@ -392,6 +397,7 @@ export type StoreConfig = {
   - `planner` and `planner_web` are optional top-level objects. When the input has neither, the
     returned config has neither key. `planner` may be present without `planner_web`.
   - When `planner_web` is present, `planner` is required; a missing one is reported at `planner`.
+    `planner_baseline` requires it in the same way (T131, § Baseline rules).
   - `planner.savings` is required. Its `kind` is `"amount"` or `"percent"`. `"amount"` requires
     `monthly_ore` (Money ≥ 0) and forbids `percent`; `"percent"` requires `percent` and forbids
     `monthly_ore`. A missing or forbidden field is reported at its own path
@@ -786,7 +792,7 @@ range check, not a bank's limit, so it is not a fact.
 
 **No default is filled in**, neither for the section nor for the field: the number of days decides which stored records
 are shown as one transfer, so it is never guessed. A config without the section stays valid, and its returned value is
-the same as before T091.
+the same as before T091. Since T131 the section is required when `planner_baseline` is present (§ Baseline rules).
 
 **No other rule.** These combinations load:
 - `reconcile` with one account or none. There is then nothing to match, and the section has no effect.
@@ -941,6 +947,246 @@ A misspelled key gives two issues: one at the unknown key and one at the missing
 - `key_ref` equal to any reference other than `store.key_ref`. As with `actual.api_key_ref` and `actual.budget_ref`, config does
   not ask what the other secrets are for.
 
+<a id="baseline-rules"></a>
+
+### Baseline rules
+
+Specified in T131. This is the instance-config section that `src/planner-baseline/SPEC.md` § Config options (T130) defines: the
+rules by which stored records become the incomes, fixed costs and spending categories of the planner's baseline, and the first
+day from which the records are complete. Config validates the section, fills in its defaults and returns it. It does not read a
+stored record or apply a rule; `buildBaseline` in `src/planner-baseline` does that (a follow-up task). What a rule means, and how
+a matcher compares, is only there.
+
+```ts
+import type { IsoDate } from "../core/index.js";
+
+/** Rules for the baseline from stored data (T131, `src/planner-baseline/SPEC.md` § Config options). */
+export type PlannerBaselineConfig = {
+  /** First day from which the records of all on-budget accounts are complete. */
+  readonly from: IsoDate;
+  /** `[]` when absent. */
+  readonly incomes: readonly IncomeRuleConfig[];
+  /** `[]` when absent. */
+  readonly fixed_costs: readonly FixedCostRuleConfig[];
+  /** `[]` when absent. */
+  readonly categories: readonly CategoryRuleConfig[];
+};
+
+/** A spending category. The order of the rules is kept, because the first rule that fits wins. */
+export type CategoryRuleConfig = {
+  /** Id of the item in the plan; unique in its list; never `unsorted` for a category. */
+  readonly id: string;
+  /** Name shown; 1 to 100 UTF-16 code units. */
+  readonly label: string;
+  /** Non-empty; one matcher that fits is enough. */
+  readonly match: readonly RecordMatcherConfig[];
+};
+
+/** A fixed monthly cost. */
+export type FixedCostRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+};
+
+/** A net income. */
+export type IncomeRuleConfig = {
+  readonly id: string;
+  readonly label: string;
+  readonly match: readonly RecordMatcherConfig[];
+  /** How one monthly amount is made; "average" when absent. */
+  readonly monthly: "average" | "newest";
+  /** Whether the holiday-pay month and the half-tax month are used; "leave-out" when absent. */
+  readonly special_months: "leave-out" | "count";
+};
+
+/** All fields that are present must fit; at least one of the three texts is present. */
+export type RecordMatcherConfig = {
+  /** Id of an account with `on_budget: true`. */
+  readonly account?: string;
+  readonly party_account?: string;
+  readonly party_name_contains?: string;
+  readonly description_contains?: string;
+};
+
+/** (T002; T131 adds `planner_baseline`) The instance config. Fields not shown are unchanged. */
+export type InstanceConfig = {
+  // ...every field of InstanceConfig above, unchanged...
+  /** Absent when the input has none; no baseline is then built from stored data (T131). */
+  readonly planner_baseline?: PlannerBaselineConfig;
+};
+```
+
+`src/config/index.ts` exports the five new types. No function is added or changed.
+
+#### Validation rules (T131)
+
+All problems are reported together, as everywhere in config. They are `invalid-schema`, except the two marked
+`invalid-reference`. Messages are fixed and contain no value from the file: a rule can hold the name of a payee or an account
+number. Unknown keys are rejected as everywhere. In the paths, `<list>` is `incomes`, `fixed_costs` or `categories`, and `i` and
+`j` are indexes.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `planner_baseline` | optional; an object with the four keys below. When absent, the returned config has no such key | `planner_baseline` |
+| `from` | required; a date as in § Validation rules | `planner_baseline.from` |
+| `<list>` | optional, default `[]`; a list of objects | `planner_baseline.<list>`, or `planner_baseline.<list>[i]` for an entry that is no object |
+| rule `id` | required; matches `^[a-z0-9][a-z0-9-]*$` and has at most 64 characters. In `categories` it is not `unsorted` | `planner_baseline.<list>[i].id` |
+| rule `id` | unique in its list | the same path, for each repeat and not for the first use |
+| rule `label` | required; a string of 1 to 100 UTF-16 code units (`length`), counted as given | `planner_baseline.<list>[i].label` |
+| rule `match` | required; a list with at least one entry, each an object | `planner_baseline.<list>[i].match`, or `….match[j]` for an entry that is no object |
+| rule `monthly` | only in `incomes` and `fixed_costs`; optional; `"average"` or `"newest"`, default `"average"` | `planner_baseline.<list>[i].monthly` |
+| rule `special_months` | only in `incomes`; optional; `"leave-out"` or `"count"`, default `"leave-out"` | `planner_baseline.incomes[i].special_months` |
+| matcher | has at least one of the keys `party_account`, `party_name_contains` and `description_contains` | `planner_baseline.<list>[i].match[j]` |
+| matcher `party_account` | optional; a string with at least one character other than white space, `.` and `-` | `….match[j].party_account` |
+| matcher `party_name_contains`, `description_contains` | optional; a string with at least one character other than white space | `….match[j].<field>` |
+| matcher `account` | optional; an account id by its form (`^[a-z0-9][a-z0-9-]*$`) | `….match[j].account` |
+| matcher `account` | is the id of an entry of `accounts`: `invalid-reference` | `….match[j].account` |
+| matcher `account` | that account does not have `on_budget: false`: `invalid-reference` | `….match[j].account` |
+| `planner` | required when `planner_baseline` is present | `planner` |
+| `reconcile` | required when `planner_baseline` is present | `reconcile` |
+
+**The three texts.** White space is what JavaScript's `\s` matches. A text without any other character is empty after the
+rewriting of `src/planner-baseline/SPEC.md` § How a rule compares, and could never fit. Config repeats this rule because it may
+not import that module. A text is returned exactly as written, not rewritten: the comparison does that.
+
+**One problem, one issue.**
+- A value that breaks several parts of one row of the table, such as an id that is too long and has a wrong character, gives one issue.
+- Only an id that meets its first rule is compared with the others, so a wrong id that is there twice is not also a repeat.
+- Only an `account` of the right form is looked up. When the account's `on_budget` is missing or not a boolean, there is
+  only the issue at that field.
+- A matcher whose only text has a wrong value or type has the issue at the text and none at the matcher.
+- A missing `planner` is one issue, also when `planner_web` requires it too (T014).
+
+**The two sections.** Presence of the key `planner_baseline` decides, whatever its value, as for `planner_web`. A `planner` or
+`reconcile` that is present with a wrong value has its own issues only. Without `reconcile`, transfers would not be looked for,
+and moving money between accounts would count as spending; without `planner` there is no number of months.
+
+**Defaults** are filled in by config: the returned section always has the three lists, every income has `monthly` and
+`special_months`, and every fixed cost has `monthly`. `from` has none, because nothing in the app can tell from when the records
+are complete. A config without the section stays valid, and its returned value is the same as before T131. An absent section is
+never filled in. Lists, rules and matchers are returned in the order of the input.
+
+A misspelled key gives an issue at the unknown key, and one more at the field that is then missing when that field is required.
+
+**No other rule.** These combinations load:
+- A section with no rule at all, or with empty lists. All spending is then without a rule.
+- The same id in two of the lists, or equal to the id of a loan, account or bank; and `unsorted` as the id of an income or fixed cost.
+- Two rules with the same label or the same matchers, and the same matcher twice in one rule. The first rule that fits wins.
+- Any `from`, in the past or the future: config reads no clock. It is not compared with a date of an account or a loan.
+- A matcher that also fits the payments of a loan, and any relation to `loans[].detection`.
+- The section with or without `planner_web`.
+
+<a id="loan-balance-tolerance"></a>
+
+### Loan balance tolerance
+
+Specified in T142. This is the instance-config field that `src/loans/SPEC.md` § Config options (T127) defines for the comparison of
+an entered balance with the forecast: the largest difference that is not called large. It is set per loan. Config validates the
+amount and returns it. It compares no balances; `compareLoanBalances` in `src/loans` does that (T143).
+
+```ts
+/** (T002, T033, T038; T142 adds `balance_tolerance_ore`) A configured loan. Fields not shown are unchanged. */
+export type LoanConfig = {
+  // ...every field of LoanConfig above, unchanged...
+  /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
+  readonly balance_tolerance_ore: Money;
+};
+```
+
+`src/config/index.ts` exports `LoanConfig` already. No function or type is added.
+
+#### Validation rules (T142)
+
+A problem is `invalid-schema`, and all problems are reported together, as everywhere in config. The message is the fixed one of the
+other money fields and contains no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `loans[].balance_tolerance_ore` | optional; an amount like `loans[].fees_per_payment_ore`: a JSON integer in øre that is a safe integer ≥ 0 | `loans[i].balance_tolerance_ore` |
+
+Fractions, strings, `null`, negative numbers, booleans, lists, objects and unsafe integers are rejected. So is `-0`, which is not a
+core `Money`. There is no upper bound below the largest safe integer.
+
+**The default is 0.** When the field is absent, the returned loan has the key with the value `0`, so every returned loan has the
+field. Absent and `0` mean the same: every difference is large. No value turns the comparison off, and `null` is never read as the
+default.
+
+A config from before T142 stays valid. Its returned value differs from before in this one key of each loan only.
+
+A misspelled key gives one issue, at the unknown key, because the field itself may be absent.
+
+**No other rule.** These combinations load:
+- Different amounts on different loans, or the field on one loan only.
+- The field on any `kind`, `amortisation` or form of loan.
+- An amount above `principal_ore` or `monthly_payment_ore`.
+- Any relation to `alerts.balance_mismatch_tolerance_ore`, which is about bank accounts and not about loans.
+
+<a id="sb1-route-options"></a>
+
+### SB1 route options
+
+Specified in T154. These are the instance-config fields that `src/adapters/sb1/SPEC.md` § Config options (T133) defines for the SB1 route:
+the optional section `adapters.sb1` and the optional field `banks[].bank_key`. Names, types and limits come from there. Config validates
+the fields and returns them. It sends nothing, builds no login address and reads no fact.
+
+```ts
+/** Settings for the SB1 route (`src/adapters/sb1/SPEC.md` § Config options, T154). Every field is required. */
+export type Sb1Config = {
+  /** Where the bank sends the user back after the login; the rule of `EnableBankingConfig.redirect_url`. */
+  readonly redirect_url: string;
+  /** How often a GET is sent again after a network error or 5xx; integer 0–10. */
+  readonly max_retries: number;
+  /** Wait before each of them in milliseconds; integer 0–60000. */
+  readonly retry_backoff_ms: number;
+  /** Most transaction pages per account and fetch; integer 1–1000. */
+  readonly max_pages: number;
+  /** Time limit of one HTTP request in milliseconds; integer 1–600000. */
+  readonly request_timeout_ms: number;
+};
+```
+
+`src/config/index.ts` exports the new type `Sb1Config`. `AdaptersConfig` gets the optional `sb1`, and `BankConfig` the optional `bank_key`
+(§ Instance config). No function is added.
+
+#### Validation rules (T154)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no value from the
+file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `adapters.sb1` | optional; an object with exactly the five keys below, all required. When absent, the returned `adapters` has no `sb1` key | `adapters.sb1`; a missing or unknown key at `adapters.sb1.<key>` |
+| `adapters.sb1.redirect_url` | the whole rule of `adapters.enable_banking.redirect_url` (T011, T028, T030; § Validation rules), with the same fixed messages; returned exactly as written | `adapters.sb1.redirect_url` |
+| `adapters.sb1.max_retries` | a JSON integer from 0 to 10 | `adapters.sb1.max_retries` |
+| `adapters.sb1.retry_backoff_ms` | a JSON integer from 0 to 60000 | `adapters.sb1.retry_backoff_ms` |
+| `adapters.sb1.max_pages` | a JSON integer from 1 to 1000 | `adapters.sb1.max_pages` |
+| `adapters.sb1.request_timeout_ms` | a JSON integer from 1 to 600000 | `adapters.sb1.request_timeout_ms` |
+| `banks[].bank_key` | optional; a string that matches `^[A-Za-z0-9._-]{1,64}$` as a whole. When absent, the returned bank has no `bank_key` key | `banks[i].bank_key` |
+| `banks[].bank_key` on a bank with `adapter` `"enable-banking"` | rejected, whatever its value | `banks[i].bank_key` |
+
+Fractions, strings, `null`, booleans, lists, objects and values out of range are rejected for the four integers. A JSON number counts by its
+value, so `3.0` is the integer 3. The upper limits are technical limits of the app, not the bank's, so they are not facts. The four
+integers of `adapters.enable_banking` still have no upper limit.
+
+A `bank_key` that breaks its form on an `enable-banking` bank breaks two rules and gives two issues, both at `banks[i].bank_key`. A bank
+whose `adapter` is missing or is neither of the two values gives its issue at `banks[i].adapter`, and none about a well-formed `bank_key`.
+
+**No default is filled in**, neither for the section nor for a field. A config from before T154 stays valid, and its returned value is the
+same as before.
+
+**No other rule.** These combinations load:
+- An `sb1` bank without `adapters.sb1`, without `bank_key`, or without both. A command that needs one of them refuses the bank
+  (`src/adapters/sb1/SPEC.md` § Config options).
+- `adapters.sb1` when no bank has the adapter `sb1`. The section is then validated all the same.
+- `adapters.sb1` with or without `adapters.enable_banking`, which keeps its own rule: it is required when an `enable-banking` bank exists.
+- The same `redirect_url` in both sections, or two different ones.
+- The same `bank_key` on two `sb1` banks.
+- A `redirect_url` with a query parameter `state`, `code` or `error`. The command that starts a login refuses it
+  (`src/consent-command/SPEC.md` § The commands for an SB1 bank).
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1071,7 +1317,8 @@ a bank with `adapter: "enable-banking"`.
 - [ ] E11 The returned `adapters` object, `adapters.enable_banking` and each `aspsp` object are frozen.
 - [ ] E12 `AspspConfig`, `AdaptersConfig` and `EnableBankingConfig` are exported from
       `src/config/index.ts`. `InstanceConfig.adapters`, `BankConfig.aspsp` and `BankProfile.balance_type`
-      have the types in §Public API (type-level test).
+      have the types in §Public API (type-level test). Since T154 `AdaptersConfig` has two optional
+      fields, `enable_banking` and `sb1` (SO1).
 
 <a id="planner-options"></a>
 
@@ -1743,6 +1990,177 @@ its `store.key_ref` is `secret:store-key`. `B` is `{"dir": "/var/lib/example-app
 - [ ] BK11 Property tests (fast-check) check every T117 invariant below. The generators cover `backup` absent, valid and invalid,
       paths with and without a `..` segment, and equal and different secret names.
 
+### Baseline rules (T131)
+
+The *base* of every case is `fixtures/config/valid.json` with `reconcile` `{"transfer_match_days": 3}` and `planner_baseline` `P`
+added. The fixture itself stays unchanged and has neither key; its `acc-001` is on budget and its `acc-002` is not. `P` is:
+
+```json
+{
+  "from": "2026-01-01",
+  "incomes": [
+    { "id": "inc-pay", "label": "pay", "match": [{ "party_name_contains": "EXAMPLE EMPLOYER", "account": "acc-001" }] }
+  ],
+  "fixed_costs": [
+    { "id": "fc-rent", "label": "rent", "monthly": "newest", "match": [{ "party_account": "SYNTHETIC-RENT-ACCOUNT" }] },
+    { "id": "fc-insurance", "label": "insurance", "match": [{ "description_contains": "EXAMPLE INSURANCE" }] }
+  ],
+  "categories": [
+    { "id": "cat-food", "label": "food", "match": [{ "party_name_contains": "EXAMPLE GROCER" }, { "party_name_contains": "EXAMPLE MARKET" }] }
+  ]
+}
+```
+
+`R` is `P` with its defaults: `monthly` `"average"` and `special_months` `"leave-out"` on `inc-pay`, and `monthly` `"average"` on
+`fc-insurance`. Paths below are inside `planner_baseline` unless they start with another section, and `M` is
+`categories[0].match[0]`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema` unless another kind is
+named, at that path. "Exactly" a number of issues at some paths means these and no others.
+
+- [ ] BL1 Example, and approved tests: `config/example.json` has `planner_baseline` equal to `P`. It loads with `ok: true`, and the
+      returned section deep-equals `R`. No approved test, helper or fixture changes; if an approved test fails, the phase stops and
+      reports it.
+- [ ] BL2 Absent and defaults: the fixture loads, and the returned config has no `planner_baseline` key (`in` is false). The base
+      loads, the returned section deep-equals `R`, and every other key of the returned config is the same as for the base without
+      `planner_baseline`. With the section `{"from": "2026-01-01"}`, the returned one has exactly that `from` and three times `[]`.
+- [ ] BL3 The section and its lists: `null`, `[]`, `"x"`, `3` and `true` are rejected at `planner_baseline`, and `{}` at `from`.
+      `from` rejects `"2026-02-30"`, `"2026-1-1"`, `"01.01.2026"`, `""`, `20260101`, `null` and `true` at `from`. Each of the three
+      lists rejects `null`, `{}`, `"x"` and `3` at its own path, and `[null]`, `["x"]` and `[[]]` at its entry `[0]`. A rule `{}` gives
+      exactly three issues, at its `id`, `label` and `match`, in each list.
+- [ ] BL4 Ids, in each list: `a`, `2-x`, and 64 times `a` load. `""`, `"Cat"`, `"-a"`, `"a_b"`, `"a b"`, 65 times `a`, 65 times `A`, `1`
+      and `null` are rejected at the `id`. Two rules of one list with the id `same` are rejected at the `id` of the second, and three give
+      exactly two issues, at the second and the third. Two rules with the id `Cat` give exactly two issues, one for each.
+      `unsorted` is rejected in `categories`, at each use, and loads in the other two lists.
+- [ ] BL5 Labels and choices: a label of 1 and of 100 × `x`, 50 × 😀, and `" "` load unchanged. `""`, 101 × `x`, 50 × 😀 plus `x`, `1` and
+      `null` are rejected at the `label`. `monthly` accepts `"average"` and `"newest"`, and `special_months` `"leave-out"` and
+      `"count"`, each returned unchanged; both reject `"Average"`, `""`, `null`, `true` and `3` at their own path.
+- [ ] BL6 Keys: `monthly` on a category, `special_months` on a fixed cost and on a category, `note` on a rule of each list, on a
+      matcher and on the section, and `fixed_cost` instead of `fixed_costs` are each rejected at the unknown key. `lable` instead
+      of `label` gives exactly two issues, at `lable` and `label`.
+- [ ] BL7 Matchers: `match` rejects `[]`, `{}`, `"x"` and `null` at `match`. An entry `null`, `"x"`, `[]` or `3` is rejected at `match[0]`,
+      and so are `{}` and `{"account": "acc-001"}`. `{"party_name": "EXAMPLE"}` gives exactly two issues, at `M.party_name` and `M`.
+      A matcher with one text, with two of them, and with all four fields loads and is returned unchanged.
+- [ ] BL8 Texts: `party_account` accepts `"SYNTHETIC-RENT-ACCOUNT"`, `" x "` and `"-.1"`, and rejects `""`, `" "`, `"- . -"`, `"\t\n"`, U+00A0,
+      `1` and `null`. `party_name_contains` and `description_contains` accept `"EXAMPLE GROCER"`, `" x "`, `"-"` and `"."`, and reject `""`,
+      `" "`, `"\t\n"`, U+00A0, `1` and `null`. Accepted texts are returned as written; each rejected one gives one issue, at the text.
+- [ ] BL9 Accounts: `M` with `account` `"acc-001"` loads. `"acc-999"`, which no account has, and `"acc-002"`, which is off budget, are
+      rejected with `invalid-reference` at `M.account`. `"Acc 001"`, `""`, `1` and `null` are rejected with `invalid-schema` there. With
+      `accounts[0].on_budget` `false` the base is rejected with `invalid-reference` at `incomes[0].match[0].account`; with `"yes"` it is
+      rejected with `invalid-schema` at `accounts[0].on_budget`.
+- [ ] BL10 The sections `planner` and `reconcile`: the base without `reconcile` is rejected at `reconcile`. Without `planner` it is
+      rejected at `planner`, both with and without `planner_web`. Without `planner`, `planner_web` and `reconcile` there are exactly two
+      issues, at `planner` and `reconcile`. With `reconcile` `{}` the base is rejected at `reconcile.transfer_match_days`. With
+      `planner_baseline` `null` and no `reconcile` there are exactly two issues, at `planner_baseline` and `reconcile`. The base without
+      `planner_web` loads.
+- [ ] BL11 No other rule, and no values in messages. Each of these loads: one id in all three lists; the ids `loan-x`, `acc-001` and
+      `bank-a`; two categories with the same label and the same `match`; one matcher twice in a rule; `from` `"1900-01-01"` and
+      `"2999-12-31"`; a category with `party_account` `"SYNTHETIC-PAYEE"`, which `loans[1].detection` has too. The base with `version`
+      `2`, `from` `"zz-distinct-from"` and `incomes[0]` with `id` `"zz-distinct_id"`, `label` 10 × `zz-distinct`, `monthly`
+      `"zz-distinct-monthly"`, `special_months` `"zz-distinct-special"` and `match`
+      `[{"party_name_contains": "zz-distinct-name", "account": "zz-distinct-account"}]` gives exactly seven issues: at `version` and at
+      the six fields other than `party_name_contains`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct`, also not
+      when two categories have the id `zz-distinct-twice`.
+- [ ] BL12 Types, freezing and properties. Type-level test: the five types are exported from `src/config/index.ts` and are exactly
+      those of § Baseline rules, and `InstanceConfig` has `readonly planner_baseline?: PlannerBaselineConfig`. In the loaded base the
+      section, its lists, rules, `match` lists and matchers are frozen (`Object.isFrozen`), and so are lists that a default filled in.
+      Property tests (fast-check) check every T131 invariant below; the generators cover the section absent, valid and invalid,
+      zero to several rules per list, repeated and different ids, and all four matcher fields.
+
+### Loan balance tolerance (T142)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: neither of its two loans has `balance_tolerance_ore`, and
+its `alerts.balance_mismatch_tolerance_ore` is `0`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`,
+at that path.
+
+- [ ] BT1 Approved tests: only `tests/helpers/schedule-from-config.ts` (`LOAN_F` and `LOAN_Q`) and `tests/helpers/schedule-input.ts`
+      (`LOAN_S` and `LOAN_P`) change. These four loans end in `satisfies LoanConfig`, so each gets the line
+      `balance_tolerance_ore: m(0),`. Nothing else in the two files changes, and no other approved test, helper or fixture does. If
+      another approved test fails, the phase stops and reports it.
+- [ ] BT2 Example: in `config/example.json`, `loans[1]` has `balance_tolerance_ore` `20000` and `loans[0]` does not have the field. It
+      loads with `ok: true`, and the returned values are `20000` for `loans[1]` and `0` for `loans[0]`.
+- [ ] BT3 Absent: the fixture loads, and each of the two returned loans has the key `balance_tolerance_ore` with the value `0`. With
+      `balance_tolerance_ore` `0` on both loans in the input, the whole returned config deep-equals that one.
+- [ ] BT4 `balance_tolerance_ore` accepts `0`, `1`, `20000` and `9007199254740991`, on `loans[0]` and on `loans[1]`. Each is returned
+      unchanged, and the rest of the returned config, the other loan included, is the same as without the field.
+- [ ] BT5 `balance_tolerance_ore` rejects `-1`, `-0`, `0.5`, `2500.5`, `9007199254740992`, `"20000"`, `""`, `null`, `true`, `false`,
+      `[]`, `[20000]` and `{}` at `loans[0].balance_tolerance_ore`. `-1` on `loans[1]` is rejected at
+      `loans[1].balance_tolerance_ore`.
+- [ ] BT6 Keys: `balance_tolerance` `20000` (misspelled) on `loans[0]` is rejected at `loans[0].balance_tolerance`. With
+      `balance_tolerance_ore` `20000` and no `balance_entry` on `loans[0]`, the config is rejected at `loans[0].balance_entry`, which
+      stays required.
+- [ ] BT7 No cross-field check; each of these loads, with the amounts returned unchanged: `1` on `loans[0]` with `20000` on `loans[1]`;
+      `10000001` on `loans[0]`, whose `principal_ore` is `10000000`; `250001` on `loans[1]`, whose `monthly_payment_ore` is `250000`;
+      `20000` on `loans[0]` with `alerts.balance_mismatch_tolerance_ore` `0`, `20000` and `50000`.
+- [ ] BT8 Together and without values: a config with `version` `2`, and with `balance_tolerance_ore` `987654.5` on `loans[0]` and
+      `"zz-distinct-tolerance-zz"` on `loans[1]`, gives exactly three issues: at `version`, at `loans[0].balance_tolerance_ore` and at
+      `loans[1].balance_tolerance_ore`. No issue `message` and no `formatConfigIssues` line contains `987654.5` or
+      `zz-distinct-tolerance-zz`.
+- [ ] BT9 Types and freezing (type-level test, plus `Object.isFrozen`): `Pick<LoanConfig, "balance_tolerance_ore">` is exactly
+      `{ readonly balance_tolerance_ore: Money }`, so the field is not optional in the type. The returned loans are frozen, both with
+      `balance_tolerance_ore` `20000` and without the field.
+- [ ] BT10 Property tests (fast-check) check every T142 invariant below. The generators cover, for each of the two loans,
+      `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
+
+### SB1 route options (T154)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: `banks[0]` has the adapter `sb1`, `banks[1]` has the adapter
+`enable-banking`, no bank has `bank_key`, and `adapters` has only `enable_banking`. `S` is `{"redirect_url":
+"https://app.example/consent/callback", "max_retries": 2, "retry_backoff_ms": 1000, "max_pages": 50, "request_timeout_ms": 10000}`. A case
+about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" a path means `ok: false` with exactly one issue,
+`invalid-schema`, at that path.
+
+- [ ] SO1 Approved tests: two files change, and nothing else in them. In `config.enable-banking-types.test.ts`, the test "AdaptersConfig has
+      exactly one optional readonly field, enable_banking: EnableBankingConfig" (E12) asks instead for exactly two optional readonly
+      fields, `enable_banking: EnableBankingConfig` and `sb1: Sb1Config`; its name says so, and the import in its prelude gets `Sb1Config`.
+      In `config.enable-banking.test.ts`, the entry `["adapters", "sb1"]` leaves the list of unknown keys of E3, and SO5 has the case
+      instead. No other approved test, helper or fixture changes. If another approved test fails, the phase stops and reports it.
+- [ ] SO2 Example: `config/example.json` has `adapters.sb1` equal to `S`, and `bank_key` `"bank-x"` on its bank with the adapter `sb1`.
+      It loads with `ok: true`, and the returned values are the same.
+- [ ] SO3 Absent: the fixture loads, the returned `adapters` has no `sb1` key, and no returned bank has a `bank_key` key (`in` is false).
+      It also loads with only `S`, with only `bank_key` `"bank-x"` on `banks[0]`, and with both. Each is returned as given, and the rest
+      of the returned config is the same as without them.
+- [ ] SO4 Routes: with `S` where `max_retries`, `retry_backoff_ms`, `max_pages` and `request_timeout_ms` are `3`, `1500`, `40` and `20000`
+      and `redirect_url` is `"https://app.example/other"`, the returned `adapters` has both sections, each with its own values. `S` loads
+      when `banks[0]` is changed to a valid `enable-banking` bank, so that no bank has the adapter `sb1`; with `max_pages` `0` in `S`,
+      that config is rejected at `adapters.sb1.max_pages`. When `banks[1]` is changed to an `sb1` bank without `aspsp`, `adapters`
+      `{"sb1": S}` loads and is returned without an `enable_banking` key. With the fixture's own banks, `{"sb1": S}` is rejected at
+      `adapters.enable_banking`.
+- [ ] SO5 Keys: `S` without any one of its five fields is rejected at `adapters.sb1.<field>`, and `{}` gives exactly five issues, one at each
+      field. An extra key `extra` or `_comment` in `S` is rejected at that key's path. `S` with `max_retry` in place of `max_retries` gives
+      exactly two issues, at `adapters.sb1.max_retry` and `adapters.sb1.max_retries`. `adapters.sb1` as `1`, `"x"`, `true`, `null` or `[]`
+      is rejected at `adapters.sb1`. `S` under the key `adapters.sb2` is rejected there, and `bank_keys` `"bank-x"` on `banks[0]` at
+      `banks[0].bank_keys`.
+- [ ] SO6 Integers: `max_retries` accepts `0`, `1` and `10` and rejects `11`; `retry_backoff_ms` accepts `0`, `1` and `60000` and rejects
+      `60001`; `max_pages` accepts `1`, `2` and `1000` and rejects `0` and `1001`; `request_timeout_ms` accepts `1`, `2` and `600000` and
+      rejects `0` and `600001`. Accepted values are returned unchanged. All four reject `-1`, `2.5`, `9007199254740992`, `"5"`, `""`,
+      `null`, `true`, `[5]` and `{}`. Each is rejected at its own path.
+- [ ] SO7 Redirect URL accepted, and returned exactly as written: `"https://app.example"`, `"https://app.example:8443/cb"`,
+      `"https://App.Example/cb"`, `"https://app.example/cb?x=1"`, `"https://app.example/cb?"`, `"https://app.example/cb?u=a%40b"`,
+      `"http://localhost"`, `"http://localhost:8080/cb"` and `"https://app.example/cb?state=1"`.
+- [ ] SO8 Redirect URL rejected at `adapters.sb1.redirect_url`: `"http://app.example/cb"`, `"http://127.0.0.1:8080/cb"`,
+      `"/consent/callback"`, `""`, `"ftp://app.example/cb"`, `"HTTPS://app.example/cb"`, `"https:app.example/cb"`,
+      `" https://app.example/cb"`, `"https://app.example/cb\n"` (a line break), `"https://app.example/cb#top"`,
+      `"https://user:pw@app.example/cb"`, `"https://app.example/cb?u=a@b"`, `"https://app.example\\cb"` (one backslash),
+      `"https://app.example:0/cb"`, `"https://app.example:0443/cb"`, `"https://app.example:65536/cb"`, `"https://%61pp.example/cb"`,
+      `"https://nøkkel.example/cb"`, `42`, `null`, `true`, `[]` and `{}`. The message of each is the same text as for that value in
+      `adapters.enable_banking.redirect_url`.
+- [ ] SO9 `bank_key` on `banks[0]` accepts `"bank-x"`, `"A"`, `"0"`, `"."`, `"a.b_C-9"` and 64 times `"a"`, each returned unchanged. It
+      rejects `""`, 65 times `"a"`, `"bank x"`, `" bank-x"`, `"bank-x\n"` (a line break), `"bank/x"`, `"bank&x=1"`, `"bank%2Dx"`,
+      `"bånk"`, `1`, `null`, `true`, `[]` and `{}` at `banks[0].bank_key`. With `banks[1]` changed to an `sb1` bank without `aspsp`,
+      `"bank-x"` on both banks loads.
+- [ ] SO10 Another adapter: `bank_key` `"bank-x"` on `banks[1]` is rejected at `banks[1].bank_key`, with and without `S`. `"bank x"` there
+      gives exactly two issues, both `invalid-schema` at `banks[1].bank_key`. With `bank_key` `"bank-x"` and `adapter` `"other"` on
+      `banks[0]`, the config is rejected at `banks[0].adapter`.
+- [ ] SO11 Together and without values: a config with `version` `2`, with `redirect_url` `"https://zz-distinct-user-zz@app.example/cb"` and
+      `max_pages` `987654.5` in `S`, with `bank_key` `"zz distinct key zz"` on `banks[0]` and `"zz-distinct-other-zz"` on `banks[1]`,
+      gives exactly five issues: at `version`, `adapters.sb1.redirect_url`, `adapters.sb1.max_pages`, `banks[0].bank_key` and
+      `banks[1].bank_key`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct-user-zz`, `987654.5`,
+      `zz distinct key zz` or `zz-distinct-other-zz`.
+- [ ] SO12 Types, freezing and properties. Type-level test: `Sb1Config` is exported from `src/config/index.ts` and has exactly the five
+      required readonly fields, `redirect_url: string` and four of type `number`; `Pick<BankConfig, "bank_key">` is exactly
+      `{ readonly bank_key?: string }`. In a loaded config with `S`, the returned `adapters.sb1` is frozen. Property tests (fast-check)
+      check every T154 invariant below; the generators cover `adapters.sb1` and `bank_key` absent, valid and invalid, both adapters, and
+      integers inside, at and outside all limits.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -1790,7 +2208,7 @@ Property-test invariants (T014; the T002 generators cover `planner` and `planner
   `session_idle_minutes` in 1–1440, and `allowed_hosts` has no repeats and every entry matches the
   host grammar in §Validation rules.
 - Removing `planner_web` from a valid config keeps it valid. Removing `planner` from a valid config
-  keeps it valid exactly when `planner_web` is absent.
+  keeps it valid exactly when `planner_web` is absent (since T131: and `planner_baseline` too).
 - Removing any defaulted field (`past_spending_months`, `port`, `allowed_hosts`,
   `session_idle_minutes`, `cookie_secure`) from a valid config gives the same returned config, except
   that field equals its default.
@@ -1916,7 +2334,8 @@ Property-test invariants (T091; generators as in RC9):
   `n` is from 0 to 31. When it is not, there is exactly one issue, at `reconcile.transfer_match_days`.
 - For any JSON value other than an integer from 0 to 31 set as `transfer_match_days`, there is exactly one issue, at
   that field.
-- Removing `reconcile` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `reconcile` from a valid config without `planner_baseline` (T131) keeps it valid and changes nothing else in the returned
+  config.
 - Validity does not depend on how `transfer_match_days` relates to `ingest.pending_match_window_days` or
   `ingest.pending_stale_after_days`: changing one of these to another value that is valid by its own rule adds or
   removes no issue.
@@ -1956,6 +2375,52 @@ Property-test invariants (T117; generators as in BK11):
 - Removing `backup` from a valid config keeps it valid and changes nothing else in the returned config.
 - Validity does not depend on how `backup` relates to `store.path_ref`, `store.tables_dir` or `actual.work_dir`: changing one of
   these to another value that is valid by its own rule adds or removes no issue.
+
+Property-test invariants (T131; generators as in BL12):
+- In every `ok` config, `planner_baseline` is absent, or `planner` and `reconcile` are present and the section has a valid `from` and
+  its three lists. The ids of each list are pairwise different and match the id rule, and no category has the id `unsorted`. Every
+  rule has at least one matcher, and every matcher has at least one of the three texts. Every `account` in a matcher is the id of an
+  account with `on_budget: true`.
+- For a valid config, the returned section equals the input, in the same order, with only the defaults added. Removing a field
+  whose value is its default changes nothing in the returned config.
+- Removing `planner_baseline` from a valid config keeps it valid and changes nothing else in the returned config.
+- Removing `planner` from a valid config that has the section gives exactly one issue, at `planner`, with and without `planner_web`.
+  Removing `reconcile` from it gives exactly one issue, at `reconcile`.
+- For a list whose ids all match the id rule, the number of repeat issues is the number of rules minus the number of different ids.
+  Each is at a rule whose id an earlier rule of the list already has.
+- For any string `s` set as `party_name_contains` or `description_contains` in a valid config, the config is valid exactly when `s` has
+  a character that `\s` does not match. For `party_account` the character is also not `.` or `-`. When the config is not
+  valid, there is exactly one issue, at that text.
+- For any string `s` set as a `label`, the config is valid exactly when `s.length` is from 1 to 100.
+- Reversing the rules of a list, or the matchers of a rule, keeps a valid config valid and only reverses them in the returned config.
+- Validity does not depend on how `from` relates to any other date, or a rule to `loans[].detection`: changing one of these to another
+  value that is valid by its own rule adds or removes no issue.
+
+Property-test invariants (T142; generators as in BT10):
+- In every `ok` config, each loan has the key `balance_tolerance_ore`, and its value is a safe integer ≥ 0 and not `-0`.
+- The returned value of each loan is the one in the input, and `0` when that loan has none in the input.
+- For any safe integer `n` other than `-0` set as `balance_tolerance_ore` on a loan of a valid config, the config is valid exactly when
+  `n ≥ 0`. When it is not, there is exactly one issue, at that loan's `balance_tolerance_ore`.
+- For any JSON value other than a safe integer ≥ 0 set as `balance_tolerance_ore`, and for `-0`, there is exactly one issue, at that
+  field.
+- Removing `balance_tolerance_ore` from a loan of a valid config keeps it valid, and changes nothing in the returned config but that
+  loan's value, which becomes `0`.
+- Validity does not depend on how `balance_tolerance_ore` relates to `principal_ore`, `monthly_payment_ore`, the field of the other loan
+  or `alerts.balance_mismatch_tolerance_ore`: changing one of these to another value that is valid by its own rule adds or removes no
+  issue.
+
+Property-test invariants (T154; generators as in SO12):
+- In every `ok` config, `adapters.sb1`, when present, has exactly the five fields, and its four integers are within the limits of
+  § Validation rules (T154). Each `bank_key` matches `^[A-Za-z0-9._-]{1,64}$` and is on a bank with the adapter `sb1`.
+- In every `ok` config, the returned `adapters.sb1` and each `bank_key` equal those of the input, and are absent when the input has none.
+- For any safe integer `n` other than `-0` set as one of the four integers of `adapters.sb1` in a valid config, the config is valid exactly
+  when `n` is within that field's limits. When it is not, there is exactly one issue, at that field.
+- For any JSON value set as `adapters.sb1.redirect_url`, and in turn as `adapters.enable_banking.redirect_url`, in a valid config with both
+  sections, both configs are valid or neither is. When neither is, each has exactly one issue, at its own path, with the same message.
+- For any string `s` set as the `bank_key` of an `sb1` bank in a valid config, the config is valid exactly when `s` matches the pattern.
+  When it does not, there is exactly one issue, at that `bank_key`.
+- Removing `adapters.sb1` or any `bank_key` from a valid config keeps it valid, and changes nothing else in the returned config.
+- Adding a `bank_key` to any `enable-banking` bank of a valid config makes it invalid, with an issue at that `bank_key`.
 
 ## Synthetic examples
 
@@ -2094,6 +2559,28 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | the same without `key_ref` | `invalid-schema` at `backup.key_ref` |
 | the same with `"key_ref": "secret:store-key"`, which `store.key_ref` names too | `invalid-schema` at `backup.key_ref` |
 | `backup: {}` | `invalid-schema` at `backup.dir` and at `backup.key_ref` |
+| no `planner_baseline` (T131) | `ok: true`; no such key in the returned config |
+| `planner_baseline: {"from": "2026-01-01"}`, with `planner` and `reconcile` (T131) | `ok: true`; the three lists are returned as `[]` |
+| the same without `reconcile` | `invalid-schema` at `reconcile` |
+| a category with the id `unsorted` | `invalid-schema` at `planner_baseline.categories[0].id` |
+| two incomes with the id `inc-pay` | `invalid-schema` at `planner_baseline.incomes[1].id` |
+| an income with `match: [{"account": "acc-001"}]` | `invalid-schema` at `planner_baseline.incomes[0].match[0]` |
+| a fixed cost with `match: [{"party_account": "- . -"}]` | `invalid-schema` at `planner_baseline.fixed_costs[0].match[0].party_account` |
+| a matcher with the `account` of no account, or of one with `on_budget: false` | `invalid-reference` at `planner_baseline.<list>[i].match[j].account` |
+| no `balance_tolerance_ore` on `loans[0]` (T142) | `ok: true`, returned as `0` (every difference is large) |
+| `loans[0].balance_tolerance_ore: 20000` (200 kr) (T142) | `ok: true`, returned unchanged |
+| an `sb1` bank, no `adapters.sb1` and no `bank_key` (T154) | `ok: true`; neither key in the returned config |
+| `adapters.sb1: {}` (T154) | five `invalid-schema` issues, one at each missing field |
+| `adapters.sb1.max_retries: 10` | `ok: true`, returned unchanged |
+| `adapters.sb1.max_retries: 11` | `invalid-schema` at `adapters.sb1.max_retries` |
+| `adapters.sb1.request_timeout_ms: 0` | `invalid-schema` at `adapters.sb1.request_timeout_ms` |
+| `adapters.sb1.redirect_url: "http://app.example/cb"` | `invalid-schema` at `adapters.sb1.redirect_url` |
+| `banks[0].bank_key: "bank-x"` (sb1) (T154) | `ok: true`, returned unchanged |
+| `banks[0].bank_key: "bank x"` (sb1) | `invalid-schema` at `banks[0].bank_key` |
+| `banks[1].bank_key: "bank-x"` (EB) | `invalid-schema` at `banks[1].bank_key` |
+| `loans[0].balance_tolerance_ore: -1` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
+| `loans[0].balance_tolerance_ore: null` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
+| `loans[0].balance_tolerance: 20000` (misspelled) | `invalid-schema` at `loans[0].balance_tolerance` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -2134,8 +2621,15 @@ Import age example (synthetic, T106): `"alerts": {..., "consent_warn_days": [14,
 with `ok: true`. Without `import_max_age_days` it also loads, and the returned value is `3`. With `0` it is rejected at
 `alerts.import_max_age_days`.
 
+SB1 route example (synthetic, T154): the section `S` of § Acceptance criteria, SB1 route options, under `adapters.sb1`, and the bank
+`{"id": "bank-a", "adapter": "sb1", "institution": "Example Savings Bank", "profile": null, "credentials_ref": "secret:bank-a",
+"bank_key": "bank-x"}`. This loads with `ok: true`.
+
 Backup example (synthetic, T117): `"store": {"path_ref": "secret:store-path", "key_ref": "secret:store-key"}` and
 `"backup": {"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}`. This loads with `ok: true`.
+
+Baseline rules example (synthetic, T131): the section `P` of § Acceptance criteria, Baseline rules, which is also the one in
+`config/example.json`. It loads with `ok: true` next to a `planner` and a `reconcile` section.
 
 Ingest example (synthetic, T010):
 `"ingest": {"pending_match_window_days": 5, "pending_amount_tolerance_ore": 5000, "pending_stale_after_days": 10}`.
@@ -2149,7 +2643,7 @@ Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "othe
 "payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`,
 `interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033),
 `after_extra_payment = "keep-term"`, `after_payment_holiday = "extend"`, `extra_payments = []`,
-`payment_holidays = []` (T038).
+`payment_holidays = []` (T038), `balance_tolerance_ore = 0` (T142).
 
 Dated plan example (synthetic, T038), added to that loan:
 `"after_extra_payment": "keep-payment", "after_payment_holiday": "extend",
@@ -2183,6 +2677,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].after_payment_holiday` | `"extend"` \| `"keep-end"` | `"extend"` | Whether payment holidays lengthen a loan with a term or keep its last payment date; set it to match the lender. No effect with `monthly_payment_ore` (T038) | `"extend"` |
 | `loans[].extra_payments` | list of `{date, amount_ore}`, dates strictly increasing, `amount_ore` > 0 | `[]` | Planned extra principal payments; each is paid with the first planned payment on or after its date; entries on or before the balance date are skipped (T038) | `[{"date": "2030-03-20", "amount_ore": 500000}]` |
 | `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038). Keep past holidays in the list: under `"extend"` they do not use up the term (T040) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
+| `loans[].balance_tolerance_ore` | Money ≥ 0 | `0` | The largest difference between an entered balance and the forecast that is not called large; with `0`, every difference is large (T142, `src/loans/SPEC.md` § Config options) | `20000` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
@@ -2216,7 +2711,14 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
 | `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required with the section | Timeout for one HTTP request, in milliseconds (T011) | `10000` |
-| `planner` | object | absent; required when `planner_web` is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
+| `adapters.sb1` | object | absent (a command that needs it refuses the bank) | Settings of the SB1 route (T154, `src/adapters/sb1/SPEC.md` § Config options) | see below |
+| `adapters.sb1.redirect_url` | as `adapters.enable_banking.redirect_url` | required within `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank; returned as written (T154) | `"https://app.example/consent/callback"` |
+| `adapters.sb1.max_retries` | integer 0–10 | required within `adapters.sb1` | How often a GET is sent again after a network error or 5xx (T154) | `2` |
+| `adapters.sb1.retry_backoff_ms` | integer 0–60000 | required within `adapters.sb1` | Wait before each of them, in milliseconds (T154) | `1000` |
+| `adapters.sb1.max_pages` | integer 1–1000 | required within `adapters.sb1` | Most transaction pages per account and fetch (T154) | `50` |
+| `adapters.sb1.request_timeout_ms` | integer 1–600000 | required within `adapters.sb1` | Time limit of one HTTP request, in milliseconds (T154) | `10000` |
+| `banks[].bank_key` | `^[A-Za-z0-9._-]{1,64}$` | absent; forbidden unless `adapter` is `sb1` | Names the bank within its group at the login. Needed only when the bank's API asks for it; the login then refuses a bank without it (T154) | `"bank-x"` |
+| `planner` | object | absent; required when `planner_web` or `planner_baseline` (T131) is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
 | `planner.savings.kind` | `"amount"` \| `"percent"` | required with the section | How the monthly savings target is set (T014) | `"percent"` |
 | `planner.savings.monthly_ore` | Money ≥ 0 | required iff kind is `amount`, else forbidden | Fixed monthly savings target (T014) | `400000` |
 | `planner.savings.percent` | percent string, 0–100 | required iff kind is `percent`, else forbidden | Savings target as a share of net income (T014) | `"10"` |
@@ -2244,11 +2746,25 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `profiles.<id>.balance_check.includes_pending` | boolean | required within `balance_check` | Whether that balance already includes pending items; with `true` it cannot be checked (T087) | `false` |
 | `profiles.<id>.balance_check.sign` | `"owed_negative"` \| `"owed_positive"` | required within `balance_check` | Whether the bank gives a debt, such as a used credit card, as a negative or a positive balance (T087) | `"owed_negative"` |
 | `accounts[].balance_check_from` | `YYYY-MM-DD` | absent (all saved balances) | First day whose balance is used. Moving it past an old gap that the user of the app has looked into starts the check again from that day (T087) | `"2026-03-01"` |
-| `reconcile` | object | absent (transfers are not looked for) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
+| `reconcile` | object | absent (transfers are not looked for); required when `planner_baseline` is present (T131) | Settings of transfer matching (T091, `src/reconcile/SPEC.md` § Config options) | `{"transfer_match_days": 3}` |
 | `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one (T091) | `3` |
 | `backup` | object | absent (no backup is set up) | Settings of store backups (T117, `src/store/SPEC.md` § Backup) | see below |
 | `backup.dir` | absolute path without `..` | required within `backup` | Directory for the encrypted backups. It must exist when a backup is written, and the app never creates it. Choose one outside this repository; on another disk than the store, a backup also survives the loss of that disk (T117) | `"/var/lib/example-app/backups"` |
 | `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
+| `planner_baseline` | object | absent (no baseline is built from stored data; the file by hand is used) | Rules for the baseline from stored data; needs `planner` and `reconcile` (T131, `src/planner-baseline/SPEC.md` § Config options) | see `config/example.json` |
+| `planner_baseline.from` | `YYYY-MM-DD` | required within the section | First day from which the records of all on-budget accounts are complete. The app cannot tell when it is too early (T131) | `"2026-01-01"` |
+| `planner_baseline.incomes` | list of rules | `[]` | Rules for net incomes. In each list the first rule that fits wins, so put a narrow rule before a wide one (T131) | see `config/example.json` |
+| `planner_baseline.fixed_costs` | list of rules | `[]` | Rules for fixed monthly costs (T131) | see `config/example.json` |
+| `planner_baseline.categories` | list of rules | `[]` | Rules for spending categories. Spending without a rule goes to the category `unsorted`, which the app makes itself (T131) | see `config/example.json` |
+| rule `id` | id, at most 64 characters, unique in its list; not `unsorted` in `categories` | required | Id of the item in the plan. An item by hand with the same id replaces it (T131) | `"cat-food"` |
+| rule `label` | text of 1 to 100 UTF-16 code units | required | Name shown (T131) | `"food"` |
+| rule `match` | non-empty list of matchers | required | One matcher that fits is enough. When a bank changes a text, add a matcher and keep the old one (T131) | `[{"party_name_contains": "EXAMPLE GROCER"}]` |
+| rule `monthly` (income, fixed cost) | `"average"` \| `"newest"` | `"average"` | How one monthly amount is made; `newest` is for an amount that has changed for good (T131) | `"newest"` |
+| rule `special_months` (income) | `"leave-out"` \| `"count"` | `"leave-out"` | Whether `tax.holiday_pay_month` and `tax.half_tax_month` are used for the income (T131) | `"count"` |
+| matcher `account` | id of an account with `on_budget: true` | absent | Only records of this account; it narrows a matcher and is not enough alone (T131) | `"acc-001"` |
+| matcher `party_account` | text with a character other than white space, `.` and `-` | absent; a matcher needs one of the three texts | Account of the other party (T131) | `"SYNTHETIC-RENT-ACCOUNT"` |
+| matcher `party_name_contains` | text with a character other than white space | absent, as above | Part of the other party's name (T131) | `"EXAMPLE GROCER"` |
+| matcher `description_contains` | text with a character other than white space | absent, as above | Part of the record's description (T131) | `"EXAMPLE INSURANCE"` |
 
 ## Out of scope
 
@@ -2273,7 +2789,6 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Upper bounds on the four Enable Banking integers (decided against at the T011 interview).
   - Building `EbOptions` from config and facts, which is the composition root's job.
   - Defaults for `adapters.enable_banking` values.
-  - Settings for the `sb1` route under `adapters`.
   - The adapter's own `checkBank` checks (`src/adapters/enable-banking/SPEC.md` §Profiles). They stay
     in place as defence even where config now rejects the same case at load.
 - T014 leaves these out:
@@ -2382,6 +2897,29 @@ values in `config/example.json`. Owner values live in the private instance confi
     than `store.key_ref`.
   - A schedule, a number of backups to keep, a second directory or a remote address.
   - A change to the fields of `store`.
+- T131 leaves these out:
+  - Applying a rule to a record, choosing the months and building the baseline (`src/planner-baseline`, follow-up tasks in § Out of
+    scope there), and showing it on the page (T132 and its code task).
+  - Rewriting a text for the comparison. Config checks only that something is left of it.
+  - A warning for a rule that never fits or that an earlier rule hides, for two rules with the same matchers, or for a `from`
+    that is too early. The notes of the baseline show what a rule took.
+  - A greatest number of rules or matchers, a least or greatest length of a text, and a pattern for account numbers.
+  - A change to `planner`, `planner_web`, `reconcile`, `tax` or `loans[].detection`, and to the baseline document by hand.
+- T142 leaves these out:
+  - Comparing a balance with the forecast, and calling a difference large (`compareLoanBalances` in `src/loans`, T143).
+  - A tolerance as a percentage of the balance, one tolerance for all loans, and a value that turns the comparison off.
+  - A warning for an amount that is large next to the loan.
+  - A field for the day of the month, a reminder or the rate that the lender shows (`src/loans/SPEC.md` § What the runbook leaves open).
+  - A change to `loans[].balance_entry` or `alerts.balance_mismatch_tolerance_ore`.
+- T154 leaves these out:
+  - Reading the new fields: the login, the stored access and the import (`src/consent-command/SPEC.md` § Login on the SB1 route, and the
+    follow-up tasks there and in `src/adapters/sb1/SPEC.md` § Out of scope).
+  - Refusing a config whose `sb1` bank has no `adapters.sb1` or no `bank_key`. The command that needs them refuses the bank.
+  - Checking `redirect_url` for the parameters `state`, `code` and `error`, which the command does, and checking that it is registered
+    with the bank.
+  - Checking that a bank knows a `bank_key`, and whether the API asks for one.
+  - Defaults for the fields of `adapters.sb1`, and upper limits on the integers of `adapters.enable_banking`.
+  - The default profile of the SB1 route, and a balance check on it.
 
 ## Open questions
 
@@ -2472,3 +3010,17 @@ values in `config/example.json`. Owner values live in the private instance confi
 - Whether a backup directory inside this repository should be refused, as a secrets directory there is (ADR 0012): settled in T118,
   the backup command refuses it (`src/backup-command/SPEC.md` § Directory in the repository) [U: decision]. Config still accepts it,
   because it does not know where the repository is (T117).
+- Whether a text that fits very much, such as one letter, should be refused in a rule of `planner_baseline` [?]. It loads today: a least
+  length would also refuse a short name that is right, and the baseline shows how many records a rule took (T131).
+- White space in the texts of `planner_baseline` is what `\s` matches [U: decision]. The code of `src/planner-baseline` must use the same
+  set; else a text that config accepts could be empty there, and it then never fits (T131).
+- The limits 64 and 100 for `id` and `label` repeat the plan rules of `src/planner` (§ Rules, plan validation) [V: read there]. They are
+  limits of the app, not public facts. Config may not import the planner, so a test of `src/planner-baseline` finds a difference (T131).
+- Which tolerance fits a given loan [?]. Config does not depend on the answer: the default 0 calls every difference large, and the user
+  of the app sets an amount per loan after seeing some differences (T142, `src/loans/SPEC.md` § Config options).
+- The SB1 login has a parameter for the bank [L]; whether it is required is [?] (fact `sb1.personal_client.api.bank_parameter`). Config does not depend on the
+  answer: `bank_key` is optional, and the command decides from the fact (T154).
+- Whether the bank accepts an `http://localhost` redirect URL, or one with a query [?] (fact `sb1.personal_client.api.login_request`).
+  Config allows both, as on the other route (T154).
+- The upper limits of `adapters.sb1` and the form of `bank_key` are technical checks of the app, not the bank's, so they are not facts
+  [U: decision] (T154, chosen in T133).

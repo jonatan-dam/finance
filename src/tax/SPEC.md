@@ -623,8 +623,8 @@ Tax-card gap (T097). All four options exist; T099 added the first one (`src/conf
 - Computing table amounts from rules (the method is not published for 2026); a later task may add it
   and check it against the same golden file (ADR 0008).
 - Withholding above a table's highest line (typed error `above-table`).
-- Fetching the tables for the running app and loading them at startup (a follow-up task: fetch with a
-  pinned checksum into the instance's private data directory, outside this repository).
+- Fetching the tables for the running app: the tables command (`src/tables-command/SPEC.md`, specified by
+  T158, built by T159). Loading them at startup: the planner page (T032).
 - Day periods for tables 0100 and 0101 (typed error `no-period-in-table`).
 - Pension: the 2026 scheme has no pension tables (fact `tax.withholding.table_number_scheme.2026` [V]);
   a table-type code other than wages fails the parse.
@@ -669,7 +669,7 @@ Not planned here for the tax-card gap:
   `tax.withholding.half_tax_month_rule`); percentage cards follow the same months [L] (fact
   `tax.withholding.percent_card_month_rules`).
 - Reuse terms of the text-format tables [?] (fact `tax.text_tables.reuse_terms`): fetched with a
-  checksum, never committed; the follow-up task needs the same answer for the running app.
+  checksum, never committed. The tables command has the same open question (`src/tables-command/SPEC.md`).
 - The 2026 calculation method [?] (fact `tax.withholding.calculation_method.2026`, unknown parts):
   needed only if a later task computes amounts.
 - Default 6 for `tax.holiday_pay_month` is a common choice [U], not a rule.

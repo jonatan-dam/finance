@@ -186,13 +186,13 @@ describe("BU8 a store of a newer schema version", () => {
     ["the right store key", keyK()],
     ["another store key", keyK2()],
   ] as const) {
-    it(`user_version 6 gives schema-too-new, found 6, supported 5, with ${which}, and no file`, async () => {
+    it(`user_version 8 gives schema-too-new, found 8, supported 7, with ${which}, and no file`, async () => {
       const { dir, storePath } = await closedStore();
-      change(storePath, "PRAGMA user_version = 6");
+      change(storePath, "PRAGMA user_version = 8");
       await expectNoBackup(dir, backupOptions(dir, { storeKey }), {
         kind: "schema-too-new",
-        found: 6,
-        supported: 5,
+        found: 8,
+        supported: 7,
       });
     });
   }
@@ -313,9 +313,9 @@ describe("Steps: the first step that fails gives the result (SPEC § Backup › 
     ],
     [
       "a newer schema before the size and the key",
-      { kind: "schema-too-new", found: 6, supported: 5 },
+      { kind: "schema-too-new", found: 8, supported: 7 },
       ({ storePath }) => {
-        change(storePath, "PRAGMA user_version = 6");
+        change(storePath, "PRAGMA user_version = 8");
         return { maxStoreBytes: 1, storeKey: keyK2() };
       },
     ],

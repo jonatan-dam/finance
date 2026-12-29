@@ -51,14 +51,14 @@ export const RESTORE_TEXTS: Readonly<Record<RestoreKind, string>> = {
   "write-failed":
     "the store could not be written; its directory must be writable, on a file system with hard links",
   "format-too-new": "the backup has format version 2, and this app knows up to version 1",
-  "schema-too-new": "the store in the backup has version 6, and this app knows up to version 5",
+  "schema-too-new": "the store in the backup has version 8, and this app knows up to version 7",
 };
 export const RESTORE_KINDS = Object.keys(RESTORE_TEXTS) as readonly RestoreKind[];
 
 /** The error with this `kind`, with the versions of `RESTORE_TEXTS`. */
 export function restoreErrorOf(kind: RestoreKind): StoreRestoreError {
   if (kind === "format-too-new") return { kind, found: 2, supported: 1 };
-  if (kind === "schema-too-new") return { kind, found: 6, supported: 5 };
+  if (kind === "schema-too-new") return { kind, found: 8, supported: 7 };
   return { kind };
 }
 
@@ -66,7 +66,7 @@ export function restoreErrorOf(kind: RestoreKind): StoreRestoreError {
 export const restoreLine = (kind: RestoreKind): string =>
   `no store restored: ${kind}, ${RESTORE_TEXTS[kind]}`;
 
-/** The 12 lines of SPEC § Output of a restore, for a store of `bytes` bytes. */
+/** The 14 lines of SPEC § Output of a restore, for a store of `bytes` bytes. */
 export const restoredLines = (bytes: number): string[] => [
   `store restored: ${String(bytes)} bytes`,
   "This store does not know what happened after the backup was written:",
@@ -75,6 +75,8 @@ export const restoredLines = (bytes: number): string[] => [
   "- Pushes: an entry that was pushed since then and deleted in Actual can come back. An entry of a pending item that is unknown here stays in Actual.",
   "- Alerts: an alert that was sent since then can be sent again.",
   "- Scenarios: changes since then are gone.",
+  "- Loan balances: entries since then are gone, corrections and withdrawals included, so an older balance can count again. Enter them again.",
+  "- Investments: entries since then are gone, corrections and withdrawals included, so an older entry can count again. Enter them again.",
   "Next steps, in this order, before a scheduler runs any command again:",
   "1. pnpm finance:consent status --check, and give a consent again where it is not active",
   "2. pnpm finance:import",

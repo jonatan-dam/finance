@@ -152,6 +152,14 @@ function conventionsOf(loan: LoanConfig): LoanConventions {
   return { interestRounding: loan.interest_rounding, maxRows: loan.max_schedule_rows };
 }
 
+/**
+ * The fixed monthly payment of a loan that maps to a `payment` schedule (SPEC § Mapping rules, "Which
+ * form"), or null for a loan that maps to a `term` schedule.
+ */
+export function fixedPaymentOf(loan: LoanConfig): Money | null {
+  return loan.amortisation === "annuity" ? (loan.monthly_payment_ore ?? null) : null;
+}
+
 /** Map a validated loan, its balance on `asOf` and its resolved yearly rate (a factor) to a ScheduleInput. */
 export function scheduleInputFromConfig(
   loan: LoanConfig,
@@ -166,14 +174,15 @@ export function scheduleInputFromConfig(
   if (asOfDay === null) return invalid("asOf");
 
   const conventions = conventionsOf(loan);
-  if (loan.amortisation === "annuity" && loan.monthly_payment_ore !== undefined) {
+  const fixedPayment = fixedPaymentOf(loan);
+  if (fixedPayment !== null) {
     return {
       ok: true,
       value: {
         kind: "payment",
         balance,
         annualRate,
-        payment: loan.monthly_payment_ore,
+        payment: fixedPayment,
         feePerPayment: loan.fees_per_payment_ore,
         conventions,
       },

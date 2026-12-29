@@ -1255,3 +1255,227 @@ quotes.
   https://www.iso20022.org/message/mdr/12666/download/111 (a 2009 document) was refused by the session's permissions. A
   search summary said that Expected includes pending items and that the booked types do not; it is not used. ISO text
   would also not show how a given bank fills a type.
+
+## 2026-12-28 — reverify sb1.personal_client.refresh_rolls_forward sb1.personal_client.sandbox sb1.personal_client.api.* (T133 placeholders)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries; nothing was run. The API documentation itself was not readable: https://developer.sparebank1.no/
+returned only its title, and https://developer.sparebank1.no/personlig-klient redirects to a login that was not followed.
+The values rest on example code from SpareBank 1, so they can be older than the API:
+"Kotlin" is https://github.com/SpareBank1/sb1-open-api-tutorial (newest commit 997168b, 2024-03-26; code changed in
+a9aca93, 2024-03-25); "Python" is https://github.com/SpareBank1/sb1-personal-client-python-tutorial (newest commit
+8090f6b, 2024-03-26). Ids below are without `sb1.personal_client.`.
+- api.authorize_url: "unknown"/? -> "https://api-auth.sparebank1.no/oauth/authorize"/V, status current. next_check
+  2027-06-28. Source: Kotlin README and Python. Quote (tutorial_5.py): `authorize_uri =
+  "https://api-auth.sparebank1.no/oauth/authorize"`.
+- api.token_url: "unknown"/? -> "https://api-auth.sparebank1.no/oauth/token"/V, status current. next_check 2027-06-28.
+  Source: Python. Quote: `token_uri = "https://api-auth.sparebank1.no/oauth/token"`. Kotlin: `Unirest.post(
+  configuration.authUrl + "/oauth/token")` with `api_auth_url: https://api-auth.sparebank1.no`.
+- api.base_url: "unknown"/? -> "https://api.sparebank1.no"/V, status current. next_check 2027-06-28. Source: Kotlin,
+  application.yaml. Quote: `api_url: https://api.sparebank1.no`. Python has the same origin.
+- api.bank_parameter: "unknown"/? -> "finInst"/V, status current. next_check 2027-06-28. Source: Kotlin README. Quote:
+  "finInst: is your bank's identifier." Python README on it: "this is optional".
+- api.client_authentication: "unknown"/? -> "basic"/L, status current. next_check 2027-06-28. Source: Python. Quote:
+  `auth=(client_id, client_secret)`. L because Kotlin sends form fields instead: `.field("client_secret",
+  configuration.clientSecret)`.
+- api.login_request: "unknown"/? -> parameters of the login and the exchange, with the unknown parts named/V, status
+  current. next_check 2027-01-28. Source: Python. Quotes: `'?response_type=code&client_id=' + client_id`; `data =
+  {'grant_type': 'authorization_code', 'code': authorization_code, 'redirect_uri': redirect_uri}`; "with the grant_type
+  set to refresh_token"; "a http get parameter named "code" is added". Kotlin README: "the authorization code is only valid
+  for a couple of minutes and can only be used once to get an oauth token." Conflict: Kotlin sends the field
+  `redirect_url`; the name in Python and RFC 6749 was followed.
+- api.account_fields and api.balance_fields: "unknown"/? -> fields of the default account, with the unknown parts named/L,
+  status current. next_check 2027-01-28. Source: Kotlin, dto/account/AccountDto.kt (2024-03-25). Quotes: `val key: String,`;
+  `val accountNumber: String,`; `val balance: Number,`; `val availableBalance: Number,`. Python: `response['owner']['name']`.
+- api.transaction_fields: "unknown"/? -> list and four fields, with the unknown parts named/L, status current. next_check
+  2027-01-28. Source: Kotlin, dto/TransactionDto.kt and dto/TransactionsDto.kt (2024-03-25). Quotes: `val list:
+  List<TransactionDto>?,`; `val valueDate: String,`; `val amount: Number,`; `val reference: String,`; `val
+  counterPartyAccountNumber: String? = null`.
+- api.amount_format: "unknown"/? -> plain number without a currency, with the unknown parts named/L, status current.
+  next_check 2027-01-28. Source: Kotlin, commit a9aca93 (2024-03-25). Quote: `val amount: MoneyDto,` replaced by `val
+  amount: Number,`. L because these are classes in example code; that the JSON library (Gson) also reads a number written
+  as text was not checked.
+- api.error_responses: "unknown"/? -> 401 for an access token that has ended, with the unknown parts named/L, status
+  current. next_check 2027-01-28. Source: https://github.com/sparebank1utvikling/SB1_open_api_kotlin_example (SpareBank 1
+  Utvikling, 2023-03-09; no verified badge was seen for this organisation). Quote: "it will refresh the access token every
+  time a call from the adapter fails with 401." Python: `if (api_call_response.text == 'Unauthorized'):`.
+- refresh_rolls_forward: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-28, next_check 2027-01-28. Tutorials
+  reached but silent. Quote (Python README): "The refresh token is valid for 30 days, and can be used to get a new access
+  token."
+- sandbox: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-28, next_check 2027-01-28. Python commit 66e784b
+  (2021-11-25) removed "It is possible to create applications that use sandbox data."; Kotlin commit a9aca93 removed "Go to
+  the sandbox environment". Still there: the Kotlin repository description ("from a sandbox or production environment")
+  and a code comment ("Used in Sandbox"). The old note "The tutorials mention no sandbox." was wrong and is replaced.
+- Status unknown and label ? kept, checked_on left empty, next_check 2027-01-28 (portal not readable, tutorials silent or
+  incomplete): api.login_scope, api.grant_refused_codes, api.token_answer, api.refresh_end_field, api.revocation,
+  api.accept_header, api.accounts_request, api.balance_request, api.transactions_request, api.account_id_stable,
+  api.transaction_pages, api.date_format, api.request_limits. Partial finds are in the notes of the entries:
+  - login_scope: no tutorial sends a scope. That does not show that none exists, so `none` was not filled in.
+  - accept_header: Kotlin sets only `.header("Content-Type", "application/vnd.sparebank1.v1+json")` on its GET requests.
+  - accounts_request: only `"/personal/banking/accounts/default"` was found, not a list of all accounts.
+  - transactions_request: `"${configuration.apiUrl}/personal/banking/transactions"` with `.queryString("accountKey",
+    encodedAccountId)`; no parameters for days.
+- Not read, to read next: dto/OauthDto.kt and dto/account/CustomerDto.kt in Kotlin; adapters/SB1ApiAdapter.kt,
+  adapters/AccountData.kt and adapters/TokenStore.kt in SB1_open_api_kotlin_example (the last three may show the refresh, the
+  accept header and the list of accounts). Fetching raw.githubusercontent.com, api.github.com and
+  https://sparebank1.github.io/sb1fs/ was not permitted; the pages on github.com can be fetched.
+- Lead on a fact that was not in this check: a search summary of a third-party project says that the portal gives 365 days
+  for the refresh token, while sb1.personal_client.refresh_token_lifetime says 30 days [V] from the tutorials of 2024. Not a
+  primary source and not used; that fact was not changed.
+- sb1.personal_client.api.client_authentication: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.login_request: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.account_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.transaction_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.amount_format: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.balance_fields: not confirmed by a second check; the old value stays.
+- sb1.personal_client.api.error_responses: not confirmed by a second check; the old value stays.
+## 2026-12-28 — reverify enable_banking.api.transaction_payment_reference payments.norway.iban_format (T129 placeholders)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes.
+- enable_banking.api.transaction_payment_reference: "unknown"/? -> reference_number, with reference_number_schema (NORF
+  for the KID)/V, status current. next_check 2027-06-28 (no trigger).
+  Source: https://enablebanking.com/docs/api/reference/ (Enable Banking, undated, so `published` stays null, as for the
+  other facts from this page). Quotes: Transaction.reference_number (optional) "Credit transfer reference number (also
+  known as the creditor reference or the structured creditor reference)."; "The value is set when it is known that the
+  transaction data contains a reference number" "(in either ISO 11649 or another format)."; "If the format is known it is
+  provided in the reference_number_schema field."; reference_number_schema (optional) "Indicates what kind of reference
+  number is used."; ReferenceNumberScheme NORF "Norwegian KID (OCR)"; remittance_information "When it is known that
+  remittance information contains a reference number (either based on ISO 11649 or a local scheme)," "the reference number
+  is also available via the `reference_number` field."
+  Not stated: which banks fill the field. The FAQ https://enablebanking.com/docs/faq/ and the Norway page
+  https://enablebanking.com/docs/markets/no/ (both undated) say nothing about it.
+- payments.norway.iban_format: "unknown"/? -> "unknown"/?, status unknown. next_check 2027-03-28 (no trigger).
+  The sources that define the format were not read. The session's permissions refused the fetch of the IBAN registry
+  (https://www.swift.com/swift-resource/11971/download) and of two Bits pages
+  (https://bits.no/document/standard-for-kontonummer-i-norsk-banknaering-ver10/ and
+  https://bits.no/infrastruktur/iban/). A report on account number portability
+  (https://www.regjeringen.no/globalassets/upload/fin/fma/rapport_kontonummerportabilitet.pdf, dated 2007-06-15 in the
+  search result) was fetched, but its PDF text could not be read here.
+  Read, but not enough for a label: Skatteetaten pages (undated) that give IBANs of its own accounts and do not define the
+  format. https://www.skatteetaten.no/en/person/payment-and-collection/tema/fines-penalty-notices-and-traffic-fees/pay/:
+  "the first two characters are letters, the remaining are numbers".
+  https://www.skatteetaten.no/en/business-and-organisation/vat-and-duties/vat/paying-vat/create-kid-number/ gives two
+  accounts in both forms; each IBAN is NO, two digits and the 11 digits of the account number (the numbers are left out
+  here).
+  Search summaries of the registry and of the Bits standard give the same form: 15 characters, NO, two check digits and
+  the 11-digit account number. They are not used as a source. No contradiction was seen.
+- enable_banking.api.transaction_payment_reference: not confirmed by a second check; the old value stays.
+
+## 2026-12-28 — reverify sb1.personal_client.api.new_login_effect (T134 placeholder)
+Checked 2026-12-28 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries; nothing was run.
+- sb1.personal_client.api.new_login_effect: "unknown"/? -> "unknown"/?, status unknown. checked_on left empty, next_check
+  2027-01-28 (no trigger). No source that was read says whether a new login ends an earlier one, or what happens when a
+  replaced refresh token is used again.
+  Not readable: https://developer.sparebank1.no/ gave only its title; https://developer.sparebank1.no/personlig-klient
+  redirects to a login that was not followed; the session's permissions refused the fetch of
+  https://www.sparebank1.no/nb/ostfold-akershus/bedrift/open-api/gettingstarted.html.
+  Read, but silent on both questions (no dates were shown on the pages):
+  - https://github.com/SpareBank1/sb1-open-api-tutorial (SpareBank 1), README: "The token endpoint returns a refresh token
+    together with the access token, that can be used to get a new oauth token."; "Refresh token is not implemented in this
+    application."
+  - https://github.com/SpareBank1/sb1-personal-client-python-tutorial (SpareBank 1), README: "The refresh token is valid
+    for 30 days, and can be used to get a new access token."
+- Partial finds for other facts, which were not changed (sb1.personal_client.api.token_answer and login_request):
+  - dto/OauthDto.kt in the Kotlin tutorial has the fields access_token, token_type, expires_in and scope, and no refresh
+    token.
+  - adapters/SB1ApiAdapter.kt in https://github.com/sparebank1utvikling/SB1_open_api_kotlin_example (SpareBank 1 Utvikling)
+    refreshes with the form fields client_id, client_secret, grant_type, refresh_token and redirect_uri, and saves
+    `response.refresh_token!!` from the answer. So the example expects a refresh token in the answer to a refresh. It does
+    not show whether that token is a new one, or whether the old one still works.
+- Lead, not a primary source and not used: a third-party issue says that the portal gives 365 days for the refresh token,
+  while sb1.personal_client.refresh_token_lifetime says 30 days [V]. That fact was not changed.
+
+## 2026-12-29 — SB1 developer portal: sb1.personal_client.* (T133, T134, T004)
+Checked 2026-12-29 by a session without access to the portal. The user of the app copied the text of its pages, and the
+session read those copies; the addresses in the entries were not opened by the session. Pages: the guide Create a
+customer client and the FAQ (no dates), Accounts (updated 2026-12-18), Transactions (updated 2026-12-17) and the front
+page (news of 2026-12-17). The parts that the pages fold in, such as the types and descriptions of fields, were not in
+the copies. The agreement was not read. A fact that rests on a page without a date is L at most, except the two lifetimes,
+which were V before. Ids below are without `sb1.personal_client.`.
+- access_token_lifetime: "10"/V -> "10"/V, status current, next_check 2027-06-29. Guide: "the access token is valid
+  for 10 minutes and the refresh token is valid for 365 days."
+- refresh_token_lifetime: "30"/V -> "365"/V, status current, next_check 2027-01-29. Guide: "OAuth refresh_token
+  (valid for 365 days)". The tutorials of 2024 say 30 days; the portal is newer.
+- pending_transactions: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions, example: `"bookingStatus": "PENDING"`.
+- api.authorize_url: "unknown"/? -> "https://api.sparebank1.no/oauth/authorize"/V, status current, next_check
+  2027-03-31. News: "We plan to phase out the host api-auth.sparebank1.no by the end of March 2027. You must switch
+  to api.sparebank1.no."; "This applies to the OAuth endpoints /oauth/authorize, /oauth/token." The guide has the
+  full address.
+- api.token_url: "unknown"/? -> "https://api.sparebank1.no/oauth/token"/V, status current, next_check 2027-03-31.
+  News: "https://api-auth.sparebank1.no/oauth/token becomes https://api.sparebank1.no/oauth/token."
+- api.client_authentication: "unknown"/? -> "body"/L, status current, next_check 2027-01-29. Guide: the curl request
+  has client_id and client_secret as `--data-urlencode` fields.
+- api.bank_parameter: "unknown"/? -> "finInst"/L, status current, next_check 2027-01-29. Guide:
+  `&finInst=FINANCIAL_INSTITUTION`.
+- api.grant_refused_codes: "unknown"/? -> "invalid_grant"/L, status current, next_check 2027-01-29. RFC 6749 section
+  5.2, October 2012, read through a fetch tool: "The provided authorization grant (e.g., authorization code, resource
+  owner credentials) or refresh token is invalid, expired, revoked". Not from the bank.
+- api.login_request: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide: the
+  requests of its steps 2, 3 and 5.
+- api.token_answer: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide,
+  answer to a refresh: `"refresh_token": "NEW_REFRESH_TOKEN"`.
+- api.revocation: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide:
+  "immediately log in to the developer portal and delete the customer client."
+- api.base_url: "unknown"/? -> "https://api.sparebank1.no"/V, status current, next_check 2027-06-29. Accounts: "Base
+  URL: https://api.sparebank1.no/personal/banking/accounts". Transactions has the same origin.
+- api.accept_header: "unknown"/? -> "application/vnd.sparebank1.v1+json; charset=utf-8"/V, status current, next_check
+  2027-06-29. Transactions: "application/vnd.sparebank1.v1+json; charset=utf-8", "Controls Accept header."
+- api.accounts_request: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Accounts: "List the caller's accounts"; includeCreditCardAccounts, includeAskAccounts and includePensionAccounts
+  have "Default value : false".
+- api.transactions_request: "unknown"/? ->
+  "/personal/banking/transactions?accountKey={account}&fromDate={from}&toDate={to}"/V, status current, next_check
+  2027-06-29. Transactions: the query parameters accountKey (required), fromDate and toDate.
+- api.account_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29. Accounts:
+  "If the credit cards cannot be fetched, they are left out of the response instead of failing the request."
+- api.transaction_pages: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions: "Maximum number of transactions returned"; "Date is based on the date when the transaction was
+  performed in Norwegian time."
+- api.transaction_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Transactions: "The id is not persistent, and may change over sessions"; `"errors": "CREDIT_ACCOUNTS_FAILED"`.
+- api.amount_format: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions, example: `"amount": 102.21`.
+- api.date_format: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Transactions, example: `"interestDate": 1612738800000`.
+- api.balance_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29. Accounts,
+  example: `"balance": 123.45`, `"availableBalance": 123.45`; both are marked as required.
+- api.error_responses: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29.
+  Accounts: "Not found when the account key is not matched, or does not belong to the caller". FAQ: "you will get an
+  HTTP 429 response." Guide: "Errors during the OAuth-Flow often generate a generic error message".
+- api.request_limits: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. FAQ:
+  "Normally this quota is 60 API requests each hour."
+- Status unknown and label ? kept, next_check 2027-01-29: refresh_rolls_forward, api.login_scope,
+  api.refresh_end_field, api.new_login_effect, api.balance_request, api.account_id_stable. What the pages say about
+  them is in the notes of the entries. login_scope: the owner decided to keep it unknown, because the tokens can also
+  be used to transfer money and no page names a scope that only reads.
+
+## 2026-12-29 — reverify tax.text_tables.reuse_terms
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary.
+- tax.text_tables.reuse_terms: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-29, next_check 2027-03-29
+  (no trigger). The source was reached but is silent: no terms for the table file were found.
+  Source: https://www.skatteetaten.no/en/rates/deduction-tables-in-text-format/ and
+  https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, both undated). No sentence on licence,
+  copyright, reuse or open data. The nearest text is on the use of the tables: "kan benyttes av arbeidsgivere ved test av
+  skattetrekk i lønnssystem". It does not say that other use is not allowed.
+  Also read, nothing on reuse terms: https://www.skatteetaten.no/om-skatteetaten/sikkerhet/,
+  https://www.skatteetaten.no/samarbeidspartnere/, https://www.skatteetaten.no/deling/ and
+  https://www.skatteetaten.no/en/deling/inntekt-skatt-og-avgift/intro/finne-data/ (Skatteetaten, undated);
+  https://github.com/Skatteetaten/trekktabell (Skatteetaten), where no licence file or licence text was seen in the file
+  list, which may have been cut short.
+  General law, which does not name the file, so no label rests on it:
+  - https://lovdata.no/lov/2006-05-19-16/§7 (offentleglova, Lovdata, last amended LOV-2026-05-29-20 from 2026-07-01).
+    Quotes: "Informasjon som det er gitt tilgang til etter lova her eller anna lovgiving"; "kan brukast til eitkvart
+    formål"; "dersom ikkje anna lovgiving eller retten til ein tredjeperson er til hinder for det".
+  - https://lovdata.no/lov/2018-06-15-40/§14 (åndsverkloven, Lovdata, last amended LOV-2024-12-13-76 from 2025-01-01).
+    Quotes: "Lover, forskrifter, rettsavgjørelser og andre vedtak av offentlig myndighet er uten vern etter denne loven.";
+    "Det samme gjelder forslag, utredninger, uttalelser og lignende"; "som gjelder offentlig myndighetsutøvelse, og er
+    avgitt av offentlig myndighet,". § 24 on databases lists § 14 among the provisions that apply correspondingly.
+  - https://lovdata.no/dokument/LTI/lov/2026-06-19-36 (dataforvaltningsloven, Lovdata, 2026-06-19), in force "Kongen
+    bestemmer"; no commencement date was found. Quotes: § 5 "kan brukes til ethvert formål"; § 13 "Det kan bare stilles
+    vilkår for viderebruk" when they are "nedfelt i en åpen standardlisens".
+  That the table file is covered by these rules, and so can be reused freely, is an inference [U].
+  Not read: the search page of https://data.norge.no/ (the session's permissions refused the fetch). Two web searches
+  found no entry there for the tables; a search summary gives the licence NLOD for another Skatteetaten dataset, which
+  says nothing about this file. A written answer from Skatteetaten would settle the question.

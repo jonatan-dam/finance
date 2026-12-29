@@ -148,7 +148,7 @@ describe("RP7 the repository's own restore-main.ts, ended with SIGTERM, with a s
     if (temporary !== undefined) expect(temporary).toMatch(TEMPORARY);
     // Lines come only when there is a store, and the signal can cut them off.
     const possible = hasStore ? restoredOf(w).out : "";
-    expect(possible.startsWith(outcome.out), "stdout is the start of the 12 lines").toBe(true);
+    expect(possible.startsWith(outcome.out), "stdout is the start of the 14 lines").toBe(true);
 
     const pathOfTemporary = join(storeDirOf(w), temporary ?? "(none)");
     const content = temporary === undefined ? null : readFileSync(pathOfTemporary);

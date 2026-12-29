@@ -8,6 +8,8 @@ import { checkAbsolutePath, checkBusyTimeout, checkKey, checkPositiveSafeInteger
 import type { StoreState } from "./calls.js";
 import { createConsentRepository } from "./consents.js";
 import { createImportRepository } from "./import-data.js";
+import { createInvestmentEntryRepository } from "./investment-entries.js";
+import { createLoanBalanceRepository } from "./loan-balances.js";
 import { createPushedListRepository } from "./pushed-lists.js";
 import { createScenarioRepository } from "./scenarios.js";
 import {
@@ -19,6 +21,8 @@ import {
   runMigration3,
   runMigration4,
   runMigration5,
+  runMigration6,
+  runMigration7,
   SUPPORTED_SCHEMA_VERSION,
 } from "./schema.js";
 import { deriveSubkeys, KEY_BYTES, opensKeyCheck } from "./seal.js";
@@ -120,6 +124,8 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     if (version < 3) runMigration3(db);
     if (version < 4) runMigration4(db);
     if (version < 5) runMigration5(db);
+    if (version < 6) runMigration6(db);
+    if (version < 7) runMigration7(db);
     if (readUserVersion(db) !== SUPPORTED_SCHEMA_VERSION) {
       closeQuietly(db);
       return fail({ kind: "open-failed" });
@@ -136,6 +142,8 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     importKeys: subkeys.importData,
     consentKey: subkeys.consent,
     sentAlertsKey: subkeys.sentAlerts,
+    loanBalanceKey: subkeys.loanBalance,
+    investmentEntryKey: subkeys.investmentEntry,
     maxScenarioBytes,
     closed: false,
   };
@@ -145,6 +153,8 @@ export async function openStore(options: OpenStoreOptions): Promise<OpenResult> 
     imports: createImportRepository(state),
     consents: createConsentRepository(state),
     sentAlerts: createSentAlertRepository(state),
+    loanBalances: createLoanBalanceRepository(state),
+    investmentEntries: createInvestmentEntryRepository(state),
     close() {
       if (state.closed) return;
       state.closed = true;

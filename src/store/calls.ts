@@ -14,6 +14,8 @@ export type StoreState = {
   readonly importKeys: ImportSubkeys;
   readonly consentKey: Buffer;
   readonly sentAlertsKey: Buffer;
+  readonly loanBalanceKey: Buffer;
+  readonly investmentEntryKey: Buffer;
   readonly maxScenarioBytes: number;
   closed: boolean;
 };

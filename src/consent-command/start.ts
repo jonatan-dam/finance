@@ -1,16 +1,22 @@
 // The start of each command (SPEC.md § Start of a command, T074, T075, T077), with exactly the steps of its row in
-// "Details (T077)", in the SPEC's order. The first failure is the one reported. Nothing is requested or changed here.
+// "Details (T077)", or for an SB1 bank in § The commands for an SB1 bank (T156), in the SPEC's order. The first failure is the one reported. Nothing is requested or changed here.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { checkBank, consentValidUntil } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { Aspsp, EbOptions, Signer } from "../adapters/enable-banking/index.js";
-import type { BankConfig, EnableBankingConfig, InstanceConfig } from "../config/index.js";
+import type {
+  BankConfig,
+  EnableBankingConfig,
+  InstanceConfig,
+  Sb1Config,
+} from "../config/index.js";
 import { allFacts, asInteger, type FactIndex } from "../facts/index.js";
-import type { Store } from "../store/index.js";
+import type { ConsentRepository, Store } from "../store/index.js";
 import {
   factLine,
   NEEDS_TERMINAL,
   noAccountLine,
+  otherRouteLine,
   REDIRECT_PARAMETERS,
   setupLine,
   STOPPED,
@@ -19,17 +25,20 @@ import {
   unreadableLine,
 } from "./output.js";
 import {
+  type ConfiguredBank,
+  configuredBanks,
   open,
   openWithSigner,
   orClose,
+  type ReadClient,
   readConfig,
   readOptions,
   readRoute,
   type ReadSigner,
   refuse,
-  type RouteBank,
   type Step,
 } from "./start-steps.js";
+import { accessOf, consentOf, type Stored, type StoredAccess, type View } from "./stored-access.js";
 import { type BankDocument, bankDocument, storedBankIds } from "./stored-changes.js";
 import type { StoredConsent, StoredCurrent } from "./stored-document.js";
 import type { ConsentCommandIo } from "./types.js";
@@ -47,26 +56,33 @@ type BankReady = {
 /** What a command needs for its requests. */
 type RequestSetup = { readonly options: EbOptions; readonly signer: Signer };
 
-/** Step 3, as far as `give` and `revoke` share it. */
+/** Step 3 for a bank that uses the aggregator, as far as `give` and `revoke` share it. */
 function findBank(
   config: InstanceConfig,
   asked: string,
-): Step<RouteBank & { readonly adapterConfig: EnableBankingConfig }> {
+): Step<ConfiguredBank & { readonly adapterConfig: EnableBankingConfig }> {
   const route = readRoute(config);
   const found = route?.banks.find(({ bank }) => bank.id === asked);
   if (route === null || found === undefined) return refuse(UNKNOWN_BANK);
   return { ok: true, value: { ...found, adapterConfig: route.adapterConfig } };
 }
 
-/** Steps 7 and 8, when a document that cannot be read is a refusal. */
-async function loadStored(
+/** Step 3 for a bank on either route. */
+const findConfigured = (config: InstanceConfig, asked: string): ConfiguredBank | undefined =>
+  configuredBanks(config).find(({ bank }) => bank.id === asked);
+
+/** Steps 7 and 8, when a document that cannot be read or is of the other route is a refusal. */
+async function loadStored<Document extends object>(
   io: ConsentCommandIo,
   bankId: string,
   document: BankDocument,
-): Promise<Step<StoredConsent>> {
+  view: View<Document>,
+): Promise<Step<Document>> {
   const stored = await document.load();
   if (!stored.ok) return refuse(unreadableLine(bankId, stored.error));
-  return io.stopped() ? refuse(STOPPED) : stored;
+  const value = view(stored.value);
+  if (value === "other-route") return refuse(otherRouteLine(bankId));
+  return io.stopped() ? refuse(STOPPED) : { ok: true, value };
 }
 
 // ---- give ----
@@ -153,7 +169,7 @@ export async function startGive(io: ConsentCommandIo, asked: string): Promise<St
   const { store, signer } = opened.value;
   return orClose(store, async () => {
     const document = bankDocument(store.consents, bank.id, () => io.now());
-    const stored = await loadStored(io, bank.id, document);
+    const stored = await loadStored(io, bank.id, document, consentOf);
     if (!stored.ok) return stored;
     const value: GiveReady = {
       ...facts.value,
@@ -175,13 +191,25 @@ export async function startGive(io: ConsentCommandIo, asked: string): Promise<St
 
 /** What `--check` needs. The credentials of a bank are read just before its first request. */
 export type CheckSetup = { readonly options: EbOptions; readonly readSigner: ReadSigner };
+/** The same for an SB1 bank. The facts too are read just before its request, so nothing here can be a refusal. */
+export type Sb1CheckSetup = {
+  readonly consents: ConsentRepository;
+  /** `adapters.sb1`; the config need not have it. */
+  readonly config: Sb1Config | undefined;
+  readonly readClient: ReadClient;
+};
+
+/** A bank with the setup of its own route; `check` is null for a plain `status`. */
+export type StatusBank = ConfiguredBank &
+  (
+    | { readonly route: "aggregator"; readonly check: CheckSetup | null }
+    | { readonly route: "sb1"; readonly check: Sb1CheckSetup | null }
+  );
 
 export type StatusReady = {
-  /** The banks on this route, in config order. */
-  readonly banks: readonly RouteBank[];
+  /** The banks of both routes, in config order. */
+  readonly banks: readonly StatusBank[];
   readonly timezone: string;
-  /** Null for a plain `status`, and when no bank is on this route. */
-  readonly check: CheckSetup | null;
   readonly store: Store;
 };
 
@@ -196,14 +224,21 @@ export async function startStatus(
   if (facts !== null && !facts.ok) return facts;
   const opened = await open(io, config.value);
   if (!opened.ok) return opened;
-  const { store, readSigner } = opened.value;
+  const { store, readSigner, readClient } = opened.value;
+  const check = facts === null ? null : { options: facts.value.options, readSigner };
+  const sb1Check = withCheck
+    ? { consents: store.consents, config: config.value.adapters.sb1, readClient }
+    : null;
   // eslint-disable-next-line @typescript-eslint/require-await -- a throw from `stopped` must close the store too
   return orClose(store, async () => {
     if (io.stopped()) return refuse(STOPPED);
     const value: StatusReady = {
-      banks: route?.banks ?? [],
+      banks: configuredBanks(config.value).map((one) =>
+        one.bank.adapter === "sb1"
+          ? { ...one, route: "sb1", check: sb1Check }
+          : { ...one, route: "aggregator", check },
+      ),
       timezone: config.value.sync.timezone,
-      check: facts === null ? null : { options: facts.value.options, readSigner },
       store,
     };
     return { ok: true, value };
@@ -212,15 +247,21 @@ export async function startStatus(
 
 // ---- revoke ----
 
-export type RevokeReady = BankReady &
-  RequestSetup & {
-    /** The document at the start. */
-    readonly stored: StoredConsent;
-  };
+/** `stored` is the document at the start. */
+export type RevokeConsentReady = BankReady &
+  RequestSetup & { readonly route: "aggregator"; readonly stored: StoredConsent };
+/** For an SB1 bank: nothing is sent, so there are no options and no credentials. */
+export type RevokeAccessReady = BankReady & {
+  readonly route: "sb1";
+  readonly stored: StoredAccess;
+};
+export type RevokeReady = RevokeConsentReady | RevokeAccessReady;
 
 export async function startRevoke(io: ConsentCommandIo, asked: string): Promise<Step<RevokeReady>> {
   const config = readConfig(io);
   if (!config.ok) return config;
+  const configured = findConfigured(config.value, asked);
+  if (configured?.bank.adapter === "sb1") return startRevokeAccess(io, config.value, configured);
   const found = findBank(config.value, asked);
   if (!found.ok) return found;
   const { bank, accountIds, adapterConfig } = found.value;
@@ -231,9 +272,10 @@ export async function startRevoke(io: ConsentCommandIo, asked: string): Promise<
   const { store, signer } = opened.value;
   return orClose(store, async () => {
     const document = bankDocument(store.consents, bank.id, () => io.now());
-    const stored = await loadStored(io, bank.id, document);
+    const stored = await loadStored(io, bank.id, document, consentOf);
     if (!stored.ok) return stored;
     const value: RevokeReady = {
+      route: "aggregator",
       bankId: bank.id,
       accountIds,
       timezone: config.value.sync.timezone,
@@ -247,9 +289,35 @@ export async function startRevoke(io: ConsentCommandIo, asked: string): Promise<
   });
 }
 
+/** `revoke` for an SB1 bank, from step 5 on. */
+async function startRevokeAccess(
+  io: ConsentCommandIo,
+  config: InstanceConfig,
+  { bank, accountIds }: ConfiguredBank,
+): Promise<Step<RevokeReady>> {
+  const opened = await open(io, config);
+  if (!opened.ok) return opened;
+  const { store } = opened.value;
+  return orClose(store, async () => {
+    const document = bankDocument(store.consents, bank.id, () => io.now());
+    const stored = await loadStored(io, bank.id, document, accessOf);
+    if (!stored.ok) return stored;
+    const value: RevokeReady = {
+      route: "sb1",
+      bankId: bank.id,
+      accountIds,
+      timezone: config.sync.timezone,
+      stored: stored.value,
+      document,
+      store,
+    };
+    return { ok: true, value };
+  });
+}
+
 export type ForgetReady = Pick<BankReady, "bankId" | "timezone" | "document" | "store"> & {
-  /** The document at the start; null when it is not valid. */
-  readonly stored: StoredConsent | null;
+  /** The document at the start, of either route; null when it is not valid. */
+  readonly stored: Stored | null;
 };
 
 /** The form of a bank id in the config and the store. */
@@ -258,13 +326,13 @@ const BANK_ID = /^[a-z0-9][a-z0-9-]*$/;
 export async function startForget(io: ConsentCommandIo, asked: string): Promise<Step<ForgetReady>> {
   const config = readConfig(io);
   if (!config.ok) return config;
-  const onRoute = findBank(config.value, asked).ok;
-  if (!onRoute && !BANK_ID.test(asked)) return refuse(UNKNOWN_BANK);
+  const isConfigured = findConfigured(config.value, asked) !== undefined;
+  if (!isConfigured && !BANK_ID.test(asked)) return refuse(UNKNOWN_BANK);
   const opened = await open(io, config.value);
   if (!opened.ok) return opened;
   const { store } = opened.value;
   return orClose(store, async () => {
-    if (!onRoute) {
+    if (!isConfigured) {
       const ids = await storedBankIds(store.consents);
       if (!ids.ok) return refuse(storeLine(ids.error));
       if (!ids.value.includes(asked)) return refuse(UNKNOWN_BANK);

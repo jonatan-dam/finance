@@ -109,7 +109,7 @@ describe("BU3 the backup opens in the test, and it is the whole store", () => {
     expect(database.length).toBe(size);
     expect(bytes).toBe(database.length + 44);
     const original = describeDatabase(path);
-    expect(original.version).toBe(5);
+    expect(original.version).toBe(7);
     // One row at least in every table, so that the comparison covers each.
     const filled = new Set(original.rows.map((row) => row.slice(0, row.indexOf(":"))));
     expect(filled.size).toBe(original.schema.filter((s) => s.type === "table").length);
@@ -299,13 +299,13 @@ describe("BU12 Synthetic examples › Backup, U1–U12 in order", () => {
     await expectRefused(U({ backupDir: "backups" }), "backupDir");
     // U12
     withRaw(P, (db) => {
-      db.exec("PRAGMA user_version = 6");
+      db.exec("PRAGMA user_version = 8");
     });
     const third = { now: new Date("2026-03-10T04:05:08.000Z") };
     expectBackupError(await writeStoreBackup(U(third)), {
       kind: "schema-too-new",
-      found: 6,
-      supported: 5,
+      found: 8,
+      supported: 7,
     });
     expect(namesIn(B)).toEqual([U1_NAME, SECOND]);
   });

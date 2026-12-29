@@ -165,10 +165,18 @@ describe("prove-tests", () => {
     const p = project({ "src/index.ts": IMPL }, { "src/half.test.ts": TESTS() });
     put(p.dir, { ".scratch/impl/src/half.test.ts": "//\n" });
     assert.match(prove(p).why, /may hold implementation files only: src\/half\.test\.ts/);
-    for (const file of ["tests/helpers/x.ts", "src/../scripts/x.ts", "src/half.test.ts"]) {
+    for (const file of [
+      "tests/helpers/x.ts",
+      "src/../scripts/x.ts",
+      "src/half.test.ts",
+      "src/deployment/x.service",
+    ]) {
       put(p.dir, faults({ ...ROUND, file }));
       assert.throws(() => readFaults(p.dir), /only implementation files may be broken/);
     }
+    const unit = { ...ROUND, file: "src/deployment/systemd/x.service" };
+    put(p.dir, faults(unit));
+    assert.deepEqual(readFaults(p.dir), [unit]);
   });
 
   test("lint and all tests hold with the implementation; a test broken before does not count", () => {

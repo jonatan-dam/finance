@@ -3,7 +3,13 @@
 // that have the right type; the schema reports wrong types.
 
 import { childPath } from "./issues.js";
-import { ID_PATTERN, isValidIsoDate, SECRET_REF_PATTERN } from "./schema.js";
+import {
+  BASELINE_RULE_LISTS,
+  ID_PATTERN,
+  isBaselineRuleId,
+  isValidIsoDate,
+  SECRET_REF_PATTERN,
+} from "./schema.js";
 import type { ConfigIssue, ConfigIssueKind } from "./types.js";
 
 type Obj = Readonly<Record<string, unknown>>;
@@ -85,6 +91,61 @@ function checkDatedPlanOrder(
           childPath(childPath(path, j), "from"),
           "payment_holidays must be in date order without overlap",
         );
+      }
+    }
+  }
+}
+
+/**
+ * Rules for the lists of `planner_baseline` (SPEC, T131): repeated ids, matchers without a text, and the
+ * account of a matcher. No message shows a value: a rule can hold a payee's name or an account number.
+ */
+function checkBaselineRules(
+  section: Obj,
+  root: Obj,
+  add: (kind: ConfigIssueKind, path: string, message: string) => void,
+): void {
+  const accountIds = ids(root, "accounts");
+  // A missing or non-boolean on_budget is left to the schema.
+  const offBudget = new Set<unknown>();
+  for (const [, account] of items(root, "accounts")) {
+    if (account.on_budget === false) offBudget.add(account.id);
+  }
+
+  for (const list of BASELINE_RULE_LISTS) {
+    const listPath = childPath("planner_baseline", list);
+    const seen = new Set<string>();
+    for (const [i, rule] of items(section, list)) {
+      const rulePath = childPath(listPath, i);
+      const id = rule.id;
+      // Only valid ids are compared, so a wrong id that is there twice is not also a repeat.
+      if (typeof id === "string" && isBaselineRuleId(id, list)) {
+        if (seen.has(id)) add("invalid-schema", childPath(rulePath, "id"), "duplicate id");
+        seen.add(id);
+      }
+
+      for (const [j, matcher] of items(rule, "match")) {
+        const matcherPath = childPath(childPath(rulePath, "match"), j);
+        // Presence only: a text with a wrong value has just the issue of the schema.
+        if (
+          !has(matcher, "party_account") &&
+          !has(matcher, "party_name_contains") &&
+          !has(matcher, "description_contains")
+        ) {
+          add(
+            "invalid-schema",
+            matcherPath,
+            "matcher needs party_account, party_name_contains or description_contains",
+          );
+        }
+        const account = matcher.account;
+        if (typeof account !== "string" || !ID_PATTERN.test(account)) continue;
+        const accountPath = childPath(matcherPath, "account");
+        if (!accountIds.has(account)) {
+          add("invalid-reference", accountPath, "account is not an account id");
+        } else if (offBudget.has(account)) {
+          add("invalid-reference", accountPath, "account must be an account that is on budget");
+        }
       }
     }
   }
@@ -288,6 +349,10 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
       } else if (typeof bank.profile === "string") {
         ebProfiles.add(bank.profile);
       }
+      // SB1 route only (T154). The text differs from the schema's message on the form, because
+      // dedupeIssues merges equal messages and a badly formed key breaks both rules.
+      if (has(bank, "bank_key"))
+        add("invalid-schema", `${base}.bank_key`, "not allowed when adapter is not sb1");
     } else if (bank.adapter === "sb1" && has(bank, "aspsp")) {
       add("invalid-schema", `${base}.aspsp`, "not allowed when adapter is not enable-banking");
     }
@@ -313,10 +378,17 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
   }
 
-  // Planner options (T014). A page config needs planner; "page config" is by presence (plan D12).
-  if (has(input, "planner_web") && !has(input, "planner")) {
-    add("invalid-schema", "planner", "required when planner_web is present");
+  // Sections that another one needs, by presence of the key whatever its value (T014 plan D12, T131).
+  // One check for planner: dedupeIssues compares the message, so two checks could report it twice.
+  const hasBaseline = has(input, "planner_baseline");
+  if ((has(input, "planner_web") || hasBaseline) && !has(input, "planner")) {
+    add("invalid-schema", "planner", "required when planner_web or planner_baseline is present");
   }
+  if (hasBaseline && !has(input, "reconcile")) {
+    add("invalid-schema", "reconcile", "required when planner_baseline is present");
+  }
+  if (isObj(input.planner_baseline)) checkBaselineRules(input.planner_baseline, input, add);
+
   const plannerWeb = input.planner_web;
   if (isObj(plannerWeb) && Array.isArray(plannerWeb.allowed_hosts)) {
     // Repeats are reported at their own index; non-strings are left to the schema.

@@ -48,7 +48,7 @@ import { restoreStoreBackup } from "./index.js";
 
 installGuards();
 
-const SCHEMA_6: ExpectedError = { kind: "schema-too-new", found: 6, supported: 5 };
+const SCHEMA_8: ExpectedError = { kind: "schema-too-new", found: 8, supported: 7 };
 
 /** Writes `bytes` to a new backup file beside the good one, and gives its path. */
 function backupFile(setup: RestoreSetup, bytes: string | Uint8Array): string {
@@ -434,10 +434,10 @@ describe("RS4 a database of a newer schema version", () => {
     ["the right store key", keyK()],
     ["another store key", keyK2()],
   ] as const) {
-    it(`user_version 6 gives schema-too-new, found 6, supported 5, with ${which}`, async () => {
+    it(`user_version 8 gives schema-too-new, found 8, supported 7, with ${which}`, async () => {
       const setup = await backedUpStore();
-      const content = changedCopy(setup.storePath, "PRAGMA user_version = 6");
-      await expectFileRefused(setup, sealedByTest(content), SCHEMA_6, { storeKey });
+      const content = changedCopy(setup.storePath, "PRAGMA user_version = 8");
+      await expectFileRefused(setup, sealedByTest(content), SCHEMA_8, { storeKey });
     });
   }
 });

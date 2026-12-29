@@ -1,11 +1,16 @@
-// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075, T077). No other file builds a
-// line. Lines hold ids from the config or the store, counts, kinds, rules and times only: never a session id, code,
-// state, uid, match key, name, number end or secret. The bank's address is the one text from outside, and paste.ts
+// Every line of the consent command (SPEC.md § Output, § Messages, T074, T075, T077, T156). No other file builds a
+// line. Lines hold ids from the config, the store or the facts, counts, kinds, rules and times only: never a session
+// id, token, claim, code, state, uid, account key, match key, name, number end or secret. The bank's address is the one text from outside, and paste.ts
 // checks it first.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbError, EbLogEntry } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1LogEntry, Sb1TransportError } from "../adapters/sb1/index.js";
 import type { SecretError } from "../secret-refs/index.js";
+import type { FactError } from "./fact-options.js";
+import type { StoredAccess } from "./stored-access.js";
 import type { StoredConsent } from "./stored-document.js";
+import type { Sb1AccessError } from "./types.js";
 
 export type WriteLine = (line: string) => void;
 
@@ -43,24 +48,42 @@ export const storeLine = (kind: string): string => `store: ${kind}`;
 
 // ---- Lines on stderr while the command runs ----
 
-/** One line of the adapter's log. */
-export const callLine = (entry: EbLogEntry): string =>
+/** One line of the log of either adapter. */
+export const callLine = (entry: EbLogEntry | Sb1LogEntry): string =>
   `call ${entry.op}, status ${entry.status === null ? "-" : String(entry.status)}, attempt ${String(entry.attempt)}`;
 
-/** The kind, with the HTTP status when there is one. Never the code: it comes from the response body. */
-function errorText(error: EbError | CredentialsError): string {
-  return error.kind === "client-error" || error.kind === "server-error"
-    ? `${error.kind} ${String(error.status)}`
-    : error.kind;
-}
-
 /** Why the credentials of a bank cannot be used. */
-type CredentialsError = SecretError | { readonly kind: "invalid-credentials" };
+export type CredentialsError = SecretError | { readonly kind: "invalid-credentials" };
+
+/** Why an SB1 bank cannot be asked at all. */
+export type Sb1SetupError =
+  | { readonly kind: "config-missing" | "facts-unreadable" | "bank-key-missing" }
+  | FactError
+  | CredentialsError;
+
+/** Why the refresh of an SB1 bank failed; for `refresh-failed` its cause. */
+type Sb1RefreshError = Exclude<Sb1AccessError, { kind: "refresh-failed" }> | Sb1TransportError;
+
+type StepError = EbError | Sb1SetupError | Sb1RefreshError;
+
+/** The kind, with the HTTP status or the id of the fact when there is one. Never the code: it is from the response. */
+function errorText(error: StepError): string {
+  switch (error.kind) {
+    case "client-error":
+    case "server-error":
+      return `${error.kind} ${String(error.status)}`;
+    case "fact-unknown":
+    case "fact-invalid":
+      return `${error.kind} ${error.id}`;
+    default:
+      return error.kind;
+  }
+}
 
 export const failedLine = (
   bankId: string,
   step: "start" | "exchange" | "ending a session" | "check",
-  error: EbError | CredentialsError,
+  error: StepError,
 ): string => `${bankId}: ${step} failed: ${errorText(error)}`;
 
 export const pasteLine = (
@@ -98,6 +121,10 @@ export const notChangedLine = (bankId: string): string =>
 export const unreadableLine = (bankId: string, kind: "storage" | "stored-invalid"): string =>
   `${bankId}: the stored consent cannot be read: ${kind}`;
 
+/** Also a refusal of the start: the document is valid, but not for the adapter that the bank has in the config. */
+export const otherRouteLine = (bankId: string): string =>
+  `${bankId}: what is stored is for the other route; remove it with revoke --forget`;
+
 // ---- Lines on stdout ----
 
 /** Before the address, when a consent is still usable: at some banks the approval itself ends it. */
@@ -125,6 +152,29 @@ function timeText(at: Date, timezone: string): string {
   return `${year}-${part("month")}-${part("day")} ${part("hour")}:${part("minute")}`;
 }
 
+const isOpen = (instant: string, now: Date): boolean => Date.parse(instant) > now.getTime();
+
+/** The lines of § Status that both routes have: the consent, and each configured account. */
+function consentLines(
+  bankId: string,
+  { current }: StoredConsent | StoredAccess,
+  accountIds: readonly string[],
+  now: Date,
+  timezone: string,
+): string[] {
+  const lines: string[] = [];
+  if (current === null) lines.push(`${bankId}: no consent`);
+  else {
+    const until = new Date(current.validUntil);
+    const usable = isOpen(current.validUntil, now);
+    lines.push(`${bankId}: ${usable ? "usable until" : "expired on"} ${timeText(until, timezone)}`);
+  }
+  const linked = new Set(current?.links.map((link) => link.accountId));
+  for (const id of accountIds)
+    lines.push(`${bankId}: ${id} ${linked.has(id) ? "linked" : "not linked"}`);
+  return lines;
+}
+
 /** The lines of § Status for one bank. Entries that have expired are not shown. */
 export function statusLines(
   bankId: string,
@@ -133,25 +183,35 @@ export function statusLines(
   now: Date,
   timezone: string,
 ): string[] {
-  const { current } = stored;
-  const lines: string[] = [];
-  if (current === null) lines.push(`${bankId}: no consent`);
-  else {
-    const until = new Date(current.validUntil);
-    const usable = now.getTime() < until.getTime();
-    lines.push(`${bankId}: ${usable ? "usable until" : "expired on"} ${timeText(until, timezone)}`);
-  }
-  const linked = new Set(current?.links.map((link) => link.accountId));
-  for (const id of accountIds)
-    lines.push(`${bankId}: ${id} ${linked.has(id) ? "linked" : "not linked"}`);
-
-  const isOpen = (instant: string): boolean => Date.parse(instant) > now.getTime();
-  const toEnd = stored.toEnd.filter((session) => isOpen(session.validUntil)).length;
+  const lines = consentLines(bankId, stored, accountIds, now, timezone);
+  const toEnd = stored.toEnd.filter((session) => isOpen(session.validUntil, now)).length;
   if (toEnd > 0) lines.push(`${bankId}: sessions still to be ended: ${String(toEnd)}`);
-  const open = stored.mayBeOpen.filter(isOpen);
+  const open = stored.mayBeOpen.filter((instant) => isOpen(instant, now));
   if (open.length > 0) lines.push(mayBeOpenLine(bankId, latest(open), timezone));
   return lines;
 }
+
+/** The same for an SB1 bank (T156). */
+export function accessStatusLines(
+  bankId: string,
+  stored: StoredAccess,
+  accountIds: readonly string[],
+  now: Date,
+  timezone: string,
+): string[] {
+  const lines = consentLines(bankId, stored, accountIds, now, timezone);
+  const open = stored.mayBeOpen.filter((instant) => isOpen(instant, now));
+  if (open.length > 0) lines.push(accessLastsLine(bankId, open, timezone));
+  return lines;
+}
+
+/** `ends` has the end of each access that the app no longer uses and that may still last; at least one. */
+export const accessLastsLine = (
+  bankId: string,
+  ends: readonly string[],
+  timezone: string,
+): string =>
+  `${bankId}: access that the app no longer uses may last until ${timeText(latest(ends), timezone)}; end it at the bank by hand`;
 
 /** The latest instant, which is not always the last one in the list. */
 const latest = (instants: readonly string[]): Date =>
@@ -162,9 +222,12 @@ export const NO_BANKS = "no bank uses the aggregator";
 export const notConfiguredLine = (bankId: string): string =>
   `${bankId}: stored, but not in the config`;
 
-/** `until` is the end in the aggregator's answer, not the stored one. */
+/** `until` is the end in the aggregator's answer, not the stored one; for an SB1 bank the one that the refresh saved. */
 export const checkedActiveLine = (bankId: string, until: Date, timezone: string): string =>
   `${bankId}: checked, active until ${timeText(until, timezone)}`;
+
+export const checkedAfterEndLine = (bankId: string): string =>
+  `${bankId}: checked, active after the end that the app counts`;
 
 export const checkedNotActiveLine = (bankId: string): string => `${bankId}: checked, not active`;
 

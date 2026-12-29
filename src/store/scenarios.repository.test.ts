@@ -44,7 +44,7 @@ describe("Synthetic examples › Scenarios, rows 1–15 in order", () => {
       expect(modeOf(`${dir}/store`)).toBe(0o700);
       expect(modeOf(P)).toBe(0o600);
     }
-    expect(userVersion(P)).toBe(5);
+    expect(userVersion(P)).toBe(7);
     const s = store.scenarios;
     // 2
     expect(await s.list()).toStrictEqual({ ok: true, value: [] });
@@ -83,10 +83,10 @@ describe("Synthetic examples › Scenarios, rows 1–15 in order", () => {
     expectError(await openStore({ ...O, key: keyK2() }), { kind: "wrong-key" });
     // 13
     withRaw(P, (db) => {
-      db.exec("PRAGMA user_version = 6");
+      db.exec("PRAGMA user_version = 8");
     });
-    expectError(await openStore(O), { kind: "schema-too-new", found: 6, supported: 5 });
-    expect(userVersion(P)).toBe(6);
+    expectError(await openStore(O), { kind: "schema-too-new", found: 8, supported: 7 });
+    expect(userVersion(P)).toBe(8);
     // 14
     await expectRejects(openStore({ ...O, path: "app.db" }), RangeError);
     // 15

@@ -30,6 +30,7 @@ Read SPEC.md first. Public API: `src/backup-command/index.ts` (nothing else is i
 - It makes a store only where nothing exists: it never replaces, moves or deletes a store, a journal or a backup, and never creates a directory.
 - Both keys are overwritten with zeros as soon as `restoreStoreBackup` has returned its promise, and after every failure before that.
 - After a restore, fixed lines name what an older store does not know, and the next steps in order: consents, import, check, and only then push.
+  They are the same for every store: the command never looks into it to choose or count (T145).
 - No clock. Only the entry file `restore-main.ts` starts the function.
 
 ## Imports

@@ -140,13 +140,13 @@ describe("CC15 the lines of a bank", () => {
   });
 });
 
-describe("CC15 ids that are not configured on this route", () => {
-  it("one is shown unless its document is empty, also with only an expired entry, and also when it is on another route", async () => {
+describe("CC15 ids that are not configured", () => {
+  it("one is shown unless its document is empty, also with only an expired entry", async () => {
     const old = "2020-01-01T00:00:00.000Z";
     const ran = await shown(
       await world({
         others: {
-          "bank-a": docD(),
+          "bank-t": docD(),
           "bank-u": emptyDoc(),
           "bank-v": { ...emptyDoc(), mayBeOpen: [old] },
           "bank-w": { ...emptyDoc(), toEnd: [{ sessionId: "S-5", validUntil: old }] },
@@ -154,10 +154,10 @@ describe("CC15 ids that are not configured on this route", () => {
       }),
     );
     expect(ran.code).toBe(0);
-    expect(ran.out).toEqual([...NONE, ...["bank-a", "bank-v", "bank-w"].map(notInConfig)]);
+    expect(ran.out).toEqual([...NONE, ...["bank-t", "bank-v", "bank-w"].map(notInConfig)]);
   });
 
-  it("without a bank on this route: its own line first, then the stored ids, and exit code 0", async () => {
+  it("without a bank on either route: its own line first, then the stored ids, and exit code 0", async () => {
     const none = await shown(await world({ config: withoutRoute }));
     expect(none.code).toBe(0);
     expect(none.out).toEqual(["no bank uses the aggregator"]);
