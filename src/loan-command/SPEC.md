@@ -423,8 +423,8 @@ Later pieces, in the order in which they must be built:
 
 - The line about loan balances in the output of the restore command, needed before this command is used: done in T145 (`src/backup-command/SPEC.md` § Output of a restore).
 - The function (LC1 to LC12): built by T146.
-- Follow-up task: Terminal: the questions of the consent command in a module of their own. `src/consent-command/terminal.ts` and its tests move to a module with an `index.ts`, without a change in behaviour, so
-  that both entry files use the same code (§ Open questions).
+- The questions of the consent command in a module of their own, so that both entry files use the same code: specified by T148 (`src/terminal/SPEC.md`), and `src/consent-command/terminal.ts` and its tests
+  move there in T149, without a change in behaviour.
 - Follow-up task: Loan command: the entry file and the script. It specifies and builds `main.ts` and `pnpm finance:loans`, with the start checks of the other commands (ADR 0017) and its check by hand,
   and brings `docs/runbooks/monthly-loan-balances.md` in line with this section and with `src/loans/SPEC.md` § What the runbook leaves open.
 - Follow-up task: Loan command: show the payments, what is unclear and what is missing (spec, then the command), after the functions of `src/loans/SPEC.md` § Payment detection (LP1 to LP12).
@@ -443,7 +443,7 @@ Not part of the command:
 
 None of them blocks the function.
 
-- Whether moving `terminal.ts` to a module of its own is the best way to share it [U]. The other ways are to export it from `src/consent-command/index.ts`, which would load the code for the aggregator in this command, and to
+- Decided in T148: `terminal.ts` of the consent command moves to a module of its own, `src/terminal` [U]. The other ways were to export it from `src/consent-command/index.ts`, which would load the code for the aggregator in this command, and to
   write it a second time, although it handles pasted text and stop signals with care. `runLoanCommand` does not depend on the choice: it gets `ask`.
 - A typed amount is visible and can stay in the scroll-back or a recording of the terminal, as with `--show-amounts` [U]. The user of the app must be able to check what is typed.
 - Whether a list of all balances of a loan is needed, for example to find an entry with a wrong year, shows in use [U]. The summary of `enter` shows the day before anything is stored.
