@@ -61,27 +61,13 @@ From `src/loan-command/SPEC.md` § Acceptance criteria. K1 to K16 are examples t
       `now`, `ask`, `stopped` and, during the summary, `out` gives `unexpected error` and 1, stores nothing, and its text is in no line. Property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done.
-- **Done:** the interface stubs and the tests. Commits: `T146: hand-off spec`, `T146: hand-off tests`. In `src/loan-command/`:
-  - `loan-command.exports.test.ts`: LC1, the exports and the imports.
-  - `start.refusals.test.ts`: LC2, LC3 and LC4 with K11 and K12, and the order of the steps.
-  - `show.test.ts`: LC5, LC6 and LC7 with K1 to K4, K14 and K15.
-  - `amount.test.ts`: LC8 with K16, and the invariant of `parseKroner`.
-  - `day.test.ts`: LC9, the function `dayIn` and its invariant.
-  - `enter.test.ts`: LC10 with K5, K7, K9 and K13, and LC8 and LC9 for the questions of `enter`.
-  - `withdraw.test.ts`: LC11 with K8, and LC9 for the day of `withdraw`.
-  - `ending.test.ts`: LC12 with K6 and K10: ending without storing, and exceptions.
-  - `store-use.test.ts`: § Start of a command step 7 and § Failures: the key, the calls of the store and its exceptions.
-  - `loan-command.properties.test.ts`: LC12, the other invariants.
-  - `src/secret-refs/secret-refs.boundaries.test.ts` (approved test of SR1): `src/loan-command/start.ts` in the list and in the title, as LC1 says.
-- Proof: 282 tests in 11 files pass with the throwaway implementation. Shown to fail: 274 on the stubs, 2 on 17 deliberate faults, 1 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s):
-  the test of the write lock (1.0 s), which has a time limit of its own.
-- **Not covered by a test:** "no new dependency" of LC1, because no change in `src/` could make such a test fail; the dependencies are pinned by B15. Whether a question is still shown when `stopped()` is already true (see below).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` and `pnpm check` fail until the function is built: the new tests and that of SR1 fail on the stubs. Types, lint, format of the changed files and `pnpm fixtures:check` pass.
-- **Files changed:** the files above, `src/loan-command/index.ts`, `src/loan-command/types.ts`, `tests/helpers/loan-command.ts`, `docs/STATUS.md`, this file.
-
-SPEC-QUESTION: When `stopped()` is already true before a question, may that question still be shown? The SPEC only says that it counts as null from `ask`; the tests take both, and check that nothing is stored, the message and the code. Recommended: do not call `ask`.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T146-plan.md`, with 6 steps and no open question. Commits: `T146: hand-off spec`, `T146: hand-off tests`, `T146: hand-off plan`.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`amount.ts`, `day.ts`, `limits.ts`).
+- **Failing checks:** `pnpm test`, and so `pnpm check`: 204 tests fail and 79 are skipped until the function is built. 194 of the failures are in `src/loan-command` and 1 is SR1, all on the stubs; 9 are in
+  `src/actual-sync` and fail in the AI sandbox only.
+- **Files changed:** `docs/tasks/T146-plan.md`, `docs/STATUS.md`, this file.
+- **Not covered by a test:** "no new dependency" of LC1; the dependencies are pinned by B15, and step 6 of the plan looks at the diff.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T144), so the spec phase only copies LC1 to LC12 and corrects what no longer fits the code [U].
@@ -99,3 +85,7 @@ Decided in the spec phase, without an interview:
 Decided in the tests phase:
 - `parseKroner` and `dayIn` are internal, so they have no stub: their tests load `amount.ts` and `day.ts` when they run, as the tests of the consent command do for `terminal.ts`. [U]
 - The rules of § Failures and step 7 that a real store cannot show (an exception from `list`, `add` or `close`, and the key that is overwritten) are tested with a layer around the real `openStore`. [U]
+
+Decided in the plan phase:
+- When `stopped()` is already true before a question, `ask` is not called. The SPEC only says that it counts as null from `ask`, and the tests accept both; this was the recommendation of the tests phase. [U]
+- The busy timeout of the store is 1 000 ms and `maxScenarioBytes` is 262 144, as in the consent command. The SPEC leaves both to the plan. [U]
