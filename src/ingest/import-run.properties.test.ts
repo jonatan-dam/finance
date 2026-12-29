@@ -83,7 +83,12 @@ async function runUntil(
 
 const numberOf = (rawRef: unknown): number => Number(String(rawRef).split(":").at(-1));
 
-describe("Invariants (T064): any runs, clock steps, crashes and answers", () => {
+// Measured on 2026-12-29: under 1 s locally, up to 20 s on a CI runner. The default of 5 s fails on speed alone.
+const PROPERTY_TIMEOUT_MS = 60_000;
+
+describe("Invariants (T064): any runs, clock steps, crashes and answers", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   const partArb = fc.constantFrom<Part>(
     "ok",
     "ok",
@@ -175,7 +180,9 @@ describe("Invariants (T064): any runs, clock steps, crashes and answers", () => 
   });
 });
 
-describe("Invariant (T064, T069): crashes do not change the records", () => {
+describe("Invariant (T064, T069): crashes do not change the records", {
+  timeout: PROPERTY_TIMEOUT_MS,
+}, () => {
   // The bank's data stay the same, and lie inside every window asked for.
   const ITEMS = [
     COFFEE,
