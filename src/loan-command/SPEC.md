@@ -13,8 +13,8 @@ of it and computes no amount.
 The command comes in parts, each tested and merged on its own:
 
 1. `runLoanCommand`, with everything from the process injected (§ Loan command). Specified by T144, built by T146.
-2. The entry file, the `package.json` script and the runbook (§ Out of scope).
-3. The payments on a loan (§ Out of scope).
+2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§ Entry file). T150.
+3. The runbook, and the payments on a loan (§ Out of scope).
 
 ## Public API (TypeScript signatures)
 
@@ -257,7 +257,7 @@ On `err`, each line starts with `finance loans: `. A message of several lines is
 
 #### Stop signal
 
-`show` only reads, so it can be ended at any time. In `enter` and `withdraw` a stop signal ends the open question with null. After the
+`show` only reads, so it can be ended at any time. § Entry file, "Stop signals", says what the program does with a signal. In `enter` and `withdraw` a stop signal ends the open question with null. After the
 `yes`, and once `stopped()` has been read as false, the entry is stored: it is one transaction, so it is there completely or not at all
 (`src/store/SPEC.md` § Loan balances).
 
@@ -291,8 +291,11 @@ entries count again. A loan that replaces another therefore gets a new id (`src/
 `src/loan-command` imports only the index files of `src/core`, `src/config`, `src/facts` (only `loadFacts` and types), `src/secret-refs`, `src/store` (only
 `openStore` and types) and `src/loans` (only `createLoanBalance`, `readLoanBalances`, `compareLoanBalances` and types). It imports no package and no `node:` built-in, adds no
 dependency, and does not use the global `process`, a timer, `fetch` or the real clock. `Date` is used only for the value of `now()`. Disk is reached only through those
-modules. Only the file `src/loan-command/start.ts` imports `src/secret-refs` (`src/secret-refs/SPEC.md` SR1). Nothing imports this module but its tests and,
-once it is built, its entry file.
+modules. Only the file `src/loan-command/start.ts` imports `src/secret-refs` (`src/secret-refs/SPEC.md` SR1). Nothing imports this module but its tests and
+its entry file.
+
+The one exception is the entry file `main.ts` (T150). It imports only this module's index file, the index file of `src/terminal`, `node:module` and `node:path`. It is the only file of
+the module that uses the global `process`, `import.meta` and the real clock. It has no timer and no `fetch`.
 
 #### Known limits
 
@@ -304,6 +307,104 @@ once it is built, its entry file.
 - With a wrong store path in the secret, the command uses an empty store there, as the other commands do. Every loan then has `no balance`, and
   the summary of `enter` says `first balance`.
 
+<a id="entry-file"></a>
+
+### Entry file
+
+`main.ts` is the program behind the command (T150). It exports nothing, and no other file imports it. It holds no logic of loans or balances: it gives `LoanCommandIo` the parts of the real process, and
+everything else is `runLoanCommand`.
+
+| Command | Runs |
+|---|---|
+| `pnpm finance:loans …` | `node --disable-sigusr1 src/loan-command/main.ts` with the same arguments |
+
+It does these steps in order:
+
+1. **Check the start.** Two checks, in this order. Each one that fails writes one line to stderr and ends with exit code 1, so there is never more than one line. No other file of the app has been loaded then.
+   - **The flag.** When `process.execArgv` does not hold `--disable-sigusr1`, the line is `finance loans: start Node.js with --disable-sigusr1` (ADR 0017: the process holds the store key). It has then read no
+     argument, variable or file. The flag in `NODE_OPTIONS` alone is refused too, because it is not in `process.execArgv` [L, `src/push-command/SPEC.md` § Entry file].
+   - **The environment.** When `NODE_DEBUG` is set, whatever its value and also when it is empty, the line is `finance loans: unset NODE_DEBUG`. Node.js then writes lines of its own to stderr, with paths in them for some
+     values [L, `src/check-command/SPEC.md` § Entry file]. The line never repeats the value. It has then read only this variable.
+
+   `NODE_TLS_REJECT_UNAUTHORIZED` is not checked: this command makes no connection.
+2. **Output.** An error of stdout or stderr, for example because the reading program or the terminal is gone, is ignored. Without a listener it would end the process halfway.
+3. **Signals.** One `AbortController` takes every stop. The handlers of SIGINT, SIGTERM and SIGHUP call its `abort` and nothing else, and stay until the process ends.
+4. **Load** this module's `index.ts` and that of `src/terminal`. As in `src/import-command/main.ts`, a relative `.js` specifier is retried as `.ts`. When loading fails, it writes `finance loans: unexpected error` and ends with
+   exit code 1, without the error's text.
+5. **Run** `runLoanCommand` with:
+
+   | Field | Value |
+   |---|---|
+   | `args` | the arguments after the program file |
+   | `env` | the process's environment |
+   | `repoDir` | the repository's directory, from the location of `main.ts` and never from the working directory |
+   | `factsPath` | `data/facts.json` in `repoDir` |
+   | `stdoutIsTerminal` | `process.stdout.isTTY === true`, read in this step |
+   | `interactive` | `process.stdin.isTTY === true` and `process.stdout.isTTY === true`, read in this step |
+   | `out`, `err` | one line plus a line feed to stdout and stderr |
+   | `ask` | the function of `createAsk` (`src/terminal/SPEC.md` § Terminal), called with the prompt and `{ hidden: false }` |
+   | `stopped` | true once the `AbortController` has been aborted |
+   | `now` | the present time |
+
+   `createAsk` is called once, with `process.stdin`, `process.stdout`, the signal of the `AbortController`, and an `interrupt` that aborts it.
+6. **End** with its result as the exit code. Steps 1 and 4 end in the same way: first wait until both outputs have taken everything or have failed, then `process.exit`. So all output arrives, and an open input cannot keep the
+   process alive.
+
+**Terminal.** Only the value `true` counts. A pipe, a file, `/dev/null` and a closed stream have no such value [L], and anything unexpected counts as no terminal. So a doubt never prints amounts or days, and never asks a question.
+What is typed is visible, because the user of the app must be able to check it. The prompts are fixed texts without control characters (§ Questions), as `src/terminal/SPEC.md` § What the caller must do asks.
+
+**Stop signals.** Ctrl+C is a SIGINT while a line is typed, and a character while `src/terminal` drops input before and after a line. Both abort the same `AbortController`, so both have the same effect. Closing the terminal gives a
+SIGHUP, the end of the input, or both.
+
+| When the first stop comes | Effect |
+|---|---|
+| before step 3 | the signal ends the process at once. No config, secret, fact or store has been read, and nothing is stored |
+| while the files are loaded, or during the start of `enter` or `withdraw` | the start goes on, and a refusal keeps its message and code 1. Then no question is asked: `<loan>: nothing was stored`, code 2 |
+| while a question is open, or between two questions | the question ends with null: `<loan>: nothing was stored`, code 2. What was typed is dropped and does not reach the shell |
+| after the Enter of the `yes`, while `src/terminal` still drops input (about 100 ms) | the same: `stopped()` is read after the answer. Nothing is stored |
+| later | the entry is stored completely, with `<loan>: stored` and code 0, or `add` fails, with its message and code 2 |
+| during `show` | none: `show` writes all its lines and gives its own code |
+
+- Later signals have no effect. A terminal and `pnpm` can both pass on one Ctrl+C [U], so a second signal does not mean that the user of the app wants more than the first.
+- `show` is not ended by a signal, although that would be safe. `main.ts` does not know which command runs, because it reads no argument. `show` asks nothing and waits for nothing but the store, whose busy timeout is 1 second for each wait, so it ends by itself.
+- SIGKILL, a crash and a power cut can come at any moment. The store then holds the entry completely or not at all (§ Stop signal). When `<loan>: stored` was not shown, `show --show-amounts` tells which.
+
+**Known limits of the entry file.** With a terminal that is gone, `out` does not fail at once, so the summary can be written to nobody. No `yes` can come from that terminal then, so nothing is stored. The limits of the questions are those of
+`src/terminal/SPEC.md` § Known limits.
+
+The command opens no listening port and makes no connection.
+
+<a id="starting-the-command"></a>
+
+#### Starting the command
+
+Requirements for whoever starts the command. The app checks only `--disable-sigusr1` and `NODE_DEBUG`:
+
+- Node.js gets `--disable-sigusr1` on its command line. Other options that open the inspector, such as `--inspect`, are not used, not even through `NODE_OPTIONS`. Nor are options that write the memory or a report of the process to a
+  file, because the memory holds the store key and financial data, and nor is `NODE_DEBUG_NATIVE`, a second variable with which Node.js prints lines of its own [L].
+- The environment has `FINANCE_CONFIG` and `FINANCE_SECRETS_DIR`. No secret, day or amount is put in the environment or in an argument.
+- A person starts it in a terminal. No scheduler starts it (§ Out of scope). The terminal is not recorded, because typed amounts are visible.
+
+<a id="check-by-hand"></a>
+
+#### Check by hand
+
+The user of the app does this check once, **before first use**. It does not hold back the merge. No AI session and no automated test does it. It uses synthetic data only: a config with one invented loan with a rate from the config, a new store and
+secrets made for the check, all outside this repository. The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T150: never an amount, a day, a loan id or a path. Lines that
+`pnpm` itself adds do not count in any step.
+
+| # | Step | Expected |
+|---|---|---|
+| H1 | `pnpm finance:loans show` in a terminal | `<loan>: no balance` |
+| H2 | `pnpm finance:loans enter <loan>`: a day in another form first, then a day in the past; paste two lines, an amount and a second one; then `yes` | the wrong day is refused once; everything typed is visible; the first amount is in the summary, and the second line answers nothing; `<loan>: stored`, exit code 0 |
+| H3 | `show`, then `show --show-amounts` | the balance without and with its amount and day, as entered |
+| H4 | `enter <loan>`, then Ctrl+C at the amount; again, with Ctrl+C at the last question; again, and close the terminal window at the amount | twice `<loan>: nothing was stored` and exit code 2; afterwards, also in a new terminal, `show --show-amounts` gives the lines of H3 |
+| H5 | `withdraw <loan>` for the day of H2, then `show` | the summary names the balance; `<loan>: stored`, exit code 0; then `<loan>: no balance` |
+| H6 | After each of H2, H4 and H5: type in the terminal, and look at the shell history | typing is visible as usual; nothing typed or pasted is waiting at the prompt of the shell; the history holds no day or amount |
+| H7 | `node --disable-sigusr1 src/loan-command/main.ts show --show-amounts`, once with stdout to a file and once through a pipe to `cat` | both times only `finance loans: --show-amounts needs a terminal as standard output`; the file is empty |
+
+If a step fails, a new task repairs it before first use.
+
 ## Acceptance criteria
 
 ### Loan command (T144)
@@ -312,7 +413,7 @@ T144 wrote no code; T146 builds `runLoanCommand` and meets these criteria. Tests
 real store, a synthetic facts file, and a stand-in for `ask` that gives prepared answers and records the prompts. No test uses the internet, a real
 key or the instance config. K1 to K16 are the examples below.
 
-- [ ] LC1 `src/loan-command/index.ts` exports exactly `runLoanCommand` and the type `LoanCommandIo`. A test that reads the module's source files finds only the
+- [ ] LC1 (amended by LE1) `src/loan-command/index.ts` exports exactly `runLoanCommand` and the type `LoanCommandIo`. A test that reads the module's source files finds only the
       imports that § Imports and disk allows, `start.ts` as the only one that imports `src/secret-refs`, and no global `process`, `fetch` or timer. `package.json` has no
       new dependency. The test-writer adds `src/loan-command/start.ts` to the list in the approved test of SR1
       (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
@@ -340,9 +441,52 @@ key or the instance config. K1 to K16 are the examples below.
 - [ ] LC12 Ending and properties: K6, K10, null from `ask` at each question, `stopped()` true before and after each question, and the confirmations `y`, `YES`, `no` and an empty one give `nothing was stored` and 2, and store nothing. An exception from
       `now`, `ask`, `stopped` and, during the summary, `out` gives `unexpected error` and 1, stores nothing, and its text is in no line. Property tests (fast-check) check every invariant below.
 
+### Entry file (T150)
+
+Tests start `main.ts` as a child process with pipes, from an unrelated working directory, with `--disable-sigusr1` unless stated, and with temporary directories, keys made by the test and synthetic values. They compare the whole of stdout and stderr.
+The command contacts nothing, so they can start the repository's own `main.ts`, also with a store. No test needs a real terminal: that is § Check by hand. LC2 to LC12 still hold.
+
+- **A copy** is the program files in a temporary directory, with a link to the installed packages and the facts of § Synthetic examples as its `data/facts.json`.
+- **A stand-in** is a copy whose module index file is replaced by one of the test that gives another `runLoanCommand`.
+- **The terminal copy** is a copy whose module index file, while it is loaded, makes the pipes look like a terminal (`isTTY` true on stdin and stdout, and `setRawMode` a function that takes notes). It then gives the real `runLoanCommand`, with `now` replaced by
+  2030-04-05T12:00:00Z. A test waits for each prompt before it writes the answer and a line feed.
+
+- [ ] LE1 (amends LC1) `src/loan-command/main.ts` exists, exports nothing and is imported by no file. It imports only what § Imports and disk names for it, has no computed import, no timer and no `fetch`. `index.ts` exports no new name. The test-writer changes these approved
+      tests and nothing else in them: in `src/loan-command/loan-command.exports.test.ts` the test of every import ("every import is a file of the module or one of the six index files …") and the test of the global `process`, `fetch`, timers, console and clock ("no file uses the global
+      process …") leave out `main.ts`; in `src/terminal/terminal.exports.test.ts` the list of TQ3 gets `src/loan-command/main.ts`. `package.json` has the script `finance:loans` with exactly `node --disable-sigusr1 src/loan-command/main.ts`, no other changed script and no new
+      dependency; that part is checked in the review.
+- [ ] LE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the command gives N1. This also holds with a wrong argument, without `FINANCE_CONFIG`, with `NODE_DEBUG=http` (N3), and in a directory that holds no
+      file of the app but `main.ts`.
+- [ ] LE3 With the flag and with `NODE_DEBUG` set to `http`, `tls`, `undici` or an empty text, the command gives N2. This also holds with a wrong argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`. With
+      `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`, `show` with the setup of K4 gives its result.
+- [ ] LE4 The repository's own `main.ts` gives the stdout, stderr and exit code of K4 (`show`) and K15. Each of these gives 1, an empty stdout and its message of § Messages: no arguments, an unset `FINANCE_CONFIG`, and a secrets directory inside the repository. A copy gives K1 with
+      code 0, and K14 without its option with code 2. A copy without `data/facts.json` gives 1 and `facts: cannot be read`, also when the working directory has a valid `data/facts.json`. A copy without the link to the packages, one without `src/loans` and one without `src/terminal` give 1, an empty stdout and on
+      stderr only `finance loans: unexpected error`, with no path.
+- [ ] LE5 With pipes, the repository's own `main.ts` gives N4 and N5, and `withdraw loan-c` gives `withdraw needs a terminal` in the same way. N5 also holds with stdout as a regular file, which stays empty, and as `/dev/null`. When the store path names no file, none has been made. In stand-ins that
+      set `isTTY` while they are loaded, `stdoutIsTerminal` is true only when that of stdout is exactly `true`, and `interactive` only when those of stdin and stdout both are. `false`, `1`, `"true"` and an unset value are tried on each of the two, with `true` on the other.
+- [ ] LE6 The terminal copy gives K2 with `show --show-amounts`. It gives N6, N7 (K7) and N8 (K8): exactly the stated stdout, so nothing typed is repeated but in the summary; the store holds exactly one entry more, the stated document; and the last call of `setRawMode`
+      was with false. An amount pasted with a second line after it in one piece gives the result of the first line alone.
+- [ ] LE7 In the terminal copy with the setup of K5, each of SIGINT, SIGTERM and SIGHUP, sent while each of the three prompts of `enter` waits, gives exit code 2, `loan-c: nothing was stored` as the only line on stderr, and a stdout that ends with that prompt and one line break
+      (N9). The same holds for the end of the input at each prompt, when a part of a line was typed before the signal, and when all three signals are sent directly after each other. The character U+0003 in the same piece as an answer, after its line feed, gives code 2 and
+      `loan-c: nothing was stored`, also after `yes`, and no further prompt. Each time the stored entries are unchanged, the last call of `setRawMode` was with false, and the process is gone within 5 s although the test keeps its standard input open (but for the case in which it ends).
+- [ ] LE8 In the terminal copy with the setup of K5, SIGTERM is sent at 10 or more moments, spread from the writing of the `yes` to the usual end of the command. Each time exactly one of two things holds: stdout ends with `loan-c: stored`, stderr is empty and the store holds the document of K5
+      as its one new entry; or stderr is `loan-c: nothing was stored` and the stored entries are unchanged. The code is 0 or 2 accordingly, unless the signal came after that line and ended the process. With SIGKILL at the same moments the store holds the earlier entries
+      unchanged and the document of K5 or no new entry, with the document whenever stdout has `loan-c: stored`, and a next `show` gives code 0.
+- [ ] LE9 The repository's own `main.ts` gets SIGTERM at 10 or more moments, spread over a whole `show` with the setup of K4. Each time the result is that of K4, or the signal ended the process, stderr is empty and stdout is empty or that of K4. The stored entries are unchanged,
+      and the next `show` gives K4. In the terminal copy a SIGTERM that comes while the files are loaded gives N10 for `enter loan-c`, and for `show` with the setup of K4 the result of K4.
+- [ ] LE10 While a stand-in waits, SIGUSR1 opens no inspector: stderr has no `Debugger listening`, the process listens on no port, and it goes on and ends by itself with the result of the stand-in. The same check on a small test program that runs without the flag does see an inspector, so
+      the test can fail. Both use a free inspector port.
+- [ ] LE11 When the reading ends of stdout and stderr are closed before the first line, K4 with `show` still gives 0, K14 without its option gives 2 in a copy, and no arguments gives 1. In the terminal copy with the setup of K5, when both are closed after the prompt of the confirmation and `yes` is
+      written then, the code is 0 and the store holds the document of K5 as its one new entry.
+- [ ] LE12 A stand-in gets exactly the fields of `LoanCommandIo`: `args` are the arguments given, `env` has a variable set by the test, `repoDir` is the directory of the copy, `factsPath` is `data/facts.json` in it, `now()` is the time between the start and the end of the process and later at a later
+      call, and `stopped()` is false before a SIGTERM and true after it. With pipes, `ask` gives null and writes no prompt. The results 0, 1 and 2 each become the exit code. When it writes 1 MiB of lines to `out` and to `err` just before its result, every line arrives, also with a slow
+      reader, and an open timer of 60 s and an open standard input do not keep the process alive for 5 s. Every fixture carries `"_synthetic": true` where it has a place for it.
+
+T150 has 12 criteria. The entry file is one small file that cannot be merged in parts, so it is not split.
+
 ## Invariants
 
-Property tests with generated configs of 0 to 4 loans, facts, stored entries and answers:
+For `runLoanCommand`: property tests with generated configs of 0 to 4 loans, facts, stored entries and answers:
 
 - `runLoanCommand` resolves with 0, 1 or 2 and never rejects. After it the store file is closed.
 - The entries that were stored before a command are stored unchanged after it, in the same order. `enter` and `withdraw` add exactly one entry when they give 0, and none when they give 1 or 2.
@@ -355,6 +499,13 @@ Property tests with generated configs of 0 to 4 loans, facts, stored entries and
 - With the fixed example of the message for the amount taken out, no line on `err` holds an amount or a day, and none holds an answer with a marker in it.
 - `parseKroner(toDecimalString(m))` is `m` for every Money `m` ≥ 0, also with a comma for the point and with any of the four spaces between groups of three. For any text it gives null or a Money ≥ 0, and never throws.
 - `dayIn` gives a valid calendar date that is the UTC day of `now`, the day before it or the day after it. In the zone `UTC` it is the UTC day.
+
+For `main.ts` (checked by LE2 to LE12, because every case starts a process):
+
+- The exit code is always 0, 1 or 2, unless a signal ends the process: SIGKILL or another one that it does not handle, or a stop signal before its handlers are in place or once it is ending.
+- Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the config, the secrets, the store, the facts or the standard input is read.
+- Whatever signal comes and whenever, the stored entries are those from before, unchanged, and at most one complete entry more. There is one only after a `yes`.
+- Amounts and days are written to stdout only when it is a terminal, and never to stderr but for the fixed example of the message for the amount. What is typed is never written by the program, but for the day and the amount in the summary.
 
 Money is integer øre; no floating point for money. No rate, limit or tax literal in code.
 
@@ -402,6 +553,22 @@ K16, `parseKroner`:
 | `10 15`; `1234 567`; `10  150` (two spaces) | null |
 | `kr 10150`; `10150 kr`; `1e4`; `१०`; an empty text; only spaces | null |
 
+Entry file (T150), started as a process. N1 to N5 have the setup of K4. N6 to N10 run in the terminal copy (§ Acceptance criteria, "Entry file (T150)"). Lines on stderr are shown without `finance loans: `. `<day>`, `<withdraw day>`, `<amount>` and `<confirm>` stand for the four prompts of
+§ Questions, with the space at their end, and `⏎` for a line break in stdout. The terminal, and not the program, shows what is typed, so it is not in stdout.
+
+| # | Command | stdout | stderr | Exit |
+|---|---|---|---|---|
+| N1 no flag | `node src/loan-command/main.ts show` | nothing | `start Node.js with --disable-sigusr1` | 1 |
+| N2 Node.js would print | with the flag and `NODE_DEBUG=http`: `show` | nothing | `unset NODE_DEBUG` | 1 |
+| N3 both | without the flag, with `NODE_DEBUG=http`: `show` | nothing | as N1, and no other line | 1 |
+| N4 no terminal | `enter loan-c` | nothing | `enter needs a terminal` | 1 |
+| N5 amounts in a pipe | `show --show-amounts` | nothing | `--show-amounts needs a terminal as standard output` | 1 |
+| N6 a balance is entered | the setup, command and answers of K5 | `<day><amount>`, the two lines of `loan-c` in K2, each with ⏎, `<confirm>loan-c: stored⏎` | nothing | 0 |
+| N7 a day again | those of K7 | `<day><amount>`, the first three lines of K7, each with ⏎, `<confirm>loan-c: stored⏎` | nothing | 0 |
+| N8 a balance is withdrawn | those of K8 | `<withdraw day>loan-c: withdraws the balance 10150.00 kr on 2030-02-28; the older entry stays in the store⏎<confirm>loan-c: stored⏎` | nothing | 0 |
+| N9 stopped at the amount | the setup and command of K5, the answer `2030-02-28`, then SIGTERM at the second prompt | `<day><amount>⏎` | `loan-c: nothing was stored` | 2 |
+| N10 stopped while loading | the setup and command of K5, SIGTERM while the files are loaded | nothing | `loan-c: nothing was stored` | 2 |
+
 ## Config options
 
 No new config option and no new fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
@@ -425,8 +592,9 @@ Later pieces, in the order in which they must be built:
 - The function (LC1 to LC12): built by T146.
 - The questions of the consent command in a module of their own, so that both entry files use the same code: specified by T148 (`src/terminal/SPEC.md`), and `src/consent-command/terminal.ts` and its tests
   move there in T149, without a change in behaviour.
-- Follow-up task: Loan command: the entry file and the script. It specifies and builds `main.ts` and `pnpm finance:loans`, with the start checks of the other commands (ADR 0017) and its check by hand,
-  and brings `docs/runbooks/monthly-loan-balances.md` in line with this section and with `src/loans/SPEC.md` § What the runbook leaves open.
+- The entry file and the script `pnpm finance:loans` (LE1 to LE12): specified and built by T150 (§ Entry file).
+- Follow-up task: Docs: the runbook for monthly loan balances describes the loan command. A chore that names `docs/runbooks/monthly-loan-balances.md`: it brings the file in line with this SPEC and with `src/loans/SPEC.md`
+  § What the runbook leaves open, after T150 and before first use.
 - Follow-up task: Loan command: show the payments, what is unclear and what is missing (spec, then the command), after the functions of `src/loans/SPEC.md` § Payment detection (LP1 to LP12).
 
 Not part of the command:
@@ -438,10 +606,14 @@ Not part of the command:
 - A rate or a note with a balance, and saying why a difference is large.
 - The year-end check, a page (ADR 0013 allows one later, with the same functions), a reminder and an alert.
 - Starting the command from a scheduler: only plain `show` would work there, and nothing needs it.
+- One shared file for the start checks, the resolve hook and the signals of the entry files, and an automated test with a real terminal (`src/terminal/SPEC.md` § Out of scope).
 
 ## Open questions
 
-None of them blocks the function.
+None of them blocks the function or the entry file.
+
+- That `show` goes on after a stop signal [U: decision] (§ Entry file, "Stop signals"). The other way is that `main.ts` reads the arguments, or sets its handlers only while a question is open. Both put logic in the entry file to save about a second.
+- Whether `pnpm` passes on a Ctrl+C as a second signal, or gives the shell its prompt back before the command has ended [?]. The first does no harm, because later signals have no effect. H4 and H6 look at the second.
 
 - Decided in T148: `terminal.ts` of the consent command moves to a module of its own, `src/terminal` [U]. The other ways were to export it from `src/consent-command/index.ts`, which would load the code for the aggregator in this command, and to
   write it a second time, although it handles pasted text and stop signals with care. `runLoanCommand` does not depend on the choice: it gets `ask`.

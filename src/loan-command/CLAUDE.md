@@ -1,7 +1,7 @@
 # src/loan-command
 
 Purpose: Composition root for the balances of the loans: config, facts, the two store secrets and the store; shows the newest balance of each loan next to its
-forecast, and enters or withdraws a balance after questions in the terminal. T144 is the spec, T146 builds the function; nothing starts it until the entry file is built.
+forecast, and enters or withdraws a balance after questions in the terminal. T144 is the spec, T146 built the function, and T150 specifies and builds the entry file behind `pnpm finance:loans`.
 Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants
@@ -26,7 +26,17 @@ Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imp
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts` (only `loadFacts` and types), `src/secret-refs/index.ts` (only in `start.ts`),
   `src/store/index.ts` (only `openStore` and types), `src/loans/index.ts` (only `createLoanBalance`, `readLoanBalances`, `compareLoanBalances` and types).
-- No package, no `node:` built-in, no global `process`, no timer, no `fetch`, no real clock. The task that builds the entry file says what that file may use.
-- Nothing imports this module but its tests and, once it is built, its entry file.
+- No package, no `node:` built-in, no global `process`, no timer, no `fetch`, no real clock. Only the entry file `main.ts` may import `src/terminal/index.ts`, `node:module` and `node:path`, and use the global
+  `process`, `import.meta` and the real clock; of the app it imports only that file and this module's index file. It has no timer and no `fetch` either.
+- Nothing imports this module but its tests and its entry file. Nothing imports `main.ts`.
+
+## Entry file `main.ts` (SPEC § Entry file, T150)
+- It refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017), and right after that when `NODE_DEBUG` is set, whatever the value.
+- Only `isTTY` exactly `true` counts as a terminal: of stdout for amounts, of stdin and stdout both for questions.
+- The first stop signal, or Ctrl+C as a character, ends the open question for good. The handlers stay until the end and later signals have no effect. `show` goes on after a signal. A stop after the `yes` leaves the entry
+  stored completely or not at all.
+- It ends with `process.exit`, but only after both outputs have taken every line or have failed. A closed output never ends the process halfway.
+- It holds no logic of loans, balances or arguments. The rules for what is typed at a question are in `src/terminal/CLAUDE.md`.
+- The check by hand (SPEC § Check by hand) is done by the user of the app, never by an AI session.
 
 Test only this module: `pnpm test -- src/loan-command`
