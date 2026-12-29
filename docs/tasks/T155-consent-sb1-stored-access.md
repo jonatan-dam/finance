@@ -109,6 +109,15 @@ Points that the rules left open are settled in § Details of the stored access (
 - Implement phase: both recommended answers of the plan are built as written. `isAfter` stays in `stored-changes.ts`, where the commands import it, and the rule for the order of links is in
   `read-bank-consent.ts`. No other deviation from the plan. [U]
 
+## Follow-ups
+Two places where the code and `src/consent-command/SPEC.md` § Login on the SB1 route differ. Each is a spec chore that brings the SPEC in line with the code; neither changes code.
+
+Follow-up task: SPEC of the consent command: `refreshSb1Access` gives `conflict` without a save when the newest document is one of the other route
+(`sb1-refresh.ts`, after a grant and after a refusal). § Getting an access token and § Details of the stored access say that this result comes from a saved change.
+
+Follow-up task: SPEC of the consent command: when the save after `consent-expired` fails, the result is that of the row judged last, which can be `conflict`, and
+`consent-expired` when no document could be judged. § Getting an access token, step 5, does not state this rule.
+
 ## Before first use
 - The six facts `sb1.personal_client.api.authorize_url`, `.token_url`, `.client_authentication`, `.login_scope`, `.bank_parameter` and `.grant_refused_codes` are still [?] and hold up every login and refresh. Each is checked
   with `pnpm task facts <fact-id>`.
