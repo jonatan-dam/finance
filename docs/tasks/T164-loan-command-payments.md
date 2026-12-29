@@ -53,11 +53,21 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Payments compared with the code of `src/loan-command`, `src/ingest` and `src/loans`; LY1 to LY12 copied into this file; outdated wording corrected (commit "T164: hand-off spec").
-- **Next step:** the tests phase: write the tests for LY1 to LY12 and the T152 invariants, change the approved tests only as "Approved tests that change (T152)" states, and confirm V1 to V9 with the functions of `src/loans`. Stop if one differs.
-- **Failing checks:** none known; no test or check was run, because only text changed.
-- **Files changed:** `src/loan-command/SPEC.md`, `src/loan-command/CLAUDE.md`, `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
+  - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
+  - `src/loan-command/payments.lines.test.ts`: LY4 to LY7, LY9 and LY10, with V1 to V8 in both forms.
+  - `src/loan-command/payments.calls.test.ts`: LY8 (order and number of calls, an import between the two reads), the exceptions of LY6, LY9 and LY12, and LY11 with an unexpected error.
+  - `src/loan-command/payments.privacy.test.ts`: LY11, V1 to V8 with a marker in every private text.
+  - `src/loan-command/payments.properties.test.ts`: LY12, every T152 invariant for `payments`.
+  - `src/loan-command/payments.entry.test.ts`: LY12, V9 with the repository's own `main.ts` and pipes.
+  - `src/loan-command/loan-command.exports.test.ts` (approved, changed only as T152 states): LY1.
+  - `tests/helpers/loan-command.ts` (approved, only `USAGE` changed as T152 states) and `tests/helpers/loan-payments.ts` (new): records, import states and the examples.
+- Proof: 96 tests in 7 files pass with the throwaway implementation. Shown to fail: 90 on the stubs, 1 on 13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the property test on the order of the records (1.3 s; its limit is 120 s).
+- **Next step:** the plan phase, from the SPEC and these tests.
+- **Failing checks:** `pnpm test`: the new tests, LC1/LY1 (functions used), LC2 and the usage test of LE4 fail until `payments` is built, as intended. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
+- **Files changed:** the test and helper files above, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: two unclear records of a loan have the same matchers in `notFound`, but one has another loan as a candidate too. Do they share one unclear line? Recommended: no; the part `, also <loan>` belongs to why a record is unclear, so they get a line each, and no line names a loan for a record that does not fit it. No test decides this.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T152), so the spec phase only copies LY1 to LY12 and corrects what no longer fits the code. [U]
@@ -71,6 +81,12 @@ Decided in the spec phase, in an unattended run:
 - V1 to V9 were followed once more by hand through the code of `src/loans`, and no difference was found. They were still not run, so they stay [L] until the tests phase.
 - Only wording changed in the two specs and the module's `CLAUDE.md`: they now say that T164 builds the command, and § Out of scope no longer lists it as a follow-up. The chore for the runbook stays there. [U]
 - 12 criteria, not split: the two forms of the command share every step and most lines (decided in T152). [U]
+
+Decided in the tests phase, in an unattended run:
+- V1 to V9 are confirmed: run with the functions of `src/loans` in the tests, not only followed by hand. This replaces the two [L] lines above. [V] (`src/loan-command/payments.lines.test.ts`, `src/loan-command/payments.entry.test.ts`)
+- The lines of V3 to V7 with `--show-amounts`, which the SPEC does not write out, were worked out from its rules and from V2, and hold with the functions too. [U]
+- A `RangeError` from `findLoanPayments` is an unexpected error, because the SPEC names `out-of-range` only for dividing, missing days and totals. [U]
+- A pending or vanished record with a booking date does not start the covered days, because the SPEC says `booked`. [U]
 
 ## Before first use
 - With the user's own data, outside this repository: check that the payments on each configured loan are recognised, above all with a `kid` rule, and that no other record is shown as one. Never by an AI session.
