@@ -1,22 +1,8 @@
 // Public API of src/loans (SPEC.md). Only re-exports: the implementation lives in the module's own files.
 // Amortisation (T012, T017), Schedule input from config (T033), Schedule from config (T034), Rate
 // changes within a schedule (T035), Extra payments and payment holidays (T037), Dated plan in the
-// schedule from config (T040), Monthly balances (T143) and Payment detection (T147; its functions are an
-// interface here until they are built). Year-end check is not built yet and exports nothing.
-import type { LoanConfig } from "../config/index.js";
-import type { IsoDate } from "../core/index.js";
-import type { FactIndex } from "../facts/index.js";
-import type {
-  LoanBalance,
-  LoanDays,
-  LoanPayment,
-  LoanPaymentDivision,
-  LoanPaymentMatches,
-  LoanPaymentRecord,
-  LoanPaymentTotals,
-  UnclearLoanRecord,
-} from "./types.js";
-
+// schedule from config (T040), Monthly balances (T143) and Payment detection (T147). Year-end
+// check is not built yet and exports nothing.
 export type {
   AfterExtra,
   AfterHoliday,
@@ -81,42 +67,10 @@ export {
   yearEndLoanBalance,
 } from "./monthly-balances.js";
 
-/* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs: nothing uses the arguments yet */
+export {
+  findLoanPayments,
+  missingLoanPayments,
+  totalLoanPayments,
+} from "./payment-detection.js";
 
-/** Find the payments on `loans` among stored records. */
-export function findLoanPayments(
-  loans: readonly LoanConfig[],
-  records: readonly LoanPaymentRecord[],
-): LoanPaymentMatches {
-  throw new Error("not implemented");
-}
-
-/** Estimate the parts of every payment on `loan`; one result per payment or return, in the order of `payments`. */
-export function divideLoanPayments(
-  loan: LoanConfig,
-  balances: readonly LoanBalance[],
-  payments: readonly LoanPayment[],
-  facts: FactIndex,
-): readonly LoanPaymentDivision[] {
-  throw new Error("not implemented");
-}
-
-/** The planned payment days of `loan` without a payment, as far as `days` can tell; ascending. */
-export function missingLoanPayments(
-  loan: LoanConfig,
-  balances: readonly LoanBalance[],
-  payments: readonly LoanPayment[],
-  days: LoanDays,
-): readonly IsoDate[] {
-  throw new Error("not implemented");
-}
-
-/** Add up the payments, returns and unclear records of `loan` that are dated in `days`. */
-export function totalLoanPayments(
-  loan: LoanConfig,
-  divisions: readonly LoanPaymentDivision[],
-  unclear: readonly UnclearLoanRecord[],
-  days: LoanDays,
-): LoanPaymentTotals {
-  throw new Error("not implemented");
-}
+export { divideLoanPayments } from "./payment-division.js";
