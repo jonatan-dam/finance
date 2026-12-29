@@ -241,7 +241,329 @@ config loader), `halfTaxMonth = tax.half_tax_month`, `holidayPayRule = tax.holid
 
 ### Projection
 
-TBD (spec phase)
+Specified in T157; no code yet. One pure function estimates the tax of a whole income year for a wage earner and the amount
+that is withheld from the pay in that year, and compares the two. It reads the amounts that the user of the app entered in
+the config, the loan interest that the caller passes, and the rules in `data/`. **Every result is an estimate**: never a tax
+assessment, and never a source of budget money.
+
+```ts
+import type { TaxConfig } from "../config/index.js";
+import type { IsoDate, Money, MoneyResult, Rate } from "../core/index.js";
+import type { FactsData, Label } from "../facts/index.js";
+
+/** Interest on one configured loan in the income year, for the whole loan and not only the user's share. */
+export type LoanYearInterest = {
+  readonly loanId: string;
+  /** The user's own share, 0 to 1, from `loans[].own_interest_percent`; null when the config has none. */
+  readonly ownShare: Rate | null;
+  readonly interest:
+    | { readonly kind: "unknown" }
+    | {
+        readonly kind: "estimated";
+        /** Interest in the payments from 1 January up to and including `through`; null when the stored records cover no day of the year. */
+        readonly paid: { readonly amount: Money; readonly through: IsoDate } | null;
+        /** Forecast for the rest of the year, from the entered balance of `balanceDay`; null exactly when `through` is 31 December. */
+        readonly ahead: { readonly amount: Money; readonly balanceDay: IsoDate } | null;
+        /** Lowest label of the rate facts behind the two amounts; null when every rate comes from the config. */
+        readonly rateLabel: Exclude<Label, "?"> | null;
+      };
+};
+
+/** One entered or estimated amount with its source and its day. `amount` and `day` are null when unknown. */
+export type ProjectionInput = {
+  readonly name:
+    | "monthly-wages" | "holiday-month-wages" | "holiday-pay-base" | "expected-interest"
+    | "loan-interest-paid" | "loan-interest-ahead";
+  /** Set for the two loan inputs only, whose `amount` is for the whole loan. */
+  readonly loanId: string | null;
+  readonly source: "config" | "stored-payments" | "loan-forecast";
+  readonly amount: Money | null;
+  readonly day: IsoDate | null;
+};
+
+/** Why a part of the projection is unknown. `source` names the unknown value as in §Withholding. */
+export type ProjectionUnknown =
+  | { readonly kind: "no-inputs" }
+  | { readonly kind: "no-monthly-wages" }
+  | { readonly kind: "no-holiday-month-wages" }
+  | { readonly kind: "no-holiday-pay-base" }
+  | { readonly kind: "no-interest" }
+  | { readonly kind: "no-own-share"; readonly loanId: string }
+  | { readonly kind: "no-loan-interest"; readonly loanId: string }
+  | { readonly kind: "missing-year" }
+  | { readonly kind: "proposal-year" }
+  | { readonly kind: "unknown-value"; readonly source: string }
+  | { readonly kind: "withholding"; readonly error: WithholdingError };
+
+/** The interest that lowers the tax, and the sum over the loans next to it. */
+export type ProjectedInterest = {
+  readonly counted: Money;
+  /** `config`: `tax.expected_interest_ore`. `loans`: the sum over the loans. */
+  readonly from: "config" | "loans";
+  /** The user's own part of the interest on all loans; null when it is unknown for one of them, or when there is no loan. */
+  readonly fromLoans: Money | null;
+};
+
+/** The estimated tax of the year with every step. All amounts are ≥ 0, except `ordinaryIncome`. */
+export type ProjectedTax = {
+  readonly kind: "projected";
+  readonly wages: Money;                    // eleven ordinary months and the holiday-pay month
+  readonly holidayPay: Money;
+  readonly grossIncome: Money;              // wages + holidayPay
+  readonly standardDeduction: Money;        // the minimum deduction
+  readonly interest: ProjectedInterest;
+  readonly ordinaryIncome: Money;           // can be below 0
+  readonly personalAllowance: Money;
+  readonly zoneDeduction: Money;            // 0 outside the zone
+  readonly taxedOrdinaryIncome: Money;
+  readonly ordinaryIncomeTax: Money;
+  readonly nationalInsurance: Money;
+  readonly bracketTax: Money;
+  readonly total: Money;                    // the sum of the three taxes
+  /** Every value relied on, sorted and unique, as in `WithholdingBasis`. */
+  readonly sources: readonly string[];
+};
+
+/** The estimated withholding of the year: 12 months in order, and their sum. */
+export type ProjectedWithholding = {
+  readonly kind: "projected";
+  readonly months: readonly MonthWithholding[];
+  readonly total: Money;
+  readonly sources: readonly string[];
+};
+
+/** Part of a tax return, or of a year's pay, that the projection leaves out. */
+export type ProjectionOmission =
+  | "extra-pay" | "pay-changes" | "part-of-year" | "own-pension-contribution" | "union-fees" | "commuting" | "ips"
+  | "other-deductions" | "other-income" | "wealth-tax" | "spouse-or-partner";
+
+/** The projection of one income year. */
+export type TaxProjection = {
+  /** Always true: the result is never final. */
+  readonly estimate: true;
+  readonly year: number;
+  readonly tax: ProjectedTax | { readonly kind: "unknown"; readonly reason: ProjectionUnknown };
+  readonly withheld: ProjectedWithholding | { readonly kind: "unknown"; readonly reason: ProjectionUnknown };
+  /** withheld − tax, in øre. Above 0: too much is withheld. Below 0: too little. Null exactly when one of the two is unknown. */
+  readonly difference: Money | null;
+  /** Lowest label behind the known parts, in the order V, L, U, `?`; null when neither part is known. `?` only when the tax file itself has it. */
+  readonly label: Label | null;
+  readonly inputs: readonly ProjectionInput[];
+  /** Always the whole list of `ProjectionOmission`, in the order of the type. */
+  readonly notCovered: readonly ProjectionOmission[];
+};
+
+/** Estimate the tax and the withholding of `tax.income_year`. Pure. `rules` is the result of `withholdingRules` for that year. `RangeError` for wrong input. */
+export function projectTax(
+  data: FactsData,
+  rules: MoneyResult<WithholdingRules, WithholdingError>,
+  tax: TaxConfig,
+  loans: readonly LoanYearInterest[],
+): TaxProjection;
+```
+
+The caller builds `rules` with `withholdingRules(data, tax.income_year, tables)`. It passes null for `tables` when the card is a
+percentage card or when the tables have not been downloaded. `loans` has one element for each configured loan, in the order of
+the config (§ Loan interest of the year).
+
+#### Income of the year
+
+The config fields are in § Config options. In this section `M` is `monthly_wages_ore`, `Mh` is `holiday_month_wages_ore` and `B` is
+`holiday_pay_base_ore`, all from `tax.projection`.
+
+1. `wages` = 11 × `M` + `Mh`. The wages of the holiday-pay month have a field of their own, because an employer usually takes the pay
+   for the days of holiday out of that month [L]. Twelve ordinary months plus holiday pay would then count about one month too much.
+2. `holidayPay` = `B` × `tax.holiday_pay_rate`, rounded once to whole øre toward zero.
+3. `grossIncome` = `wages` + `holidayPay`.
+
+These three amounts are the smallest set for a wage earner. The projection is for a whole year with one ordinary monthly wage. The
+user of the app enters an average when the wage changes during the year; the withholding is then less exact, because the tables move in steps.
+
+#### Tax of the year
+
+`Y` is `data/tax/<income_year>.json`. The steps are done in this order:
+
+| Step | Result | Computed as | Paths in `Y` |
+|---|---|---|---|
+| 1 | `standardDeduction` | the smaller of `grossIncome` × rate and the maximum | `standard_deduction_wages.rate`, `.max` |
+| 2 | `ordinaryIncome` | `grossIncome` − `standardDeduction` − `interest.counted` | – |
+| 3 | `personalAllowance` | the amount | `personal_allowance` |
+| 4 | `zoneDeduction` | the amount when `tax.finnmark_zone` is true, else 0 | `finnmark_deduction` |
+| 5 | `taxedOrdinaryIncome` | `ordinaryIncome` − `personalAllowance` − `zoneDeduction`, but never below 0 | – |
+| 6 | `ordinaryIncomeTax` | `taxedOrdinaryIncome` × rate | `ordinary_income.rate_finnmark_nord_troms` in the zone, else `ordinary_income.rate` |
+| 7 | `nationalInsurance` | 0 when `grossIncome` is at or below the floor; else the smaller of `grossIncome` × rate and (`grossIncome` − floor) × share | `national_insurance_wages.rate`, `.floor`, `.cap_share_above_floor` |
+| 8 | `bracketTax` | for each bracket, the part of `grossIncome` above its threshold and up to the next one × its rate; the sum of these | `bracket_tax[i].threshold`, `.rate` |
+| 9 | `total` | `ordinaryIncomeTax` + `nationalInsurance` + `bracketTax` | – |
+
+- **What is left over is lost.** When the deductions and allowances are larger than the income, the tax on ordinary income is 0. Nothing
+  is moved to national insurance, to bracket tax or to another year.
+- Interest lowers step 2 only (fact `tax.interest_deduction.scope` [V]).
+- The order of steps 3 and 4 has no effect on the tax, because both are subtracted from the same amount before the limit of 0.
+
+**These readings are not checked yet.** `data/` holds the rates and amounts, but no text that says how they are applied. The steps for
+the standard deduction, the personal allowance, the rate of national insurance and the brackets agree with the illustrative results in
+`tests/golden/illustrative-2026.json` [L]. The floor and the cap of national insurance and the zone deduction are read from the names
+of the keys alone [U]. So each reading has a fact, and the tax is unknown until all of them are known (§ Rules that are not in data yet).
+
+**Rounding.** Each product (steps 1, 6 and 7, and each bracket of step 8) is exact and is rounded once, to whole øre, toward zero, as in
+§ Tax-card gap. Sums and differences are exact. This is the app's own choice [U], and not the official rounding, which is unknown (fact
+`tax.yearly_tax.rounding`). An estimate does not need it; a golden test does.
+
+**Deductions.** The first version counts the standard deduction, the personal allowance, the zone deduction and the loan interest.
+`union_fees_max`, `commuting` and `ips_max` of `Y` are not read: they need more entered amounts, and they are listed in `notCovered`. An
+unknown value there has no effect.
+
+#### Withholding of the year
+
+The card is `cardFromConfig(tax)`, and `h` is its holiday-pay month. Months 1 to 12 are computed in order with `monthWithholding`:
+
+| Month | `wages` | `holidayPay` |
+|---|---|---|
+| any month but `h` | `M` | 0 |
+| `h`, rule `"holiday-pay-exempt"` | `Mh` | `holidayPay` |
+| `h`, rule `"month-pay-exempt"` | `M` | `Mh` + `holidayPay` − `M`, but never below 0 |
+
+- This is `yearWithholding` with one difference: the wages of month `h`. When `Mh` equals `M`, the 12 months and the total are those of
+  `yearWithholding(rules, card, { monthlyWages: M, holidayPay })`. That function has no input for another wage in one month, and § Withholding does not
+  change.
+- In the last row the pay of the month is `Mh` + `holidayPay`, and one ordinary month's pay of it is exempt (fact
+  `tax.withholding.holiday_pay_month_rule` [V]). The table or the percentage applies to the rest [U: derived from that fact].
+- `total` is the sum of the 12 amounts. `sources` is the union of the 12 lists in `basis.sources`.
+- The first error is returned unchanged as `{ kind: "withholding", error }`: that of `rules`, else that of the lowest month. So `no-tables`
+  and `above-table` make the withholding **unknown**. No month is left out, no amount above the highest line is guessed, and no percentage is used in place of a
+  table (ADR 0008).
+- The projection covers the whole year with today's card. It does not know what has been withheld so far.
+
+#### Loan interest of the year
+
+**Which interest counts.** When `tax.expected_interest_ore` is not null, it counts, for the whole year and for all loans: the user of the app entered
+it on purpose, it can hold loans that the config does not have, and § Tax-card gap uses the same amount. It is the user's own interest, so no
+share is applied to it. When it is null, the sum over `loans` counts. `interest.fromLoans` is given in both cases, so
+that a caller can show the two amounts next to each other.
+
+**The sum over the loans.** For each loan it is (`paid.amount` + `ahead.amount`) × `ownShare`, where a part that is null adds nothing, rounded once to whole øre toward zero.
+A loan with a share of 0 adds 0, also when its interest is unknown.
+
+**A shared loan.** The app cannot see who pays the interest on a loan, or who may deduct it. So each loan has the config field
+`own_interest_percent`, and its default is null, not 100. A loan without it makes the sum unknown (`no-own-share`). It never counts silently
+as the user's own.
+
+**A loan without stored interest** has the kind `unknown` and makes the sum unknown (`no-loan-interest`), and it is named. It is never 0. An empty `loans` gives
+`no-interest`, because a config without loans does not say that there is none. The way out is the same in all these
+cases: the user of the app enters `tax.expected_interest_ore`, which is 0 for no interest.
+
+**What the caller passes.** `src/tax` does no I/O and may not import `src/loans`. A follow-up task specifies and builds the part that reads the stored
+data. It has to follow these requirements:
+
+- `through` is the imported day of the loan's account, but at most 31 December of the income year. `paid` is null when no day of the year is covered.
+- `paid.amount` is `interest` of `totalLoanPayments` (`src/loans/SPEC.md` § Totals) for 1 January to `through`. It is used only when the stored records
+  cover all these days, `undivided`, `returned` and `unclear` are 0, and `missingLoanPayments` gives no day among them. Otherwise the loan is
+  `unknown`: a sum that lacks a payment is not shown as the year's interest.
+- `ahead.amount` is the interest of the rows of `loanScheduleFromConfig` that belong to the rest of the year. The schedule starts from the newest entered balance on or before
+  `through`, or before the year when `paid` is null. That balance's day is `balanceDay`. Without a balance or a schedule the loan is `unknown`.
+- Each planned payment day of the year counts once. One on or before `through` whose payment can still come counts in `ahead`, and one after `through`
+  that is already paid does not.
+- Both amounts are estimates of what is **paid** in the year. Whether the tax follows the day of payment, whether fees count as
+  interest, and how two borrowers divide the interest is unknown [?] (§ Rules that are not in data yet).
+
+#### The difference
+
+`difference` = `withheld.total` − `tax.total`. The sign is that of § Tax-card gap: **above 0 means that too much is withheld**, below 0 too little, and 0 that
+the two are equal. It is null when one of the two is unknown. Null is never shown as 0. It is never −0.
+
+It is not the gap. The gap compares two amounts of interest on the same card; the difference also has the income, the deductions
+and the way in which the card withholds. More interest raises both.
+
+#### What the result carries
+
+- `estimate` is true in every result, also an unknown one, and `notCovered` is always the whole list. A caller shows both with every amount.
+- `inputs` is filled in every result, in this order: `monthly-wages`, `holiday-month-wages`, `holiday-pay-base`, `expected-interest`, and then for each
+  loan `loan-interest-paid` and `loan-interest-ahead`.
+  - The first three have the source `config` and the day `tax.projection.as_of`; without `tax.projection` both their amount and day are null.
+    An amount that is null in the config keeps the day.
+  - `expected-interest` has the source `config` and the day null, because the config holds no day for it.
+  - `loan-interest-paid` has the source `stored-payments` and the day `through`; `loan-interest-ahead` has the source `loan-forecast` and the day `balanceDay`. A
+    part that is null in an estimated loan has no entry. A loan of kind `unknown` has both entries with amount and day null.
+- `sources` of the tax are `Y#status`, each path of § Tax of the year that was read, for all brackets and only for the zone in use, and the five
+  facts of § When a part is unknown, step 7.
+- `label` is the lowest among the known parts of: the label of `Y` itself (for `Y#status`), the labels of the values and facts in their `sources`, and
+  `rateLabel` of each loan with a share above 0 when the tax is known and `interest.from` is `loans`. It is about the values in `data/` only. V does not make the result exact, because the method is
+  an estimate.
+
+The settings `income_year`, `finnmark_zone`, `holiday_pay_rate` and those of the card also come from the config. They have no day, and
+they are not in `inputs`; the caller has them.
+
+#### When a part is unknown
+
+The tax and the withholding are decided separately. Unknown withholding never hides a known tax, or the other way round. For the
+**tax**, the first reason that applies is returned, in this order:
+
+1. `tax.projection` is null: `no-inputs`.
+2. `M`, `Mh` or `B` is null: `no-monthly-wages`, `no-holiday-month-wages`, `no-holiday-pay-base`, in this order.
+3. `tax.expected_interest_ore` is null and `loans` is empty: `no-interest`.
+4. `tax.expected_interest_ore` is null: the first loan in `loans` that has a problem, with its `loanId`. A null share is `no-own-share`; else an unknown
+   interest with a share above 0 is `no-loan-interest`.
+5. `data` has no tax file for the year: `missing-year`. Its `status` is `"proposal"`: `proposal-year`.
+6. A value of `Y` in the table of § Tax of the year is unknown: `unknown-value` with `data/tax/<income_year>.json#<path>`. The values are looked at in the order of the table,
+   from left to right, and the brackets by index, each threshold before its rate. The rate and the deduction of the zone not in use have no effect. All
+   brackets are needed, also those above the income.
+7. One of these facts has the label `?` or is not in `data`: `unknown-value` with the first such id in this order:
+   `tax.interest_deduction.scope`, `tax.yearly_tax.bracket_tax_rule`, `tax.yearly_tax.national_insurance_rule`,
+   `tax.yearly_tax.ordinary_income_rule`, `tax.yearly_tax.standard_deduction_rule`.
+
+For the **withholding** it is steps 1 and 2, and then `withholding` with the first error of § Withholding of the year. A missing file, a proposal year or an unknown value is then
+in that error, by the rules of § Withholding. The interest has no effect on the withholding.
+
+An amount of 0 is known. Unknown is never treated as 0 and never reported as 0.
+
+#### Rules that are not in data yet
+
+T157 added these facts to `data/facts.json` with the label [?] and the value "unknown", to be checked from the day they were added (`pnpm task facts <id>`).
+The code relies on the first four as this section describes them; it does not parse their text. When a source says otherwise,
+this section changes first, and then the tests and the code.
+
+| Fact | What it has to say | Cannot be built without it |
+|---|---|---|
+| `tax.yearly_tax.standard_deduction_rule` | from which income the minimum deduction is computed, whether holiday pay is part of it, and whether there is a lower limit | TP2, TP3 |
+| `tax.yearly_tax.ordinary_income_rule` | from what the personal allowance and the zone deduction are subtracted, and that what is left over is lost | TP2, TP3 |
+| `tax.yearly_tax.national_insurance_rule` | what the floor and the share above it mean, and whether holiday pay counts | TP2, TP4 |
+| `tax.yearly_tax.bracket_tax_rule` | from which income bracket tax is computed, and that each rate applies to the part between two thresholds | TP2, TP5 |
+| `tax.yearly_tax.rounding` | how each step and the total are rounded | no TP criterion; the golden tests |
+| `tax.interest_deduction.timing` | whether interest is deducted for the year in which it is paid, due or accrued | no TP criterion; the part that reads the stored interest |
+| `tax.interest_deduction.loan_fees` | whether fees on a loan are deducted as interest | the same |
+| `tax.interest_deduction.joint_loans` | how two borrowers divide the interest of one loan | no TP criterion; the description of `own_interest_percent` for the user |
+| `tax.holiday_pay.base` | which earnings of the year before holiday pay is computed from, and how pay for the days of holiday is taken out of the wages | no TP criterion; the description of the two config fields for the user |
+
+TP8, TP9, TP10 and TP12 use whole results, so they too wait for the first four. The function's task therefore starts after these four are checked.
+
+#### Wrong input
+
+`projectTax` throws `RangeError`, also when the result would be unknown, and before anything else. The message names the field, and for a loan its index in the list, and never holds
+a value. In use it cannot happen, because `src/config` and the caller refuse such values:
+
+- an entered amount (`M`, `Mh`, `B`, `tax.expected_interest_ore`) that is neither null nor a `Money` ≥ 0, or a `paid.amount` or `ahead.amount` that is not a `Money` ≥ 0;
+- `tax.holiday_pay_rate` below 0, or an `ownShare` below 0 or above 1;
+- `tax.projection.as_of`, `through` or `balanceDay` that is not a valid calendar date, or `through` outside the income year;
+- a loan with both parts null, with `ahead` null while `through` is not 31 December, or with `ahead` not null while it is;
+- the same `loanId` twice;
+- `rules` that are resolved for another year than `tax.income_year`.
+
+A sum outside the safe range throws core's `RangeError`.
+
+#### Privacy of the projection
+
+The function logs nothing. Its result is financial data. A caller may show the kinds of the results and reasons, loan ids, labels, sources and
+`notCovered` without being asked. Amounts and days it shows only at a terminal and on request, as in the check command. The spec of the command
+decides the rest.
+
+#### Known limits of the projection
+
+- **One employer and one card.** Wages from several employers are entered as one sum, which can give another withholding than two cards do.
+- **The planner can differ.** Its baseline can hold an income too, which is what the user receives after tax. The projection reads the config only.
+- **Income years after 2026.** `withholdingRules` needs the facts `tax.withholding.table_number_scheme.<year>` and
+  `tax.withholding.income_bands.<year>`, also for a percentage card. Only those for 2026 exist today [V], so for 2027 the withholding is `unknown-value`, while the tax can be known.
+- **Agreed holiday pay** above the exempt limit and extra pay in the half-tax month are not withheld for (§ Out of scope).
+- **With `month-pay-exempt`**, a pay in month `h` below one ordinary month's pay gives no withholding in that month.
 
 <a id="tax-card-gap"></a>
 
@@ -476,6 +798,42 @@ function, so its list and the wording about their number get `taxCardGap`. No ot
       the gap would be unknown. The message names the field and does not hold the value.
 - [ ] TG8 The examples G1 to G20 give the results shown.
 
+### Projection (T157)
+
+Specified in T157, for the follow-up task that builds `projectTax`. That task needs the config fields first, and the four checked facts that
+§ Rules that are not in data yet names. Q1 to Q31 are in § Synthetic examples. Two approved tests change:
+`src/tax/withholding.exports.test.ts` and `src/tax/tax-card-gap.exports.test.ts` list every exported name, so their lists and the wording about
+their number get the new names. No other approved test changes.
+
+- [ ] TP1 `src/tax/index.ts` exports, next to the names it has, exactly the function `projectTax` and the types `LoanYearInterest`,
+      `ProjectedInterest`, `ProjectedTax`, `ProjectedWithholding`, `ProjectionInput`, `ProjectionOmission`, `ProjectionUnknown` and
+      `TaxProjection`. The rules for imports, I/O and literals of T003 hold for the new code too, and there is no new dependency.
+- [ ] TP2 Income and steps: Q1 gives every field of `ProjectedTax` as stated, and Q2 the same with the rate and the deduction of the zone. With
+      `holiday_pay_base_ore` 0 (Q3) the holiday pay is 0 and the rest follows. With all three amounts and the interest 0 (Q4) every tax is 0.
+- [ ] TP3 Ordinary income: the standard deduction is the rate below the maximum and the maximum above it (Q8, Q1). When the deductions are larger than
+      the income (Q6, Q7), the tax on ordinary income is 0, `ordinaryIncome` can be below 0, and national insurance and bracket tax are those of Q1.
+- [ ] TP4 National insurance is 0 at the floor, limited by the share above the floor just after it, and the full rate from where the two are equal
+      (Q8 to Q11).
+- [ ] TP5 Bracket tax is 0 at the first threshold; above it each rate applies only to the income between its threshold and the next, and the last without an end (Q1, Q12 to
+      Q14). Each product is rounded once to whole øre toward zero (Q13).
+- [ ] TP6 Interest: Q15 to Q19 give the stated `interest`. An entered amount counts as it is, 0 included, also when a loan has no share or no
+      interest; without one, each loan counts by its share, rounded once per loan. A loan with the share 0 adds 0, also with unknown interest.
+- [ ] TP7 Withholding: Q1 and Q20 to Q22 give the stated 12 amounts and total, for both kinds of card and both holiday-pay rules. When `Mh` equals `M`,
+      `months` and `total` equal those of `yearWithholding`. With `month-pay-exempt` and `Mh` + holiday pay below `M`, month `h` is 0 (Q23).
+- [ ] TP8 Difference: it is `withheld.total` − `tax.total`, above 0 when too much is withheld (Q1) and below 0 when too little is (Q5). Q24 (`above-table`),
+      card T with rules without tables (`no-tables`) and `rules` that are an error themselves give unknown withholding with that error, the same known tax as with other
+      `rules`, and `difference` null. With unknown tax and known withholding (Q25) it is null too.
+- [ ] TP9 Unknown: Q25 to Q31 give the stated reasons. Each reason of § When a part is unknown is returned when it alone applies, for each value and each of the
+      five facts, unknown or absent; with several, the first in that order. An unknown value of the zone not in use, or of union fees, commuting or
+      IPS, changes nothing.
+- [ ] TP10 What the result carries: `estimate` is true and `notCovered` is the whole list, in known and unknown results. `inputs` has the stated entries,
+      order, sources and days, with an unknown loan, without `tax.projection` and with an amount that is null. `sources` of Q1 are exactly the stated ones, and those of
+      Q2 have the paths of the zone in place of the other. `label` is V when all is V, and L or U when one value, fact or `rateLabel` that
+      was relied on is; a lower label on a value that was not relied on has no effect.
+- [ ] TP11 Wrong input: each case of § Wrong input throws `RangeError`, also when the result would be unknown. The message names the field and does not hold the
+      value.
+- [ ] TP12 Property tests (fast-check) check every projection invariant below.
+
 ## Invariants
 
 - Every rate, threshold and allowance is read from `data/tax/<year>.json` or facts by id.
@@ -506,6 +864,21 @@ Tax-card gap (property tests, over random interest amounts ≥ 0 and synthetic r
 - Swapping the two interest amounts gives the same size with the other sign.
 - With the same card, more expected interest never gives a lower `gap`.
 - The result is a gap exactly when none of the six reasons of §When the gap is unknown applies.
+- Pure and deterministic: the same arguments give the same result; the arguments are not mutated.
+
+Projection (property tests, over random entered amounts, interest and shares, synthetic rates and shares from 0 to 100 %, and one
+to five brackets with rising thresholds; amounts small enough that no sum leaves the safe range):
+- Every amount of a known result is a core `Money`, and all but `ordinaryIncome` and `difference` are ≥ 0.
+- `total` is `ordinaryIncomeTax` + `nationalInsurance` + `bracketTax`, and `grossIncome` is `wages` + `holidayPay`.
+- `standardDeduction` is at most the maximum and at most `grossIncome`. `nationalInsurance` is at most `grossIncome` × rate.
+- With the same income, more interest never gives a higher tax and never changes `nationalInsurance` or `bracketTax`.
+- With the same interest, a higher `M` or `Mh` never gives a lower tax.
+- Agreement with the tax-card gap: for a card's interest and an expected interest that both leave `taxedOrdinaryIncome` above 0, the
+  total with the card's interest minus the total with the expected one differs from `gap` by at most 1 øre, and has the same sign when neither is 0.
+- When `Mh` equals `M`, the withholding equals `yearWithholding` for the same wages and holiday pay.
+- `difference` is null exactly when one of the two parts is unknown; otherwise `tax.total` + `difference` is `withheld.total`.
+- The tax does not depend on the card or on `rules`; the withholding does not depend on the interest, the loans or the zone.
+- The order of `loans` changes neither the amounts nor `label`.
 - Pure and deterministic: the same arguments give the same result; the arguments are not mutated.
 
 ## Synthetic examples
@@ -588,6 +961,110 @@ unless stated. Amounts in øre.
 G1 in full: `{ kind: "gap", year: 2030, cardInterest: 10_000_000, expectedInterest: 15_000_000, gap: 1_000_000,
 sources: ["data/tax/2030.json#ordinary_income.rate", "data/tax/2030.json#status", "tax.interest_deduction.scope"] }`.
 
+### Projection
+
+All rates and amounts are invented. The synthetic tax file for 2030 is adopted, and every label is V:
+
+| Value | Amount or rate |
+|---|---|
+| `ordinary_income.rate`, `.rate_finnmark_nord_troms` | 20 %, 15 % |
+| `personal_allowance`, `finnmark_deduction` | 50 000 NOK, 20 000 NOK |
+| `standard_deduction_wages.rate`, `.max` | 50 %, 100 000 NOK |
+| `national_insurance_wages.rate`, `.floor`, `.cap_share_above_floor` | 10 %, 50 000 NOK, 20 % |
+| `bracket_tax` | above 200 000 NOK 2 %, above 400 000 NOK 5 % |
+
+The five facts of § When a part is unknown and those of the withholding for 2030 are known. Card P is a percentage card with 30 %. Card T is a table card with these month lines (basis → amount, in
+NOK): 10 000 → 2 000, 40 000 → 11 000, 60 000 → 20 000. Both have holiday-pay month 6, half-tax month 12 and `"holiday-pay-exempt"`.
+
+**The base case** has card P, `finnmark_zone` false, `holiday_pay_rate` `"12.5"`, `as_of` 2030-01-15, `M` 40 000, `Mh` 10 000, `B` 480 000,
+`tax.expected_interest_ore` for 60 000 NOK and no loans. The tables below give amounts in **NOK** (the function has øre) and only what differs from it.
+
+Q1, the base case in full:
+
+| Field | NOK | Because |
+|---|---|---|
+| `wages` | 450 000 | 11 × 40 000 + 10 000 |
+| `holidayPay` | 60 000 | 480 000 × 12.5 % |
+| `grossIncome` | 510 000 | |
+| `standardDeduction` | 100 000 | 50 % is 255 000, above the maximum |
+| `interest` | 60 000 | `from` `config`, `fromLoans` null |
+| `ordinaryIncome` | 350 000 | 510 000 − 100 000 − 60 000 |
+| `personalAllowance`, `zoneDeduction` | 50 000, 0 | |
+| `taxedOrdinaryIncome` | 300 000 | |
+| `ordinaryIncomeTax` | 60 000 | 20 % |
+| `nationalInsurance` | 51 000 | 10 % of 510 000; 20 % of 460 000 is 92 000 |
+| `bracketTax` | 9 500 | 2 % of 200 000 is 4 000, and 5 % of 110 000 is 5 500 |
+| `tax.total` | 120 500 | |
+| `withheld.total` | 129 000 | ten months of 12 000, June 3 000 (30 % of 10 000), December 6 000 |
+| `difference` | 8 500 | too much is withheld |
+
+Its `tax.sources` are the paths `bracket_tax[0].rate`, `bracket_tax[0].threshold`, `bracket_tax[1].rate`, `bracket_tax[1].threshold`,
+`national_insurance_wages.cap_share_above_floor`, `national_insurance_wages.floor`, `national_insurance_wages.rate`, `ordinary_income.rate`,
+`personal_allowance`, `standard_deduction_wages.max`, `standard_deduction_wages.rate` and `status`, each after `data/tax/2030.json#`, and then
+`tax.interest_deduction.scope`, `tax.yearly_tax.bracket_tax_rule`, `tax.yearly_tax.national_insurance_rule`,
+`tax.yearly_tax.ordinary_income_rule` and `tax.yearly_tax.standard_deduction_rule`. `label` is V. `inputs` are the four config entries: 40 000, 10 000 and 480 000
+with the day 2030-01-15, and 60 000 with the day null.
+
+Tax:
+
+| # | Change | Taxed ordinary income | Tax on it | National insurance | Bracket tax | Total |
+|---|---|---|---|---|---|---|
+| Q2 | `finnmark_zone` true | 280 000 | 42 000 | 51 000 | 9 500 | 102 500 |
+| Q3 | `B` 0: gross income 450 000 | 240 000 | 48 000 | 45 000 | 6 500 | 99 500 |
+| Q4 | `M`, `Mh`, `B` and interest 0 | 0 | 0 | 0 | 0 | 0; withheld 0, `difference` 0 |
+| Q5 | interest 0 | 360 000 | 72 000 | 51 000 | 9 500 | 132 500; `difference` −3 500 |
+| Q6 | interest 400 000: ordinary income 10 000 | 0 | 0 | 51 000 | 9 500 | 60 500 |
+| Q7 | interest 500 000: ordinary income −90 000 | 0 | 0 | 51 000 | 9 500 | 60 500 |
+
+With `B` 0 and interest 0, so that the gross income is 11 × `M` + `Mh`:
+
+| # | `M` | `Mh` | Gross income | Standard deduction | Taxed ordinary income | Tax on it | National insurance | Bracket tax | Total |
+|---|---|---|---|---|---|---|---|---|---|
+| Q8 at the floor | 4 000 | 6 000 | 50 000 | 25 000 | 0 | 0 | 0 | 0 | 0 |
+| Q9 just above | 4 000 | 6 001 | 50 001 | 25 000.50 | 0 | 0 | 0.20 | 0 | 0.20 |
+| Q10 limited | 5 000 | 5 000 | 60 000 | 30 000 | 0 | 0 | 2 000 | 0 | 2 000 |
+| Q11 both equal | 9 000 | 1 000 | 100 000 | 50 000 | 0 | 0 | 10 000 | 0 | 10 000 |
+| Q12 first threshold | 18 000 | 2 000 | 200 000 | 100 000 | 50 000 | 10 000 | 20 000 | 0 | 30 000 |
+| Q13 rounding | 18 000 | 2 000.49 | 200 000.49 | 100 000 | 50 000.49 | 10 000.09 | 20 000.04 | 0 | 30 000.13 |
+| Q14 second threshold | 36 000 | 4 000 | 400 000 | 100 000 | 250 000 | 50 000 | 40 000 | 4 000 | 94 000 |
+
+In Q13 the exact products are 10 000.098, 20 000.049 and 0.0098.
+
+Interest. Loan a has the share 50 %, `paid` 30 000 through 2030-06-30 and `ahead` 28 000 from the balance of 2030-06-15. Loan b has the share 100 %, 16 000 and
+15 000 with the same days. Both have `rateLabel` null.
+
+| # | Expected interest | Loans | `interest` |
+|---|---|---|---|
+| Q15 | null | a, b | 60 000 from `loans` (29 000 + 31 000), `fromLoans` 60 000; the tax of Q1 |
+| Q16 | 60 000 | a, and b with 1 000 less in `ahead` | 60 000 from `config`, `fromLoans` 59 000 |
+| Q17 | 0 | a, and b unknown | 0 from `config`, `fromLoans` null; the tax of Q5 |
+| Q18 | null | a, and b unknown with the share 0 | 29 000 from `loans`, `fromLoans` 29 000 |
+| Q19 | null | one loan, share 50 %, `paid` 0.01, `ahead` 0.02 | 0.01 from `loans` (0.015 rounded once) |
+
+Withholding:
+
+| # | Card and rule | Ordinary month | June | December | Total | `difference` |
+|---|---|---|---|---|---|---|
+| Q20 | P, `month-pay-exempt` | 12 000 | 9 000 (30 % of 10 000 + 60 000 − 40 000) | 6 000 | 135 000 | 14 500 |
+| Q21 | T | 11 000 | 2 000 (table on 10 000) | 5 500 | 117 500 | −3 000 |
+| Q22 | T, `month-pay-exempt` | 11 000 | 11 000 (table on 30 000) | 5 500 | 126 500 | 6 000 |
+| Q23 | P, `month-pay-exempt`, `B` 80 000: holiday pay 10 000 | 12 000 | 0 (10 000 + 10 000 is below 40 000) | 6 000 | 126 000 | – |
+
+Unknown:
+
+| # | Change | Tax | Withholding |
+|---|---|---|---|
+| Q24 | T, `M` 60 001 | total 197 503.85 | `withholding`, `above-table` with table, month and highest basis 60 000 |
+| Q25 | expected interest null, no loans | `no-interest` | 129 000 |
+| Q26 | expected interest null, a without a share and with unknown interest, b unknown | `no-own-share`, a | 129 000 |
+| Q27 | expected interest null, a, and b unknown | `no-loan-interest`, b | 129 000 |
+| Q28 | `tax.projection` null, `income_year` 2031 without a file | `no-inputs` | `no-inputs` |
+| Q29 | `income_year` 2031 without a file | `missing-year` | `withholding`, `missing-year` 2031 |
+| Q30 | the file is a proposal and `personal_allowance` is unknown | `proposal-year` | `withholding`, `proposal-year` 2030 |
+| Q31 | `bracket_tax[1].rate` and `tax.yearly_tax.bracket_tax_rule` unknown | `unknown-value`, `data/tax/2030.json#bracket_tax[1].rate` | 129 000 |
+
+In Q24 the gross income is 730 011, the taxed ordinary income 520 011, and the three taxes are 104 002.20, 73 001.10 and 20 500.55.
+
 ## Config options
 
 New in T003 (`src/config` schema, `src/config/SPEC.md`, `config/example.json`):
@@ -618,6 +1095,24 @@ Tax-card gap (T097). All four options exist; T099 added the first one (`src/conf
 - The app does not compute the card's amount from the factor of the facts `tax.card.interest_factor.<year>`. The
   card itself is the better source, and the factor for a new year is not needed.
 
+Projection (T157). None of these fields exists yet; a follow-up task adds them to `src/config` and writes their rules in `src/config/SPEC.md`:
+
+| Option | Type | Default | Description | Synthetic example |
+|---|---|---|---|---|
+| `tax.projection` | object or null | `null` | The amounts for the projection of `tax.income_year`. Null means that no projection is made | see below |
+| `tax.projection.as_of` | date | required in the object | The day on which the user of the app last checked these amounts | `"2030-01-15"` |
+| `tax.projection.monthly_wages_ore` | Money ≥ 0 or null | required in the object | Expected wages before tax in an ordinary month; an average when they change in the year | `4000000` |
+| `tax.projection.holiday_month_wages_ore` | Money ≥ 0 or null | required in the object | Expected wages before tax in the holiday-pay month, next to the holiday pay and after the pay for the days of holiday is taken out; 0 when nothing is left | `1000000` |
+| `tax.projection.holiday_pay_base_ore` | Money ≥ 0 or null | required in the object | The earnings that the holiday pay of the year is computed from; 0 when there is no holiday pay | `48000000` |
+| `loans[].own_interest_percent` | percent string from 0 to 100, or null | `null` | The share of the loan's interest that the user of the app deducts; `"100"` for a loan of their own | `"50"` |
+
+- In the amounts, null means unknown and 0 is a known amount. They are required in the object, so that a forgotten or misspelled one is an error of the config and not a guess.
+- The two defaults are null, so a config from before stays valid. The loader always returns both keys: `TaxConfig` gets
+  `projection: TaxProjectionConfig | null`, and `LoanConfig` gets `own_interest_percent: Rate | null`. `src/config` exports the new type.
+- No other rule: `as_of` is not compared with the clock or the income year, and `Mh` may be above `M`.
+- The amounts belong to `tax.income_year`, as those of the tax-card gap do. The app cannot see that they are from the year before, but it shows `as_of`.
+- Used from existing options: `tax.income_year`, `tax.finnmark_zone`, `tax.holiday_pay_rate`, `tax.expected_interest_ore` and those of the card.
+
 ## Out of scope
 
 - Computing table amounts from rules (the method is not published for 2026); a later task may add it
@@ -636,7 +1131,7 @@ Tax-card gap (T097). All four options exist; T099 added the first one (`src/conf
 - Benefits in kind and one-off payments outside the pay period.
 - Checking `tax.finnmark_zone` against the table number (open question).
 - Income years other than 2026; 2027 once its text tables are used (a new task).
-- The yearly tax projection (its own section, a later task).
+- The yearly tax projection (§ Projection).
 
 Tax-card gap. Later work, in the order in which it must be built:
 
@@ -653,6 +1148,26 @@ Not planned here for the tax-card gap:
 - The gap from anything but interest: income, other deductions, wealth tax.
 - What was already withheld this year, the gap per month, and which table number or percentage would fit better.
 - Several tax cards in one income year.
+
+Projection. Later work, in the order in which it must be built:
+
+- Follow-up task: Config: the amounts for the tax projection and the own share of a loan's interest (by § Config options)
+- Follow-up task: Tax: project the tax and the withholding of a year (TP1 to TP12). It needs the config fields, and the first four facts of
+  § Rules that are not in data yet, checked.
+- Follow-up task: Read the loan interest of a year for the tax projection (spec, then code). By § Loan interest of the year. The spec decides which module it belongs
+  to, because neither `src/tax` nor `src/loans` may import what it needs. It needs the facts about the timing and the fees.
+- Follow-up task: Command that shows the tax projection (spec, then code). A command of its own, because the exit code of the check command is about the
+  import and the balances. The spec decides its name and what it prints without amounts.
+- Follow-up task: Golden tests for the tax projection. By `docs/runbooks/tax-golden-runs.md`, with synthetic profiles; needs the fact about the
+  rounding, and also uses `tests/golden/illustrative-2026.json`, which has the label [L].
+
+Not planned here for the projection:
+
+- Union fees, commuting, IPS and other deductions; pay in part of a year, extra pay, and the employee's own pension contribution.
+- Wealth tax, business and capital income other than the loan interest, pensions, and tax for a spouse or partner.
+- What has been withheld so far, taken from pay slips or stored records: the bank's records hold only the pay after tax.
+- Table amounts from rules (ADR 0008), and the comparison with the pre-filled tax return (roadmap G8).
+- Advice about changing the tax card.
 
 ## Open questions
 
@@ -692,3 +1207,16 @@ Tax-card gap:
   withheld [L]. The gap compares whole years, so it follows only the interest that is entered.
 - A gap for a proposal year is `unknown` [U: decision]. A new card can come before the file for its year is
   adopted; the gap then has to wait for that.
+
+Projection:
+
+- How the standard deduction, the personal allowance with the zone deduction, national insurance and bracket tax are applied [?] (facts
+  `tax.yearly_tax.standard_deduction_rule`, `.ordinary_income_rule`, `.national_insurance_rule`, `.bracket_tax_rule`). The section states a reading of each;
+  the function waits for the check.
+- The official rounding of the yearly tax [?] (fact `tax.yearly_tax.rounding`). The section rounds each product to whole øre [U: decision].
+- In which year interest is deducted, whether fees count, and how two borrowers divide it [?] (facts `tax.interest_deduction.timing`, `.loan_fees`,
+  `.joint_loans`).
+- What holiday pay is computed from, and how the days of holiday are taken out of the wages [?] (fact `tax.holiday_pay.base`). The user of the
+  app enters both amounts, so the function does not depend on it.
+- Withholding in the holiday-pay month under `month-pay-exempt` when the wages of that month are not an ordinary month's pay [U: derived].
+- Whether the employee's own pension contribution is taken out of the pay before the withholding [?]. It is not covered, and it is in `notCovered`.
