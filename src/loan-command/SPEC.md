@@ -15,7 +15,7 @@ The command comes in parts, each tested and merged on its own:
 1. `runLoanCommand`, with everything from the process injected (§ Loan command). Specified by T144, built by T146.
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§ Entry file). T150.
 3. The runbook. T151.
-4. The command `payments`, which shows the payments on each loan that were recognised in the stored records (§ Payments). Specified by T152, not built yet.
+4. The command `payments`, which shows the payments on each loan that were recognised in the stored records (§ Payments). Specified by T152, built by T164.
 
 ## Public API (TypeScript signatures)
 
@@ -414,7 +414,7 @@ If a step fails, a new task repairs it before first use.
 
 ### Payments
 
-Specified by T152, not built yet (§ Out of scope). A fourth command, `payments`, shows for each loan which payments the rules in the config recognised in the stored records, which records are unclear, and which payment days have no payment. It joins
+Specified by T152, built by T164. A fourth command, `payments`, shows for each loan which payments the rules in the config recognised in the stored records, which records are unclear, and which payment days have no payment. It joins
 `storedImportedTo` and `storedRecords` (`src/ingest/SPEC.md` § Imported day, § Stored records) with the four functions of `src/loans/SPEC.md` § Payment detection. What a payment is, how it is divided, which day is missing and what the
 amounts add up to is the work of those functions. This module repeats none of it and computes no amount; it only counts.
 
@@ -625,7 +625,7 @@ T150 has 12 criteria. The entry file is one small file that cannot be merged in 
 
 ### Payments (T152)
 
-T152 wrote no code; a follow-up task builds `payments` and meets these criteria. The tests work as those of T144, with records and import states put in the real store. V1 to V9 are the examples below. LC1 to LC12 and LE1 to LE12 still hold, as amended here.
+T152 wrote no code; T164 builds `payments` and meets these criteria. The tests work as those of T144, with records and import states put in the real store. V1 to V9 are the examples below. LC1 to LC12 and LE1 to LE12 still hold, as amended here.
 
 - [ ] LY1 (amends LC1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the change of § Payments: of `src/ingest` only `storedRecords`, `storedImportedTo` and types, and of `src/loans` only the seven
       named functions and types. No new dependency. The test-writer changes the approved tests of "Approved tests that change (T152)" below, only as stated there.
@@ -650,9 +650,9 @@ T152 wrote no code; a follow-up task builds `payments` and meets these criteria.
 - [ ] LY12 Whole command and properties: the repository's own `main.ts`, started with pipes, gives V9; `payments --show-amounts` gives 1, an empty stdout and the message for the terminal. An exception from `out` changes neither the code nor the other lines; a `TypeError` from a function of `src/loans` gives `unexpected error`, 1 and nothing on
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
-T152 has 12 criteria in one follow-up task. The two forms share every step and most lines, so splitting them would build the same reading twice.
+T152 has 12 criteria in one task, T164. The two forms share every step and most lines, so splitting them would build the same reading twice.
 
-**Approved tests that change (T152).** The test-writer of the follow-up task changes only these, and only as stated. If any other approved test fails, it stops and reports it.
+**Approved tests that change (T152).** The test-writer of T164 changes only these, and only as stated. If any other approved test fails, it stops and reports it.
 
 | Approved test or helper | Change |
 |---|---|
@@ -838,8 +838,7 @@ Later pieces, in the order in which they must be built:
   move there in T149, without a change in behaviour.
 - The entry file and the script `pnpm finance:loans` (LE1 to LE12): specified and built by T150 (§ Entry file).
 - The runbook `docs/runbooks/monthly-loan-balances.md` describes this command and follows `src/loans/SPEC.md` § What the runbook leaves open: done by T151.
-- The payments on each loan, what is unclear and what is missing: specified by T152 (§ Payments, LY1 to LY12).
-- Follow-up task: Loan command: the command that shows the payments on each loan (LY1 to LY12).
+- The payments on each loan, what is unclear and what is missing: specified by T152 and built by T164 (§ Payments, LY1 to LY12).
 - Follow-up task: Docs: the runbook for monthly loan balances describes the payments command. It adds to `docs/runbooks/monthly-loan-balances.md` when to run `payments`, how to read its lines, and § Unclear records and missing payments.
 
 Not part of `payments`:

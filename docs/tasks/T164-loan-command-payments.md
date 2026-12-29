@@ -27,10 +27,37 @@ Not in this task:
 - The lines about `payments` in `docs/runbooks/monthly-loan-balances.md` (a chore of its own, § Out of scope), and the year-end check (T165, T166).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12 and LE1 to LE12 still hold, as amended there.
+
+- [ ] LY1 (amends LC1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the change of § Payments: of `src/ingest` only `storedRecords`, `storedImportedTo` and types, and of `src/loans` only the seven
+      named functions and types. No new dependency. The test-writer changes the approved tests of "Approved tests that change (T152)" below, only as stated there.
+- [ ] LY2 (amends the usage message of LC2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["payments", "x"]`, `["payments", "loan-c"]`, `["payments", "2030"]`, `["--show-amounts", "payments"]`,
+      `["payments", "--show-amounts", "--show-amounts"]`, `["Payments"]`, and `["payments", <marker>]`, whose marker is in no line. `payments --show-amounts` with `stdoutIsTerminal` false gives 1 and `--show-amounts needs a terminal as standard output`, also with both environment variables unset,
+      and no store file has been made. Plain `payments` gives the same lines and code with both values of `stdoutIsTerminal` and `interactive`.
+- [ ] LY3 Start: an unset `FINANCE_CONFIG`, a config that is not valid, a missing facts file, an unset `FINANCE_SECRETS_DIR` and another key than that of the existing store each give 1, the message of § Messages and nothing on `out`, with both forms. When two steps would fail, the message is that of
+      the first. A config without loans gives `no loan is configured` and 0 with `FINANCE_SECRETS_DIR` unset and without a facts file, and makes no store file.
+- [ ] LY4 `payments`: V1 gives exactly the stated lines and code 0.
+- [ ] LY5 `payments --show-amounts`: V2 gives exactly the stated lines and code 0: payments with an estimate and without one, a payment that is late, a return, a missing payment day, an unclear record of two loans, and the totals. Without stored balances, every payment has `no estimate, no-balance`, `paid` equals
+      `without estimate`, and the numbers of the loan lines are those of V1.
+- [ ] LY6 Accounts: V3 gives the stated lines and code. The same holds with a stored import state that is not valid (`stored-invalid`), and with a record that cannot be opened and an exception from the store (both `storage`). Two loans of one such account each have the line. An account with stored records and no imported day is
+      `not imported`. A loan that is `not imported`, and no other error, gives code 0. The word `payments` is never followed by a number for any of these loans.
+- [ ] LY7 Unclear and covered days: V4 and V5 give the stated lines and code 0. Two unclear records of one loan with the same `<why>` share one line, and two with another `<why>` have two, each followed by its own records with the option. A loan with all three matchers of which one fits gives
+      `<matcher> and <matcher> not found`. When the only booked record is dated after the imported day, `missing` is `unknown`, and the payment is still counted and shown.
+- [ ] LY8 Order and number of calls, with the functions of `src/ingest` and the store observed: each account that a loan names is read once, also when two loans name it, first its imported day and then its records; an account that no loan names is not read; `list` is called once for each loan whose account was read. `out` is first
+      called after the last read. When a commit adds a record and a later imported day between the two reads of an account, no payment day is missing that the commit paid.
+- [ ] LY9 One loan with an error: V6 and V7 give the stated lines and code 2, with both forms. With the balances of `loan-c` that cannot be opened, V6 has `storage` in its place. The loan with the error still counts in the search: in V6 with `KID 000111` in r7, which `loan-c` then fits completely, `loan-q` has `unclear 0`
+      and no unclear line; with V5's records and rules and the balance of V6 for `loan-c`, `loan-q` has the lines of V5 and no payment.
+- [ ] LY10 Years: V8 gives the stated lines and code 0. With the imported day 2030-12-31 and without the payment of 2031, the year 2030 is `(in part)`; with 2031-01-01 it is not; with the first record on 2030-01-02 it is again. A payment on 2031-01-02 with the due day 2030-12-20 counts in 2031.
+- [ ] LY11 Privacy: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err`, with both forms, in V1 to V8 and with an unexpected error. No line holds a rate or the id of a fact.
+- [ ] LY12 Whole command and properties: the repository's own `main.ts`, started with pipes, gives V9; `payments --show-amounts` gives 1, an empty stdout and the message for the terminal. An exception from `out` changes neither the code nor the other lines; a `TypeError` from a function of `src/loans` gives `unexpected error`, 1 and nothing on
+      `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Payments compared with the code of `src/loan-command`, `src/ingest` and `src/loans`; LY1 to LY12 copied into this file; outdated wording corrected (commit "T164: hand-off spec").
+- **Next step:** the tests phase: write the tests for LY1 to LY12 and the T152 invariants, change the approved tests only as "Approved tests that change (T152)" states, and confirm V1 to V9 with the functions of `src/loans`. Stop if one differs.
+- **Failing checks:** none known; no test or check was run, because only text changed.
+- **Files changed:** `src/loan-command/SPEC.md`, `src/loan-command/CLAUDE.md`, `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T152), so the spec phase only copies LY1 to LY12 and corrects what no longer fits the code. [U]
@@ -38,6 +65,12 @@ Not started.
 - `src/loan-command` may import the index file of `src/ingest` for this command, only the two functions and types that § Payments names. [V] (`src/loan-command/CLAUDE.md`)
 - Whether a bank delivers the payment reference is not known [?]. It does not hold up the code: the unclear lines name the rule that was not found. [U]
 - The risk is money: the command shows amounts and an estimate of interest. [U]
+
+Decided in the spec phase, in an unattended run:
+- § Payments fits the code: the signatures and errors of the two functions of `src/ingest` and the four of `src/loans`, the start of `show`, and the approved tests that the section names. [V] (read in the code and the tests) No rule, criterion, invariant or example was changed.
+- V1 to V9 were followed once more by hand through the code of `src/loans`, and no difference was found. They were still not run, so they stay [L] until the tests phase.
+- Only wording changed in the two specs and the module's `CLAUDE.md`: they now say that T164 builds the command, and § Out of scope no longer lists it as a follow-up. The chore for the runbook stays there. [U]
+- 12 criteria, not split: the two forms of the command share every step and most lines (decided in T152). [U]
 
 ## Before first use
 - With the user's own data, outside this repository: check that the payments on each configured loan are recognised, above all with a `kid` rule, and that no other record is shown as one. Never by an AI session.

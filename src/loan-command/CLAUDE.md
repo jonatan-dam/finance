@@ -23,7 +23,7 @@ Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imp
 - No rate, limit or tax literal in code; read it from data/ by fact id. Show a fact's label as it is stored.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
-## The command `payments` (SPEC § Payments, T152; not built yet)
+## The command `payments` (SPEC § Payments, specified by T152, built by T164)
 - It only reads, and computes no amount: finding, dividing, missing days and totals belong to `src/loans`.
 - Of each account the imported day is read before the records, so that an import at the same time never makes a payment look missing.
 - A loan whose account was not imported or cannot be read is `payments unknown`: never shown with a number, nor as a loan without payments. Without days that the records cover, `missing` is `unknown`, never 0.
@@ -34,8 +34,8 @@ Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imp
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts` (only `loadFacts` and types), `src/secret-refs/index.ts` (only in `start.ts`),
   `src/store/index.ts` (only `openStore` and types), `src/loans/index.ts` (only `createLoanBalance`, `readLoanBalances`, `compareLoanBalances` and types).
-- For `payments` (SPEC § Payments, T152; not built yet) also `src/ingest/index.ts` (only `storedRecords`, `storedImportedTo` and types), and of `src/loans/index.ts` also `findLoanPayments`, `divideLoanPayments`,
-  `missingLoanPayments` and `totalLoanPayments`. The approved import test follows in the tests phase of that task.
+- For `payments` (SPEC § Payments, T164) also `src/ingest/index.ts` (only `storedRecords`, `storedImportedTo` and types), and of `src/loans/index.ts` also `findLoanPayments`, `divideLoanPayments`,
+  `missingLoanPayments` and `totalLoanPayments`. The approved import test follows in the tests phase of T164.
 - No package, no `node:` built-in, no global `process`, no timer, no `fetch`, no real clock. Only the entry file `main.ts` may import `src/terminal/index.ts`, `node:module` and `node:path`, and use the global
   `process`, `import.meta` and the real clock; of the app it imports only that file and this module's index file. It has no timer and no `fetch` either.
 - Nothing imports this module but its tests and its entry file. Nothing imports `main.ts`.
