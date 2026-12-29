@@ -92,8 +92,9 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
       valid and invalid, both adapters, and integers inside, at and outside all limits.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** the plan, `docs/tasks/T154-plan.md`, with 4 steps and no open questions (commit `T154: hand-off plan`). Before it, the tests and the types
+- **Phase and state:** implement phase done; all 4 steps of the plan are built, without a deviation.
+- **Done:** commits `T154: validate adapters.sb1 and the form of bank_key`, `T154: refuse bank_key on a bank with another adapter` and
+  `T154: show the SB1 route settings in the example config`. Before them, the plan (commit `T154: hand-off plan`), and the tests and the types
   (commit `T154: hand-off tests`):
   - `src/config/config.sb1-route.test.ts`: SO2 to SO11.
   - `src/config/config.sb1-route-types.test.ts`: SO12, types and freezing.
@@ -103,10 +104,14 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
   - `src/config/types.ts` and `src/config/index.ts`: `Sb1Config`, `AdaptersConfig.sb1` and `BankConfig.bank_key`, as in the SPEC.
 - Proof: 273 tests in 5 files pass with the throwaway implementation. Shown to fail: 148 on the stubs, 11 on 19 deliberate faults, 0 by the type check only.
   Not checked (names that existed before): 114. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/config/schema.ts`), then `src/config/rules.ts` and `config/example.json`.
-- **Failing checks:** all tests: 157 fail. 148 are the T154 tests, which fail until the fields are validated, as intended; 9 are B11 and B14 of `src/actual-sync`,
-  which fail in the AI sandbox only. `pnpm typecheck` passes. The other parts of `pnpm check` were not run in the plan phase, which changed only documents.
-- **Files changed:** in the plan phase `docs/tasks/T154-plan.md`, this file and `docs/STATUS.md`; in the tests phase the seven files in `src/config` above.
+- **Next step:** the reviews and the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` in the AI sandbox: 9 of 15961 tests fail, all of them B11 and B14 of `src/actual-sync`, which fail in the
+  sandbox only (`docs/STATUS.md`) and which this task does not touch. Types, lint and format passed in that run. The later parts were run one by one and pass: tools
+  tests, golden, fixtures, secrets and public check. All tests of `src/config` pass. `git diff` shows that this phase changed no test, helper, fixture or SPEC (SO1).
+  A later run of `pnpm format:check` alone failed on an empty `.mcp.json` that the sandbox puts in the directory and that is not in the repository;
+  Biome passes on the source, config, tests, scripts, data and fixtures directories.
+- **Files changed:** in the implement phase `src/config/schema.ts`, `src/config/rules.ts`, `config/example.json`, this file and `docs/STATUS.md`; in the plan phase
+  `docs/tasks/T154-plan.md`; in the tests phase the seven files in `src/config` above.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T133 and are not chosen again here. [V] (read in `src/adapters/sb1/SPEC.md` § Config options)
