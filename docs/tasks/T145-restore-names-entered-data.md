@@ -40,15 +40,17 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Lines 
 - [ ] RN5 The refusal of E18 and the error of E17 still give nothing on `out`, and their line and exit code are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T145-plan.md`, 2 steps, no open questions. Commit: `T145: hand-off plan`. Before it, the tests phase (`T145: hand-off tests`) wrote the tests for RN1 to RN5:
+- **Phase and state:** implement phase done; both steps of the plan are finished, without a deviation. RN1 to RN5 are met.
+- **Done:** the two lines in `restoredLines` in `src/backup-command/output.ts`. Commit: `T145: name loan balances and investment entries after a restore`. All 458 tests of `src/backup-command` pass.
+  Since the tests hand-off, no other file under `src`, `tests` or `fixtures` changed. The tests for RN1 to RN5, from the tests phase:
   - `src/backup-command/restore.entered-data.test.ts` (new): RN1, RN2 and RN3.
   - RN4: E29 in `fixtures/backup-command/restore-entry-examples.json` (RP12), and RP4. RN5: E17 and E18, in the examples and in RP5, unchanged.
   - The other approved files that changed hold only the two new lines, or 14 in the place of 12: `tests/helpers/restore-command.ts`, `tests/helpers/restore-entry.ts`, `src/backup-command/restore.run.test.ts`,
     `src/backup-command/restore-entry.start.test.ts` and `src/backup-command/restore-entry.signals.test.ts`.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the two lines in `restoredLines` in `src/backup-command/output.ts`.
-- **Failing checks:** `pnpm test`: 29 tests fail. 20 in `src/backup-command` wait for the two lines, as intended. The other 9 are B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only.
-- **Files changed:** `docs/tasks/T145-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** `pnpm check` outside the AI sandbox, then the review and the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 15175 tests fail, B11 and B14 of `src/actual-sync`, the ones known to fail in the AI sandbox only. The parts of `pnpm check` were run separately; all the others pass (types, lint,
+  format, tools, golden, fixtures, secrets, public check).
+- **Files changed:** `src/backup-command/output.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Both lines are in one task, although the investment entries belong to roadmap G12: both change the same fixed output and the same tests, and the SPEC of the store allows it [U].
