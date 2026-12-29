@@ -72,7 +72,7 @@ T144 writes no code. The task that builds `runLoanCommand` meets these criteria 
       `now`, `ask`, `stopped` and, during the summary, `out` gives `unexpected error` and 1, stores nothing, and its text is in no line. Property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loan-command/SPEC.md` (new): the function `runLoanCommand` with `show`, `enter` and `withdraw`, its start, questions, lines, failures and exit codes, LC1 to LC12, invariants, examples K1 to K16,
   § Out of scope with the later pieces in order. `src/loan-command/CLAUDE.md` (new). SR1 and the import list of `src/secret-refs` name `src/loan-command/start.ts`; `src/loans/SPEC.md` § Out of scope and
   § What the runbook leaves open point to the new SPEC. Commit: `T144: hand-off spec`.
