@@ -51,13 +51,15 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
       series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done, ready for the plan gate.
-- **Done:** the plan `docs/tasks/T147-plan.md`, with 6 steps and no open question. Commit: `T147: hand-off plan`. Before it: the interface and the tests for LP1
-  to LP12 (`T147: hand-off tests`).
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (the shared helpers).
-- **Failing checks:** `pnpm exec vitest run src/loans`: 224 tests fail until the functions are built, as intended. `pnpm typecheck` passes. The other checks were not
-  run in this phase, which changed no code.
-- **Files changed:** `docs/tasks/T147-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done, ready for review. All 6 steps of the plan are done.
+- **Done:** the four functions, for LP1 to LP12. Commits: `T147: shared helpers for the planned payment days`, `T147: compare a record with the detection
+  rules of a loan`, `T147: find, divide, miss and total the payments on a loan`. No approved test, helper, fixture or SPEC changed.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm test`: 9 of 15 688 tests fail, all in B11 and B14 of `src/actual-sync`, which are known to fail in the AI sandbox only. The parts of
+  `pnpm check` were run separately because of that. All 1345 tests of `src/loans` pass, and so do `typecheck`, `lint`, `format:check`, `test:tools`,
+  `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`.
+- **Files changed:** `src/loans/planned-days.ts`, `src/loans/payment-matchers.ts`, `src/loans/payment-detection.ts`, `src/loans/payment-division.ts` (new);
+  `src/loans/schedule-input.ts`, `src/loans/monthly-balances.ts`, `src/loans/index.ts`; `docs/STATUS.md`, this file.
 
 The tests (from the tests phase):
   - `src/loans/amortisation.exports.test.ts`: LP1, the runtime exports. Only the approved list grew, by the four functions; its source checks (N10, A16)
@@ -107,6 +109,12 @@ Decided in the plan phase:
 - The rule for which form a loan maps to is taken out of `scheduleInputFromConfig` into a helper that both use, so it is not written twice. The behaviour
   stays the same. [U]
 - The day-number arithmetic is written again in `src/loans`, because the module may not import `src/ingest` and `src/core` has no dates yet. [V] (repository source)
+
+Decided in the implement phase:
+- The character before a KID is taken out of the text and tested alone, not with a pattern that ends in `$` as the plan suggests: in Node 26.13.1
+  `/[\p{L}\p{N}]$/u` does not match a letter or digit of two code units. [V] (local run, 2026-12-29)
+- Steps 3 and 4 of the plan are in one commit, not two. [V]
+- When two payments have the same due day, the earliest one decides whether the period was paid before the balance: "a payment" in the SPEC is any of them. [U]
 
 ## Before first use
 - Once the loan command shows payments, the user of the app checks with their own data, outside this repository, that the payments on each configured loan are recognised, above all with a `kid` rule.
