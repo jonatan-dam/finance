@@ -40,10 +40,38 @@ Not in this task:
 - The comparison with the pre-filled tax return (T153).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+For the follow-up task that builds `payments`. V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`.
+
+- [ ] LY1 (amends LC1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the change of § Payments: of `src/ingest` only `storedRecords`, `storedImportedTo` and types, and of `src/loans` only the seven
+      named functions and types. No new dependency. The test-writer changes the approved tests of "Approved tests that change (T152)" below, only as stated there.
+- [ ] LY2 (amends the usage message of LC2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["payments", "x"]`, `["payments", "loan-c"]`, `["payments", "2030"]`, `["--show-amounts", "payments"]`,
+      `["payments", "--show-amounts", "--show-amounts"]`, `["Payments"]`, and `["payments", <marker>]`, whose marker is in no line. `payments --show-amounts` with `stdoutIsTerminal` false gives 1 and `--show-amounts needs a terminal as standard output`, also with both environment variables unset,
+      and no store file has been made. Plain `payments` gives the same lines and code with both values of `stdoutIsTerminal` and `interactive`.
+- [ ] LY3 Start: an unset `FINANCE_CONFIG`, a config that is not valid, a missing facts file, an unset `FINANCE_SECRETS_DIR` and another key than that of the existing store each give 1, the message of § Messages and nothing on `out`, with both forms. When two steps would fail, the message is that of
+      the first. A config without loans gives `no loan is configured` and 0 with `FINANCE_SECRETS_DIR` unset and without a facts file, and makes no store file.
+- [ ] LY4 `payments`: V1 gives exactly the stated lines and code 0.
+- [ ] LY5 `payments --show-amounts`: V2 gives exactly the stated lines and code 0: payments with an estimate and without one, a payment that is late, a return, a missing payment day, an unclear record of two loans, and the totals. Without stored balances, every payment has `no estimate, no-balance`, `paid` equals
+      `without estimate`, and the numbers of the loan lines are those of V1.
+- [ ] LY6 Accounts: V3 gives the stated lines and code. The same holds with a stored import state that is not valid (`stored-invalid`), and with a record that cannot be opened and an exception from the store (both `storage`). Two loans of one such account each have the line. An account with stored records and no imported day is
+      `not imported`. A loan that is `not imported`, and no other error, gives code 0. The word `payments` is never followed by a number for any of these loans.
+- [ ] LY7 Unclear and covered days: V4 and V5 give the stated lines and code 0. Two unclear records of one loan with the same `<why>` share one line, and two with another `<why>` have two, each followed by its own records with the option. A loan with all three matchers of which one fits gives
+      `<matcher> and <matcher> not found`. When the only booked record is dated after the imported day, `missing` is `unknown`, and the payment is still counted and shown.
+- [ ] LY8 Order and number of calls, with the functions of `src/ingest` and the store observed: each account that a loan names is read once, also when two loans name it, first its imported day and then its records; an account that no loan names is not read; `list` is called once for each loan whose account was read. `out` is first
+      called after the last read. When a commit adds a record and a later imported day between the two reads of an account, no payment day is missing that the commit paid.
+- [ ] LY9 One loan with an error: V6 and V7 give the stated lines and code 2, with both forms. With the balances of `loan-c` that cannot be opened, V6 has `storage` in its place. The loan with the error still counts in the search: in V6 with `KID 000111` in r7, which `loan-c` then fits completely, `loan-q` has `unclear 0`
+      and no unclear line; with V5's records and rules and the balance of V6 for `loan-c`, `loan-q` has the lines of V5 and no payment.
+- [ ] LY10 Years: V8 gives the stated lines and code 0. With the imported day 2030-12-31 and without the payment of 2031, the year 2030 is `(in part)`; with 2031-01-01 it is not; with the first record on 2030-01-02 it is again. A payment on 2031-01-02 with the due day 2030-12-20 counts in 2031.
+- [ ] LY11 Privacy: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err`, with both forms, in V1 to V8 and with an unexpected error. No line holds a rate or the id of a fact.
+- [ ] LY12 Whole command and properties: the repository's own `main.ts`, started with pipes, gives V9; `payments --show-amounts` gives 1, an empty stdout and the message for the terminal. An exception from `out` changes neither the code nor the other lines; a `TypeError` from a function of `src/loans` gives `unexpected error`, 1 and nothing on
+      `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for the spec gate.
+- **Done:** `src/loan-command/SPEC.md` § Payments with LY1 to LY12, invariants, examples V1 to V9, the approved tests that change, § Out of scope and § Open questions; the rules in the module's `CLAUDE.md`; the entry in `src/loans/SPEC.md` § Out of scope.
+- **Next step:** the spec gate. After the merge, create the two follow-up tasks of § Out of scope in their order: the command, then the runbook.
+- **Failing checks:** none known; no test or check was run, because only text changed.
+- **Not computed:** the guard refused a script that would have computed V1 to V9 with the functions, so they were worked out by hand from the rules and the approved examples of `src/loans/SPEC.md` [L]. The tests phase of the follow-up task confirms them and stops if one differs.
+- **Files changed:** `src/loan-command/SPEC.md`, `src/loan-command/CLAUDE.md`, `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Both specs name this piece: `src/loan-command/SPEC.md` and `src/loans/SPEC.md` § Out of scope, "Loan command: show the payments, what is unclear and what is missing (spec, then the command)". [V] (read there)
@@ -54,6 +82,19 @@ Not started.
 - The risk is money: the command shows amounts and an estimate of interest. The security rules of the module hold too. [U]
 - The task waits for T151, because both change § Out of scope of the same two specs. [U]
 - No new dependency, host, port or secret is needed. If the spec phase finds that one is, that is a question for the owner. [U]
+
+Decided in the spec phase, in an unattended run:
+- The command is `payments`, without an argument for a loan, a year or a range of days: all stored records, with totals for each calendar year. An argument can be added later without changing the lines. [U]
+- `LoanCommandIo`, the entry file, the config and the facts need no change. [V] (read in the code of T146 and T150)
+- The imported day of an account is read before its records. The other order could make a payment look missing when an import runs at the same time. [V] (follows from § Missing payments; an import commits both at once)
+- An account that was never imported gives `payments unknown, not imported` and code 0; one that cannot be read gives an `error` line and code 2. Unclear records, missing payment days and returns never change the code. [U]
+- Without days that the records cover, `missing` is `unknown` and never 0. [U]
+- A loan whose balances cannot be read, or with a `RangeError`, has only an error line. It still takes part in `findLoanPayments`, so that no record is wrongly given to another loan. [U]
+- An unclear record is shown under each of its candidates, grouped by the rules that were not found. Neither the account id nor the estimated balance after a payment is shown. [U]
+- A year is marked `(in part)` unless the covered days start on or before 1 January and end after 31 December. [U]
+- The rate and its label are not shown next to an estimate, because the functions do not return them. Changing `src/loans` is not in this task, so it is a known limit. [U]
+- 12 criteria in one follow-up task: the two forms of the command share every step. [U]
+- No step is added to the check by hand of the entry file, because `payments` uses the terminal only as `show` does. The check with the user's own data below stays. [U]
 
 ## Before first use
 - With the user's own data, outside this repository: check that the payments on each loan are found, and that no other record is shown as one.
