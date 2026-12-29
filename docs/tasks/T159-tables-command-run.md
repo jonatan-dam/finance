@@ -68,7 +68,7 @@ invariant below" means its § Invariants, and § names without a file are sectio
 - [ ] WT12 The examples E1 to E12 and a property test for each invariant below pass, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 7 steps of the plan, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T159: one shared reader of the pinned tables values, used by the planner page` (steps 1 and 2) and `T159: tables command, the refusals, the download, its lines
   and exit code` (steps 3 to 6). No test, helper, fixture, SPEC, fact or `package.json` was changed. The approved tests, from the tests phase:
   - `src/facts/facts.pinned-tables.test.ts`: WT2 (the table of examples, the repository's own facts, no reader outside `src/facts`) and the invariants of `pinnedTables`.
