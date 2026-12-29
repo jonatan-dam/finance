@@ -1,5 +1,5 @@
-// T138 investments: exports, signatures and imports of the module (src/investments/SPEC.md § Public API and § Limits;
-// acceptance criterion IV1). Read from the source files, or checked by the type checker.
+// T138 and T140 investments: exports, signatures and imports of the module (src/investments/SPEC.md § Public API,
+// § Limits and § File; acceptance criteria IV1 and IF1). Read from the source files, or checked by the type checker.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -18,10 +18,13 @@ import type {
   GroupOverview,
   InvestmentDocument,
   InvestmentDraft,
+  InvestmentFileError,
+  InvestmentFileResult,
   InvestmentFund,
   InvestmentInputError,
   InvestmentMovement,
   InvestmentOverview,
+  InvestmentRowRule,
   Investments,
   MovementType,
   PartialSum,
@@ -32,6 +35,9 @@ import {
   createInvestmentDocument,
   investmentOverview,
   MAX_AMOUNT_ORE,
+  MAX_FILE_BYTES,
+  MAX_FILE_ROWS,
+  readInvestmentFile,
   readInvestments,
 } from "./index.js";
 
@@ -72,25 +78,31 @@ function allNodes(): { file: string; node: ts.Node }[] {
 }
 
 describe("IV1 src/investments/index.ts exports the functions, the constant and the types of the SPEC", () => {
-  it("exports exactly the three functions, MAX_AMOUNT_ORE and the 14 types", () => {
+  it("exports exactly the four functions, the three constants and the 17 types", () => {
     expect(exportedNames()).toEqual([
       "Figure",
       "FundOverview",
       "GroupOverview",
       "InvestmentDocument",
       "InvestmentDraft",
+      "InvestmentFileError",
+      "InvestmentFileResult",
       "InvestmentFund",
       "InvestmentInputError",
       "InvestmentMovement",
       "InvestmentOverview",
+      "InvestmentRowRule",
       "Investments",
       "MAX_AMOUNT_ORE",
+      "MAX_FILE_BYTES",
+      "MAX_FILE_ROWS",
       "MovementType",
       "PartialSum",
       "Share",
       "ValueFigure",
       "createInvestmentDocument",
       "investmentOverview",
+      "readInvestmentFile",
       "readInvestments",
     ]);
   });
@@ -231,6 +243,60 @@ describe("IV1 src/investments/index.ts exports the functions, the constant and t
         readonly valueDays: { readonly first: IsoDate; readonly last: IsoDate } | null;
         readonly outdated: readonly string[];
       };
+    }>();
+  });
+});
+
+describe("IF1 src/investments/index.ts also exports what § File names", () => {
+  it("MAX_FILE_BYTES is 262 144 and MAX_FILE_ROWS is 2 000", () => {
+    expect(MAX_FILE_BYTES).toBe(262_144);
+    expect(MAX_FILE_ROWS).toBe(2_000);
+  });
+
+  it("readInvestmentFile and the types of § File are those of the SPEC (checked by the type checker)", () => {
+    expectTypeOf(readInvestmentFile).toEqualTypeOf<
+      (
+        bytes: Uint8Array,
+        documents: readonly unknown[],
+        today: IsoDate,
+        newId: () => string,
+      ) => MoneyResult<InvestmentFileResult, InvestmentFileError>
+    >();
+    expectTypeOf<InvestmentRowRule>().toEqualTypeOf<
+      | "quote"
+      | "columns"
+      | "fund"
+      | "kind"
+      | "day"
+      | "day-in-future"
+      | "amount"
+      | "ambiguous-fund"
+      | "former-fund"
+      | "repeated"
+      | "differs-from-stored"
+    >();
+    expectTypeOf<InvestmentFileError>().toEqualTypeOf<
+      | {
+          readonly kind:
+            | "too-large"
+            | "encoding"
+            | "header"
+            | "no-rows"
+            | "too-many-rows"
+            | "stored-invalid";
+        }
+      | {
+          readonly kind: "rows";
+          readonly rows: readonly { readonly row: number; readonly rule: InvestmentRowRule }[];
+        }
+    >();
+    expectTypeOf<InvestmentFileResult>().toEqualTypeOf<{
+      readonly documents: readonly InvestmentDocument[];
+      readonly newFunds: readonly string[];
+      readonly skipped: readonly {
+        readonly row: number;
+        readonly reason: "stored" | "corrected";
+      }[];
     }>();
   });
 });

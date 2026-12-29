@@ -41,46 +41,46 @@ Not in this task:
 ## Acceptance criteria (copied from the approved SPEC section)
 From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data. A follow-up code task builds them. "View V" is that of § Synthetic examples there.
 
-- [ ] W116 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
+- [ ] W128 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
       loan balance, and no page has `data-baseline-sources` or `data-baseline-note`. The list says exactly `Baseline loaded`.
-- [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
+- [ ] W129 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
       records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
       has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
-- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
+- [ ] W130 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
       `oldBefore` is `old_after_days` days earlier, also over the end of a month and of a year and over 29 February; without
       the field it is 45 days (example S8). A clock before 1970 or after 9999 gives 500 with `internal-error`.
-- [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
+- [ ] W131 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
       error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
       Over every route, the page calls no writing method of the store for the baseline.
-- [ ] W120 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
+- [ ] W132 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
       `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
       then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
       after the lock is gone the next load works.
-- [ ] W121 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
-- [ ] W122 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
+- [ ] W133 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
+- [ ] W134 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
       and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
       as many months as amounts (examples S2 to S6).
-- [ ] W123 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
+- [ ] W135 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
       always says `no day`.
-- [ ] W124 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
+- [ ] W136 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
       planner error and after a refused write (422). It has neither with a baseline error or for an unreadable scenario. The second sentence of the note is there
       exactly in the stated cases, each tried alone, and not for a loan that is only paid off.
-- [ ] W125 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
+- [ ] W137 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
       block is escaped (`<>&"'`). The set of `data-value`, `data-summary` and `data-live` elements is that of a page with the same plan from a file.
-- [ ] W126 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
+- [ ] W138 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
       show the source block. Removing the change, or saving the edits, repairs it, and the stored document is unchanged until then. When the item is
       back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
       from the page's `data-baseline`; after a change of only the origins it does not.
-- [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
+- [ ] W139 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
       types declared again are mutually assignable with its own. Only `run.ts` and tests import `day.ts`, and `Intl` is in no other file of
       the module. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; waits for the spec gate (round 2).
-- **Repaired after round 1:** the SPEC now says where the current day is worked out (`day.ts`, W118, example S8), and § Existing rules and approved tests that change names
+- **Repaired after round 1:** the SPEC now says where the current day is worked out (`day.ts`, W130, example S8), and § Existing rules and approved tests that change names
   the three approved tests, the rules of `src/config/SPEC.md` and the shared helper that the change touches. The older rules of the page's own SPEC are amended where they stand.
-- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W116 to W127, four invariants, examples S1 to S8,
+- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W128 to W139, four invariants, examples S1 to S8,
   two config fields, the follow-up tasks and three open questions. `src/planner-web/CLAUDE.md` has the import rule and one invariant. The lines about the page in `src/planner-baseline/SPEC.md` § Out of
   scope agree with it. No new fact was needed. Commit: `T132: hand-off spec`.
 - **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of

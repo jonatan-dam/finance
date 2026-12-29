@@ -13,6 +13,8 @@ amounts that say where a baseline from stored data comes from are given by `src/
 It reads the baseline read-only and saves scenarios through `src/store`. It never writes to Actual
 Budget or to real transactions. Results are estimates for planning, not financial advice.
 
+Two more pages show the investment overview of `src/investments` (§ Investments, ADR 0023).
+
 ## Public API (TypeScript signatures)
 
 All exports go through `src/planner-web/index.ts`.
@@ -80,11 +82,14 @@ export type RouteName =
   | "login" | "logout" | "style" | "list" | "create" | "show" | "rename" | "duplicate"
   | "delete-confirm" | "delete" | "change-form" | "change-add" | "change-delete" | "change-move" | "edits"
   // T039 (§ Interactive pages)
-  | "client-script" | "evaluation" | "preview-edits" | "preview-change";
+  | "client-script" | "evaluation" | "preview-edits" | "preview-change"
+  // T141 (§ Investments)
+  | "investments" | "investment-fund";
 
 export type LogEvent =
   | "login" | "login-refused" | "logout" | "session-expired" | "host-refused" | "csrf-refused"
-  | "baseline-error" | "storage-error" | "internal-error";
+  | "baseline-error" | "storage-error" | "internal-error"
+  | "investments-error"; // T141 (§ Investments)
 
 /** One entry per request. Never holds a path, query, header, body, id, label, amount or token. */
 export type LogEntry = {
@@ -98,6 +103,8 @@ export type LogEntry = {
 /** Everything the handler needs; injected so tests need no disk, socket, clock or global randomness. */
 export type PlannerWebDeps = {
   readonly scenarios: ScenarioRepository;
+  /** T141: the type is defined in § Investments. */
+  readonly investmentEntries: InvestmentEntryRepository;
   readonly baseline: BaselineSource;
   readonly context: PlannerContext;
   readonly options: PlannerOptions;
@@ -327,6 +334,7 @@ detail, everything opened so far is closed, and the result is 1.
    `fixtures/planner-web/baseline-example.json`. Writes a secrets directory with the three secrets that
    step 4 needs: the store path and the baseline path (both inside the directory) and a new random key.
    If either source file does not carry `"_synthetic": true`, the demo stops with the result 1.
+   T141 adds a third source file and invented entries in the demo's store (§ Demo with investments).
 3. Writes `Demo with synthetic data` to stderr and calls `runPlannerWeb` with an `env` that holds only the
    two variables, and with `stdoutIsTerminal` true. The link always goes to stdout, since it gives
    access to synthetic data only.
@@ -342,7 +350,8 @@ the directory it made.
 All of these are merged [V: the modules' `index.ts`], apart from those marked T032:
 
 - **`src/store`** (T015): `openStore` gives the `ScenarioRepository` (encrypted at rest) and
-  `createBaselineSource` the `BaselineSource`. Only `run.ts` imports store. The port types are
+  `createBaselineSource` the `BaselineSource`. Only `run.ts` imports store; amended by T141: `demo.ts` does
+  too, for its invented entries (§ Demo with investments). The port types are
   structural, declared with the same shape in both modules. `createAccessLinkFile` is new in T032.
 - **`src/secret-refs`** (T032, new): `openSecrets` and `formatSecretError`. Only `run.ts` imports it.
 - **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
@@ -354,6 +363,7 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
   imports it.
 - **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
   `evaluateScenario` and their types.
+- **`src/investments`** (T138): `readInvestments`, `investmentOverview` and their types (§ Investments).
 
 #### Constants
 
@@ -1380,6 +1390,206 @@ says that the amounts are saved [V: decision, T046].
 - `startPlannerClient` calls `addLeaveListener` exactly once on a page where the live updates start, and never
   on another page.
 
+<a id="investments"></a>
+
+### Investments (T141)
+
+Two pages show the investment overview of the funds that the user of the app entered (ADR 0023). Every
+figure comes from `readInvestments` and `investmentOverview` (`src/investments/SPEC.md` § Overview), and the
+documents from `investmentEntries` of the open store (`src/store/SPEC.md` § Investment entries). This module
+formats them and computes nothing. The pages only show: they have no form but the logout form, need no script
+and write nothing. ADR 0010 and ADR 0013 hold unchanged.
+
+```ts
+/** The entries about all funds, with the same shape as store's port. Entries are only added. */
+export type InvestmentEntryRepository = {
+  /** Every document, in the order in which they were added. */
+  list(): Promise<MoneyResult<readonly unknown[], RepositoryError>>;
+  /** Adds the documents after all others: all of them or none. Not called by the pages of this section. */
+  add(documents: readonly unknown[]): Promise<MoneyResult<null, RepositoryError>>;
+};
+```
+
+`src/planner-web/index.ts` also exports this type and nothing else new. `PlannerWebDeps` gets the required
+field `investmentEntries`, `RouteName` gets `investments` and `investment-fund`, and `LogEvent` gets
+`investments-error` (§ Local server). `run.ts` passes `store.investmentEntries` of the store that is already
+open. There is no new port, host, secret, dependency or config option.
+
+**Import rules**: every file of the module outside `client/`, apart from `client-files.ts`, may import
+`src/investments/index.ts`, and `demo.ts` may also import `src/store/index.ts` (§ Demo with investments). This
+amends W1 and the rule in § Used from other modules that only `run.ts` imports store. The rest of both stays as it
+is: `run.ts` is still the only file that imports `facts`, `tax` and `secret-refs`.
+
+#### Investment routes
+
+| Route | Method and path | Answer |
+|---|---|---|
+| investments | GET `/investments` | The overview page |
+| investment-fund | GET `/investments/funds/<fund id>` | The page of one fund |
+
+- `<fund id>` matches `^[a-z0-9][a-z0-9-]{0,63}$`, the form of an id in `src/investments`. Any other shape is
+  an unknown path: 404 with the route `unmatched`.
+- Funds stand below `/investments/funds/`, so that no id can be the same as another path below `/investments/`,
+  such as that of a later form.
+- The query string has no meaning.
+- **Checks** (§ Request pipeline): both routes pass the checks for the host (421), the route (404, 405 with
+  `Allow: GET`) and the session (401, without any investment data), in that order. The checks for the body and
+  CSRF are for POST, and neither route has one. Every answer has the security headers. The id says nothing
+  about the fund, and a log entry holds the route name only.
+- **Links**: the list page ends with the section "Investments" with one link to `/investments`, "Investment
+  overview". It reads no entry for that. The overview links to each fund and to `/` ("All scenarios"). The fund
+  page links to `/investments` ("All investments").
+- **Later forms** will stand on these two pages or on pages that they link to, with their own paths below
+  `/investments`. Until then the pages have no empty place for them and no text about them.
+
+**Handler**, for both routes. The entries are read again on each request, with one call of `list`. The first
+row that holds gives the answer:
+
+| Case | Status | Event | Page |
+|---|---|---|---|
+| `list` gives an error, of any kind | 500 | `storage-error` | "The investments are not available." |
+| `readInvestments` gives `stored-invalid` | 500 | `investments-error` | "The stored investment entries cannot be used, so no figure is shown. Nothing was changed." |
+| `investment-fund`: no fund that counts has the id, also when it was withdrawn | 404 | null | as for an unknown path, with the logout form |
+| `investments`: no fund counts | 200 | null | "No funds are entered yet.", in place of the parts 2 to 4 of § Overview page |
+| `investmentOverview` throws a `RangeError` | 200 | null | "Amounts are too large to calculate", see below |
+| otherwise | 200 | null | § Overview page or § Fund page |
+
+- The two 500 pages have the title "Error" and the link "All scenarios". Any other exception gives 500 with
+  `internal-error` (§ Logging). A `RangeError` is caught from `investmentOverview` only.
+- **Amounts too large**: the text stands in place of the parts 2 to 4 of the overview page, or of part 3 of the fund
+  page, and the page shows no figure, mark or bar. The overview then has a list of the funds with their links, and
+  the fund page still has its three tables, without the column "How it counts". So the user can find the entry that
+  is wrong.
+- **Independent of the planner**: these routes never call `baseline` or `scenarios`, so they work without a
+  baseline that can be read. No other route calls `investmentEntries`, so entries that cannot be read change
+  no planner page.
+
+#### Texts for figures
+
+| Figure | Text |
+|---|---|
+| an amount | `formatMoney`, with øre |
+| a gain or loss | `formatMoney`, with `+` (U+002B) in front when it is above 0. 0 is `0,00 kr` |
+| a day | as stored, `YYYY-MM-DD` |
+| a share | the hundredths of a per cent with two decimals, `,` and U+00A0 `%`: 8 553 is `85,53 %`, 0 is `0,00 %` |
+| a share of 0 where the value (of the fund, or of the group) is above 0 | `less than 0,01 %` (U+00A0 before `%`) |
+
+A figure that is not known has one of these texts in its place. It is never 0, `-` or an empty cell:
+
+| Figure | Reason | Text |
+|---|---|---|
+| paid in, gain | `opening-unknown` | `Unknown: what was paid in for the opening holding is not entered` |
+| paid in | `not-entered` | `Unknown: no purchase and no opening holding is entered` |
+| gain | `not-entered` | `Unknown: no purchase or opening holding up to the day of the value is entered` |
+| value, day, gain, share | `no-value` | `Unknown: no value is entered` |
+| gain | `value-before-opening` | `Unknown: the newest value is from before the day of the opening holding` |
+| share | `total-zero` | `No share: the total value is zero` |
+| a total | `amount` is null | `Unknown for every fund` |
+
+A gain looks the same as a loss apart from its text: no colour and no symbol depends on the sign.
+
+**Marks of a fund**, in this order. `<n movements>` is `1 movement` or, for example, `2 movements`:
+
+| Mark | Shown exactly when | Text |
+|---|---|---|
+| `before-opening` | the gain has the reason `value-before-opening` | `Outdated value. It is from before the day of the opening holding.` |
+| `later` | `later.count` > 0 | `Outdated value. <n movements> after its day: paid in <later.paidIn>, received <later.received>. The value and the gain or loss do not include this.` |
+| `covered` | `coveredByOpening` > 0 | `<n movements> on or before the day of the opening holding: part of it, and not counted again.` |
+
+So a fund has one of the first two marks, or both, exactly when its value is `outdated`.
+
+**Marks of the total**. `<names>` are the names of the funds, in the given order, with `, ` between them:
+
+| Mark | Shown exactly when | Text |
+|---|---|---|
+| `paidIn.without`, `value.without`, `gain.without` | the sum's `without` is not empty and its `amount` is not null | `Without: <names>.` |
+| `value.days` | `valueDays` is not null | `Value on <first>.` when both days are the same, else `Values from <first> to <last>, added up as they are.` |
+| `value.outdated` | `outdated` is not empty | `Outdated: <names>.` |
+
+**Elements for the tests**: each figure is the whole text of one element with `data-figure="<path>"`, and each
+mark that of one with `data-mark="<path>"`. The paths are:
+- total: `total.paidIn`, `total.received`, `total.value`, `total.gain`, and the marks `total.<mark>`;
+- a fund on the overview: `funds.<fund id>.` and then `paidIn`, `received`, `value`, `day`, `gain`, `share` or
+  the mark;
+- the fund page: `fund.` and then the same words.
+
+Each path is on a page at most once. These pages have no `data-value`, `data-summary` or `data-live`.
+
+#### Overview page
+
+The title is "Investments". The parts, in this order:
+
+1. The notes, each a paragraph with exactly this text:
+   - "This is an overview of what was entered, not financial advice."
+   - "A gain or loss here is not a taxable gain and not a yearly return."
+   - "The app cannot see that an entry is missing. A missing entry makes the figures wrong."
+2. "Total": four figures, "Paid in", "Received", "Value" and "Gain or loss", each with its marks right after it.
+   Then the note "A sale or a payout does not lower what was paid in. Each gain or loss is on the day of the
+   fund's own value, so the total can differ from value plus received minus paid in."
+3. "Funds": a table with one row per fund, in the order of the overview, and the columns "Fund" (the name, as a
+   link to its page), "Paid in", "Received", "Value", "Day of the value", "Gain or loss", "Share" and "Notes"
+   (the fund's marks, or `None`).
+4. "How the value is divided", with "By fund" and "By group" (§ Shares and bars).
+5. The link "All scenarios".
+
+The funds are never sorted by an amount: the overview ranks nothing.
+
+#### Shares and bars
+
+- **By fund**: one element with `data-bar="funds.<fund id>"` per fund, in the order of the overview, with the
+  text `<name>: <share>`.
+- **By group**: the same with `data-bar="groups.<n>"`, where `<n>` is the 0-based place in `groups`. The text is
+  `<group>: <share>, value <formatMoney(value)>` when the share is known, and then `, without <names>` when the
+  group's `without` is not empty. Otherwise it is `<group>: <text for the reason>`. The group null is called
+  "Funds without a group".
+- "By group" is left out when no fund has a group: it would repeat the total.
+- An element has a bar exactly when its share is known. The bar is drawn as in § Bars and badges, one `svg` with
+  `aria-hidden="true"` and no text: a `line` of class `axis` at `0%`, then a `rect` with the classes `bar` and
+  `share`, `x="0%"` and as `width` the share itself in per cent, with at most two decimals and no zeros at the
+  end: `85.53%`, `100%`, `0%`. A full width is therefore 100 %, on every bar of the page, and nothing is rounded.
+- The note above the bars is "Shares of the total value. A full bar is 100 %." (U+00A0 before `%`).
+- `.bar.share` has the colour `--scenario`. There is no new colour. The rules for `[data-bar] svg` hold.
+
+#### Fund page
+
+The title is the fund's name. The parts, in this order:
+
+1. The three notes of the overview page, and then `Group: <group>` or "No group".
+2. The heading "Figures".
+3. "Paid in", "Received", "Value", "Day of the value", "Gain or loss" and "Share of the total value", then the
+   fund's marks, then the note "The gain or loss is the value plus what was received minus what was paid in, each
+   up to and including the day of the value."
+4. "Entries", with the note "Corrected and withdrawn entries are not shown." and three tables, each with its
+   heading. In place of an empty table stands the text in the last column:
+
+   | Heading | Rows | Columns | Without a row |
+   |---|---|---|---|
+   | Opening holding | the opening | "Day", "Paid in" (an amount, or `Unknown: not entered`) | "No opening holding is entered." |
+   | Movements | `movements`, in the given order | "Day", "Type" (`Purchase`, `Sale` or `Payout`), "Amount", "How it counts" | "No movements are entered." |
+   | Values | `values`, in the given order | "Day", "Value", "How it counts" | "No values are entered." |
+
+5. The link "All investments".
+
+**How it counts**, from the numbers of the overview and without comparing days: the first `coveredByOpening`
+movements are `Part of the opening holding`, the last `later.count` are `After the day of the value`, and the
+others are `Counted`. This is right because movements are ordered by day, the covered ones are those up to the
+day of the opening, and the later ones are among the rest. Without a value there is no later one. Of the values the
+last one is `Newest`, and each other is `Not used, a newer one is entered`.
+
+**Both pages**: every table stands in its own `<div class="table-scroll">`, and at 360 CSS pixels the page does
+not scroll sideways, as in § Layout. Names and groups are escaped like every other text.
+
+#### Demo with investments
+
+`runDemo` (§ Startup, Demo) has a third source file, `fixtures/planner-web/investments-example.json`:
+`{ "_synthetic": true, "documents": [...] }`, with the documents of example J1 in years that have passed (2029
+becomes 2024, and 2030 becomes 2025). Without the mark the demo stops with the result 1, as for the other two.
+After step 2 the demo opens the new store in its own directory with the key and the constants of step 7 of
+`runPlannerWeb`, adds the documents with one call of `add`, and closes the store again. Then step 3 runs. An error
+of `openStore` or `add` gives the message `store: <kind>` and the result 1, and the directory is deleted. The key
+array is overwritten with zeros as soon as `openStore` has settled. The file is not copied into the directory.
+`runPlannerWeb` never adds an entry.
+
 <a id="baseline-from-stored-data"></a>
 
 ### Baseline from stored data (T132)
@@ -1700,8 +1910,10 @@ Exports and boundaries
       `node:path`, `node:url` and the tool the plan chooses (`node:module` or `typescript`), and no other
       file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
       `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
-      browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W127 is built: `run.ts` may
+      browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W139 is built: `run.ts` may
       also import the index file of `planner-baseline`, and `Intl` is in `day.ts` and in no other file.
+      Amended by § Investments (W116): the
+      exports, the index file of `investments`, and the index file of `store` in `demo.ts`.
 
 Network and headers
 - [ ] W2 `startServer` with port 0 reports address `127.0.0.1` and serves a request sent there. A body
@@ -2001,7 +2213,7 @@ Preview
 Page
 - [ ] W72 (order amended by T045) With an evaluation, the parts of the compare page come in the order of
       § Layout. W18 still holds: each `data-value` path is on the page at most once, with the same text
-      as before. W124 checks the two parts of T132.
+      as before. W136 checks the two parts of T132.
 - [ ] W73 The band has the five figures in the stated order, each with its heading, caption and two
       `data-summary` elements. The amounts have the text `formatKroner(value)` and the differences
       `formatKronerDifference(value)` of the planner's exact values, a negative `available` included.
@@ -2020,7 +2232,7 @@ Page
       locked line that was emptied has no `placeholder` (example V9).
 - [ ] W78 The three full tables each stand in a `details` with the stated `summary` and `aria-label`. No
       `details` on the page has `open`, and none contains a `form`, an `input` or an element with class
-      `errors`. This also holds for the `details` of T132 (W124).
+      `errors`. This also holds for the `details` of T132 (W136).
 - [ ] W79 (status words amended by T045) Each lending check has one `details` with the stated `summary`,
       for each of the four statuses and for a check that only one side has. Inside are the status,
       reason, limit, actual and sources as before (W18).
@@ -2155,42 +2367,95 @@ when it did neither. "Shown" and "ignored" answers are those of § Live updates.
       security headers, the routes, the wire format and the exports of `index.ts` are as before T110, and
       W46 to W48 and W92 to W103 still hold.
 
+### Investments (T141)
+
+T141 writes no code. The task that builds § Investments meets W116 to W127. Tests use the handler with an
+in-memory `InvestmentEntryRepository`. In its tests phase that task changes these approved tests, and no other:
+
+- `planner-web.exports.test.ts`: "with types included, the exports are exactly the 11 functions and the 15 SPEC
+  types" (one type more); "the ports have the same shape as store's, so main.ts can pass store's values on
+  (checked by the type checker)" (one port more); "every import is an own file, ../{core,config,planner}/index.js,
+  node:http or node:crypto, with the exceptions for the startup files" (`investments`, and `store` in `demo.ts`).
+- `planner-web.logging.test.ts`: "the tour covers every route name and every event" (18 and 11 in place of 16 and
+  10), with the two routes and the new event in `tour` of `tests/helpers/planner-web.ts`. The harness in that file
+  gets the new port.
+- `planner-web.demo.test.ts`: `setUpDemo` copies the third source file, and the test `without "_synthetic": true in
+  %s the result is 1, stdout gets nothing, and tempRoot is empty` runs for it too.
+- `planner-web.startup-command.test.ts`: "shows a link that works, and SIGINT stops it with exit code 0 and an
+  empty temporary directory" copies the third source file.
+
+Criteria:
+- [ ] W116 `index.ts` also exports the type `InvestmentEntryRepository`, with exactly the shape of store's, and
+      nothing else new. The import rules of § Investments hold. From `core` nothing more than W1 allows is imported.
+- [ ] W117 Routes: each case of J8 gives the stated status, route and event. Each answer has the security headers,
+      and a 401 has no name, amount or day in it.
+- [ ] W118 Independence: over every route, `add` is never called, and `list` is called once for each request that
+      reaches the handler of `investments` or `investment-fund`, and for no other. With a `list` that fails, the
+      list page and the compare page are as before. With each baseline error, and with `scenarios` that fail, both
+      investment pages are as before and log no `baseline-error`. A document added between two requests is on the
+      second page.
+- [ ] W119 Overview: J1 and J2 give the stated texts of the total and of each fund, in the stated order, and each
+      name is a link to its page.
+- [ ] W120 Not known: for each row of the table of reasons, a fund or total with that reason has exactly the
+      stated text, in each place where the figure stands (J1 to J7).
+- [ ] W121 Marks: each mark of a fund and of the total is there exactly under its condition and with the stated
+      text, for 1 and for 2 movements (J1 to J7). A fund without a mark has `None` in the table of funds.
+- [ ] W122 Shares: J1 to J5 give the stated texts and widths by fund and by group. An element has a bar exactly when
+      its share is known. "By group" is not there when no fund has a group. The drawing is as stated, `.bar.share`
+      has the colour `--scenario`, and no element has a `style` attribute.
+- [ ] W123 Fund page: J6 and J7 give the stated figures, marks and tables, with the stated text in place of an empty
+      table, and "How it counts" for each movement and value. The figures equal those of the overview page for the
+      same fund.
+- [ ] W124 Nothing to show: no funds, `list` with each kind of `RepositoryError`, `stored-invalid`, and a `RangeError`
+      from `investmentOverview` (J9) give the stated status, event, text and parts on both pages. A `RangeError`
+      that `list` rejects with gives 500 `internal-error`.
+- [ ] W125 Text and markup: the three notes are on both pages. A name and a group with `<>&"'` appear only as
+      entities, in the title too. Each `data-figure` and `data-mark` path is there at most once, each table is in its
+      own `div.table-scroll`, W16 holds, and neither page has a `script`. The list page has the link to
+      `/investments`. No log entry holds an id, a name, an amount or a day.
+- [ ] W126 Start and demo: with `runPlannerWeb`, entries that were added to the store before the start are on the page.
+      In a demo run, `/investments` shows three funds with the amounts of J1, no entry has a day after 2025-12-31, and
+      the demo's own directory has no copy of the third file. An error of `openStore` or of `add` in the demo gives
+      `finance: store: <kind>`, the result 1 and an empty `tempRoot`.
+- [ ] W127 Property tests (fast-check) check every invariant marked T141 in § Invariants, over lists of 0 to 40
+      documents for 1 to 5 funds, with corrections, withdrawals and groups.
+
 ### Baseline from stored data (T132)
 
 Page tests pass a fake `stored`. Startup tests use a synthetic store that the test fills. "View V" is that of
 § Synthetic examples, Baseline from stored data.
 
-- [ ] W116 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
+- [ ] W128 Without `stored_baseline`, also with a `planner_baseline` section, `run.ts` gives no `stored`, reads no imported record or
       loan balance, and no page has `data-baseline-sources` or `data-baseline-note`. The list says exactly `Baseline loaded`.
-- [ ] W117 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
+- [ ] W129 With `stored_baseline` `{}` and a filled store, `runPlannerWeb` starts, and the list page shows the amounts that the
       records, the loan balance and the file give. A record stored during the run is in the next page load, without a restart. With a store that
       has nothing imported the start succeeds too, and the page says `an account on budget has not been imported`.
-- [ ] W118 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
+- [ ] W130 `today` is the day in `sync.timezone` (a clock just before and at midnight there, in winter and in summer), and
       `oldBefore` is `old_after_days` days earlier, also over the end of a month and of a year and over 29 February; without
       the field it is 45 days (example S8). A clock before 1970 or after 9999 gives 500 with `internal-error`.
-- [ ] W119 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
+- [ ] W131 A request that needs the baseline reads the file once and then calls `stored` once, with exactly the plan of `parseBaseline`. With each file
       error `stored` is not called. Create, rename, duplicate, delete, change-delete and change-move succeed without a call to either.
       Over every route, the page calls no writing method of the store for the baseline.
-- [ ] W120 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
+- [ ] W132 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
       `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
       then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
       after the lock is gone the next load works.
-- [ ] W121 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
-- [ ] W122 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
+- [ ] W133 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
+- [ ] W134 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
       and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
       as many months as amounts (examples S2 to S6).
-- [ ] W123 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
+- [ ] W135 A loan balance and the newest month are marked old exactly from the first day before `oldBefore` (example S7). An item by hand
       always says `no day`.
-- [ ] W124 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
+- [ ] W136 The compare page has the note, and the section as a closed `details` between "Interest deduction" and "Rename", with an evaluation, with a
       planner error and after a refused write (422). It has neither with a baseline error or for an unreadable scenario. The second sentence of the note is there
       exactly in the stated cases, each tried alone, and not for a loan that is only paid off.
-- [ ] W125 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
+- [ ] W137 Baseline values, change forms, ids of added items, edits and previews use the plan of the view, not that of the file. Every label and id in the
       block is escaped (`<>&"'`). The set of `data-value`, `data-summary` and `data-live` elements is that of a page with the same plan from a file.
-- [ ] W126 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
+- [ ] W138 A saved scenario whose changed item is gone shows `unknown-reference`, one with a locked category that is gone shows `invalid-edit`, and both
       show the source block. Removing the change, or saving the edits, repairs it, and the stored document is unchanged until then. When the item is
       back, the scenario is evaluated again. When only an amount changed, it is evaluated from the new amount. After a change of the plan, `live.baseline` differs
       from the page's `data-baseline`; after a change of only the origins it does not.
-- [ ] W127 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
+- [ ] W139 `index.ts` exports the same names as before. Only `run.ts` and tests import `src/planner-baseline`, only through its index file, and the
       types declared again are mutually assignable with its own. Only `run.ts` and tests import `day.ts`, and `Intl` is in no other file of
       the module. Labels, ids, days, amounts and fact ids of a view are in no log entry and on no stderr
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
@@ -2240,6 +2505,18 @@ Property tests over generated synthetic requests, baselines, scenarios and clock
   after a `submit` event of the edits form with no field change in between.
 - (T110) Leavings never change what the page shows or which requests are sent: the same sequence without them
   gives the same page and the same requests.
+- (T141) For any list of documents that `readInvestments` accepts, and any fund in it: each figure on both
+  investment pages is the stated text of one field of `investmentOverview`, and the text of a figure that is not
+  known holds no digit.
+- (T141) A fund has the mark `before-opening` or `later` exactly when its value is `outdated`. A total whose
+  `without` is not empty always has the names of those funds, or the text "Unknown for every fund".
+- (T141) On a fund page, exactly the movements with a day up to that of the opening are `Part of the opening
+  holding`, and of the others exactly those with a day after that of the newest value are `After the day of the
+  value`.
+- (T141) The width of each bar, read as hundredths of a per cent, is the share of the overview. When the total value
+  is above 0, the widths by fund add up to 100 %. When at least one fund also has a group, the widths by group add
+  up to 100 % too; without one there is no bar by group.
+- (T141) No request, whatever its method, path, query and body, causes a call of `add`.
 - (T039) Whatever order the answers arrive in, the panel shows the answer to the latest request.
 - (T039) The client requests only same-origin paths from the page's `data-preview-source` and
   `data-preview`. Every text it shows comes from a response or from its fixed texts. It sets no
@@ -2465,6 +2742,73 @@ stated.
 | R9 | the page of a refused post with savings `x`; leave before the first answer and after it | does not ask, then asks |
 | R10 | T10, with food emptied again after the baseline changed; leave after the answer | does not ask: the baseline is another one, but `live.saved` is true |
 
+Investments (T141). Funds, amounts and days are invented. IO1 to IO16 are the entries of `src/investments/SPEC.md`
+§ Synthetic examples, "One fund". A, B and C are "Example fund A", "Example fund B" and "Example fund C" with the ids
+`fund-a`, `fund-b` and `fund-c`, added in that order. Amounts in the second column are in øre, and a day without a year
+is in 2030. The space before `kr` and `%` and between digits is U+00A0. "No value" stands for `Unknown: no value is
+entered`.
+
+| # | Funds | Total: paid in, received, value, gain | Marks of the total |
+|---|---|---|---|
+| J1 | A as IO8 and B as IO3, both in "Stocks"; C as IO13, without a group | `8 500,00 kr`, `0,00 kr`, `7 600,00 kr`, `+600,00 kr` | value and gain: `Without: Example fund C.` Value: `Values from 2030-01-31 to 2030-02-28, added up as they are.` and `Outdated: Example fund B.` |
+| J2 | A as IO1 and B as IO6, both without a group; C as IO10 in "Bonds" | `2 000,00 kr`, `1 200,00 kr`, `7 600,00 kr`, `+300,00 kr` | paid in and gain: `Without: Example fund C.` Value: `Value on 2030-02-28.` |
+| J3 | A as IO6, without a group | `1 000,00 kr`, `1 200,00 kr`, `0,00 kr`, `+200,00 kr` | none |
+| J4 | Each with a purchase on 01-10 and a value on 01-31, without a group: A 1 000 000 000 and 1 000 000 000, B 100 and 100, C 100 and 0 | `10 000 002,00 kr`, `0,00 kr`, `10 000 001,00 kr`, `-1,00 kr` | value: `Value on 2030-01-31.` |
+| J5 | A as IO13, without a group | `1 000,00 kr`, `0,00 kr`, `Unknown for every fund`, `Unknown for every fund` | none |
+
+The funds of these examples:
+
+| # | Fund | Paid in | Received | Value and its day | Gain or loss | Share and width | Marks |
+|---|---|---|---|---|---|---|---|
+| J1 | A | `6 000,00 kr` | `0,00 kr` | `6 500,00 kr`, `2030-02-28` | `+500,00 kr` | `85,53 %`, `85.53%` | `None` |
+| J1 | B | `1 500,00 kr` | `0,00 kr` | `1 100,00 kr`, `2030-01-31` | `+100,00 kr` | `14,47 %`, `14.47%` | `Outdated value. 1 movement after its day: paid in 500,00 kr, received 0,00 kr. The value and the gain or loss do not include this.` |
+| J1 | C | `1 000,00 kr` | `0,00 kr` | No value, for both | No value | No value; no bar | `None` |
+| J2 | A | `1 000,00 kr` | `0,00 kr` | `1 100,00 kr`, `2030-02-28` | `+100,00 kr` | `14,47 %`, `14.47%` | `None` |
+| J2 | B | `1 000,00 kr` | `1 200,00 kr` | `0,00 kr`, `2030-05-10` | `+200,00 kr` | `0,00 %`, `0%` | `None` |
+| J2 | C | `Unknown: what was paid in for the opening holding is not entered` | `0,00 kr` | `6 500,00 kr`, `2030-02-28` | the same text as paid in | `85,53 %`, `85.53%` | `None` |
+| J3 | A | `1 000,00 kr` | `1 200,00 kr` | `0,00 kr`, `2030-05-10` | `+200,00 kr` | `No share: the total value is zero`; no bar | `None` |
+| J4 | A | `10 000 000,00 kr` | `0,00 kr` | `10 000 000,00 kr`, `2030-01-31` | `0,00 kr` | `100,00 %`, `100%` | `None` |
+| J4 | B | `1,00 kr` | `0,00 kr` | `1,00 kr`, `2030-01-31` | `0,00 kr` | `less than 0,01 %`, `0%` | `None` |
+| J4 | C | `1,00 kr` | `0,00 kr` | `0,00 kr`, `2030-01-31` | `-1,00 kr` | `0,00 %`, `0%` | `None` |
+| J5 | A | `1 000,00 kr` | `0,00 kr` | No value, for both | No value | No value; no bar | `None` |
+
+By group:
+- J1: `Stocks: 100,00 %, value 7 600,00 kr`, width `100%`; then `Funds without a group: Unknown: no value is
+  entered`, no bar. With C in "Stocks" too there is one group, `Stocks: 100,00 %, value 7 600,00 kr, without Example
+  fund C`.
+- J2: `Funds without a group: 14,47 %, value 1 100,00 kr`, width `14.47%`; then `Bonds: 85,53 %, value 6 500,00 kr`,
+  width `85.53%`.
+- J3 to J5: no "By group".
+
+Pages of one fund, which is the only fund:
+
+| # | Fund | Expected |
+|---|---|---|
+| J6 | A as IO9 | Paid in `5 000,00 kr`, received `0,00 kr`, value `5 200,00 kr` on `2029-12-31`, gain `+200,00 kr`. Mark: `2 movements on or before the day of the opening holding: part of it, and not counted again.` Opening holding: `2029-12-31`, `5 000,00 kr`. Movements: `2029-06-01`, `Sale`, `50,00 kr`, then `2029-12-31`, `Purchase`, `1 000,00 kr`, both `Part of the opening holding`. Values: `2029-12-31`, `5 200,00 kr`, `Newest` |
+| J6 | A as IO11 | Gain `Unknown: the newest value is from before the day of the opening holding`. Mark: `Outdated value. It is from before the day of the opening holding.` "No movements are entered." |
+| J6 | A as IO11, with a purchase of 10 000 on 01-10 and a sale of 5 000 on 01-20 | The mark of the row above, then `Outdated value. 2 movements after its day: paid in 100,00 kr, received 50,00 kr. The value and the gain or loss do not include this.` Both movements: `After the day of the value` |
+| J7 | A as IO1 | Movements: `2030-01-10`, `Purchase`, `1 000,00 kr`, `Counted`. Values: `2030-01-31`, `900,00 kr`, `Not used, a newer one is entered`, then `2030-02-28`, `1 100,00 kr`, `Newest`. "No opening holding is entered." |
+| J7 | A as IO5 | Received `30,00 kr`, gain `+40,00 kr`. The second movement: `2030-04-10`, `Payout`, `30,00 kr`, `Counted` |
+| J7 | A as IO10 | Opening holding: `2029-12-31`, `Unknown: not entered` |
+| J7 | A as IO15 | Paid in `1 000,00 kr`. Gain `Unknown: no purchase or opening holding up to the day of the value is entered`. The mark `later`, for 1 movement |
+| J7 | A as IO16, without a group | Paid in `Unknown: no purchase and no opening holding is entered`. The text without a row for all three tables. "No group" |
+
+Requests, with the funds of J1 unless stated:
+
+| # | Request | Expected |
+|---|---|---|
+| J8 | GET `/investments`, GET `/investments/funds/fund-a`, and the same with `?x=1` | 200, route `investments` or `investment-fund`, event null |
+| J8 | The same without a session | 401, the same routes, event null |
+| J8 | The same with an unknown host | 421, `unmatched`, `host-refused` |
+| J8 | POST, PUT or HEAD to either path | 405, `Allow: GET`, the same routes, event null |
+| J8 | GET `/investments/`, `/investments/fund-a`, `/investments/funds`, `/investments/funds/`, `/investments/funds/Fund-A`, `/investments/funds/-a`, `/investments/funds/%66und-a`, `/investments/funds/fund-a/`, or an id of 65 letters `a` | 404, `unmatched`, event null |
+| J8 | GET `/investments/funds/fund-d`; GET `/investments/funds/fund-a` after fund A was withdrawn | 404, `investment-fund`, event null |
+| J9 | Only A, with 90 072 purchases of `MAX_AMOUNT_ORE` each; both pages | 200, event null, "Amounts are too large to calculate", no `data-figure`, `data-mark` or `data-bar`. The overview has the link to A, and the fund page has the movements without "How it counts" |
+
+Manual check for T141 (not a test): with `pnpm finance:demo` in a current browser, at 360 CSS pixels and at full
+width, in light and dark mode: the figures, marks and bars of both pages are easy to read, the table of funds scrolls
+in its own box, and the page does not scroll sideways.
+
 Manual check for T110 (not a test): with `pnpm finance:demo` in a current browser: type an amount, then follow a
 link, use another form, reload, go back and close the tab. The browser asks each time, and after "stay" the
 page is as it was. Save the amount: it does not ask, also with the Enter key. Save a text that is not an amount: it
@@ -2556,7 +2900,8 @@ T039 adds no config option. The preview is always on, and the forms work the sam
 T043 adds none either: the rounding and the sign rules are fixed. T044 adds none: the sections always
 start closed, the colours are fixed, and light or dark mode follows the browser. T045 adds none. T046 adds
 none: live updates are always on where scripts run. T063 adds none: the check of the start cannot be turned off.
-T110 adds none: the warning is always on where the live updates run.
+T110 adds none: the warning is always on where the live updates run. T141 adds none: the funds are private and are kept
+in the store, and the pages are there for everyone who uses the planner page.
 
 `hosting.access` stays `"vpn-only"`. The app never listens beyond loopback, and how the VPN reaches
 the port is part of the private instance setup (ADR 0010).
@@ -2569,7 +2914,7 @@ the port is part of the private instance setup (ADR 0010).
   - Follow-up task: Config: let the planner page use a baseline from stored data. The two fields `planner_web.stored_baseline`
     of § Config options, and the rules and the test of `src/config` in § Existing rules and approved tests that change. The fields
     do not go into `config/example.json` yet (§ Demo).
-  - Follow-up task: Planner page: show a baseline from stored data. W116 to W127, and the two tests of `src/planner-web` named there.
+  - Follow-up task: Planner page: show a baseline from stored data. W128 to W139, and the two tests of `src/planner-web` named there.
   - Follow-up task: Planner demo: synthetic stored data (spec). The demo fills its own temporary store, and the example config gets the option.
   - Follow-up task: Planner page: show the card balances next to the baseline (spec). `readBaselineData` gives them, but they are never
     in the plan.
@@ -2577,6 +2922,17 @@ the port is part of the private instance setup (ADR 0010).
   for items entered by hand (the document has no day); a mark on the scenario when a baseline amount changed; the names of payees or
   single records; keeping a built baseline in memory.
 - Comparing several scenarios with each other, export and printing.
+- T141: later pieces of the investment pages, in the order in which they must be built:
+  - Follow-up task: Planner web: the page for the investment overview (§ Investments, W116 to W127). It adds routes to
+    the server, so it needs the security pass of ADR 0023.
+  - Follow-up task: Planner web: forms for investment entries (spec): a new fund, an opening, a purchase, a sale, a
+    payout, a value, a correction, a withdrawal, and a sale in full with its value of 0. They write, so each needs the
+    checks for the body and CSRF.
+  - Follow-up task: Planner web: the forms for investment entries.
+  - Follow-up task: Planner web: bring in a file with investment entries.
+  - Follow-up task: Runbook: enter investments by hand and from a file.
+- T141, not planned: prices from outside, charts over time, a target for how the value is divided, tax, sorting the
+  funds, showing corrected or withdrawn entries, and figures about investments on the list page.
 - T039: charts over time (the planner gives one month, not a series); charts drawn by the server for
   pages without scripts (added in T045 as bars); saving from the script (autosave); updating the compare page's own tables in
   place (added in T046 for the results an edit can change); previews of rename, duplicate, delete or moving changes; sources in the preview panel (they
@@ -2671,6 +3027,10 @@ the port is part of the private instance setup (ADR 0010).
   They are normal page text, so this does not block the task.
 - T045: whether every current browser draws `svg` lines and bars with positions in per cent and no
   `viewBox` as expected [L]. The manual check covers this.
+- T141, none blocks the task that builds it: whether the table of funds with eight columns is comfortable on a narrow
+  screen [U]; it scrolls in its own box, the fund page has the same figures below each other, and the manual check
+  covers it. Whether the wording of the reasons and marks is clear to the user of the app [U]. How long a page with
+  some thousands of entries takes, since each request opens every entry [U] (`src/store/SPEC.md` § Open questions).
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects

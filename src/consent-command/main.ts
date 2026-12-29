@@ -43,7 +43,7 @@ function resolveTypeScript(): void {
 async function load() {
   try {
     const { runConsentCommand } = await import("./index.js");
-    const { createAsk } = await import("./terminal.js");
+    const { createAsk } = await import("../terminal/index.js");
     const { createHttpClient } = await import("../adapters/enable-banking/index.js");
     return { runConsentCommand, createAsk, createHttpClient };
   } catch {

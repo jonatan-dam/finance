@@ -830,7 +830,7 @@ On success the result is `{ rate, input, rateSteps, rows }`.
 
 ### Monthly balances
 
-Specified in T127. The user of the app enters the balance of each loan once a month. Five pure functions make
+Specified in T127, built by T143. The user of the app enters the balance of each loan once a month. Five pure functions make
 the document that is stored, read the stored documents back, pick a balance for a day or for the end of a year,
 and compare each balance with the forecast from the balance before it. The entered balance is the truth and the
 forecast is a check: no function changes, corrects or fills in a balance.
@@ -949,7 +949,7 @@ nothing but its kind. No clock is read, so a day in the future is not an error h
 **Which one counts**: for each day, the document that was added last. If its `balance` is null, no balance counts for
 that day. The older ones stay in the store and have no effect. Two different days both count, also in one
 month. An entry for an earlier day than the newest is put in its place by day, so it becomes the balance before the
-next one.
+next one. Each element of the result is a new object with exactly the keys `loanId`, `day` and `balance`.
 
 #### Picking a balance
 
@@ -982,8 +982,9 @@ only, so one that fails does not affect the next.
    schedule ends before `b.day`, its last row has `balanceAfter` 0.
 5. **Late extras**: an entry of `extra_payments` that is dated after the last payment day counted (after `from.day` when
    `rows` is 0) and on or before `b.day` belongs to a schedule row after `b.day` (§ Date rules), but the lender has
-   already received it. Its amount is subtracted, and `expected` is never below 0. Without this rule no
-   comparison would ever count it, because the next forecast skips an extra dated on or before its start.
+   already received it. Its amount is subtracted, and `expected` is never below 0. Several late extras are
+   subtracted one at a time, stopping at 0, so their sum never throws, however large the amounts are. Without this
+   rule no comparison would ever count it, because the next forecast skips an extra dated on or before its start.
 6. `difference = b.balance − expected`. `large` is true when `|difference|` is above `loan.balance_tolerance_ore`
    (§ Config options). A difference that equals the tolerance is not large (core `withinTolerance`).
 7. `rateSteps` are the steps of the schedule with `fromRow ≤ rows`, unchanged. The caller can then show which rate and
@@ -998,19 +999,21 @@ config therefore also changes older comparisons.
 **Thrown errors** are programmer errors, as elsewhere in this module. `TypeError`, with a message that holds no value:
 `today` or the `day` of `latestLoanBalance` is not a valid calendar date; `year` is not an integer from 1 to 9999;
 `documents` or `balances` is not an array; in `yearEndLoanBalance` and `compareLoanBalances`, a balance whose `loanId` is
-not `loan.id`; in all three functions that take `balances`, days that do not rise strictly. What
-`loanScheduleFromConfig` throws propagates unchanged, among it `RangeError` for amounts near the end of the safe
-range.
+not `loan.id`; in all three functions that take `balances`, a `day` that is not a valid calendar date, or days that do
+not rise strictly. These checks come before everything else: an invalid `today` throws also when the entry would be
+refused, and one wrong balance throws for the whole list, wherever it stands. The amounts in `balances` are not checked
+again, because `readLoanBalances` did that. What `loanScheduleFromConfig` throws propagates unchanged, among it
+`RangeError` for amounts near the end of the safe range.
 
 #### What the runbook leaves open
 
 `docs/runbooks/monthly-loan-balances.md` names three things that had no field:
-- **The tolerance** is the new config field `loans[].balance_tolerance_ore` (§ Config options).
+- **The tolerance** is the config field `loans[].balance_tolerance_ore` (§ Config options; added by T142).
 - **The rate that the lender shows** is not entered with a balance. The rate has one source, `loans[].rate`: the user
   changes `rate.value` in the config, or has the fact checked when the loan follows a published series. A second
   rate next to it could contradict the config, and the schedule would have to choose.
 - **The day of the month** is not a config option, and nothing reminds the user. The command shows the day of each
-  loan's newest balance.
+  loan's newest balance, with its option for amounts (`src/loan-command/SPEC.md` § Show).
 
 #### Known limits of the comparison
 
@@ -1028,7 +1031,7 @@ range.
 
 ### Payment detection
 
-Specified in T129. Four pure functions find the payments on the configured loans in the stored records, divide each
+Specified in T129, built by T147. Four pure functions find the payments on the configured loans in the stored records, divide each
 payment into fee, interest and principal, name the payment days without a payment, and add up the payments of a range of
 days. The bank's record says only how much was paid and when. **The division is an estimate** from the entered balance and
 the rate, and the lender may have divided the payment differently. No function changes a record or an entered balance.
@@ -1148,7 +1151,7 @@ export function totalLoanPayments(
 
 `balances` is the list that `readLoanBalances` returned for the same loan. `payments` and `unclear` are the whole lists of
 one `findLoanPayments` result: what belongs to other loans is ignored. `divisions` is the result of `divideLoanPayments` for
-the same loan.
+the same loan; a division of another loan's payment is ignored too.
 
 #### Which records are read (`findLoanPayments`)
 
@@ -1180,9 +1183,9 @@ not hold what is needed to tell.
   field without a value is not found. Check digits are not checked. If the fact turns out otherwise, a number written in the other form
   differs, the payment is not recognised and its payment day is reported as missing; the user of the app then writes the
   number in the config as the bank delivers it.
-- **`kid`**: every white-space character is removed from the config value. It fits when the description holds that value,
-  without regard to upper and lower case, and the characters just before and after it are not letters or digits (Unicode). So
-  it is never found inside a longer number. Otherwise it is **not found**, and never "differs": no field says that a text
+- **`kid`**: every white-space character is removed from the config value. It fits when the description holds that value at one
+  place at least, both in lower case (never by locale), where the characters just before and after it are not letters or digits
+  (Unicode categories L and N). So it is never found inside a longer number. Otherwise it is **not found**, and never "differs": no field says that a text
   is a KID, so a text without this KID does not show that there was another. A KID that the bank writes in groups
   with spaces is not found.
 - **`payee_name_contains`**: both texts are put in Unicode form NFC and in lower case (never by locale), each run of
@@ -1212,6 +1215,8 @@ candidates by `loanId`. Texts are compared by UTF-16 code unit. The order of the
 The *planned payment days* are those of § Row rate rules: for a loan that maps to a `term` (§ Mapping rules, "Which form"),
 one in every month from the first payment on; for one that maps to a `payment`, one in every calendar month. They go on
 without an end, also after `term_months`, and a holiday does not remove one. A payment day that `IsoDate` cannot hold does not exist.
+A loan whose first payment would be after 9999-12-31 has no planned payment day at all: no record is read for it, so it has no payment
+and is no candidate, and none of its payments is missing.
 
 `dueDay` is the planned payment day with the fewest calendar days to `day`, before or after it. Of two that are equally near it
 is the earlier one, because a payment is more often late than early. So there is no option for how late a payment may be:
@@ -1236,7 +1241,7 @@ entered). From there the periods follow one by one, also those without a payment
 1. **Owed.** The period's fee owed is `fees_per_payment_ore`, and `u` grows by
    `monthlyInterest(b, rate, interest_rounding)`. When `b` is 0 the interest is 0 and no rate is looked up. When a payment on
    this loan with this `dueDay` is dated on or before `from.day`, the period is already paid: nothing is added for it, neither fee
-   nor interest, and no rate is looked up. When `D` is inside a payment holiday of kind `full`, all of `u` is then added to `b`
+   nor interest, and no rate is looked up. A return does not make a period paid. When `D` is inside a payment holiday of kind `full`, all of `u` is then added to `b`
    and `u` becomes 0, before any payment of the period, as `capitalised` in § Plan rules.
 2. **Rate.** The rate is `resolveLoanRate` on `from.day` for the group's first period, and on the day after the payment day
    before it for each later one, as in § Row rate rules. Unlike the forecast, no rate is carried on: when none is found, or it
@@ -1248,8 +1253,10 @@ entered). From there the periods follow one by one, also those without a payment
 
 **When the balance is no longer known.** After a payment with `no-rate` or `above-balance`, every later payment of the group gets the
 same reason. After a return, every later payment of the group gets `after-return`, because nobody knows which parts the lender
-gave back. The first such event of the group decides the reason. The next entered balance starts a new group. A return
-itself always gives `return`.
+gave back. The first such event of the group decides the reason. The events are compared by their place in `payments`, and a rate that
+is not found has the place of the first payment that it stops. So a payment after a return gets `after-return` also when its own
+period has no rate, unless an earlier payment of the group already got `no-rate` or `above-balance` (PS20). The next entered balance starts a new group. A return itself always gives
+`return`.
 
 So the first payment of a period carries the fee and the interest, and any other one is principal. A missing payment leaves its
 interest to the next one. In a period with a `full` holiday no interest is owed: a payment is the fee first, and the rest is
@@ -1297,9 +1304,11 @@ entry therefore changes older results too, and no stored data needs a repair.
 
 Records that `storedRecords` accepted and a config that `src/config` accepted never cause these. They are programmer errors, as
 elsewhere in this module: `TypeError`, with a message that holds no value, when a list argument is not an array; when two
-records have the same `accountId` and `id`; when a record that is read (above) has a `bookingDate` that is null or not a valid calendar
-date; when `days.from` or `days.to` is not a valid date or `from` is after `to`; and for `balances` as in § Comparison rules. A
-sum outside the safe range throws core's `RangeError`.
+records have the same `accountId` and `id`, whether they are read or not; when a record that is read (above) has a `bookingDate` that is
+null or not a valid calendar date; when `days.from` or `days.to` is not a valid date or `from` is after `to`; and for `balances` as in
+§ Comparison rules. These checks come before everything else, so one wrong element throws for the whole list. The elements of `payments`,
+`divisions` and `unclear`, and their order, are not checked, because the functions of this section made them. A sum outside the safe
+range throws core's `RangeError`.
 
 #### Privacy of payment detection
 
@@ -1631,7 +1640,7 @@ Titles and comments of those tests that name the rate-change function may be upd
 
 ### Monthly balances (T127)
 
-T127 writes no code. The task that builds the functions meets these criteria.
+T127 wrote no code. T143 builds the functions and meets these criteria.
 
 - [ ] MB1 Exports and imports: `src/loans/index.ts` exports the five functions and four types of § Monthly balances with
       exactly those signatures, besides the names of B16, and nothing else. Imports stay as in N10. The rest of A16
@@ -1656,34 +1665,48 @@ T127 writes no code. The task that builds the functions meets these criteria.
 - [ ] MB11 First, no forecast, ended and tolerance: MC20 to MC28 give the stated results. The error of `no-forecast`
       deep-equals the one of `loanScheduleFromConfig`. A list with a `no-forecast` in it goes on with the next balance.
 - [ ] MB12 Wrong arguments and properties: each `TypeError` of "Thrown errors" is thrown, with a message that holds none
-      of the values. No function changes an argument, and all accept frozen ones. Property tests (fast-check) check
-      every T127 invariant below over the loans, series and dates of D18, with 1 to 6 balances from 0 to
-      10¹² øre and tolerances from 0 to 10⁹ øre.
+      of the values, also for an invalid `today` with an entry that would be refused. No function changes an argument,
+      and all accept frozen ones. Property tests (fast-check) check every T127 invariant below over the loans, series
+      and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ### Payment detection (T129)
 
-T129 writes no code. The task that builds the functions meets these criteria.
+T129 wrote no code. T147 builds the functions and meets these criteria.
 
 - [ ] LP1 Exports and imports (adds to the list of MB1): `src/loans/index.ts` also exports the four functions and nine types of
       § Payment detection with exactly those signatures, and nothing else. `LoanPaymentRecord` has exactly its seven
       keys, each with the type that `IngestRecord` gives it. Imports stay as in N10, and the rest of A16 (no `Date`, no `Math.random`, no floating
-      point on money, no rate literal) holds for the new code. The tests phase changes only the approved list of runtime exports.
+      point on money, no rate literal) holds for the new code. The tests phase changes two approved
+      tests, only as stated in "Approved tests that change" below.
 - [ ] LP2 Matchers: PF1 to PF6 give the stated lists: the ways to write an account number, a KID alone and inside a longer
       number, a name in the name field and in the description, and fields that are null or absent.
 - [ ] LP3 Not certain: PF7 to PF9 give one unclear record with the stated candidates and `notFound`, and no payment.
 - [ ] LP4 Which records: PF10 to PF12 give the stated results for money that comes back, for pending and vanished records, amount 0
       and another account, and for the order of the lists.
-- [ ] LP5 Due day: each row of the PD table gives the stated `dueDay`, with a tie, a shorter month and a day before the first payment.
+- [ ] LP5 Due day: PD1 to PD7 give the stated `dueDay`, with a tie, a shorter month, a day before the first payment and a loan without
+      a planned payment day.
 - [ ] LP6 Division: PS1 to PS6 give the stated parts: on time, late, early, on the day of a balance, twice in one period and
       after a missing payment.
 - [ ] LP7 Fee, rates and holidays: PS7 to PS11, PS18 and PS19 give the stated parts.
-- [ ] LP8 Not divided: PS12 to PS17 give the stated reasons, and the next balance starts the estimate afresh.
+- [ ] LP8 Not divided: PS12 to PS17 and PS20 give the stated reasons, and the next balance starts the estimate afresh.
 - [ ] LP9 Missing payments: PM1 to PM9 give the stated days.
-- [ ] LP10 Totals: PT1 to PT5 give the stated amounts and numbers, by `day` and with both ends of `days` included.
+- [ ] LP10 Totals: PT1 to PT6 give the stated amounts and numbers, by `day` and with both ends of `days` included.
 - [ ] LP11 Wrong arguments and privacy: each `TypeError` of "Thrown errors of payment detection" is thrown. With distinctive markers
       in `description`, in every value of `fields` and in the three matchers, no marker is in a message or in a result.
 - [ ] LP12 Properties: no function changes an argument, and all accept frozen ones. Property tests (fast-check) check every T129
       invariant below over the loans, series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
+
+**Approved tests that change (LP1).** MB1 says that the module exports nothing but the names of B16 and § Monthly balances. LP1 adds to
+that list, so two approved tests are wrong once the new names exist. The tests phase changes only these two, and only as stated. If any other
+approved test fails, it stops and reports it.
+
+| Approved test | Change |
+|---|---|
+| `src/loans/amortisation.exports.test.ts`, "the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS" | its list `SPEC_FUNCTIONS` also holds `findLoanPayments`, `divideLoanPayments`, `missingLoanPayments` and `totalLoanPayments` |
+| `src/loans/monthly-balances.exports.test.ts`, "exports exactly the 17 runtime names and the 25 types" | the expected names also hold these four functions and the nine types `LoanPaymentRecord`, `LoanPaymentKind`, `LoanPayment`, `LoanMatcher`, `UnclearLoanRecord`, `LoanPaymentMatches`, `LoanPaymentDivision`, `LoanDays` and `LoanPaymentTotals`: 21 runtime names and 34 types |
+
+The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match. The import and source checks of
+A16 stay as they are. They read no test file, so a test may import the type `IngestRecord` from `src/ingest/index.ts` to check `LoanPaymentRecord`.
 
 ## Invariants
 
@@ -2174,7 +2197,9 @@ from a balance of 1 200 000), here with id `loan-c` and `balance_tolerance_ore` 
 | MY8 | none | null |
 
 `compareLoanBalances`. Each row has two balances, `from` and `b`, and shows the second element of the result. Index FY.
-Loan C unless stated; its `rateSteps` are `[]` for `rows` 0, else the one step with the config rate.
+Loan C unless stated; its `rateSteps` are `[]` for `rows` 0, else the one step with the config rate. "Then" and ";" in
+the column `b` start another call with the same `from`. Where a row does not state `difference` or `large`, they follow
+from comparison rule 6.
 
 | # | Loan, `from` | `b` | Expected |
 |---|---|---|---|
@@ -2233,7 +2258,7 @@ what it names. "Payment of X" is one element in `payments` with `kind` `payment`
 | PF1 | R | payment of `loan-a` (LB fits in part, which has no effect) |
 | PF2 | `creditor_account` `"00000000001"`; `"0000 00 00001"`; `"no00 0000 0000 001"`; then R with LA's `payee_account` `"NO00 0000 0000 001"` in the config | each: payment of `loan-a` |
 | PF3 | `creditor_account` `"0000.00.00002"` | neither |
-| PF4 | description `"kid:000111."`; `"Loan 000111 January"` | each: payment of `loan-a` |
+| PF4 | description `"kid:000111."`; `"Loan 000111 January"`; `"9000111 000111"` (alone at the second place) | each: payment of `loan-a` |
 | PF5 | loan LN; name in `creditor_name` with description `""`: `"EXAMPLE LENDER AS"`; `"Another shop"`. Then `creditor_name` null with description `"to example   LENDER"`; `"GROCERY 1"`. Then `creditor_name` `"Another shop"` with description `"Example Lender"` | payment of `loan-n`; neither; payment of `loan-n`; neither; neither |
 | PF6 | `fields` `{}` and description `"GROCERY 1"`; then loan LN with `payee_name_contains` `"L\u00c5N"` and `creditor_name` `"la\u030an 1"` | neither; payment of `loan-n` |
 | PF7 | description `"9000111"`; `"0001112"`; `"000 111"`; `""`; then R with LA's `kid` `" "` | each: unclear, candidates `loan-a` and `loan-b`, each with `notFound` `["kid"]` |
@@ -2253,6 +2278,7 @@ Due days. Loan C31 and Loan Q are as above; Loan Q has payment day 15 and maps t
 | PD4 | C31 | 2030-03-01; 2030-03-15; 2030-03-16 | 2030-02-28; 2030-02-28; 2030-03-31 |
 | PD5 | C | 2029-12-01 | 2030-01-20 (the first payment) |
 | PD6 | Q | 2029-12-20 | 2029-12-15 |
+| PD7 | C with `start_date` 9999-12-25 | 9999-12-28 | none: the record is in neither list |
 
 `divideLoanPayments`. A balance is written `day: balance`, a payment `day: amount`, and a result `fee / interest / principal → balanceAfter`.
 Loan C (12 %, so 1 % a month, no fee) unless stated. Q12 is Loan Q with config rate 12 % and its fee of 5 000. Index FY.
@@ -2278,6 +2304,7 @@ Loan C (12 %, so 1 % a month, no fee) unless stated. Q12 is Loan Q with config r
 | PS17 | 2030-11-25: 100 000 | 2030-12-20: 101 001 | `above-balance` |
 | PS18 | as PS10 with a fee of 5 000 | 2030-02-20: 5 000 (only the fee); 2030-03-20: 117 110 | 5 000 / 0 / 0 → 1 111 000; 5 000 / 11 110 / 101 000 → 1 010 000 (as the forecast) |
 | PS19 | as PS18 with extras `[2030-02-20: 50 000]` | 2030-02-20: 55 000; 2030-03-20: 112 065 | 5 000 / 0 / 50 000 → 1 061 000; 5 000 / 10 610 / 96 455 → 964 545 (as the forecast) |
+| PS20 | as PS14 | 2031-01-20: 102 917; 2031-02-18: return of 102 917; 2031-02-20: 102 500. Then 2031-01-20: 102 917; 2031-02-20: 102 500; 2031-02-25: return of 102 500; 2031-03-20: 102 083 | 0 / 2 917 / 100 000 → 600 000; `return`; `after-return`. Then 0 / 2 917 / 100 000 → 600 000; `no-rate`; `return`; `no-rate` |
 
 `missingLoanPayments` for Loan C, with payments on 2030-01-20 and 2030-03-22, no balances and `days` 2030-01-01 to 2030-04-30
 unless stated. The due day is 2030-02-20 for the days 2030-02-05 to 2030-03-06, and 2030-04-20 for those from 2030-04-05 to 2030-05-05.
@@ -2303,6 +2330,7 @@ unless stated. The due day is 2030-02-20 for the days 2030-02-05 to 2030-03-06, 
 | PT3 | PS1; none; 2030-01-20 to 2030-02-19; then 2030-01-21 to 2030-02-20 | `paid` 112 000 and `interest` 12 000; `paid` 111 000 and `interest` 11 000 |
 | PT4 | PS1; three records: one in the year with candidates `loan-c` and `loan-b`, one in the year with candidate `loan-b`, one on 2031-01-01 with candidate `loan-c`; the year 2030 | `unclear` 1, `paid` 223 000 |
 | PT5 | none; none; the year 2030 | every amount and `unclear` 0 |
+| PT6 | PS1, and the same two divisions with `loanId` `loan-b` in `payment` and `from`; none; the year 2030 | as PS1 alone: `paid` 223 000, `interest` 23 000, `principal` 200 000, the others 0 |
 
 ## Config options
 
@@ -2350,7 +2378,7 @@ schedule from config):
 | `loans[].extra_payments` | list of `{date, amount_ore}` | `[]` | the plan's `extras`; entries on or before the balance date are skipped | `[{ "date": "2030-03-20", "amount_ore": 500000 }]` |
 | `loans[].payment_holidays` | list of `{from, to, kind}` | `[]` | the plan's `holidays`, and the count of remaining months; past holidays stay in the list | `[{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]` |
 
-T127 names one new option, which a task of the module `config` adds before the functions are built. It is optional,
+T127 names one option, which T142 added (`src/config/SPEC.md` § Loan balance tolerance). T143 adds none. It is optional,
 so an instance config without it still loads, and config fills in the default. It is per loan, because the difference
 between monthly and daily interest grows with the balance. With the default 0, every difference is large until the
 user of the app sets a value; the difference itself is always shown.
@@ -2455,16 +2483,15 @@ Dated plan in the schedule from config (T040):
 - Any change to the planned schedule functions (T037), the config schema (T038) or `rateSteps`.
 
 Monthly balances (T127). Later pieces, in the order in which they must be built:
-- Follow-up task: Store: keep the entered loan balances (T128). It adds a document and returns all documents of one loan
+- Done in T128: Store: keep the entered loan balances. It adds a document and returns all documents of one loan
   in the order in which they were added; it has no call that deletes or replaces one.
-- Follow-up task: Config: tolerance for the difference between a loan's balance and its forecast
+- Done in T142: Config: tolerance for the difference between a loan's balance and its forecast
   (`loans[].balance_tolerance_ore`, § Config options).
-- Follow-up task: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
-- Follow-up task: Loan command: enter and show loan balances (spec). A module of its own, with the way to withdraw a
-  day, today's date in `sync.timezone`, and what is shown without amounts.
-- Follow-up task: Loan command: the function, the entry file and the script. It also brings
-  `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
-- Follow-up task: Loans: recognise loan payments in the stored records (T129, spec), and then the task that builds it.
+- Done in T143: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
+- Done in T144 (spec only): Loan command: enter and show loan balances (`src/loan-command/SPEC.md`, LC1 to LC12).
+- The parts of that command, in the order of its § Out of scope: the function (T146), the entry file and the script (T150), and then a
+  chore that brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
+- Loans: recognise loan payments in the stored records: specified by T129, built by T147 (§ Payment detection).
 - Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `yearEndLoanBalance`.
 
 Not planned:
@@ -2475,9 +2502,8 @@ Not planned:
 - Interest by day count, and interest that has run since the last payment.
 - The planner's baseline from the entered balances (roadmap G9).
 
-Payment detection (T129). Later pieces, in the order in which they must be built; the first needs the functions of
-§ Monthly balances:
-- Follow-up task: Loans: find, divide and add up the payments on a loan (the four functions, LP1 to LP12).
+Payment detection (T129). Later pieces, in the order in which they must be built:
+- Built by T147: Loans: find, divide and add up the payments on a loan (the four functions, LP1 to LP12).
 - Follow-up task: Loan command: show the payments, what is unclear and what is missing (spec, then the command). It reads the
   records as in § How the stored records reach these functions.
 - Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `totalLoanPayments` and

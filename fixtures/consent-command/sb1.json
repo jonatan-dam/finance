@@ -1,0 +1,44 @@
+{
+  "_synthetic": true,
+  "_comment": "Setup of the examples V1 to V6, P1 to P9 and F1 to F15 (src/consent-command/SPEC.md § Synthetic examples of this section). The mark stands outside the document, because a stored document may have no other key. Every token, address, id and lifetime is invented; the lifetimes are not those of the facts.",
+  "document": {
+    "route": "sb1",
+    "current": {
+      "id": "000000000000000000000000000000a1",
+      "refreshToken": "RT-1",
+      "validUntil": "2026-03-21T10:00:00.000Z",
+      "links": [
+        { "accountId": "acc-001", "accountKey": "K-1", "matchKey": "m1" },
+        { "accountId": "acc-002", "accountKey": "K-2", "matchKey": null }
+      ]
+    },
+    "refreshing": null,
+    "unlinked": null,
+    "mayBeOpen": []
+  },
+  "facts": {
+    "api.authorize_url": { "value": "https://login.example/authorize", "unit": "text" },
+    "api.token_url": { "value": "https://login.example/token", "unit": "text" },
+    "api.client_authentication": { "value": "body", "unit": "text" },
+    "api.login_scope": { "value": "none", "unit": "text" },
+    "api.bank_parameter": { "value": "none", "unit": "text" },
+    "api.grant_refused_codes": { "value": "invalid_grant", "unit": "text" },
+    "access_token_lifetime": { "value": "5", "unit": "minutes" },
+    "refresh_token_lifetime": { "value": "20", "unit": "days" },
+    "refresh_rolls_forward": { "value": "unknown", "unit": "text" },
+    "api.refresh_end_field": { "value": "unknown", "unit": "text" }
+  },
+  "options": {
+    "authorizeUrl": "https://login.example/authorize",
+    "tokenUrl": "https://login.example/token",
+    "clientAuthentication": "body",
+    "scope": null,
+    "bankParameter": null,
+    "accessTokenMinutes": 5,
+    "refreshTokenDays": 20,
+    "refreshRollsForward": false,
+    "refreshEndField": null,
+    "grantRefusedCodes": ["invalid_grant"],
+    "requestTimeoutMs": 10000
+  }
+}

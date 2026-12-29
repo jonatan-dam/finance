@@ -190,8 +190,9 @@ is sent also when `refreshTokenUntil` has passed: that end is only the latest on
 - `token_type` is absent, null, or `bearer` in any mix of capitals.
 - `refresh_token` is absent, null, `""` or a usable token. The first three mean that the answer has none. In the answer to an exchange that gives
   "shape", because the access would end with the first access token.
-- A number of seconds is a JSON integer ≥ 0, else it counts as absent. It never makes an answer invalid, because a refused answer to a refresh can lose
-  the new refresh token.
+- A number of seconds is a JSON number whose value is an integer ≥ 0 (`240.0` is one, `240.5` is not), else it counts as absent. A very large one, such as
+  `1e300`, is only later than the end from the facts, so it changes nothing. It never makes an answer invalid, because a refused answer to a refresh can
+  lose the new refresh token.
 
 **When a token ends.** `t` is `now()`, read once, directly before the request.
 
@@ -233,6 +234,8 @@ Adapters never import each other, so this module has its own `createHttpClient`,
 - It never rejects. The time limit gives `timeout`. Every other failure gives `network`, also a body above `MAX_RESPONSE_BYTES`, counted as `send`
   delivers it; no more of it is then read.
 - Any status is a response, 3xx included. Header names are in lower case, and the body is decoded as UTF-8.
+- The consent command passes in the client of the other adapter for both routes (T134), so it does not use this one. This one is for an entry file that
+  uses only this route.
 
 #### Errors and retries
 
@@ -273,7 +276,8 @@ second part needs are in the draft.
 | `api.error_responses` | § Errors and retries | description | the general meaning of the statuses | none; first use |
 
 - **No checked fact is needed to build this part**: its tests use invented options. First use waits for the facts in the rows marked "first use".
-- **Address**: `https:`, no user name, password, query or fragment, and equal to its `URL.href`.
+- **Address**: `https:`, no user name or password, no `?` or `#` anywhere in the text, and equal to its `URL.href`. The text itself is checked, because `URL`
+  gives an empty `search` and `hash` for an address that ends with `?` or `#` [L: tried on Node.js 26.13.1 on 2026-12-28].
 - `createSb1Login` throws a `RangeError` with a fixed text when an address does not have its form, or a lifetime is not an integer ≥ 1. So the client secret
   and a token are never sent without encryption, also after a mistake in a caller.
 
@@ -314,9 +318,10 @@ Tests use a stand-in for the HTTP client that records requests, a fake clock, an
       marker, and each log entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request. The result of `loginUrl` does not
       hold the client secret.
 - [ ] LT12 **Wiring.** `createSb1Login` throws a `RangeError` whose text holds none of the options for an `authorizeUrl` or `tokenUrl` with `http:`, a user
-      name, a query or a fragment, and for a lifetime of 0, −1 or 1.5. An invalid `Date` as `refreshTokenUntil` makes `refreshTokens` reject with a
-      `RangeError` without a request. The module imports only `core`, `config`, its own files and `node:` built-ins, never `node:fs`, and does not use the
-      global `fetch`. `index.ts` exports the names of the code block in § Adapter interface and no other. Every fixture carries `"_synthetic": true`.
+      name, a password, a query, a fragment, only a `?` or `#` at its end, or a host in capitals, and for a lifetime of 0, −1 or 1.5. An invalid
+      `Date` as `refreshTokenUntil` makes `refreshTokens` reject with a `RangeError` without a request. The module imports only `core`, `config`, its own
+      files and `node:` built-ins, never `node:fs`, and does not use the global `fetch`. `index.ts` exports the names of the code block in § Adapter
+      interface and no other. Every fixture carries `"_synthetic": true`.
 
 ## Invariants
 
@@ -346,7 +351,7 @@ and its end `2026-03-21T10:00:00Z`.
 | L2 scope and bank | as L1, `scope` `syn.read`, `bankParameter` `{name: "syn_bank", value: "bank-x"}` | the text of L1 followed by `&scope=syn.read&syn_bank=bank-x` |
 | L3 exchange | code `CODE-1`; "body" / "basic" / "basic" with the id `c:1` and the secret `s+/2` | body `grant_type=authorization_code&code=CODE-1&redirect_uri=https%3A%2F%2Fapp.example%2Fcb`, followed by `&client_id=synthetic-client&client_secret=SECRET-SYNTH` / by nothing, and `authorization` is `Basic` and the base64 of `synthetic-client:SECRET-SYNTH` / the same with the base64 of `c%3A1:s%2B%2F2` |
 | L4 refresh | `RT-1`; "body" / "basic" | body `grant_type=refresh_token&refresh_token=RT-1`, then as L3 |
-| L5 end of an access token | login; `expires_in` 240 / 900 / absent / `"240"` / 0 / −1 | `10:04:00Z` / `10:05:00Z` / `10:05:00Z` / `10:05:00Z` / `10:00:00Z` / `10:05:00Z`, all on 2026-03-01 |
+| L5 end of an access token | login; `expires_in` 240 / 900 / absent / `"240"` / 0 / −1 / 240.0 / 240.5 / 1e300 | `10:04:00Z` / `10:05:00Z` / `10:05:00Z` / `10:05:00Z` / `10:00:00Z` / `10:05:00Z` / `10:04:00Z` / `10:05:00Z` / `10:05:00Z`, all on 2026-03-01 |
 | L6 end after a login | `GOOD`; without `refreshEndField` / with `syn_end` and `"syn_end": 864000` / the same with 2592000 | `2026-03-21T10:00:00Z` / `2026-03-11T10:00:00Z` / `2026-03-21T10:00:00Z` |
 | L7 end after a refresh, new token | `GOOD`; `refreshRollsForward` false / true | `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z`; both `RT-2`, `saveFirst` true |
 | L8 end after a refresh, other cases | `refreshRollsForward` true and no `refresh_token` / false, `RT-2`, `syn_end` 86400 / false, `RT-2`, `syn_end` 2592000 / true, `RT-2`, `syn_end` 2592000 | `2026-03-21T10:00:00Z` with `RT-1` / `2026-03-12T10:00:00Z` / `2026-03-21T10:00:00Z` / `2026-03-31T10:00:00Z` |
@@ -391,9 +396,9 @@ change these places in `src/config`:
 
 Follow-up tasks, in the order in which they must be built:
 
-- Follow-up task: Consent command: login and stored access for the SB1 route (spec) (T134). The command, `state`, the pasted redirect, linking, where tokens are
-  stored, the order of a refresh, and the function that builds `Sb1LoginOptions`. For linking, `Sb1Account` in the draft shows what is planned; code that links
-  accounts waits until fetching is built.
+- Specified in T134 (`src/consent-command/SPEC.md` § Login on the SB1 route): the command, `state`, the pasted redirect, linking, where tokens are stored, the
+  order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
+  tasks below. For linking, `Sb1Account` in the draft shows what is planned; code that links accounts waits until fetching is built.
 - Follow-up task: SB1 adapter: login, tokens and HTTP client (T135). LT1 to LT12.
 - Follow-up task: Config: settings of the SB1 route. § Config options, with the approved test of E12 in `src/config` that it changes.
 - Follow-up task: SB1 adapter: fetching and parsing (spec). It completes § Draft: fetching and parsing after the facts named there are checked: the real names

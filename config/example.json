@@ -8,7 +8,8 @@
       "adapter": "sb1",
       "institution": "Example Savings Bank",
       "profile": null,
-      "credentials_ref": "secret:bank-a"
+      "credentials_ref": "secret:bank-a",
+      "bank_key": "bank-x"
     },
     {
       "id": "bank-b",
@@ -105,7 +106,8 @@
         "payee_name_contains": "EXAMPLE MORTGAGE",
         "from_account": "acc-001"
       },
-      "balance_entry": "monthly_manual"
+      "balance_entry": "monthly_manual",
+      "balance_tolerance_ore": 20000
     }
   ],
   "tax": {
@@ -129,6 +131,13 @@
   "reconcile": { "transfer_match_days": 3 },
   "adapters": {
     "enable_banking": {
+      "redirect_url": "https://app.example/consent/callback",
+      "max_retries": 2,
+      "retry_backoff_ms": 1000,
+      "max_pages": 50,
+      "request_timeout_ms": 10000
+    },
+    "sb1": {
       "redirect_url": "https://app.example/consent/callback",
       "max_retries": 2,
       "retry_backoff_ms": 1000,

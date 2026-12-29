@@ -165,6 +165,8 @@ export type BankConfig = {
   readonly credentials_ref: SecretRef;
   /** The bank as the aggregator lists it; present exactly when `adapter` is `enable-banking` (T011). */
   readonly aspsp?: AspspConfig;
+  /** Names the bank within its group at the login of the SB1 route; only on a bank with `adapter` `sb1` (T154). */
+  readonly bank_key?: string;
 };
 
 /** Bank name and country at the aggregator, used to start consent (T011). */
@@ -175,9 +177,25 @@ export type AspspConfig = {
   readonly country: string;
 };
 
-/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
+/** Adapter settings by route. `enable_banking` is required when any bank uses that route (T011); `sb1` is always optional (T154). */
 export type AdaptersConfig = {
   readonly enable_banking?: EnableBankingConfig;
+  /** Settings for the SB1 route (T154). */
+  readonly sb1?: Sb1Config;
+};
+
+/** Settings for the SB1 route (`src/adapters/sb1/SPEC.md` § Config options, T154). Every field is required. */
+export type Sb1Config = {
+  /** Where the bank sends the user back after the login; the rule of `EnableBankingConfig.redirect_url`. */
+  readonly redirect_url: string;
+  /** How often a GET is sent again after a network error or 5xx; integer 0–10. */
+  readonly max_retries: number;
+  /** Wait before each of them in milliseconds; integer 0–60000. */
+  readonly retry_backoff_ms: number;
+  /** Most transaction pages per account and fetch; integer 1–1000. */
+  readonly max_pages: number;
+  /** Time limit of one HTTP request in milliseconds; integer 1–600000. */
+  readonly request_timeout_ms: number;
 };
 
 /** Settings for the Enable Banking route (`src/adapters/enable-banking/SPEC.md` § Config options, T011). */
@@ -301,6 +319,8 @@ export type LoanConfig = {
   readonly extra_payments: readonly ExtraPaymentConfig[];
   /** Planned payment holidays in date order, without overlap; `[]` when absent (T038). */
   readonly payment_holidays: readonly PaymentHolidayConfig[];
+  /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
+  readonly balance_tolerance_ore: Money;
 };
 
 /** A planned extra principal payment of `amount_ore` (> 0), paid with the first planned payment on or after `date` (T038). */
