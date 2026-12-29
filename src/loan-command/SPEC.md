@@ -421,8 +421,7 @@ and `maxScenarioBytes` are technical constants; the last two are chosen in the p
 
 Later pieces, in the order in which they must be built:
 
-- Follow-up task: Backup command: name the loan balances after a restore (`src/store/SPEC.md` § Out of scope, T128; one task can add the line about the investment entries too). Needed
-  before this command is used.
+- The line about loan balances in the output of the restore command, needed before this command is used: done in T145 (`src/backup-command/SPEC.md` § Output of a restore).
 - Follow-up task: Loan command: the function (LC1 to LC12).
 - Follow-up task: Terminal: the questions of the consent command in a module of their own. `src/consent-command/terminal.ts` and its tests move to a module with an `index.ts`, without a change in behaviour, so
   that both entry files use the same code (§ Open questions).

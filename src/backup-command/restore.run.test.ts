@@ -47,7 +47,7 @@ describe("BR5 a restore", () => {
     ["no account in the config", withoutAccounts],
   ];
   it.each(CONFIGS)(
-    "with %s: code 0, the 12 lines, one new file, and every repository reads the same",
+    "with %s: code 0, the 14 lines, one new file, and every repository reads the same",
     async (_, edit) => {
       const w = await world();
       configure(w, edit);
@@ -56,7 +56,7 @@ describe("BR5 a restore", () => {
 
       const { code, out, err } = await restore(w);
       expect([code, err]).toEqual([0, []]);
-      expect(out).toHaveLength(12);
+      expect(out).toHaveLength(14);
       expect(out).toEqual(restoredLines(statSync(w.storePath).size));
       expect(namesIn(join(w.base, "store"))).toEqual(["app.db"]);
       expect(namesIn(w.backupDir)).toEqual([NAME]);

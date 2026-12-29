@@ -133,7 +133,7 @@ describe("RP3 started with the flag and with NODE_DEBUG set: 1, an empty stdout,
 describe("RP4 a backup by the repository's own main.ts, restored by its own restore-main.ts", {
   timeout: GENEROUS_MS,
 }, () => {
-  it("with the name in the line of the first: 0, the 12 lines, one new file of mode 0600, and every repository reads the same", async () => {
+  it("with the name in the line of the first: 0, the 14 lines, one new file of mode 0600, and every repository reads the same", async () => {
     const before = await world("filled");
     const name = expectBackup(before, await runBackupEntry(before));
     const w: BackedUp = { ...before, original: moveAway(before) };
