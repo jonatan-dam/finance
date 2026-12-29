@@ -57,7 +57,7 @@ at that path.
       each of the two loans, `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all three plan steps are finished, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the schema and the required type (commit "T142: config accepts balance_tolerance_ore per loan, default 0"), and the example
   value (commit "T142: example config shows balance_tolerance_ore on one loan"). All 46 T142 tests pass.
 - BT1: `git diff main` shows only the four added lines in the two helpers. This phase changed no test, helper, fixture or SPEC.
