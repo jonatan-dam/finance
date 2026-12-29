@@ -52,9 +52,10 @@ From `src/terminal/SPEC.md` § Acceptance criteria, approved in T148 and unchang
       `consent-command.exports.test.ts` (CC1 and CC31), which changes only as § Existing rules and tests that change says.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done. The plan is ready for the plan gate: `docs/tasks/T149-plan.md`, 3 steps, no open questions.
-- **Done in the plan phase:** the plan. Commit: `T149: hand-off plan`. Before the code moves, 124 tests fail in 7 files, as the tests phase recorded; the other 26 test files of
-  `src/consent-command` pass.
+- **Phase and state:** implement phase done. All 3 steps of `docs/tasks/T149-plan.md` are finished, without a deviation.
+- **Done in the implement phase:** the code is moved. Commit: `T149: move the questions in a terminal to src/terminal`. Compared with the old code, only comments, imports and the written-out return type
+  differ. `src/consent-command/terminal.ts` is gone from git and from the disk. All 819 tests in the 33 files of the two modules pass.
+- **Done in the plan phase:** the plan. Commit: `T149: hand-off plan`.
 - **Done in the tests phase:** the approved tests and the helper are moved and changed by the table in `src/terminal/SPEC.md` § Approved tests and helpers; the stub and the new tests are written. Commit: `T149: hand-off tests`.
   - `src/terminal/terminal.exports.test.ts` (new): TQ1, TQ2, TQ3.
   - `src/terminal/terminal.hidden.test.ts` (moved, 15 blocks): TQ4.
@@ -66,9 +67,12 @@ From `src/terminal/SPEC.md` § Acceptance criteria, approved in T148 and unchang
   - `tests/helpers/terminal.ts` (changed): takes `createAsk` from `src/terminal/index.ts`. Every `expect` and the fake streams are as before.
 - Proof: 136 tests in 7 files pass with the throwaway implementation. Shown to fail: 124 on the stubs, 5 on 20 deliberate faults, 0 by the type check only. Not checked (names that existed before): 7. Slow
   (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan. The implementation deletes `src/consent-command/terminal.ts`; no test can check that it is gone and not only empty, so the review does.
-- **Failing checks:** the tests of `src/terminal`, and those of TQ9 and the imports of `main.ts` in `consent-command.exports.test.ts`, fail until the code has moved, as intended. `pnpm typecheck`,
-  `pnpm fixtures:check` and `pnpm public:check` pass.
+- **Next step:** the code review and the security review. No test can check that `src/consent-command/terminal.ts` is gone and not only empty, so the review repeats that check.
+- **Failing checks:** in `test`, 9 tests of B11 and B14 in `src/actual-sync` (2 files), which are recorded as failing in the AI sandbox only; this branch does not change that module. The other 15686 tests
+  pass. `pnpm check` would stop there, so its parts were run separately, and `test` as two halves. `typecheck`, `lint`, `format:check`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and
+  `public:check` pass.
+- **Files changed in the implement phase:** `src/terminal/terminal.ts` (moved from `src/consent-command`), `src/terminal/limits.ts`, `src/terminal/index.ts`, `src/consent-command/limits.ts`,
+  `src/consent-command/main.ts`, `docs/STATUS.md`, this file.
 - **Files changed in the plan phase:** `docs/tasks/T149-plan.md`, `docs/STATUS.md`, this file.
 - **Files changed in the tests phase:** the test files and the helper above, `src/terminal/index.ts` and `src/terminal/types.ts` (stub and types), `docs/STATUS.md`, this file. The five moved files are gone from
   `src/consent-command`.
