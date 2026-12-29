@@ -64,6 +64,11 @@ The full text is in `src/tables-command/SPEC.md` § Acceptance criteria. This ta
 - **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `src/facts/SPEC.md`, `src/facts/CLAUDE.md`, `src/planner-web/SPEC.md`,
   `src/store/SPEC.md`, `src/tax/SPEC.md`, `docs/STATUS.md`, this file.
 
+## Before first use
+- Once the entry file of the tables command exists, its check by hand. The follow-up task for the entry file writes the steps.
+
+Follow-up task: Tables command: entry file, script and check by hand
+
 ## Decisions and assumptions (with labels)
 - "One command downloads the withholding tables with a pinned checksum" is part of the goal, and the approved § Withholding tables describes the download from the
   publisher's address. So the host is no new decision. [V] (read in `docs/ROADMAP.md`, G11, and `src/store/SPEC.md`)
