@@ -1,5 +1,6 @@
 // T073 and T074 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and
 // disk; acceptance criterion CC1), and T078: the entry file main.ts, the module's one exception (§ Entry file; CC31).
+// T155: the names of the SB1 route (CC1 as amended, and SL12); their types are in sb1.types.test.ts.
 // T149: the questions in a terminal are in src/terminal, not here (src/terminal/SPEC.md, TQ9).
 // Checked over the module's source files, tests excluded. The package.json half of CC1 and CC31
 // (the script `finance:consent`, no new dependency) is not a test here: no change in src/ could make such a test
@@ -52,23 +53,33 @@ function exportedNames(text: string): string[] {
 }
 
 describe("CC1 exports", () => {
-  it("index.ts exports exactly runConsentCommand, readBankConsent and aggregatorOptions at run time", () => {
+  it("index.ts exports exactly the six functions of the SPEC at run time", () => {
     expect(Object.keys(consentCommand).sort()).toEqual([
       "aggregatorOptions",
       "readBankConsent",
+      "readSb1Consent",
+      "refreshSb1Access",
       "runConsentCommand",
+      "sb1LoginOptions",
     ]);
     for (const value of Object.values(consentCommand)) expect(typeof value).toBe("function");
   });
 
-  it("with the types counted, index.ts exports exactly those three, BankConsent and ConsentCommandIo", () => {
+  it("with the types counted, index.ts exports exactly those six and the six types of the SPEC", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
     expect(exportedNames(text).sort()).toEqual([
       "BankConsent",
       "ConsentCommandIo",
+      "Sb1Access",
+      "Sb1AccessDeps",
+      "Sb1AccessError",
+      "Sb1Consent",
       "aggregatorOptions",
       "readBankConsent",
+      "readSb1Consent",
+      "refreshSb1Access",
       "runConsentCommand",
+      "sb1LoginOptions",
     ]);
   });
 
@@ -128,10 +139,11 @@ const ALLOWED = [
   "../secret-refs/index.js",
   "../store/index.js",
   "../adapters/enable-banking/index.js",
+  "../adapters/sb1/index.js",
 ];
 
-describe("CC1 imports: only the six index files, no package and no node: built-in", () => {
-  it("every import in every source file is the module's own file or one of the six index files", () => {
+describe("CC1 imports: only the seven index files, no package and no node: built-in", () => {
+  it("every import in every source file is the module's own file or one of the seven index files", () => {
     expect(sources.map(({ file }) => file)).toContain(INDEX);
     for (const { file, text } of sources) {
       const refused = importSpecifiers(text).filter(

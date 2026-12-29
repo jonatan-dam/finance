@@ -11,7 +11,7 @@ bank's consent and links in the form that `src/ingest/SPEC.md` §Schedule takes.
 
 T070 specifies everything; the code follows in seven tasks, each tested and merged on its own (§Out of scope). It covers
 only banks with `adapter: "enable-banking"`, called "banks" below. Banks with `adapter: "sb1"` are in § Login on the SB1 route at
-the end of this file (T134), which is specified but not built yet.
+the end of this file (T134); T155 builds its first part, and no command handles these banks yet.
 
 ## Public API (TypeScript signatures)
 
@@ -20,7 +20,9 @@ the end of this file (T134), which is specified but not built yet.
 ### Consent command
 
 All exports go through `src/consent-command/index.ts`. T073 builds `readBankConsent`, `aggregatorOptions` and `BankConsent`;
-T074 adds `runConsentCommand` and `ConsentCommandIo`. A name is exported only once it is built.
+T074 adds `runConsentCommand` and `ConsentCommandIo`. A name is exported only once it is built. T155 adds `readSb1Consent`,
+`refreshSb1Access`, `sb1LoginOptions` and the types `Sb1Consent`, `Sb1Access`, `Sb1AccessError` and `Sb1AccessDeps`, whose signatures
+are in § Functions for a run.
 
 ```ts
 import type { MoneyResult } from "../core/index.js";
@@ -516,6 +518,10 @@ Details (T073):
 - The function calls `get` once and nothing else, so it changes no row. It reads no clock.
 - The result is built from `id`, `validUntil`, `accountId` and `uid` only.
 
+Details (T155): a document with its own key `route` is judged by the check of § Stored document of an SB1 bank, not by the one of
+§ Stored document. When it is valid, `consent` follows the rules above and `links` is always `[]`, whatever ids are asked for.
+Nothing changes for a document without that key.
+
 #### Output
 
 Every line of `out` and `err` is one of the forms below; `err` lines start with `finance consent: `. `<bank>` and
@@ -606,8 +612,8 @@ The module imports only the index files of `src/core`, `src/config`, `src/facts`
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. Only `main.ts` also
 imports the index file of `src/terminal` (T149). The import command (`src/import-command`) may import this module's
 `index.ts` for `readBankConsent` and `aggregatorOptions`. The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
-`readBankConsent` only. Nothing else imports it. The tasks that build § Login on the SB1 route may also import
-`src/adapters/sb1/index.ts` (T134).
+`readBankConsent` only. Nothing else imports it. From T155 on, the module may also import `src/adapters/sb1/index.ts`, for
+§ Login on the SB1 route; `main.ts` does not.
 
 The entry file `main.ts` (T078) imports only this module's `index.ts`, the index files of `src/terminal` and
 `src/adapters/enable-banking`, `node:module`, `node:path` and `node:crypto`. It is the only file of the module that uses the
@@ -700,7 +706,9 @@ load and its save, saves through a second open store.
       types `ConsentCommandIo` and `BankConsent`. The module imports only what §Imports and disk allows, and `package.json`
       has no new dependency. In T073 the exports are exactly `readBankConsent`, `aggregatorOptions` and the type
       `BankConsent`; T074 adds the other two, and its test-writer updates the test. Amended by T078: the entry file `main.ts`
-      and its script are the exception (CC31); every other file still meets this.
+      and its script are the exception (CC31); every other file still meets this. Amended by T155: the exports are exactly these
+      five names and the three functions and four types of § Functions for a run, with the signatures there, and
+      `src/adapters/sb1/index.ts` is a seventh index file that every file but `main.ts` may import.
 - [ ] CC21 Every synthetic example below passes as a test in the task that builds it, and every fixture carries
       `"_synthetic": true` where it has a place for it.
 
@@ -712,14 +720,16 @@ Also CC1 for T073's exports, and CC21 for O1 to O8 and I1 to I10.
       below 3600, else 3600. Each case of a wrong form gives `fact-invalid` with the fact's id.
 - [ ] CC13 `readBankConsent` gives the consent and links as in §Reading for an import, also for an expired consent; `null` and
       `[]` for revision 0 and after a revoke; `stored-invalid` for each broken rule of "Check on read"; and `storage` for a
-      damaged blob. Its result holds no session id and no match key.
+      damaged blob. Its result holds no session id and no match key. Amended by T155: this is about a document without its own key
+      `route`. For one with that key, SL1 and SL2 say what is `stored-invalid` and what the result is.
 - [ ] CC22 For each of its six facts, `aggregatorOptions` gives `fact-unknown` with the fact's id when the value is "unknown"
       and when the facts file does not have the id, and `fact-invalid` when the unit is `days`. With two failing facts, the
       first one in the order of the table is reported. An error has exactly the keys `kind` and `id`, and no part of a value.
 - [ ] CC23 `readBankConsent` gives links in the order asked for, one for an id asked for twice, and none for an id without a
       link. It gives `stored-invalid` for each case of "Details of the check" that is not valid, and accepts a `matchKey` of
       null and an instant that occurs twice in `mayBeOpen`. After `close()` it gives `storage`. An error has exactly the key
-      `kind`. A wrong `bankId` rejects with `RangeError`. No call changes a row.
+      `kind`. A wrong `bankId` rejects with `RangeError`. No call changes a row. Amended by T155: the first two sentences are about a
+      document without its own key `route`; the others hold for every document.
 
 ### Give a first consent (T074)
 
@@ -1147,9 +1157,9 @@ Not planned here:
 
 ## Login on the SB1 route
 
-T134 specifies this section; nothing of it is built yet. It covers banks with `adapter: "sb1"`, called "SB1 banks" here; the others are
-"aggregator banks". The same command connects both. For an aggregator bank nothing changes. For an SB1 bank the rules of § Consent command
-hold where this section says so, with what differs here. The calls to the bank are those of `src/adapters/sb1/SPEC.md` § Login and tokens. The
+T134 specifies this section. T155 builds the stored access and the refresh; no command uses them yet. The section covers banks with
+`adapter: "sb1"`, called "SB1 banks" here; the others are "aggregator banks". The same command connects both. For an aggregator bank
+nothing changes. For an SB1 bank the rules of § Consent command hold where this section says so, with what differs here. The calls to the bank are those of `src/adapters/sb1/SPEC.md` § Login and tokens. The
 decisions are in ADR 0024 (proposed).
 
 In short: a login gives a refresh token, which is stored sealed. Each import run gets a new access token with it, which is never stored. After a
@@ -1157,8 +1167,8 @@ fixed period, or when the bank refuses the refresh token, the user logs in again
 
 ### Functions for a run
 
-`src/consent-command/index.ts` also exports these four types and three functions, each once it is built. `Sb1Config` is the type of
-`adapters.sb1`, which the config task of `src/adapters/sb1/SPEC.md` § Config options adds; that task gives it its name.
+`src/consent-command/index.ts` also exports these four types and three functions (T155). `Sb1Config` is the type of `adapters.sb1`
+(`src/config/SPEC.md` § SB1 route options, T154).
 
 ```ts
 import type { BankConfig, Sb1Config } from "../config/index.js";
@@ -1374,6 +1384,43 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 - When the fact names a bank parameter and the bank has no `bank_key`, the result is `bank-key-missing`, after all facts have been read.
 - `requestTimeoutMs` is `request_timeout_ms` of the config, which `loadConfig` has checked.
 
+### Details of the stored access (T155)
+
+They settle what the four sections above leave open. No rule there changes.
+
+**Document**
+
+- The kind is decided by an own key named `route`, whatever its value: `{"route": null}` is judged as a `StoredAccess`, and is `stored-invalid`.
+  Revision 0 is the empty document for both kinds. The stored value `null` with a revision of at least 1 is `stored-invalid`.
+- The check covers the whole document, also the parts that the caller does not use. An instant may occur more than once in `mayBeOpen`.
+- Until T156, the commands judge every document by § Stored document, as they do now, so a `StoredAccess` is `stored-invalid` for them. No
+  command can save one before `give` is built for this route. No test of T155 pins this, because T156 changes it.
+
+**Refresh**
+
+- Each try of a change reads `now()` once, after its load. `now` in the tables of § Getting an access token is that value. A refusal in step 2 saves
+  nothing, so it drops no expired entry either.
+- After a `revision-conflict` in step 2, the four checks are made again on the newest document. After the third one the result is `conflict`.
+- Step 1 comes before the first load. When random bytes are missing or have another length, the promise rejects, nothing has been saved and nothing
+  is sent.
+- When `login.refreshTokens` throws, the promise rejects and step 4 is not done: the claim stays until it has run out.
+- An exception from `consents` counts as `storage`, as in "Details of a change" of § Stored document. So a wrong `bankId` gives `storage` here, while
+  the two functions that read reject.
+- The word `conflict` has two meanings in steps 4 and 5. As the result in the table of step 4 it comes from a change that **was** saved, and nothing is
+  made again. As the error of a change it means three times a `revision-conflict`, and after a grant the change is made again as step 5 says. Each
+  time, the conditions of step 4 are judged on the document that is newest then, with the same grant, claim and new id.
+- When the change of the second row of step 4 cannot be saved in 5 tries, the result is `not-saved` too.
+- A grant whose end is not after `now` is saved and its access token is returned like any other. The next call then gives `consent-expired`.
+- `cause` is the error of the adapter with only the keys of its type. The `consent` of a result is what step 4 saved.
+
+**Options**
+
+- The facts are read as in "Details (T073)" of § Start of a command. The value "unknown" is looked at before the unit, so it gives `fact-unknown` with any unit.
+  The unit of `access_token_lifetime` must be `minutes` and that of `refresh_token_lifetime` `days`; any other unit gives `fact-invalid`.
+- For the last two facts of the table a wrong unit counts as "any other form": false and null.
+- `bank.adapter` is not checked, and neither is a `bank_key` that the login does not need: it is left out of the options.
+- The function does not throw for an index from `loadFacts` or `parseFacts`. Options that it gives are accepted by `createSb1Login`.
+
 ### The commands for an SB1 bank
 
 `io.http` serves both adapters: the client of the aggregator's adapter takes every request that this adapter sends (`GET` and `POST`) and follows
@@ -1449,19 +1496,23 @@ last, and `checked, active after …`. New on `err`: `listing the accounts faile
 
 Tests use a store in a temporary directory, synthetic facts, a fixed clock, a fake `ask`, and the real adapter on a fake `HttpClient` that plays the bank.
 Every token is invented. No test sends a request outside the machine. SL1 to SL6 are for the first code task, SL7 to SL9 for the second, SL10 and SL11 for
-the third; SL12 holds for each.
+the third; SL12 holds for each. The first code task is T155. It also has CC1, CC13 and CC23 as amended, and CC21 for V1 to V6, P1 to P9 and F1 to F15.
+In its tests, what a command would save (F11, F14 and F15 among them) is saved through the store, because no command handles this route yet.
 
 - [ ] SL1 **Document.** The document `A` is read by `readSb1Consent` and `readBankConsent`. Each change of it that breaks one rule of "Check on read" gives
       `stored-invalid` from both: each key missing, one more key in each object, a wrong type, `route` `"SB1"`, an id of 31 digits, an empty token, one with
       a space and one of 8193 characters, no links, an account id or account key twice, an instant without milliseconds, and `refreshing` with `current`
       null. A token of 8192 characters is valid.
-- [ ] SL2 **Reading.** V1 to V6 give the stated results. No call changes a row, and no result holds a refresh token, a match key or a claim.
+- [ ] SL2 **Reading.** V1 to V6 give the stated results. No call changes a row, and no result holds a refresh token, a match key or a claim. For `Bank-A` both
+      functions reject with `RangeError`. With the clock of the machine after `validUntil`, V2 and V3 give the same.
 - [ ] SL3 **Options.** `sb1LoginOptions` gives P1 to P9. For each of the first eight facts, "unknown" and a missing fact give `fact-unknown` and a wrong unit
       gives `fact-invalid`, each with the full id. With two failing facts the first in the order of the table is reported. No error holds a part of a value.
 - [ ] SL4 **Refresh.** F1 to F3 give the stated document and result. At the moment of the request the stored document has the claim and still the token that
       is sent; when the function resolves it has the new token and no claim. Exactly one request is sent, and the access token is in no stored document.
 - [ ] SL5 **Failures.** F4 to F9 and F12 give the stated result, document and number of requests. A document that is not valid gives `stored-invalid`, and a
-      closed store `storage`, without a request. `JSON.stringify` and `util.inspect` of every result and error hold no token.
+      closed store `storage`, without a request. `JSON.stringify` and `util.inspect` of every result and error hold no token. Random bytes of another length,
+      for either of the two calls, make the promise reject without a save or a request. When `login` throws, the promise rejects and the stored document is `A`
+      with the claim.
 - [ ] SL6 **In between.** F10, F11 and F13 to F15 give the stated result and document, with two open stores that take turns. When the save after a grant
       fails four times and then succeeds, the result is the access token. When a process ends after the claim, another one gets `busy`, and once the claim has
       run out it sends a request with the stored token.
@@ -1483,11 +1534,15 @@ the third; SL12 holds for each.
       from the bank, no line holds one (the bank's address, with the client id and the state, aside), and no file in the store directory holds one as UTF-8.
       The module's index file exports only the names of § Public API and of "Functions for a run" that are built, and the module imports only what § Imports and
       disk allows. Every example that belongs to the task passes as a test, and fixtures carry `"_synthetic": true` where they have a place for it.
+      For T155, which writes no line, this is about the results, the errors and the log entries of the adapter: none holds a marker, except that `accessToken()`
+      gives the access token and `readSb1Consent` the account keys. The stored files are checked after each of F1 to F15.
 
 ### Invariants of this section
 
 The § Invariants above are about aggregator banks. For SB1 banks these hold, as property tests over sequences of refreshes and commands of two processes that
-take turns at every read, save and request, with a fake bank that replaces the refresh token or not, and any one request or save that fails:
+take turns at every read, save and request, with a fake bank that replaces the refresh token or not, and any one request or save that fails. T155 tests all but the
+one about `status`, `revoke` and `revoke --forget`: its sequences have refreshes, and documents that the test saves as a `give` or a `revoke` would. The later code
+tasks add their commands.
 
 - **No older token.** A stored refresh token is replaced only by the one received for it, by null after the bank refused it, or by a `give`. When no answer is
   lost, no save fails and no claim runs out, the stored token is the newest one that the bank gave for this login.
@@ -1604,8 +1659,8 @@ in NOK. `good` is a paste with the right `state` and a code. W1 and W4 to W6 are
 
 ### Config options of this section
 
-No option of its own. The table names what it reads; `src/adapters/sb1/SPEC.md` § Config options has the type and default of the first three, which a config task
-still has to add. `accounts[]`, `sync.timezone` and `store` are read as before.
+No option of its own. The table names what it reads; `src/config/SPEC.md` § SB1 route options (T154) has the type and default of the first three.
+`accounts[]`, `sync.timezone` and `store` are read as before.
 
 | Option | Use here | Synthetic example |
 |---|---|---|
@@ -1624,8 +1679,8 @@ changes. Until its task is merged, each command keeps its present behaviour for 
 
 | Code task | Rule or criterion in this SPEC | Approved test or helper |
 |---|---|---|
-| Stored access | § Public API and CC1: the lists of exports and imports | `consent-command.exports.test.ts` |
-| Stored access | § Reading for an import, CC13 and CC23: a valid `StoredAccess` is not `stored-invalid` | none: no test has a document with a key `route` |
+| Stored access (T155) | § Public API, § Imports and disk, and CC1: the lists of exports and imports | `consent-command.exports.test.ts`: the two lists of exports, the list `ALLOWED`, and the names of these tests ("those three", "the six index files"). CC31 there stays as it is |
+| Stored access (T155) | § Reading for an import, CC13 and CC23: a valid `StoredAccess` is not `stored-invalid` | none: no test has a document with a key `route` |
 | Status and revoke | § Purpose; § Start, steps 3 and 7 and the table of T077; § Status ("Without a bank on this route", "A bank in the config on another route"); § Revoke; § Output; § Messages; CC15 to CC18, CC29 and CC30 | `status.test.ts`, `status-check.test.ts`, `revoke.forget.test.ts`, `other.refusals.test.ts` and `other.output.test.ts`: `bank-a` counts there as a bank on another route |
 | Status and revoke | § Invariants, "The new commands never send a `POST`" and "`current` changes only in …": then for aggregator banks only | `give.properties.test.ts`, when its config has an SB1 bank |
 | Status and revoke | S1 to S6, R1 to R5 and E3 to E7: their lines leave out the SB1 banks of the config | `tests/helpers/consent-give.ts`, whose config has `bank-a` with the adapter `sb1`, and through it `tests/helpers/consent-entry.ts`, `entry.start.test.ts` and `entry.signals.test.ts`. Recommended: `bank-a` leaves that shared config, and only the tests that need an SB1 bank add one |
@@ -1636,8 +1691,8 @@ changes. Until its task is merged, each command keeps its present behaviour for 
 Follow-up tasks, in the order in which they must be built. Those marked (adapter) are also listed in `src/adapters/sb1/SPEC.md` § Out of scope; each is one task:
 
 - Follow-up task: SB1 adapter: login, tokens and HTTP client (T135) (adapter).
-- Follow-up task: Config: settings of the SB1 route (adapter).
-- Follow-up task: Consent command: stored access and refresh for the SB1 route. SL1 to SL6 and SL12. No command changes.
+- Follow-up task: Config: settings of the SB1 route (T154) (adapter).
+- Follow-up task: Consent command: stored access and refresh for the SB1 route (T155). SL1 to SL6 and SL12. No command changes.
 - Follow-up task: Consent command: status and revoke for the SB1 route. SL7 to SL9 and SL12.
 - Follow-up task: SB1 adapter: fetching and parsing (spec) (adapter).
 - Follow-up task: SB1 adapter: fetching and parsing (adapter). Its list of accounts is what `give` needs.

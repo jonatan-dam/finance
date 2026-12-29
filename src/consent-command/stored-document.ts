@@ -2,6 +2,16 @@
 // from index.ts. The check only answers yes or no: it never repairs, and gives no reason, because the document
 // holds secret session ids.
 import type { ConsentRecord } from "../store/index.js";
+import {
+  type Check,
+  hasShape,
+  isConsentId,
+  isFilledText,
+  isInstant,
+  isListOf,
+  isTextOrNull,
+  isUnique,
+} from "./document-shape.js";
 
 type StoredLink = {
   readonly accountId: string;
@@ -37,36 +47,6 @@ export const EMPTY: StoredConsent = { current: null, toEnd: [], mayBeOpen: [] };
 export const isEmpty = ({ current, toEnd, mayBeOpen }: StoredConsent): boolean =>
   current === null && toEnd.length === 0 && mayBeOpen.length === 0;
 
-type Check = (value: unknown) => boolean;
-
-/** True when `value` is an object with exactly the keys of `checks`, each with a valid value. */
-function hasShape<T extends object>(
-  value: unknown,
-  checks: { readonly [K in keyof T]-?: Check },
-): value is T {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const entries = Object.entries<Check>(checks);
-  if (Object.keys(value).length !== entries.length) return false;
-  const values = value as Readonly<Record<string, unknown>>;
-  return entries.every(([key, check]) => Object.hasOwn(value, key) && check(values[key]));
-}
-
-const isListOf =
-  (check: Check): Check =>
-  (value) =>
-    Array.isArray(value) && value.every((entry) => check(entry));
-
-const isFilledText: Check = (value) => typeof value === "string" && value !== "";
-const isTextOrNull: Check = (value) => value === null || typeof value === "string";
-const isConsentId: Check = (value) => typeof value === "string" && /^[0-9a-f]{32}$/.test(value);
-
-const isInstant: Check = (value) => {
-  if (typeof value !== "string") return false;
-  const date = new Date(value);
-  // toISOString() throws for an invalid date.
-  return !Number.isNaN(date.getTime()) && date.toISOString() === value;
-};
-
 const isLink: Check = (value) =>
   hasShape<StoredLink>(value, {
     accountId: isFilledText,
@@ -84,8 +64,6 @@ const isCurrent: Check = (value) =>
 
 const isSession: Check = (value) =>
   hasShape<StoredSession>(value, { sessionId: isFilledText, validUntil: isInstant });
-
-const isUnique = (texts: readonly string[]): boolean => new Set(texts).size === texts.length;
 
 /** The rules between values: `links` is not empty, and no account id, uid or session id occurs twice. */
 function isConsistent({ current, toEnd }: StoredConsent): boolean {
