@@ -1013,7 +1013,7 @@ again, because `readLoanBalances` did that. What `loanScheduleFromConfig` throws
   changes `rate.value` in the config, or has the fact checked when the loan follows a published series. A second
   rate next to it could contradict the config, and the schedule would have to choose.
 - **The day of the month** is not a config option, and nothing reminds the user. The command shows the day of each
-  loan's newest balance.
+  loan's newest balance, with its option for amounts (`src/loan-command/SPEC.md` § Show).
 
 #### Known limits of the comparison
 
@@ -2464,11 +2464,10 @@ Monthly balances (T127). Later pieces, in the order in which they must be built:
   in the order in which they were added; it has no call that deletes or replaces one.
 - Done in T142: Config: tolerance for the difference between a loan's balance and its forecast
   (`loans[].balance_tolerance_ore`, § Config options).
-- T143: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
-- Follow-up task: Loan command: enter and show loan balances (T144, spec). A module of its own, with the way to withdraw a
-  day, today's date in `sync.timezone`, and what is shown without amounts.
-- Follow-up task: Loan command: the function, the entry file and the script. It also brings
-  `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
+- Done in T143: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
+- Done in T144 (spec only): Loan command: enter and show loan balances (`src/loan-command/SPEC.md`, LC1 to LC12).
+- The parts of that command, in the order of its § Out of scope: the function, then the entry file and the script. The latter also
+  brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
 - Follow-up task: Loans: recognise loan payments in the stored records (T129, spec), and then the task that builds it.
 - Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `yearEndLoanBalance`.
 

@@ -125,7 +125,9 @@ Tests use temporary directories and invented secrets only.
       adds it to the list in the test. Amended by T090: also `src/check-command/start.ts`, the only file of that module that
       does. The test-writer of the task that builds the function (`src/check-command/SPEC.md` CK1) adds it to the list in the
       test. Amended by T118: also `src/backup-command/start.ts`, the only file of that module that does. The test-writer of T119
-      (`src/backup-command/SPEC.md` BC1) adds it to the list in the test.
+      (`src/backup-command/SPEC.md` BC1) adds it to the list in the test. Amended by T144: also `src/loan-command/start.ts`, the only
+      file of that module that does. The test-writer of the task that builds the function (`src/loan-command/SPEC.md` LC1) adds it to
+      the list in the test.
 - [ ] SR2 `openSecrets`: an unset and an empty variable give `not-configured`; a relative path and a path
       with `..` give `dir-invalid`; a missing directory gives `dir-not-found`; a regular file gives
       `dir-unreadable`; modes `0o770` and `0o702` give `dir-permissions`; `0o700`, `0o750` and `0o755` pass.
