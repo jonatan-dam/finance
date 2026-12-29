@@ -63,13 +63,25 @@ Points that the rules left open are settled in § Details of the stored access (
 - [ ] The property tests of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits at the spec gate.
-- **Done:** commit `T155: hand-off spec`. In `src/consent-command/SPEC.md`: new § Details of the stored access (T155); § Public API, § Reading for an import,
-  § Imports and disk, CC1, CC13 and CC23 brought in line; SL2, SL5 and SL12 made more exact; lines that called T154 still to do. The import rule and the state of
-  this route in `src/consent-command/CLAUDE.md`.
-- **Next step:** the spec gate, then the tests phase: SL1 to SL6, SL12, the properties, and the change of `consent-command.exports.test.ts`.
-- **Failing checks:** none known; this phase changed only text and ran no tests.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests, done; waits at the tests gate.
+- **Done:** commit `T155: hand-off tests`. Stubs of the three functions in `index.ts`, the four types in `types.ts`, and these tests in `src/consent-command/`:
+  - `sb1-document.test.ts`: SL1, every rule of "Check on read" through both functions that read, and what is valid.
+  - `sb1-read.test.ts`: SL2, V1 to V6 (CC21), CC13 and CC23 as amended: order of links, no secrets, no row changed, `RangeError`, one read, errors of the store.
+  - `sb1-options.test.ts`: SL3, P1 to P9 (CC21), each fact alone and in pairs, the form of each fact at its limits, and a property: options are accepted by `createSb1Login`.
+  - `sb1-refresh.examples.test.ts`: SL4 to SL6, F1 to F15 (CC21); SL12: each example again with markers in results, errors, log entries and stored files.
+  - `sb1-refresh.test.ts`: SL4 to SL6 and § Details of the stored access beyond the examples: the claim, what is dropped, order of the checks, exceptions, random bytes,
+    the tries of a save, saves of another process at each moment, and a process that ends after its claim.
+  - `sb1.properties.test.ts`: the properties of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`; two processes take turns.
+  - `sb1.types.test.ts`: CC1, the signatures and types (type checker).
+  - `consent-command.exports.test.ts` (approved, changed as the SPEC's table says): CC1 and SL12, the two lists of exports, the list `ALLOWED` and the names of these tests.
+  - Helper `tests/helpers/consent-sb1.ts`, fixture `fixtures/consent-command/sb1.json`.
+- Proof: 214 tests in 8 files pass with the throwaway implementation. Shown to fail: 198 on the stubs, 7 on 38 deliberate faults, 2 by the type check only. Not checked
+  (names that existed before): 7. Slow (over 1 s): the property of two processes that take turns (1.7 s; its time limit is 120 s).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test` fails in the new test files until the functions are built. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
+- **Files changed:** `src/consent-command/index.ts`, `src/consent-command/types.ts`, the test files, helper and fixture above, this file, `docs/STATUS.md`.
+- SPEC-QUESTION: What does `refreshSb1Access` give when the newest document in step 4 is a valid, not empty one of the other route? It may not be changed, so the end of a
+  grant cannot be noted. Recommended: `conflict` at once, without a save or a wait. The tests require only that no access token is given and that the document stays as it is.
 
 ## Decisions and assumptions (with labels)
 - The section is approved and gives this task SL1 to SL6 and SL12, so it has 7 criteria. The spec phase changes only the places that the table there names for "Stored access". [V] (read in `src/consent-command/SPEC.md`)
@@ -90,6 +102,9 @@ Points that the rules left open are settled in § Details of the stored access (
 - No approved test but `consent-command.exports.test.ts` changes. Checked by searching the tests for documents with a key `route`, for lists of imports and for users of the module's
   names; not by running them with the new code. `src/import-command` still uses two names of this module only. [L]
 - 7 criteria of the section and the amended CC1, CC13 and CC23, so the task is not split. No new fact or ADR is needed. [U]
+- The property about two processes counts a claim as cleared once a `give` or `revoke` has been saved: another process may then send for the new login while an earlier request is
+  still open, because § The commands for an SB1 bank clears `refreshing` there. [U]
+- The tests accept either of the two random texts as the claim and the other one as the new id. [U]
 
 ## Before first use
 - The six facts `sb1.personal_client.api.authorize_url`, `.token_url`, `.client_authentication`, `.login_scope`, `.bank_parameter` and `.grant_refused_codes` are still [?] and hold up every login and refresh. Each is checked
