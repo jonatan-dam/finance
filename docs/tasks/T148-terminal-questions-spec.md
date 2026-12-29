@@ -59,7 +59,7 @@ From `src/terminal/SPEC.md` § Acceptance criteria. T148 writes no code; T149 me
       `consent-command.exports.test.ts` (CC1 and CC31), which changes only as § Existing rules and tests that change says.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/terminal/SPEC.md` (new): the public API, the rules and limits of a question, TQ1 to TQ9, the invariants, Q1 to Q12, the approved tests that the move changes, the places in the SPEC and the
   `CLAUDE.md` of the consent command that it makes wrong, and § Out of scope. `src/terminal/CLAUDE.md` (new). Two lines in `src/loan-command/SPEC.md` point to it. Commit: `T148: hand-off spec`.
 - **Next step:** the spec gate, then T149.
