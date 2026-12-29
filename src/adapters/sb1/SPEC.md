@@ -165,8 +165,8 @@ export function createSb1Login(
 ### Login and tokens
 
 The login is the authorization code flow of OAuth 2.0. The parameter and field names below are those of RFC 6749 [L: not read again for this section].
-Whether the API uses exactly these is [?] (facts `sb1.personal_client.api.login_request` and `sb1.personal_client.api.token_answer`). They are the
-rule until a checked fact says otherwise; then this section is changed before first use.
+The developer portal shows the same names [L] (facts `sb1.personal_client.api.login_request` and `sb1.personal_client.api.token_answer`), and one more: a field
+`state` in the exchange. This adapter does not send it (§ Open questions).
 
 **Address.** `loginUrl` gives `authorizeUrl`, `?`, and these parameters in this order, in the form encoding of `URLSearchParams`: `response_type=code`,
 `client_id`, `redirect_uri`, `state`, then `scope` when it is not null, then the bank parameter when there is one. The caller makes `state` from random
@@ -250,8 +250,9 @@ Each answer to a request to `tokenUrl` is mapped in this order:
 
 - A `POST` is never sent twice: a code can be used once, and a refresh may have replaced the token. `attempts` is then 1.
 - No redirect is followed, so no token is sent to an address that an answer names.
-- Which statuses and codes the API really uses is [?] (fact `sb1.personal_client.api.error_responses`). Until then the general meaning of the statuses in
-  HTTP is used [U].
+- The API documents 429 and, for an account key that it does not know, 404 [L]. For the token address it says only that errors are often a generic message,
+  so a refused code or refresh token can also come without a code and then gives `client-error` (fact `sb1.personal_client.api.error_responses`). For all
+  other statuses the general meaning in HTTP is used [U].
 
 <a id="options-and-facts"></a>
 
@@ -259,8 +260,8 @@ Each answer to a request to `tokenUrl` is mapped in this order:
 
 The composition root reads facts and config and builds the options; the adapter never reads a fact. A fact with the value "unknown" or not in its form
 refuses the options with the id of the fact, as `aggregatorOptions` does in `src/consent-command/SPEC.md`, unless the table says otherwise. So while a needed
-fact is unknown, no login can start. The ids below start with `sb1.personal_client.`; those with `api.` are new in T133 and still [?]. The facts that only the
-second part needs are in the draft.
+fact is unknown, no login can start. The ids below start with `sb1.personal_client.`; the value and label of each are in `data/facts.json` (read from the
+developer portal on 2026-12-29). The facts that only the second part needs are in the draft.
 
 | Fact | Option or rule | Form | While it is unknown | Criteria that need it |
 |---|---|---|---|---|
@@ -285,7 +286,8 @@ second part needs are in the draft.
 
 **Read-only.** The closed list of requests of this part is: `POST` to `tokenUrl`. The second part adds only `GET` requests, by three templates (draft). The API
 documents a transfer endpoint [V] (fact `sb1.personal_client.documented_apis`); no option, type or function of this module names it. Whether a token itself can
-be limited to reading depends on the scope [?] (fact `sb1.personal_client.api.login_scope`); while that fact is unknown, no login can start.
+be limited to reading depends on the scope [?] (fact `sb1.personal_client.api.login_scope`); while that fact is unknown, no login can start. The developer
+portal names no scope and says that the tokens can be used to transfer money, so "read-only" is a property of this adapter and not of the token.
 
 ## Acceptance criteria
 
@@ -421,10 +423,12 @@ Not planned here:
 
 ## Open questions
 
-- Every fact `sb1.personal_client.api.*` is [?] (added 2026-12-28, to be checked from that day). The two tables of facts say what each one holds up. What no
-  public source gives is checked by hand by the user of the app. `docs/facts-log.md` (2026-12-28) has what a first check read; no rule here relies on it.
-- Whether a refresh gives a new period [?] (an older page said 6 months [U]), and whether the old refresh token still works after a lost answer [?]. The rules
-  above hold in both cases.
+- Most facts `sb1.personal_client.api.*` were read from the developer portal on 2026-12-29 (`docs/facts-log.md`). Of those that the login needs only
+  `login_scope` is still [?]: the owner decided to keep it unknown while no source names a scope that only reads, so no login can start.
+- Whether the exchange needs the field `state` [?]. The developer portal has it in its example, RFC 6749 does not have it, and a third-party client works
+  without it [U]. If the first login by hand is refused, this is the first thing to look at. Sending it changes approved results (LT2, L3), so it is a task of its own.
+- Whether a refresh gives a new period [?], and whether the old refresh token still works after a lost answer [?]. A refresh does give a new refresh token [L].
+  The rules above hold in both cases.
 - The open questions of the second part are at the end of the draft.
 
 <a id="draft-fetching-and-parsing"></a>
@@ -569,8 +573,8 @@ export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfi
 
 ### Fetching
 
-In this draft, `‹name›` stands for the name or place of something in the API's answer that is still unknown [?]. The facts in § Facts and options of the second
-part settle them. The follow-up spec task then replaces them by the real names.
+In this draft, `‹name›` stands for the name or place of something in the API's answer. Most of them are known since 2026-12-29: § What the checked facts settle
+has the real names and the rules of this draft that they make wrong. The follow-up spec task works them in.
 
 **Requests.** The reader sends only `GET`, to `baseUrl` followed by one of the three templates. `{account}`, `{from}` and `{to}` are replaced by the
 account key and the days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`. The headers are `accept` and `authorization: Bearer <accessToken>`. An
@@ -725,6 +729,44 @@ The rules of § Options and facts hold here too. While a needed fact is unknown,
 - `createSb1Reader` throws a `RangeError` with a fixed text when `baseUrl` or a template does not have its form.
 - The reader cannot send a `POST`. With `POST` to `tokenUrl` and `GET` for the three templates, the closed list of requests of the adapter is complete.
 
+<a id="what-the-checked-facts-settle"></a>
+
+### What the checked facts settle
+
+Read from the developer portal on 2026-12-29 (`docs/facts-log.md`). The rest of the draft was written before that. Where it differs from this section, this
+section is right, and the follow-up spec task changes the draft, its types and its examples.
+
+| In the draft | In the API |
+|---|---|
+| ‹accounts›; ‹account id›, ‹account name›, ‹account number›, ‹account currency› | `accounts`; `key`, `name`, `accountNumber`, `currencyCode` |
+| ‹booked balance›, ‹available balance›, ‹balance date› | `balance` (not stated that it is the booked one [?]), `availableBalance`, no date |
+| ‹transactions›, ‹next page› | `transactions`; there are no pages |
+| ‹transaction id›, status, ‹pending›, ‹booked› | `id`, `bookingStatus`, `PENDING`, `BOOKED` [L: only in a third-party copy of the specification] |
+| ‹amount›, ‹currency› | `amount`, a JSON number, and `currencyCode`; the API marks both as optional |
+| ‹description›, ‹counterparty name›, ‹counterparty account›, ‹transaction type› | `description`, `remoteAccountName`, `remoteAccountNumber`, `typeCode` |
+| transaction date, value date | `date`, `interestDate`, both milliseconds since 1970 |
+| booking date | not in the list; only the details of one transaction have `bookedDate` |
+
+Rules that the follow-up spec task has to change or add:
+
+1. **Balance.** There is no `GET` for the balance of one account. It is read from the answer that lists the accounts, so `balanceRequest` and its template go.
+   That answer also holds the balances of other accounts and data about the holder: only the entry of the account that was asked for may be stored.
+2. **Incomplete lists.** An answer with status 200 can lack items: `transactions` can come with `errors` (such as `CREDIT_ACCOUNTS_FAILED`), and credit cards
+   that the bank cannot fetch are left out of `accounts`, which also has `errors`. An answer with an error in `errors` must not count as complete, and an
+   account that is missing from the list must not count as closed or as having no balance.
+3. **Row limit.** `rowLimit` is the maximum number of items, and its default is not stated [?]. A long list may be cut without a sign, as § Fetching, Pages
+   already fears.
+4. **Booking date.** The default profile has `booking_date_field` `booking_date`, which the list does not have, so every booked item would give `missing-date`.
+   Either the default becomes `transaction_date`, or a request for the details of each item is added, which costs calls (rule 6).
+5. **Transaction id.** It "is not persistent, and may change over sessions" [V]. `SB1_UNSTABLE_FIELDS` keeps `transaction_id`, and the default `dedup_fields`
+   stay without it. Whether `nonUniqueId` helps is [?].
+6. **Request limit.** Normally 60 requests each hour for each API [L].
+7. **Credit cards and pension agreements.** Their key does not work in the other requests of the Accounts API [V]. Whether a card's key works for
+   transactions is [?].
+
+Still open, and only to be seen in a real answer by the user of the app, who reports the rule and never the data: the sign of money out and of a debt, how
+far back the history goes, whether both days of a window are included, and whether an account's key stays the same after a refresh and after a new login.
+
 ### Invariants of the second part
 
 - Every request to the API itself is a `GET`.
@@ -758,13 +800,14 @@ profile. `{‹x›: …}` is an object in which `x` has that value. A value in q
 
 - Out of scope: accounts in another currency than NOK, and currency conversion; splitting a window that is too long for the API, and history before the first
   window.
-- Whether pending items are delivered, and with which ids [?] (fact `sb1.personal_client.pending_transactions`).
+- The status `PENDING` exists [V]. Whether all pending items are delivered, and what stays the same when one is booked, is [?] (fact
+  `sb1.personal_client.pending_transactions`).
 - Whether an account's id changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). A stored link with an old id gives
   `client-error` [L], so the import fails and says so.
 - Whether a description stays the same when a list is fetched again [?]. If it changes, the default profile imports the item twice; the fact about the
   transaction fields decides the default before the first import.
 - Whether a large amount can come as a JSON number with an exponent [?]. It would give `invalid-amount`, never a wrong amount.
-- In which time zone a date that is a point in time is meant [?]; `sync.timezone` is used [U].
-- Developer terms, limits on requests and how far back the history goes [?] (facts `sb1.personal_client.api.request_limits` and
+- In which time zone a date that is a point in time is meant: the one example in the developer portal is midnight in Norway [L]; `sync.timezone` is used.
+- Whether the developer terms allow automatic calls, and how far back the history goes [?] (facts `sb1.personal_client.api.request_limits` and
   `sb1.personal_client.api.transaction_pages`).
 - Loan endpoints [?].

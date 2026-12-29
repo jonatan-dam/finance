@@ -19,10 +19,11 @@ Machine-readable values live in `data/facts.json` and `data/tax/<year>.json`. No
 ## 2. Bank access
 
 - **SpareBank 1 "Personlig klient"**: customers register a personal client on SpareBank 1's developer
-  portal and log in with OAuth plus BankID [V]. Access token 10 minutes, refresh token 30 days [V];
-  an older page said 6 months [U]; whether refresh rolls forward indefinitely [?]. Documented APIs:
-  Accounts, Transactions, Transfer [V]. Loans [?]. Sandbox [?]. Developer terms, rate limits, history
-  depth [?].
+  portal and log in with OAuth plus BankID [V]. Access token 10 minutes, refresh token 365 days [V,
+  read 2026-12-29; tutorials of 2024 said 30]; whether refresh rolls forward indefinitely [?].
+  Documented APIs: Accounts, Transactions, Transfer [V]. The tokens can also transfer money, and no
+  read-only scope is documented [L]. Normally 60 requests an hour for each API [L]. Loans [?].
+  Sandbox [?]. Developer terms on automatic calls, history depth [?].
 - **Enable Banking** (PSD2 aggregator): free "restricted mode" for accounts you link yourself; terms
   limit production use to evaluation or personal use of private individuals [V, terms updated
   2026-01-09]. Registered AISP supervised by FIN-FSA [V]. Tokens are signed with the app owner's own
