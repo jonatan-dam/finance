@@ -68,9 +68,9 @@ invariant below" means its § Invariants, and § names without a file are sectio
 - [ ] WT12 The examples E1 to E12 and a property test for each invariant below pass, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; waits for the plan gate.
-- **Done:** the plan `docs/tasks/T159-plan.md` (7 steps, no open questions). Commit: `T159: hand-off plan`. Before it, in the tests phase (`T159: hand-off tests`): interface
-  stubs of `runTablesCommand` and `pinnedTables` with their types, and the approved tests:
+- **Phase and state:** implement, done; all 7 steps of the plan, without deviations.
+- **Done:** `T159: one shared reader of the pinned tables values, used by the planner page` (steps 1 and 2) and `T159: tables command, the refusals, the download, its lines
+  and exit code` (steps 3 to 6). No test, helper, fixture, SPEC, fact or `package.json` was changed. The approved tests, from the tests phase:
   - `src/facts/facts.pinned-tables.test.ts`: WT2 (the table of examples, the repository's own facts, no reader outside `src/facts`) and the invariants of `pinnedTables`.
   - `src/planner-web/planner-web.startup-pinned.test.ts`: WT2 (the page uses `pinnedTables` and what it gives).
   - `src/tables-command/tables-command.exports.test.ts`: WT1.
@@ -82,11 +82,14 @@ invariant below" means its § Invariants, and § names without a file are sectio
   - `src/tables-command/run.examples.test.ts` (E1 to E12) and `src/tables-command/run.properties.test.ts` (the invariants): WT12.
 - Proof: 222 tests in 10 files pass with the throwaway implementation. Shown to fail: 217 on the stubs, 3 on 18 deliberate faults, 2 by the type check only. Not
   checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** the new tests fail on the stubs, as intended until the implement phase, so `pnpm check:fast` and `pnpm check` cannot pass yet. Run in the plan phase:
-  `pnpm test src/tables-command src/facts src/planner-web/planner-web.startup` (184 of 729 fail, 33 skipped); `typecheck` and `lint` pass. The other checks were
-  not run in this phase.
-- **Files changed (plan phase):** `docs/tasks/T159-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security pass. For the latter, `src/tables-command/output.ts` builds every line but those of `formatConfigIssues`.
+- **Failing checks:** none of this task. `pnpm check` cannot pass as one command in the AI sandbox, so its nine parts were run separately. Pass: `typecheck`, `lint`,
+  `test:tools` (474), `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`. Two parts fail there:
+  - `test` (in three shards): 9 of 16515 tests fail, all of B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` lists as failing in the sandbox only.
+  - `format:check`: one error, on a placeholder file of the sandbox (`.mcp.json`). `pnpm exec biome ci src docs data package.json` passes.
+- **Files changed (implement phase):** `src/facts/pinned-tables.ts`, `src/facts/index.ts`, `src/planner-web/run.ts`, `src/tables-command/limits.ts`,
+  `src/tables-command/output.ts`, `src/tables-command/repository.ts`, `src/tables-command/start.ts`, `src/tables-command/command.ts`, `src/tables-command/index.ts`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - T158 writes and gets approval for the section and its criteria, so the spec phase here only copies them and corrects lines that say that nothing is built yet. [U]
