@@ -43,7 +43,7 @@ say that this is done. Documentation only: no rule, criterion, example, interfac
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all four steps of the plan (commit "T151: runbook describes the loan command, specs say it is done").
 - **Next step:** review and merge gate.
 - **Failing checks:** `pnpm check` stops at `test` with 9 failures in B11 and B14 (`src/actual-sync`), which `docs/STATUS.md` lists as failing in the AI sandbox only. Typecheck, lint and format check passed before it; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`, run one by one, pass.
