@@ -68,8 +68,9 @@ invariant below" means its § Invariants, and § names without a file are sectio
 - [ ] WT12 The examples E1 to E12 and a property test for each invariant below pass, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits for the tests gate.
-- **Done:** interface stubs of `runTablesCommand` and `pinnedTables` with their types, and the tests. Commit: `T159: hand-off tests`. The test files:
+- **Phase and state:** plan, done; waits for the plan gate.
+- **Done:** the plan `docs/tasks/T159-plan.md` (7 steps, no open questions). Commit: `T159: hand-off plan`. Before it, in the tests phase (`T159: hand-off tests`): interface
+  stubs of `runTablesCommand` and `pinnedTables` with their types, and the approved tests:
   - `src/facts/facts.pinned-tables.test.ts`: WT2 (the table of examples, the repository's own facts, no reader outside `src/facts`) and the invariants of `pinnedTables`.
   - `src/planner-web/planner-web.startup-pinned.test.ts`: WT2 (the page uses `pinnedTables` and what it gives).
   - `src/tables-command/tables-command.exports.test.ts`: WT1.
@@ -81,12 +82,11 @@ invariant below" means its § Invariants, and § names without a file are sectio
   - `src/tables-command/run.examples.test.ts` (E1 to E12) and `src/tables-command/run.properties.test.ts` (the invariants): WT12.
 - Proof: 222 tests in 10 files pass with the throwaway implementation. Shown to fail: 217 on the stubs, 3 on 18 deliberate faults, 2 by the type check only. Not
   checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail on the stubs, as intended until the implement phase, so `pnpm check:fast` and `pnpm check` fail too. `typecheck`, `lint`,
-  `fixtures:check`, `secrets:scan` and `public:check` pass. `format:check` changes nothing, but inside the AI sandbox it prints that it cannot read a placeholder
-  file of the sandbox, which is not in the repository.
-- **Files changed:** `src/facts/index.ts`, `src/facts/types.ts`, `src/tables-command/index.ts`, `src/tables-command/types.ts`, the ten test files above,
-  `tests/helpers/pinned-tables.ts`, `tests/helpers/tables-command.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** the new tests fail on the stubs, as intended until the implement phase, so `pnpm check:fast` and `pnpm check` cannot pass yet. Run in the plan phase:
+  `pnpm test src/tables-command src/facts src/planner-web/planner-web.startup` (184 of 729 fail, 33 skipped); `typecheck` and `lint` pass. The other checks were
+  not run in this phase.
+- **Files changed (plan phase):** `docs/tasks/T159-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - T158 writes and gets approval for the section and its criteria, so the spec phase here only copies them and corrects lines that say that nothing is built yet. [U]
@@ -123,3 +123,9 @@ Decided in the tests phase:
   `src/backup-command/output.test.ts`)
 - When `err` throws, the remaining lines of a message of several lines are still tried. The SPEC says that such an exception is ignored. [U]
 - "White space" after the address is what `\s` matches, as in the function that `pinnedTables` replaces. [V] (read in `src/planner-web/run.ts`)
+
+Decided in the plan phase:
+- The writer that ignores exceptions and the comparison of directories are written again in this module, as in the backup command, because the SPEC allows imports from only
+  four modules. [U]
+- The page's warning about missing pinned values stays as it is: the fact id that `pinnedTables` gives is used only by the command. [V] (`src/tables-command/SPEC.md` § The
+  pinned values)
