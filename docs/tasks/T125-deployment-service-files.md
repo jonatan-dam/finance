@@ -63,12 +63,20 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. Nothing blocks the tests phase.
-- **Done:** the SPEC of T124 made exact where a test needed it, DP1 to DP12 copied here, and one open question added to the SPEC (earlier sessions).
-  The last session checked the merge of `main` into this branch and removed the OWNER line; the SPEC did not change. Commits: `T125: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for DP1 to DP12 and the invariants of `src/deployment/SPEC.md`, which read the files as text.
-- **Failing checks:** none known; no code changed, so no test was run.
-- **Files changed:** `src/deployment/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done. Nothing blocks the tests gate.
+- **Done:** the tests, in the commit `T125: hand-off tests`:
+  - `src/deployment/systemd-files.test.ts`: DP1 to DP12, one `describe` for each criterion.
+  - `src/deployment/systemd-files.properties.test.ts`: the three invariants that § Invariants gives to property tests: filling in the placeholders,
+    the order of the three services, and what each timer reaches.
+  - `tests/helpers/deployment.ts`: reads and parses the files for both; no test of its own.
+- Proof: 138 tests in 2 files pass with the throwaway implementation. Shown to fail: 138 on the stubs, 0 on 61 deliberate faults, 0 by the type check
+  only. Not checked (names that existed before): 0. Slow (over 1 s): none. ("On the stubs" is here: without the files. The 0 counts only tests
+  that the stubs had not shown to fail. A test noticed each of the 61 faults.)
+- **Next step:** the tests gate, then the plan phase for the seven files in `src/deployment/systemd/`.
+- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 new tests fail until the seven files exist, as intended. `pnpm typecheck`, `pnpm lint`,
+  `pnpm fixtures:check` and `pnpm public:check` pass. `pnpm format:check` gave one error in this session, for a file that the sandbox puts in the
+  directory and that is not in the repository; it named no file of this task.
+- **Files changed:** the three files above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T124 and adds only what is missing for a test. [U]
@@ -77,6 +85,14 @@ Not in this task:
 - The tests read the files and need no systemd, because the machine that runs the checks may not have it. A check with systemd's own tool is
   part of the check by hand. [U]
 - One test makes sure that no file starts the restore program, because only a person may do that. [U]
+
+Decided in the tests phase:
+
+- There are no stubs, because the module has no public API. So until the files exist every new test fails, and `pnpm check` with it. [U]
+- DP1 also compares the names of the sections, so a section without directives that the examples do not have is refused. [U]
+- "Holds `restore` or `pnpm`" (DP2) is checked in small letters, as the criterion writes it, in directives and not in comments. [U]
+- For "each `/` belongs to a path that starts with a placeholder" (DP12), a path is an unbroken run of the characters that a path may hold,
+  without a leading `-`. `Description=` is a directive, so a text such as `import/push` there is refused. [U]
 
 Decided in the spec phase, without an interview:
 
