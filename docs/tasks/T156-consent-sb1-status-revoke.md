@@ -56,14 +56,16 @@ revoke (T156).
       sequences of refreshes, and the test still saves what a `give` would.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; `docs/tasks/T156-plan.md` (7 steps, one open question) is ready for the plan gate.
-- **Done:** the plan (`T156: hand-off plan`). No code, test or SPEC changed.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Phase and state:** implement phase done; all 7 steps of `docs/tasks/T156-plan.md` are built.
+- **Done:** `T156: status, status --check, revoke and revoke --forget for the SB1 route`. All 1021 tests in `src/consent-command` pass.
+- **Next step:** the review and the security pass.
 - SPEC-QUESTION: when the document is of the other route or cannot be read after the refresh of `status --check`, is a `check failed` line of that refresh written too, or only the line about the document? Recommended, and used in the plan:
   both, because step 7 is about the lines of `status`. The approved tests accept both readings.
-- **Failing checks:** 121 of the 1021 tests in `src/consent-command` fail, all in the three `sb1-commands*` files, as expected before the code. `pnpm typecheck` and `pnpm lint` pass. The full `pnpm check` was not run this session.
-  An earlier session saw 9 failures outside this module, in `src/actual-sync/create-client.offline-budget.test.ts` and `create-client.download.test.ts`; a limit of the sandbox is a possible cause [U], and they were not looked into.
-- **Files changed:** `docs/tasks/T156-plan.md`, `docs/STATUS.md`, this file.
+- **Failing checks:** `pnpm check` stops at `pnpm test` in the AI sandbox: 9 of 16288 tests fail, all in `src/actual-sync/create-client.offline-budget.test.ts` (B11) and `create-client.download.test.ts` (B14).
+  `docs/STATUS.md` lists both as failing in the sandbox only. That module does not use this one. The comparison with `main` that the plan asks for was not made: the guard refused a copy of `main` in the temporary directory.
+  Types, lint and format pass, and so do `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`, each run on its own.
+- **Files changed:** in `src/consent-command/`: `bank-run.ts`, `check-sb1.ts` (new), `give.ts`, `output.ts`, `revoke.ts`, `sb1-refresh.ts`, `start.ts`, `start-steps.ts`, `status.ts`, `stored-access.ts`, `stored-changes.ts`;
+  `docs/STATUS.md`, this file. No test, helper, fixture, SPEC, `index.ts`, `types.ts` or `main.ts` changed.
 - **Approved tests** (tests phase, now frozen):
   - `src/consent-command/sb1-commands.examples.test.ts`: T1 to T17 and R6 to R19, each with the texts of the SPEC and again with markers; no line and no file of the store holds a marker or a claim (SL7, SL8, SL9, SL12, SL13); T1, T2, T8 to T10 and R6 to
     R11 without `adapters.sb1`, the facts file and the credentials (SL7, SL9); the log line of a refresh.
@@ -98,6 +100,10 @@ revoke (T156).
 - Tests phase: the new lines are in lists of forms of their own, so the approved test that reaches every form of the older lists stays as it is. [U]
 - Plan phase: `status --check` reads the facts file again for each SB1 bank that needs a request, just before it, and does not keep the one of the start. [U]
 - Plan phase: a run counts as begun from the call of `refreshTokens`, which comes right after the claim was saved. So an exception from then on gives exit code 2. [U]
+- Implement phase: the steps of the plan were built together and saved in one commit, because the types of steps 1 to 6 depend on each other. [V] (this branch)
+- Implement phase: after a refresh whose document can then not be used, both lines are written, as the plan recommends. [U]
+- Implement phase: `revoke` and `revoke --forget` drop a login in `unlinked` without a line about its end, as the SPEC says. No command can save one yet; the task for `give` should decide whether its end belongs in the line
+  about access that may last. [U]
 
 ## Before first use
 - These checks can only be done after `give` works for an SB1 bank, with the user's own access and outside this repository: whether `status --check` still says that the access is active after the counted end (T4 of the
