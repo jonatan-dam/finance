@@ -1,7 +1,7 @@
 // T156 consent command: the examples T1 to T17 and R6 to R19 of `status`, `status --check`, `revoke` and
 // `revoke --forget` (src/consent-command/SPEC.md § Synthetic examples of this section, "Commands without a login";
 // acceptance criteria SL7, SL8, SL9, SL12 and SL13). Each runs with the texts of the SPEC, and again with markers:
-// `runSb1` checks after every run that no line and no file of the store directory holds one of them.
+// `runSb1` checks after every run that no line and no file of the store directory holds one of them, or a claim.
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -100,6 +100,8 @@ type Example = {
   readonly stored?: (t: Texts) => object;
   /** The bank of `stored`, when it is not `bank-a`. */
   readonly bank?: string;
+  /** How many claims `runSb1` finds in the store and searches for; without it one for each refresh. */
+  readonly claims?: number;
 };
 
 const EXAMPLES: readonly Example[] = [
@@ -197,6 +199,7 @@ const EXAMPLES: readonly Example[] = [
     out: [...USABLE, ...NONE_B],
     said: [checkFailed("busy")],
     code: 2,
+    claims: 1,
   },
   {
     name: "T12 the token was refused before: no request, and the missing credentials do not matter",
@@ -426,6 +429,9 @@ async function play(example: Example, texts: Texts): Promise<Ran> {
   if (example.stored === undefined) expect(rowsOf(w)).toEqual(rows);
   else expect(docIn(w, example.bank)).toEqual(example.stored(texts));
   expect(ran.code).toBe(example.code);
+  // SL12: every claim was found, so `runSb1` has searched the lines and the files for it.
+  const refreshes = ran.calls.filter((call) => call === TOKEN_CALL).length;
+  expect(w.claims.size).toBe(example.claims ?? refreshes);
   return ran;
 }
 
@@ -435,7 +441,7 @@ describe("SL7, SL8, SL9, SL13: T1 to T17 and R6 to R19", () => {
   });
 });
 
-describe("SL12 secrecy: no line and no file of the store directory holds a marker", () => {
+describe("SL12 secrecy: no line and no file of the store directory holds a marker or a claim", () => {
   it.each(EXAMPLES)("$name", async (example) => {
     await play(example, MARKED);
   });

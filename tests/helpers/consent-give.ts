@@ -289,7 +289,7 @@ function storedOrNone(setup: Setup, bankId: string = BANK): StoredDoc {
 }
 
 /** The documents of every bank that has a row, of either route. */
-const allDocs = (setup: Setup): StoredDoc[] =>
+export const allDocs = (setup: Setup): StoredDoc[] =>
   existsSync(setup.storePath)
     ? consentRows(setup.storePath).map(({ bankId }) => storedOrNone(setup, bankId))
     : [];

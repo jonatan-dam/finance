@@ -56,16 +56,21 @@ revoke (T156).
       sequences of refreshes, and the test still saves what a `give` would.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; ready for the tests gate.
-- **Proof:** 316 tests in 7 files pass with the throwaway implementation. Shown to fail: 121 on the stubs, 32 on 6 deliberate faults, 0 by the type check only. Not checked (names that existed before): 163.
+- **Phase and state:** tests phase done; ready for the tests gate, round 2.
+- **Repaired after round 1 (T1, SL12):** no test searched for the claim. Now `runSb1` in `tests/helpers/consent-sb1-commands.ts` collects every claim that is in a stored document before the run, at each request and after the run, and
+  requires that no line and no file of the store directory holds one, after every run of the T156 tests. That covers the claim of the other process in T11 and the claims that the runs make themselves. Each of T1 to T17 and R6 to R19 also
+  counts the claims found: one for each refresh, one in T11 and none in the others, so the search cannot be empty by accident. A fault that writes the claim unsealed in the store file fails on this check. The property test has a fake
+  bank of its own, so there only the claims before and after each run are searched for.
+- **Proof:** 316 tests in 7 files pass with the throwaway implementation. Shown to fail: 121 on the stubs, 32 on 6 deliberate faults, 0 by the type check only. Not checked (names that existed before): 163. (All of the task, against `main`.)
+- **Proof:** 74 tests in 1 files pass with the throwaway implementation. Shown to fail: 71 on the stubs, 3 on 4 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. (This round only, the runner's base.)
 - **Tests:**
-  - `src/consent-command/sb1-commands.examples.test.ts`: T1 to T17 and R6 to R19, each with the texts of the SPEC and again with markers on the lines and in the files of the store (SL7, SL8, SL9, SL12, SL13); T1, T2, T8 to T10 and R6 to
+  - `src/consent-command/sb1-commands.examples.test.ts`: T1 to T17 and R6 to R19, each with the texts of the SPEC and again with markers; no line and no file of the store holds a marker or a claim (SL7, SL8, SL9, SL12, SL13); T1, T2, T8 to T10 and R6 to
     R11 without `adapters.sb1`, the facts file and the credentials (SL7, SL9); the log line of a refresh.
   - `src/consent-command/sb1-commands.test.ts`: each reason for `check failed` and their order, other results of the refresh, documents that change in between, exceptions, `give bank-a` (SL13); the next bank after a failure, the stop
     signal, banks that need no request (SL8); `revoke` and `revoke --forget` beyond the examples, and the import after a failed `revoke` (SL9); `no bank uses the aggregator` (CC15) and the refusals of `revoke` (CC29).
   - `src/consent-command/sb1-commands.properties.test.ts`: § Invariants of this section, with the four commands and refreshes of two processes that take turns, and one failing request or save.
   - The approved tests of CC15 to CC18, CC29 and CC30 cover the aggregator banks as before; those that had to change are below.
-- **Done:** `T156: hand-off tests`: the three test files, the helper `tests/helpers/consent-sb1-commands.ts`, and `sb1FactList` in `tests/helpers/consent-sb1.ts`. Before that `T156: tests: config without an SB1 bank for the consent tests`:
+- **Done:** this session, a second `T156: hand-off tests`: the search for claims, and `allDocs` of `tests/helpers/consent-give.ts` is exported. The first `T156: hand-off tests`: the three test files, the helper `tests/helpers/consent-sb1-commands.ts`, and `sb1FactList` in `tests/helpers/consent-sb1.ts`. Before that `T156: tests: config without an SB1 bank for the consent tests`:
   - `tests/helpers/consent-give.ts`: `world` takes the SB1 banks out of the config before the edits of a test (`withoutSb1Banks`); `withBankA(...accountIds)` puts `bank-a` in, without `adapters.sb1`. The new lines are in
     `SB1_OUT_FORMS` and `SB1_ERR_RUN_FORMS`, and the other-route line is a refusal form too. The checks of every run know a `StoredAccess`: its tokens, claim, account keys and match keys may be on no line.
   - `tests/helpers/consent-entry.ts`: `configure` takes the SB1 banks out as well.
@@ -74,7 +79,7 @@ revoke (T156).
 - **Next step:** the tests gate, then the plan phase.
 - SPEC-QUESTION: when the document is of the other route or cannot be read after the refresh of `status --check`, is a `check failed` line of that refresh written too, or only the line about the document? Recommended: both, because step 7
   is about the lines of `status`. The tests require the line about the document once, nothing on `out` for the bank, and exit code 2, so they accept both readings.
-- **Failing checks:** `pnpm typecheck`, `pnpm fixtures:check` and `pnpm test:prove` pass. `pnpm format:check` stops in this session on a placeholder file of the sandbox that is not in the repository; it names no file of this task.
+- **Failing checks:** `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm test:prove` pass. `pnpm format:check` stops in this session on a placeholder file of the sandbox that is not in the repository; it names no file of this task.
   `pnpm test` was not run on its own this session. The session before saw 9 failures outside this module, in `src/actual-sync/create-client.offline-budget.test.ts` and `create-client.download.test.ts`; a limit of the sandbox is a
   possible cause [U], and they were not looked into.
 - **Files changed:** `src/consent-command/sb1-commands.examples.test.ts`, `src/consent-command/sb1-commands.test.ts`, `src/consent-command/sb1-commands.properties.test.ts`, `tests/helpers/consent-sb1-commands.ts`,

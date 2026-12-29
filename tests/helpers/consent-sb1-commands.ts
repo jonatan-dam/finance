@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import {
+  allDocs,
   type Answer,
   BANK,
   give,
@@ -22,6 +23,7 @@ import {
   writeFacts,
 } from "./consent-give.js";
 import {
+  type AccessDoc,
   docWith,
   type FactChanges,
   newAnswer,
@@ -40,7 +42,7 @@ export const TOKEN_CALL = "POST /token";
 export const SHOWN = "2026-03-21 11:00";
 export const AFTER_END = "2026-03-25T10:00:00.000Z";
 
-/** Texts that no line and no file of the store may hold (SL12). */
+/** Texts that no line and no file of the store may hold (SL12). The claims are found by `claimsIn`. */
 export const MARKED: Texts = {
   sent: "sentmark-sl12x",
   access: "accessmark-sl12x",
@@ -100,8 +102,18 @@ export type Sb1WorldOptions = Omit<WorldOptions, "doc" | "marked"> & {
   readonly answer?: (w: World) => Reply;
 };
 
+/** A world with every claim that was in the store before or after a run, or at a request. */
+export type Sb1World = World & { readonly claims: Set<string> };
+
+/** The claims in the stored documents of all banks, opened by the test itself. A document that does not open has none. */
+const claimsIn = (setup: Setup): string[] =>
+  allDocs(setup).flatMap((doc) => {
+    const claim = (doc as unknown as Partial<AccessDoc> | null)?.refreshing?.claim;
+    return typeof claim === "string" ? [claim] : [];
+  });
+
 /** `bank-a` with two accounts before `bank-b`, the facts and the secret of both, and the clock of the examples. */
-export async function sb1World(o: Sb1WorldOptions = {}): Promise<World> {
+export async function sb1World(o: Sb1WorldOptions = {}): Promise<Sb1World> {
   const texts = o.texts ?? PLAIN;
   const doc = o.doc === undefined ? docWith(texts) : o.doc;
   const w = await world({
@@ -117,8 +129,13 @@ export async function sb1World(o: Sb1WorldOptions = {}): Promise<World> {
   putSb1Facts(w.setup, o.facts);
   putClient(w.setup, texts);
   w.clock.at = o.at ?? NOW;
-  w.agg.on.other = () => (o.answer === undefined ? newAnswer(texts) : o.answer(w));
-  return w;
+  const claims = new Set<string>();
+  w.agg.on.other = () => {
+    // The claim of a refresh is in the store now, and usually gone when the run ends.
+    for (const claim of claimsIn(w.setup)) claims.add(claim);
+    return o.answer === undefined ? newAnswer(texts) : o.answer(w);
+  };
+  return Object.assign(w, { claims });
 }
 
 export const putSb1Facts = (setup: Setup, changes: FactChanges = {}): void => {
@@ -136,25 +153,30 @@ export const docIn = (w: World, bankId: string = SB1_BANK): unknown => stored(w.
 export const rowsOf = (w: World): unknown => consentRows(w.setup.storePath);
 
 /**
- * Runs a command and checks what holds for each: no line holds a text of `texts`, and with markers no file of the
- * store directory holds one (a short plain text can be in sealed bytes by chance).
+ * Runs a command and checks what holds for each: no line holds a text of `texts` or a claim, and no file of the store
+ * directory holds a claim, or with markers a text of `texts` (a short plain text can be in sealed bytes by chance).
  */
 export async function runSb1(
-  w: World,
+  w: Sb1World,
   args: readonly string[],
   o: GiveOptions & { readonly texts?: Texts; readonly answers?: readonly Answer[] } = {},
 ): Promise<Ran> {
   const { texts = PLAIN, answers = [], ...options } = o;
+  const noteClaims = (): void => {
+    for (const claim of claimsIn(w.setup)) w.claims.add(claim);
+  };
+  noteClaims();
   const ran = await give(w, answers, { args, interactive: args[0] === "give", ...options });
+  noteClaims();
   const lines = [...ran.out, ...ran.err];
-  for (const text of textsOf(texts)) expect(lines.filter((l) => l.includes(text))).toEqual([]);
-  if (texts !== PLAIN) {
-    const names = readdirSync(w.setup.dataDir);
-    expect(names.length).toBeGreaterThan(0);
-    for (const name of names) {
-      const bytes = readFileSync(join(w.setup.dataDir, name));
-      expect(textsOf(texts).filter((text) => bytes.includes(text, 0, "utf8"))).toEqual([]);
-    }
+  for (const text of [...textsOf(texts), ...w.claims])
+    expect(lines.filter((l) => l.includes(text))).toEqual([]);
+  const sealed = [...(texts === PLAIN ? [] : textsOf(texts)), ...w.claims];
+  const names = readdirSync(w.setup.dataDir);
+  expect(names.length).toBeGreaterThan(0);
+  for (const name of names) {
+    const bytes = readFileSync(join(w.setup.dataDir, name));
+    expect(sealed.filter((text) => bytes.includes(text, 0, "utf8"))).toEqual([]);
   }
   return ran;
 }
