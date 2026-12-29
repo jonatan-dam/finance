@@ -327,9 +327,9 @@ The environment variable is `FINANCE_CONFIG`. The command has no argument. The f
 
 ## Out of scope
 
-Built later, in this order:
+The parts of the command, in the order in which they are built:
 
-- Follow-up task: Tables command: read the config and the facts and download the tables (T159, WT1 to WT12).
+- The function and `pinnedTables` (WT1 to WT12): built by T159.
 - Follow-up task: Tables command: entry file, script and check by hand. It has no task file yet. It writes its own section here first, as T120 did for the backup
   command. It decides which start options and variables of Node.js are refused, among them one that switches off the check of certificates.
 
