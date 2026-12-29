@@ -68,7 +68,7 @@ Parsing and profiles is split off: a draft without approval in the same file, fo
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate (S6); waits for the spec gate again.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the gate found two places in other specs that this change makes wrong. Both are corrected: `max_pages` in `src/config/SPEC.md` (comment and table row) has no
   effect, and `src/consent-command/SPEC.md` § Open questions says what happens while it is unknown whether an account keeps its id. `src/adapters/sb1/SPEC.md` § Acceptance
   criteria of fetching has a new table, "Other text that this section makes wrong". It also names LT12, and the comment in `src/config/types.ts`, which is code and goes to the
