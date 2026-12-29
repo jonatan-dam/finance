@@ -51,16 +51,15 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
       series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, ready for the tests gate.
-- **Done:** the interface of the four functions and nine types, and tests for LP1 to LP12. Commit: `T147: hand-off tests`.
-- **Next step:** the tests gate, then the plan phase. The four functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with
-  re-exports, and removes the imports and the lint comment that only the interface needs.
-- **Failing checks:** `pnpm test`: the new tests fail until the functions are built, as intended. Types, lint, `fixtures:check`, `secrets:scan` and
-  `public:check` pass, and the format of `src` and `tests` is right.
-- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.exports.test.ts`,
-  `src/loans/payment-detection.*.test.ts` (seven files), `tests/helpers/payment-detection.ts`, `tests/helpers/payment-detection-cases.ts`, `docs/STATUS.md`, this file.
+- **Phase and state:** plan phase done, ready for the plan gate.
+- **Done:** the plan `docs/tasks/T147-plan.md`, with 6 steps and no open question. Commit: `T147: hand-off plan`. Before it: the interface and the tests for LP1
+  to LP12 (`T147: hand-off tests`).
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan (the shared helpers).
+- **Failing checks:** `pnpm exec vitest run src/loans`: 224 tests fail until the functions are built, as intended. `pnpm typecheck` passes. The other checks were not
+  run in this phase, which changed no code.
+- **Files changed:** `docs/tasks/T147-plan.md`, `docs/STATUS.md`, this file.
 
-The tests:
+The tests (from the tests phase):
   - `src/loans/amortisation.exports.test.ts`: LP1, the runtime exports. Only the approved list grew, by the four functions; its source checks (N10, A16)
     cover the new code too.
   - `src/loans/monthly-balances.exports.test.ts`: LP1, the list of all names, now 21 runtime names and 34 types. Only the list, the titles and a comment changed.
@@ -102,6 +101,12 @@ Decided in the tests phase:
 - The tests of `divideLoanPayments`, `missingLoanPayments` and `totalLoanPayments` build their payments and divisions with a helper, so an error in one
   function does not fail the examples of another. The property tests use the functions together. [U]
 - The forecast property runs 1000 cases instead of 200, because few cases of D18 have an extra payment in a full holiday. [U]
+
+Decided in the plan phase:
+- Four new internal files (planned days, matchers, detection, division), so that the text rules and the money rules can be reviewed apart. [U]
+- The rule for which form a loan maps to is taken out of `scheduleInputFromConfig` into a helper that both use, so it is not written twice. The behaviour
+  stays the same. [U]
+- The day-number arithmetic is written again in `src/loans`, because the module may not import `src/ingest` and `src/core` has no dates yet. [V] (repository source)
 
 ## Before first use
 - Once the loan command shows payments, the user of the app checks with their own data, outside this repository, that the payments on each configured loan are recognised, above all with a `kid` rule.
