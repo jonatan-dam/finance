@@ -55,7 +55,7 @@ From `src/loans/SPEC.md` § Acceptance criteria, Monthly balances (T127). The ta
       invariant over the loans, series and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the five functions. Commits: `T143: make the document for an entered loan balance`, `T143: read the stored balances of a loan`,
   `T143: pick the balance for a day and for the end of a year`, `T143: compare each loan balance with its forecast`.
 - **Next step:** the review of the branch, then the merge gate.
