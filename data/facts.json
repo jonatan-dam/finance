@@ -2634,9 +2634,9 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2026-12-29",
+      "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "Placeholder (T157). Question: how the yearly tax of a person is rounded: the minimum deduction, ordinary income, each of the three taxes, each bracket and the total. The golden tests of the projection need it; the projection itself does not."
+      "notes": "Placeholder (T157). Question: how the yearly tax of a person is rounded: the minimum deduction, ordinary income, each of the three taxes, each bracket and the total. The golden tests of the projection need it; the projection itself does not. Searched 2026-12-29 without an answer: the regulation of 1984 on rounding was repealed from 2017 and the skattevedtak for 2027 has no rounding rule. To read next: skattebetalingsforskriften § 10-4-4 (seen only in a search result) and the regulation that repealed the one of 1984 (FOR-2016-12-09-1533)."
     },
     {
       "id": "tax.interest_deduction.timing",
