@@ -96,7 +96,7 @@ export function expectOnlyStoreIsNew(w: World, before: readonly string[]): void 
 }
 
 /**
- * Runs the command, and checks that it gives 0, exactly the 12 lines with the size of the new file, and nothing on stderr;
+ * Runs the command, and checks that it gives 0, exactly the 14 lines with the size of the new file, and nothing on stderr;
  * that the store is the only new thing in the world; and that every repository of it reads the same as the original.
  */
 export async function expectRestored(w: BackedUp, o: StartOptions = {}): Promise<void> {

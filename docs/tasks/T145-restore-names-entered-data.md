@@ -40,15 +40,21 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Lines 
 - [ ] RN5 The refusal of E18 and the error of E17 still give nothing on `out`, and their line and exit code are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Output of a restore in `src/backup-command/SPEC.md` has 14 lines, with one about loan balances and one about investments after the one about scenarios. The criteria RN1 to RN5, the list of
-  approved files that change, step R3 of the check by hand, E16, the invariants, § Out of scope and § Open questions there fit it. The specs of the store and the loan command mark the follow-up lines as
-  done. Commits: `T145: hand-off spec`, twice. The second session undid the change to the task file of T122, which the runner did not accept, and put a note about its row R3 in § Check by hand of a
-  restore.
-- **Next step:** the spec gate, then the tests phase: change the approved files that the SPEC names, and add tests for RN1 to RN3. In the code, only `restoredLines` in `src/backup-command/output.ts` has to
-  change.
-- **Failing checks:** none known. Types, lint and tests were not run: no code changed.
-- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `src/store/SPEC.md`, `src/loan-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests for RN1 to RN5. No stub changed, because the public API stays the same. Commit: `T145: hand-off tests`.
+  - `src/backup-command/restore.entered-data.test.ts` (new): RN1 (14 lines, lines 7 to 10 written out), RN2 (three stores), RN3 (the two markers).
+  - `tests/helpers/restore-command.ts`: the two new lines in `restoredLines`. So every test that compares a whole restore expects 14 lines, among them those of BR5, E16, E17 and RP4, and the property tests.
+  - `fixtures/backup-command/restore-entry-examples.json`: `out` of E29, with the test of RP12 (RN4). RP4 covers RN4 too.
+  - `src/backup-command/restore.run.test.ts`: title and number of lines of BR5. `src/backup-command/restore-entry.start.test.ts`: title of RP4. `src/backup-command/restore-entry.signals.test.ts` and
+    `tests/helpers/restore-entry.ts`: only the number in a message and in a comment.
+  - RN5 has no new test: E17 and E18 in `src/backup-command/restore.examples.test.ts` and in the tests of RP5 hold it, unchanged.
+- Proof: 73 tests in 4 files pass with the throwaway implementation. Shown to fail: 14 on the stubs, 0 on 3 deliberate faults, 0 by the type check only. Not checked (names that existed before): 59. (The
+  faults add no test to the 14 that already fail without the change. A separate run of the new file showed that RN1, RN2 and RN3 each fail on a fault of their own kind: order, a line that differs for the
+  store of version 4, and a marker in a line.)
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the tests that compare the lines of a restore fail until the two lines are in the code, as intended. `pnpm typecheck` and `pnpm fixtures:check` pass; the proof ran lint and all tests.
+- **Files changed:** `src/backup-command/restore.entered-data.test.ts`, `src/backup-command/restore.run.test.ts`, `src/backup-command/restore-entry.start.test.ts`,
+  `src/backup-command/restore-entry.signals.test.ts`, `tests/helpers/restore-command.ts`, `tests/helpers/restore-entry.ts`, `fixtures/backup-command/restore-entry-examples.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Both lines are in one task, although the investment entries belong to roadmap G12: both change the same fixed output and the same tests, and the SPEC of the store allows it [U].
@@ -66,6 +72,9 @@ Decided in the spec phase, without an interview:
 - The task file of T122 stays as it is, because a task does not change the files of other tasks. Row R3 of its table still says 12 lines; § Check by hand of a restore in the SPEC says that 14 hold, and so
   does § Before first use below. [U]
 - No fact, config option or ADR was added. No decision reserved for the owner came up. [U]
+
+Decided in the tests phase:
+- The test of BR11 in `src/backup-command/restore.errors.test.ts` still asks for at least 12 lines after a restore. The SPEC does not name that file, and the test stays right with 14, so it is unchanged. [U]
 
 ## Before first use
 - In the check by hand of the restore (R1 to R6, table in the task file of T122), step R3 gives 14 lines, not 12 (`src/backup-command/SPEC.md` § Check by hand of a restore).
