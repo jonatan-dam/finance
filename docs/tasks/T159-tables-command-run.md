@@ -70,13 +70,14 @@ invariant below" means its § Invariants, and § names without a file are sectio
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec, done; waits for the spec gate.
 - **Done:** compared the approved section (T158) with the merged code, copied WT1 to WT12, and corrected the lines that said that the function has no code or
-  is a follow-up. No rule, criterion, invariant or example changed. Commit: `T159: hand-off spec`.
+  is a follow-up. No rule, criterion, invariant or example changed. Then, after round 1 of the spec gate, corrected the list of what the page uses of
+  `src/facts` (`pinnedTables` in place of `allFacts`) and recorded which rules and lists the change touches (Decisions). Commits: `T159: hand-off spec` (two).
 - **Next step:** the spec gate, then the tests phase. `tests/helpers/tables.ts` (zips, scripted answers) and `tests/helpers/startup.ts` (pinned facts) have parts
   that the tests can use again. For `timeout`, advance the fake timers only after `io.fetch` was called: the stored file is read before the timer starts.
-- **Failing checks:** `pnpm format:check`, inside the AI sandbox only: it cannot read a placeholder file of the sandbox that is not in the repository; it names no other
-  file. `pnpm check:fast` (types pass, no test is affected), `lint`, `fixtures:check`, `secrets:scan` and `public:check` pass. The full test suite and the golden tests
-  were not run: only text changed.
-- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `src/facts/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Failing checks:** none. `pnpm check:fast` (types pass, no test is affected), `lint`, `fixtures:check`, `secrets:scan`, `public:check` and `format:check` pass;
+  inside the AI sandbox the last one also prints that it cannot read a placeholder file of the sandbox, which is not in the repository. The full test suite and the
+  golden tests were not run: only text changed.
+- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `src/facts/CLAUDE.md`, `src/planner-web/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - T158 writes and gets approval for the section and its criteria, so the spec phase here only copies them and corrects lines that say that nothing is built yet. [U]
@@ -94,6 +95,13 @@ Decided in the spec phase, without an interview:
   says. Each error of WT10 and E8 to E12 was followed through that code by reading; nothing was run. [L]
 - The approved test of the exports of `src/facts` checks that names are there, not that there are no others, so the new export does not change it. [V] (read in
   `src/facts/facts.exports.test.ts`)
+- Existing rules and lists that the change makes wrong, searched by the names `pinnedSource`, `pinnedTables`, `allFacts`, `tax.text_tables`, `no-pinned-values` and
+  `fetchWithholdingTables` in the specs, the module rules, the ADRs, the runbooks and the tests [V] (read in the repository):
+  - `src/planner-web/SPEC.md` § Used from other modules listed `allFacts`, which `run.ts` uses only in `pinnedSource`. The list now has `pinnedTables` in its place.
+    `run.ts` then imports neither `allFacts` nor the type `PinnedTablesSource` unless something else there needs it.
+  - `src/planner-web/SPEC.md` § Startup, `src/store/SPEC.md` § Out of scope and § Open questions, and `src/tax/SPEC.md` § Out of scope: amended by T158 already.
+  - No approved test and no shared helper has to change: the import test of the page allows the whole index of `src/facts` in `run.ts`, and `tests/helpers/startup.ts` uses
+    `allFacts` itself to build its facts.
 - 12 criteria about one function and its reader of facts, so the task is not split. [U]
 - The open questions of the SPEC do not block the function; the recommended answer of each is the behaviour that the SPEC describes. [U]
 - No fact, config option, dependency or ADR is added. The host is that of the approved download, and the function gets no real `fetch` in this task, so no decision reserved for the owner

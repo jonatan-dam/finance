@@ -356,8 +356,9 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
   too, for its invented entries (§ Demo with investments). The port types are
   structural, declared with the same shape in both modules. `createAccessLinkFile` is new in T032.
 - **`src/secret-refs`** (T032, new): `openSecrets` and `formatSecretError`. Only `run.ts` imports it.
-- **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
-  and `withholdingRules`. Only `run.ts` imports them.
+- **`src/facts`** and **`src/tax`**: `loadData`, `formatFactsIssues`, `pinnedTables` (T159, in place of `allFacts`, which only
+  the former function in `run.ts` used; § Startup, Withholding rules), `parseWithholdingTables` and `withholdingRules`. Only
+  `run.ts` imports them.
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
 - **`src/config`** (T014): the `planner` and `planner_web` sections. With `stored_baseline` (T132), `run.ts` also passes
   the whole config on to `src/planner-baseline`, and reads `sync.timezone` and `loans`.
