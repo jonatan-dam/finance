@@ -41,9 +41,9 @@ Not in this task:
 - Transfers of any kind.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-From `src/adapters/sb1/SPEC.md` § Fetching and parsing, which has the full rules and the examples G1 to G9 and P1 to P9. They are built by two follow-up tasks.
+From `src/adapters/sb1/SPEC.md` § Fetching, which has the full rules and the examples G1 to G9. They are built by the follow-up task "SB1 adapter: fetching".
+Parsing and profiles is split off: a draft without approval in the same file, for a spec task of its own (see Decisions).
 
-Fetching (first follow-up task):
 - [ ] SF1 **Options.** `createSb1Reader` throws a `RangeError` for each option of G1, with a text that holds none of the options, and accepts the setup.
 - [ ] SF2 **Requests.** `listAccounts` sends exactly the request of G2, and `fetchAccount` exactly the two of G2 in that order: method, address, headers, `body` null
       and `timeoutMs`. An account key with `&`, `=`, `/`, `{from}` and `$&` comes back unchanged from the query.
@@ -67,35 +67,18 @@ Fetching (first follow-up task):
 - [ ] SF12 **Wiring.** `index.ts` also exports `createSb1Reader` and the types of § Types of fetching, and no other new name. The rules of LT12 on imports, `node:fs`
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
-Parsing and profiles (second follow-up task):
-- [ ] SP1 **Shape.** Each stored text of P1 gives the named `invalid-response`. An empty list gives an empty batch with `incomplete` and `skipped` empty.
-- [ ] SP2 **Status.** The items of P2 give `booked`, `pending` or a skipped item with the reason "status".
-- [ ] SP3 **Amount and sign.** The amounts of P3 give the named øre or a skipped item with the reason "amount". With `amount_sign` "debit_positive" each sign is
-      turned around, and zero is `0` with both, never `-0`.
-- [ ] SP4 **Currency.** The items of P4 give a transaction or a skipped item with the reason "currency".
-- [ ] SP5 **Dates.** The dates of P5 give the named day in `transactionDate`, in `fields.transaction_date`, and in `bookingDate` for a booked item (null for a pending
-      one), or a skipped item with the reason "date". An `interestDate` of the same values gives `value_date` or null, and never a skipped item. The result is the
-      same with every `TZ` of the process.
-- [ ] SP6 **Fields and description.** `fields` of P6 are exactly those named, with the keys of `SB1_FIELDS` in that order, and `description` is the text named. No value
-      of `id` or `nonUniqueId` is anywhere in the result.
-- [ ] SP7 **Incomplete.** The answers of P7 give the named `incomplete`, in the order of the type, and `batch.pendingComplete` is true only when `incomplete` is empty
-      and `rules.pendingComplete` is true. An item with several faults is skipped once, with the first reason in the order status, amount, currency, date.
-- [ ] SP8 **Batch.** `window`, `accountId` and `rawRef` are those passed in, the transactions are in the order of the answer, and every item of the answer is either a
-      transaction or in `skipped`. The same input gives a deep-equal result, and the input is not changed.
-- [ ] SP9 **Balance.** `parseBalance` gives the results of P8. `amount_sign` changes none of them.
-- [ ] SP10 **Profiles.** `checkBank` gives the results of P9, the first error in the order of § Profiles, and exactly the default profile for `profile: null`.
-- [ ] SP11 **Secrecy and wiring.** With markers in every text of a stored answer, no error and no entry of `skipped` holds one. `index.ts` also exports the names of
-      § Types of parsing and profiles, and no other new name. The rules of LT12 on imports hold for the new files. Every fixture carries `"_synthetic": true`.
-
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the draft in `src/adapters/sb1/SPEC.md` is now § Fetching and parsing, with types, rules, criteria (SF1 to SF12, SP1 to SP11), invariants and synthetic examples;
-  § What the checked facts settle is worked in and removed. The follow-up list there is in build order. Three new [?] facts. Commit: "T160: hand-off spec".
-- **Next step:** the spec gate. After the merge: a task for the first follow-up line, "SB1 adapter: fetching", then "SB1 adapter: parsing and profiles".
-- **Failing checks:** none that this task causes. In the AI sandbox `pnpm test` has 9 failing tests in `src/actual-sync` (B11 and B14), which `docs/STATUS.md` lists as failing there only.
-  Passed: the tests of `src/adapters/sb1`, `src/facts` and the SB1 part of `src/consent-command`, and the checks of fixtures, secrets and public text. Types and lint were not
-  run, because no code changed.
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/ingest/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
+- **Phase and state:** spec phase done, after a split; waits for the spec gate.
+- **Done:** the runner refused the last session because this task had 23 criteria (at most 12). It now has 12, SF1 to SF12, unchanged: `src/adapters/sb1/SPEC.md`
+  § Fetching, with its types, rules, options, invariants and examples, and a short section with the rules for incomplete answers that bind later parts. Parsing and
+  profiles stands in § Draft: parsing and profiles, marked as not approved, with its former criteria as a proposal. It has two follow-up tasks in § Out of scope there
+  (spec, then code). The module's `CLAUDE.md` and the lines in three other specs agree with that. Commit: "T160: hand-off spec".
+- **Next step:** the spec gate. After the merge: a task for "SB1 adapter: fetching", and one for "SB1 adapter: parsing and profiles (spec)", which can start from the draft.
+- **Failing checks:** none that this task causes. `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail, as they do inside the AI sandbox (`docs/STATUS.md`); the other
+  16506 pass. `pnpm format:check` stops on a placeholder file that the sandbox puts in the root and cannot read; it reports nothing else. The checks of fixtures, secrets
+  and public text pass. Types and lint were not run, because no code changed.
+- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`,
+  `data/facts.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The names, dates, limits and missing items come from the developer portal. [V] or [L], as each fact in `data/facts.json` says (`docs/facts-log.md`, 2026-12-29)
@@ -108,9 +91,14 @@ Parsing and profiles (second follow-up task):
 - No new dependency, host, port or secret is needed: the host is the one of the login. [L]
 
 Decided in the spec phase, without an interview:
-- 23 criteria, divided over two follow-up tasks, as the goal asks when there are more than 12: fetching (SF1 to SF12) and parsing with profiles (SP1 to SP11). Each can be
-  tested and merged on its own. `give` needs only the first. [U]
-- The section keeps the anchor `draft-fetching-and-parsing`, because this task file names it, and gets `fetching-and-parsing` beside it. [U]
+- Split after the runner's check of the size (23 criteria, at most 12 in one task). This task keeps fetching (SF1 to SF12); parsing and profiles goes to a follow-up spec
+  task. This differs from the goal, which asks for both in one approved section: the points of the goal about dates, the default profile, the unstable fields, and how
+  amounts and currency are read are worked out, but only as a draft, and are not approved with this task. `give` needs only fetching, so nothing is held up. [U]
+- The former criteria SP1 to SP11 were never approved. They stay in the draft as a proposal, so that the follow-up spec task can check them and does not start again. [U]
+- The rules for an incomplete answer that later parts must follow stand in § Fetching and are part of the approval, because they follow from what is stored. [U]
+- The section keeps the anchor `draft-fetching-and-parsing`, because this task file names it, and gets `fetching` beside it. [U]
+
+Decided for the draft, so only a proposal, which the follow-up spec task can still change:
 - `bookingDate` is the day the transaction was performed, and `transaction_date` is the only `booking_date_field` that this route accepts. The API selects by that day [V], so
   only that day is whole within a window, which the keys of ingest need. An item booked on a later day is matched to its pending version by the approved rules of ingest, as
   long as the window still covers it; the SPEC says what `overlap_days` must cover. [U]
@@ -123,20 +111,22 @@ Decided in the spec phase, without an interview:
   names. [U]
 - An item that cannot be read with certainty (status, amount, currency or date) is skipped and named, and the answer is then incomplete. It does not refuse the whole answer, as
   the draft and the other route do: one odd item would otherwise stop the account for as long as the window covers it. Nothing is guessed. [U]
+- Balances are named `balance` and `availableBalance`, as in the API, and not "booked": whether `balance` is the booked one is unknown. [?]
+- The setup errors have the field `bank` and not `bankId`: an approved test of this module refuses names that look like BankID. [V] (read in `sb1.invariants.test.ts`)
+
+Decided for fetching and what follows from it:
 - An incomplete answer is imported, and the caller must not move the imported day. That needs a change in `src/ingest`, which the spec of its route makes. While it lasts, the
   approved alert "import stopped" tells the user. [U]
 - The reader always sends a `rowLimit` of its own, from a new fact, and a list with that many items counts as cut. The default of the API is unknown [?], so without this a cut
   could not be seen. While the fact is unknown, nothing is fetched. [U]
 - The stored answer with transactions is the body unchanged, inside a small wrapper with the row limit that was sent, so that a later change of the option cannot hide a cut. The
   stored balance has three members of one entry and nothing else. [U]
-- Balances are named `balance` and `availableBalance`, as in the API, and not "booked": whether `balance` is the booked one is unknown. [?]
 - Credit cards and pension agreements are recognised by the missing `owner` [V], counted, and not listed. Whether a card's key works for transactions is unknown [?], and an empty
   list would look like a card without purchases. A follow-up spec brings cards once the fact is checked. [U]
 - `max_pages` in the config has no effect on this route. It stays required, because taking it out would make existing configs invalid. [U]
-- The setup errors have the field `bank` and not `bankId`: an approved test of this module refuses names that look like BankID. [V] (read in `sb1.invariants.test.ts`)
 - Three new facts with the label [?]: `sb1.personal_client.api.row_limit`, `.card_transactions` and `.non_unique_id`. None holds up building; the first one holds up fetching. [U]
-- Small edits outside the module bring other specs in line: `src/consent-command/SPEC.md` and `src/ingest/SPEC.md` no longer call this part a draft. No rule or criterion changes
-  there. [U]
+- Small edits outside the module bring other specs in line: `src/consent-command/SPEC.md`, `src/ingest/SPEC.md` and `src/import-command/SPEC.md` say that fetching is specified
+  and parsing a draft. No rule or criterion changes there. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository; only the rule is reported, never the data: the sign of money out and of a debt, how far back the

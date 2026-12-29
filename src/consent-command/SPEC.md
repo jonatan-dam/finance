@@ -1467,7 +1467,7 @@ client id and secret come from `createClient` with the text of the bank's `crede
 | `revoke --forget` | as now | an SB1 bank is a configured bank |
 
 **`give`** has the steps of § Give and renew, with these differences. The accounts come from the adapter's list of accounts, which is specified
-(`src/adapters/sb1/SPEC.md` § Fetching and parsing, T160) and not built yet, so this command is built after that part.
+(`src/adapters/sb1/SPEC.md` § Fetching, T160) and not built yet, so this command is built after that part.
 
 1. *Start, address and paste.* `loginUrl` makes the address; no request is sent. The rules for the address and the paste are unchanged, with
    `adapters.sb1.redirect_url`. The redirect has the parameters `code` and `state` after an approval [L]; that it has `error` after a refusal is [?]
@@ -1806,11 +1806,12 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: Config: settings of the SB1 route (T154) (adapter).
 - Follow-up task: Consent command: stored access and refresh for the SB1 route (T155). SL1 to SL6 and SL12. No command changes.
 - Follow-up task: Consent command: status and revoke for the SB1 route (T156). SL7 to SL9, SL12 and SL13.
-- Follow-up task: SB1 adapter: fetching and parsing (spec) (T160) (adapter).
+- Follow-up task: SB1 adapter: fetching (spec) (T160) (adapter).
 - Follow-up task: SB1 adapter: fetching (adapter). Its list of accounts is what `give` needs.
 - Follow-up task: Consent command: give on the SB1 route. SL10, SL11 and SL12. Its spec phase adapts step 5 of `give` to the approved list of accounts
   (`Sb1AccountList`): what it says about credit cards and pension agreements, which are only counted, and about a list that is incomplete. An account that is
   missing from an incomplete list must not lose its link without a word. It also gets the function that builds `Sb1ReaderOptions` from facts and config.
+- Follow-up task: SB1 adapter: parsing and profiles (spec) (adapter). `give` does not wait for it.
 - Follow-up task: SB1 adapter: parsing and profiles (adapter).
 - Follow-up task: Ingest: route for the SB1 adapter (spec, then code) (adapter). It takes the consent, the links and a function that gives the access token, and maps
   `Sb1AccessError` to its own outcomes.

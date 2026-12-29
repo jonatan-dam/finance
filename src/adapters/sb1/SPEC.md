@@ -1,7 +1,8 @@
 # Adapter: SpareBank 1 Personlig klient: specification
 
-T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching and parsing at the end of this
-file: fetching (SF1 to SF12) and parsing with profiles (SP1 to SP11). It is not built yet, and has its own types, criteria, invariants and examples.
+T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching
+(SF1 to SF12). It is not built yet, and has its own types, criteria, invariants and examples. The third part, parsing and profiles, is only a draft at the end of this
+file (§ Draft: parsing and profiles). It is not approved, and nothing is built from it before a follow-up spec task (§ Out of scope).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -328,7 +329,7 @@ Tests use a stand-in for the HTTP client that records requests, a fake clock, an
 ## Invariants
 
 These are the invariants of the first part, and hold for the second one too where they speak of the whole adapter. Those of the second part are in § Invariants of
-fetching and parsing.
+fetching.
 
 - Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The only request of this part is a `POST` to `tokenUrl`.
 - Never sees BankID credentials; the browser login is done by the user of the app.
@@ -381,7 +382,7 @@ synthetic. The limits are technical and not the bank's. The login uses `redirect
 | `adapters.sb1.request_timeout_ms` | integer 1 to 600000 | required in `adapters.sb1` | Time limit of one request | `10000` |
 | `banks[].bank_key` | text `^[A-Za-z0-9._-]{1,64}$`; refused for another adapter than `sb1` | absent | Names the bank within the group at the login. When the fact `sb1.personal_client.api.bank_parameter` names a parameter, a bank without it is refused at the login; when the fact is `none`, it is not sent | `"bank-x"` |
 | `banks[].credentials_ref` (existing) | SecretRef | required | Names the secret with the client id and the client secret, one on each line (§ Client id and secret) | `"secret:bank-a"` |
-| `banks[].profile` (existing) | id or null | required | null gives the default profile of this route (§ Profiles). A profile of its own names fields of `SB1_FIELDS` and a balance of `SB1_BALANCE_TYPES` | `null` |
+| `banks[].profile` (existing) | id or null | required | null gives the default profile of this route. What that is, and which fields a profile of its own can name, is still a draft (§ Draft: parsing and profiles) | `null` |
 
 **What that config task changed** (done in T154; the table is the plan as T133 made it). T135 changed nothing in `src/config`. The config task did, and one approved test
 became wrong with it:
@@ -404,15 +405,17 @@ Follow-up tasks, in the order in which they must be built:
 
 - Specified in T134 (`src/consent-command/SPEC.md` § Login on the SB1 route): the command, `state`, the pasted redirect, linking, where tokens are stored, the
   order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
-  tasks below. For linking, § Fetching and parsing has `Sb1Account`; code that links accounts waits until fetching is built.
-- Done: login, tokens and HTTP client (T135, LT1 to LT12), the settings in the config (T154), and the spec of fetching and parsing (T160).
+  tasks below. For linking, § Fetching has `Sb1Account`; code that links accounts waits until fetching is built.
+- Done: login, tokens and HTTP client (T135, LT1 to LT12), the settings in the config (T154), and the spec of fetching (T160).
 - Follow-up task: SB1 adapter: fetching. `createSb1Reader`, SF1 to SF12. `give` needs its list of accounts, so `give` can be built after it
-  (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to that task.
-- Follow-up task: SB1 adapter: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11. After fetching, whose types it uses.
+  (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
+- Follow-up task: SB1 adapter: parsing and profiles (spec). It checks § Draft: parsing and profiles, changes it where needed, and gives it acceptance criteria. It needs
+  only the types and the stored texts of § Fetching, so it does not have to wait for the code of fetching.
+- Follow-up task: SB1 adapter: parsing and profiles. The code of that spec: `parseTransactions`, `parseBalance` and `checkBank`. After fetching, whose types it uses.
 - Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`, then its code. It settles:
   - incomplete answers: the batch is imported, `importedTo` stays where it is, and the outcome of the run says so (§ Incomplete answers). `BankRoute` and
     `importStored` have no place for that today, so this changes approved text and tests of `src/ingest`;
-  - the quota: how many fetches a day `sb1.personal_client.api.request_limits` allows, with the table of § Fetching, Number of requests;
+  - the quota: how many fetches a day `sb1.personal_client.api.request_limits` allows, with the table of § Requests and answers, Number of requests;
   - which `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
 - Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
   makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
@@ -439,19 +442,18 @@ Not planned here:
   without it [U]. If the first login by hand is refused, this is the first thing to look at. Sending it changes approved results (LT2, L3), so it is a task of its own.
 - Whether a refresh gives a new period [?], and whether the old refresh token still works after a lost answer [?]. A refresh does give a new refresh token [L].
   The rules above hold in both cases.
-- Those of the second part are in § Open questions of fetching and parsing.
+- Those of the second part are in § Open questions of fetching, and those of the third part in its draft.
 
 <a id="draft-fetching-and-parsing"></a>
-<a id="fetching-and-parsing"></a>
+<a id="fetching"></a>
 
-## Fetching and parsing
+## Fetching
 
-Specified in T160, not built yet. It has two parts, each a task of its own (§ Out of scope): **fetching** (`createSb1Reader`, SF1 to SF12), and **parsing and
-profiles** (`parseTransactions`, `parseBalance`, `checkBank`, SP1 to SP11).
+Specified in T160, not built yet: `createSb1Reader`, SF1 to SF12. `Sb1Reader` lists the accounts, sends the requests for one account, and gives texts that the caller
+stores before anything is parsed. It never parses a transaction: turning the stored texts into the shared types of `src/core/SPEC.md` § Adapter output types is the third
+part (§ Draft: parsing and profiles). Fetching can be built, tested and merged without that part.
 
-`Sb1Reader` sends the requests and gives texts that the caller stores before anything is parsed. `parseTransactions` and `parseBalance` turn stored texts into
-the shared types of `src/core/SPEC.md` § Adapter output types. The names of the API below are from the developer portal, read on 2026-12-29 [V] (facts
-`sb1.personal_client.api.*`), unless a label says otherwise.
+The names of the API below are from the developer portal, read on 2026-12-29 [V] (facts `sb1.personal_client.api.*`), unless a label says otherwise.
 
 ### Types of fetching
 
@@ -545,6 +547,213 @@ export function createSb1Reader(
 ): Sb1Reader;
 ```
 
+### Requests and answers
+
+**Requests.** The reader sends only `GET`, without a body, with the headers `accept` and `authorization: Bearer <accessToken>` and with `requestTimeoutMs`:
+
+- **Accounts**: `baseUrl` + `accountsRequest`. The API has no `GET` for the balance of one account, so this request also gives the balance.
+- **Transactions**: `baseUrl` + `transactionsRequest` + `&rowLimit=` + `rowLimit`. `{account}`, `{from}` and `{to}` are replaced by the account key and the two
+  days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`.
+
+**Checks before a request.** An access token is usable as in § Login and tokens, Token answer. An account key is usable when it is a text of 1 to 512 characters
+from `!` to `~`. `listAccounts` gives `access-refused` for a token that is not usable. `fetchAccount` checks in this order, and each failure gives its error for
+both parts and sends nothing: the token (`access-refused`); the window (`invalid-window` when a day is not a real date `YYYY-MM-DD`, or `from` is after `to`);
+the account key (`invalid-link`).
+
+**`listAccounts`.** The body is an object with a list `accounts`. A body that is not JSON gives `invalid-response` "json"; one without the list, or in which two
+entries have the same usable `key`, gives "shape". Each entry is judged in this order:
+
+1. It is not an object, or its `key` is not a usable account key: left out and counted in `accountsWithoutKey`.
+2. Its `owner` is not an object: left out and counted in `accountsWithoutOwner`. Credit cards and pension agreements have no `owner`, and their key does not
+   work in the other requests of the Accounts API. Whether it works for transactions is unknown [?] (fact `sb1.personal_client.api.card_transactions`), and an
+   empty list would look like a card without purchases. So this route refuses them until that is checked (§ Out of scope). Of `owner` only this is looked at;
+   nothing in it is read.
+3. Else it is an account of the list. That covers accounts in NOK and in another currency, BSU and ASK accounts, as far as `accountsRequest` asks for them.
+
+The members of an account:
+
+- `currency` is `currencyCode` when it matches `^[A-Z]{3}$`, else null. An account in another currency is listed, so that the caller can say why it cannot be linked.
+- `name` is `name`: characters of the Unicode categories C, Zl and Zp are removed, the rest is trimmed and cut to 40 code points. Empty or not a text gives null.
+- `numberEnd` is the last 4 characters of `accountNumber`, after white space and dots are removed, when the rest is 8 to 64 characters from `[A-Za-z0-9]`; else
+  null.
+- `matchKey` equals `accountKey` when `accountKeyStable` is true, else null. The user then confirms each link again after a new login (T134).
+
+`incomplete` is true when the body has errors (next paragraph). The accounts that did arrive are given all the same.
+
+**Errors in an answer.** An answer with status 200 can lack items and say so in `errors`. A body *has errors* unless its `errors` is absent, null or an empty
+list. Every other value counts, also a text, because the examples of the API show both a list and a text. What it holds is never read, logged or returned.
+
+**`fetchAccount`.** First the transactions, then the balance.
+
+- Transactions: the body must be JSON (else "json"). Nothing else in it is checked: a list with `errors`, a cut list and a body of another shape are stored too,
+  and are judged only when they are parsed (§ Incomplete answers). So nothing that arrived is lost.
+- Balance: the list of accounts is asked for. The body gives "json" or "shape" as in `listAccounts`, except that only the entries whose `key` is the account key
+  are looked at: none gives `account-not-listed`, two or more give "shape". `errors` do not matter here when the account is there, and neither does its `owner`.
+- After `access-refused` for the transactions the balance gets the same error without a request. After any other error the balance is still asked for.
+
+**Errors of a `GET`.** Each answer is mapped in this order: a transport failure gives `network`; 2xx is read as above; 429 gives `rate-limited`, with
+`retryAfterSeconds` as in § Errors and retries; 401 gives `access-refused`; 5xx gives `server-error`; every other status, also 403, 404 and 3xx, gives
+`client-error` with that status and `code` null. A `GET` is sent again after `network` or `server-error`, at most `maxRetries` times, each time after
+`sleep(retryBackoffMs)`. `attempts` is the number of requests sent. No other error is tried again, and no redirect is followed.
+
+**Number of requests.** The quota is counted for each API [L] (fact `sb1.personal_client.api.request_limits`), and Accounts and Transactions are two of them:
+
+| Call | Accounts API | Transactions API |
+|---|---|---|
+| `listAccounts` | 1, at most `maxRetries` + 1 | 0 |
+| `fetchAccount` | 1, at most `maxRetries` + 1 | 1, at most `maxRetries` + 1 |
+
+So one round over *n* accounts sends at most *n* × (`maxRetries` + 1) requests to each API. The reader does not count and does not wait; keeping within the quota
+is the task of the caller.
+
+<a id="what-is-stored"></a>
+
+### What is stored
+
+- **`pages`** has one text: `{"rowLimit":` + the row limit that was sent + `,"answer":` + the body exactly as received + `}`. The row limit is kept with the
+  answer, because an answer can be parsed days later, when the option has another value. There are no further pages: the API has no request for them.
+- **`body`** of a balance is made from the one entry of the account: `{"balance":<b>,"availableBalance":<a>,"currencyCode":<c>}`, without white space. `<b>` and
+  `<a>` are the number exactly as it is written in the answer, or `null` when it is not a JSON number. `<c>` is `currencyCode` as a JSON text when it matches
+  `^[A-Z]{3}$`, else `null`. Nothing else of the answer is kept: no other account, no name, number or key, and nothing about the holder.
+- The stored transactions hold what the bank gives about each of them, also the other party. The store encrypts raw answers (ADR 0011).
+
+<a id="incomplete-answers"></a>
+
+### Incomplete answers
+
+An answer with status 200 can lack items. Fetching stores it all the same, and sends no request for the rest. These rules bind every part that uses a stored answer:
+
+- An answer with transactions **does not count as complete** when it has errors (§ Requests and answers, Errors in an answer), or when its list has `rowLimit` items or
+  more. The API gives no sign of its own for a cut. Both can be seen in the stored text alone, also days later.
+- Its items may be imported, but the caller must not count its window as imported, and no stored item is marked as vanished because of it. How the parser tells the caller
+  is part of the draft below; what the caller does with it is for the route in `src/ingest` (§ Out of scope).
+- An account that is missing from the list of accounts gives `account-not-listed` and no balance. It never means that the account is closed or that the balance is 0.
+- What `rowLimit` cannot show: a server that cuts at a lower number than it was asked for, without saying so [?]. The fact `sb1.personal_client.api.row_limit` must
+  therefore be a value that the API really applies.
+
+<a id="reader-options"></a>
+
+### Facts and options of the reader
+
+The rules of § Options and facts hold here too. The caller builds the options; that function is part of the follow-up task for `give`. While a needed fact is
+unknown, nothing is fetched. The ids start with `sb1.personal_client.`. **No fact in this table must be checked before fetching is built**: the tests use
+invented options and answers.
+
+| Fact | Option or rule | Form | While it is unknown |
+|---|---|---|---|
+| `api.base_url` [V] | `baseUrl` | an https origin | nothing is fetched |
+| `api.accept_header` [V] | `accept` | the value of the header | nothing is fetched |
+| `api.accounts_request`, `api.transactions_request` [V] | `accountsRequest`, `transactionsRequest` | a request as below | nothing is fetched |
+| `api.row_limit` [?] | `rowLimit` | an integer ≥ 1 | nothing is fetched, because a cut list could not be noticed |
+| `api.account_id_stable` [?] | `accountKeyStable` | true only for `yes` | false; no refusal |
+| `api.request_limits` [L] | how often the route in `src/ingest` may fetch | description | for that task |
+
+The options `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are the fields of `adapters.sb1` in the config. The fact `api.balance_request` is no longer used.
+
+- `baseUrl` has `https:`, no user name or password, and equals its `URL.origin`.
+- `accept` is 1 to 256 characters from space to `~`.
+- Both **requests** start with exactly one `/` and have no `#`, `\`, white space, or segment `.` or `..` in the path. `accountsRequest` has at most one `?` and no
+  brace. `transactionsRequest` has exactly one `?`, after it `{account}`, `{from}` and `{to}` exactly once each and no other brace, and no parameter `rowLimit`.
+- `rowLimit` and `requestTimeoutMs` are safe integers ≥ 1; `maxRetries` and `retryBackoffMs` are safe integers ≥ 0.
+- `createSb1Reader` throws a `RangeError` with a fixed text when an option does not have its form. The text holds none of the options.
+
+### Acceptance criteria of fetching
+
+Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, and invented tokens, keys and answers. No test sends a request outside the machine.
+
+- [ ] SF1 **Options.** `createSb1Reader` throws a `RangeError` for each option of G1, with a text that holds none of the options, and accepts the setup.
+- [ ] SF2 **Requests.** `listAccounts` sends exactly the request of G2, and `fetchAccount` exactly the two of G2 in that order: method, address, headers, `body` null
+      and `timeoutMs`. An account key with `&`, `=`, `/`, `{from}` and `$&` comes back unchanged from the query.
+- [ ] SF3 **Refused before a request.** Each case of G3 gives the named error, for both parts in `fetchAccount`, and no request is sent. When several apply, the
+      order is token, window, link.
+- [ ] SF4 **List of accounts.** `listAccounts` gives the accounts and counts of G4, with `matchKey` null, or equal to `accountKey` when `accountKeyStable` is true.
+- [ ] SF5 **Wrong or incomplete list.** Each body of G5 gives the named error, or the accounts with the named `incomplete`.
+- [ ] SF6 **Stored transactions.** `pages` has exactly the one text of G6, with the body unchanged, also for a body with `errors`, with `rowLimit` items or more, and
+      without a list `transactions`. A body that is not JSON gives "json". The result has the `accountId` and `window` of the request.
+- [ ] SF7 **Stored balance.** `body` is exactly the text of G7. With markers in every other member of the entry, in its `owner`, in another account and beside the
+      list, the result holds no marker.
+- [ ] SF8 **No balance.** Each answer of G8 gives the named error for the balance, and the transactions stay `ok`.
+- [ ] SF9 **Errors of a `GET`.** Each answer of G9 gives the named result, for `listAccounts` and for both parts of `fetchAccount`, with the named number of requests
+      and calls of `sleep`. The `code` of `client-error` is null also for a body with an `error` of `OAuthErrorCode`.
+- [ ] SF10 **The two parts.** After `access-refused` for the transactions no second request is sent, and the balance has the same error. After every other error of
+      G9 the balance is still asked for. For any answers, `fetchAccount` sends at most `maxRetries` + 1 requests to each of the two addresses, and `listAccounts` as
+      many in all.
+- [ ] SF11 **Secrecy.** With markers as access token, account key, account id, and in every field and header of an answer, no error holds a marker, and each log
+      entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request; `op` is "accounts" for `listAccounts`, and "transactions" and
+      "balance" for the two parts of `fetchAccount`; `attempt` counts from 1 for each part.
+- [ ] SF12 **Wiring.** `index.ts` also exports `createSb1Reader` and the types of § Types of fetching, and no other new name. The rules of LT12 on imports, `node:fs`
+      and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
+
+**Approved tests that change.** The tests phase of fetching changes only these, in `src/adapters/sb1`:
+
+| Test | Change |
+|---|---|
+| `sb1.wiring.test.ts`, the two tests under "LT12 exports" | the lists of names grow by the names of SF12, beside the names that LT12 allows |
+| `sb1.invariants.test.ts`, the set `TECHNICAL` | may grow by the lengths that this section names (4, 8, 40, 64, 256 and 512), if `data/` has the same number |
+
+`Sb1LogEntry` stays as it is.
+
+### Invariants of fetching
+
+- Every request of the reader is a `GET`, for the accounts or the transactions.
+- Access tokens, account keys and answers are never logged and never in an error.
+- For any list of accounts, the stored balance holds nothing but the three members of the one entry, and each number in it is the text of the answer.
+- For any body that is JSON, the stored transactions hold that body unchanged, with the row limit that was sent.
+- For any answers, `fetchAccount` sends at most `maxRetries` + 1 requests to each of the two addresses.
+
+### Synthetic examples of fetching
+
+Every value is invented. Setup: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts?all=true`, `transactionsRequest`
+`/syn/transactions?account={account}&from={from}&to={to}`, `rowLimit` 3, `accountKeyStable` false, `maxRetries` 2, `retryBackoffMs` 1000, `requestTimeoutMs` 10000,
+access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window `2026-03-01` to `2026-03-31`.
+
+`ENTRY` is `{"key":"key/1=","name":"Example Account","accountNumber":"0000.00.01234","owner":{"name":"HOLDER-SYNTH"},"currencyCode":"NOK","balance":1500.00,"availableBalance":-20.5}`.
+
+| # | Input | Expected |
+|---|---|---|
+| G1 options | `baseUrl` `http://api.example`, `https://api.example/`, `https://u@api.example`; `accept` empty, or with a line break; `accountsRequest` `//other.example/x`, `/syn/../x`, with `#`, with `{account}`; `transactionsRequest` without `{to}`, with `{account}` twice, with `{page}`, with `{account}` before the `?`, with `&rowLimit=9`; `rowLimit` 0, 1.5; `maxRetries` −1, `NaN`; `requestTimeoutMs` 0 | `RangeError` for each |
+| G2 requests | `listAccounts` / `fetchAccount` | `GET https://api.example/syn/accounts?all=true` / `GET https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31&rowLimit=3`, then the first one again. Headers `accept: application/json` and `authorization: Bearer AT-1` |
+| G3 refused | token empty, or `A T` / `from` `2026-04-01` with `to` `2026-03-31`; `to` `2026-02-30` / account key empty, with a space, or of 513 characters / token empty and `from` after `to` | `access-refused` / `invalid-window` / `invalid-link` / `access-refused` |
+| G4 list | `ENTRY` with `name` `" Example\u0007  Account "`; `{"key":"k-2","owner":{},"currencyCode":"EUR","accountNumber":"1234"}`; `{"key":"k-3","currencyCode":"NOK"}` (no owner); `{"key":"k 4","owner":{}}`; `{"key":42,"owner":{}}`; `7` | two accounts: `key/1=`, `NOK`, `Example  Account`, `1234`; and `k-2`, `EUR`, name and number end null. `accountsWithoutOwner` 1, `accountsWithoutKey` 3, `incomplete` false |
+| G5 wrong or incomplete | `<html>` / `[]`, `{}`, `{"accounts":{}}`, two entries with the key `k-2` / `{"accounts":[]}` / `{"accounts":[],"errors":X}` with `X` null or `[]` / with `X` `["E"]`, `"E"`, `""`, `{}` or `0` | "json" / "shape" for the four / no accounts, `incomplete` false / the same / `incomplete` true |
+| G6 stored transactions | body `{"transactions":[] , "errors":"E"}` / `[1.50]` | `{"rowLimit":3,"answer":{"transactions":[] , "errors":"E"}}` / `{"rowLimit":3,"answer":[1.50]}` |
+| G7 stored balance | `{"accounts":[7,{"key":"k-2"},ENTRY],"errors":["E"]}` / the same, where `ENTRY` has no `owner`, `"balance":"1500.00"`, `"availableBalance":1e3` and `"currencyCode":"kr"` | `{"balance":1500.00,"availableBalance":-20.5,"currencyCode":"NOK"}` / `{"balance":null,"availableBalance":1e3,"currencyCode":null}` |
+| G8 no balance | `{"accounts":[]}`, also with `errors` / `ENTRY` twice / `{}` / `<html>` | `account-not-listed` / "shape" / "shape" / "json" |
+| G9 errors | 503, 503, then 200 / 503 three times / no connection three times / no answer in time, then 401 / 429 with `retry-after: 60` / 429 / 401 / 403, 404, 302 | ok, 3 requests, 2 sleeps of 1000 / `server-error` 503, `attempts` 3 / `network` "network", `attempts` 3 / `access-refused`, 2 requests, 1 sleep / `rate-limited` 60, 1 request / `rate-limited` null, 1 request / `access-refused`, 1 request / `client-error` with that status, 1 request |
+
+### Out of scope of fetching
+
+- Parsing, profiles, the day of a transaction and the sign of an amount (§ Draft: parsing and profiles).
+- Credit cards and pension agreements, until the fact `sb1.personal_client.api.card_transactions` is checked (§ Out of scope, follow-up task).
+- Asking for the details of a transaction, for its booking date or anything else: one request for each item, against the quota.
+- Dividing a window whose list may have been cut. It would first have to be known that both days of a window are included [?]. Until then such an answer is incomplete.
+- Asking for the list of accounts once for several accounts. It would save requests; the route in `src/ingest` can ask for it when the quota turns out too small.
+- History before the first window, the export to CSV, and loans.
+
+### Open questions of fetching
+
+None of these holds up building fetching. The user of the app checks them by hand, outside this repository, and reports the rule and never the data.
+
+- `sb1.personal_client.api.row_limit` [?]: which `rowLimit` the API accepts and applies. Nothing is fetched before it is known.
+- `sb1.personal_client.api.card_transactions` [?]: whether the key of a credit card works in the request for transactions. Until then cards are left out of the list.
+- Whether a normal account always has `owner` [L]. One without it is counted in `accountsWithoutOwner` and not offered, which the user would see.
+- Whether an answer for an ordinary account can carry errors that concern only credit cards [?]. It would then always count as incomplete. If that is seen, a follow-up
+  decides which codes may be ignored.
+- Whether an account's key changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). An old key gives `client-error` 404 [L] and
+  `account-not-listed`, so the import fails and says so.
+- How far back the history goes, whether both days of a window are included, and whether automatic calls are allowed [?] (facts
+  `sb1.personal_client.api.transaction_pages` and `sb1.personal_client.api.request_limits`).
+
+<a id="draft-parsing-and-profiles"></a>
+
+## Draft: parsing and profiles
+
+**Not approved with T160.** This is the design of the third part so far, kept for the follow-up spec task (§ Out of scope). Nothing is built from it, and every rule,
+example and proposed criterion in it can still change. It was split off because fetching and parsing together were too large for one task.
+
+`parseTransactions` and `parseBalance` turn the texts of § What is stored into the shared types of `src/core/SPEC.md` § Adapter output types. `checkBank` gives the
+profile of a bank.
+
 ### Types of parsing and profiles
 
 ```ts
@@ -611,87 +820,13 @@ export function parseTransactions(
 export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfile): Sb1Result<AccountBalance, Sb1ParseError>;
 ```
 
-<a id="fetching"></a>
-
-### Fetching
-
-**Requests.** The reader sends only `GET`, without a body, with the headers `accept` and `authorization: Bearer <accessToken>` and with `requestTimeoutMs`:
-
-- **Accounts**: `baseUrl` + `accountsRequest`. The API has no `GET` for the balance of one account, so this request also gives the balance.
-- **Transactions**: `baseUrl` + `transactionsRequest` + `&rowLimit=` + `rowLimit`. `{account}`, `{from}` and `{to}` are replaced by the account key and the two
-  days as `YYYY-MM-DD`, each encoded with `encodeURIComponent`.
-
-**Checks before a request.** An access token is usable as in § Login and tokens, Token answer. An account key is usable when it is a text of 1 to 512 characters
-from `!` to `~`. `listAccounts` gives `access-refused` for a token that is not usable. `fetchAccount` checks in this order, and each failure gives its error for
-both parts and sends nothing: the token (`access-refused`); the window (`invalid-window` when a day is not a real date `YYYY-MM-DD`, or `from` is after `to`);
-the account key (`invalid-link`).
-
-**`listAccounts`.** The body is an object with a list `accounts`. A body that is not JSON gives `invalid-response` "json"; one without the list, or in which two
-entries have the same usable `key`, gives "shape". Each entry is judged in this order:
-
-1. It is not an object, or its `key` is not a usable account key: left out and counted in `accountsWithoutKey`.
-2. Its `owner` is not an object: left out and counted in `accountsWithoutOwner`. Credit cards and pension agreements have no `owner`, and their key does not
-   work in the other requests of the Accounts API. Whether it works for transactions is unknown [?] (fact `sb1.personal_client.api.card_transactions`), and an
-   empty list would look like a card without purchases. So this route refuses them until that is checked (§ Out of scope). Of `owner` only this is looked at;
-   nothing in it is read.
-3. Else it is an account of the list. That covers accounts in NOK and in another currency, BSU and ASK accounts, as far as `accountsRequest` asks for them.
-
-The members of an account:
-
-- `currency` is `currencyCode` when it matches `^[A-Z]{3}$`, else null. An account in another currency is listed, so that the caller can say why it cannot be linked.
-- `name` is `name`: characters of the Unicode categories C, Zl and Zp are removed, the rest is trimmed and cut to 40 code points. Empty or not a text gives null.
-- `numberEnd` is the last 4 characters of `accountNumber`, after white space and dots are removed, when the rest is 8 to 64 characters from `[A-Za-z0-9]`; else
-  null.
-- `matchKey` equals `accountKey` when `accountKeyStable` is true, else null. The user then confirms each link again after a new login (T134).
-
-`incomplete` is true when the body has errors (next paragraph). The accounts that did arrive are given all the same.
-
-**Errors in an answer.** An answer with status 200 can lack items and say so in `errors`. A body *has errors* unless its `errors` is absent, null or an empty
-list. Every other value counts, also a text, because the examples of the API show both a list and a text. What it holds is never read, logged or returned.
-
-**`fetchAccount`.** First the transactions, then the balance.
-
-- Transactions: the body must be JSON (else "json"). Nothing else in it is checked: a list with `errors`, a cut list and a body of another shape are stored too,
-  and the parser judges them. So nothing that arrived is lost.
-- Balance: the list of accounts is asked for. The body gives "json" or "shape" as in `listAccounts`, except that only the entries whose `key` is the account key
-  are looked at: none gives `account-not-listed`, two or more give "shape". `errors` do not matter here when the account is there, and neither does its `owner`.
-- After `access-refused` for the transactions the balance gets the same error without a request. After any other error the balance is still asked for.
-
-**Errors of a `GET`.** Each answer is mapped in this order: a transport failure gives `network`; 2xx is read as above; 429 gives `rate-limited`, with
-`retryAfterSeconds` as in § Errors and retries; 401 gives `access-refused`; 5xx gives `server-error`; every other status, also 403, 404 and 3xx, gives
-`client-error` with that status and `code` null. A `GET` is sent again after `network` or `server-error`, at most `maxRetries` times, each time after
-`sleep(retryBackoffMs)`. `attempts` is the number of requests sent. No other error is tried again, and no redirect is followed.
-
-**Number of requests.** The quota is counted for each API [L] (fact `sb1.personal_client.api.request_limits`), and Accounts and Transactions are two of them:
-
-| Call | Accounts API | Transactions API |
-|---|---|---|
-| `listAccounts` | 1, at most `maxRetries` + 1 | 0 |
-| `fetchAccount` | 1, at most `maxRetries` + 1 | 1, at most `maxRetries` + 1 |
-
-So one round over *n* accounts sends at most *n* × (`maxRetries` + 1) requests to each API. The reader does not count and does not wait; keeping within the quota
-is the task of the caller.
-
-<a id="what-is-stored"></a>
-
-#### What is stored
-
-- **`pages`** has one text: `{"rowLimit":` + the row limit that was sent + `,"answer":` + the body exactly as received + `}`. The row limit is kept with the
-  answer, because an answer can be parsed days later, when the option has another value. There are no further pages: the API has no request for them.
-- **`body`** of a balance is made from the one entry of the account: `{"balance":<b>,"availableBalance":<a>,"currencyCode":<c>}`, without white space. `<b>` and
-  `<a>` are the number exactly as it is written in the answer, or `null` when it is not a JSON number. `<c>` is `currencyCode` as a JSON text when it matches
-  `^[A-Z]{3}$`, else `null`. Nothing else of the answer is kept: no other account, no name, number or key, and nothing about the holder.
-- The stored transactions hold what the bank gives about each of them, also the other party. The store encrypts raw answers (ADR 0011).
-
-<a id="incomplete-answers"></a>
-
-### Incomplete answers
+### What the parser says of an incomplete answer
 
 `parseTransactions` gives every item that it can read, and says in `incomplete`, in this order, why the answer does not count as complete:
 
 | Value | When | What may be missing |
 |---|---|---|
-| `errors` | the answer has errors (§ Fetching, Errors in an answer) | any item [?]: the text of the error is not used to tell which |
+| `errors` | the answer has errors (§ Requests and answers, Errors in an answer) | any item [?]: the text of the error is not used to tell which |
 | `row-limit` | the list has `rowLimit` items or more | items beyond the limit; the API gives no sign of a cut |
 | `skipped` | `skipped` is not empty | the items named there, which arrived but cannot be read with certainty |
 
@@ -702,9 +837,6 @@ is the task of the caller.
   same days again. Today `importStored` moves `importedTo` after every import, so the route needs a change there (§ Out of scope).
 - While every answer stays incomplete, that day stands still, and the alert "import stopped" follows (`src/alerts/SPEC.md` § Import that fails or stops). The user
   of the app is told, and what did arrive is stored.
-- An account that is missing from the list of accounts gives `account-not-listed` and no balance. It never means that the account is closed or that the balance is 0.
-- What `rowLimit` cannot show: a server that cuts at a lower number than it was asked for, without saying so [?]. The fact `sb1.personal_client.api.row_limit` must
-  therefore be a value that the API really applies.
 
 <a id="parsing"></a>
 
@@ -830,95 +962,39 @@ Equal items of one day are numbered, so with day and amount alone the number of 
 A wrong sum weighs more than a wrong text. A profile of its own can add `description`, before the first import: a later change of `dedup_fields` needs a migration
 (`src/ingest/SPEC.md` § Out of scope).
 
-<a id="reader-options"></a>
+### Fact of the parser
 
-### Facts and options of the reader
+`sb1.personal_client.pending_transactions` [V] gives `pendingComplete`: true only when the value begins with `yes, all`, which it does not now; else false, and nothing is
+refused. No fact has to be checked before this part is built.
 
-The rules of § Options and facts hold here too. The caller builds the options; that function is part of the follow-up task for `give`. While a needed fact is
-unknown, nothing is fetched. The ids start with `sb1.personal_client.`. **No fact in this table must be checked before the two parts are built**: the tests use
-invented options and answers.
+### Proposed criteria
 
-| Fact | Option or rule | Form | While it is unknown |
-|---|---|---|---|
-| `api.base_url` [V] | `baseUrl` | an https origin | nothing is fetched |
-| `api.accept_header` [V] | `accept` | the value of the header | nothing is fetched |
-| `api.accounts_request`, `api.transactions_request` [V] | `accountsRequest`, `transactionsRequest` | a request as below | nothing is fetched |
-| `api.row_limit` [?] | `rowLimit` | an integer ≥ 1 | nothing is fetched, because a cut list could not be noticed |
-| `api.account_id_stable` [?] | `accountKeyStable` | true only for `yes` | false; no refusal |
-| `pending_transactions` [V] | `pendingComplete` of the parser | true only when the value begins with `yes, all`, which it does not now | false; no refusal |
-| `api.request_limits` [L] | how often the route in `src/ingest` may fetch | description | for that task |
+A proposal for the follow-up spec task. These are not acceptance criteria of T160, and no code task is built from them before that spec is approved.
 
-The options `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are the fields of `adapters.sb1` in the config. The fact `api.balance_request` is no longer used.
-
-- `baseUrl` has `https:`, no user name or password, and equals its `URL.origin`.
-- `accept` is 1 to 256 characters from space to `~`.
-- Both **requests** start with exactly one `/` and have no `#`, `\`, white space, or segment `.` or `..` in the path. `accountsRequest` has at most one `?` and no
-  brace. `transactionsRequest` has exactly one `?`, after it `{account}`, `{from}` and `{to}` exactly once each and no other brace, and no parameter `rowLimit`.
-- `rowLimit` and `requestTimeoutMs` are safe integers ≥ 1; `maxRetries` and `retryBackoffMs` are safe integers ≥ 0.
-- `createSb1Reader` throws a `RangeError` with a fixed text when an option does not have its form. The text holds none of the options.
-
-### Acceptance criteria: fetching
-
-Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, and invented tokens, keys and answers. No test sends a request outside the machine.
-
-- [ ] SF1 **Options.** `createSb1Reader` throws a `RangeError` for each option of G1, with a text that holds none of the options, and accepts the setup.
-- [ ] SF2 **Requests.** `listAccounts` sends exactly the request of G2, and `fetchAccount` exactly the two of G2 in that order: method, address, headers, `body` null
-      and `timeoutMs`. An account key with `&`, `=`, `/`, `{from}` and `$&` comes back unchanged from the query.
-- [ ] SF3 **Refused before a request.** Each case of G3 gives the named error, for both parts in `fetchAccount`, and no request is sent. When several apply, the
-      order is token, window, link.
-- [ ] SF4 **List of accounts.** `listAccounts` gives the accounts and counts of G4, with `matchKey` null, or equal to `accountKey` when `accountKeyStable` is true.
-- [ ] SF5 **Wrong or incomplete list.** Each body of G5 gives the named error, or the accounts with the named `incomplete`.
-- [ ] SF6 **Stored transactions.** `pages` has exactly the one text of G6, with the body unchanged, also for a body with `errors`, with `rowLimit` items or more, and
-      without a list `transactions`. A body that is not JSON gives "json". The result has the `accountId` and `window` of the request.
-- [ ] SF7 **Stored balance.** `body` is exactly the text of G7. With markers in every other member of the entry, in its `owner`, in another account and beside the
-      list, the result holds no marker.
-- [ ] SF8 **No balance.** Each answer of G8 gives the named error for the balance, and the transactions stay `ok`.
-- [ ] SF9 **Errors of a `GET`.** Each answer of G9 gives the named result, for `listAccounts` and for both parts of `fetchAccount`, with the named number of requests
-      and calls of `sleep`. The `code` of `client-error` is null also for a body with an `error` of `OAuthErrorCode`.
-- [ ] SF10 **The two parts.** After `access-refused` for the transactions no second request is sent, and the balance has the same error. After every other error of
-      G9 the balance is still asked for. For any answers, `fetchAccount` sends at most `maxRetries` + 1 requests to each of the two addresses, and `listAccounts` as
-      many in all.
-- [ ] SF11 **Secrecy.** With markers as access token, account key, account id, and in every field and header of an answer, no error holds a marker, and each log
-      entry has exactly the four keys of `Sb1LogEntry` and holds none. There is one entry per request; `op` is "accounts" for `listAccounts`, and "transactions" and
-      "balance" for the two parts of `fetchAccount`; `attempt` counts from 1 for each part.
-- [ ] SF12 **Wiring.** `index.ts` also exports `createSb1Reader` and the types of § Types of fetching, and no other new name. The rules of LT12 on imports, `node:fs`
-      and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
-
-### Acceptance criteria: parsing and profiles
-
-- [ ] SP1 **Shape.** Each stored text of P1 gives the named `invalid-response`. An empty list gives an empty batch with `incomplete` and `skipped` empty.
-- [ ] SP2 **Status.** The items of P2 give `booked`, `pending` or a skipped item with the reason "status".
-- [ ] SP3 **Amount and sign.** The amounts of P3 give the named øre or a skipped item with the reason "amount". With `amount_sign` "debit_positive" each sign is
+- SP1 **Shape.** Each stored text of P1 gives the named `invalid-response`. An empty list gives an empty batch with `incomplete` and `skipped` empty.
+- SP2 **Status.** The items of P2 give `booked`, `pending` or a skipped item with the reason "status".
+- SP3 **Amount and sign.** The amounts of P3 give the named øre or a skipped item with the reason "amount". With `amount_sign` "debit_positive" each sign is
       turned around, and zero is `0` with both, never `-0`.
-- [ ] SP4 **Currency.** The items of P4 give a transaction or a skipped item with the reason "currency".
-- [ ] SP5 **Dates.** The dates of P5 give the named day in `transactionDate`, in `fields.transaction_date`, and in `bookingDate` for a booked item (null for a pending
+- SP4 **Currency.** The items of P4 give a transaction or a skipped item with the reason "currency".
+- SP5 **Dates.** The dates of P5 give the named day in `transactionDate`, in `fields.transaction_date`, and in `bookingDate` for a booked item (null for a pending
       one), or a skipped item with the reason "date". An `interestDate` of the same values gives `value_date` or null, and never a skipped item. The result is the
       same with every `TZ` of the process.
-- [ ] SP6 **Fields and description.** `fields` of P6 are exactly those named, with the keys of `SB1_FIELDS` in that order, and `description` is the text named. No value
+- SP6 **Fields and description.** `fields` of P6 are exactly those named, with the keys of `SB1_FIELDS` in that order, and `description` is the text named. No value
       of `id` or `nonUniqueId` is anywhere in the result.
-- [ ] SP7 **Incomplete.** The answers of P7 give the named `incomplete`, in the order of the type, and `batch.pendingComplete` is true only when `incomplete` is empty
+- SP7 **Incomplete.** The answers of P7 give the named `incomplete`, in the order of the type, and `batch.pendingComplete` is true only when `incomplete` is empty
       and `rules.pendingComplete` is true. An item with several faults is skipped once, with the first reason in the order status, amount, currency, date.
-- [ ] SP8 **Batch.** `window`, `accountId` and `rawRef` are those passed in, the transactions are in the order of the answer, and every item of the answer is either a
+- SP8 **Batch.** `window`, `accountId` and `rawRef` are those passed in, the transactions are in the order of the answer, and every item of the answer is either a
       transaction or in `skipped`. The same input gives a deep-equal result, and the input is not changed.
-- [ ] SP9 **Balance.** `parseBalance` gives the results of P8. `amount_sign` changes none of them.
-- [ ] SP10 **Profiles.** `checkBank` gives the results of P9, the first error in the order of § Profiles, and exactly the default profile for `profile: null`.
-- [ ] SP11 **Secrecy and wiring.** With markers in every text of a stored answer, no error and no entry of `skipped` holds one. `index.ts` also exports the names of
+- SP9 **Balance.** `parseBalance` gives the results of P8. `amount_sign` changes none of them.
+- SP10 **Profiles.** `checkBank` gives the results of P9, the first error in the order of § Profiles, and exactly the default profile for `profile: null`.
+- SP11 **Secrecy and wiring.** With markers in every text of a stored answer, no error and no entry of `skipped` holds one. `index.ts` also exports the names of
       § Types of parsing and profiles, and no other new name. The rules of LT12 on imports hold for the new files. Every fixture carries `"_synthetic": true`.
 
-**Approved tests that change.** The tests phase of each part changes only these, in `src/adapters/sb1`:
+The tests phase of that part would change the same two approved tests as fetching does: the lists of names grow by those of SP11, and `TECHNICAL` may grow by the two
+years of § Parsing, Dates. No name in this module is written `bankId`, because the approved test on BankID refuses it; that is why the setup errors say `bank`.
 
-| Test | Change |
-|---|---|
-| `sb1.wiring.test.ts`, the two tests under "LT12 exports" | the lists of names grow by the names of the part: SF12 and SP11 add to the names that LT12 allows |
-| `sb1.invariants.test.ts`, the set `TECHNICAL` | may grow by the lengths and bounds that this section names (4, 8, 40, 64, 256, 512 and the two years), if `data/` has the same number |
+### Proposed invariants
 
-`Sb1LogEntry` stays as it is. No name in this module is written `bankId`, because the approved test on BankID refuses it; that is why the setup errors say `bank`.
-
-### Invariants of fetching and parsing
-
-- Every request to the API itself is a `GET`, for the accounts or the transactions.
-- Access tokens, account keys and answers are never logged and never in an error.
-- For any list of accounts, the stored balance holds nothing but the three members of the one entry.
 - An answer with errors, with `rowLimit` items or more, or with an item that cannot be read never has an empty `incomplete`, and never `pendingComplete` true.
 - The number of transactions plus the number of skipped items is the number of items in the answer.
 - For any parsed transaction: it is `booked` exactly when `bookingDate` is not null; `bookingDate` is then `transactionDate`; `amount` is a safe integer; and
@@ -927,29 +1003,9 @@ Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, 
 - Parsing is pure: it does not depend on the clock, on `TZ` or on an option of the reader.
 - Money is integer øre; no floating point for money.
 
-### Synthetic examples of fetching
-
-Every value is invented. Setup: `baseUrl` `https://api.example`, `accept` `application/json`, `accountsRequest` `/syn/accounts?all=true`, `transactionsRequest`
-`/syn/transactions?account={account}&from={from}&to={to}`, `rowLimit` 3, `accountKeyStable` false, `maxRetries` 2, `retryBackoffMs` 1000, `requestTimeoutMs` 10000,
-access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window `2026-03-01` to `2026-03-31`.
-
-`ENTRY` is `{"key":"key/1=","name":"Example Account","accountNumber":"0000.00.01234","owner":{"name":"HOLDER-SYNTH"},"currencyCode":"NOK","balance":1500.00,"availableBalance":-20.5}`.
-
-| # | Input | Expected |
-|---|---|---|
-| G1 options | `baseUrl` `http://api.example`, `https://api.example/`, `https://u@api.example`; `accept` empty, or with a line break; `accountsRequest` `//other.example/x`, `/syn/../x`, with `#`, with `{account}`; `transactionsRequest` without `{to}`, with `{account}` twice, with `{page}`, with `{account}` before the `?`, with `&rowLimit=9`; `rowLimit` 0, 1.5; `maxRetries` −1, `NaN`; `requestTimeoutMs` 0 | `RangeError` for each |
-| G2 requests | `listAccounts` / `fetchAccount` | `GET https://api.example/syn/accounts?all=true` / `GET https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31&rowLimit=3`, then the first one again. Headers `accept: application/json` and `authorization: Bearer AT-1` |
-| G3 refused | token empty, or `A T` / `from` `2026-04-01` with `to` `2026-03-31`; `to` `2026-02-30` / account key empty, with a space, or of 513 characters / token empty and `from` after `to` | `access-refused` / `invalid-window` / `invalid-link` / `access-refused` |
-| G4 list | `ENTRY` with `name` `" Example\u0007  Account "`; `{"key":"k-2","owner":{},"currencyCode":"EUR","accountNumber":"1234"}`; `{"key":"k-3","currencyCode":"NOK"}` (no owner); `{"key":"k 4","owner":{}}`; `{"key":42,"owner":{}}`; `7` | two accounts: `key/1=`, `NOK`, `Example  Account`, `1234`; and `k-2`, `EUR`, name and number end null. `accountsWithoutOwner` 1, `accountsWithoutKey` 3, `incomplete` false |
-| G5 wrong or incomplete | `<html>` / `[]`, `{}`, `{"accounts":{}}`, two entries with the key `k-2` / `{"accounts":[]}` / `{"accounts":[],"errors":X}` with `X` null or `[]` / with `X` `["E"]`, `"E"`, `""`, `{}` or `0` | "json" / "shape" for the four / no accounts, `incomplete` false / the same / `incomplete` true |
-| G6 stored transactions | body `{"transactions":[] , "errors":"E"}` / `[1.50]` | `{"rowLimit":3,"answer":{"transactions":[] , "errors":"E"}}` / `{"rowLimit":3,"answer":[1.50]}` |
-| G7 stored balance | `{"accounts":[7,{"key":"k-2"},ENTRY],"errors":["E"]}` / the same, where `ENTRY` has no `owner`, `"balance":"1500.00"`, `"availableBalance":1e3` and `"currencyCode":"kr"` | `{"balance":1500.00,"availableBalance":-20.5,"currencyCode":"NOK"}` / `{"balance":null,"availableBalance":1e3,"currencyCode":null}` |
-| G8 no balance | `{"accounts":[]}`, also with `errors` / `ENTRY` twice / `{}` / `<html>` | `account-not-listed` / "shape" / "shape" / "json" |
-| G9 errors | 503, 503, then 200 / 503 three times / no connection three times / no answer in time, then 401 / 429 with `retry-after: 60` / 429 / 401 / 403, 404, 302 | ok, 3 requests, 2 sleeps of 1000 / `server-error` 503, `attempts` 3 / `network` "network", `attempts` 3 / `access-refused`, 2 requests, 1 sleep / `rate-limited` 60, 1 request / `rate-limited` null, 1 request / `access-refused`, 1 request / `client-error` with that status, 1 request |
-
 ### Synthetic examples of parsing and profiles
 
-Setup: the window and account of the examples above, `rawRef` `raw-1`, the default profile, `rules.pendingComplete` true. A stored text is
+Setup: the window and account of § Synthetic examples of fetching, `rawRef` `raw-1`, the default profile, `rules.pendingComplete` true. A stored text is
 `{"rowLimit":100,"answer":{"transactions":[…]}}` unless the row says otherwise. `D1` stands for the number of milliseconds of `2026-03-01T23:00:00Z`, which is midnight
 at the start of 2026-03-02 in Norway.
 
@@ -967,33 +1023,18 @@ at the start of 2026-03-02 in Norway.
 | P8 balance | the first text of G7; default profile / with `balance_type` "availableBalance" and "debit_positive" / with `"balance":null` / with `"balance":1e3` / `"currencyCode":"EUR"`, or null / `<html>` / `[]` | 150000, "balance", `referenceDate` null / −2050, "availableBalance", `referenceDate` null / `missing-balance-type` "balance" / `invalid-amount` / `unsupported-currency` / "json" / "shape" |
 | P9 profiles | adapter `enable-banking` / profile `p9`, which does not exist / `booking_date_field` `booking_date`, or `value_date` / `balance_type` `booked` / `dedup_fields` `["entry_reference"]` / `["amount", "transaction_id"]` / `stable_id_field` `non_unique_id` / a valid profile without `balance_type` / `profile` null and 20 days | `wrong-adapter` / `profile-not-found` / `unknown-field` for the next three rows / `unstable-field` for the next two / the profile with `balance_type` "balance" / the default profile with `consent_days` 20 |
 
-### Out of scope of fetching and parsing
+### Out of scope of parsing
 
-- Credit cards and pension agreements, until the fact `sb1.personal_client.api.card_transactions` is checked (§ Out of scope, follow-up task).
 - Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
-- Asking for the details of a transaction, for its booking date or anything else: one request for each item, against the quota.
-- Dividing a window whose list may have been cut. It would first have to be known that both days of a window are included [?]. Until then such an answer is incomplete.
-- Asking for the list of accounts once for several accounts. It would save requests; the route in `src/ingest` can ask for it when the quota turns out too small.
-- History before the first window, the export to CSV, and loans.
 
-### Open questions of fetching and parsing
+### Open questions of parsing
 
-None of these holds up building the two parts. The user of the app checks them by hand, outside this repository, and reports the rule and never the data.
+They are checked by hand like those of fetching.
 
 - The sign of money out, and of a debt in a balance [?]. A wrong `amount_sign` turns every amount around, so it is checked before the first import.
-- `sb1.personal_client.api.row_limit` [?]: which `rowLimit` the API accepts and applies. Nothing is fetched before it is known.
-- `sb1.personal_client.api.card_transactions` [?]: whether the key of a credit card works in the request for transactions. Until then cards are left out of the list.
 - `sb1.personal_client.api.non_unique_id` [?]: what `nonUniqueId` is, and whether it stays the same. If it does, a profile could use it; that is a change of this
   section, before the first import.
-- Whether a normal account always has `owner` [L]. One without it is counted in `accountsWithoutOwner` and not offered, which the user would see.
 - Whether `date` changes when a pending item is booked, or later [?], and how long a purchase takes to be listed and booked (§ The day of a transaction).
-- Whether an answer for an ordinary account can carry errors that concern only credit cards [?]. It would then always count as incomplete. If that is seen, a follow-up
-  decides which codes may be ignored.
 - In which currency `amount` is when the purchase was in another one [?] (fact `sb1.personal_client.api.amount_format`). Such an item is skipped, so the answer stays
   incomplete while the window covers it.
-- Whether an account's key changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). An old key gives `client-error` 404 [L] and
-  `account-not-listed`, so the import fails and says so.
 - Whether a large amount can come as a number with an exponent [?]. The item would be skipped, never read as a wrong amount.
-- How far back the history goes, whether both days of a window are included, and whether automatic calls are allowed [?] (facts
-  `sb1.personal_client.api.transaction_pages` and `sb1.personal_client.api.request_limits`).
-

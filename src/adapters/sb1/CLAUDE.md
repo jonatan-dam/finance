@@ -2,8 +2,8 @@
 
 Purpose: Reads accounts, balances and transactions through SpareBank 1's Personlig klient API.
 Read SPEC.md first. Public API: `src/adapters/sb1/index.ts` (nothing else is imported from outside).
-Built: login, tokens and HTTP client (T135, LT1 to LT12). Specified and not built: § Fetching and parsing (T160), as two tasks: fetching (SF1 to SF12),
-then parsing and profiles (SP1 to SP11).
+Built: login, tokens and HTTP client (T135, LT1 to LT12). Specified and not built: § Fetching (T160, SF1 to SF12).
+Only a draft: § Draft: parsing and profiles. Nothing is built from it before a follow-up spec task. The lines below marked (draft) are its plan, not approved rules.
 
 ## Invariants
 - Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The closed list of requests: POST to the token address, GET for the list of accounts, GET for the transactions of one account.
@@ -14,9 +14,10 @@ then parsing and profiles (SP1 to SP11).
 - A POST is never sent twice. Only a GET is retried. No redirect is followed.
 - Fetch (I/O) returns texts to store; parsing is pure and separate, so answers are stored before parsing. The answer with the transactions is kept unchanged, with the row limit that was sent.
 - The balance comes from the list of accounts. Only three members of the one entry are kept for storing: never another account, a name, a number or the holder.
-- An answer with errors, with as many items as the row limit, or with an item that cannot be read is never complete: `incomplete` says why, and `pendingComplete` is then false. An item that cannot be read with certainty is skipped and reported, never guessed.
-- The booking date is the day a transaction was performed (`transaction_date`), counted in `Europe/Oslo`: the list has no booking date, and the API selects by that day. No other `booking_date_field` is accepted.
-- `transaction_id` and `non_unique_id` are not in `fields` and are refused in a profile: the first is not persistent [V], the second is unknown [?].
+- An answer with errors, or with as many items as the row limit or more, is never complete: its window does not count as imported, and no stored item vanishes because of it.
+- (draft) `incomplete` says why an answer is not complete, and `pendingComplete` is then false. An item that cannot be read with certainty is skipped and reported, never guessed.
+- (draft) The booking date is the day a transaction was performed (`transaction_date`), counted in `Europe/Oslo`: the list has no booking date, and the API selects by that day. No other `booking_date_field` is accepted.
+- (draft) `transaction_id` and `non_unique_id` are not in `fields` and are refused in a profile: the first is not persistent [V], the second is unknown [?].
 - Credit cards and pension agreements (entries without an owner) are counted and not listed until a checked fact says that their key works for transactions.
 - Public API facts (addresses, paths, codes, lifetimes, row limit) arrive through options; the adapter never imports `facts`. What the API leaves open [?] is never guessed.
 - Output uses the shared adapter types from `core`; no bank name or bank-specific branch in code (ADR 0003).
