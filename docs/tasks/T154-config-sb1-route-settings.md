@@ -32,10 +32,72 @@ Not in this task:
 - The rules for Enable Banking banks, the default profile of this route, and a balance check on it.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: `banks[0]` has the adapter `sb1`, `banks[1]` has the adapter
+`enable-banking`, no bank has `bank_key`, and `adapters` has only `enable_banking`. `S` is `{"redirect_url":
+"https://app.example/consent/callback", "max_retries": 2, "retry_backoff_ms": 1000, "max_pages": 50, "request_timeout_ms": 10000}`. A case
+about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" a path means `ok: false` with exactly one issue,
+`invalid-schema`, at that path.
+
+- [ ] SO1 Approved tests: two files change, and nothing else in them. In `config.enable-banking-types.test.ts`, the test "AdaptersConfig has
+      exactly one optional readonly field, enable_banking: EnableBankingConfig" (E12) asks instead for exactly two optional readonly
+      fields, `enable_banking: EnableBankingConfig` and `sb1: Sb1Config`; its name says so, and the import in its prelude gets `Sb1Config`.
+      In `config.enable-banking.test.ts`, the entry `["adapters", "sb1"]` leaves the list of unknown keys of E3, and SO5 has the case
+      instead. No other approved test, helper or fixture changes. If another approved test fails, the phase stops and reports it.
+- [ ] SO2 Example: `config/example.json` has `adapters.sb1` equal to `S`, and `bank_key` `"bank-x"` on its bank with the adapter `sb1`.
+      It loads with `ok: true`, and the returned values are the same.
+- [ ] SO3 Absent: the fixture loads, the returned `adapters` has no `sb1` key, and no returned bank has a `bank_key` key (`in` is false).
+      It also loads with only `S`, with only `bank_key` `"bank-x"` on `banks[0]`, and with both. Each is returned as given, and the rest
+      of the returned config is the same as without them.
+- [ ] SO4 Routes: with `S` where `max_retries`, `retry_backoff_ms`, `max_pages` and `request_timeout_ms` are `3`, `1500`, `40` and `20000`
+      and `redirect_url` is `"https://app.example/other"`, the returned `adapters` has both sections, each with its own values. `S` loads
+      when `banks[0]` is changed to a valid `enable-banking` bank, so that no bank has the adapter `sb1`; with `max_pages` `0` in `S`,
+      that config is rejected at `adapters.sb1.max_pages`. When `banks[1]` is changed to an `sb1` bank without `aspsp`, `adapters`
+      `{"sb1": S}` loads and is returned without an `enable_banking` key. With the fixture's own banks, `{"sb1": S}` is rejected at
+      `adapters.enable_banking`.
+- [ ] SO5 Keys: `S` without any one of its five fields is rejected at `adapters.sb1.<field>`, and `{}` gives exactly five issues, one at each
+      field. An extra key `extra` or `_comment` in `S` is rejected at that key's path. `S` with `max_retry` in place of `max_retries` gives
+      exactly two issues, at `adapters.sb1.max_retry` and `adapters.sb1.max_retries`. `adapters.sb1` as `1`, `"x"`, `true`, `null` or `[]`
+      is rejected at `adapters.sb1`. `S` under the key `adapters.sb2` is rejected there, and `bank_keys` `"bank-x"` on `banks[0]` at
+      `banks[0].bank_keys`.
+- [ ] SO6 Integers: `max_retries` accepts `0`, `1` and `10` and rejects `11`; `retry_backoff_ms` accepts `0`, `1` and `60000` and rejects
+      `60001`; `max_pages` accepts `1`, `2` and `1000` and rejects `0` and `1001`; `request_timeout_ms` accepts `1`, `2` and `600000` and
+      rejects `0` and `600001`. Accepted values are returned unchanged. All four reject `-1`, `2.5`, `9007199254740992`, `"5"`, `""`,
+      `null`, `true`, `[5]` and `{}`. Each is rejected at its own path.
+- [ ] SO7 Redirect URL accepted, and returned exactly as written: `"https://app.example"`, `"https://app.example:8443/cb"`,
+      `"https://App.Example/cb"`, `"https://app.example/cb?x=1"`, `"https://app.example/cb?"`, `"https://app.example/cb?u=a%40b"`,
+      `"http://localhost"`, `"http://localhost:8080/cb"` and `"https://app.example/cb?state=1"`.
+- [ ] SO8 Redirect URL rejected at `adapters.sb1.redirect_url`: `"http://app.example/cb"`, `"http://127.0.0.1:8080/cb"`,
+      `"/consent/callback"`, `""`, `"ftp://app.example/cb"`, `"HTTPS://app.example/cb"`, `"https:app.example/cb"`,
+      `" https://app.example/cb"`, `"https://app.example/cb\n"` (a line break), `"https://app.example/cb#top"`,
+      `"https://user:pw@app.example/cb"`, `"https://app.example/cb?u=a@b"`, `"https://app.example\\cb"` (one backslash),
+      `"https://app.example:0/cb"`, `"https://app.example:0443/cb"`, `"https://app.example:65536/cb"`, `"https://%61pp.example/cb"`,
+      `"https://nøkkel.example/cb"`, `42`, `null`, `true`, `[]` and `{}`. The message of each is the same text as for that value in
+      `adapters.enable_banking.redirect_url`.
+- [ ] SO9 `bank_key` on `banks[0]` accepts `"bank-x"`, `"A"`, `"0"`, `"."`, `"a.b_C-9"` and 64 times `"a"`, each returned unchanged. It
+      rejects `""`, 65 times `"a"`, `"bank x"`, `" bank-x"`, `"bank-x\n"` (a line break), `"bank/x"`, `"bank&x=1"`, `"bank%2Dx"`,
+      `"bånk"`, `1`, `null`, `true`, `[]` and `{}` at `banks[0].bank_key`. With `banks[1]` changed to an `sb1` bank without `aspsp`,
+      `"bank-x"` on both banks loads.
+- [ ] SO10 Another adapter: `bank_key` `"bank-x"` on `banks[1]` is rejected at `banks[1].bank_key`, with and without `S`. `"bank x"` there
+      gives exactly two issues, both `invalid-schema` at `banks[1].bank_key`. With `bank_key` `"bank-x"` and `adapter` `"other"` on
+      `banks[0]`, the config is rejected at `banks[0].adapter`.
+- [ ] SO11 Together and without values: a config with `version` `2`, with `redirect_url` `"https://zz-distinct-user-zz@app.example/cb"` and
+      `max_pages` `987654.5` in `S`, with `bank_key` `"zz distinct key zz"` on `banks[0]` and `"zz-distinct-other-zz"` on `banks[1]`,
+      gives exactly five issues: at `version`, `adapters.sb1.redirect_url`, `adapters.sb1.max_pages`, `banks[0].bank_key` and
+      `banks[1].bank_key`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct-user-zz`, `987654.5`,
+      `zz distinct key zz` or `zz-distinct-other-zz`.
+- [ ] SO12 Types, freezing and properties. Type-level test: `Sb1Config` is exported from `src/config/index.ts` and has exactly the five
+      required readonly fields, `redirect_url: string` and four of type `number`; `Pick<BankConfig, "bank_key">` is exactly
+      `{ readonly bank_key?: string }`. In a loaded config with `S`, the returned `adapters.sb1` is frozen. Property tests (fast-check)
+      check every T154 invariant (`src/config/SPEC.md` § Invariants, T154); the generators cover `adapters.sb1` and `bank_key` absent,
+      valid and invalid, both adapters, and integers inside, at and outside all limits.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits at the spec gate.
+- **Done:** `src/config/SPEC.md` has the new section § SB1 route options with its rules, SO1 to SO12, invariants, examples, config options, scope
+  and open questions. `AdaptersConfig`, `BankConfig`, two rules of § Validation rules and E12 are in line with it. Commit: `T154: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase, which starts with the two approved tests of SO1.
+- **Failing checks:** none known; this phase changed only text and ran no tests.
+- **Files changed:** `src/config/SPEC.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T133 and are not chosen again here. [V] (read in `src/adapters/sb1/SPEC.md` § Config options)
@@ -45,3 +107,16 @@ Not started.
   config. If an approved test does not allow the change of the example, it stays as it is. [U]
 - The risk is security: the section holds the address to which the bank sends the user back with the code of a login. No secret is in the config; `credentials_ref` stays a reference. [U]
 - No checked fact about the API is needed: whether `bank_key` is used at a login is decided by a fact that the consent command reads. [V] (read in `src/consent-command/SPEC.md` § Options of the login)
+- Approved tests, checked by searching them and not by running them with the new fields: only the two that T133 names change, and none stands in the way of the
+  new values in `config/example.json`. E1 compares the whole `adapters` of the example with what is returned, so it also holds with `sb1`. [L]
+- `redirect_url` follows the whole rule of the other route, with the same messages, so one rule in the code can serve both. SO8 and a property test compare the two. [U]
+- `Sb1Config` is a type of its own, although its fields have the same names and types as those of `EnableBankingConfig`: the limits differ, and the routes can change apart. [U]
+- A `bank_key` with a wrong form on an `enable-banking` bank gives two issues at the same path, because it breaks two rules and config reports all problems together. [U]
+- Two `sb1` banks may have the same `bank_key`, for example two logins at one bank, as two banks may have the same `aspsp`. [U]
+- `adapters.sb1` is checked also when no bank uses the route, as `adapters.enable_banking` is (R9, N10). [U]
+- `-0` for an integer is not specified: it equals 0, and the property test leaves it out. [U]
+- In the tests phase the new fields may exist in the types only, so that `pnpm typecheck` passes; `config/example.json` changes in the implement phase, because the schema refuses the new
+  keys until then. T142 did the same. [U]
+- 12 criteria, so the task is not split. No new fact or ADR is needed. [U]
+- Left as they are, because this task changes nothing outside `src/config`: the lines in `src/adapters/sb1/SPEC.md` and `src/consent-command/SPEC.md` that say a config task still has to add
+  the fields. A later task in those modules can bring them up to date. [U]
