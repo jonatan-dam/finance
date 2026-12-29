@@ -92,7 +92,7 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
       valid and invalid, both adapters, and integers inside, at and outside all limits.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of the plan are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits `T154: validate adapters.sb1 and the form of bank_key`, `T154: refuse bank_key on a bank with another adapter` and
   `T154: show the SB1 route settings in the example config`. Before them, the plan (commit `T154: hand-off plan`), and the tests and the types
   (commit `T154: hand-off tests`):
