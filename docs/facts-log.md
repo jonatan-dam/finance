@@ -1384,3 +1384,68 @@ quotes and summaries; nothing was run.
     not show whether that token is a new one, or whether the old one still works.
 - Lead, not a primary source and not used: a third-party issue says that the portal gives 365 days for the refresh token,
   while sb1.personal_client.refresh_token_lifetime says 30 days [V]. That fact was not changed.
+
+## 2026-12-29 — SB1 developer portal: sb1.personal_client.* (T133, T134, T004)
+Checked 2026-12-29 by a session without access to the portal. The user of the app copied the text of its pages, and the
+session read those copies; the addresses in the entries were not opened by the session. Pages: the guide Create a
+customer client and the FAQ (no dates), Accounts (updated 2026-12-18), Transactions (updated 2026-12-17) and the front
+page (news of 2026-12-17). The parts that the pages fold in, such as the types and descriptions of fields, were not in
+the copies. The agreement was not read. A fact that rests on a page without a date is L at most, except the two lifetimes,
+which were V before. Ids below are without `sb1.personal_client.`.
+- access_token_lifetime: "10"/V -> "10"/V, status current, next_check 2027-06-29. Guide: "the access token is valid
+  for 10 minutes and the refresh token is valid for 365 days."
+- refresh_token_lifetime: "30"/V -> "365"/V, status current, next_check 2027-01-29. Guide: "OAuth refresh_token
+  (valid for 365 days)". The tutorials of 2024 say 30 days; the portal is newer.
+- pending_transactions: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions, example: `"bookingStatus": "PENDING"`.
+- api.authorize_url: "unknown"/? -> "https://api.sparebank1.no/oauth/authorize"/V, status current, next_check
+  2027-03-31. News: "We plan to phase out the host api-auth.sparebank1.no by the end of March 2027. You must switch
+  to api.sparebank1.no."; "This applies to the OAuth endpoints /oauth/authorize, /oauth/token." The guide has the
+  full address.
+- api.token_url: "unknown"/? -> "https://api.sparebank1.no/oauth/token"/V, status current, next_check 2027-03-31.
+  News: "https://api-auth.sparebank1.no/oauth/token becomes https://api.sparebank1.no/oauth/token."
+- api.client_authentication: "unknown"/? -> "body"/L, status current, next_check 2027-01-29. Guide: the curl request
+  has client_id and client_secret as `--data-urlencode` fields.
+- api.bank_parameter: "unknown"/? -> "finInst"/L, status current, next_check 2027-01-29. Guide:
+  `&finInst=FINANCIAL_INSTITUTION`.
+- api.grant_refused_codes: "unknown"/? -> "invalid_grant"/L, status current, next_check 2027-01-29. RFC 6749 section
+  5.2, October 2012, read through a fetch tool: "The provided authorization grant (e.g., authorization code, resource
+  owner credentials) or refresh token is invalid, expired, revoked". Not from the bank.
+- api.login_request: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide: the
+  requests of its steps 2, 3 and 5.
+- api.token_answer: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide,
+  answer to a refresh: `"refresh_token": "NEW_REFRESH_TOKEN"`.
+- api.revocation: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. Guide:
+  "immediately log in to the developer portal and delete the customer client."
+- api.base_url: "unknown"/? -> "https://api.sparebank1.no"/V, status current, next_check 2027-06-29. Accounts: "Base
+  URL: https://api.sparebank1.no/personal/banking/accounts". Transactions has the same origin.
+- api.accept_header: "unknown"/? -> "application/vnd.sparebank1.v1+json; charset=utf-8"/V, status current, next_check
+  2027-06-29. Transactions: "application/vnd.sparebank1.v1+json; charset=utf-8", "Controls Accept header."
+- api.accounts_request: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Accounts: "List the caller's accounts"; includeCreditCardAccounts, includeAskAccounts and includePensionAccounts
+  have "Default value : false".
+- api.transactions_request: "unknown"/? ->
+  "/personal/banking/transactions?accountKey={account}&fromDate={from}&toDate={to}"/V, status current, next_check
+  2027-06-29. Transactions: the query parameters accountKey (required), fromDate and toDate.
+- api.account_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29. Accounts:
+  "If the credit cards cannot be fetched, they are left out of the response instead of failing the request."
+- api.transaction_pages: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions: "Maximum number of transactions returned"; "Date is based on the date when the transaction was
+  performed in Norwegian time."
+- api.transaction_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Transactions: "The id is not persistent, and may change over sessions"; `"errors": "CREDIT_ACCOUNTS_FAILED"`.
+- api.amount_format: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29.
+  Transactions, example: `"amount": 102.21`.
+- api.date_format: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-06-29.
+  Transactions, example: `"interestDate": 1612738800000`.
+- api.balance_fields: "unknown"/? -> "description, see the entry"/V, status current, next_check 2027-01-29. Accounts,
+  example: `"balance": 123.45`, `"availableBalance": 123.45`; both are marked as required.
+- api.error_responses: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29.
+  Accounts: "Not found when the account key is not matched, or does not belong to the caller". FAQ: "you will get an
+  HTTP 429 response." Guide: "Errors during the OAuth-Flow often generate a generic error message".
+- api.request_limits: "unknown"/? -> "description, see the entry"/L, status current, next_check 2027-01-29. FAQ:
+  "Normally this quota is 60 API requests each hour."
+- Status unknown and label ? kept, next_check 2027-01-29: refresh_rolls_forward, api.login_scope,
+  api.refresh_end_field, api.new_login_effect, api.balance_request, api.account_id_stable. What the pages say about
+  them is in the notes of the entries. login_scope: the owner decided to keep it unknown, because the tokens can also
+  be used to transfer money and no page names a scope that only reads.
