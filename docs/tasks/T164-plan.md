@@ -85,9 +85,11 @@ LY1 to LY12 as in the task file. The test files are in `src/loan-command/`.
   `main.ts` can get a little slower [U]; the entry tests show whether their time limits still hold.
 - `src/loan-command/CLAUDE.md` still says that the import test "follows in the tests phase of T164". That is out of date but harmless, and no part of this task.
 - A shared unclear line can name a loan that is a candidate for only some of its records, and neither form shows for which (see Open questions). The number and
-  `<why>` are still right. Telling them apart would change LY7, so it needs a spec task. No approved test has such a group, so step 4 tries it in a throwaway test
-  that is not committed: `loan-c` has `payee_account` and `kid`, `loan-q` has the same `payee_account` and `payee_name_contains`; two payments to that account have
-  no KID, one without a creditor name and one with another name. Expected for `loan-c`: `loan-c: unclear 2, kid not found, also loan-q`.
+  `<why>` are still right. Telling them apart would change LY7, so it needs a spec task.
+- No approved test has such a group with a fixed expected line, and the coding role writes no test, so this one line is not proven by a run [U]. The mitigation is
+  reading: the code review compares the grouping in `payment-lines.ts` with step 2 and this example. `loan-c` has `payee_account` and `kid`; `loan-q` has the same
+  `payee_account` and `payee_name_contains`. Two payments to that account have no KID, one without a creditor name and one with another name. Expected for `loan-c`:
+  `loan-c: unclear 2, kid not found, also loan-q`. A test of it belongs to a later task with a tests phase.
 - Whether a bank delivers the payment reference is not known [?]. It does not hold up the code.
 - No new dependency, fact, config option or host; no rate, limit or tax value.
 - Only in the AI sandbox [L] (also in the hand-off of T156): 9 tests in `src/actual-sync` fail (`create-client.offline-budget.test.ts` and

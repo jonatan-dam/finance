@@ -53,8 +53,8 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done, second round; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commits "T164: hand-off plan"). The second round repairs P3: unclear records with the same `<why>` now share one line, as LY7 says, and the open question is only which loans that line names. The task can be built as specified; no test looks wrong.
+- **Phase and state:** plan phase done, third round; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commits "T164: hand-off plan"). The second round repaired P3: unclear records with the same `<why>` share one line, as LY7 says, and the open question is only which loans that line names. The third round repairs P2: the plan no longer asks the coding role for a throwaway test, which it may not write; the example is now for the code review. The task can be built as specified; no test looks wrong.
 - **Done before, frozen now:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
   - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
   - `src/loan-command/payments.lines.test.ts`: LY4 to LY7, LY9 and LY10, with V1 to V8 in both forms.
@@ -92,6 +92,7 @@ Decided in the tests phase, in an unattended run:
 Decided in the plan phase, in an unattended run:
 - Unclear records of a loan with the same `<why>` share one line, whatever their other candidates are. [V] (`src/loan-command/SPEC.md`, LY7) This replaces the first round's choice of a line each, which went against LY7.
 - That line names every other candidate of any of its records, each once, as the SPEC-QUESTION above recommends. It is also the one open question of the plan. [U]
+- No test is added for that case: the approved tests are frozen and the coding role may write none. The code review checks it against the example in the plan's Risks; a test of it is a follow-up. [U]
 - The totals of the years are computed in both forms, although plain `payments` does not print them, because both forms must give the same exit code (V7). [V] (`src/loan-command/SPEC.md` § Start of `payments`, § Synthetic examples)
 - The start of `show` is used for `payments` as it is, and three new files hold the reading, the calls and the lines. [U]
 
