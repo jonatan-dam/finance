@@ -56,7 +56,7 @@ revoke (T156).
       sequences of refreshes, and the test still saves what a `give` would.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 7 steps of `docs/tasks/T156-plan.md` are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T156: status, status --check, revoke and revoke --forget for the SB1 route`. All 1021 tests in `src/consent-command` pass.
 - **Next step:** the review and the security pass.
 - SPEC-QUESTION: when the document is of the other route or cannot be read after the refresh of `status --check`, is a `check failed` line of that refresh written too, or only the line about the document? Recommended, and used in the plan:
