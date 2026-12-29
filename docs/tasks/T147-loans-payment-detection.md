@@ -51,7 +51,7 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
       series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, ready for review. All 6 steps of the plan are done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the four functions, for LP1 to LP12. Commits: `T147: shared helpers for the planned payment days`, `T147: compare a record with the detection
   rules of a loan`, `T147: find, divide, miss and total the payments on a loan`. No approved test, helper, fixture or SPEC changed.
 - **Next step:** the review of the branch.
