@@ -30,6 +30,11 @@ const SPEC_FUNCTIONS = [
   "scheduleFromPaymentWithRateChanges", // T035, K17
   "plannedAmortisationSchedule", // T037, B16
   "plannedScheduleFromPayment", // T037, B16
+  "createLoanBalance", // T143, MB1
+  "readLoanBalances", // T143, MB1
+  "latestLoanBalance", // T143, MB1
+  "yearEndLoanBalance", // T143, MB1
+  "compareLoanBalances", // T143, MB1
 ];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS", "DEFAULT_SCHEDULE_PLAN"]; // T037 B16: DEFAULT_SCHEDULE_PLAN
 
