@@ -68,16 +68,25 @@ invariant below" means its § Invariants, and § names without a file are sectio
 - [ ] WT12 The examples E1 to E12 and a property test for each invariant below pass, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
-- **Done:** compared the approved section (T158) with the merged code, copied WT1 to WT12, and corrected the lines that said that the function has no code or
-  is a follow-up. No rule, criterion, invariant or example changed. Then, after round 1 of the spec gate, corrected the list of what the page uses of
-  `src/facts` (`pinnedTables` in place of `allFacts`) and recorded which rules and lists the change touches (Decisions). Commits: `T159: hand-off spec` (two).
-- **Next step:** the spec gate, then the tests phase. `tests/helpers/tables.ts` (zips, scripted answers) and `tests/helpers/startup.ts` (pinned facts) have parts
-  that the tests can use again. For `timeout`, advance the fake timers only after `io.fetch` was called: the stored file is read before the timer starts.
-- **Failing checks:** none. `pnpm check:fast` (types pass, no test is affected), `lint`, `fixtures:check`, `secrets:scan`, `public:check` and `format:check` pass;
-  inside the AI sandbox the last one also prints that it cannot read a placeholder file of the sandbox, which is not in the repository. The full test suite and the
-  golden tests were not run: only text changed.
-- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `src/facts/CLAUDE.md`, `src/planner-web/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** interface stubs of `runTablesCommand` and `pinnedTables` with their types, and the tests. Commit: `T159: hand-off tests`. The test files:
+  - `src/facts/facts.pinned-tables.test.ts`: WT2 (the table of examples, the repository's own facts, no reader outside `src/facts`) and the invariants of `pinnedTables`.
+  - `src/planner-web/planner-web.startup-pinned.test.ts`: WT2 (the page uses `pinnedTables` and what it gives).
+  - `src/tables-command/tables-command.exports.test.ts`: WT1.
+  - `src/tables-command/run.refusals.test.ts`: WT3 to WT6, with every pair of causes from two different steps that can occur together.
+  - `src/tables-command/run.download.test.ts`: WT7 and WT8, and three redirects that are followed.
+  - `src/tables-command/output.test.ts`: WT9.
+  - `src/tables-command/run.errors.test.ts`: WT10.
+  - `src/tables-command/run.wiring.test.ts`: WT11. That no line holds a marker is checked after every command in all files, by `tests/helpers/tables-command.ts`.
+  - `src/tables-command/run.examples.test.ts` (E1 to E12) and `src/tables-command/run.properties.test.ts` (the invariants): WT12.
+- Proof: 222 tests in 10 files pass with the throwaway implementation. Shown to fail: 217 on the stubs, 3 on 18 deliberate faults, 2 by the type check only. Not
+  checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new tests fail on the stubs, as intended until the implement phase, so `pnpm check:fast` and `pnpm check` fail too. `typecheck`, `lint`,
+  `fixtures:check`, `secrets:scan` and `public:check` pass. `format:check` changes nothing, but inside the AI sandbox it prints that it cannot read a placeholder
+  file of the sandbox, which is not in the repository.
+- **Files changed:** `src/facts/index.ts`, `src/facts/types.ts`, `src/tables-command/index.ts`, `src/tables-command/types.ts`, the ten test files above,
+  `tests/helpers/pinned-tables.ts`, `tests/helpers/tables-command.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - T158 writes and gets approval for the section and its criteria, so the spec phase here only copies them and corrects lines that say that nothing is built yet. [U]
@@ -106,3 +115,11 @@ Decided in the spec phase, without an interview:
 - The open questions of the SPEC do not block the function; the recommended answer of each is the behaviour that the SPEC describes. [U]
 - No fact, config option, dependency or ADR is added. The host is that of the approved download, and the function gets no real `fetch` in this task, so no decision reserved for the owner
   came up. [U]
+
+Decided in the tests phase:
+- "`package.json` has no new dependency" (WT1) has no test of its own, because no change in `src/` could make it fail. The approved test B15
+  (`src/actual-sync/create-client.dependency.test.ts`) pins the dependencies, as for the backup and loan commands. [L] (read in the comments of their tests, B15 was not read)
+- `tablesErrorLine` has no stub, because `output.ts` is not a file that the tests phase may write. The tests load it by path, as for the backup command. [V] (read in
+  `src/backup-command/output.test.ts`)
+- When `err` throws, the remaining lines of a message of several lines are still tried. The SPEC says that such an exception is ignored. [U]
+- "White space" after the address is what `\s` matches, as in the function that `pinnedTables` replaces. [V] (read in `src/planner-web/run.ts`)
