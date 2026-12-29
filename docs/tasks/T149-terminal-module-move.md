@@ -52,7 +52,7 @@ From `src/terminal/SPEC.md` § Acceptance criteria, approved in T148 and unchang
       `consent-command.exports.test.ts` (CC1 and CC31), which changes only as § Existing rules and tests that change says.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done. All 3 steps of `docs/tasks/T149-plan.md` are finished, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** the code is moved. Commit: `T149: move the questions in a terminal to src/terminal`. Compared with the old code, only comments, imports and the written-out return type
   differ. `src/consent-command/terminal.ts` is gone from git and from the disk. All 819 tests in the 33 files of the two modules pass.
 - **Done in the plan phase:** the plan. Commit: `T149: hand-off plan`.
