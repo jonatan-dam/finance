@@ -67,12 +67,22 @@ From `src/loan-command/SPEC.md` § Acceptance criteria, "Entry file (T150)". "A 
       reader, and an open timer of 60 s and an open standard input do not keep the process alive for 5 s. Every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate (round 2).
-- **Repaired after round 1:** the Decisions now name the two approved criteria that LE1 loosens, LC1 and TQ3, each with its reason and what stays. The SPEC and the criteria are unchanged.
-- **Done:** `src/loan-command/SPEC.md` § Entry file with LE1 to LE12, invariants, N1 to N10 and the check by hand H1 to H7. TQ3 of `src/terminal/SPEC.md` names the new entry file.
-- **Next step:** the tests phase. It changes approved tests only as LE1 says. The helpers of `tests/helpers/loan-command.ts`, `check-entry.ts` and `consent-entry.ts` fit most cases.
-- **Failing checks:** none known. The spec phase changed documents only.
-- **Files changed:** `src/loan-command/SPEC.md`, `src/loan-command/CLAUDE.md`, `src/terminal/SPEC.md`, `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done; waits for the tests gate.
+- **Done:** the tests of LE1 to LE12. No stub was needed: `index.ts` and `types.ts` do not change, and there is no stub of `main.ts`, so its tests fail with "not implemented" until it exists.
+  - `src/loan-command/entry.imports.test.ts`: LE1 (`main.ts` exists, exports nothing, its imports, no timer, no `fetch`, imported by no file).
+  - `src/loan-command/entry.start.test.ts`: LE2, LE3, LE4, LE5 with pipes, a regular file and `/dev/null`, and LE11 with both outputs closed before the first line (N1 to N5, K1, K4, K14, K15).
+  - `src/loan-command/entry.stand-in.test.ts`: LE5 (the values of `isTTY`), LE10 and LE12. The test of `stopped()` also sends each stop signal once more: later signals have no effect (§ Entry file, "Stop signals").
+  - `src/loan-command/entry.questions.test.ts`: LE6, LE7 and LE11 with both outputs closed after the last prompt (K2, N6 to N9).
+  - `src/loan-command/entry.signals.test.ts`: LE8 and LE9 (N10), each with 12 moments.
+  - `src/loan-command/loan-command.exports.test.ts` (approved, LC1): only the two tests that LE1 names leave out `main.ts`. Titles and rules are unchanged.
+  - `src/terminal/terminal.exports.test.ts` (approved, TQ3): the list gets `src/loan-command/main.ts`.
+  - Helpers: `tests/helpers/loan-entry.ts` is new. `loan-command.ts` exports one function more, and `runWithStdoutTo` of `check-entry.ts` takes the entry file as an optional argument.
+- **Proof:** 131 tests in 7 files pass with the throwaway implementation. Shown to fail: 117 on the stubs, 4 on 4 deliberate faults, 0 by the type check only. Not checked (names that existed before): 10. Slow (over 1 s): six tests, each with a time limit of its own; the longest takes 12 s.
+  An earlier run with 20 faults noticed every one of them; the list was then cut to 4 to keep the proof short.
+- **Not tested here:** the script `finance:loans` and the dependencies in `package.json` (LE1: checked in the review), and that fixtures carry `"_synthetic": true` (LE12: the config and the facts come from helpers that set it; there is no new fixture file).
+- **Next step:** the plan phase, then `src/loan-command/main.ts` and the script in `package.json`.
+- **Failing checks:** until `main.ts` exists, the new tests and the test of TQ3 fail, as intended. Type check, lint and fixtures check pass. In the AI sandbox `pnpm format:check` reports one placeholder file that is not in the repository, and no file of the repository.
+- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The script is named `finance:loans`, as `src/loan-command/SPEC.md` § Out of scope says [U].
@@ -92,6 +102,8 @@ From `src/loan-command/SPEC.md` § Acceptance criteria, "Entry file (T150)". "A 
 - The end is that of the consent command: `process.exit` after both outputs are written, because standard input can be open [U].
 - The examples with questions run in a copy with a fixed clock, so that they reuse K5, K7 and K8, whose amounts were computed before. The real clock is tested by LE12 [U].
 - 12 criteria, not split: the entry file is one small file that cannot be merged in parts [U].
+- LE7, U+0003 after the line feed of an answer: the tests expect no line break after the prompt, by step 5 of `src/terminal/SPEC.md` § A question, because the terminal has shown that Enter itself [U].
+- LE8 and LE9: a signal that finds the process gone is not counted as one of the 12 moments, and that moment is tried again. LE8 sends one signal more, as soon as `loan-c: stored` is there, so that both outcomes always occur [U].
 
 ## Before first use
 The check by hand H1 to H7 of `src/loan-command/SPEC.md` § Check by hand, by the user of the app, in a real terminal and with an invented config and store. Results: `ok` or a generic description, never an amount, a day, a loan id or a path.

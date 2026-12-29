@@ -171,7 +171,8 @@ export function storedEntries(setup: Setup): string[] {
   });
 }
 
-const entryDocument = (entry: string): Json =>
+/** The document of one of the entries that `storedEntries` gives. */
+export const entryDocument = (entry: string): Json =>
   JSON.parse(entry.split(" ").slice(2).join(" ")) as Json;
 
 // ---- One command ----

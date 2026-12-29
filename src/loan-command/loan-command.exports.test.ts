@@ -14,6 +14,8 @@ import type { LoanCommandIo } from "./index.js";
 
 const START = "src/loan-command/start.ts";
 const sources = moduleSources("loan-command");
+/** Without the entry file, which LE1 leaves out of two tests; its own rules are in entry.imports.test.ts. */
+const sourcesButMain = sources.filter(({ file }) => file !== "src/loan-command/main.ts");
 
 /** The names that a file imports from `spec`, types too; "*" for a namespace import. */
 function namesFrom(text: string, spec: string): string[] {
@@ -90,8 +92,8 @@ describe("LC1 imports", () => {
   });
 
   it("every import is a file of the module or one of the six index files: no package and no node: built-in", () => {
-    expect(sources.map(({ file }) => file)).toContain(START);
-    for (const { file, text } of sources) {
+    expect(sourcesButMain.map(({ file }) => file)).toContain(START);
+    for (const { file, text } of sourcesButMain) {
       const refused = importSpecifiers(text).filter(
         (spec) => !/^\.\/[^/]+\.js$/.test(spec) && !ALLOWED.includes(spec),
       );
@@ -115,8 +117,8 @@ describe("LC1 imports", () => {
   });
 
   it("no file uses the global process, fetch, a timer, the console or the real clock", () => {
-    expect(sources.map(({ file }) => file)).toContain(START);
-    for (const { file, text } of sources)
+    expect(sourcesButMain.map(({ file }) => file)).toContain(START);
+    for (const { file, text } of sourcesButMain)
       expect(stripComments(text), file).not.toMatch(
         /\bprocess\b|\bfetch\b|\bset(?:Timeout|Interval|Immediate)\b|\bconsole\b|\bglobalThis\b|\bimport\.meta\b|\bDate\.now\b|\bnew Date\b|\bDate\(\s*\)/,
       );

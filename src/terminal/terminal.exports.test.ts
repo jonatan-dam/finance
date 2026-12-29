@@ -116,7 +116,7 @@ describe("TQ2 the module's source files", () => {
 });
 
 /** The files that may import the module: only entry files. A task whose SPEC names one more adds that file. */
-const IMPORTERS = ["src/consent-command/main.ts"];
+const IMPORTERS = ["src/consent-command/main.ts", "src/loan-command/main.ts"];
 
 /** What a file imports of src/terminal: paths from the repository, without the ending. */
 function importedOfModule(file: string): string[] {
