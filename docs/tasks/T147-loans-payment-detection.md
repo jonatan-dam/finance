@@ -33,7 +33,7 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
 - [ ] LP1 Exports and imports (adds to the list of MB1): `src/loans/index.ts` also exports the four functions and nine types of § Payment detection with
       exactly those signatures, and nothing else. `LoanPaymentRecord` has exactly its seven keys, each with the type that `IngestRecord` gives it. Imports
       stay as in N10, and the rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for the new code. The tests phase
-      changes only the approved list of runtime exports.
+      changes two approved tests, only as stated in "Approved tests that change", below the criteria in the SPEC.
 - [ ] LP2 Matchers: PF1 to PF6 give the stated lists: the ways to write an account number, a KID alone and inside a longer number, a name in the name field
       and in the description, and fields that are null or absent.
 - [ ] LP3 Not certain: PF7 to PF9 give one unclear record with the stated candidates and `notFound`, and no payment.
@@ -51,10 +51,10 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
       series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the approved section was read against the code since T143 and corrected where it had two readings or none; LP1 to LP12 copied. Commit:
-  `T147: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase.
+- **Phase and state:** spec phase done, second session; waits for the spec gate.
+- **Done:** repaired the reason of the first spec gate (S6): LP1 now names both approved export tests that the new names make wrong, with the change to each.
+  The first session corrected the section where it had two readings or none, and copied LP1 to LP12. Both commits: `T147: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase. That phase also changes the two tests in "Approved tests that change" of the SPEC.
 - **Failing checks:** none known; only `pnpm public:check` was run, because this phase changes no code.
 - **Files changed:** `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
 
@@ -73,6 +73,9 @@ Decided in the spec phase, without an interview:
 - The `TypeError` checks come before everything else, as in § Monthly balances. Two records with the same `accountId` and `id` throw also when they are not read.
   The elements of `payments`, `divisions` and `unclear` are not checked. [U]
 - The examples were computed again by hand from the rules and agree. They were not run; the tests phase does that. [L]
+- LP1 changes two approved tests: the runtime list in `amortisation.exports.test.ts`, and the list of all names in `monthly-balances.exports.test.ts` (T143).
+  A search of `src` and `tests` for lists of this module's exports found no other. The tests were not run with the new names. [L]
+- Both lists stay complete, so "and nothing else" is still checked for functions and for types. [U]
 - 12 criteria, so the task is not split. No new fact, config option or ADR. [U]
 
 ## Before first use

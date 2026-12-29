@@ -1676,7 +1676,8 @@ T129 wrote no code. T147 builds the functions and meets these criteria.
 - [ ] LP1 Exports and imports (adds to the list of MB1): `src/loans/index.ts` also exports the four functions and nine types of
       § Payment detection with exactly those signatures, and nothing else. `LoanPaymentRecord` has exactly its seven
       keys, each with the type that `IngestRecord` gives it. Imports stay as in N10, and the rest of A16 (no `Date`, no `Math.random`, no floating
-      point on money, no rate literal) holds for the new code. The tests phase changes only the approved list of runtime exports.
+      point on money, no rate literal) holds for the new code. The tests phase changes two approved
+      tests, only as stated in "Approved tests that change" below.
 - [ ] LP2 Matchers: PF1 to PF6 give the stated lists: the ways to write an account number, a KID alone and inside a longer
       number, a name in the name field and in the description, and fields that are null or absent.
 - [ ] LP3 Not certain: PF7 to PF9 give one unclear record with the stated candidates and `notFound`, and no payment.
@@ -1694,6 +1695,18 @@ T129 wrote no code. T147 builds the functions and meets these criteria.
       in `description`, in every value of `fields` and in the three matchers, no marker is in a message or in a result.
 - [ ] LP12 Properties: no function changes an argument, and all accept frozen ones. Property tests (fast-check) check every T129
       invariant below over the loans, series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
+
+**Approved tests that change (LP1).** MB1 says that the module exports nothing but the names of B16 and § Monthly balances. LP1 adds to
+that list, so two approved tests are wrong once the new names exist. The tests phase changes only these two, and only as stated. If any other
+approved test fails, it stops and reports it.
+
+| Approved test | Change |
+|---|---|
+| `src/loans/amortisation.exports.test.ts`, "the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS" | its list `SPEC_FUNCTIONS` also holds `findLoanPayments`, `divideLoanPayments`, `missingLoanPayments` and `totalLoanPayments` |
+| `src/loans/monthly-balances.exports.test.ts`, "exports exactly the 17 runtime names and the 25 types" | the expected names also hold these four functions and the nine types `LoanPaymentRecord`, `LoanPaymentKind`, `LoanPayment`, `LoanMatcher`, `UnclearLoanRecord`, `LoanPaymentMatches`, `LoanPaymentDivision`, `LoanDays` and `LoanPaymentTotals`: 21 runtime names and 34 types |
+
+The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match. The import and source checks of
+A16 stay as they are. They read no test file, so a test may import the type `IngestRecord` from `src/ingest/index.ts` to check `LoanPaymentRecord`.
 
 ## Invariants
 
