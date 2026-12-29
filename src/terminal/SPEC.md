@@ -136,7 +136,7 @@ is `src/consent-command/SPEC.md` § Check by hand. Q1 to Q12 are the examples be
 - [ ] TQ2 (takes over CC1 for this code) A test that reads the module's source files, tests left out, finds only imports of the module's own files, no computed import, and none of `process.`,
       `console.`, `fetch(`, `globalThis`, `getBuiltinModule`, `import.meta`, `Date.now` and `new Date()`. `src/terminal/terminal.ts` is the only one with a timer.
 - [ ] TQ3 Of all files in `src`, `tests` and `scripts` outside the module, tests and `tests/` left out, exactly those of a fixed list import a file of `src/terminal`, and each imports only `index.ts`. The list is
-      `src/consent-command/main.ts`. A later task whose SPEC names one more entry file adds that file, and nothing wider.
+      `src/consent-command/main.ts` and, added by T150 (`src/loan-command/SPEC.md` LE1), `src/loan-command/main.ts`. A later task whose SPEC names one more entry file adds that file, and nothing wider.
 - [ ] TQ4 (takes over CC20) A hidden question gives Q1 to Q6 and Q12: the line is returned, and only the prompt and one line break are written. Each row of the table in § A hidden line behaves as described,
       also when a piece of the input ends anywhere, between the bytes of one character too. Lines of 16384 and 16385 characters behave as in § A hidden line, also when Backspace follows the longer one.
 - [ ] TQ5 (takes over CC37) Every way in which a question can end gives the answer of § Terminal, for a hidden and a visible question: Enter; in each of steps 2, 4 and 6 an aborted `signal` and the end, an

@@ -2489,8 +2489,8 @@ Monthly balances (T127). Later pieces, in the order in which they must be built:
   (`loans[].balance_tolerance_ore`, § Config options).
 - Done in T143: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
 - Done in T144 (spec only): Loan command: enter and show loan balances (`src/loan-command/SPEC.md`, LC1 to LC12).
-- The parts of that command, in the order of its § Out of scope: the function (T146), then the entry file and the script. The latter also
-  brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
+- The parts of that command, in the order of its § Out of scope: the function (T146), the entry file and the script (T150), and then a
+  chore that brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
 - Loans: recognise loan payments in the stored records: specified by T129, built by T147 (§ Payment detection).
 - Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `yearEndLoanBalance`.
 
