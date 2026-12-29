@@ -15,11 +15,12 @@ import {
   UNEXPECTED,
   USAGE,
 } from "./output.js";
+import { payments } from "./payments.js";
 import { show } from "./show.js";
-import { startEnter, startShow, startWithdraw, type Step } from "./start.js";
+import { type ShowReady, startEnter, startShow, startWithdraw, type Step } from "./start.js";
 import type { LoanCommandIo } from "./types.js";
 
-/** Shows the balances, or enters or withdraws one; resolves with the exit code. Never rejects. */
+/** Shows the balances or the payments, or enters or withdraws one; resolves with the exit code. Never rejects. */
 export async function runLoanCommand(io: LoanCommandIo): Promise<ExitCode> {
   const out = safeWriter((line) => {
     io.out(line);
@@ -44,7 +45,9 @@ async function run(command: CommandRun): Promise<ExitCode> {
     case "usage":
       return refused(command, [USAGE]);
     case "show":
-      return runShow(command, args.amounts);
+      return runShow(command, args.amounts, show);
+    case "payments":
+      return runShow(command, args.amounts, payments);
     case "enter":
       if (!io.interactive) return refused(command, [needsTerminalLine("enter")]);
       return perform(command, await startEnter(io, args.loanId), enter);
@@ -54,7 +57,12 @@ async function run(command: CommandRun): Promise<ExitCode> {
   }
 }
 
-async function runShow(command: CommandRun, amounts: boolean): Promise<ExitCode> {
+/** `show` and `payments`: the same check of the terminal and the same start. */
+async function runShow(
+  command: CommandRun,
+  amounts: boolean,
+  work: (command: CommandRun, ready: ShowReady, amounts: boolean) => Promise<ExitCode>,
+): Promise<ExitCode> {
   const { io, out } = command;
   if (amounts && !io.stdoutIsTerminal) return refused(command, [AMOUNTS_NEED_TERMINAL]);
   const start = await startShow(io);
@@ -64,7 +72,7 @@ async function runShow(command: CommandRun, amounts: boolean): Promise<ExitCode>
     return 0;
   }
   return perform(command, { ok: true, value: start.value }, (_, ready) =>
-    show(command, ready, amounts),
+    work(command, ready, amounts),
   );
 }
 

@@ -48,7 +48,8 @@ export const ASK_CONFIRMATION = "type yes to store this: ";
 
 // ---- Lines on stderr ----
 
-export const USAGE = "usage: show [--show-amounts] | enter <loan> | withdraw <loan>";
+export const USAGE =
+  "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan>";
 export const AMOUNTS_NEED_TERMINAL = "--show-amounts needs a terminal as standard output";
 export const UNKNOWN_LOAN = "the loan is not in the config";
 export const FACTS_UNREADABLE = "facts: cannot be read";

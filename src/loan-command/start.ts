@@ -22,7 +22,7 @@ const refuse = (
   ...lines: readonly string[]
 ): { readonly ok: false; readonly error: readonly string[] } => ({ ok: false, error: lines });
 
-/** The caller closes `store`. */
+/** For `show` and `payments`. The caller closes `store`. */
 export type ShowReady = {
   /** The configured loans, in config order. */
   readonly loans: readonly LoanConfig[];
@@ -39,7 +39,7 @@ export type WithdrawReady = {
 
 export type EnterReady = WithdrawReady & { readonly facts: FactIndex };
 
-/** Null when no loan is configured: then no fact and no secret is read, and no store is opened. */
+/** For `show` and `payments`. Null when no loan is configured: then no fact and no secret is read, and no store is opened. */
 export async function startShow(io: LoanCommandIo): Promise<Step<ShowReady | null>> {
   const config = readConfig(io);
   if (!config.ok) return config;
