@@ -216,6 +216,48 @@ export function known<T>(v: TaxValue<T>): FactsResult<T, TaxValueError>;
 - `bracket_tax` is non-empty; its known thresholds are strictly increasing.
 - `status: "proposal"` requires non-null `next_check`.
 
+<a id="pinned-tables"></a>
+
+### Pinned tables
+
+The one reader of the facts `tax.text_tables.<year>.*`, which describe the published file with the withholding tables of an income year. The tables
+command (`src/tables-command/SPEC.md`) and the planner page (`src/planner-web/SPEC.md` § Startup) both use it. T158 specifies it, T159 builds it.
+
+```ts
+/** The pinned description of one income year's table file. The same fields as `PinnedTablesSource` of `src/store`, which facts may not import. */
+export type PinnedTables = {
+  readonly year: number;
+  readonly url: string;
+  readonly zipSha256: string;
+  readonly zipBytes: number;
+  readonly entryName: string;
+  readonly entrySha256: string;
+  readonly entryBytes: number;
+};
+
+/** `id` is the first fact, in the order of the table below, that is missing, unknown or malformed. */
+export type PinnedTablesError = { readonly kind: "no-pinned-values"; readonly id: string };
+
+/** The values pinned in `tax.text_tables.<year>.*`. Pure; never throws. */
+export function pinnedTables(index: FactIndex, year: number): FactsResult<PinnedTables, PinnedTablesError>;
+```
+
+| Order | Fact `tax.text_tables.<year>.` | Field | Read as |
+|---|---|---|---|
+| 1 | `url` | `url` | the text before the first white space; a description may follow it |
+| 2 | `zip_sha256` | `zipSha256` | the text as it is |
+| 3 | `zip_bytes` | `zipBytes` | decimal digits `0` to `9` and nothing else, as a number; any other text is malformed |
+| 4 | `entry_name` | `entryName` | the text as it is |
+| 5 | `entry_sha256` | `entrySha256` | the text as it is |
+| 6 | `entry_bytes` | `entryBytes` | as `zip_bytes` |
+
+- `year` in the result is the argument. A fact of another year is never used.
+- A fact with the status `unknown` counts as unknown. The label, the unit and the dates of a fact are not looked at.
+- Whether the address is `https:`, a checksum has 64 hex digits, or a size is in range is not checked here. `src/store` checks that before it uses the
+  values (`src/store/SPEC.md` § Withholding tables, Arguments), so the rule is in one place.
+- These are the rules of the internal function `pinnedSource` in `src/planner-web/run.ts`, which T159 replaces with this one. New is only that the error
+  names the fact.
+
 ### facts:due
 
 ```ts
@@ -309,6 +351,10 @@ document (`fixtures/facts/data`) with only the named keys added, each with the v
       problem is the unknown top-level key `"x\nf.json: forged: line"`, `formatFactsIssues` returns
       exactly one line, which does not contain `forged`.
 
+### Pinned tables (T158)
+
+- [ ] `pinnedTables` and its two types: criterion WT2 of `src/tables-command/SPEC.md`, built by T159.
+
 ## Invariants
 
 - Every fact has: id, value, unit, applies_from, applies_to, status, label, source{title,url,publisher,published}, checked_on, next_check, trigger, notes.
@@ -326,6 +372,10 @@ Property-test invariants (T002):
 - `dueFacts(data, t)` is monotone in `t`: every item due at `t` is due at any later date.
 - Every typed accessor either returns the value parsed by core for its unit or an error; never a number
   from `parseFloat`/`Number()` of a rate or money string.
+
+Property-test invariants (T158, built by T159; generated years and values of the six facts):
+- `pinnedTables` never throws. It gives a value exactly when all six facts of the year are there and known and both sizes are decimal digits.
+- An error names the first fact in the stated order for which that does not hold. Facts of other years never change the result.
 
 Property-test invariants (T028; generated unknown key names, each with the value `1`):
 - For any key `k` added to `facts[0]` of a valid facts document that is not one of the twelve fact keys
@@ -383,6 +433,20 @@ Unknown keys added to a valid synthetic document (T028):
 | `facts[0]["bad key"]` | `facts[0].<unprintable key>` |
 | `facts[0]["x\nf.json: forged: line"]` | `facts[0].<unprintable key>`; one output line |
 | `commuting["bad key"]` (tax year) | `commuting.<unprintable key>` |
+
+Pinned tables (T158). `P` is an index with six facts for 2030: `url` `"https://tables.example/2030/tables.zip — an invented file"`, `zip_sha256` 64
+times `a`, `zip_bytes` `"1200"`, `entry_name` `"tables.txt"`, `entry_sha256` 64 times `b`, `entry_bytes` `"4800"`:
+
+| Index and year | Result |
+|---|---|
+| `P`, 2030 | value `{ year: 2030, url: "https://tables.example/2030/tables.zip", zipSha256: "aaa…", zipBytes: 1200, entryName: "tables.txt", entrySha256: "bbb…", entryBytes: 4800 }` (64 characters each) |
+| `P` with `url` `"https://tables.example/2030/tables.zip"` | the same value |
+| `P`, 2031 | `no-pinned-values`, `tax.text_tables.2031.url` |
+| `P` without `entry_name` | `no-pinned-values`, `tax.text_tables.2030.entry_name` |
+| `P` with `zip_sha256` unknown | `no-pinned-values`, `tax.text_tables.2030.zip_sha256` |
+| `P` with `zip_bytes` `"1 200"`, `"1.2"`, `"-1"`, `"0x10"` or `"1200 bytes"` | `no-pinned-values`, `tax.text_tables.2030.zip_bytes` |
+| `P` with `entry_bytes` `"4,800"` and without `zip_sha256` | `no-pinned-values`, `tax.text_tables.2030.zip_sha256` |
+| `P` with `url` `"http://tables.example/a.zip"`, or `zip_sha256` `"ABC"` | a value with that text; `src/store` refuses it |
 
 facts:due with `FACTS_TODAY=2030-03-01` and synthetic facts `a.b` (next_check 2030-03-01, trigger "T"),
 `c.d` (next_check 2030-02-01, trigger null), `e.f` (next_check 2030-03-02), and a tax file

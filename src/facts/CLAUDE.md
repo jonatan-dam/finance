@@ -8,6 +8,7 @@ Read SPEC.md first. Public API: `src/facts/index.ts` (nothing else is imported f
 - Values are strings in data/ and are parsed by unit; money and rates never become floats.
 - Lookup by an unknown id is an error, never a default value.
 - Labels are read as stored; code never upgrades a label.
+- `pinnedTables` (SPEC § Pinned tables; not built yet, T159) is the only reader of the facts `tax.text_tables.<year>.*`. `src/store` checks the values.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
