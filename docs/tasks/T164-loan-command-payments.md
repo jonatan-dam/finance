@@ -53,8 +53,8 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commit "T164: hand-off plan"). The task can be built as specified; no test looks wrong.
+- **Phase and state:** plan phase done, second round; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commits "T164: hand-off plan"). The second round repairs P3: unclear records with the same `<why>` now share one line, as LY7 says, and the open question is only which loans that line names. The task can be built as specified; no test looks wrong.
 - **Done before, frozen now:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
   - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
   - `src/loan-command/payments.lines.test.ts`: LY4 to LY7, LY9 and LY10, with V1 to V8 in both forms.
@@ -68,7 +68,7 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
 - **Next step:** the implement phase, from step 1 of the plan.
 - **Failing checks:** `pnpm test`: 109 tests in `src/loan-command` fail until `payments` is built, as intended (the new tests, LC1/LY1, LC2 and the usage test of LE4). 9 more fail in `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only. `pnpm typecheck` and `pnpm lint` pass. `pnpm check` was not run as a whole.
 - **Files changed:** `docs/tasks/T164-plan.md`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: two unclear records of a loan have the same matchers in `notFound`, but one has another loan as a candidate too. Do they share one unclear line? Recommended: no; the part `, also <loan>` belongs to why a record is unclear, so they get a line each, and no line names a loan for a record that does not fit it. No test decides this.
+- SPEC-QUESTION: two unclear records of a loan have the same `<why>`, but only one has another loan as a candidate too. They share one line (LY7). Which loans does it name after `also`? Recommended: every other candidate of any record in the group, each once, in the order of the candidates. No test decides this.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T152), so the spec phase only copies LY1 to LY12 and corrects what no longer fits the code. [U]
@@ -90,7 +90,8 @@ Decided in the tests phase, in an unattended run:
 - A pending or vanished record with a booking date does not start the covered days, because the SPEC says `booked`. [U]
 
 Decided in the plan phase, in an unattended run:
-- Unclear records with the same `<why>` but other candidates get a line each, as the SPEC-QUESTION above recommends. It is also the one open question of the plan. [U]
+- Unclear records of a loan with the same `<why>` share one line, whatever their other candidates are. [V] (`src/loan-command/SPEC.md`, LY7) This replaces the first round's choice of a line each, which went against LY7.
+- That line names every other candidate of any of its records, each once, as the SPEC-QUESTION above recommends. It is also the one open question of the plan. [U]
 - The totals of the years are computed in both forms, although plain `payments` does not print them, because both forms must give the same exit code (V7). [V] (`src/loan-command/SPEC.md` § Start of `payments`, § Synthetic examples)
 - The start of `show` is used for `payments` as it is, and three new files hold the reading, the calls and the lines. [U]
 

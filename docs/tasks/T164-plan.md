@@ -21,7 +21,9 @@ State at plan time [V] (local run, 2026-12-30): in `src/loan-command`, 109 of 48
    - A line is either text for both forms with an `added` part for the option, or a line for the option only. So plain `payments` cannot print an amount or a day by
      mistake, as in `lines.ts`. One function picks the lines of a form.
    - Order for a loan with numbers: loan line; years; payments and returns; missing days; then each unclear line, followed by its records.
-   - Unclear records are grouped by the whole text after the number: `<why>` and every `, also <loan>` (see Open questions).
+   - Unclear records are grouped by `<why>` alone (LY7): the text made from this loan's `notFound`, or `every rule fits`. Other candidates never split a group.
+   - After `<why>` comes `, also <loan>` for each other candidate of any record in the group: each loan once, by loan id in UTF-16 order, which is the order of the
+     candidates (see Open questions).
    - Amounts only through `amountText` of `lines.ts`. Missing days that are null print `unknown`, never 0.
 3. The command: new file `src/loan-command/payments.ts`. Done when `pnpm typecheck` and `pnpm lint` pass; the tests reach it in step 4.
    - Order: all accounts (step 1); `findLoanPayments` once, with the loans whose account was read, in config order, and all their records in one list; then each of
@@ -82,6 +84,10 @@ LY1 to LY12 as in the task file. The test files are in `src/loan-command/`.
 - The index file of `src/ingest` also loads the code of the aggregator adapter. The command calls none of it, and the SPEC allows this import. The start of
   `main.ts` can get a little slower [U]; the entry tests show whether their time limits still hold.
 - `src/loan-command/CLAUDE.md` still says that the import test "follows in the tests phase of T164". That is out of date but harmless, and no part of this task.
+- A shared unclear line can name a loan that is a candidate for only some of its records, and neither form shows for which (see Open questions). The number and
+  `<why>` are still right. Telling them apart would change LY7, so it needs a spec task. No approved test has such a group, so step 4 tries it in a throwaway test
+  that is not committed: `loan-c` has `payee_account` and `kid`, `loan-q` has the same `payee_account` and `payee_name_contains`; two payments to that account have
+  no KID, one without a creditor name and one with another name. Expected for `loan-c`: `loan-c: unclear 2, kid not found, also loan-q`.
 - Whether a bank delivers the payment reference is not known [?]. It does not hold up the code.
 - No new dependency, fact, config option or host; no rate, limit or tax value.
 - Only in the AI sandbox [L] (also in the hand-off of T156): 9 tests in `src/actual-sync` fail (`create-client.offline-budget.test.ts` and
@@ -89,8 +95,10 @@ LY1 to LY12 as in the task file. The test files are in `src/loan-command/`.
   placeholder files, so stage files by name.
 
 ## Open questions
-- Two unclear records of a loan have the same `<why>`, but one has another loan as a candidate too. Do they share one line? The SPEC groups "by why they are unclear",
-  and no test decides it. Recommended: no, a line each. Otherwise a line would name a loan for a record that does not fit it. Step 2 is written this way. [U]
+- Two unclear records of a loan have the same `<why>`, but only one of them has another loan as a candidate too. They share one line (LY7). Which loans does that
+  line name after `also`? The SPEC says "for each other candidate" but not of which record, and no test decides it. Recommended: every other candidate of any record
+  in the group, each once, in the order of the candidates. Then the line hides no loan, and the order of the stored records changes nothing. Step 2 is written this
+  way. [U]
 
 ## Check commands
 - `pnpm typecheck` and `pnpm lint` after steps 1 to 3; `pnpm test src/loan-command` and `pnpm check:fast` after step 4 (it cannot pass earlier).
