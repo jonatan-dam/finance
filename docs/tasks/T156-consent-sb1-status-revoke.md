@@ -31,18 +31,53 @@ Not in this task:
 - Any call to the real API, also not to try something out.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The names T1 to T17, R6 to R19, `A`, `D` and the setups are those of § Synthetic examples of this section in `src/consent-command/SPEC.md`. Points that the rules left open are settled there in § Details of status and
+revoke (T156).
+
+- [ ] SL7 **Status.** T1, T2 and T8 to T10 give the stated lines and exit codes. `status` sends no request and changes no row, also without `adapters.sb1`,
+      the facts file and the credentials.
+- [ ] SL8 **Status with check.** T3 to T7 give the stated lines, exit codes and documents. A failure of an SB1 bank before or during its request does not stop
+      the check of the next bank. After a stop signal no further SB1 bank is refreshed. A bank without `current`, or with a refresh token that is null, gets no
+      request, and its credentials are not read.
+- [ ] SL9 **Revoke and forget.** R6 to R11 give the stated lines, exit codes and documents, and send no request, also when the facts file and the credentials
+      are missing. When the change of `revoke` fails, `readSb1Consent` still gives the consent, and the exit code is 2.
+- [ ] SL12 **Secrecy and wiring**, the part of T156. With markers as tokens, client id and secret, claim, account keys, match keys and texts from the bank, no
+      line of the runs of T1 to T17 and R6 to R19 holds one, and no file in the store directory holds one as UTF-8 after each of them. T156 adds no name to
+      the module's index file, and the module imports only what § Imports and disk allows. Every one of these examples passes as a test, and fixtures carry
+      `"_synthetic": true` where they have a place for it.
+- [ ] SL13 **Status and revoke, details (T156).** T11 to T17 and R12 to R19 give the stated lines, requests, documents and exit codes. The other-route line
+      of T9 comes with `status --check` too, without a request and without reading `credentials_ref`. `config-missing`, `facts-unreadable`,
+      `fact-unknown <id>`, `fact-invalid <id>`, `bank-key-missing`, the kind of a secret's error and `invalid-credentials` each give their `check failed`
+      line, and with several causes only the first in the order of step 5. `give` refuses an SB1 bank in the config with the message of step 3 of § Start, no
+      request and no change. When `http` throws during the refresh, the result is `unexpected error` and 2, and the claim is still stored. When
+      `randomBytes` throws and the run has sent and saved nothing, it is `unexpected error` and 1, and the document is unchanged.
+- [ ] CC15 to CC18, CC29 and CC30 (as amended by T156) hold for aggregator banks with a document of their own route as before.
+- [ ] The property tests of § Invariants of this section that are about `status`, `status --check`, `revoke` and `revoke --forget`: these commands join the
+      sequences of refreshes, and the test still saves what a `give` would.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** `T156: hand-off spec`: § Details of status and revoke (T156), SL13, the examples T11 to T17 and R12 to R19, one more invariant, and the amended rules and criteria that § Existing rules and tests that change names.
+- **Next step:** after the spec gate, the tests phase: first `world` and `configure` in the two consent helpers (below the table of § Existing rules and tests that change), then the new tests.
+- **Failing checks:** none. `pnpm public:check` and `pnpm format:check` pass; the tests were not run, because no code or test changed.
+- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved and gives this task SL7 to SL9 and SL12, so it has 4 criteria. [V] (read in `src/consent-command/SPEC.md`)
 - It comes after T155, because `status --check` refreshes with the functions of that task. Only this command also refreshes after the counted end. [V] (read there)
-- Recommended by the section for the shared test config: `bank-a` leaves the config in `tests/helpers/consent-give.ts`, and only the tests that need an SB1 bank add one. The tests phase does this. [V] (read in § Existing rules
-  and tests that change)
+- The earlier recommendation, to take `bank-a` out of the shared config in `tests/helpers/consent-give.ts`, does not work: the tests of the check and loan commands use `writeConfig` of that file and need `bank-a` or
+  `acc-001`. [V] (read in `tests/helpers/check-command.ts` and `loan-command.ts`) The SPEC now says that `world` and `configure`, which only the consent tests use, take it out. [U]
+- `give.refusals.test.ts` joins the approved tests that this task may change, only in the config of three cases that need an SB1 bank. Without it these cases would fail, or pass for a bank that is not in the config. [V] (read in
+  that file)
 - As long as `give` refuses an SB1 bank, no real store holds a document of this route, so the tests write one through the store. [L]
 - `main.ts` does not change. [V] (read in § The commands for an SB1 bank)
+- Spec phase: one criterion is added, SL13, for what the approved rules left open. With the amended CC15 to CC18, CC29 and CC30 and the property tests that is 12, so the task is not split. No new fact or ADR is needed. [U]
+- The message for a bank that is refused in step 3 keeps its text for every command, although `revoke` now refuses only an id that is not in the config. A text per command would change approved tests for little gain. [U]
+- A change that finds a valid document of the other route gives `not saved: conflict` for both routes, not `stored-invalid`: the document is valid, and the other-route line follows. [U]
+- `status --check` for an SB1 bank without a request changes nothing, so expired entries stay until the next change. For an aggregator bank they are dropped, as now. [U]
+- The refresh after the counted end uses an internal function; `refreshSb1Access` keeps its signature and its rule, so an import can never refresh after that end. [U]
+- With an aggregator bank in the config, an unknown fact of the aggregator still refuses `status --check` as a whole, also for the SB1 banks. The approved section says that an SB1 bank adds no step. [U]
+- A `revoke` after the counted end writes no line about access that may last, because the app knows no later end. Recorded as an open question in the SPEC. [U]
 
 ## Before first use
 - These checks can only be done after `give` works for an SB1 bank, with the user's own access and outside this repository: whether `status --check` still says that the access is active after the counted end (T4 of the

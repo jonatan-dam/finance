@@ -11,7 +11,8 @@ bank's consent and links in the form that `src/ingest/SPEC.md` §Schedule takes.
 
 T070 specifies everything; the code follows in seven tasks, each tested and merged on its own (§Out of scope). It covers
 only banks with `adapter: "enable-banking"`, called "banks" below. Banks with `adapter: "sb1"` are in § Login on the SB1 route at
-the end of this file (T134); T155 builds its first part, and no command handles these banks yet.
+the end of this file (T134). T155 builds its first part. From T156 on `status`, `revoke` and `revoke --forget` handle these banks
+too; `give` still refuses them.
 
 ## Public API (TypeScript signatures)
 
@@ -193,6 +194,15 @@ Details (T077), the steps that each command has:
   replaced (a known limit, §Out of scope).
 - `status` and `status --check` load the documents after the start, one bank at a time (§Status). So a document that cannot be
   read never refuses them.
+
+Details (T156), for a config with an SB1 bank or a stored document of the other route:
+
+- **Step 3** of `revoke` and `revoke --forget` accepts an SB1 bank too. So it refuses `revoke` only for an id that is not in the
+  config, and `bankIds()` is read only for such an id. `give` still refuses an SB1 bank here. The message is the same for all.
+- **Steps 4 and 5** of `revoke` for an SB1 bank: no facts, and only `store.path_ref` and `store.key_ref`. Step 4 of
+  `status --check` is still about the banks on this route only.
+- **Step 7** of `give` and `revoke` refuses a document of the other route that is valid and not empty, with the line in § Stored
+  document of an SB1 bank. An empty document of either route counts as empty here.
 
 **`aggregatorOptions`** takes the retry, page and time settings from the config and the rest from these facts. A fact with the
 value "unknown" gives `fact-unknown`; one that does not have the form gives `fact-invalid`. Only the id is reported.
@@ -432,11 +442,14 @@ A document that cannot be read gives its own line, and the other banks are still
 Details (T077):
 
 - **Without a bank on this route**, `no bank uses the aggregator` comes first and the stored ids after it. `status --check` then
-  does the same as `status`.
+  does the same as `status`. Amended by T156: this holds when the config has no bank on either route.
 - **A document that cannot be read** gives its line on `err` and exit code 2. A bank on this route then has no line on `out`.
   Another id also has `<bank>: stored, but not in the config` on `out`, because `--forget` is what the user can do about it.
-- A bank in the config on another route counts as an id that is not configured. When `bankIds()` fails, `store: <kind>` follows
-  the lines of the configured banks, and the exit code is 2.
+- Amended by T156: an SB1 bank in the config is shown between the others (§ The commands for an SB1 bank); until then it counted
+  as an id that is not configured. When `bankIds()` fails, `store: <kind>` follows the lines of the configured banks, and the
+  exit code is 2.
+- **A document of the other route** (T156) that is valid and not empty gives its own line on `err`, none on `out` for that bank,
+  no request and exit code 2. For an id that is not in the config the route does not matter.
 
 **`status --check`**, for each bank on this route, in config order. The ids that are not configured follow after the last bank.
 
@@ -473,6 +486,9 @@ Details (T077):
 may still be open at the aggregator and until when at the latest. It needs no facts and no `credentials_ref`.
 
 Links are part of the consent. After a revoke the next `give` has no suggestions.
+
+This section is about a document of this route. For an SB1 bank, and for `revoke --forget` of a document of the SB1 route,
+§ The commands for an SB1 bank says what differs (T156).
 
 Details of `revoke` (T077):
 
@@ -545,6 +561,8 @@ the config file, as in the push command; no other line holds a path (T074).
 | no bank on this route | `no bank uses the aggregator` |
 | nothing to revoke | `<bank>: nothing is stored` |
 | `--forget` | `<bank>: removed from the store`, then, when `<n>` is above 0, `<bank>: sessions that may be open until <time>: <n>` |
+| a `StoredAccess` with access that may last (T156) | `<bank>: access that the app no longer uses may last until <time>; end it at the bank by hand` |
+| `--check` of an SB1 bank after the counted end (T156) | `<bank>: checked, active after the end that the app counts` |
 
 | On `err`, when | Rest of the line |
 |---|---|
@@ -560,6 +578,8 @@ the config file, as in the push command; no other line holds a path (T074).
 | the new session is not active (step 10) | `<bank>: the new consent is not active; give it again` |
 | step 11 without step 8 | `<bank>: the consent that imports use was not changed` |
 | a document that cannot be read | `<bank>: the stored consent cannot be read: <storage or stored-invalid>` |
+| a document of the other route, in `status` or after the start (T156) | `<bank>: what is stored is for the other route; remove it with revoke --forget` |
+| `--check` of an SB1 bank, before its request (T156) | `<bank>: check failed: ` and also `config-missing`, `facts-unreadable`, `fact-unknown <id>`, `fact-invalid <id>` or `bank-key-missing` |
 
 #### Messages
 
@@ -575,6 +595,7 @@ Refusals of §Start, after `finance consent: `:
 | Facts | `facts: cannot be read`; `fact <id>: <unknown or invalid>` |
 | Credentials | `<bank>: the credentials do not have the right form` |
 | Store | `store: <kind>`; `<bank>: the stored consent cannot be read: <kind>` |
+| Other route (T156) | `<bank>: what is stored is for the other route; remove it with revoke --forget` |
 | Stop, exception | `stopped by a signal`; `unexpected error` |
 
 #### Exit codes
@@ -605,6 +626,8 @@ Details (T077):
 - In the new commands "a later one gives 2" counts from the first request given to `http` or the first change that was saved. After
   an exception in `status --check` no further bank is checked or shown. In `revoke` the ending is not tried again: the session is
   in the store, and the next command for the bank tries. No lines of §Status follow an exception.
+- T156: the line about a document of the other route gives 2 in the same way, also in plain `status`. The line about access that
+  may last does not change the exit code.
 
 #### Imports and disk
 
@@ -838,32 +861,36 @@ Also CC8, CC24 and CC25 as amended, and CC21 for G16, G17, S1 to S6 and R1 to R5
       changes no byte of a store file that has the current schema. Without a bank on this route it prints
       `no bank uses the aggregator` and gives 0. A document that cannot be read, of a bank on this route or another id, gives its
       line and exit code 2, and all other banks are still shown. A stored id that is not configured on this route is shown
-      unless its document is empty; one with only an expired entry is shown.
+      unless its document is empty; one with only an expired entry is shown. Amended by T156: `no bank uses the aggregator` is
+      printed only without a bank on either route, and an SB1 bank in the config is not an id that is not configured (SL7).
 - [ ] CC16 `status --check` asks once per usable consent, prints active or not active (S4, S5), and ends what is in `toEnd`. The
       ending comes before the check, and is done for every bank on this route, also without a usable consent. A bank with
       wrong credentials or a failing request gives `check failed` and exit code 2, and the next bank is still checked.
       `current` never changes, also when the end in the answer differs from the stored one. The `credentials_ref` of a bank that
       needs no request is not read. After a stop signal no further bank is checked, all banks are still shown, and the exit
       code is 2 with one `stopped by a signal` when a bank that needs a request was left out, else 0. Without a bank on this
-      route it does the same as `status`, also when the facts file is missing.
+      route it does the same as `status`, also when the facts file is missing. Amended by T156: this is about aggregator banks,
+      and the last sentence about a config without a bank on either route. For SB1 banks SL8 holds.
 - [ ] CC17 `revoke` behaves as in R1, R2 and R4. When the aggregator cannot be reached, `readBankConsent` gives null at once, the
       session stays in `toEnd`, and a second `revoke` ends it and gives 0. With nothing stored, no row changes. When the change
       of step 2 fails, no request is sent, the consent is still in use and shown, and the exit code is 2. A consent that
       another process saves between the start and step 2 is revoked too. An expired consent is revoked without a request. A
-      stop signal after the start changes nothing.
+      stop signal after the start changes nothing. Amended by T156: this is about aggregator banks; for SB1 banks SL9 holds.
 - [ ] CC18 `revoke --forget` empties the document without a request (R3, R5), also for an invalid document, for a bank that is no
       longer in the config, and when the facts and `credentials_ref` are missing. An id that is neither configured nor stored
       gives 1. A `give` that was started before the forget cannot save its consent afterwards when there was one before. The
       count and the time cover the sessions of `current`, `toEnd` and `mayBeOpen` that have not expired. The row stays and its
-      revision rises by 1. A save that fails gives `not saved` with its kind, exit code 2 and an unchanged row.
+      revision rises by 1. A save that fails gives `not saved` with its kind, exit code 2 and an unchanged row. Amended by T156:
+      the sentence about the count and the time is about a document of this route; for a `StoredAccess` SL9 holds.
 - [ ] CC29 Each refusal of §Start gives 1 with its message, sends no request and changes no row, for `status`,
       `status --check`, `revoke` and `revoke --forget`, each with the steps of its row in §Start ("Details (T077)"). With two
       causes, the first one in the order of §Start is reported. A cause of a step that a command does not have, does not refuse
-      it. All four work with `interactive` false and never call `ask`.
+      it. All four work with `interactive` false and never call `ask`. Amended by T156: an SB1 bank does not refuse `revoke`, whose
+      steps for it are those of "Details (T156)" in §Start, and step 7 also refuses a document of the other route.
 - [ ] CC30 The rules of CC14 and CC26 hold for the new commands: no line holds a marker, every line has a form of §Output or
       §Messages, an exception from `out` or `err` changes nothing, and any other exception gives `unexpected error` with 1
       before the first request or saved change and 2 after it. No lines of §Status follow an exception. An exception from `http`
-      in `revoke` leaves the session in `toEnd`.
+      in `revoke` leaves the session in `toEnd`. Amended by T156: the forms include the new lines of §Output and §Messages.
 
 ### Entry file (T078)
 
@@ -949,10 +976,12 @@ save or question fails or is stopped, or the process ends right after any one re
   session of `current` is open. Sessions that only `mayBeOpen` covers, and those that `--forget` removed, are left out here. For
   `status --check` it holds only without a stop signal. Plain `status` ends nothing, so a session left over can still be open
   after it.
-- Plain `status` and `revoke --forget` send no request, and plain `status` changes no row. The new commands never send a `POST`.
+- Plain `status` and `revoke --forget` send no request, and plain `status` changes no row. The new commands never send a `POST`
+  for an aggregator bank (amended by T156).
 - After a `revoke` or `revoke --forget` with exit code 0, `current` is null; after such a `--forget` the document is empty.
 - `readBankConsent` never gives a session that is in `toEnd`, and never two links with the same account id or uid.
-- `current` changes only in step 8 of `give`, in step 2 of `revoke` and by `--forget`. Its id never occurs twice.
+- `current` changes only in step 8 of `give`, in step 2 of `revoke` and by `--forget`. Its id never occurs twice. (Amended by T156:
+  for aggregator banks. Those of SB1 banks are in § Invariants of this section, under § Login on the SB1 route.)
 - `runConsentCommand` resolves with 0, 1 or 2. Exit code 1 means no request and no change.
 - `POST /sessions` is sent only after `mayBeOpen` was saved, and at most once per command.
 - No output line holds a session id, code, state, uid, match key, name, number end or secret.
@@ -1016,6 +1045,7 @@ is `2026-05-30T10:00:00Z`, shown as `2026-05-30 12:00`. Session 1 (`S-1`) has th
 (`m1`), in that order. `good` is a paste with the right `state` and a code. Lines of the adapter's log are left out. Session 3
 (`S-3`) has the same accounts with uids u6 (`m1`) and u7 (`m2`), in that order. Another day means the same time on that day. A
 session ends when it was asked to. "Empty" is an empty answer. `GET` gives the status `AUTHORIZED` unless a row says otherwise.
+From T156 on, the lines of S1 to S6 and R1 to R5 leave out the SB1 banks of the config.
 
 | # | Situation | Answers | Requests | Result |
 |---|---|---|---|---|
@@ -1052,7 +1082,7 @@ session ends when it was asked to. "Empty" is an empty answer. `GET` gives the s
 
 `main.ts`, started as a child process with pipes and `--disable-sigusr1` unless stated. The config is that of §The command, with
 `max_retries` 0 and `request_timeout_ms` 2000. The clock is the real one, so each stored consent ends 30 days after the start of
-the test, shown as `<end>`. Lines on stderr are shown without `finance consent: `.
+the test, shown as `<end>`. Lines on stderr are shown without `finance consent: `. The config has no SB1 bank (T156).
 
 | # | Situation | stdout | stderr | Exit |
 |---|---|---|---|---|
@@ -1157,7 +1187,7 @@ Not planned here:
 
 ## Login on the SB1 route
 
-T134 specifies this section. T155 builds the stored access and the refresh; no command uses them yet. The section covers banks with
+T134 specifies this section. T155 builds the stored access and the refresh, and T156 the commands except `give`. The section covers banks with
 `adapter: "sb1"`, called "SB1 banks" here; the others are "aggregator banks". The same command connects both. For an aggregator bank
 nothing changes. For an SB1 bank the rules of § Consent command hold where this section says so, with what differs here. The calls to the bank are those of `src/adapters/sb1/SPEC.md` § Login and tokens. The
 decisions are in ADR 0024 (proposed).
@@ -1393,8 +1423,8 @@ They settle what the four sections above leave open. No rule there changes.
 - The kind is decided by an own key named `route`, whatever its value: `{"route": null}` is judged as a `StoredAccess`, and is `stored-invalid`.
   Revision 0 is the empty document for both kinds. The stored value `null` with a revision of at least 1 is `stored-invalid`.
 - The check covers the whole document, also the parts that the caller does not use. An instant may occur more than once in `mayBeOpen`.
-- Until T156, the commands judge every document by § Stored document, as they do now, so a `StoredAccess` is `stored-invalid` for them. No
-  command can save one before `give` is built for this route. No test of T155 pins this, because T156 changes it.
+- Until T156, the commands judged every document by § Stored document, so a `StoredAccess` was `stored-invalid` for them. From T156 on they
+  judge it by its kind. No command can save one before `give` is built for this route.
 
 **Refresh**
 
@@ -1492,11 +1522,57 @@ once it is known.
 last, and `checked, active after …`. New on `err`: `listing the accounts failed: <kind>`, the new texts after `check failed: `, `adapters.sb1 is not set`,
 `bank_key is not set`, and the line about the other route. The rules of § Exit codes hold; a saved claim counts as a change.
 
+### Details of status and revoke (T156)
+
+They settle what § The commands for an SB1 bank leaves open for `status`, `status --check`, `revoke` and `revoke --forget`. No rule there changes.
+"The other-route line" is `<bank>: what is stored is for the other route; remove it with revoke --forget`.
+
+**Stored document**
+
+- Each command first decides the kind of the document, then checks it by the rules of that kind. One that is not valid gives the same line as
+  before, `the stored consent cannot be read: stored-invalid`, whatever its kind.
+- When a change of a command finds a newest document of the other route that is valid and not empty, it saves nothing, is not made again, and has the
+  error `conflict`. This holds for both routes. It can only happen when another process has used another config in between.
+- The other-route line is written at most once per bank and run, as is the line about a document that cannot be read.
+
+**`status --check`** for an SB1 bank, in this order:
+
+1. Load the document. When it cannot be read or is of the other route, its line is written, and the next bank follows.
+2. The bank **needs a request** when `current` and its refresh token are not null.
+3. The stop signal is handled as in step 3 of `status --check` in § Status, together with the aggregator banks: `stopped by a signal` is written at most
+   once per run. A bank that is left out gets the lines of `status`.
+4. A bank that needs no request gets the lines of `status` from step 1 and no `checked` line. Its document is not changed, also when it has expired
+   entries. No facts and no credentials are read for it.
+5. For the others these are read in this order, and the first one that fails gives the one `check failed` line: `adapters.sb1`, the facts file,
+   `sb1LoginOptions`, the text of `credentials_ref`, `createClient`. The lines of `status` from step 1 follow.
+6. One refresh, for the `id` of the document of step 1. `refreshSb1Access` stays as it is: the command uses the same steps through an internal function
+   that differs only in not looking at `validUntil` in step 2 of § Getting an access token. No export is added. The access token is not used, and
+   `accessToken()` is not called.
+7. The document is loaded again. When it cannot be read or is of the other route, only its line is written. Else the lines of `status` follow, and then
+   the `checked` line, when there is one. Both are judged with one reading of `now`, made after the refresh.
+
+- `checked, active until <time>` has the end that the refresh saved, also when another command has changed the document since.
+- `no-consent`, `conflict`, `busy`, `not-saved`, `storage` and `stored-invalid` are written as `check failed: <kind>`. `consent-expired` gives
+  `checked, not active`, also when it comes from step 2 of the refresh because another process was refused in between.
+- `facts-unreadable` can be seen only when the config has no aggregator bank: with one, step 4 of § Start has already refused.
+- A refresh that has begun is finished, with its tries to save, also after a stop signal.
+- An exception after a claim was saved gives exit code 2. One before the first request or saved change of the run gives 1, as in § Exit codes.
+
+**`revoke`** for an SB1 bank:
+
+- "Empty" is judged on the document of the start. For every other document the change is made on the newest one, so a login or a refresh that was saved
+  in between is taken out of use too. The end that is added is then that of the newest `current`.
+- When the change fails, `not saved: <kind>` is written, and the lines of `status` from the stored document follow. No stop signal is read after the start.
+- When `current` has a refresh token and its counted end has passed, nothing is added to `mayBeOpen`: the app knows no later end.
+
+**`revoke --forget`** takes the kind, the count and the end in its lines from the document that was replaced, not from the one at the start.
+
 ### Acceptance criteria of this section
 
 Tests use a store in a temporary directory, synthetic facts, a fixed clock, a fake `ask`, and the real adapter on a fake `HttpClient` that plays the bank.
-Every token is invented. No test sends a request outside the machine. SL1 to SL6 are for the first code task, SL7 to SL9 for the second, SL10 and SL11 for
-the third; SL12 holds for each. The first code task is T155. It also has CC1, CC13 and CC23 as amended, and CC21 for V1 to V6, P1 to P9 and F1 to F15.
+Every token is invented. No test sends a request outside the machine. SL1 to SL6 are for the first code task, SL7 to SL9 and SL13 for the second (T156),
+SL10 and SL11 for the third; SL12 holds for each. T156 also has CC15 to CC18, CC29 and CC30 as amended. Its tests write each `StoredAccess` through the
+store, because no command can save one yet. The first code task is T155. It also has CC1, CC13 and CC23 as amended, and CC21 for V1 to V6, P1 to P9 and F1 to F15.
 In its tests, what a command would save (F11, F14 and F15 among them) is saved through the store, because no command handles this route yet.
 
 - [ ] SL1 **Document.** The document `A` is read by `readSb1Consent` and `readBankConsent`. Each change of it that breaks one rule of "Check on read" gives
@@ -1536,13 +1612,21 @@ In its tests, what a command would save (F11, F14 and F15 among them) is saved t
       disk allows. Every example that belongs to the task passes as a test, and fixtures carry `"_synthetic": true` where they have a place for it.
       For T155, which writes no line, this is about the results, the errors and the log entries of the adapter: none holds a marker, except that `accessToken()`
       gives the access token and `readSb1Consent` the account keys. The stored files are checked after each of F1 to F15.
+      For T156 it is about every line of the runs of T1 to T17 and R6 to R19, and the stored files after each. The markers are then the tokens, the client
+      id and secret, the claim, account keys, match keys and texts from the bank. T156 adds no name to the index file.
+- [ ] SL13 **Status and revoke, details (T156).** T11 to T17 and R12 to R19 give the stated lines, requests, documents and exit codes. The other-route line
+      of T9 comes with `status --check` too, without a request and without reading `credentials_ref`. `config-missing`, `facts-unreadable`,
+      `fact-unknown <id>`, `fact-invalid <id>`, `bank-key-missing`, the kind of a secret's error and `invalid-credentials` each give their `check failed`
+      line, and with several causes only the first in the order of step 5. `give` refuses an SB1 bank in the config with the message of step 3 of § Start, no
+      request and no change. When `http` throws during the refresh, the result is `unexpected error` and 2, and the claim is still stored. When
+      `randomBytes` throws and the run has sent and saved nothing, it is `unexpected error` and 1, and the document is unchanged.
 
 ### Invariants of this section
 
 The § Invariants above are about aggregator banks. For SB1 banks these hold, as property tests over sequences of refreshes and commands of two processes that
 take turns at every read, save and request, with a fake bank that replaces the refresh token or not, and any one request or save that fails. T155 tests all but the
 one about `status`, `revoke` and `revoke --forget`: its sequences have refreshes, and documents that the test saves as a `give` or a `revoke` would. The later code
-tasks add their commands.
+tasks add their commands: T156 adds `status`, `status --check`, `revoke` and `revoke --forget`, and its test still saves what a `give` would.
 
 - **No older token.** A stored refresh token is replaced only by the one received for it, by null after the bank refused it, or by a `give`. When no answer is
   lost, no save fails and no claim runs out, the stored token is the newest one that the bank gave for this login.
@@ -1552,6 +1636,7 @@ tasks add their commands.
 - At a refresh the `id` changes exactly when `validUntil` becomes later than the stored one. No id occurs for two logins.
 - For every document, `readBankConsent` and `readSb1Consent` agree on `consent`, except that the second gives null for a document of an aggregator bank.
 - `status` and `status --check` never change the links. `status`, `revoke` and `revoke --forget` send no request for an SB1 bank.
+- After a `revoke` or `revoke --forget` of an SB1 bank with exit code 0, and until the next login, its stored document holds no refresh token (T156).
 - No function or command changes the document of another bank, or one of the other route that is not empty, except `revoke --forget`.
 - The only requests for an SB1 bank are the `POST` to the token address and the `GET` for the list of accounts. No transfer or payment address is asked for.
 
@@ -1642,6 +1727,27 @@ at the bank by hand`. The lines of other banks and of the adapter's log are left
 | R10 | `revoke bank-a`; the store holds `D` for it | on `err` the line of T8; nothing changes | 1 |
 | R11 | `revoke --forget bank-a`; the store holds `D` for it | `bank-a: removed from the store`, `bank-a: sessions that may be open until 2026-05-30 12:00: 1`; as R9 | 0 |
 
+More of these commands (T156), with the same setup. `bank-b` is the aggregator bank of § Synthetic examples, with `acc-003` and `acc-004`. `OTHER` is the line
+of T8, and `E` is the empty `StoredAccess`: `route`, three times null, and `mayBeOpen` `[]`. A stored document that is not named does not change:
+
+| # | Command and situation | Lines and stored document | Requests | Exit |
+|---|---|---|---|---|
+| T11 | `status --check`; `A` with a claim of another process until `2026-03-11T10:11:00.000Z` | on `err` `bank-a: check failed: busy`; the lines of T1 | none | 2 |
+| T12 | `status --check`; the store holds the document of F4; the secret of `credentials_ref` is missing | `bank-a: expired on 2026-03-11 11:00`, `LINKED`; no `checked` line | none | 0 |
+| T13 | `status --check`; no `adapters.sb1`, no facts file, and no aggregator bank in the config | on `err` `bank-a: check failed: config-missing`; the lines of T1 | none | 2 |
+| T14 | `status --check` on `2026-03-25T10:00:00Z` with `refreshRollsForward` true, `NEW` | `bank-a: usable until 2026-04-14 12:00`, `LINKED`, `bank-a: checked, active until 2026-04-14 12:00`; stored: `A` with `RT-2`, a new id and the end `2026-04-14T10:00:00.000Z` | `POST` token | 0 |
+| T15 | `status --check`, `NEW`; during the request another process saves the document of R6 | on `err` `bank-a: check failed: conflict`; `bank-a: no consent`, `NOT`, `LASTS`; stored as in F11 | `POST` token | 2 |
+| T16 | `status --check`; `bank-b` has a usable consent too; a stop signal comes right after the start | on `err` `stopped by a signal` once; the lines of `status` for both banks | none | 2 |
+| T17 | `status`; the store holds the empty document of § Stored document for `bank-a` and `E` for `bank-b`, each with revision 2 | the lines of T2; `bank-b: no consent` and its accounts `not linked`; nothing on `err` | none | 0 |
+| R12 | `revoke bank-b`; the store holds `A` for it | on `err` `OTHER` for `bank-b` | none | 1 |
+| R13 | `give bank-b`; the store holds `A` for it | as R12; no question is asked | none | 1 |
+| R14 | `revoke --forget bank-b`; the store holds `A` for it | `bank-b: removed from the store`, `LASTS` for `bank-b`; stored: the empty document of § Stored document | none | 0 |
+| R15 | `revoke bank-a`; every save fails with `storage` | on `err` `bank-a: not saved: storage`; the lines of T1 | none | 2 |
+| R16 | `revoke bank-a`; after the start another process saves `D` for it | on `err` `bank-a: not saved: conflict`, then `OTHER`; nothing on `out`; stored: `D` | none | 2 |
+| R17 | `revoke bank-a` on `2026-03-25T10:00:00Z` | `bank-a: no consent`, `NOT`; stored: `E` | none | 0 |
+| R18 | `revoke --forget bank-x`; the store holds `A` for it, and it is not in the config | `bank-x: removed from the store`, `LASTS` for `bank-x`; stored as in R14 | none | 0 |
+| R19 | `give bank-b` as in G1, with its clock; the store holds `E` for it with revision 1 | as G1 | as G1 | 0 |
+
 Logins. The fake bank answers an exchange with an access token and `RT-9`, and lists account 1 (`K-1`, match key `m1`) and account 2 (`K-2`, no match key), both
 in NOK. `good` is a paste with the right `state` and a code. W1 and W4 to W6 are on `2026-03-01T10:00:00Z` with an empty store, the others on
 `2026-03-11T10:00:00Z` with `A` unless stated. The lines with the address are left out:
@@ -1681,10 +1787,16 @@ changes. Until its task is merged, each command keeps its present behaviour for 
 |---|---|---|
 | Stored access (T155) | § Public API, § Imports and disk, and CC1: the lists of exports and imports | `consent-command.exports.test.ts`: the two lists of exports, the list `ALLOWED`, and the names of these tests ("those three", "the six index files"). CC31 there stays as it is |
 | Stored access (T155) | § Reading for an import, CC13 and CC23: a valid `StoredAccess` is not `stored-invalid` | none: no test has a document with a key `route` |
-| Status and revoke | § Purpose; § Start, steps 3 and 7 and the table of T077; § Status ("Without a bank on this route", "A bank in the config on another route"); § Revoke; § Output; § Messages; CC15 to CC18, CC29 and CC30 | `status.test.ts`, `status-check.test.ts`, `revoke.forget.test.ts`, `other.refusals.test.ts` and `other.output.test.ts`: `bank-a` counts there as a bank on another route |
-| Status and revoke | § Invariants, "The new commands never send a `POST`" and "`current` changes only in …": then for aggregator banks only | `give.properties.test.ts`, when its config has an SB1 bank |
-| Status and revoke | S1 to S6, R1 to R5 and E3 to E7: their lines leave out the SB1 banks of the config | `tests/helpers/consent-give.ts`, whose config has `bank-a` with the adapter `sb1`, and through it `tests/helpers/consent-entry.ts`, `entry.start.test.ts` and `entry.signals.test.ts`. Recommended: `bank-a` leaves that shared config, and only the tests that need an SB1 bank add one |
+| Status and revoke (T156) | § Purpose; § Start, steps 3 and 7 and the table of T077; § Status ("Without a bank on this route", "A bank in the config on another route"); § Revoke; § Output; § Messages; CC15 to CC18, CC29 and CC30 | `status.test.ts`, `status-check.test.ts`, `revoke.forget.test.ts`, `other.refusals.test.ts` and `other.output.test.ts`: `bank-a` counts there as a bank on another route |
+| Status and revoke (T156) | § Invariants, "The new commands never send a `POST`" and "`current` changes only in …": then for aggregator banks only | `give.properties.test.ts`, when its config has an SB1 bank |
+| Status and revoke (T156) | S1 to S6, R1 to R5 and E3 to E7: their lines leave out the SB1 banks of the config | `world` and the lists of forms in `tests/helpers/consent-give.ts`, and `configure` in `tests/helpers/consent-entry.ts`, as below the table; through them `entry.start.test.ts` and `entry.signals.test.ts`, only when they need it |
+| Status and revoke (T156) | none: `give` still refuses an SB1 bank | `give.refusals.test.ts`: only the config of the case `bank-a` in the list of refused banks, and of the two cases in which `bank-b` has no account. They need an SB1 bank in the config; what they expect does not change |
 | Give | § Start, steps 3 to 5; § Output; § Messages; CC2 ("on another route") | `give.refusals.test.ts` (`bank-a` in the list of refused banks), `give.output.test.ts`, and the lists of forms in `tests/helpers/consent-give.ts` |
+
+**The config of the consent tests** (T156). `setUp` and `writeConfig` in `tests/helpers/consent-give.ts` also serve the tests of the import, check and loan
+commands, and some of those need `bank-a` or its account `acc-001`. So what these two functions write does not change. Recommended: `world` and `configure`,
+which only the consent tests use, take out `bank-a`, its accounts and the loans that name them, before the edits of a test. Only a test that needs an SB1
+bank puts one in.
 
 ### Out of scope of this section
 
@@ -1693,7 +1805,7 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: SB1 adapter: login, tokens and HTTP client (T135) (adapter).
 - Follow-up task: Config: settings of the SB1 route (T154) (adapter).
 - Follow-up task: Consent command: stored access and refresh for the SB1 route (T155). SL1 to SL6 and SL12. No command changes.
-- Follow-up task: Consent command: status and revoke for the SB1 route. SL7 to SL9 and SL12.
+- Follow-up task: Consent command: status and revoke for the SB1 route (T156). SL7 to SL9, SL12 and SL13.
 - Follow-up task: SB1 adapter: fetching and parsing (spec) (adapter).
 - Follow-up task: SB1 adapter: fetching and parsing (adapter). Its list of accounts is what `give` needs.
 - Follow-up task: Consent command: give on the SB1 route. SL10, SL11 and SL12. When the approved list of accounts differs from the draft, its spec phase adapts
@@ -1727,5 +1839,7 @@ Not planned here:
 - Every fact in § Options of the login that is [?] and among the first eight stops the login and the refresh. They are checked before first use, as
   `src/adapters/sb1/SPEC.md` § Open questions says.
 - Whether up to 11 minutes of `busy` after a crash is short enough [U]. Imports run hours apart, so only a check by hand would notice it.
+- When the access outlives the counted end [?], a `revoke` after that end writes no line about access that may last, because the app knows no later end
+  [U: decision]. A `status --check` before the `revoke` shows whether the access still works; the runbook has to say so.
 - An older store that is brought back from a backup can hold a refresh token that the bank has replaced since [L]. The refresh is then refused, and the user logs in
   again.
