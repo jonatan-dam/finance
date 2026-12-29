@@ -583,7 +583,8 @@ and no automated test does it. It uses synthetic data only: the test store, the 
 scheduler and no planner page uses the test store.
 
 The result of each step (`ok`, or a generic description of the problem) and the date go in the table of the task file of T122: never a path, host,
-key, file size or real value. Lines that `pnpm` itself adds do not count in any step.
+key, file size or real value. Lines that `pnpm` itself adds do not count in any step. Row R3 of that table still says 12 lines, the number before
+T145; the 14 lines in the table below hold.
 
 | # | Step | Expected |
 |---|---|---|

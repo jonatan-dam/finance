@@ -22,7 +22,7 @@ Planner with stored data (roadmap G9), next in order (`src/planner-baseline/SPEC
 ## Waiting on the owner
 - Before first use, with the aggregator's test bank and a test store: the checks by hand of the consent command (H1 to H7 in the task file of T078), and then of the import command (H1 to H6 in the task file of T081).
 - Before first use: the check command's checks by hand with a test store and synthetic data: H1 to H5 (task file of T094), then H6 and H7 (task file of T095), after H1 of the import command; also H8, the line of the tax card (task file of T102); and H9 and H10, the lines of the imports (task file of T107).
-- Before first use: the backup command's checks by hand with a test store, a test config and a backup key made for the check, synthetic data only: H1 to H5 (task file of T120), then those of the restore, R1 to R6 (task file of T122).
+- Before first use: the backup command's checks by hand with a test store, a test config and a backup key made for the check, synthetic data only: H1 to H5 (task file of T120), then those of the restore, R1 to R6 (task file of T122; once T145 is merged, R3 gives 14 lines, not 12).
 - Before first use: once the service and timer files exist (T125), their checks by hand on a machine with systemd, synthetic data only: H1 to H10 (`src/deployment/SPEC.md` § Check by hand).
 - Before first use: look at where the tax card shows its interest, and which amounts are deductible interest (`src/tax/SPEC.md` § Open questions) [U].
 - T063: restart a planner page that already runs, before first use of the push command.

@@ -43,11 +43,12 @@ The full text is in `src/backup-command/SPEC.md` § Acceptance criteria, "Lines 
 - **Phase and state:** spec phase done; waits for the spec gate.
 - **Done:** § Output of a restore in `src/backup-command/SPEC.md` has 14 lines, with one about loan balances and one about investments after the one about scenarios. The criteria RN1 to RN5, the list of
   approved files that change, step R3 of the check by hand, E16, the invariants, § Out of scope and § Open questions there fit it. The specs of the store and the loan command mark the follow-up lines as
-  done, and the table for the check by hand in the task file of T122 says 14 lines. Commit: `T145: hand-off spec`.
+  done. Commits: `T145: hand-off spec`, twice. The second session undid the change to the task file of T122, which the runner did not accept, and put a note about its row R3 in § Check by hand of a
+  restore.
 - **Next step:** the spec gate, then the tests phase: change the approved files that the SPEC names, and add tests for RN1 to RN3. In the code, only `restoredLines` in `src/backup-command/output.ts` has to
   change.
 - **Failing checks:** none known. Types, lint and tests were not run: no code changed.
-- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `src/store/SPEC.md`, `src/loan-command/SPEC.md`, `docs/tasks/T122-restore-command-entry.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/backup-command/SPEC.md`, `src/backup-command/CLAUDE.md`, `src/store/SPEC.md`, `src/loan-command/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Both lines are in one task, although the investment entries belong to roadmap G12: both change the same fixed output and the same tests, and the SPEC of the store allows it [U].
@@ -62,5 +63,9 @@ Decided in the spec phase, without an interview:
 - Whether the lines should name a command or page once there is one is an open question in the SPEC; recommended: not now. [U]
 - Five criteria, so no split. BR5, RP4, RP7, E16 and E29 keep their meaning, because they point to § Output of a restore. No approved criterion was removed or loosened; the approved tests change only in the
   fixed text and the number of lines. [V] (read in the diff against `main`)
-- The task file of T122 was changed in one row, because the user of the app would otherwise expect 12 lines in the check by hand. [U]
+- The task file of T122 stays as it is, because a task does not change the files of other tasks. Row R3 of its table still says 12 lines; § Check by hand of a restore in the SPEC says that 14 hold, and so
+  does § Before first use below. [U]
 - No fact, config option or ADR was added. No decision reserved for the owner came up. [U]
+
+## Before first use
+- In the check by hand of the restore (R1 to R6, table in the task file of T122), step R3 gives 14 lines, not 12 (`src/backup-command/SPEC.md` § Check by hand of a restore).
