@@ -1449,3 +1449,33 @@ which were V before. Ids below are without `sb1.personal_client.`.
   api.refresh_end_field, api.new_login_effect, api.balance_request, api.account_id_stable. What the pages say about
   them is in the notes of the entries. login_scope: the owner decided to keep it unknown, because the tokens can also
   be used to transfer money and no page names a scope that only reads.
+
+## 2026-12-29 — reverify tax.text_tables.reuse_terms
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary.
+- tax.text_tables.reuse_terms: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-29, next_check 2027-03-29
+  (no trigger). The source was reached but is silent: no terms for the table file were found.
+  Source: https://www.skatteetaten.no/en/rates/deduction-tables-in-text-format/ and
+  https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, both undated). No sentence on licence,
+  copyright, reuse or open data. The nearest text is on the use of the tables: "kan benyttes av arbeidsgivere ved test av
+  skattetrekk i lønnssystem". It does not say that other use is not allowed.
+  Also read, nothing on reuse terms: https://www.skatteetaten.no/om-skatteetaten/sikkerhet/,
+  https://www.skatteetaten.no/samarbeidspartnere/, https://www.skatteetaten.no/deling/ and
+  https://www.skatteetaten.no/en/deling/inntekt-skatt-og-avgift/intro/finne-data/ (Skatteetaten, undated);
+  https://github.com/Skatteetaten/trekktabell (Skatteetaten), where no licence file or licence text was seen in the file
+  list, which may have been cut short.
+  General law, which does not name the file, so no label rests on it:
+  - https://lovdata.no/lov/2006-05-19-16/§7 (offentleglova, Lovdata, last amended LOV-2026-05-29-20 from 2026-07-01).
+    Quotes: "Informasjon som det er gitt tilgang til etter lova her eller anna lovgiving"; "kan brukast til eitkvart
+    formål"; "dersom ikkje anna lovgiving eller retten til ein tredjeperson er til hinder for det".
+  - https://lovdata.no/lov/2018-06-15-40/§14 (åndsverkloven, Lovdata, last amended LOV-2024-12-13-76 from 2025-01-01).
+    Quotes: "Lover, forskrifter, rettsavgjørelser og andre vedtak av offentlig myndighet er uten vern etter denne loven.";
+    "Det samme gjelder forslag, utredninger, uttalelser og lignende"; "som gjelder offentlig myndighetsutøvelse, og er
+    avgitt av offentlig myndighet,". § 24 on databases lists § 14 among the provisions that apply correspondingly.
+  - https://lovdata.no/dokument/LTI/lov/2026-06-19-36 (dataforvaltningsloven, Lovdata, 2026-06-19), in force "Kongen
+    bestemmer"; no commencement date was found. Quotes: § 5 "kan brukes til ethvert formål"; § 13 "Det kan bare stilles
+    vilkår for viderebruk" when they are "nedfelt i en åpen standardlisens".
+  That the table file is covered by these rules, and so can be reused freely, is an inference [U].
+  Not read: the search page of https://data.norge.no/ (the session's permissions refused the fetch). Two web searches
+  found no entry there for the tables; a search summary gives the licence NLOD for another Skatteetaten dataset, which
+  says nothing about this file. A written answer from Skatteetaten would settle the question.
