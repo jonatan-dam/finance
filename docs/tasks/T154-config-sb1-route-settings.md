@@ -92,12 +92,20 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
       valid and invalid, both adapters, and integers inside, at and outside all limits.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
-- **Done:** `src/config/SPEC.md` has the new section § SB1 route options with its rules, SO1 to SO12, invariants, examples, config options, scope
-  and open questions. `AdaptersConfig`, `BankConfig`, two rules of § Validation rules and E12 are in line with it. Commit: `T154: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase, which starts with the two approved tests of SO1.
-- **Failing checks:** none known; this phase changed only text and ran no tests.
-- **Files changed:** `src/config/SPEC.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; at the tests gate.
+- **Done:** the tests and the types (commit `T154: hand-off tests`).
+  - `src/config/config.sb1-route.test.ts`: SO2 to SO11.
+  - `src/config/config.sb1-route-types.test.ts`: SO12, types and freezing.
+  - `src/config/config.sb1-route.properties.test.ts`: SO12, at least one property test for each of the seven T154 invariants.
+  - `src/config/config.enable-banking-types.test.ts`: SO1, the E12 test on `AdaptersConfig` asks for two fields, and its prelude imports `Sb1Config`.
+  - `src/config/config.enable-banking.test.ts`: SO1, the entry `["adapters", "sb1"]` left the list of E3. SO1 has no test of its own; `git diff` shows it.
+  - `src/config/types.ts` and `src/config/index.ts`: `Sb1Config`, `AdaptersConfig.sb1` and `BankConfig.bank_key`, as in the SPEC.
+- Proof: 273 tests in 5 files pass with the throwaway implementation. Shown to fail: 148 on the stubs, 11 on 19 deliberate faults, 0 by the type check only.
+  Not checked (names that existed before): 114. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. Still to build: the validation of the new fields, and the new values in `config/example.json`.
+- **Failing checks:** `pnpm test`: 148 of the T154 tests fail until the fields are validated, as intended. `pnpm typecheck`, `pnpm fixtures:check`, `pnpm format:check`,
+  `pnpm public:check` and eslint on `src/config` pass.
+- **Files changed:** the seven files in `src/config` above, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and defaults come from T133 and are not chosen again here. [V] (read in `src/adapters/sb1/SPEC.md` § Config options)
@@ -117,6 +125,10 @@ about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" 
 - `-0` for an integer is not specified: it equals 0, and the property test leaves it out. [U]
 - In the tests phase the new fields may exist in the types only, so that `pnpm typecheck` passes; `config/example.json` changes in the implement phase, because the schema refuses the new
   keys until then. T142 did the same. [U]
+- The rejection tests first check that valid new fields load, because today's schema rejects the unknown keys at the same paths. [U]
+- The proof ran the type check and all other tests with the new fields and the new example: no other approved test fails because of them, so the two files that SO1 names are enough. [L]
+- The property test on adding a `bank_key` to an `enable-banking` bank also checks the number of issues of § Validation rules (T154): one for a well-formed key, two for any other
+  value, also one that is not a string. [U]
 - 12 criteria, so the task is not split. No new fact or ADR is needed. [U]
 - Left as they are, because this task changes nothing outside `src/config`: the lines in `src/adapters/sb1/SPEC.md` and `src/consent-command/SPEC.md` that say a config task still has to add
   the fields. A later task in those modules can bring them up to date. [U]

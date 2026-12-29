@@ -293,7 +293,6 @@ describe("E3: the five fields are required; unknown keys in adapters, enable_ban
 
   const unknownKeys: [string, string][] = [
     ["adapters", "extra"],
-    ["adapters", "sb1"],
     ["adapters", "_comment"],
     [EB, "extra"],
     [EB, "max_retry"],
