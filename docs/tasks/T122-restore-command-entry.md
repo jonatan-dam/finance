@@ -103,7 +103,7 @@ data only. Generic results only: `ok`, or what went wrong. Never a path, host, k
 |---|---|---|
 | R1 what the check command and the consent command show of the test store, and a new backup | | |
 | R2 a restore while the test store is still there: `already-exists`, exit code 2, the test store unchanged | | |
-| R3 the test store moved away, then `pnpm finance:restore` with the name: the 12 lines, exit code 0 | | |
+| R3 the test store moved away, then `pnpm finance:restore` with the name: the 14 lines (12 before T145), exit code 0 | | |
 | R4 the new store has mode `-rw-------` and the size of the first line, and there is no temporary file | | |
 | R5 the two commands of R1 show the same as before | | |
 | R6 the output of R2 and R3 holds no path, key or financial data | | |

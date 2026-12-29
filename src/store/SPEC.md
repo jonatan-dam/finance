@@ -1196,9 +1196,11 @@ sections and SPECs, for the command and the guide that will warn about it; this 
 - Sent alerts: alerts that were sent after the backup can be sent again [L].
 - Scenarios: changes made after the backup are gone.
 - Loan balances (T128): entries that were added after the backup are gone, a correction or withdrawal among them, so an older balance can count
-  again. The user of the app enters them again. The restore command does not print this point yet (§Out of scope, T128).
+  again. The user of the app enters them again.
 - Investment entries (T137): the same holds for them. A purchase, a sale or a value that was added after the backup is gone, and a corrected or
-  withdrawn entry can count again. The restore command does not print this point yet (§Out of scope, T137).
+  withdrawn entry can count again.
+
+The restore command prints a line about each of these points (`src/backup-command/SPEC.md` §Output of a restore; the last two by T145).
 
 **Errors and logs.** The function does not log. No error or message carries a path, a key, a file name or a library message. The memory needed
 is a few times the size of the store, and the event loop may be blocked during the call.
@@ -2322,8 +2324,7 @@ T128 (Loan balances):
 - The command that enters and shows balances, and any config field.
 - Detected loan payments and the figures of the pre-filled tax return; any migration other than 6.
 - Any change to the other repositories, to `writeStoreBackup`, `restoreStoreBackup` or the format of a backup.
-- Follow-up task: Backup command: name the loan balances after a restore. It adds a line about them to the fixed output of
-  `src/backup-command/SPEC.md` §Output of a restore. It is needed before the command that enters balances is used.
+- The line about loan balances in the output of the restore command: done in T145 (`src/backup-command/SPEC.md` §Output of a restore).
 
 T137 (Investment entries):
 - The form of an entry, which one counts, and every amount that is computed (`src/investments/SPEC.md`).
@@ -2331,9 +2332,7 @@ T137 (Investment entries):
 - Reading a file with entries, the page that enters and shows them, and any config field.
 - A check that the list did not change since a caller read it: no revision is kept (§Investment entries, `add`).
 - Any migration other than 7. Any change to the other repositories, to `writeStoreBackup`, `restoreStoreBackup` or the format of a backup.
-- Follow-up task: Backup command: name the investment entries after a restore. It adds a line about them to the fixed output of
-  `src/backup-command/SPEC.md` §Output of a restore. It is needed before the page that enters them is used. One task can add this line and that of
-  the loan balances (T128).
+- The line about investment entries in the output of the restore command: done in T145 (`src/backup-command/SPEC.md` §Output of a restore).
 
 T115 (Backup):
 - Reading, checking or restoring a backup file (T116, §Restore); the config fields for the directory and the key (T117).
