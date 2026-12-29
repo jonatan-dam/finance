@@ -1522,3 +1522,29 @@ quotes and summaries, so statements that something is absent rest on its summary
   Not read: the search page of https://data.norge.no/ (the session's permissions refused the fetch). Two web searches
   found no entry there for the tables; a search summary gives the licence NLOD for another Skatteetaten dataset, which
   says nothing about this file. A written answer from Skatteetaten would settle the question.
+
+## 2026-12-29 — reverify sb1.personal_client.api.row_limit sb1.personal_client.api.card_transactions sb1.personal_client.api.non_unique_id (T160 placeholders)
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary. No primary source could be read:
+https://developer.sparebank1.no/ and its page Transactions
+(https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422) gave only their title. The READMEs of the two
+tutorials of SpareBank 1 (https://github.com/SpareBank1/sb1-open-api-tutorial and
+https://github.com/SpareBank1/sb1-personal-client-python-tutorial) say nothing on the three questions.
+- sb1.personal_client.api.row_limit: unreachable (portal gives only its title); "unknown"/? -> "unknown"/?, status unknown.
+- sb1.personal_client.api.card_transactions: unreachable (as above); "unknown"/? -> "unknown"/?, status unknown.
+- sb1.personal_client.api.non_unique_id: unreachable (as above); "unknown"/? -> "unknown"/?, status unknown.
+- For all three: checked_on left empty, next_check 2027-01-29 (no trigger).
+- Leads, not a primary source and not used for a value or label: a third-party project has files that it calls the OpenAPI
+  specs of the bank, https://github.com/magnusrodseth/sparebank1-cli/tree/main/docs/api (catalog.json: Transactions
+  version 1, lastModified 2026-05-29). The portal's page is newer (2026-12-17). Quotes from transactions_d1e1ab4d...json:
+  - rowLimit: "Maximum number of transactions returned", integer, int64; no default or maximum was seen.
+  - nonUniqueId: "Can not be used alone as an ID for the transaction". Nothing on whether it stays the same.
+  - Credit cards: accountKey is "Keys to the accounts you want to get transactions from" (a list); CREDIT_ACCOUNTS_FAILED
+    is "Could not retrieve transactions for some credit card accounts"; CreditCardIdentifiersDTO is "Identifiers used to
+    build transaction details URL for credit card transactions." So the request seems to cover cards [U], but no text says
+    that the key from the list of accounts is the one to send.
+  - Four of the six files for Accounts were read. They have no schema for an account, so the field that tells a credit
+    card from a pension agreement was not found.
+- To read next: the parts that the portal's page Transactions folds in (the parameter rowLimit, the fields nonUniqueId and
+  creditCardIdentifiers, the list of errors) and the fields of an account on the page Accounts, copied by the user of the
+  app as on 2026-12-29. What they do not state can only be seen in an answer after the first login.

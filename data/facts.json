@@ -2024,6 +2024,48 @@
       "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
+      "id": "sb1.personal_client.api.row_limit",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) gives the type integer (int64) and no default or maximum, so the portal may not state one either; a request after the first login may be the only way to find it."
+    },
+    {
+      "id": "sb1.personal_client.api.card_transactions",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. Whether the key of a credit card from the list of accounts works in the request for transactions, and which field tells a credit card from a pension agreement. The page Accounts says that these keys do not work in the other requests of the Accounts API. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) has creditCardIdentifiers on a transaction and an error for credit card accounts whose transactions could not be retrieved, so the request seems to cover cards; it does not say that the key from the list of accounts is the one to send. The field that tells the kinds apart was not found."
+    },
+    {
+      "id": "sb1.personal_client.api.non_unique_id",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. What the field nonUniqueId of a transaction is, whether it stays the same when a list is fetched again, after a new login and when a pending item is booked, and when two items can have the same one. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) says only that it can not be used alone as an ID for the transaction; it does not say whether it stays the same."
+    },
+    {
       "id": "enable_banking.api.base_url",
       "value": "https://api.enablebanking.com (https://api.tilisy.com is deprecated)",
       "unit": "text",
