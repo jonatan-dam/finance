@@ -63,8 +63,9 @@ Points that the rules left open are settled in § Details of the stored access (
 - [ ] The property tests of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done; waits at the tests gate.
-- **Done:** commit `T155: hand-off tests`. Stubs of the three functions in `index.ts`, the four types in `types.ts`, and these tests in `src/consent-command/`:
+- **Phase and state:** plan, done; `docs/tasks/T155-plan.md` (6 steps) is ready for the plan gate.
+- **Done in the plan phase:** commit `T155: hand-off plan`. The task can be done as specified. The plan has two open questions, each with a recommended answer.
+- **Done in the tests phase:** commit `T155: hand-off tests`. Stubs of the three functions in `index.ts`, the four types in `types.ts`, and these tests in `src/consent-command/`:
   - `sb1-document.test.ts`: SL1, every rule of "Check on read" through both functions that read, and what is valid.
   - `sb1-read.test.ts`: SL2, V1 to V6 (CC21), CC13 and CC23 as amended: order of links, no secrets, no row changed, `RangeError`, one read, errors of the store.
   - `sb1-options.test.ts`: SL3, P1 to P9 (CC21), each fact alone and in pairs, the form of each fact at its limits, and a property: options are accepted by `createSb1Login`.
@@ -77,9 +78,10 @@ Points that the rules left open are settled in § Details of the stored access (
   - Helper `tests/helpers/consent-sb1.ts`, fixture `fixtures/consent-command/sb1.json`.
 - Proof: 214 tests in 8 files pass with the throwaway implementation. Shown to fail: 198 on the stubs, 7 on 38 deliberate faults, 2 by the type check only. Not checked
   (names that existed before): 7. Slow (over 1 s): the property of two processes that take turns (1.7 s; its time limit is 120 s).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test` fails in the new test files until the functions are built. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
-- **Files changed:** `src/consent-command/index.ts`, `src/consent-command/types.ts`, the test files, helper and fixture above, this file, `docs/STATUS.md`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm exec vitest run src/consent-command`: 198 tests in 6 files fail on the stubs, as expected until the functions are built, and 699 pass. `pnpm typecheck` and
+  `pnpm lint` pass. The plan phase did not run the rest of the test suite.
+- **Files changed in the plan phase:** `docs/tasks/T155-plan.md`, this file, `docs/STATUS.md`.
 - SPEC-QUESTION: What does `refreshSb1Access` give when the newest document in step 4 is a valid, not empty one of the other route? It may not be changed, so the end of a
   grant cannot be noted. Recommended: `conflict` at once, without a save or a wait. The tests require only that no access token is given and that the document stays as it is.
 
@@ -105,6 +107,11 @@ Points that the rules left open are settled in § Details of the stored access (
 - The property about two processes counts a claim as cleared once a `give` or `revoke` has been saved: another process may then send for the new login while an earlier request is
   still open, because § The commands for an SB1 bank clears `refreshing` there. [U]
 - The tests accept either of the two random texts as the claim and the other one as the new id. [U]
+- Plan phase: the recommended answer to the SPEC-QUESTION above is used, `conflict` at once after a grant or a refusal; after any other error the result stays `refresh-failed`. [U]
+- Plan phase: when the save after `consent-expired` fails, the result is the one of the row that was judged last, and `consent-expired` when no document could be judged. No approved
+  test covers this. [U]
+- Plan phase: the loop of a change, the checks of a document's form and the reading of a fact are moved to files that both routes use, without a change in behaviour. The commands keep
+  the check of the aggregator's document. [U]
 
 ## Before first use
 - The six facts `sb1.personal_client.api.authorize_url`, `.token_url`, `.client_authentication`, `.login_scope`, `.bank_parameter` and `.grant_refused_codes` are still [?] and hold up every login and refresh. Each is checked
