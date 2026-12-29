@@ -32,22 +32,21 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts`,
   `src/store/index.ts`, `src/adapters/enable-banking/index.ts`; and `src/adapters/sb1/index.ts` once a task builds the SB1 route (T134).
+  Only `main.ts` may also import `src/terminal/index.ts` (T149).
 - No package. No `node:` built-in, except `node:module`, `node:path` and `node:crypto` in the entry file `main.ts`.
 - Only `main.ts` uses the global `process`, `import.meta`, the global `fetch` and the real clock. Of the app it imports only
-  `index.ts`, `terminal.ts` and the adapter's index file. `terminal.ts` gets its streams as arguments.
+  `index.ts`, `src/terminal/index.ts` and the adapter's index file.
 - Only the import command (`src/import-command`) and the alert command (`src/alert-command`, not built yet; only `readBankConsent`)
-  may import this module, through `index.ts`. Nothing imports `main.ts`, and only `main.ts` and tests import `terminal.ts`.
+  may import this module, through `index.ts`. Nothing imports `main.ts`.
 
-## Entry file `main.ts` and `terminal.ts` (SPEC §Entry file, T078)
+## Entry file `main.ts` (SPEC §Entry file, T078)
 - `main.ts` refuses to start without `--disable-sigusr1` in `process.execArgv`, before anything else (ADR 0017).
 - Right after that it refuses to start when `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` is set, whatever the value: one fixed
   message, before any other file of the app is loaded (T082).
 - Stop signal handlers stay until the end: the ending of sessions always finishes. Ctrl+C in raw mode is a character, not a
-  signal, so `terminal.ts` reports it.
+  signal, so `src/terminal` reports it.
 - It ends with `process.exit`, but only after both outputs have taken every line. A closed output never ends the process.
-- Nothing typed is written by the app. A hidden line is never read unless raw mode is on, and raw mode is off after every question.
-- Only the first line of a paste answers. What came before the prompt or is left after the answer is dropped, so it never answers
-  another question or reaches the shell.
+- The rules for what is typed or pasted at a question are in `src/terminal/CLAUDE.md`.
 - Tests start the repository's own `main.ts` only for commands that send no request; every other test starts a copy with a
   synthetic facts file and a server on localhost (SPEC § Acceptance criteria).
 

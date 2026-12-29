@@ -1,5 +1,5 @@
-// T078 what terminal.ts drops before the prompt and after the answer, with fake streams and a fake clock
-// (src/consent-command/SPEC.md § Terminal, steps 2 and 6; acceptance criterion CC38; examples Q8 to Q10).
+// T149 (from T078) what terminal.ts drops before the prompt and after the answer, with fake streams and a fake clock
+// (src/terminal/SPEC.md § Terminal, steps 2 and 6; acceptance criterion TQ6; examples Q8 to Q10).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -22,7 +22,7 @@ const KINDS = [
 /** What a question that ends with Enter writes. */
 const writtenBy = (hidden: boolean): string => (hidden ? `${PROMPT}\n` : PROMPT);
 
-describe("CC38 the examples", () => {
+describe("TQ6 the examples", () => {
   it("Q8 the other lines of a paste, in the same piece and in the next one, do not answer the next question", async () => {
     const terminal = new FakeTerminal();
     expect(await terminal.askWith(true, `one${ENTER}two`, `${ENTER}three`)).toBe("one");
@@ -52,7 +52,7 @@ describe("CC38 the examples", () => {
   });
 });
 
-describe("CC38 before the prompt", () => {
+describe("TQ6 before the prompt", () => {
   it.each(KINDS)(
     "the prompt of a $kind question comes when the input has been quiet for 100 ms, not at 99 ms",
     async ({ hidden }) => {
@@ -123,7 +123,7 @@ describe("CC38 before the prompt", () => {
   );
 });
 
-describe("CC38 after the answer", () => {
+describe("TQ6 after the answer", () => {
   it.each(KINDS)(
     "each piece that comes less than 100 ms after the one before is dropped in raw mode, and a $kind question is over 100 ms after the last one",
     async ({ hidden }) => {

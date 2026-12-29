@@ -1,19 +1,15 @@
-// Helpers for the tests of src/consent-command/terminal.ts (T078; src/consent-command/SPEC.md § Terminal, § Synthetic
-// examples, Q1 to Q12). Test code only; nothing here is the implementation. All values are synthetic.
+// Helpers for the tests of src/terminal (T149, from T078; src/terminal/SPEC.md § Terminal, § Synthetic examples, Q1 to
+// Q12). Test code only; nothing here is the implementation. All values are synthetic.
 //
 // A `FakeTerminal` is a real Node.js stream as the input, with a `setRawMode` that takes notes, an output that keeps
 // what is written, and a fake clock. Each piece of input comes in a turn of its own, as from a real terminal. What is
 // typed while no question reads stays in the stream until one does, as in a terminal's own buffer.
 import { getEventListeners } from "node:events";
-import { existsSync } from "node:fs";
 import { Readable } from "node:stream";
-import { pathToFileURL } from "node:url";
-import { afterEach, beforeAll, beforeEach, expect, vi } from "vitest";
-// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/consent-command
-import type { ConsentCommandIo } from "../../src/consent-command/index.js";
-import { repoPath } from "./json.js";
+import { afterEach, beforeEach, expect, vi } from "vitest";
+// eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/terminal
+import { createAsk } from "../../src/terminal/index.js";
 
-export const TERMINAL = "src/consent-command/terminal.ts";
 export const PROMPT = "P: ";
 /** How long the input must be quiet before the prompt and before the end of a question (§ Config options). */
 export const QUIET_MS = 100;
@@ -34,30 +30,17 @@ export const CONTROLS: readonly string[] = Array.from({ length: 0xa0 }, (_, code
   String.fromCharCode(code),
 ).filter((c) => /\p{Cc}/u.test(c));
 
-/** `createAsk`, with the types of the SPEC. */
-type CreateAsk = (parts: {
-  readonly input: NodeJS.ReadableStream & { readonly setRawMode?: (on: boolean) => unknown };
-  readonly output: Pick<NodeJS.WritableStream, "write">;
-  readonly signal: AbortSignal;
-  readonly interrupt: () => void;
-}) => ConsentCommandIo["ask"];
+let installed = false;
 
-let createAsk: CreateAsk | null = null;
-
-/** Loads terminal.ts before the tests of a file, and gives every test a fake clock. */
+/** Gives every test of a file a fake clock. */
 export function installTerminal(): void {
-  beforeAll(async () => {
-    // terminal.ts is not part of the public API, so there is no stub of it: it is found when the tests run.
-    const path = repoPath(TERMINAL);
-    if (!existsSync(path)) throw new Error(`not implemented: ${TERMINAL} does not exist`);
-    const file = pathToFileURL(path).href;
-    ({ createAsk } = (await import(/* @vite-ignore */ file)) as { createAsk: CreateAsk });
-  });
   beforeEach(() => {
     vi.useFakeTimers();
+    installed = true;
   });
   afterEach(() => {
     vi.useRealTimers();
+    installed = false;
   });
 }
 
@@ -97,12 +80,12 @@ export class FakeTerminal {
   /** Whether raw mode was on when each piece came. */
   readonly rawAtPiece: boolean[] = [];
   private readonly controller = new AbortController();
-  private readonly askTerminal: ConsentCommandIo["ask"];
+  private readonly askTerminal: ReturnType<typeof createAsk>;
   private readonly listenersBefore: ReadonlyMap<string | symbol, number>;
 
   /** With `isTerminal` false, the input has no `setRawMode`. */
   constructor(isTerminal = true) {
-    if (createAsk === null) throw new Error("test helper: installTerminal() was not called");
+    if (!installed) throw new Error("test helper: installTerminal() was not called");
     const { input } = this;
     if (isTerminal)
       Object.assign(input, {

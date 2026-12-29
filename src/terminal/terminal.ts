@@ -1,20 +1,8 @@
-// The questions of the consent command in a terminal (SPEC.md § Terminal, T078): the function behind `ask`. The
-// streams are arguments, so tests need no real terminal. Nothing that is typed is ever written.
+// The questions of src/terminal (SPEC.md § Terminal, T149): the function behind `ask`. The streams are arguments, so
+// tests need no real terminal. Nothing that is typed is ever written.
 
 import { MAX_HIDDEN_LINE_LENGTH, QUIET_INPUT_MS } from "./limits.js";
-import type { ConsentCommandIo } from "./types.js";
-
-/** What the questions need of the process. */
-export type TerminalParts = {
-  /** `process.stdin`. Without `setRawMode` it is not a terminal, and every answer is null. */
-  readonly input: NodeJS.ReadableStream & { readonly setRawMode?: (on: boolean) => unknown };
-  /** `process.stdout`; gets the prompts and line breaks, never what is typed. */
-  readonly output: Pick<NodeJS.WritableStream, "write">;
-  /** Aborted at the first stop signal; ends an open question with null. */
-  readonly signal: AbortSignal;
-  /** Called when Ctrl+C is read as a character; `main.ts` aborts `signal` with it. */
-  readonly interrupt: () => void;
-};
+import type { TerminalParts } from "./types.js";
 
 const CTRL_C = "\u0003";
 const CTRL_C_BYTE = 0x03;
@@ -46,7 +34,7 @@ function visibleLine(): LineReader {
   };
 }
 
-/** A line in raw mode, by the table of § Terminal. */
+/** A line in raw mode, by the table of § A hidden line. */
 function hiddenLine(): LineReader {
   let line: string[] = []; // Code points, so that Backspace removes a whole one.
   let length = 0; // As `length` of the joined line counts.
@@ -88,7 +76,9 @@ function hiddenLine(): LineReader {
 type State = "before" | "line" | "after" | "over";
 
 /** Makes the function behind `ask`. That function never rejects and is called for one question at a time. */
-export function createAsk(parts: TerminalParts): ConsentCommandIo["ask"] {
+export function createAsk(
+  parts: TerminalParts,
+): (prompt: string, options: { readonly hidden: boolean }) => Promise<string | null> {
   const { input, output, signal, interrupt } = parts;
 
   // Once the input has ended or failed, every question gives null. These listeners stay between questions.

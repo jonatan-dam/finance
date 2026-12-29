@@ -1,5 +1,5 @@
-// T078 hidden questions of terminal.ts, with fake streams and a fake clock (src/consent-command/SPEC.md § Terminal;
-// acceptance criterion CC20; examples Q1 to Q6 and Q12).
+// T149 (from T078) hidden questions of terminal.ts, with fake streams and a fake clock (src/terminal/SPEC.md § Terminal;
+// acceptance criterion TQ4; examples Q1 to Q6 and Q12).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -33,7 +33,7 @@ async function hidden(
 const answered = (answer: string | null) => ({ answer, interrupts: 0 });
 const INTERRUPTED = { answer: null, interrupts: 1 };
 
-describe("CC20 the examples of a hidden question: only the prompt and one line break are written", () => {
+describe("TQ4 the examples of a hidden question: only the prompt and one line break are written", () => {
   it("Q1 a line in two pieces is one answer", async () => {
     expect(await hidden("https://app.exa", `mple/x${ENTER}`)).toEqual(
       answered("https://app.example/x"),
@@ -66,7 +66,7 @@ describe("CC20 the examples of a hidden question: only the prompt and one line b
   });
 });
 
-/** Every row of the table in § Terminal: what is typed, and the answer. Ctrl+C also calls interrupt. */
+/** Every row of the table in § A hidden line: what is typed, and the answer. Ctrl+C also calls interrupt. */
 const ROWS: readonly {
   readonly row: string;
   readonly typed: string;
@@ -98,7 +98,7 @@ const ROWS: readonly {
   },
 ];
 
-describe("CC20 each row of the table, whole and with a piece that ends at any place, also inside a character", () => {
+describe("TQ4 each row of the table, whole and with a piece that ends at any place, also inside a character", () => {
   it.each(ROWS)("$row", async ({ typed, answer }) => {
     const expected = { answer, interrupts: typed.includes(CTRL_C) ? 1 : 0 };
     const length = Buffer.byteLength(typed);
@@ -126,7 +126,7 @@ describe("CC20 each row of the table, whole and with a piece that ends at any pl
   });
 });
 
-describe("CC20 the longest line", () => {
+describe("TQ4 the longest line", () => {
   const FULL = "x".repeat(LONGEST);
 
   it("a line of 16384 characters is given unchanged, in one piece and in pieces of 4095 bytes", async () => {

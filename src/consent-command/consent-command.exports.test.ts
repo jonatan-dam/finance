@@ -1,6 +1,7 @@
 // T073 and T074 consent command: exports and imports (src/consent-command/SPEC.md § Public API, § Imports and
-// disk; acceptance criterion CC1), and T078: the entry file main.ts, the module's one exception, and terminal.ts
-// (§ Entry file; CC31). Checked over the module's source files, tests excluded. The package.json half of CC1 and CC31
+// disk; acceptance criterion CC1), and T078: the entry file main.ts, the module's one exception (§ Entry file; CC31).
+// T149: the questions in a terminal are in src/terminal, not here (src/terminal/SPEC.md, TQ9).
+// Checked over the module's source files, tests excluded. The package.json half of CC1 and CC31
 // (the script `finance:consent`, no new dependency) is not a test here: no change in src/ could make such a test
 // fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
 import { readdirSync, readFileSync } from "node:fs";
@@ -27,7 +28,6 @@ import type { BankConsent, ConsentCommandIo } from "./index.js";
 
 const INDEX = "src/consent-command/index.ts";
 const MAIN = "src/consent-command/main.ts";
-const TERMINAL = "src/consent-command/terminal.ts";
 const allSources = moduleSources("consent-command");
 /** Every file but the entry file, which has criteria of its own (CC31). */
 const sources = allSources.filter(({ file }) => file !== MAIN);
@@ -185,11 +185,12 @@ describe("CC31 the entry file main.ts", () => {
     expect(exportedNames(textOf(MAIN))).toEqual([]);
   });
 
-  it("imports only the module's index file and terminal.ts, the adapter's index file, node:module, node:path and node:crypto", () => {
+  it("imports only the module's index file, ../terminal/index.js, the adapter's index file, node:module, node:path and node:crypto", () => {
     const text = textOf(MAIN);
     const allowed =
-      /^(?:\.\/(?:index|terminal)\.(?:js|ts)|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:(?:module|path|crypto))$/;
+      /^(?:\.\/index\.(?:js|ts)|\.\.\/terminal\/index\.js|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:(?:module|path|crypto))$/;
     expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
+    expect(importSpecifiers(text)).toContain("../terminal/index.js");
     expect(hasComputedImport(text)).toBe(false);
     // Nor a built-in without an import.
     expect(stripComments(text)).not.toMatch(/\bgetBuiltinModule\b/);
@@ -201,23 +202,19 @@ describe("CC31 the entry file main.ts", () => {
   });
 });
 
-describe("CC31 terminal.ts (§ Imports and disk)", () => {
-  it("exports only createAsk and TerminalParts, and imports only the module's own files", () => {
-    const text = textOf(TERMINAL);
-    expect(exportedNames(text).sort()).toEqual(["TerminalParts", "createAsk"]);
-    expect(importSpecifiers(text).filter((spec) => !/^\.\/[^/]+\.js$/.test(spec))).toEqual([]);
+describe("TQ9 the questions in a terminal are not in this module any more", () => {
+  it("no source file but main.ts contains createAsk, TerminalParts, QUIET_INPUT_MS or MAX_HIDDEN_LINE_LENGTH", () => {
+    expect(sources.map(({ file }) => file)).toContain(INDEX);
+    for (const { file, text } of sources)
+      expect(text, file).not.toMatch(
+        /createAsk|TerminalParts|QUIET_INPUT_MS|MAX_HIDDEN_LINE_LENGTH/,
+      );
   });
 
-  it("is imported by main.ts and by no other file but tests", () => {
-    textOf(TERMINAL);
-    const importers = importersOf(TERMINAL);
-    expect(importers.filter((name) => !/^tests\/|\.test\.ts$/.test(name))).toEqual([MAIN]);
-  });
-
-  it("is, with main.ts, the only file of the module with a timer", () => {
+  it("CC31 main.ts is the only file of the module with a timer", () => {
     const withTimer = allSources.filter(({ text }) =>
       /\bset(?:Timeout|Interval|Immediate)\b/.test(stripComments(text)),
     );
-    expect(withTimer.map((source) => source.file).sort()).toEqual([MAIN, TERMINAL]);
+    expect(withTimer.map((source) => source.file)).toEqual([MAIN]);
   });
 });

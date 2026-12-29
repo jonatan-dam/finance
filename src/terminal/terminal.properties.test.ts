@@ -1,6 +1,6 @@
-// T078 property tests of terminal.ts, with fake streams, a fake clock and generated input (src/consent-command/SPEC.md
-// § Invariants, "Entry file (T078)"). Deterministic: fast-check with a fixed seed. Each test counts the kinds of input
-// that it is about, and requires at least one of each.
+// T149 (from T078) property tests of terminal.ts, with fake streams, a fake clock and generated input
+// (src/terminal/SPEC.md § Invariants; acceptance criterion TQ8). Deterministic: fast-check with a fixed seed. Each test
+// counts the kinds of input that it is about, and requires at least one of each.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module

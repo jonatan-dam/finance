@@ -1,5 +1,5 @@
-// T078 every way in which a question of terminal.ts can end, with fake streams and a fake clock
-// (src/consent-command/SPEC.md § Terminal, "The end of a question without an answer"; acceptance criterion CC37).
+// T149 (from T078) every way in which a question of terminal.ts can end, with fake streams and a fake clock
+// (src/terminal/SPEC.md § Terminal, "The end of a question without an answer"; acceptance criterion TQ5).
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -18,7 +18,7 @@ const KINDS = [
   { kind: "visible", hidden: false },
 ] as const;
 
-/** The steps of § Terminal in which a question waits. */
+/** The steps of § A question in which a question waits. */
 const STEPS = ["step 2, before the prompt", "step 4, in the line", "step 6, after Enter"] as const;
 type Step = (typeof STEPS)[number];
 
@@ -53,7 +53,7 @@ const ENDINGS: readonly { readonly how: string; readonly act: (t: FakeTerminal) 
   { how: "a stream destroyed with an error", act: (t) => t.input.destroy(new Error("synthetic")) },
 ];
 
-describe("CC37 Enter", () => {
+describe("TQ5 Enter", () => {
   it.each(KINDS)("a $kind question gives the line, and the next one works too", async (k) => {
     const { hidden } = k;
     const terminal = new FakeTerminal();
@@ -65,7 +65,7 @@ describe("CC37 Enter", () => {
   });
 });
 
-describe("CC37 the signal is aborted", () => {
+describe("TQ5 the signal is aborted", () => {
   it.each(cases)(
     "$kind question, $step: null, but a line that was read stays the answer; then only null",
     async ({ hidden, step }) => {
@@ -87,7 +87,7 @@ describe("CC37 the signal is aborted", () => {
   );
 });
 
-describe("CC37 the input ends, fails or is closed", () => {
+describe("TQ5 the input ends, fails or is closed", () => {
   for (const { how, act } of ENDINGS)
     it.each(cases)(
       `${how}, $kind question, $step: null at once, but a line that was read stays the answer; then only null`,
@@ -98,7 +98,7 @@ describe("CC37 the input ends, fails or is closed", () => {
         await terminal.pass(1);
         expect(question.settled(), "without a wait for a quiet input").toBe(true);
         expect(question.answer()).toBe(step === STEPS[2] ? "ab" : null);
-        // Whether a line break is written without a prompt is not settled (SPEC-QUESTION in the task file).
+        // Whether a line break is written without a prompt is not settled (SPEC.md § Open questions).
         if (step === STEPS[0]) expect(["", "\n"]).toContain(terminal.written());
         else expect(terminal.written()).toBe(writtenAfter(step, hidden));
         terminal.expectOver();
@@ -130,7 +130,7 @@ const FAILURES = KINDS.flatMap(({ kind, hidden }) =>
   (["throws", "error event"] as const).map((result) => ({ kind, hidden, result })),
 );
 
-describe("CC37 setRawMode throws, or makes the input give an `error` event", () => {
+describe("TQ5 setRawMode throws, or makes the input give an `error` event", () => {
   /** Makes `setRawMode(on)` fail from now on. */
   const failFor = (terminal: FakeTerminal, on: boolean, result: RawResult): void => {
     terminal.input.rawResult = (asked) => (asked === on ? result : "works");
@@ -202,7 +202,7 @@ describe("CC37 setRawMode throws, or makes the input give an `error` event", () 
   );
 });
 
-describe("CC37 write throws", () => {
+describe("TQ5 write throws", () => {
   it.each(KINDS)("for the prompt of a $kind question: null", async ({ hidden }) => {
     const terminal = new FakeTerminal();
     terminal.writeThrows = true;
@@ -232,7 +232,7 @@ describe("CC37 write throws", () => {
     const question = await terminal.askAndWait(true);
     terminal.writeThrows = true;
     await terminal.type(`ab${enterOf(true)}`);
-    // Whether the line stays the answer is not settled (SPEC-QUESTION in the task file).
+    // Whether the line stays the answer is not settled (SPEC.md § Open questions).
     expect(["ab", null]).toContain(await terminal.answerOf(question));
     expect(terminal.writes).toHaveLength(2);
     terminal.expectOver();

@@ -7,9 +7,8 @@ Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 A small module that asks one question in a terminal and reads one line, hidden or visible. The entry files of the commands use it for the function behind
 their `ask`. It knows nothing about banks, loans or any other command: it gets a prompt and gives back a line, or null.
 
-The code was built as `src/consent-command/terminal.ts` (T078). This SPEC (T148) takes over its rules, limits, examples and known limits from
-`src/consent-command/SPEC.md` § Terminal without a change in behaviour. T149 moves the code and the tests. Until T149 is merged, the section in the SPEC of the
-consent command describes the code that runs.
+The code was built as `src/consent-command/terminal.ts` (T078). This SPEC (T148) took over its rules, limits, examples and known limits from
+`src/consent-command/SPEC.md` § Terminal without a change in behaviour. T149 moves the code and the tests, and that section now points here.
 
 ## Public API (TypeScript signatures)
 
@@ -229,7 +228,7 @@ of `src/consent-command/main.ts` takes `createAsk` from `../terminal/index.js`. 
 
 ### Places in the SPEC and the CLAUDE.md of the consent command
 
-The spec phase of T149 changes these in `src/consent-command/SPEC.md`:
+The spec phase of T149 has made these changes in `src/consent-command/SPEC.md`:
 
 | Place | Change |
 |---|---|
