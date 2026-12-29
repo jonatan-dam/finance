@@ -61,13 +61,15 @@ From `src/loan-command/SPEC.md` § Acceptance criteria. K1 to K16 are examples t
       `now`, `ask`, `stopped` and, during the summary, `out` gives `unexpected error` and 1, stores nothing, and its text is in no line. Property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T146-plan.md`, with 6 steps and no open question. Commits: `T146: hand-off spec`, `T146: hand-off tests`, `T146: hand-off plan`.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`amount.ts`, `day.ts`, `limits.ts`).
-- **Failing checks:** `pnpm test`, and so `pnpm check`: 204 tests fail and 79 are skipped until the function is built. 194 of the failures are in `src/loan-command` and 1 is SR1, all on the stubs; 9 are in
-  `src/actual-sync` and fail in the AI sandbox only.
-- **Files changed:** `docs/tasks/T146-plan.md`, `docs/STATUS.md`, this file.
-- **Not covered by a test:** "no new dependency" of LC1; the dependencies are pinned by B15, and step 6 of the plan looks at the diff.
+- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Done:** `runLoanCommand` with `show`, `enter` and `withdraw`. Commits: `T146: read a typed amount and the day in the time zone`, `T146: start of the loan command, its messages and the comparison`,
+  `T146: show, enter and withdraw`, `T146: runLoanCommand`.
+- **Next step:** review and security pass, then the merge gate.
+- **Failing checks:** `pnpm test`, and so `pnpm check`, inside the AI sandbox only: 9 tests of B11 and B14 in `src/actual-sync` fail there, as before this task (15 442 pass). All tests of `src/loan-command` and
+  `src/secret-refs` pass. The other parts of `pnpm check` were run one by one and pass: types, lint, format, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`.
+- **Files changed:** in `src/loan-command/`: `amount.ts`, `arguments.ts`, `balances.ts`, `change.ts`, `command.ts`, `day.ts`, `index.ts`, `limits.ts`, `lines.ts`, `output.ts`, `questions.ts`, `show.ts`, `start.ts`;
+  `docs/STATUS.md`, this file.
+- **Not covered by a test:** "no new dependency" of LC1. Checked in the diff: `package.json`, the lockfile, the tests, the helpers and other modules are unchanged since the tests phase.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T144), so the spec phase only copies LC1 to LC12 and corrects what no longer fits the code [U].
@@ -89,3 +91,6 @@ Decided in the tests phase:
 Decided in the plan phase:
 - When `stopped()` is already true before a question, `ask` is not called. The SPEC only says that it counts as null from `ask`, and the tests accept both; this was the recommendation of the tests phase. [U]
 - The busy timeout of the store is 1 000 ms and `maxScenarioBytes` is 262 144, as in the consent command. The SPEC leaves both to the plan. [U]
+
+Decided in the implement phase:
+- The commits group the files by what they import, with `command.ts` and `index.ts` last, instead of one commit per plan step, so that each commit passes the type check. The files are those of the plan. [U]
