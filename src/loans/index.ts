@@ -1,11 +1,8 @@
 // Public API of src/loans (SPEC.md). Only re-exports: the implementation lives in the module's own files.
 // Amortisation (T012, T017), Schedule input from config (T033), Schedule from config (T034), Rate
 // changes within a schedule (T035), Extra payments and payment holidays (T037), Dated plan in the
-// schedule from config (T040) and Monthly balances (T143; its functions are an interface here until they
-// are built). Payment detection and Year-end check are not built yet and export nothing.
-import type { LoanConfig } from "../config/index.js";
-import type { FactIndex } from "../facts/index.js";
-import type { LoanBalance, LoanBalanceComparison } from "./types.js";
+// schedule from config (T040) and Monthly balances (T143). Payment detection and Year-end check are not
+// built yet and export nothing.
 
 export type {
   AfterExtra,
@@ -55,19 +52,9 @@ export {
 } from "./planned.js";
 
 export {
+  compareLoanBalances,
   createLoanBalance,
   latestLoanBalance,
   readLoanBalances,
   yearEndLoanBalance,
 } from "./monthly-balances.js";
-
-/* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs: nothing uses the arguments yet */
-
-/** Compare every balance with the forecast from the one before it; one result per balance, in the same order. */
-export function compareLoanBalances(
-  loan: LoanConfig,
-  balances: readonly LoanBalance[],
-  facts: FactIndex,
-): readonly LoanBalanceComparison[] {
-  throw new Error("not implemented");
-}

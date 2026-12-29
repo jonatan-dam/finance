@@ -3,10 +3,25 @@
 // Pure: no clock and no store; the caller passes today's date and the stored documents.
 import type { LoanConfig } from "../config/index.js";
 import type { IsoDate, Money, MoneyResult } from "../core/index.js";
-import { isMoney, isZero } from "../core/index.js";
+import { isMoney, isZero, max, subtract, withinTolerance, ZERO } from "../core/index.js";
+import type { FactIndex } from "../facts/index.js";
+import { loanScheduleFromConfig } from "./schedule-from-config.js";
 import type { Day } from "./schedule-input.js";
-import { compareDays, parseDay, validDay } from "./schedule-input.js";
-import type { LoanBalance, LoanBalanceDocument, LoanBalanceInputError } from "./types.js";
+import {
+  compareDays,
+  lastPaymentMonthOnOrBefore,
+  parseDay,
+  rowOneMonth,
+  rowPaymentDay,
+  validDay,
+} from "./schedule-input.js";
+import type {
+  LoanBalance,
+  LoanBalanceComparison,
+  LoanBalanceDocument,
+  LoanBalanceInputError,
+  RateStep,
+} from "./types.js";
 
 // ---- Shared checks ----
 
@@ -161,4 +176,75 @@ export function yearEndLoanBalance(
 function isWithin(date: IsoDate, after: Day, upTo: Day): boolean {
   const day = validDay(date);
   return compareDays(day, after) > 0 && compareDays(day, upTo) <= 0;
+}
+
+// ---- Comparison with the forecast ----
+
+/** `expected` less the extras dated after `after` and on or before `upTo`, never below 0. */
+function withoutLateExtras(loan: LoanConfig, expected: Money, after: Day, upTo: Day): Money {
+  let left = expected;
+  // One at a time: the sum of the extras could leave the safe range, and core `add` throws then.
+  for (const { date, amount_ore } of loan.extra_payments) {
+    if (isWithin(date, after, upTo)) left = max(ZERO, subtract(left, amount_ore));
+  }
+  return left;
+}
+
+/** Compares `current` with the forecast from `previous`, the balance before it. */
+function compareWithForecast(
+  loan: LoanConfig,
+  previous: DatedBalance,
+  current: DatedBalance,
+  facts: FactIndex,
+): LoanBalanceComparison {
+  const from = previous.value;
+  const balance = current.value;
+  const compared = (
+    rows: number,
+    expected: Money,
+    rateSteps: readonly RateStep[],
+  ): LoanBalanceComparison => ({
+    kind: "compared",
+    balance,
+    from,
+    rows,
+    expected,
+    difference: subtract(balance.balance, expected),
+    large: !withinTolerance(balance.balance, expected, loan.balance_tolerance_ore),
+    rateSteps,
+  });
+
+  // A loan that was paid off needs no schedule, so a rate that is missing does not matter.
+  if (isZero(from.balance)) return compared(0, ZERO, []);
+  const schedule = loanScheduleFromConfig(loan, from.balance, from.day, facts);
+  if (!schedule.ok) return { kind: "no-forecast", balance, from, error: schedule.error };
+
+  const { input, rateSteps, rows: allRows } = schedule.value;
+  // The payment days after `from.day`, up to and including `balance.day`. A count, not money.
+  const rowOne = rowOneMonth(loan, input.kind, previous.at);
+  const paymentDays = lastPaymentMonthOnOrBefore(current.at, loan.payment_day) - rowOne + 1;
+  const rows = Math.min(Math.max(0, paymentDays), allRows.length);
+  const afterRows = allRows[rows - 1]?.balanceAfter ?? from.balance;
+  // Received by the lender, but on a schedule row after `balance.day`.
+  const lastCounted = rows === 0 ? previous.at : rowPaymentDay(rowOne, loan.payment_day, rows);
+  return compared(
+    rows,
+    withoutLateExtras(loan, afterRows, lastCounted, current.at),
+    rateSteps.filter((step) => step.fromRow <= rows),
+  );
+}
+
+/** Compare every balance with the forecast from the one before it; one result per balance, in the same order. */
+export function compareLoanBalances(
+  loan: LoanConfig,
+  balances: readonly LoanBalance[],
+  facts: FactIndex,
+): readonly LoanBalanceComparison[] {
+  const dated = checkedBalances(balances, loan);
+  return dated.map((current, i) => {
+    const previous = dated[i - 1];
+    return previous === undefined
+      ? { kind: "first", balance: current.value }
+      : compareWithForecast(loan, previous, current, facts);
+  });
 }
