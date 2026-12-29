@@ -26,6 +26,7 @@ const VITEST = /\.test\.ts$/; // the tool tests (*.test.mjs) run with node --tes
 /** A path a throwaway implementation or a fault may change: what the implementer may write. */
 const isCode = (f) =>
   f === "config/example.json" ||
+  /^src\/[^/.]+\/systemd\/[^/]+\.(service|timer|target)$/.test(f) ||
   (/^src\/.+\.[cm]?[jt]s$/.test(f) && !TEST.test(f) && !f.split("/").includes(".."));
 const list = (a, max = 10) =>
   a.slice(0, max).join("; ") + (a.length > max ? `; and ${a.length - max} more` : "");
