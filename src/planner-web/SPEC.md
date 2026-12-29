@@ -1880,6 +1880,9 @@ nothing else in it.
 | the same SPEC, § Invariants (T131): "Removing `planner_baseline` from a valid config keeps it valid" | not with `stored_baseline` | "a valid config without `planner_web.stored_baseline`" |
 | the same SPEC, § Config options, the rows of `planner_web` and `planner_baseline` | the fields and the condition are not there | both are added |
 
+`src/planner-baseline/SPEC.md` § Config options has the same condition; it is amended there already (T132): the section
+`planner_baseline` is optional only without `stored_baseline`, and the list of what the config refuses has that case.
+
 The field has the inline type `{ readonly old_after_days: number }`, so config exports no new name and its export tests
 hold. BL1 to BL12 and the property test of the invariant (`config.baseline-rules.properties.test.ts`) hold unchanged: none
 of their configs has `stored_baseline`.

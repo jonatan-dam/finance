@@ -430,7 +430,9 @@ Each row is applied to E2 alone.
 
 ## Config options
 
-T131 adds these fields to `src/config`. The section `planner_baseline` is optional. Without it no baseline is built from stored data, and the file by hand is used as before.
+T131 adds these fields to `src/config`. The section `planner_baseline` is optional, unless `planner_web.stored_baseline` is present: then it is required, and a config without it is refused (T132, not built
+yet; `src/planner-web/SPEC.md` § Config options). Without the section no baseline is built from stored data, and the file by hand is used as before. The section alone changes nothing on the page: only
+`planner_web.stored_baseline` turns the stored data on there.
 
 | Field | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -465,6 +467,7 @@ T131 adds these fields to `src/config`. The section `planner_baseline` is option
 
 What the config must refuse, besides unknown keys and wrong types:
 
+- `planner_web.stored_baseline` without `planner_baseline` (T132, not built yet);
 - `planner_baseline` without the section `planner` or without `reconcile`: without the search for transfers, moving money would count as spending;
 - the category id `unsorted`;
 - the same id twice in one list (the same id in two lists is allowed);

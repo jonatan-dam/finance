@@ -80,7 +80,11 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; repaired again after a no of the spec gate, and waits for it.
-- **Repaired last (S5, W132 on a locked store):** the scenarios are in the same store and are read first, so a lock from before the request gives today's 500 page with `storage-error`, not the
+- **Repaired last (S6, when `planner_baseline` is required):** `src/planner-baseline/SPEC.md` § Config options said that the section is optional without a condition. It now says that the section is
+  required when `planner_web.stored_baseline` is present, and that the section alone changes nothing on the page. Its list of what the config refuses has that case. § Existing rules and approved
+  tests that change in `src/planner-web/SPEC.md` names this amendment. The SPECs, `CLAUDE.md` files, tests and docs were searched again for the same statement: the other places, all in
+  `src/config/SPEC.md`, are named there already. No criterion and no approved test changes by this. Commit: `T132: hand-off spec`.
+- **Repaired before that (S5, W132 on a locked store):** the scenarios are in the same store and are read first, so a lock from before the request gives today's 500 page with `storage-error`, not the
   `storage` line. § Startup and reading (T132) has a table of which read meets the lock. § Errors and log, § Routes (Writes) and W15 say whose `storage` error they mean. W132 has cases that can occur,
   with the new example S9. No approved test changes by this. Only `src/planner-web/SPEC.md`, this file and `docs/STATUS.md` changed. Commit: `T132: hand-off spec`.
 - **Repaired after round 1:** the SPEC now says where the current day is worked out (`day.ts`, W130, example S8), and § Existing rules and approved tests that change names
@@ -92,8 +96,8 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
   SPEC. Commits from before the merge use the old ids. Commit: `T132: merge main, and new ids W128 to W139 for its criteria`.
 - **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of
   `src/planner-baseline` are built.
-- **Failing checks:** none from the last repair. Every part of `pnpm check` was run after it. All pass but `pnpm test`, where only the 9 tests of B11 and B14 fail, as before (known in the AI sandbox only).
-  `format:check` failed once on an empty placeholder file of the sandbox, which is not in the repository and is only there while a background command runs; the repository's own folders pass.
+- **Failing checks:** none from the last repair. Every part of `pnpm check` was run after it, the test suite in two halves. All pass but `pnpm test`, where only the 9 tests of B11 and B14 fail, as before
+  (known in the AI sandbox only; not run outside it here). `format:check` over the whole folder names an empty placeholder file of the sandbox, which is not in the repository; the repository's own folders pass.
 - **Checks before the last repair:** after the merge every part of `pnpm check` was run. All pass but `pnpm test`, where only the 9 tests of B11 and B14 in `src/actual-sync` fail, which
   `docs/STATUS.md` lists as failing inside the AI sandbox only; they were not run outside it here.
 - **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/adr/0010-planner-page-access.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
@@ -114,6 +118,8 @@ Taken in the spec phase, without an interview (unattended run); each is the reco
   `planner_baseline` alone changes nothing, so a config from before this task keeps its meaning. [U]
 - `planner_web.baseline_path_ref` stays required. With stored data the file holds what is entered by hand, and a missing file is an error and not an empty list, because the budget could otherwise
   look better than it is. [U]
+- `src/planner-baseline/SPEC.md` § Config options is amended in this task and not in the config task, because it only repeats a condition decided here. It is marked as not built yet. The rules in
+  `src/config/SPEC.md` are amended with the code of the config option. [U]
 - An error in the stored data is shown. The page never goes on with the file alone. [U]
 - A lock that stops the scenario read keeps today's 500 page, and only a failed read in `stored` is a baseline error. The order of the reads stays: without the scenarios there is nothing to show or
   repair. [U] That the scenarios are read first, and the 500, are today's behaviour. [V] (read in `src/planner-web/scenarios.ts`, `preview.ts` and the test of W15)
