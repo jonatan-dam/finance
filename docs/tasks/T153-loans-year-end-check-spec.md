@@ -56,7 +56,7 @@ From `src/loans/SPEC.md` § Year-end check (T153), shortened; the text there cou
 - [ ] YC12 No argument is changed, and property tests check every T153 invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loans/SPEC.md` § Year-end check with YC1 to YC12, invariants, examples YE1 to YE28, the approved tests that change, § Config options, § Out of scope and § Open questions; a rule in the module's `CLAUDE.md`; three placeholder facts.
 - **Next step:** the spec gate. After the merge, create the follow-up tasks of § Out of scope (T153) in their order, the function first. The facts can be looked up at any time with
   `pnpm task facts tax.return.loan_figures`, `pnpm task facts tax.return.loan_interest_basis` and `pnpm task facts tax.return.joint_loans`; they block nothing.
