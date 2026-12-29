@@ -26,10 +26,10 @@ import type {
 // ---- Shared checks ----
 
 /** A balance with its day parsed. */
-type DatedBalance = { readonly at: Day; readonly value: LoanBalance };
+export type DatedBalance = { readonly at: Day; readonly value: LoanBalance };
 
 /** Parses a day argument, or throws. Fixed message: `name` is the argument's name, never its value. */
-function dayArgument(day: IsoDate, name: string): Day {
+export function dayArgument(day: IsoDate, name: string): Day {
   const parsed = parseDay(day);
   if (parsed === null) throw new TypeError(`${name} is not a valid calendar date`);
   return parsed;
@@ -117,7 +117,7 @@ const LAST_DAY_OF_DECEMBER = 31;
  * Checks the whole list before anything is computed, and parses its days: valid dates that rise strictly
  * and, when `loan` is given, balances of that loan only. Throws a TypeError with a fixed message.
  */
-function checkedBalances(
+export function checkedBalances(
   balances: readonly LoanBalance[],
   loan: LoanConfig | null,
 ): readonly DatedBalance[] {
@@ -138,7 +138,7 @@ function checkedBalances(
 }
 
 /** The newest balance on or before `day`, or null when there is none. */
-function newestUpTo(dated: readonly DatedBalance[], day: Day): DatedBalance | null {
+export function newestUpTo(dated: readonly DatedBalance[], day: Day): DatedBalance | null {
   return dated.findLast(({ at }) => compareDays(at, day) <= 0) ?? null;
 }
 
