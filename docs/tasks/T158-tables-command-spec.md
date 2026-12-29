@@ -54,7 +54,7 @@ The full text is in `src/tables-command/SPEC.md` § Acceptance criteria. This ta
 - [ ] WT12 The examples E1 to E12 and a property test for each invariant.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the SPEC and `CLAUDE.md` of `src/tables-command` (WT1 to WT12, invariants, examples E1 to E12); § Pinned tables in `src/facts/SPEC.md`; matching
   references in the specs of `src/planner-web`, `src/store` and `src/tax`. Commit: `T158: hand-off spec`.
 - **Next step:** the spec gate. After the merge T159 builds the function and `pinnedTables`, and moves the planner page to it. The entry file with its script has no

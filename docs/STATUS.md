@@ -34,6 +34,7 @@ Planner with stored data (roadmap G9), next in order (`src/planner-baseline/SPEC
 - Before first use: once the loan command shows payments, check with the user's own data, outside this repository, that each configured loan's payments are recognised, above all with a `kid` rule (T129). Once the baseline is built from stored data, check in the same way that each rule takes the records it should (T130).
 - Planner page design: results on the list page are in none of the parts [U]. T032 open: demo message for an unmarked source file; W1 import reading (see the task file).
 - Fact `lending.total_debt.student_loans_and_joint_debt` is [?] (guidance not readable on 2026-12-15); re-check from 2027-01-22: `pnpm task facts lending.total_debt.student_loans_and_joint_debt`. Not blocking.
+- Fact `tax.text_tables.reuse_terms` stays [?] (checked 2026-12-29: no terms found for the table file); re-check from 2027-03-29. A written answer from the publisher would settle it. Not blocking; the file is never committed.
 - Alerts: how a mail is sent (`src/alerts/SPEC.md` § Open questions), to decide before the e-mail spec task [?]. T109: whether a way is needed to start again when the list of sent alerts cannot be read; recommended: not now [U]. T104: one SPEC-QUESTION line in the task file (the threshold in the last property of § Invariants), recommended reading taken [U].
 - T003: `pnpm task facts tax.withholding.amount_above_pay_rule` [L]. T004: facts `enable_banking.pending_date_range`, `sb1.personal_client.pending_transactions` [?].
 - T085: fact `enable_banking.balance_semantics` [?], not blocking. T005/T021: fact `enable_banking.access_limit_unit` [?]. T070: its eight facts under `enable_banking.api` are now [V] (2026-12-24); some details in them stay unknown [?]. T129: facts `enable_banking.api.transaction_payment_reference` (one reading, not yet confirmed) and `payments.norway.iban_format` [?], not blocking.
@@ -56,5 +57,6 @@ Planner with stored data (roadmap G9), next in order (`src/planner-baseline/SPEC
 | 2027-01-05 | Next Actual Budget release check | `actual.release.latest` |
 | 2027-01-15 | Student-loan floating rate re-check | `lanekassen.floating_rate.*` |
 | 2027-01-22 | Lending guidance re-check | `lending.total_debt.student_loans_and_joint_debt` |
+| 2027-03-29 | Reuse terms of the text withholding tables | `tax.text_tables.reuse_terms` |
 
 Last updated: 2026-12-29
