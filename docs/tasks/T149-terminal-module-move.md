@@ -52,13 +52,23 @@ From `src/terminal/SPEC.md` § Acceptance criteria, approved in T148 and unchang
       `consent-command.exports.test.ts` (CC1 and CC31), which changes only as § Existing rules and tests that change says.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done.
-- **Done:** the criteria TQ1 to TQ9 are copied here. The SPEC and the `CLAUDE.md` of the consent command are corrected by the two lists in `src/terminal/SPEC.md` § Places in the SPEC and the CLAUDE.md of the
-  consent command. Two sentences in `src/terminal/SPEC.md` and one in its `CLAUDE.md` about the time before this task are updated. Commit: `T149: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: move the five test files and change the helper and `consent-command.exports.test.ts` by the table in `src/terminal/SPEC.md` § Approved tests and helpers,
-  and add `src/terminal/terminal.exports.test.ts` (TQ1 to TQ3).
-- **Failing checks:** none known, and none were run: only documents changed. Until the code has moved, the two SPECs describe `src/terminal` while the code is still in the consent command.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `src/terminal/SPEC.md`, `src/terminal/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done.
+- **Done:** the approved tests and the helper are moved and changed by the table in `src/terminal/SPEC.md` § Approved tests and helpers; the stub and the new tests are written. Commit: `T149: hand-off tests`.
+  - `src/terminal/terminal.exports.test.ts` (new): TQ1, TQ2, TQ3.
+  - `src/terminal/terminal.hidden.test.ts` (moved, 15 blocks): TQ4.
+  - `src/terminal/terminal.ends.test.ts` (moved, 13 blocks): TQ5.
+  - `src/terminal/terminal.drops.test.ts` (moved, 9 blocks): TQ6.
+  - `src/terminal/terminal.visible.test.ts` (moved, 8 blocks): TQ7, and the types of TQ1.
+  - `src/terminal/terminal.properties.test.ts` (moved, 3 blocks): TQ8.
+  - `src/consent-command/consent-command.exports.test.ts` (changed): TQ9, with CC1 and CC31. The other test files of that module are unchanged and cover the rest of TQ9.
+  - `tests/helpers/terminal.ts` (changed): takes `createAsk` from `src/terminal/index.ts`. Every `expect` and the fake streams are as before.
+- Proof: 136 tests in 7 files pass with the throwaway implementation. Shown to fail: 124 on the stubs, 5 on 20 deliberate faults, 0 by the type check only. Not checked (names that existed before): 7. Slow
+  (over 1 s): none.
+- **Next step:** the tests gate, then the plan. The implementation deletes `src/consent-command/terminal.ts`; no test can check that it is gone and not only empty, so the review does.
+- **Failing checks:** the tests of `src/terminal`, and those of TQ9 and the imports of `main.ts` in `consent-command.exports.test.ts`, fail until the code has moved, as intended. `pnpm typecheck`,
+  `pnpm fixtures:check` and `pnpm public:check` pass.
+- **Files changed:** the test files and the helper above, `src/terminal/index.ts` and `src/terminal/types.ts` (stub and types), `docs/STATUS.md`, this file. The five moved files are gone from
+  `src/consent-command`.
 
 ## Decisions and assumptions (with labels)
 - The old file is removed instead of being kept as a re-export, so that there is one place to import from [U].
@@ -71,6 +81,11 @@ Decided in the spec phase, without an interview:
 - The two cases that the tests leave open (`src/terminal/SPEC.md` § Open questions) stay open here, as T148 decided. The code keeps what it does. [U]
 - The number of test blocks in the table of T148 agrees with the source: 15, 9, 13, 3 and 8 in the five files of `terminal.ts`, and 6, 3 and 3 in the exports test. [V] (counted in the code)
 - No fact, config option, dependency or ADR was added, and no decision reserved for the owner came up. [U]
+
+Decided in the tests phase:
+- `main.ts` may import the module as `../terminal/index.js` only, not with the ending `.ts`, because TQ9 names that text. [U]
+- The names of TQ9 are looked for in the whole text of each file, comments too, as the criterion says "contains". Timers are looked for in the code without comments, as before. [U]
+- The two comments about the cases that are not settled now point to § Open questions of the SPEC instead of an earlier task file. Both checks still accept two results. [U]
 
 ## Before first use
 - Repeat the checks of `src/consent-command/SPEC.md` § Check by hand that are about typing and pasting in a terminal, as no automated test uses a real terminal.

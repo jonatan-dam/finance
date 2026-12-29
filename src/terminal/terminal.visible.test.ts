@@ -1,5 +1,5 @@
-// T078 visible questions of terminal.ts, with fake streams and a fake clock (src/consent-command/SPEC.md § Terminal;
-// acceptance criterion CC39; examples Q7 and Q11), and the types of terminal.ts.
+// T149 (from T078) visible questions of terminal.ts, with fake streams and a fake clock (src/terminal/SPEC.md § Terminal;
+// acceptance criterion TQ7; examples Q7 and Q11), and the types of terminal.ts.
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
@@ -27,7 +27,7 @@ async function visible(...pieces: readonly Piece[]): Promise<string | null> {
   return answer;
 }
 
-describe("CC39 a visible question", () => {
+describe("TQ7 a visible question", () => {
   it("Q7 the line before a line feed is the answer, and no line break is written", async () => {
     expect(await visible(`1${LINE_FEED}`)).toBe("1");
   });
@@ -96,8 +96,8 @@ describe("§ Terminal, the types", () => {
     timeout: 60_000,
   }, () => {
     const source = `
-import type { ConsentCommandIo } from "./index.js";
-import { createAsk, type TerminalParts } from "./terminal.js";
+import type { ConsentCommandIo } from "../consent-command/index.js";
+import { createAsk, type TerminalParts } from "./index.js";
 type Same<A, B> =
   (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 type Expected = {
@@ -109,6 +109,6 @@ type Expected = {
 export const parts: Same<TerminalParts, Expected> = true;
 export const create: Same<typeof createAsk, (parts: TerminalParts) => ConsentCommandIo["ask"]> = true;
 `;
-    expect(typeErrors("src/consent-command/terminal-types.virtual.ts", source)).toEqual([]);
+    expect(typeErrors("src/terminal/terminal-types.virtual.ts", source)).toEqual([]);
   });
 });
