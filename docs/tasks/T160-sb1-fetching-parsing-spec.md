@@ -138,3 +138,6 @@ Decided for fetching and what follows from it:
 - In the same way: which `rowLimit` the API accepts and applies (fact `sb1.personal_client.api.row_limit`; nothing is fetched before it is known), whether a credit card's key works
   for transactions, whether `date` or a description changes when an item is booked or later, how long a purchase takes to be listed and booked (for `overlap_days`), and whether
   an ordinary account's answer has `errors` about credit cards.
+- Also for fetching: whether a normal account always has `owner` (one without it is counted and not offered), and whether automatic calls are allowed.
+- For the draft of parsing and profiles, before the first import: what `nonUniqueId` is and whether it stays the same (fact `sb1.personal_client.api.non_unique_id`), in which
+  currency `amount` is for a purchase in another currency (fact `sb1.personal_client.api.amount_format`), and whether a large amount can come with an exponent.
