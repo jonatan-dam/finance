@@ -246,6 +246,10 @@ const aspsp = z.strictObject({
     .regex(COUNTRY_PATTERN, { error: "country must be two upper-case letters" }),
 });
 
+/** Name of a bank within its group (SPEC, T154); it may stand in an address, so the whole string counts. */
+const BANK_KEY_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
+const BANK_KEY_MESSAGE = "bank_key must be 1 to 64 characters from A-Z, a-z, 0-9, ., _ and -";
+
 const bank = z.strictObject({
   id,
   adapter: z.enum(["sb1", "enable-banking"], { error: "adapter must be sb1 or enable-banking" }),
@@ -253,6 +257,11 @@ const bank = z.strictObject({
   profile: id.nullable(),
   credentials_ref: secretRef,
   aspsp: aspsp.exactOptional(),
+  // Forbidden on an enable-banking bank; checked in rules.ts.
+  bank_key: z
+    .string({ error: BANK_KEY_MESSAGE })
+    .regex(BANK_KEY_PATTERN, { error: BANK_KEY_MESSAGE })
+    .exactOptional(),
 });
 
 /** Per-bank override of the ingest matching defaults (T010); non-emptiness is checked in rules.ts. */
@@ -573,19 +582,51 @@ const backup = z.strictObject(
   { error: "backup must be an object with dir and key_ref" },
 );
 
+/** Consent redirect URL, one rule for both routes (T011, T154). */
+const redirectUrl = z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
+  error:
+    "redirect_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
+});
+
 /** Enable Banking route settings (T011); required when a bank uses it, checked in rules.ts. */
 const enableBanking = z.strictObject({
-  redirect_url: z.string({ error: "redirect_url must be a URL" }).refine(isAllowedRedirectUrl, {
-    error:
-      "redirect_url must be an absolute https URL (http only for localhost), written in ASCII characters only, with no user info, fragment, @, backslash, whitespace or control character, no % in the host, and an optional port from 1 to 65535 without a leading zero",
-  }),
+  redirect_url: redirectUrl,
   max_retries: int(0, undefined, "max_retries must be an integer ≥ 0"),
   retry_backoff_ms: int(0, undefined, "retry_backoff_ms must be an integer ≥ 0"),
   max_pages: int(1, undefined, "max_pages must be an integer ≥ 1"),
   request_timeout_ms: int(1, undefined, "request_timeout_ms must be an integer ≥ 1"),
 });
 
-const adapters = z.strictObject({ enable_banking: enableBanking.exactOptional() });
+/**
+ * Upper limits of `adapters.sb1` (SPEC § SB1 route options, T154): technical limits of the app, not a
+ * bank's limits, rates or tax values.
+ */
+const MAX_SB1_RETRIES = 10;
+const MAX_SB1_RETRY_BACKOFF_MS = 60000;
+const MAX_SB1_PAGES = 1000;
+const MAX_SB1_REQUEST_TIMEOUT_MS = 600000;
+
+/** SB1 route settings (T154); always optional: a command that needs the section refuses the bank. */
+const sb1 = z.strictObject({
+  redirect_url: redirectUrl,
+  max_retries: int(0, MAX_SB1_RETRIES, "max_retries must be an integer from 0 to 10"),
+  retry_backoff_ms: int(
+    0,
+    MAX_SB1_RETRY_BACKOFF_MS,
+    "retry_backoff_ms must be an integer from 0 to 60000",
+  ),
+  max_pages: int(1, MAX_SB1_PAGES, "max_pages must be an integer from 1 to 1000"),
+  request_timeout_ms: int(
+    1,
+    MAX_SB1_REQUEST_TIMEOUT_MS,
+    "request_timeout_ms must be an integer from 1 to 600000",
+  ),
+});
+
+const adapters = z.strictObject({
+  enable_banking: enableBanking.exactOptional(),
+  sb1: sb1.exactOptional(),
+});
 
 // ---- Planner options (T014) ----
 
