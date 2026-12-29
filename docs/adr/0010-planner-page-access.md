@@ -44,6 +44,12 @@ The page shows hypothetical financial values, so leaks matter more than convenie
   is missing. The link therefore does not reach a service manager's log.
 - The link is shown only once the server listens. The file is deleted on a normal stop.
 
+## Note (T132)
+
+- The decision about the baseline file does not change: plain JSON that the user maintains, read-only to the app. With the
+  optional setting `planner_web.stored_baseline` the page also reads stored data, and the file holds only what is entered by
+  hand (`src/planner-web/SPEC.md` § Baseline from stored data; not built yet).
+
 ## Sources
 
 - ADR 0007 (planner local page) and ADR 0003 (I/O boundary).
