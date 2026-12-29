@@ -55,15 +55,16 @@ From `src/loans/SPEC.md` § Acceptance criteria, Monthly balances (T127). The ta
       invariant over the loans, series and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, ready for the tests gate.
-- **Done:** the interface of the five functions and four types, and tests for MB1 to MB12. Commit: `T143: hand-off tests`.
-- **Next step:** the tests gate, then the plan phase. The functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with
-  re-exports, and removes the imports and the lint comment that only the interface needs.
-- **Failing checks:** `pnpm test`: the new tests fail until the functions are built, as intended. Types, lint, `fixtures:check`, `secrets:scan` and
-  `public:check` pass. The format is right in `src` and `tests`; `pnpm format:check` as a whole reports an error in the AI sandbox only, on a placeholder file
-  that it cannot read.
-- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.*.test.ts` (seven files),
-  `tests/helpers/monthly-balances.ts`, `docs/STATUS.md`, this file.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T143-plan.md`, 6 steps, no open questions. Commit: `T143: hand-off plan`. Before it: `T143: hand-off spec`, `T143: hand-off tests`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan: the new file `src/loans/monthly-balances.ts` with `createLoanBalance`. The
+  functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with re-exports, and removes the imports and the lint comment
+  that only the interface needs.
+- **Failing checks:** `pnpm exec vitest run src/loans`: 168 tests in 6 files fail on the stubs until the functions are built, as intended; 940 pass.
+  `pnpm typecheck` passes. The other checks were not run in this phase. `pnpm format:check` as a whole reports an error in the AI sandbox only, on a
+  placeholder file that it cannot read.
+- **Files changed:** in this phase `docs/tasks/T143-plan.md`, `docs/STATUS.md` and this file. In the tests phase `src/loans/index.ts`, `src/loans/types.ts`,
+  `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.*.test.ts` (seven files) and `tests/helpers/monthly-balances.ts`.
 
 The tests:
   - `src/loans/amortisation.exports.test.ts`: MB1, the runtime exports. Only the approved list grew, by the five functions; its source checks (N10, A16) cover
@@ -105,3 +106,8 @@ Decided in the tests phase:
 - `tests/helpers/monthly-balances.ts` has its own `deepFreeze`. The one in `tests/helpers/reconcile.ts` loads a helper that sets another seed and only 50 runs
   for fast-check in the whole test file. [V] (read in `tests/helpers/scenarios.ts` on 2026-12-29)
 - The property test of the year end puts an extra near the end of the year into most loans, because the loans of D18 rarely have one there. [U]
+
+Decided in the plan phase:
+- The five functions go in one new internal file, `src/loans/monthly-balances.ts`, and no schedule file changes. [U]
+- `rows` is counted with the month helpers of `src/loans/schedule-input.ts`, which `src/loans/dated-plan.ts` also uses to give an extra its row. So an extra is
+  either on a counted row or late, never both. [V] (read in the code on 2026-12-29)
