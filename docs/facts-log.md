@@ -1450,6 +1450,49 @@ which were V before. Ids below are without `sb1.personal_client.`.
   them is in the notes of the entries. login_scope: the owner decided to keep it unknown, because the tokens can also
   be used to transfer money and no page names a scope that only reads.
 
+## 2026-12-29 — reverify tax.return.loan_figures tax.return.loan_interest_basis tax.return.joint_loans (T153 placeholders)
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries. "Guidance" is Skatteetaten's guidance to lenders on reporting deposits, loans and interest
+(undated, so L at most):
+https://www.skatteetaten.no/en/business-and-organisation/reporting-and-industries/third-part-data/bank-finans-og-forsikring/innskudd-utlan-og-renter-mv/rettledning/
+- tax.return.loan_figures: "unknown"/? -> each loan account separately, whole kroner to the nearest, balance with due and
+  unpaid interest (full text in the entry)/L, status current. next_check 2027-03-31.
+  Source: Guidance (Skatteetaten, undated). Quotes: 3.1.3 "Ved rapportering må hver enkelt konto rapporteres for seg.";
+  3.1.15 "Beløp skal avrundes til nærmeste hele krone etter vanlige avrundingsregler." and "Dersom en beløpspost er under
+  50 øre, oppgis kr 0."; 4 "Lånesaldo som skal rapporteres utgjør totalt utestående beløp inklusiv forfalte, men ikke
+  betalte renteterminer."
+  Also https://lovdata.no/dokument/SF/forskrift/2016-11-23-1360/KAPITTEL_6-2-2 (Lovdata, § 7-3-4, latest amendment listed
+  in force 2026-01-01): "Alle beløp skal oppgis i hele norske kroner."
+  Not settled: whether the tax return shows each account or a sum for each lender, and whether the balance of a loan holds
+  interest that is not yet due. On the second, Skatte-ABC G-5-5.1
+  (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-G-5, 2026-06-26)
+  lists as not deductible debt: "renter av gjeld så lenge renteterminen ikke er forfalt til betaling".
+  Not readable: the schema of the tax return and the page that documents it (the session's permissions refused both
+  fetches), and the PDF of the file format for lenders (no text could be read).
+- tax.return.loan_interest_basis: "unknown"/? -> interest accrued in the year, with exceptions, and with some fees (full
+  text in the entry)/L, status current. next_check 2027-03-31.
+  Source: Guidance (Skatteetaten, undated). Quotes: 3.1.16, to report "Renter som har påløpt i løpet av året", not to
+  report "Renter som er betalt, men ikke påløpt eller forfalt"; 3.1.17 "Slike rentebetalinger skal derfor rapporteres for
+  det året de påløper"; 4 "Siden rentene har påløpt, men ikke forfalt, skal A få fradrag."; 3.1.18 "Renter og
+  fradragsberettigede kostnader som likestilles med renter rapporteres samlet." (Termingebyr and Etableringsgebyr are
+  listed as reported, Purregebyr and Fakturagebyr as not reported).
+  Also Skatte-ABC R-12-3.2.3
+  (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.077,
+  2026-01-07), on interest that is due and not paid: "Rentene kommer først til fradrag det året de betales."
+  Not settled: interest that was added to the debt.
+- tax.return.joint_loans: "unknown"/? -> divided equally between the co-borrowers/V, status current. next_check
+  2027-03-31.
+  Source: https://www.skatteetaten.no/en/press/nyhetsrommet/na-kommer-de-forste-skattemeldingene--28-millioner-ligger-an-til-fa-penger-til-gode/
+  (Skatteetaten, 2025-03-13). Quote: "Lån og renter fordeles likt mellom medlåntakere i skattemeldingen."
+  Still the rule on Skatteetaten's current page
+  https://www.skatteetaten.no/en/person/taxes/get-the-taxes-right/bank-and-loans/loans-and-interest-on-loans/division/
+  (undated): "Loans you share with others are divided equally between you."; "The interest is also divided equally." The
+  exceptions in the notes of the entry are from this page.
+  Also § 7-3-4 fifth paragraph (Lovdata, as above): "Har et lån flere låntakere, skal beløp oppgis for den enkelte
+  låntaker i samsvar med deres ansvarsforhold."
+- tax.return.loan_figures: not confirmed by a second check; the old value stays.
+- tax.return.loan_interest_basis: not confirmed by a second check; the old value stays.
+- tax.return.joint_loans: not confirmed by a second check; the old value stays.
 ## 2026-12-29 — reverify tax.text_tables.reuse_terms
 Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
 quotes and summaries, so statements that something is absent rest on its summary.

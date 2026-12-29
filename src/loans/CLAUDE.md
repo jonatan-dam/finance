@@ -10,6 +10,8 @@ Read SPEC.md first. Public API: `src/loans/index.ts` (nothing else is imported f
 - Detection rules come only from config; no payee account or KID in code.
 - Payment detection (SPEC § Payment detection): every matcher of a loan must fit. What is not certain is reported as unclear and never
   given to a loan. The division is an estimate, is never stored and never changes an entered balance. The caller passes the records.
+- Year-end check (SPEC § Year-end check, not built yet): every difference is app − tax return. The interest is an estimate, and every
+  reason for doubt is a named gap. An unknown amount is null, never 0. The figures are never stored, and no difference is called large.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.

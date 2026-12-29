@@ -41,10 +41,31 @@ Not in this task:
 - The tax effect of the interest and the projection of the year's tax, which belong to roadmap G11.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/loans/SPEC.md` § Year-end check (T153), shortened; the text there counts. A follow-up task builds and tests them.
+- [ ] YC1 `src/loans/index.ts` also exports `checkLoanYear` and its eight types, and nothing else; two approved tests change as stated there.
+- [ ] YC2 Comparison: YE1 to YE4 give the stated amounts and differences, app − tax return, with both figures, one and none.
+- [ ] YC3 Figures that are refused: YE5 gives the stated errors, `debt` before `interest`.
+- [ ] YC4 Several loans: YE6 and YE7 give the stated sums and lists; one unknown amount makes its sum and difference null.
+- [ ] YC5 Debt: YE8 to YE11 give the stated balance, or why there is none, and the records after it.
+- [ ] YC6 Gaps: YE12 to YE16 give the stated interest and gaps in their order, and `complete` false.
+- [ ] YC7 Needed days: YE17 to YE22 give the stated gaps or none, also for a payment day before the year.
+- [ ] YC8 Unknown and 0: YE23 to YE26 give the stated reasons, or an interest of 0 without a gap.
+- [ ] YC9 The day of the payment decides the year: YE27.
+- [ ] YC10 Fee and rates, with the ids and labels of the facts: YE28.
+- [ ] YC11 Wrong arguments throw `TypeError`, and no value or marker is in a message or a result.
+- [ ] YC12 No argument is changed, and property tests check every T153 invariant.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** `src/loans/SPEC.md` § Year-end check with YC1 to YC12, invariants, examples YE1 to YE28, the approved tests that change, § Config options, § Out of scope and § Open questions; a rule in the module's `CLAUDE.md`; three placeholder facts.
+- **Next step:** the spec gate. After the merge, create the follow-up tasks of § Out of scope (T153) in their order, the function first. The facts can be looked up at any time with
+  `pnpm task facts tax.return.loan_figures`, `pnpm task facts tax.return.loan_interest_basis` and `pnpm task facts tax.return.joint_loans`; they block nothing.
+- **Failing checks:** none. The tests of `src/facts` and `src/loans` pass with the new facts; `pnpm check` was not run.
+- **Not computed:** the guard refused a script that would have computed YE1 to YE28 with the existing functions, so they were worked out by hand from the rules and the code of `src/loans` [L]. The tests phase of the follow-up task confirms them and stops if one differs.
+- **Files changed:** `src/loans/SPEC.md`, `src/loans/CLAUDE.md`, `data/facts.json`, `docs/STATUS.md`, this file.
+
+## Before first use
+- With the user's own data, outside this repository, once the loan command shows the check: compare one year with the tax return, and see whether the difference in interest looks like one of the rows of § The differences. It does not stop this task.
 
 ## Decisions and assumptions (with labels)
 - The section is empty today, and both parts of § Out of scope of `src/loans/SPEC.md` name this spec as a follow-up. [V] (read there)
@@ -56,3 +77,19 @@ Not started.
 - The functions belong to `src/loans`, which does no I/O here, as for the monthly balances and the payments. The loan command joins the parts. [U]
 - The task waits for T152, because that spec settles how the command says that payments are unknown, unclear or missing, and the year-end check has to name the same cases. [U]
 - The check is for information. It changes no entered balance, no record and no config value. [U]
+
+Decided in the spec phase, in an unattended run:
+- One function, `checkLoanYear`, for one group of loans and one pair of figures. The caller names the group; there is no config field for the lender, and the code guesses none. [U]
+- The figures are typed at each check and not stored. Each can be null, and a missing figure is never 0. A negative one is refused with its field. [U]
+- Every difference is app − tax return, because in § Comparison rules the entered balance comes first too. [U]
+- No difference is called large. The tolerance in the config is for about a month, and nothing says what is normal for a year. [U]
+- One loan with an unknown amount makes the sum and the difference of the group null; the other loans are still shown. [U]
+- A balance that counts for 31 December stays as it is, and the result also says how many records are dated after it, because `yearEndLoanBalance` knows only planned payments. [U]
+- The interest goes by the day of the payment, as the totals do. How the tax return counts is not known [?]; the section says how each answer would show. [U]
+- A gap also covers payment days before the year, back to the balance that the estimate starts from. Without it, a December payment that no record shows would put a month too much in the year, and the result would look complete. [V] (follows from § Division rules)
+- The last covered day must be after 31 December and after the last day on which the December payment could be booked. This is stricter than ` (in part)` in the loan command, which is about the totals only. [U]
+- The interest is unknown, and not 0, when no payment in the year has an estimate and there is a gap. [U]
+- The rates and their labels are looked up again from the facts, because the divisions do not hold them and changing those is not in this task. [U]
+- No config field for a share. Every result says that the amounts are of whole loans, because how the tax return divides a shared loan is not known. [U]
+- Three new facts, all [?]: `tax.return.loan_figures`, `tax.return.loan_interest_basis` and `tax.return.joint_loans`. None blocks the function. [U]
+- 12 criteria, so no split. No new config option, no dependency and no ADR. [U]
