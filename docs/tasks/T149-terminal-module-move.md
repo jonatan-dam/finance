@@ -27,14 +27,50 @@ Not in this task:
 - A new dependency.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/terminal/SPEC.md` § Acceptance criteria, approved in T148 and unchanged. Section names and Q1 to Q12 are those of that SPEC.
+
+- [ ] TQ1 (with TQ2 and TQ3, takes over the part of CC31 about `terminal.ts`) `src/terminal/index.ts` exports exactly `createAsk` at run time and, with the types counted, exactly `createAsk` and `TerminalParts`. The type checker finds both equal to
+      § Public API, and the function that `createAsk` returns equal to `ConsentCommandIo["ask"]`.
+- [ ] TQ2 (takes over CC1 for this code) A test that reads the module's source files, tests left out, finds only imports of the module's own files, no computed import, and none of `process.`,
+      `console.`, `fetch(`, `globalThis`, `getBuiltinModule`, `import.meta`, `Date.now` and `new Date()`. `src/terminal/terminal.ts` is the only one with a timer.
+- [ ] TQ3 Of all files in `src`, `tests` and `scripts` outside the module, tests and `tests/` left out, exactly those of a fixed list import a file of `src/terminal`, and each imports only `index.ts`. The list is
+      `src/consent-command/main.ts`. A later task whose SPEC names one more entry file adds that file, and nothing wider.
+- [ ] TQ4 (takes over CC20) A hidden question gives Q1 to Q6 and Q12: the line is returned, and only the prompt and one line break are written. Each row of the table in § A hidden line behaves as described,
+      also when a piece of the input ends anywhere, between the bytes of one character too. Lines of 16384 and 16385 characters behave as in § A hidden line, also when Backspace follows the longer one.
+- [ ] TQ5 (takes over CC37) Every way in which a question can end gives the answer of § Terminal, for a hidden and a visible question: Enter; in each of steps 2, 4 and 6 an aborted `signal` and the end, an
+      `error` event and a `close` event of the input; a `setRawMode` that throws or makes the input give an `error` event; and a `write` that throws. After each of them the last call of `setRawMode` was with
+      false (unless `setRawMode` is what fails), the input is paused, the listeners of the question are gone, and `ask` has not rejected. A question after a stop, or after an end or error of the input that
+      came during or between questions, gives null at once, writes nothing and does not call `setRawMode`. An input without `setRawMode` gives null and no prompt.
+- [ ] TQ6 (takes over CC38) What is typed before the prompt is dropped (Q9), and so are the other lines of a paste, in the same piece or in later ones less than 100 ms apart (Q8, Q10). None of it answers the
+      next question or is written. The prompt is not written before the input has been quiet for 100 ms, and `ask` does not resolve earlier than 100 ms after the last piece, unless the input ends or fails.
+      Raw mode is on while anything is dropped.
+- [ ] TQ7 (takes over CC39) A visible question gives Q7 and Q11: the prompt is written after raw mode went off, a line in several pieces is joined, and control characters in it stay. A line break is
+      written only when the question ends without Enter.
+- [ ] TQ8 Property tests (fast-check, fixed seed) check every invariant below.
+- [ ] TQ9 The consent command uses this code and behaves as before. `src/consent-command/main.ts` imports `../terminal/index.js`, and no other source file of that module contains the names `createAsk`,
+      `TerminalParts`, `QUIET_INPUT_MS` or `MAX_HIDDEN_LINE_LENGTH`, or a timer. Its criteria CC1 to CC19 and CC21 to CC36 still pass, with their test files unchanged except for
+      `consent-command.exports.test.ts` (CC1 and CC31), which changes only as § Existing rules and tests that change says.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done.
+- **Done:** the criteria TQ1 to TQ9 are copied here. The SPEC and the `CLAUDE.md` of the consent command are corrected by the two lists in `src/terminal/SPEC.md` § Places in the SPEC and the CLAUDE.md of the
+  consent command. Two sentences in `src/terminal/SPEC.md` and one in its `CLAUDE.md` about the time before this task are updated. Commit: `T149: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: move the five test files and change the helper and `consent-command.exports.test.ts` by the table in `src/terminal/SPEC.md` § Approved tests and helpers,
+  and add `src/terminal/terminal.exports.test.ts` (TQ1 to TQ3).
+- **Failing checks:** none known, and none were run: only documents changed. Until the code has moved, the two SPECs describe `src/terminal` while the code is still in the consent command.
+- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `src/terminal/SPEC.md`, `src/terminal/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The old file is removed instead of being kept as a re-export, so that there is one place to import from [U].
 - When an approved test outside the table of T148 fails, the session stops and reports it [U].
+
+Decided in the spec phase, without an interview:
+- TQ1 to TQ9 are taken over from T148 word for word. 9 criteria, so the task is not split. [U]
+- The SPEC and the `CLAUDE.md` of the consent command changed only where the two lists of T148 say. CC1 no longer names `terminal.ts`; CC20 and CC37 to CC39 are pointers to TQ4 to TQ7; no other criterion
+  of that module changed, except that the introduction of § Entry file no longer counts CC20 among those that still hold. [U]
+- The two cases that the tests leave open (`src/terminal/SPEC.md` § Open questions) stay open here, as T148 decided. The code keeps what it does. [U]
+- The number of test blocks in the table of T148 agrees with the source: 15, 9, 13, 3 and 8 in the five files of `terminal.ts`, and 6, 3 and 3 in the exports test. [V] (counted in the code)
+- No fact, config option, dependency or ADR was added, and no decision reserved for the owner came up. [U]
 
 ## Before first use
 - Repeat the checks of `src/consent-command/SPEC.md` § Check by hand that are about typing and pasting in a terminal, as no automated test uses a real terminal.

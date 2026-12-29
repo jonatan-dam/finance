@@ -1,7 +1,7 @@
 # src/terminal
 
 Purpose: asks one question in a terminal and reads one line, hidden or visible. The entry files of the commands use it for the function behind their `ask`.
-T148 is the spec; T149 moves the code here from `src/consent-command/terminal.ts`. Until then this module has no code.
+The SPEC is from T148. T149 moves the code here from `src/consent-command/terminal.ts`, without a change in behaviour.
 Read SPEC.md first. Public API: `src/terminal/index.ts` (nothing else is imported from outside).
 
 ## Invariants
