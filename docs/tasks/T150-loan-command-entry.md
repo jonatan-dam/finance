@@ -67,7 +67,7 @@ From `src/loan-command/SPEC.md` § Acceptance criteria, "Entry file (T150)". "A 
       reader, and an open timer of 60 s and an open standard input do not keep the process alive for 5 s. Every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; ready for the review and the security pass.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 4 steps of the plan, without deviations: `src/loan-command/main.ts` and the script `finance:loans` (commit "T150: add the entry file of the loan command and its script"). The two modules pass (517 tests), and `entry.signals.test.ts` passed three times more on its own.
 - **Tests (approved, frozen):** LE1 to LE12. No stub was needed: `index.ts` and `types.ts` do not change, and there is no stub of `main.ts`, so its tests fail with "not implemented" until it exists.
   - `src/loan-command/entry.imports.test.ts`: LE1 (`main.ts` exists, exports nothing, its imports, no timer, no `fetch`, imported by no file).
