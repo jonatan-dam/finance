@@ -63,12 +63,11 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, blocked: the SPEC is ready, but this branch needs the newest `main` before its tests phase (the OWNER line under Decisions).
-- **Done:** the SPEC of T124 made exact where a test needed it, and DP1 to DP12 copied here (first session). The second session found that the runner
-  change is on `main` (#315), compared `main` with what the criteria rely on, and added one open question to the SPEC. Commits: `T125: hand-off spec`.
-- **Next step:** the owner merges `main` into this branch and unblocks the task. Then check that `isCode` in `scripts/prove-tests.mjs` names `systemd`,
-  remove the OWNER line, and end the spec phase as done: the SPEC needs no further change.
-- **Failing checks:** none known; no code changed, so no test was run. That the older script refuses these files was read in the script, not tried.
+- **Phase and state:** spec, done. Nothing blocks the tests phase.
+- **Done:** the SPEC of T124 made exact where a test needed it, DP1 to DP12 copied here, and one open question added to the SPEC (earlier sessions).
+  The last session checked the merge of `main` into this branch and removed the OWNER line; the SPEC did not change. Commits: `T125: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for DP1 to DP12 and the invariants of `src/deployment/SPEC.md`, which read the files as text.
+- **Failing checks:** none known; no code changed, so no test was run.
 - **Files changed:** `src/deployment/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -81,13 +80,12 @@ Not in this task:
 
 Decided in the spec phase, without an interview:
 
-OWNER: Will you merge the newest `main` into the branch of T125 before its tests phase? The proof of the tests accepts systemd files on `main` since #315, but this branch still has the older `scripts/prove-tests.mjs`. `pnpm test:prove` in the tests phase runs the script of the branch, the runner merges `main` only at the merge gate, and a session may not merge. Recommended: yes, by hand, with the `docs/STATUS.md` of `main` where that file conflicts (the only conflict on 2026-12-29); then unblock the task. Unblocking without the merge does not solve it.
-
-- The first question, whether the proof may accept systemd files as implementation, is answered: yes. `isCode` on `main` accepts `.service`, `.timer` and
-  `.target` files in `src/<module>/systemd/`, with a test (#315). The seven files of the SPEC have such paths. Read on 2026-12-29, not run. [V]
-- `main` has changed nothing that the criteria rely on: the four scripts of DP2, and the values of `adapters.enable_banking` and `actual` for DP9, are
-  the same as on this branch. Compared on 2026-12-29. [V]
-- The config on `main` also has `adapters.sb1`. DP9 leaves it out, because the import command has no route for it yet; the SPEC has an open question. [U]
+- Both earlier questions about the proof of the tests are settled. `isCode` in `scripts/prove-tests.mjs` accepts `.service`, `.timer` and `.target` files in
+  `src/<module>/systemd/` (#315), and `main` with that change is merged into this branch. The seven files of the SPEC have such paths. Read in the
+  script of this branch on 2026-12-29; no proof was run, because there are no tests yet. [V]
+- The merge changed nothing that the criteria rely on: the four scripts of DP2, their entry files, and the values of `adapters.enable_banking` and
+  `actual` for DP9 are the same as before it. Compared on 2026-12-29. [V]
+- The config also has `adapters.sb1`. DP9 leaves it out, because the import command has no route for it yet; the SPEC has an open question. [U]
 - Not chosen as a way around it: a program that writes the files, because the SPEC says that the module holds no program; tests that pass while the files are
   missing, because they prove nothing; and the type `chore`, because that has no tests phase and no security review. [U]
 - DP1, DP3, DP5 and DP9 have a clearer text and are not loosened: DP1 names the values too, the order of DP3 is defined above the criteria, DP5 allows
