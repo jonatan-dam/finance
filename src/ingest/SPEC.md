@@ -1227,7 +1227,7 @@ Dedup and pending to booked (T004, T019, T024):
   inserted as new and the pending record later vanishes [L]. This follows the aggregator's advice to
   leave pending items without an id out of matching.
 - Whether pending items are returned regardless of the requested date range [?]: fact `enable_banking.pending_date_range`. This matters for the `window.from` rule in step 4.
-- Whether the SB1 personal client returns pending (reserved) items, and with which ids [?]: fact `sb1.personal_client.pending_transactions`.
+- Whether the SB1 personal client returns all pending (reserved) items [?]: the status exists [V], and its transaction ids are not persistent [V]. Facts `sb1.personal_client.pending_transactions` and `sb1.personal_client.api.transaction_fields`.
 - Whether some banks list a pending item and its booked version in the same response [?]. If so, the first import can insert both, and the pending one later vanishes.
 - When two look-alike booked items differ only in description and one description is enriched later, their ordinals can swap, which emits `booked-changed` for both [L]. This is accepted.
 - Settled in T023: `FetchedTransaction` and `FetchBatch` are defined in `src/core` (§Adapter output

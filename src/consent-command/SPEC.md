@@ -1402,11 +1402,11 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 
 | Option | Fact | Unit and form |
 |---|---|---|
-| `authorizeUrl`, `tokenUrl` | `api.authorize_url`, `api.token_url` [?] | text; the address of `src/adapters/sb1/SPEC.md` § Options and facts |
-| `clientAuthentication` | `api.client_authentication` [?] | text; `body` or `basic` |
+| `authorizeUrl`, `tokenUrl` | `api.authorize_url`, `api.token_url` [V] | text; the address of `src/adapters/sb1/SPEC.md` § Options and facts |
+| `clientAuthentication` | `api.client_authentication` [L] | text; `body` or `basic` |
 | `scope` | `api.login_scope` [?] | text; `none` gives null; else one or more words of characters from `!` to `~` without `"` and `\`, with one space between them |
-| `bankParameter` | `api.bank_parameter` [?] | text; `none` gives null; else a name `^[A-Za-z0-9._-]{1,64}$`, and the value is `banks[].bank_key` |
-| `grantRefusedCodes` | `api.grant_refused_codes` [?] | text; one or more codes `^[A-Za-z][A-Za-z0-9_.-]*$` with one space between them, no repeats |
+| `bankParameter` | `api.bank_parameter` [L] | text; `none` gives null; else a name `^[A-Za-z0-9._-]{1,64}$`, and the value is `banks[].bank_key` |
+| `grantRefusedCodes` | `api.grant_refused_codes` [L] | text; one or more codes `^[A-Za-z][A-Za-z0-9_.-]*$` with one space between them, no repeats |
 | `accessTokenMinutes`, `refreshTokenDays` | `access_token_lifetime` [V], `refresh_token_lifetime` [V] | minutes, days; `^[1-9][0-9]{0,4}$` |
 | `refreshRollsForward` | `refresh_rolls_forward` [?] | true only for the text `yes`; everything else gives false and is never an error |
 | `refreshEndField` | `api.refresh_end_field` [?] | a name as for `bankParameter`; `none`, "unknown", a missing fact and any other form give null and are never an error |
@@ -1470,8 +1470,8 @@ client id and secret come from `createClient` with the text of the bank's `crede
 (`src/adapters/sb1/SPEC.md` § Draft: fetching and parsing), so this command is built after that part.
 
 1. *Start, address and paste.* `loginUrl` makes the address; no request is sent. The rules for the address and the paste are unchanged, with
-   `adapters.sb1.redirect_url`. That the redirect has the parameters `code`, `state` and `error` is [?] (fact `sb1.personal_client.api.login_request`).
-   While it is, these names are used, and an address without them is not usable. The line of "Telling the user" is written for an earlier access that
+   `adapters.sb1.redirect_url`. The redirect has the parameters `code` and `state` after an approval [L]; that it has `error` after a refusal is [?]
+   (fact `sb1.personal_client.api.login_request`). These names are used, and an address without them is not usable. The line of "Telling the user" is written for an earlier access that
    is still usable, because it is unknown whether a new login ends the earlier one [?] (fact `sb1.personal_client.api.new_login_effect`).
 2. *Note the exchange.* `now` + `refreshTokenDays` + 1 day is added to `mayBeOpen`. The extra day keeps it from being too early.
 3. *Exchange.* `exchangeCode`. After `code-refused`, `state-mismatch`, `rate-limited` or `client-error` with a status from 400 to 499 the note is
@@ -1515,8 +1515,8 @@ consent. The lines of `status` follow. The exit code is 0 when the change was sa
 access that may last, with the latest of the entries of `mayBeOpen` and the end of a `current` with a refresh token, when that is after `now`. It has no
 count.
 
-What the user does at the bank to end the access, and where, is in no checked source [?] (fact `sb1.personal_client.api.revocation`). The runbook gets it
-once it is known.
+At the bank, the user ends the access by deleting the client in the developer portal [L] (fact `sb1.personal_client.api.revocation`;
+`docs/runbooks/sb1-personal-client.md`).
 
 **Output.** Every line of § Output and § Messages can also be about an SB1 bank, except those about sessions. New on `out`: the line about access that may
 last, and `checked, active after …`. New on `err`: `listing the accounts failed: <kind>`, the new texts after `check failed: `, `adapters.sb1 is not set`,
@@ -1836,7 +1836,7 @@ Not planned here:
   halfway can leave imports without access; the next refresh then gives `consent-expired`.
 - Whether an account keeps its id after a refresh [?] (fact `sb1.personal_client.api.account_id_stable`). If not, the links stop working [U] and the user logs in
   again. The spec of fetching must settle this before the first import.
-- Every fact in § Options of the login that is [?] and among the first eight stops the login and the refresh. They are checked before first use, as
+- Of the first eight facts in § Options of the login only `api.login_scope` is still [?] (2026-12-29). It stops the login and the refresh, as
   `src/adapters/sb1/SPEC.md` § Open questions says.
 - Whether up to 11 minutes of `busy` after a crash is short enough [U]. Imports run hours apart, so only a check by hand would notice it.
 - When the access outlives the counted end [?], a `revoke` after that end writes no line about access that may last, because the app knows no later end

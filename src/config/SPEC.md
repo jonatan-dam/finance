@@ -3018,7 +3018,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   limits of the app, not public facts. Config may not import the planner, so a test of `src/planner-baseline` finds a difference (T131).
 - Which tolerance fits a given loan [?]. Config does not depend on the answer: the default 0 calls every difference large, and the user
   of the app sets an amount per loan after seeing some differences (T142, `src/loans/SPEC.md` § Config options).
-- Whether the SB1 login needs the name of the bank [?] (fact `sb1.personal_client.api.bank_parameter`). Config does not depend on the
+- The SB1 login has a parameter for the bank [L]; whether it is required is [?] (fact `sb1.personal_client.api.bank_parameter`). Config does not depend on the
   answer: `bank_key` is optional, and the command decides from the fact (T154).
 - Whether the bank accepts an `http://localhost` redirect URL, or one with a query [?] (fact `sb1.personal_client.api.login_request`).
   Config allows both, as on the other route (T154).
