@@ -20,6 +20,7 @@ import {
   putSecret,
   type Ran,
   run,
+  withBankA,
   withoutRoute,
   world,
   type World,
@@ -140,7 +141,6 @@ const CAUSES: readonly Cause[] = [
   ],
   ["a bank that has not the form of an id", REVOKES, bank(`Bank ${MARK.argument}`), NO_BANK],
   ["a bank that is not configured", ["revoke"], bank("bank-x"), NO_BANK],
-  ["a bank on another route", ["revoke"], bank("bank-a"), NO_BANK],
   [
     "no facts file",
     WITH_FACTS,
@@ -292,6 +292,7 @@ const ONLY_GIVE: readonly ((s: Stage) => unknown)[] = [
   (s) => s.config.push((doc) => (adapterIn(doc).redirect_url = "https://app.example/?state=x")),
   (s) =>
     s.config.push((doc) => {
+      withBankA()(doc);
       for (const a of doc.accounts as JsonObject[]) a.bank = "bank-a";
     }),
   (s) => s.facts.set(MAX_DAYS_ID, unknownFact(MAX_DAYS_ID, "days")),

@@ -56,11 +56,26 @@ revoke (T156).
       sequences of refreshes, and the test still saves what a `give` would.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `T156: hand-off spec`: § Details of status and revoke (T156), SL13, the examples T11 to T17 and R12 to R19, one more invariant, and the amended rules and criteria that § Existing rules and tests that change names.
-- **Next step:** after the spec gate, the tests phase: first `world` and `configure` in the two consent helpers (below the table of § Existing rules and tests that change), then the new tests.
-- **Failing checks:** none. `pnpm public:check` and `pnpm format:check` pass; the tests were not run, because no code or test changed.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase in progress. The helpers and the approved tests that had to change are done; no new test for SL7 to SL9, SL12 or SL13 exists yet, and `pnpm test:prove` was not run.
+- **Done:** `T156: tests: config without an SB1 bank for the consent tests`:
+  - `tests/helpers/consent-give.ts`: `world` takes the SB1 banks out of the config before the edits of a test (`withoutSb1Banks`); `withBankA(...accountIds)` puts `bank-a` in, without `adapters.sb1`. The new lines are in
+    `SB1_OUT_FORMS` and `SB1_ERR_RUN_FORMS`, and the other-route line is a refusal form too. The checks of every run know a `StoredAccess`: its tokens, claim, account keys and match keys may be on no line.
+  - `tests/helpers/consent-entry.ts`: `configure` takes the SB1 banks out as well.
+  - `status.test.ts` (CC15): the case "on another route" is gone, a stored `bank-t` takes its place. `revoke.forget.test.ts` (CC18) and `give.refusals.test.ts` (CC2) put `bank-a` in the config where they need it.
+    `other.refusals.test.ts` (CC29): the refusal of `revoke bank-a` is gone, because T156 accepts it.
+- **Next step:** a fresh session of the tests phase, in this order:
+  1. A helper for the SB1 commands on `world`, `run`, `saveAsOther` and `failSaves` of `consent-give.ts` and `docWith`, `newAnswer`, `refusal`, `revokedAccess` and `PLAIN` of `consent-sb1.ts`: `withBankA("acc-001", "acc-002")`,
+     `adapters.sb1`, the ten facts of `fixtures/consent-command/sb1.json` next to those of the aggregator, the secret `bank-a` (two lines: client id, client secret), and the clock at `2026-03-11T10:00:00Z`. The fake bank fits in `agg.on.other`:
+     the token request arrives there as `POST /token`.
+  2. T1 to T17 and R6 to R19 as tests, each once with the texts of the SPEC and once with markers (lines, and files of the store directory) (SL7, SL8, SL9, SL12, SL13).
+  3. The rest of SL8, SL9 and SL13: each `check failed` cause and their order, the next bank after a failure, the stop signal, exceptions of `http` and `randomBytes`, `give bank-a`, and a test that the runs reach every form of the two new lists.
+  4. CC15 to CC18, CC29 and CC30 as amended: `no bank uses the aggregator` only without a bank on either route, and the start steps of `revoke` for an SB1 bank.
+  5. The property tests of § Invariants of this section with the four commands in the sequences; `sb1.properties.test.ts` has the turn taker and the fake bank.
+  6. The proof (`pnpm test:prove`), `pnpm typecheck` and `pnpm fixtures:check`.
+- **Failing checks:** `pnpm test`: 9 tests outside this module fail: 7 in `src/actual-sync/create-client.offline-budget.test.ts`, which also fails when run alone, and 2 in `create-client.download.test.ts` there. A limit of the
+  sandbox on the budget file is a possible cause [U]; not compared with `main`. All tests of `src/consent-command`, `src/check-command`, `src/loan-command` and `src/import-command` pass, and so do `pnpm typecheck` and the lint of the changed files.
+- **Files changed:** `tests/helpers/consent-give.ts`, `tests/helpers/consent-entry.ts`, `src/consent-command/status.test.ts`, `src/consent-command/revoke.forget.test.ts`, `src/consent-command/other.refusals.test.ts`,
+  `src/consent-command/give.refusals.test.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved and gives this task SL7 to SL9 and SL12, so it has 4 criteria. [V] (read in `src/consent-command/SPEC.md`)
@@ -78,6 +93,7 @@ revoke (T156).
 - The refresh after the counted end uses an internal function; `refreshSb1Access` keeps its signature and its rule, so an import can never refresh after that end. [U]
 - With an aggregator bank in the config, an unknown fact of the aggregator still refuses `status --check` as a whole, also for the SB1 banks. The approved section says that an SB1 bank adds no step. [U]
 - A `revoke` after the counted end writes no line about access that may last, because the app knows no later end. Recorded as an open question in the SPEC. [U]
+- Tests phase: the new lines are in lists of forms of their own, so the approved test that reaches every form of the older lists stays as it is. [U]
 
 ## Before first use
 - These checks can only be done after `give` works for an SB1 bank, with the user's own access and outside this repository: whether `status --check` still says that the access is active after the counted end (T4 of the
