@@ -1,5 +1,5 @@
 ---
-id: T137
+id: T158
 title: "Tables command: download the withholding tables (spec)"
 module: tables-command
 type: spec-only
@@ -25,7 +25,7 @@ In scope:
   valid file is already there, and when the directory is in this repository.
 - How the pinned values are read from the facts. `src/planner-web/run.ts` has an internal function for this (`pinnedSource`), which another module may not import. The section
   decides on one place for it, and whether the page then uses that place too.
-- § Out of scope, with a `Follow-up task:` line for each later piece, in the order in which they must be built: the function (T138), and the entry file with its script
+- § Out of scope, with a `Follow-up task:` line for each later piece, in the order in which they must be built: the function (T159), and the entry file with its script
   and the check by hand.
 - Small matching changes in other specs and `CLAUDE.md` files, only where they list who may import a module or what is still to be built: `src/store`,
   `src/tax`, `src/facts` and `src/planner-web`.
@@ -35,7 +35,7 @@ Not in this task:
 - The steps of the entry file. A follow-up task writes that section, as for the backup command (T120).
 - The pinned values of another income year. They are facts, and a change to them needs no code.
 - Downloading at startup of the page or by a timer, deleting the files of old years, and `pnpm golden:fetch`.
-- The projection itself (T136).
+- The projection itself (T157).
 
 ## Acceptance criteria (copied from the approved SPEC section)
 (filled at the spec gate)

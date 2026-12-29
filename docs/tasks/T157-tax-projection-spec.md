@@ -1,5 +1,5 @@
 ---
-id: T136
+id: T157
 title: "Tax: yearly projection of tax and withholding (spec)"
 module: tax
 type: spec-only
@@ -39,7 +39,7 @@ In scope:
   reads the stored interest, the command that shows the projection (spec, then code), and golden tests by `docs/runbooks/tax-golden-runs.md`.
 
 Not in this task:
-- Code, the config fields themselves, and the command that downloads the withholding tables (T137).
+- Code, the config fields themselves, and the command that downloads the withholding tables (T158).
 - A change to § Withholding or § Tax-card gap, or to a rate or amount in `data/`.
 - Computing table amounts from rules, which ADR 0008 decides against.
 - Wealth tax, business and capital income other than the loan interest, pensions, and tax for a spouse or partner.
