@@ -24,6 +24,7 @@ import {
   saveAsOther,
   SESSION_1,
   stored,
+  withBankA,
   withoutBankB,
   withoutRoute,
   world,
@@ -125,8 +126,15 @@ describe("CC18 revoke --forget", () => {
   });
 
   it("a bank that is no longer in the config, or on another route now, and no other row changes", async () => {
-    for (const config of [withoutBankB, withoutRoute]) {
-      const w = await world({ config, doc: USED, others: { "bank-a": USED, "bank-x": USED } });
+    for (const without of [withoutBankB, withoutRoute]) {
+      const w = await world({
+        config: (doc) => {
+          without(doc);
+          withBankA("acc-001")(doc);
+        },
+        doc: USED,
+        others: { "bank-a": USED, "bank-x": USED },
+      });
       const rows = () =>
         consentRows(w.setup.storePath).map(
           ({ bankId, revision }) => `${bankId} ${String(revision)}`,

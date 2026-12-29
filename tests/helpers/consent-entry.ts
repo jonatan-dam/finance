@@ -20,6 +20,7 @@ import {
   type Setup,
   setUp,
   withBankC,
+  withoutSb1Banks,
   withStore,
   writeConfig,
 } from "./consent-give.js";
@@ -116,9 +117,10 @@ export const e6 = (end: string): Outcome => ({
 
 // ---- Setup ----
 
-/** Writes the config of the examples E1 to E7, after `edit` has changed it. */
+/** Writes the config of the examples E1 to E7, without an SB1 bank (T156), after `edit` has changed it. */
 function configure(setup: Setup, edit: (doc: JsonObject) => void, timeoutMs: number): void {
   writeConfig(setup, (doc) => {
+    withoutSb1Banks(doc);
     Object.assign(adapterIn(doc), { max_retries: 0, request_timeout_ms: timeoutMs });
     edit(doc);
   });

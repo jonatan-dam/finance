@@ -1,9 +1,13 @@
-// The steps that the commands share at their start (SPEC.md § Start of a command, T074, T077). Every failure is the
+// The steps that the commands share at their start (SPEC.md § Start of a command, T074, T077, T156). Every failure is the
 // lines of its message. The only file of the module that reads secrets; none of them comes into a message.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { createSigner } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbOptions, Signer } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import { createClient } from "../adapters/sb1/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1Client } from "../adapters/sb1/index.js";
 import {
   type BankConfig,
   configPathFromEnv,
@@ -14,16 +18,17 @@ import {
 } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
 import { type FactIndex, loadFacts } from "../facts/index.js";
-import {
-  formatSecretError,
-  openSecrets,
-  type SecretError,
-  type Secrets,
-} from "../secret-refs/index.js";
+import { formatSecretError, openSecrets, type Secrets } from "../secret-refs/index.js";
 import { openStore, type Store } from "../store/index.js";
 import { aggregatorOptions } from "./aggregator-options.js";
 import { MAX_SCENARIO_BYTES, STORE_BUSY_TIMEOUT_MS, STORE_KEY_BYTES } from "./limits.js";
-import { credentialsLine, FACTS_UNREADABLE, factLine, storeLine } from "./output.js";
+import {
+  type CredentialsError,
+  credentialsLine,
+  FACTS_UNREADABLE,
+  factLine,
+  storeLine,
+} from "./output.js";
 import type { ConsentCommandIo } from "./types.js";
 
 /** Every failure is the lines of its message, without the prefix. */
@@ -40,22 +45,24 @@ export function readConfig(io: ConsentCommandIo): Step<InstanceConfig> {
   return loaded.ok ? loaded : refuse(...formatConfigIssues(loaded.error).split("\n"));
 }
 
-/** A configured bank that uses the aggregator, with its configured accounts in config order. */
-export type RouteBank = { readonly bank: BankConfig; readonly accountIds: readonly string[] };
-export type Route = {
+/** A configured bank, with its configured accounts in config order. */
+export type ConfiguredBank = { readonly bank: BankConfig; readonly accountIds: readonly string[] };
+type Route = {
   readonly adapterConfig: EnableBankingConfig;
-  readonly banks: readonly RouteBank[];
+  readonly banks: readonly ConfiguredBank[];
 };
 
-/** The banks on this route, in config order; null when there is none. */
+/** The banks of both routes, in config order. */
+export const configuredBanks = (config: InstanceConfig): readonly ConfiguredBank[] =>
+  config.banks.map((bank) => ({
+    bank,
+    accountIds: config.accounts.filter((a) => a.bank === bank.id).map((a) => a.id),
+  }));
+
+/** The banks that use the aggregator, in config order; null when there is none. */
 export function readRoute(config: InstanceConfig): Route | null {
   const adapterConfig = config.adapters.enable_banking;
-  const banks = config.banks
-    .filter((bank) => bank.adapter === "enable-banking")
-    .map((bank) => ({
-      bank,
-      accountIds: config.accounts.filter((a) => a.bank === bank.id).map((a) => a.id),
-    }));
+  const banks = configuredBanks(config).filter(({ bank }) => bank.adapter === "enable-banking");
   // `loadConfig` makes sure of the settings when a bank is on this route; the types do not say so.
   return adapterConfig === undefined || banks.length === 0 ? null : { adapterConfig, banks };
 }
@@ -73,22 +80,27 @@ export function readOptions(
   return refuse(factLine(id, kind === "fact-unknown" ? "unknown" : "invalid"));
 }
 
-/** Reads and checks the credentials of one bank. */
-export type ReadSigner = (
-  bank: BankConfig,
-) => MoneyResult<Signer, SecretError | { readonly kind: "invalid-credentials" }>;
+/** Reads the credentials of one bank and gives them to the adapter's own check. */
+type ReadCredentials<T> = (bank: BankConfig) => MoneyResult<T, CredentialsError>;
+export type ReadSigner = ReadCredentials<Signer>;
+/** The client id and secret of an SB1 bank. */
+export type ReadClient = ReadCredentials<Sb1Client>;
 
-const signerReader =
-  (secrets: Secrets): ReadSigner =>
+const credentialsReader =
+  <T>(
+    secrets: Secrets,
+    check: (credentials: string) => MoneyResult<T, CredentialsError>,
+  ): ReadCredentials<T> =>
   (bank) => {
     const credentials = secrets.text(bank.credentials_ref);
-    return credentials.ok ? createSigner(credentials.value) : credentials;
+    return credentials.ok ? check(credentials.value) : credentials;
   };
 
 type Opened = {
   readonly store: Store;
-  /** Reads the secret again at every call. */
+  /** Both read the secret again at every call. */
   readonly readSigner: ReadSigner;
+  readonly readClient: ReadClient;
 };
 
 /** Steps 5 and 6. The store key lives in this function only. */
@@ -105,7 +117,8 @@ async function openAfter<T>(
   const key = secrets.value.key(config.store.key_ref, STORE_KEY_BYTES);
   if (!key.ok) return refuse(formatSecretError(key.error));
   try {
-    const readSigner = signerReader(secrets.value);
+    const readSigner = credentialsReader(secrets.value, createSigner);
+    const readClient = credentialsReader(secrets.value, createClient);
     const more = readMore(readSigner);
     if (!more.ok) return more;
     const store = await openStore({
@@ -115,7 +128,7 @@ async function openAfter<T>(
       maxScenarioBytes: MAX_SCENARIO_BYTES,
     });
     if (!store.ok) return refuse(storeLine(store.error.kind));
-    return { ok: true, value: { store: store.value, readSigner, more: more.value } };
+    return { ok: true, value: { store: store.value, readSigner, readClient, more: more.value } };
   } finally {
     // By now the store has made its own keys from it, or was never opened.
     key.value.fill(0);

@@ -25,6 +25,7 @@ import {
   run,
   SESSION_1,
   SESSION_2,
+  withBankA,
   world,
   type World,
   writeFacts,
@@ -195,7 +196,10 @@ describe("CC2 step 2: the config", () => {
 describe("CC2 step 3: the bank", () => {
   for (const id of ["bank-x", "bank-a", "Bank-B", " bank-b", "constructor", MARK.argument])
     it(`${JSON.stringify(id)} is not a configured bank on this route`, () =>
-      expectRefused((s) => (s.args = ["give", id]), NO_BANK));
+      expectRefused((s) => {
+        s.args = ["give", id];
+        if (id === "bank-a") s.config.push(withBankA("acc-001"));
+      }, NO_BANK));
 
   it("an error of checkBank gives its kind", async () => {
     for (const [edit, kind] of [
@@ -210,6 +214,7 @@ describe("CC2 step 3: the bank", () => {
     expectRefused(
       (s) =>
         s.config.push((doc) => {
+          withBankA()(doc);
           for (const a of doc.accounts as JsonObject[]) a.bank = "bank-a";
         }),
       `${BANK}: no account is configured`,
@@ -347,6 +352,7 @@ const CAUSES: readonly (readonly [string, (s: Stage) => void, string])[] = [
     "no account",
     (s) =>
       s.config.push((doc) => {
+        withBankA()(doc);
         for (const a of doc.accounts as JsonObject[]) a.bank = "bank-a";
       }),
     `${BANK}: no account is configured`,

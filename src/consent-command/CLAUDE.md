@@ -19,12 +19,14 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - `status` without `--check` sends no request and writes nothing. `status --check` never changes `current`.
 - `revoke` takes the consent out of use before its first request. `revoke --forget` sends no request.
 - No rate, limit or tax literal in code; read it from data/ by fact id. An unknown fact is a refusal, never a default.
-- Banks with the adapter `sb1` (SPEC § Login on the SB1 route, T134, ADR 0024). T155 builds reading and refreshing; no command handles this route yet:
+- Banks with the adapter `sb1` (SPEC § Login on the SB1 route, T134, ADR 0024). T155 builds reading and refreshing, T156 `status`,
+  `status --check`, `revoke` and `revoke --forget`; `give` still refuses these banks:
   - The refresh token is only in the sealed document of the bank. An access token is never stored, and never in a line or an error.
   - One refresh at a time per bank: a claim is saved first. A new refresh token is saved before the access token is given out, and
     replaces only the token that was sent for it.
   - The kind of a document follows from its key `route`, never from the config. A document of the other route is never used or changed;
-    only `revoke --forget` replaces it.
+    only `revoke --forget` replaces it. An empty document of either route counts as empty for both.
+  - `status --check` refreshes once, also after the counted end; no other command does. `status`, `revoke` and `--forget` send nothing.
   - The app cannot end the access at the bank. It says until when it may last. The rules about sessions above are for the aggregator.
 - No bank name and no bank-specific branch in code (ADR 0003).
 - No real data. Synthetic fixtures only, each with "_synthetic": true. Never test against the aggregator.

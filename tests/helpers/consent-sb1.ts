@@ -115,9 +115,9 @@ export const revokedAccess = (...mayBeOpen: string[]): AccessDoc => ({
 export type FactChange = string | ValueAndUnit | null;
 export type FactChanges = Partial<Record<FactKey, FactChange>>;
 
-/** The setup's facts with `changes`, through `parseFacts`. The text "unknown" makes an unknown fact. */
-export function sb1FactsWith(changes: FactChanges = {}): FactIndex {
-  const facts = [...NEEDED_KEYS, ...OPTIONAL_KEYS].flatMap((key): JsonObject[] => {
+/** The entries of the setup's facts with `changes`, for a facts file. "unknown" makes an unknown fact. */
+export function sb1FactList(changes: FactChanges = {}): JsonObject[] {
+  return [...NEEDED_KEYS, ...OPTIONAL_KEYS].flatMap((key): JsonObject[] => {
     const change = changes[key] === undefined ? FIXTURE.facts[key] : changes[key];
     if (change === null) return [];
     const { value, unit } =
@@ -125,8 +125,11 @@ export function sb1FactsWith(changes: FactChanges = {}): FactIndex {
     const id = sb1FactId(key);
     return [value === "unknown" ? unknownFact(id, unit) : fact(id, { value, unit })];
   });
-  return valueOf(parseFacts(docOf(facts), "synthetic-facts.json"));
 }
+
+/** The same entries through `parseFacts`. */
+export const sb1FactsWith = (changes: FactChanges = {}): FactIndex =>
+  valueOf(parseFacts(docOf(sb1FactList(changes)), "synthetic-facts.json"));
 
 /** The options of P1; also those of the refresh examples. */
 export const OPTIONS: Sb1LoginOptions = FIXTURE.options;
