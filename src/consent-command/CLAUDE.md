@@ -19,7 +19,7 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - `status` without `--check` sends no request and writes nothing. `status --check` never changes `current`.
 - `revoke` takes the consent out of use before its first request. `revoke --forget` sends no request.
 - No rate, limit or tax literal in code; read it from data/ by fact id. An unknown fact is a refusal, never a default.
-- Banks with the adapter `sb1` (SPEC § Login on the SB1 route, T134, ADR 0024; not built yet):
+- Banks with the adapter `sb1` (SPEC § Login on the SB1 route, T134, ADR 0024). T155 builds reading and refreshing; no command handles this route yet:
   - The refresh token is only in the sealed document of the bank. An access token is never stored, and never in a line or an error.
   - One refresh at a time per bank: a claim is saved first. A new refresh token is saved before the access token is given out, and
     replaces only the token that was sent for it.
@@ -31,7 +31,7 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts`,
-  `src/store/index.ts`, `src/adapters/enable-banking/index.ts`; and `src/adapters/sb1/index.ts` once a task builds the SB1 route (T134).
+  `src/store/index.ts`, `src/adapters/enable-banking/index.ts` and `src/adapters/sb1/index.ts` (T155; not `main.ts`).
   Only `main.ts` may also import `src/terminal/index.ts` (T149).
 - No package. No `node:` built-in, except `node:module`, `node:path` and `node:crypto` in the entry file `main.ts`.
 - Only `main.ts` uses the global `process`, `import.meta`, the global `fetch` and the real clock. Of the app it imports only
