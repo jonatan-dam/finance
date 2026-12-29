@@ -67,7 +67,8 @@ From `src/loan-command/SPEC.md` § Acceptance criteria, "Entry file (T150)". "A 
       reader, and an open timer of 60 s and an open standard input do not keep the process alive for 5 s. Every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** spec, done; waits for the spec gate (round 2).
+- **Repaired after round 1:** the Decisions now name the two approved criteria that LE1 loosens, LC1 and TQ3, each with its reason and what stays. The SPEC and the criteria are unchanged.
 - **Done:** `src/loan-command/SPEC.md` § Entry file with LE1 to LE12, invariants, N1 to N10 and the check by hand H1 to H7. TQ3 of `src/terminal/SPEC.md` names the new entry file.
 - **Next step:** the tests phase. It changes approved tests only as LE1 says. The helpers of `tests/helpers/loan-command.ts`, `check-entry.ts` and `consent-entry.ts` fit most cases.
 - **Failing checks:** none known. The spec phase changed documents only.
@@ -75,6 +76,13 @@ From `src/loan-command/SPEC.md` § Acceptance criteria, "Entry file (T150)". "A 
 
 ## Decisions and assumptions (with labels)
 - The script is named `finance:loans`, as `src/loan-command/SPEC.md` § Out of scope says [U].
+- LC1 (approved in T144) is loosened by LE1, for `src/loan-command/main.ts` only. Two of its tests leave that file out: the test of every import, and the test of the global `process`, `fetch`, timers, console and clock.
+  Reason: `main.ts` gives `runLoanCommand` the parts of the real process, so it must use `process`, `import.meta`, the present time, `node:module`, `node:path` and the index file of `src/terminal`, all of which LC1 refuses. LC1 was written before an entry file
+  existed, and `src/loan-command/CLAUDE.md` left it to this task to say what that file may use. What stays: every other file of the module keeps all of LC1, the other tests of LC1 still read `main.ts`, and LE1 checks its exact imports and that it has no computed import, no timer and no `fetch`. CC31, CE1 and BE1
+  did the same for the entry files of the consent, check and backup commands [U].
+- TQ3 (approved in T148) is loosened by LE1: its fixed list of files that may import `src/terminal` gets one more, `src/loan-command/main.ts`. Reason: `enter` and `withdraw` ask questions in a terminal, and `src/terminal` was made a module of its own so that both entry files use
+  the same code. The other way is a second copy of the code that handles pasted text and stop signals. TQ3 itself says that a later task whose SPEC names one more entry file adds that file, and nothing wider. What stays: the list is still exact, and each file on it
+  imports only `index.ts` [U].
 - The runbook is a task of its own, because only a chore that names the file may change it [U].
 - The stop signals have handlers from before the files are loaded until the end, as in the consent command. So `show` goes on after a signal and ends by itself. Otherwise `main.ts` would have to read the arguments [U].
 - Later stop signals have no effect, because one Ctrl+C may arrive twice through `pnpm` [U].
