@@ -63,25 +63,19 @@ Points that the rules left open are settled in § Details of the stored access (
 - [ ] The property tests of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done; `docs/tasks/T155-plan.md` (6 steps) is ready for the plan gate.
-- **Done in the plan phase:** commit `T155: hand-off plan`. The task can be done as specified. The plan has two open questions, each with a recommended answer.
-- **Done in the tests phase:** commit `T155: hand-off tests`. Stubs of the three functions in `index.ts`, the four types in `types.ts`, and these tests in `src/consent-command/`:
-  - `sb1-document.test.ts`: SL1, every rule of "Check on read" through both functions that read, and what is valid.
-  - `sb1-read.test.ts`: SL2, V1 to V6 (CC21), CC13 and CC23 as amended: order of links, no secrets, no row changed, `RangeError`, one read, errors of the store.
-  - `sb1-options.test.ts`: SL3, P1 to P9 (CC21), each fact alone and in pairs, the form of each fact at its limits, and a property: options are accepted by `createSb1Login`.
-  - `sb1-refresh.examples.test.ts`: SL4 to SL6, F1 to F15 (CC21); SL12: each example again with markers in results, errors, log entries and stored files.
-  - `sb1-refresh.test.ts`: SL4 to SL6 and § Details of the stored access beyond the examples: the claim, what is dropped, order of the checks, exceptions, random bytes,
-    the tries of a save, saves of another process at each moment, and a process that ends after its claim.
-  - `sb1.properties.test.ts`: the properties of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`; two processes take turns.
-  - `sb1.types.test.ts`: CC1, the signatures and types (type checker).
-  - `consent-command.exports.test.ts` (approved, changed as the SPEC's table says): CC1 and SL12, the two lists of exports, the list `ALLOWED` and the names of these tests.
-  - Helper `tests/helpers/consent-sb1.ts`, fixture `fixtures/consent-command/sb1.json`.
-- Proof: 214 tests in 8 files pass with the throwaway implementation. Shown to fail: 198 on the stubs, 7 on 38 deliberate faults, 2 by the type check only. Not checked
-  (names that existed before): 7. Slow (over 1 s): the property of two processes that take turns (1.7 s; its time limit is 120 s).
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm exec vitest run src/consent-command`: 198 tests in 6 files fail on the stubs, as expected until the functions are built, and 699 pass. `pnpm typecheck` and
-  `pnpm lint` pass. The plan phase did not run the rest of the test suite.
-- **Files changed in the plan phase:** `docs/tasks/T155-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done; all 6 steps of `docs/tasks/T155-plan.md`. Ready for the review and the merge gate.
+- **Done:** four commits:
+  - `T155: move the parts that both routes use to their own files` (step 1; the same 198 tests failed before and after it, and no other)
+  - `T155: stored access of the SB1 route, its check and the two functions that read it` (steps 2 and 3)
+  - `T155: options of the SB1 login from facts and config` (step 4)
+  - `T155: get an access token with one refresh, and export the three functions` (step 5)
+- No approved test, helper, fixture, SPEC or `types.ts` changed since the tests phase, and `package.json` is as on `main`.
+- **Next step:** the review and the security pass of the branch.
+- **Failing checks:** all 897 tests of `src/consent-command` pass. `pnpm check` was run as its nine parts, not as one command. `pnpm test`: 9 of 16164 tests fail, all of them B11 and
+  B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm typecheck`, `lint`, `format:check`, `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan` and `public:check` pass. `format:check` prints a message about an unreadable `.mcp.json`, a placeholder of the sandbox that is not in the repository.
+- **Files changed in the implement phase**, in `src/consent-command/`: `aggregator-options.ts`, `change-document.ts`, `document-shape.ts`, `fact-options.ts`, `give.ts`, `index.ts`, `limits.ts`,
+  `random-text.ts`, `read-bank-consent.ts`, `read-sb1-consent.ts`, `sb1-options.ts`, `sb1-refresh.ts`, `stored-access.ts`, `stored-changes.ts`, `stored-document.ts`; also this file and `docs/STATUS.md`.
 - SPEC-QUESTION: What does `refreshSb1Access` give when the newest document in step 4 is a valid, not empty one of the other route? It may not be changed, so the end of a
   grant cannot be noted. Recommended: `conflict` at once, without a save or a wait. The tests require only that no access token is given and that the document stays as it is.
 
@@ -112,6 +106,8 @@ Points that the rules left open are settled in § Details of the stored access (
   test covers this. [U]
 - Plan phase: the loop of a change, the checks of a document's form and the reading of a fact are moved to files that both routes use, without a change in behaviour. The commands keep
   the check of the aggregator's document. [U]
+- Implement phase: both recommended answers of the plan are built as written. `isAfter` stays in `stored-changes.ts`, where the commands import it, and the rule for the order of links is in
+  `read-bank-consent.ts`. No other deviation from the plan. [U]
 
 ## Before first use
 - The six facts `sb1.personal_client.api.authorize_url`, `.token_url`, `.client_authentication`, `.login_scope`, `.bank_parameter` and `.grant_refused_codes` are still [?] and hold up every login and refresh. Each is checked
