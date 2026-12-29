@@ -63,7 +63,7 @@ Points that the rules left open are settled in § Details of the stored access (
 - [ ] The property tests of § Invariants of this section, all but the one about `status`, `revoke` and `revoke --forget`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done; all 6 steps of `docs/tasks/T155-plan.md`. Ready for the review and the merge gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** four commits:
   - `T155: move the parts that both routes use to their own files` (step 1; the same 198 tests failed before and after it, and no other)
   - `T155: stored access of the SB1 route, its check and the two functions that read it` (steps 2 and 3)
