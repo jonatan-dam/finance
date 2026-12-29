@@ -2,6 +2,8 @@
 // signatures of src/loans/SPEC.md § Monthly balances. The type checks are made by the type checker
 // (`pnpm typecheck`). The runtime exports, the allowed imports and the rest of A16 are checked in
 // amortisation.exports.test.ts, whose source checks cover every file of the module.
+// T147 (criterion LP1) amended the list of all names: it also holds the four functions and nine types of
+// § Payment detection. Their types and signatures are checked in payment-detection.exports.test.ts.
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -49,8 +51,8 @@ function exportedNames(): string[] {
   return names;
 }
 
-describe("MB1 src/loans/index.ts exports the names of B16 and of § Monthly balances, and nothing else", () => {
-  it("exports exactly the 17 runtime names and the 25 types", () => {
+describe("MB1, LP1 src/loans/index.ts exports the names of B16, § Monthly balances and § Payment detection, and nothing else", () => {
+  it("exports exactly the 21 runtime names and the 34 types", () => {
     const before = [
       ...["AfterExtra", "AfterHoliday", "Amortisation", "CarriedRate", "ExtraPayment"],
       ...["HolidayKind", "LoanConventions", "LoanRateError", "LoanSchedule", "LoanScheduleError"],
@@ -67,7 +69,13 @@ describe("MB1 src/loans/index.ts exports the names of B16 and of § Monthly bala
       ...["createLoanBalance", "readLoanBalances", "latestLoanBalance", "yearEndLoanBalance"],
       "compareLoanBalances",
     ];
-    expect(exportedNames().sort()).toEqual([...before, ...added].sort());
+    const paymentDetection = [
+      ...["LoanPaymentRecord", "LoanPaymentKind", "LoanPayment", "LoanMatcher"],
+      ...["UnclearLoanRecord", "LoanPaymentMatches", "LoanPaymentDivision", "LoanDays"],
+      ...["LoanPaymentTotals", "findLoanPayments", "divideLoanPayments", "missingLoanPayments"],
+      "totalLoanPayments",
+    ];
+    expect(exportedNames().sort()).toEqual([...before, ...added, ...paymentDetection].sort());
   });
 });
 

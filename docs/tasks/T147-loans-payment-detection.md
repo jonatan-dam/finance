@@ -51,12 +51,29 @@ From `src/loans/SPEC.md` § Acceptance criteria, Payment detection (T129). The t
       series, dates and holidays of D18, with 1 to 3 loans, 0 to 20 records and 0 to 4 balances.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, second session; waits for the spec gate.
-- **Done:** repaired the reason of the first spec gate (S6): LP1 now names both approved export tests that the new names make wrong, with the change to each.
-  The first session corrected the section where it had two readings or none, and copied LP1 to LP12. Both commits: `T147: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase. That phase also changes the two tests in "Approved tests that change" of the SPEC.
-- **Failing checks:** none known; only `pnpm public:check` was run, because this phase changes no code.
-- **Files changed:** `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done, ready for the tests gate.
+- **Done:** the interface of the four functions and nine types, and tests for LP1 to LP12. Commit: `T147: hand-off tests`.
+- **Next step:** the tests gate, then the plan phase. The four functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with
+  re-exports, and removes the imports and the lint comment that only the interface needs.
+- **Failing checks:** `pnpm test`: the new tests fail until the functions are built, as intended. Types, lint, `fixtures:check`, `secrets:scan` and
+  `public:check` pass, and the format of `src` and `tests` is right.
+- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.exports.test.ts`,
+  `src/loans/payment-detection.*.test.ts` (seven files), `tests/helpers/payment-detection.ts`, `tests/helpers/payment-detection-cases.ts`, `docs/STATUS.md`, this file.
+
+The tests:
+  - `src/loans/amortisation.exports.test.ts`: LP1, the runtime exports. Only the approved list grew, by the four functions; its source checks (N10, A16)
+    cover the new code too.
+  - `src/loans/monthly-balances.exports.test.ts`: LP1, the list of all names, now 21 runtime names and 34 types. Only the list, the titles and a comment changed.
+  - `src/loans/payment-detection.exports.test.ts`: LP1, the nine types, the four signatures, and `LoanPaymentRecord` next to `IngestRecord`.
+  - `src/loans/payment-detection.find.test.ts`: LP2 (PF1 to PF6), LP3 (PF7 to PF9), LP4 (PF10 to PF12) and LP5 (PD1 to PD7), with the limits of each matcher.
+  - `src/loans/payment-detection.divide.test.ts`: LP6 (PS1 to PS6), LP7 (PS7 to PS11, PS18, PS19) and LP8 (PS12 to PS17, PS20), and more cases of the same rules.
+  - `src/loans/payment-detection.missing.test.ts`: LP9 (PM1 to PM9), and the ends of a due day, a holiday and a balance.
+  - `src/loans/payment-detection.totals.test.ts`: LP10 (PT1 to PT6), and a sum at the end of the safe range.
+  - `src/loans/payment-detection.arguments.test.ts`: LP11, the thrown errors and the markers; the frozen and unchanged arguments of LP12.
+  - `src/loans/payment-detection.properties.test.ts`: LP12, one or more properties for each T129 invariant, and a check that the cases cover every kind of result.
+  - `tests/helpers/payment-detection.ts` has the loans and record R of the examples and a reference for the due day; `payment-detection-cases.ts` the generated cases.
+- Proof: 256 tests in 9 files pass with the throwaway implementation. Shown to fail: 224 on the stubs, 2 on 42 deliberate faults, 13 by the type check only.
+  Not checked (names that existed before): 17. Slow (over 1 s): none.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T129), so the spec phase only copies LP1 to LP12 and corrects what no longer fits the code since T143 [U].
@@ -77,6 +94,14 @@ Decided in the spec phase, without an interview:
   A search of `src` and `tests` for lists of this module's exports found no other. The tests were not run with the new names. [L]
 - Both lists stay complete, so "and nothing else" is still checked for functions and for types. [U]
 - 12 criteria, so the task is not split. No new fact, config option or ADR. [U]
+
+Decided in the tests phase:
+- Every example of the SPEC (PF, PD, PS, PM and PT) agreed with its rules when it was run; no question for the SPEC came up. No approved test outside the two
+  that LP1 names had to change. [V] (`pnpm test:prove` on 2026-12-29)
+- The examples stand in the test files, as for the other loans tests, and not in a fixture file. All of them are invented. [U]
+- The tests of `divideLoanPayments`, `missingLoanPayments` and `totalLoanPayments` build their payments and divisions with a helper, so an error in one
+  function does not fail the examples of another. The property tests use the functions together. [U]
+- The forecast property runs 1000 cases instead of 200, because few cases of D18 have an extra payment in a full holiday. [U]
 
 ## Before first use
 - Once the loan command shows payments, the user of the app checks with their own data, outside this repository, that the payments on each configured loan are recognised, above all with a `kid` rule.

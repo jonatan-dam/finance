@@ -1,7 +1,7 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
 // input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035),
-// Extra payments and payment holidays (T037), Dated plan in the schedule from config (T040) and Monthly
-// balances (T143).
+// Extra payments and payment holidays (T037), Dated plan in the schedule from config (T040), Monthly
+// balances (T143) and Payment detection (T147).
 import type { IsoDate, Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
@@ -190,3 +190,85 @@ export type LoanBalanceComparison =
       readonly large: boolean; // |difference| is above the loan's tolerance
       readonly rateSteps: readonly RateStep[]; // the rate steps of the counted rows
     };
+
+// ---- Payment detection (T147) ----
+
+/** What detection reads of a stored record. An `IngestRecord` (src/ingest) can be passed as it is. */
+export type LoanPaymentRecord = {
+  readonly accountId: string;
+  readonly id: string;
+  readonly status: "pending" | "booked" | "vanished";
+  readonly bookingDate: IsoDate | null;
+  /** Signed øre; negative is money out of the account. */
+  readonly amount: Money;
+  readonly description: string;
+  readonly fields: Readonly<Record<string, string | null>>;
+};
+
+/** Money that went to the lender (`payment`) or came back from it (`return`). */
+export type LoanPaymentKind = "payment" | "return";
+
+/** One record that fits the rules of exactly one loan. */
+export type LoanPayment = {
+  readonly loanId: string;
+  readonly accountId: string;
+  readonly recordId: string;
+  readonly kind: LoanPaymentKind;
+  readonly day: IsoDate; // the booking date
+  readonly dueDay: IsoDate; // the planned payment day that `day` is nearest to
+  readonly amount: Money; // > 0 for both kinds
+};
+
+/** The rules that `loans[].detection` can hold. */
+export type LoanMatcher = "payee_account" | "kid" | "payee_name_contains";
+
+/** One record that may belong to a loan. `notFound` lists the loan's rules that the record holds nothing for; it is empty for every candidate when several loans fit completely. */
+export type UnclearLoanRecord = {
+  readonly accountId: string;
+  readonly recordId: string;
+  readonly kind: LoanPaymentKind;
+  readonly day: IsoDate;
+  readonly amount: Money; // > 0 for both kinds
+  readonly candidates: readonly {
+    readonly loanId: string;
+    readonly notFound: readonly LoanMatcher[];
+  }[];
+};
+
+/** The result of detection. A record that is in neither list has nothing to do with a loan. */
+export type LoanPaymentMatches = {
+  readonly payments: readonly LoanPayment[];
+  readonly unclear: readonly UnclearLoanRecord[];
+};
+
+/** One payment with its estimated parts, or why it has none. */
+export type LoanPaymentDivision =
+  | {
+      readonly kind: "estimated";
+      readonly payment: LoanPayment;
+      readonly from: LoanBalance; // the entered balance that the estimate starts from
+      readonly fee: Money; // each part ≥ 0; the three add up to payment.amount
+      readonly interest: Money;
+      readonly principal: Money;
+      readonly balanceAfter: Money; // estimated, ≥ 0
+    }
+  | {
+      readonly kind: "not-divided";
+      readonly payment: LoanPayment;
+      readonly reason: "no-balance" | "no-rate" | "after-return" | "above-balance";
+    }
+  | { readonly kind: "return"; readonly payment: LoanPayment };
+
+/** A range of days, both included. */
+export type LoanDays = { readonly from: IsoDate; readonly to: IsoDate };
+
+/** The payments of one loan in a range of days. `paid` = fee + interest + principal + undivided. */
+export type LoanPaymentTotals = {
+  readonly paid: Money;
+  readonly fee: Money;
+  readonly interest: Money;
+  readonly principal: Money;
+  readonly undivided: Money; // payments without an estimate
+  readonly returned: Money; // money that came back; not subtracted from anything
+  readonly unclear: number; // records that may belong to this loan; not in any amount
+};

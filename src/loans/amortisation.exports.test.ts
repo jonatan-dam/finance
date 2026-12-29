@@ -35,6 +35,10 @@ const SPEC_FUNCTIONS = [
   "latestLoanBalance", // T143, MB1
   "yearEndLoanBalance", // T143, MB1
   "compareLoanBalances", // T143, MB1
+  "findLoanPayments", // T147, LP1
+  "divideLoanPayments", // T147, LP1
+  "missingLoanPayments", // T147, LP1
+  "totalLoanPayments", // T147, LP1
 ];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS", "DEFAULT_SCHEDULE_PLAN"]; // T037 B16: DEFAULT_SCHEDULE_PLAN
 
