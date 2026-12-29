@@ -76,6 +76,7 @@ T144 writes no code. The task that builds `runLoanCommand` meets these criteria 
 - **Done:** `src/loan-command/SPEC.md` (new): the function `runLoanCommand` with `show`, `enter` and `withdraw`, its start, questions, lines, failures and exit codes, LC1 to LC12, invariants, examples K1 to K16,
   § Out of scope with the later pieces in order. `src/loan-command/CLAUDE.md` (new). SR1 and the import list of `src/secret-refs` name `src/loan-command/start.ts`; `src/loans/SPEC.md` § Out of scope and
   § What the runbook leaves open point to the new SPEC. Commit: `T144: hand-off spec`.
+- **Repaired after round 1 of the spec gate (S8):** the Decisions now name the loosened criterion SR1 and give the reason. The SPEC did not change.
 - **Next step:** the spec gate. Then the follow-up tasks in the order of `src/loan-command/SPEC.md` § Out of scope, the line in the output of the restore command first.
 - **Failing checks:** none known. Types, lint and tests were not run: no code changed. The comparisons with a forecast in K1 to K3, K5 to K7 and K14 were computed with the functions of `src/loans`, in memory;
   the lines around them, and the other examples, were worked out by hand from the rules.
@@ -108,5 +109,10 @@ Decided in the spec phase, without an interview:
 - The terminal questions are shared: `terminal.ts` of the consent command moves to a module of its own in a task before the entry file. A second copy would double code that handles pastes and stop signals, and an export from
   the consent command would load the code for the aggregator here. The function gets `ask` injected and does not depend on this. [U]
 - A typed amount is visible, so that it can be checked. [U]
+- The approved criterion SR1 of `src/secret-refs/SPEC.md` is loosened: one more file, `src/loan-command/start.ts`, may import the secrets module. Reason: the command is a composition root that opens the
+  store itself, so it needs the path and the key of the store from the secrets directory, and SR1 lists by name every file that may read them. It is the same amendment as T090 and T118 made for the check
+  and backup commands. It stays as narrow as theirs: one fixed file, which LC1 checks, and the rest of SR1 is unchanged. How secrets are stored does not change. [U]
+- No other approved criterion was removed or loosened. In `src/loans/SPEC.md` § Out of scope, the lines for T143, T144 and the code of this command now say what is done and point to
+  `src/loan-command/SPEC.md` § Out of scope, which lists the later pieces. These were follow-up lines, not criteria. [V] (read in the diff against `main`)
 - No fact, config option or ADR was added. No decision reserved for the owner came up. [U]
 - The texts of the lines and questions are the proposals of this spec; the user of the app has not seen them. [U]
