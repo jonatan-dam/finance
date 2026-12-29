@@ -1141,7 +1141,7 @@ export type Sb1Config = {
   readonly max_retries: number;
   /** Wait before each of them in milliseconds; integer 0–60000. */
   readonly retry_backoff_ms: number;
-  /** Most transaction pages per account and fetch; integer 1–1000. */
+  /** No effect: the API has no pages (T160). Still required, so that existing configs stay valid; integer 1–1000. */
   readonly max_pages: number;
   /** Time limit of one HTTP request in milliseconds; integer 1–600000. */
   readonly request_timeout_ms: number;
@@ -2715,7 +2715,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `adapters.sb1.redirect_url` | as `adapters.enable_banking.redirect_url` | required within `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank; returned as written (T154) | `"https://app.example/consent/callback"` |
 | `adapters.sb1.max_retries` | integer 0–10 | required within `adapters.sb1` | How often a GET is sent again after a network error or 5xx (T154) | `2` |
 | `adapters.sb1.retry_backoff_ms` | integer 0–60000 | required within `adapters.sb1` | Wait before each of them, in milliseconds (T154) | `1000` |
-| `adapters.sb1.max_pages` | integer 1–1000 | required within `adapters.sb1` | Most transaction pages per account and fetch (T154) | `50` |
+| `adapters.sb1.max_pages` | integer 1–1000 | required within `adapters.sb1` | No effect: the API has no pages (T160, `src/adapters/sb1/SPEC.md` § Config options). It stays required, with the same validation (T154), so that existing configs stay valid | `50` |
 | `adapters.sb1.request_timeout_ms` | integer 1–600000 | required within `adapters.sb1` | Time limit of one HTTP request, in milliseconds (T154) | `10000` |
 | `banks[].bank_key` | `^[A-Za-z0-9._-]{1,64}$` | absent; forbidden unless `adapter` is `sb1` | Names the bank within its group at the login. Needed only when the bank's API asks for it; the login then refuses a bank without it (T154) | `"bank-x"` |
 | `planner` | object | absent; required when `planner_web` or `planner_baseline` (T131) is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |

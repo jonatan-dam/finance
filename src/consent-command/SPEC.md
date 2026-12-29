@@ -1837,8 +1837,11 @@ Not planned here:
 - Whether a new login ends the earlier one, and whether the bank ends the whole access when a replaced refresh token is used again [?] (new fact
   `sb1.personal_client.api.new_login_effect`). While it is unknown the user is told before the login that the consent in use can end, and a renewal that is stopped
   halfway can leave imports without access; the next refresh then gives `consent-expired`.
-- Whether an account keeps its id after a refresh [?] (fact `sb1.personal_client.api.account_id_stable`). If not, the links stop working [U] and the user logs in
-  again. The spec of fetching must settle this before the first import.
+- Whether an account keeps its id after a refresh [?] (fact `sb1.personal_client.api.account_id_stable`). The spec of fetching (T160, `src/adapters/sb1/SPEC.md`
+  § Fetching) says what happens while this is unknown: the link is used as it is stored. For an id that the bank no longer knows, the transactions give
+  `client-error` 404 [L] and the balance `account-not-listed`, so nothing is imported for that account and the run says so; the user then logs in and links again.
+  The fact itself stays open and is checked by hand before the first import. If ids do change at a refresh, links work only until the next refresh, and a spec task
+  must first find another way to recognise an account.
 - Of the first eight facts in § Options of the login only `api.login_scope` is still [?] (2026-12-29). It stops the login and the refresh, as
   `src/adapters/sb1/SPEC.md` § Open questions says.
 - Whether up to 11 minutes of `busy` after a crash is short enough [U]. Imports run hours apart, so only a check by hand would notice it.

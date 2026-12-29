@@ -407,7 +407,8 @@ Follow-up tasks, in the order in which they must be built:
   order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
   tasks below. For linking, § Fetching has `Sb1Account`; code that links accounts waits until fetching is built.
 - Done: login, tokens and HTTP client (T135, LT1 to LT12), the settings in the config (T154), and the spec of fetching (T160).
-- Follow-up task: SB1 adapter: fetching. `createSb1Reader`, SF1 to SF12. `give` needs its list of accounts, so `give` can be built after it
+- Follow-up task: SB1 adapter: fetching. `createSb1Reader`, SF1 to SF12, and the comment on `max_pages` in `src/config/types.ts` (§ Acceptance criteria of
+  fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
   (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
 - Follow-up task: SB1 adapter: parsing and profiles (spec). It checks § Draft: parsing and profiles, changes it where needed, and gives it acceptance criteria. It needs
   only the types and the stored texts of § Fetching, so it does not have to wait for the code of fetching.
@@ -691,7 +692,16 @@ Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, 
 | `sb1.wiring.test.ts`, the two tests under "LT12 exports" | the lists of names grow by the names of SF12, beside the names that LT12 allows |
 | `sb1.invariants.test.ts`, the set `TECHNICAL` | may grow by the lengths that this section names (4, 8, 40, 64, 256 and 512), if `data/` has the same number |
 
-`Sb1LogEntry` stays as it is.
+`Sb1LogEntry` stays as it is. The tests of `max_pages` in `src/config` (SO2 to SO6, SO11 and SO12) stay right, because its validation does not change.
+
+**Other text that this section makes wrong:**
+
+| Place | What is wrong | Repair |
+|---|---|---|
+| `src/config/SPEC.md`: the comment on `max_pages` in § SB1 route options, and its row in § Config options | "Most transaction pages per account and fetch", but the API has no pages | done in T160: no effect, still required, same validation |
+| `src/config/types.ts`: the comment on `Sb1Config.max_pages` | the same text | the code task of fetching copies the new comment from that SPEC. Only the comment changes, and the `paths` of that task name this file |
+| `src/consent-command/SPEC.md` § Open questions of this section: whether an account keeps its id | it said that the spec of fetching must settle this | done in T160: it says what happens while the fact is unknown, as § Open questions of fetching does |
+| LT12: "exports the names of the code block in § Adapter interface and no other" | fetching adds names | once fetching is built, LT12 is read together with SF12: those names, the names of SF12, and no other |
 
 ### Invariants of fetching
 
@@ -740,7 +750,8 @@ None of these holds up building fetching. The user of the app checks them by han
 - Whether an answer for an ordinary account can carry errors that concern only credit cards [?]. It would then always count as incomplete. If that is seen, a follow-up
   decides which codes may be ignored.
 - Whether an account's key changes with a refresh or a login [?] (fact `sb1.personal_client.api.account_id_stable`). An old key gives `client-error` 404 [L] and
-  `account-not-listed`, so the import fails and says so.
+  `account-not-listed`, so the import fails and says so, and the user logs in and links again. This is checked by hand before the first import. If keys do change
+  at a refresh, links work only until the next refresh, and a spec task must first find another way to recognise an account.
 - How far back the history goes, whether both days of a window are included, and whether automatic calls are allowed [?] (facts
   `sb1.personal_client.api.transaction_pages` and `sb1.personal_client.api.request_limits`).
 

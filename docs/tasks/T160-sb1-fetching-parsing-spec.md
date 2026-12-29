@@ -68,17 +68,18 @@ Parsing and profiles is split off: a draft without approval in the same file, fo
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, after a split; waits for the spec gate.
-- **Done:** the runner refused the last session because this task had 23 criteria (at most 12). It now has 12, SF1 to SF12, unchanged: `src/adapters/sb1/SPEC.md`
-  § Fetching, with its types, rules, options, invariants and examples, and a short section with the rules for incomplete answers that bind later parts. Parsing and
-  profiles stands in § Draft: parsing and profiles, marked as not approved, with its former criteria as a proposal. It has two follow-up tasks in § Out of scope there
-  (spec, then code). The module's `CLAUDE.md` and the lines in three other specs agree with that. Commit: "T160: hand-off spec".
-- **Next step:** the spec gate. After the merge: a task for "SB1 adapter: fetching", and one for "SB1 adapter: parsing and profiles (spec)", which can start from the draft.
-- **Failing checks:** none that this task causes. `pnpm test`: 9 tests of B11 and B14 (`src/actual-sync`) fail, as they do inside the AI sandbox (`docs/STATUS.md`); the other
-  16506 pass. `pnpm format:check` stops on a placeholder file that the sandbox puts in the root and cannot read; it reports nothing else. The checks of fixtures, secrets
-  and public text pass. Types and lint were not run, because no code changed.
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`,
-  `data/facts.json`, `docs/STATUS.md`, this file.
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate (S6); waits for the spec gate again.
+- **Done:** the gate found two places in other specs that this change makes wrong. Both are corrected: `max_pages` in `src/config/SPEC.md` (comment and table row) has no
+  effect, and `src/consent-command/SPEC.md` § Open questions says what happens while it is unknown whether an account keeps its id. `src/adapters/sb1/SPEC.md` § Acceptance
+  criteria of fetching has a new table, "Other text that this section makes wrong". It also names LT12, and the comment in `src/config/types.ts`, which is code and goes to the
+  follow-up task "SB1 adapter: fetching". The criteria SF1 to SF12 are unchanged. Commit: "T160: hand-off spec".
+- **Next step:** the spec gate. After the merge: a task for "SB1 adapter: fetching", whose `paths` also name `src/config/types.ts`, and one for "SB1 adapter: parsing and
+  profiles (spec)", which can start from the draft.
+- **Failing checks:** none known. In this session only `pnpm public:check` passed, and `pnpm format:check` stops on a placeholder file that the sandbox puts in the root.
+  `pnpm test`, types and lint were not run, because only text changed. In the session before, `pnpm test` failed only for B11 and B14 (`src/actual-sync`), as it does inside
+  the AI sandbox (`docs/STATUS.md`).
+- **Files changed:** in this session `src/adapters/sb1/SPEC.md`, `src/config/SPEC.md`, `src/consent-command/SPEC.md`, this file. Before that also
+  `src/adapters/sb1/CLAUDE.md`, `src/ingest/SPEC.md`, `src/import-command/SPEC.md`, `data/facts.json`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The names, dates, limits and missing items come from the developer portal. [V] or [L], as each fact in `data/facts.json` says (`docs/facts-log.md`, 2026-12-29)
@@ -123,10 +124,13 @@ Decided for fetching and what follows from it:
   stored balance has three members of one entry and nothing else. [U]
 - Credit cards and pension agreements are recognised by the missing `owner` [V], counted, and not listed. Whether a card's key works for transactions is unknown [?], and an empty
   list would look like a card without purchases. A follow-up spec brings cards once the fact is checked. [U]
-- `max_pages` in the config has no effect on this route. It stays required, because taking it out would make existing configs invalid. [U]
+- `max_pages` in the config has no effect on this route. It stays required, because taking it out would make existing configs invalid. [U] `src/config/SPEC.md` now says
+  so in both places; the comment in `src/config/types.ts` is code, so the follow-up task "SB1 adapter: fetching" changes it.
+- While it is unknown whether an account's key survives a refresh [?], a link is used as it is stored, and a key that no longer works makes the import of that account fail
+  visibly. The check by hand comes before the first import. `src/consent-command/SPEC.md` now says so, where it left this to the spec of fetching. [U]
 - Three new facts with the label [?]: `sb1.personal_client.api.row_limit`, `.card_transactions` and `.non_unique_id`. None holds up building; the first one holds up fetching. [U]
 - Small edits outside the module bring other specs in line: `src/consent-command/SPEC.md`, `src/ingest/SPEC.md` and `src/import-command/SPEC.md` say that fetching is specified
-  and parsing a draft. No rule or criterion changes there. [U]
+  and parsing a draft, and `src/config/SPEC.md` says that `max_pages` has no effect. No rule or criterion changes there. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository; only the rule is reported, never the data: the sign of money out and of a debt, how far back the
