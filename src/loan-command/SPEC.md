@@ -593,8 +593,7 @@ Later pieces, in the order in which they must be built:
 - The questions of the consent command in a module of their own, so that both entry files use the same code: specified by T148 (`src/terminal/SPEC.md`), and `src/consent-command/terminal.ts` and its tests
   move there in T149, without a change in behaviour.
 - The entry file and the script `pnpm finance:loans` (LE1 to LE12): specified and built by T150 (§ Entry file).
-- Follow-up task: Docs: the runbook for monthly loan balances describes the loan command. A chore that names `docs/runbooks/monthly-loan-balances.md`: it brings the file in line with this SPEC and with `src/loans/SPEC.md`
-  § What the runbook leaves open, after T150 and before first use.
+- The runbook `docs/runbooks/monthly-loan-balances.md` describes this command and follows `src/loans/SPEC.md` § What the runbook leaves open: done by T151.
 - Follow-up task: Loan command: show the payments, what is unclear and what is missing (spec, then the command), after the functions of `src/loans/SPEC.md` § Payment detection (LP1 to LP12).
 
 Not part of the command:
