@@ -57,23 +57,15 @@ at that path.
       each of the two loans, `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T142-plan.md`, 3 steps, no open questions (commit "T142: hand-off plan"). Before that, the tests, the type stub
-  and the four lines of BT1 (commit "T142: hand-off tests").
-  - `src/config/config.loan-tolerance.test.ts`: BT2 to BT8.
-  - `src/config/config.loan-tolerance-types.test.ts`: BT9.
-  - `src/config/config.loan-tolerance.properties.test.ts`: BT10, at least one test for each of the six T142 invariants.
-  - `tests/helpers/schedule-from-config.ts` and `tests/helpers/schedule-input.ts`: BT1, one line in each of `LOAN_F`, `LOAN_Q`, `LOAN_S`
-    and `LOAN_P`. No other approved test, helper or fixture changed. BT1 has no test of its own; `git diff` shows it.
-  - `src/config/types.ts`: the field in `LoanConfig`, optional in the stub only (see Decisions).
-- Proof: 46 tests in 3 files pass with the throwaway implementation. Shown to fail: 46 on the stubs, 0 on 18 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- The tests notice each of the 18 faults. The proof counts 0 there because all 46 tests fail on the stubs already.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan (schema and required type together).
-- **Failing checks:** `pnpm exec vitest run`: 55 tests in 5 files fail. 46 are the new T142 tests, which fail until the field is built, as
-  intended; 9 are B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only. `pnpm typecheck` passes.
-- **Files changed:** in the plan phase `docs/tasks/T142-plan.md`, `docs/tasks/T142-config-loan-balance-tolerance.md` and `docs/STATUS.md`;
-  in the tests phase `src/config/types.ts`, the three test files and the two helpers above.
+- **Phase and state:** implement phase done; all three plan steps are finished, without deviations.
+- **Done:** the schema and the required type (commit "T142: config accepts balance_tolerance_ore per loan, default 0"), and the example
+  value (commit "T142: example config shows balance_tolerance_ore on one loan"). All 46 T142 tests pass.
+- BT1: `git diff main` shows only the four added lines in the two helpers. This phase changed no test, helper, fixture or SPEC.
+- **Next step:** the review and the merge gate.
+- **Failing checks:** `pnpm test`: 9 of 14994 tests fail, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only; run
+  `pnpm check` outside the sandbox or in CI to confirm. The parts of `pnpm check` were run separately, and all others pass: types, lint,
+  format, tools, golden, fixtures, secrets and public check.
+- **Files changed:** `src/config/schema.ts`, `src/config/types.ts`, `config/example.json`, this file and `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The name, type and default come from T127 and are not chosen again here. [V] (read in `src/loans/SPEC.md` § Config options)
