@@ -8,7 +8,7 @@ import {
   loadConfig,
 } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
-import { allFacts, type FactsData, formatFactsIssues, loadData } from "../facts/index.js";
+import { type FactsData, formatFactsIssues, loadData, pinnedTables } from "../facts/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import {
   type AccessLinkFile,
@@ -16,7 +16,6 @@ import {
   createBaselineSource,
   loadWithholdingTables,
   openStore,
-  type PinnedTablesSource,
 } from "../store/index.js";
 import {
   parseWithholdingTables,
@@ -124,50 +123,16 @@ function createLinkSender(destination: AccessLinkFile, err: Err): LinkSender {
   };
 }
 
-const DECIMAL_DIGITS = /^[0-9]+$/;
-
-/** The source pinned in `tax.text_tables.<year>.*`; null when a fact is missing, unknown or malformed. */
-function pinnedSource(data: FactsData, year: number): PinnedTablesSource | null {
-  const known = new Map(
-    allFacts(data.facts)
-      .filter(({ status }) => status !== "unknown")
-      .map(({ id, value }) => [id, value]),
-  );
-  const pinned = (name: string): string | undefined =>
-    known.get(`tax.text_tables.${String(year)}.${name}`);
-  const size = (name: string): number | undefined => {
-    const digits = pinned(name);
-    return digits !== undefined && DECIMAL_DIGITS.test(digits) ? Number(digits) : undefined;
-  };
-  // The fact's text goes on after the address.
-  const url = pinned("url")?.split(/\s/, 1)[0];
-  const zipSha256 = pinned("zip_sha256");
-  const zipBytes = size("zip_bytes");
-  const entryName = pinned("entry_name");
-  const entrySha256 = pinned("entry_sha256");
-  const entryBytes = size("entry_bytes");
-  if (
-    url === undefined ||
-    zipSha256 === undefined ||
-    zipBytes === undefined ||
-    entryName === undefined ||
-    entrySha256 === undefined ||
-    entryBytes === undefined
-  )
-    return null;
-  return { year, url, zipSha256, zipBytes, entryName, entrySha256, entryBytes };
-}
-
 /** The tables in `dir`, or the reason why there are none. Never downloads them. */
 async function loadTables(
   data: FactsData,
   year: number,
   dir: string,
 ): Promise<MoneyResult<WithholdingTables, string>> {
-  const source = pinnedSource(data, year);
-  if (source === null) return fail("no-pinned-values");
+  const pinned = pinnedTables(data.facts, year);
+  if (!pinned.ok) return fail(pinned.error.kind);
   // Only the kind goes on: the errors of store also carry a path.
-  const text = await loadWithholdingTables(dir, source);
+  const text = await loadWithholdingTables(dir, pinned.value);
   if (!text.ok) return fail(text.error.kind);
   const tables = parseWithholdingTables(text.value, year);
   return tables.ok ? tables : fail(tables.error.kind);

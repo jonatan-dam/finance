@@ -1,8 +1,6 @@
 // Public API of src/facts (SPEC.md § Fact schema, Lookup, Tax-year files, facts:due; T002).
 // Only re-exports: the implementation lives in the internal files of this module.
 
-import type { FactIndex, FactsResult, PinnedTables, PinnedTablesError } from "./types.js";
-
 export type { IsoDate } from "../core/index.js";
 export type {
   DueItem,
@@ -56,13 +54,7 @@ export { known, loadTaxYear, parseTaxYear, taxYear } from "./tax-year.js";
 
 // ---- Pinned tables ----
 
-/** The values pinned in `tax.text_tables.<year>.*`. Pure; never throws. */
-export const pinnedTables: (
-  index: FactIndex,
-  year: number,
-) => FactsResult<PinnedTables, PinnedTablesError> = () => {
-  throw new Error("not implemented");
-};
+export { pinnedTables } from "./pinned-tables.js";
 
 // ---- facts:due ----
 
