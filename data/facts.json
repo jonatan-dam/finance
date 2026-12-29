@@ -1098,10 +1098,10 @@
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-29",
+      "next_check": "2027-03-29",
       "trigger": null,
-      "notes": "Do not commit the file; fetch it with a checksum."
+      "notes": "Do not commit the file; fetch it with a checksum. Checked 2026-12-29: the publisher's table pages (Norwegian and English) state no licence or reuse terms, and none were found on its other pages that were read or in its trekktabell repository on GitHub. General law, not terms for this file: offentleglova § 7 lets information that the public has a right to access be used for any purpose, unless other law or a third party's right prevents it; åndsverkloven § 14 leaves decisions and some other texts of public authorities without copyright, and § 24 applies § 14 to databases. That these cover the table file is an inference [U]. Dataforvaltningsloven (LOV-2026-06-19-36, § 5 and § 13) has new rules on reuse and licences; no commencement date was found."
     },
     {
       "id": "tax.random_work_income_deduction",

@@ -297,7 +297,9 @@ A baseline file that is missing or invalid does not stop the start: the page sho
   is missing, unknown or not of that form, the reason is `no-pinned-values`. Then
   `loadWithholdingTables` and `parseWithholdingTables` run; on an error, the reason is its `kind`. In
   each of these cases there are no tables, and the warning is `warning: withholding tables not loaded
-  (<reason>)`. The app never downloads the tables here.
+  (<reason>)`. The app never downloads the tables here. From T159 on, `pinnedTables` of `src/facts`
+  (`src/facts/SPEC.md` § Pinned tables) reads the six facts by these same rules, in place of a function in
+  `run.ts`. The reasons and the messages stay the same, and the fact that it names is not shown.
 - `withholdingRules(data, year, tables)` runs with the tables or null. Without tables, net and
   percentage-card incomes still work, and the page shows `no-tables` for an income with a table card.
   If it gives an error, `withholdingRules` is null in the planner's context, the warning is `warning:
@@ -354,8 +356,9 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
   too, for its invented entries (§ Demo with investments). The port types are
   structural, declared with the same shape in both modules. `createAccessLinkFile` is new in T032.
 - **`src/secret-refs`** (T032, new): `openSecrets` and `formatSecretError`. Only `run.ts` imports it.
-- **`src/facts`** and **`src/tax`**: `loadData`, `allFacts`, `formatFactsIssues`, `parseWithholdingTables`
-  and `withholdingRules`. Only `run.ts` imports them.
+- **`src/facts`** and **`src/tax`**: `loadData`, `formatFactsIssues`, `pinnedTables` (T159, in place of `allFacts`, which only
+  the former function in `run.ts` used; § Startup, Withholding rules), `parseWithholdingTables` and `withholdingRules`. Only
+  `run.ts` imports them.
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
 - **`src/config`** (T014): the `planner` and `planner_web` sections. With `stored_baseline` (T132), `run.ts` also passes
   the whole config on to `src/planner-baseline`, and reads `sync.timezone` and `loans`.
@@ -2986,7 +2989,8 @@ the port is part of the private instance setup (ADR 0010).
   `--disable-sigusr1` off again (T063; § Startup states the requirement). The repository's other Node.js
   commands, which hold no secrets. A shared file for the hook and signal handling of the entry files.
 - Creating the store key or any other secret, and a first-run assistant (T032).
-- Downloading the withholding tables at startup or with a command (T032).
+- Downloading the withholding tables at startup or with a command (T032). The command is a module of its
+  own (`src/tables-command/SPEC.md`).
 - Example scenarios in the demo; the list starts empty (T032).
 - The store side of the ports (T015) and the config schema change (T014).
 - Any write to Actual Budget or to real transactions. Any AI (ADR 0005). The optimiser (ADR 0007).
