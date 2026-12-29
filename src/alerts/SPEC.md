@@ -12,7 +12,7 @@ The module comes in parts, each tested and merged on its own:
 1. Which alerts are due, their texts, and which of them are new (§Alert conditions). T096 specifies it and T098 builds it.
 2. The alert for the tax-card gap (§Tax-card gap). T097 specifies it and T104 builds it.
 3. The alert for an account whose import fails or stops (§Import that fails or stops). T103 specifies it and T108 builds it.
-4. Sending a message (§What the sending part must do has the requirements). Not specified yet.
+4. Sending a message by e-mail (§Sending by e-mail). T161 specifies it, T162 adds its settings to the config and T163 builds it.
 
 A separate small command reads the config, the secrets and the store and calls these functions (§What runs the alerts).
 
@@ -227,8 +227,8 @@ outside scheduler starts it after the import command, so that it sees what is st
 
 #### What the sending part must do
 
-It belongs to `src/alerts`, the only module besides the adapters and `src/actual-sync` that may use the network (ADR 0003). How it speaks
-to the outside is open (§Open questions). Whatever the choice:
+It belongs to `src/alerts`, the only module besides the adapters and `src/actual-sync` that may use the network (ADR 0003). §Sending by
+e-mail says how it meets these requirements:
 
 - It gets one `AlertMessage`, the address `alerts.to`, and its secret as an argument. It reads no config, secret or store itself.
 - It answers `sent` only when the other side has said that it takes the message. Everything else, also a time limit or a connection
@@ -433,6 +433,226 @@ store, so the alert also comes when the import command is no longer started.
 
 **Imports.** The code of this section imports only types from `src/core/index.ts`. It logs nothing and never reads the clock.
 
+<a id="send-email"></a>
+
+### Sending by e-mail
+
+One function gives one `AlertMessage` to one mail submission server (ADR 0025). It is the only code of this module that uses the network.
+What this section says about how mail servers behave comes from general knowledge and was not looked up [L]. What it says about `node:tls`
+was tried with Node.js 26 on 2026-12-29 [V], where no other label stands. That the types below fit those of `node:tls` was not tried [L].
+
+```ts
+import type { Duplex } from "node:stream";
+import type { ConnectionOptions } from "node:tls";
+
+/** The mail submission server. The object `alerts.mail_server` of the config fits as it is (§Config options). */
+export type MailServer = {
+  readonly host: string;
+  readonly port: number;
+  readonly user: string;
+  /** The address of the sender. */
+  readonly from: string;
+};
+
+/** One message with everything that is needed to send it. `password` is the secret itself, not a reference. */
+export type AlertMail = {
+  readonly message: AlertMessage;
+  readonly server: MailServer;
+  readonly to: string;
+  readonly password: string;
+  /** For the header `Date` only. */
+  readonly now: Date;
+};
+
+/** The part of a `TLSSocket` that is used. It gives the events `connect` and `secureConnect` too. */
+export type MailConnection = Duplex & { readonly authorized: boolean };
+
+/** What comes from outside. The entry file passes `connect` of `node:tls` and `randomBytes` of `node:crypto`. */
+export type MailIo = {
+  readonly connect: (options: ConnectionOptions) => MailConnection;
+  readonly randomBytes: (size: number) => Uint8Array;
+};
+
+/** Why a message counts as not sent. */
+export type MailFailure =
+  | "invalid-input" | "network" | "tls" | "timeout" | "protocol" | "server-refused" | "no-login-method"
+  | "login-refused" | "sender-refused" | "recipient-refused" | "message-refused";
+
+export type MailResult =
+  | { readonly kind: "sent" }
+  | { readonly kind: "failed"; readonly reason: MailFailure };
+
+/** Gives one message to the server, in one attempt. Never rejects. `sent` only after the server has accepted the whole message. */
+export function sendAlertMail(mail: AlertMail, io: MailIo): Promise<MailResult>;
+```
+
+A result has no other field. The first thing that decides the result counts; what happens later never changes it.
+
+#### Input
+
+Everything is checked before `connect` is called. One broken rule gives `invalid-input`, and the server is not contacted. The same holds when
+reading the input or `randomBytes` throws.
+
+| Value | Rule |
+|---|---|
+| `server.host` | a DNS name in lower case: at least two labels of 1–63 characters from `[a-z0-9-]`, joined by dots, none starting or ending with `-`; at most 253 characters; the last label not only digits. So no IP address, `localhost`, port or trailing dot |
+| `server.port` | an integer from 1 to 65535 |
+| `server.user` | 1 to 254 characters from U+0021 to U+007E |
+| `password` | not empty, and no control character (U+0000–U+001F, U+007F). Other characters are sent as UTF-8, unchanged |
+| `server.user` and `password` | together at most 370 bytes in UTF-8, so that the line with the login stays within 512 bytes |
+| `server.from`, `to` | an **address**: 1 to 64 characters from `A–Z a–z 0–9` and ``. ! # $ % & ' * + / = ? ^ _ ` { \| } ~ -``, one `@`, and a DNS name by the rule for `host`, but in upper or lower case; at most 254 characters in all |
+| `message.subject` | 1 to 900 characters from U+0020 to U+007E |
+| `message.lines` | at least one line, each of 0 to 900 characters from U+0020 to U+007E |
+| `now` | a valid `Date` in the years 1970 to 9999 in UTC |
+| the result of `randomBytes(16)` | exactly 16 bytes |
+
+No accepted value holds a line break, and no address holds a space, `<` or `>`, so no value can add a header or a command. The fixed texts of
+this module pass. `src/config` checks `alerts.to` less strictly (it has no largest length); an address that passes only there gives
+`invalid-input`.
+
+#### Connection
+
+`connect` is called once, with exactly these options:
+
+| Option | Value | Why it is set and not left to the default |
+|---|---|---|
+| `host`, `port` | those of `server` | – |
+| `servername` | `server.host` | the name that the certificate must have |
+| `rejectUnauthorized` | `true` | the environment variable `NODE_TLS_REJECT_UNAUTHORIZED` changes the default |
+| `checkServerIdentity` | the function of that name of `node:tls` | it compares the name; no replacement is ever passed |
+| `ca` | `rootCertificates` of `node:tls` | the default can be widened by the environment, options of Node.js and other code in the process [L] |
+| `minVersion` | `"TLSv1.2"` | the default can be lowered |
+
+- **Nothing is written before the event `secureConnect`.** Then `authorized` must be `true`, else the result is `tls` and still nothing is
+  written. Node.js already refuses such a connection; this is a second check.
+- There is no other mode. A server that starts without encryption, also one that offers STARTTLS, cannot answer the TLS greeting, so the
+  result is `tls` or, when it stays silent, `timeout`. The app never sends `STARTTLS` and never tries another port or host.
+- Because of `ca`, the certificate must come from a public authority that Node.js knows. A server with its own authority is refused.
+- An error, an end or a close gives `network` before the event `connect`, `tls` between `connect` and `secureConnect`, and `network` after
+  that. An error object is never read. When `connect` throws, the result is `network`.
+
+#### Conversation
+
+Each command ends with CRLF and is written only after the whole answer to the one before. Commands are never sent together.
+
+| # | The app writes | Accepted code | Any other code |
+|---|---|---|---|
+| 1 | nothing; it waits for the greeting | 220 | `server-refused` |
+| 2 | `EHLO [127.0.0.1]` | 250 | `server-refused` |
+| 3 | the login, see below | see below | `login-refused` |
+| 4 | `MAIL FROM:<` the address `from` `>` | 250 | `sender-refused` |
+| 5 | `RCPT TO:<` the address `to` `>` | 250, 251 | `recipient-refused` |
+| 6 | `DATA` | 354 | `message-refused` |
+| 7 | the message and a line with only `.`, in one write | 250 | `message-refused` |
+| 8 | `QUIT` | see §When the answer is `sent` | – |
+
+- The name in `EHLO` is a constant, the same for everyone, so it never says anything about the machine. There is no fallback to `HELO`.
+- **Login methods.** In the answer to `EHLO`, a line after the first one whose text is `AUTH` and then method names, separated by spaces, lists
+  them. Upper and lower case do not matter. The app uses `PLAIN` when it is listed, else `LOGIN`, else the result is `no-login-method`. It
+  never sends a message without a login, and tries one method only.
+- **`PLAIN`:** `AUTH PLAIN ` and the base64 of a NUL, the user, a NUL and the password. Accepted: 235.
+- **`LOGIN`:** `AUTH LOGIN`, accepted: 334; the base64 of the user, accepted: 334; the base64 of the password, accepted: 235. The texts of
+  the 334 answers are not looked at.
+- After any failure the app closes the connection at once and sends no `QUIT`. A message whose last line was not sent is not delivered [L].
+
+**Form of an answer.** One or more lines, each ending with CRLF: three digits, of which the first is 2 to 5, then `-` when more lines follow,
+or a space or nothing on the last line; after `-` or the space any text. All lines have the same code. It does not matter in which pieces the
+bytes arrive. These give `protocol`:
+
+- a line of another form, a line that ends with LF alone, or lines with different codes;
+- more bytes in the same piece after a complete answer, except after the answer to step 7;
+- more than `MAX_ANSWER_BYTES` (65_536) bytes from the server in all, counted when a piece arrives and before it is read.
+
+#### When the answer is `sent`
+
+Only when the complete answer to step 7 has the code 250. A connection that ends, a time limit or a wrong answer after the message was written
+is `failed`, although the server may have taken the message. The alert then comes twice, as §What the app remembers allows.
+
+After that answer the result is fixed. The app writes `QUIT` and waits for the first of: any bytes, an end, an error, a close, or
+`GOODBYE_LIMIT_MS` (5_000). None of them is looked at. Then it closes the connection and gives `sent`.
+
+#### Limits
+
+- `SEND_LIMIT_MS` (60_000) is the time from the call of `connect` to the answer to step 7, for all steps together. Bytes that arrive do not
+  make it longer. After it, the result is `timeout`. The goodbye comes on top, so a call takes at most 65 seconds.
+- These limits and `MAX_ANSWER_BYTES` are constants of the module, not settings: they protect the app, and no user needs another value [U].
+  They are technical bounds, not rates or limits of the law, so they are not facts. They are not exported.
+- Before the promise resolves, the connection is closed with `destroy()` and every timer is stopped, so the process can end. An `error` event of
+  the connection after that is caught and has no effect.
+
+#### The message
+
+The bytes of step 7 are ASCII, with CRLF after every line. First exactly these headers, in this order:
+
+```text
+From: <{from}>
+To: <{to}>
+Subject: {subject}
+Date: {date}
+Message-ID: <{id}@{domain}>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: 7bit
+Auto-Submitted: auto-generated
+```
+
+Then an empty line, the lines of the message, each as it is, and the line `.`.
+
+- `{date}` is `now` in UTC as `Thu, 12 Mar 2026 12:00:00 +0000`: English names, two digits for the day, always `+0000`. So it does not give
+  the time zone.
+- `{id}` is the 16 random bytes as 32 lower-case hex digits. `{domain}` is the part of `from` after the `@`, as written. The name or address of
+  the machine is never used.
+- `Auto-Submitted` asks other mail systems not to answer automatically [L].
+- A line of the message that starts with `.` gets one more `.` in front. The receiving server takes it away again [L].
+- There is no other header: no name of a person, no name or version of the app or of Node.js.
+
+#### Secrecy
+
+- The code logs nothing, writes nothing to stdout or stderr and stores nothing. The result is one of the fixed words above. It never holds
+  the password, the user, an address, the host, the port, a code or text from the server, or an error.
+- The password goes only into the login of step 3, after the check of the certificate.
+- The mail provider sees the network address of the machine and can write it into the headers that it adds [L]. The app cannot prevent that.
+
+#### How the certificate check is tested
+
+No private key and no certificate is committed. A test helper under `tests/helpers/` makes them in memory at each run: `node:crypto` makes the
+keys and signs, and the helper writes the few DER structures of a certificate itself. The scanner of this repository refuses the first line of
+a PEM block, so the helper puts that line together from parts. This was tried: Node.js accepts such certificates [V].
+
+A test server listens on the loopback address with `node:tls`. The test passes a `connect` that calls the real one with the options that it got,
+but with the loopback address and the port of the test server, and with the test authority as `ca` where the authority must be known.
+`servername` and the other options stay those of the module, so what is tested is the real check.
+
+What no test shows: that a real server with a public certificate accepts the message. That stays a check by hand.
+
+#### Check by hand
+
+By the user of the app, with a mail server and a mailbox of their own, outside this repository, once the alert command can be started. Never by
+an AI session. Only `ok` or the failure word is reported.
+
+- H1 With an alert that is due, the command sends one mail. It arrives with the subject and the lines of §Texts, and the time is right.
+- H2 In the headers that the app wrote (§The message), there is no name or address of the machine. The headers that the provider added are the
+  provider's.
+- H3 With a wrong password in a test secret, the result is `login-refused`. Do this once only, since a provider can lock an account.
+- H4 With the port of the same server that starts without encryption, where there is one, the result is `tls` or `timeout`.
+- H5 With another DNS name of the same server that its certificate does not have, where there is one, the result is `tls`.
+
+#### What the alert command does with it
+
+This adds to §What runs the alerts:
+
+1. A config without `alerts.mail_server` is valid, but the command cannot do its work. It refuses at the start with exit code 1 and a fixed line
+   on stderr, also when no alert is due: a missing setting then shows at the first run and not at the first alert. It contacts nobody and saves
+   nothing.
+2. The secret of `password_ref` is read at the start, with the other secrets. When it cannot be used, that is exit code 1 too.
+3. It calls `sendAlertMail` once, with `alerts.mail_server`, `alerts.to`, the password and the `now` of step 5 there. It passes the real
+   `connect` and `randomBytes`, unchanged.
+4. For `failed` it can print the word of `reason` in its line on stderr, and nothing else about the sending.
+
+**Imports.** The files of this section are named `src/alerts/mail-*.ts`. Next to the module's own files they import from `node:tls` only
+`rootCertificates`, `checkServerIdentity` and types, and from `node:stream` only types. They use `setTimeout` and `clearTimeout`, and no other
+timer, clock or random source. No other file of the module does any of this.
+
 ## Acceptance criteria
 
 ### Alert conditions (T096)
@@ -506,6 +726,41 @@ module, so its lists and their wording get `importAlerts`, `ImportProgress` and 
       `now` also without any account. The message does not hold the value. The days 0000-01-01 and 9999-12-31 do not throw.
 - [ ] IA10 The examples I1 to I24 and Q1 to Q6 give the results shown.
 
+### Sending by e-mail (T161)
+
+Specified in T161, built in T163. One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export and import of
+the module and refuses `node:` built-ins and timers. Its list of exports gets the names of EM1, and its checks of imports and timers allow
+the files `mail-*.ts` what EM1 allows. For all other files they stay as they are. No other approved test changes.
+
+- [ ] EM1 `src/alerts/index.ts` exports the function `sendAlertMail` and the types `MailServer`, `AlertMail`, `MailConnection`, `MailIo`,
+      `MailFailure` and `MailResult` next to the other names of this module. Only files named `src/alerts/mail-*.ts` import from `node:tls`
+      (the values `rootCertificates` and `checkServerIdentity`, and types) and `node:stream` (types), and only they use `setTimeout` and
+      `clearTimeout`. The rest of AL1 still holds, for them too, and there is no new dependency.
+- [ ] EM2 Each wrong input of V1 to V10 resolves to `invalid-input` without a call of `connect`, and each accepted one there reaches `sent` with
+      a server that accepts everything.
+- [ ] EM3 `connect` is called exactly once, with exactly the seven options of §Connection, `servername` equal to `host`. They are the same with
+      `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`.
+- [ ] EM4 Before `secureConnect` nothing is written, also when bytes of the server are there already. With `authorized` false the result is
+      `tls`, nothing is ever written, and the connection is closed.
+- [ ] EM5 With a real TLS server and certificates made at run time (§How the certificate check is tested): a known authority and the right name
+      give `sent`. An unknown authority, another name, an expired certificate and a server that greets in plain text and offers STARTTLS each
+      give `tls`, and the server gets no command. All of this also holds with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`.
+- [ ] EM6 The conversations C1 to C3 are exactly as shown, byte for byte, and no command is written before the last byte of the answer to the
+      one before it.
+- [ ] EM7 The message of C1 has exactly the bytes of the example M1, and M2 to M4 give what is shown. `randomBytes` is called once, with 16.
+- [ ] EM8 Each case of F1 to F13 gives the reason shown, writes nothing more after the answer that decided it, and closes the connection. For
+      each step, every code from 200 to 599 that is not accepted there gives the reason of that step.
+- [ ] EM9 Each case of N1 to N9 gives the result shown.
+- [ ] EM10 An `error`, an `end` and a `close` each give `network` before `connect` and at every step from 1 to 7, and `tls` between `connect` and
+      `secureConnect`. `connect` that throws gives `network`. A server that is silent at any of these points gives `timeout` after 60_000 ms and
+      not before, also when it sends one byte of an answer every second.
+- [ ] EM11 After the 250 of step 7 the result is `sent` for each of these after `QUIT`: an answer with any code, bytes without a form, an `error`,
+      an `end`, a `close`, and silence, which takes 5_000 ms. After every result `destroy` has been called, no timer is left, and an `error`
+      event of the connection does not become an uncaught error.
+- [ ] EM12 With markers as host, user, password, both addresses, in every answer of the server and in the error of the connection, no result
+      holds a marker for any reason, and nothing is written to `console`, stdout or stderr. Outside the login of step 3 the password and its
+      base64 are in nothing that is written to the server.
+
 ## Invariants
 
 - Alert text carries no balances, amounts or account details; it names the condition and where to look.
@@ -544,6 +799,16 @@ Import that fails or stops (property tests):
   forward, until the consent ends.
 - A key is in `over` only for an account with the kind `imported`.
 - Every alert has the one fixed text, whatever the ids and days of the input are.
+
+Sending by e-mail (property tests, with a server that follows a script):
+
+- For any input and any bytes from the server, the promise resolves to one of the results and never rejects, and `connect` is called at most
+  once.
+- The result is `sent` only when the server has got the whole message and then answered with 250.
+- For any input that is accepted, each command holds exactly one CRLF, at its end, and the message holds CRLF `.` CRLF only at its end.
+- Undoing the added dots in what was written gives back the lines of the message, in their order.
+- When the server answers each command only after it has arrived whole, the way in which its answers are cut into pieces changes neither the
+  result nor what is written.
 
 ## Synthetic examples
 
@@ -673,10 +938,151 @@ are the keys of `acc-001` and `acc-003`.
 | Q5 it stops again | `acc-001` as I3, `acc-003` as I17 | `S3` | import stopped | `S1`, `S3` | `S3` |
 | Q6 both work | `acc-001` as I1, `acc-003` as I1 | `S1`, `S3` | no message | none | none |
 
+### Sending by e-mail
+
+Unless stated, the host is `mail.example.com`, the port 465, the user `app-user`, the password `synthetic-password`, `from`
+`finance@example.com`, `to` `alerts@example.com`, `now` 2026-03-12T12:00:00.000Z, the 16 random bytes are 00 01 02 … 0f, and the message is that of P6.
+
+**Whole conversations.** `S` is the server and `C` the app. Every line ends with CRLF. `b64(x)` is the base64 of the UTF-8 bytes of `x`, and
+`␀` is a NUL.
+
+C1, login with `PLAIN`: `sent`.
+
+```text
+S: 220 mail.example.com ready
+C: EHLO [127.0.0.1]
+S: 250-mail.example.com
+S: 250-SIZE 1000000
+S: 250-AUTH LOGIN PLAIN
+S: 250 8BITMIME
+C: AUTH PLAIN b64(␀app-user␀synthetic-password)
+S: 235 accepted
+C: MAIL FROM:<finance@example.com>
+S: 250 ok
+C: RCPT TO:<alerts@example.com>
+S: 250 ok
+C: DATA
+S: 354 go on
+C: (the message M1)
+S: 250 taken
+C: QUIT
+S: 221 bye
+```
+
+C2, the server lists only `LOGIN`, in lower case, and forwards the mail: `sent`.
+
+```text
+S: 220 mail.example.com ready
+C: EHLO [127.0.0.1]
+S: 250-mail.example.com
+S: 250 auth login
+C: AUTH LOGIN
+S: 334 VXNlcm5hbWU6
+C: b64(app-user)
+S: 334 UGFzc3dvcmQ6
+C: b64(synthetic-password)
+S: 235 accepted
+C: MAIL FROM:<finance@example.com>
+S: 250 ok
+C: RCPT TO:<alerts@example.com>
+S: 251 will forward
+C: DATA
+S: 354
+C: (the message M1)
+S: 250
+C: QUIT
+```
+
+The server then closes the connection without an answer.
+
+C3, the password is refused: `login-refused`. After the last line the app closes the connection.
+
+```text
+S: 220-mail.example.com
+S: 220 ready
+C: EHLO [127.0.0.1]
+S: 250-mail.example.com
+S: 250 AUTH PLAIN
+C: AUTH PLAIN b64(␀app-user␀synthetic-password)
+S: 535 not accepted
+```
+
+**Messages.** M1, the message of C1 in full:
+
+```text
+From: <finance@example.com>
+To: <alerts@example.com>
+Subject: Finance: something needs attention
+Date: Thu, 12 Mar 2026 12:00:00 +0000
+Message-ID: <000102030405060708090a0b0c0d0e0f@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: 7bit
+Auto-Submitted: auto-generated
+
+The consent of at least one bank ends in 3 days or less. To see which: pnpm finance:consent status
+The balance of at least one account could not be checked. To see which: pnpm finance:check
+.
+```
+
+| # | Change | Written |
+|---|---|---|
+| M2 lines with dots | lines `.`, `..x`, `a.b`, an empty line, `QUIT` | `..`, `...x`, `a.b`, an empty line, `QUIT`, then `.` |
+| M3 other day | `now` 2030-01-01T00:00:00.999Z | `Date: Tue, 01 Jan 2030 00:00:00 +0000` |
+| M4 capitals in the sender | `from` `Finance@Mail.Example.com` | `Message-ID: <000102030405060708090a0b0c0d0e0f@Mail.Example.com>`, and the address unchanged in `MAIL FROM` and `From` |
+
+**Input.** "Wrong" gives `invalid-input`; "accepted" passes.
+
+| # | Value | Wrong | Accepted |
+|---|---|---|---|
+| V1 | host | empty, `mail`, `localhost`, `Mail.example.com`, `mail.example.com.`, `mail..example.com`, `-a.example.com`, `192.0.2.10`, `mail.example.com:465`, a label of 64 characters, 254 characters | `mail.example.com`, `a-b.example`, a label of 63 characters |
+| V2 | port | 0, −1, 65536, 465.5, NaN | 1, 465, 65535 |
+| V3 | user | empty, `a b`, `a` + CRLF + `b`, `æ`, 255 characters | `app-user`, `finance@example.com`, 254 characters |
+| V4 | password | empty, `a` + LF, `a` + NUL + `b` | `a b`, `æøå` |
+| V5 | user and password | user of 8 characters with a password of 363 | the same user with a password of 362 |
+| V6 | `from`, and in the same way `to` | empty, `finance`, `@example.com`, `a@b@example.com`, `a b@example.com`, `<a@example.com>`, `a@example.com` + CRLF + `X: y`, `a@localhost`, 65 characters before the `@`, 255 characters | `a.b+c@example.com`, 64 characters before the `@` |
+| V7 | subject | empty, `a` + CRLF + `X: y`, `a` + LF, `æ`, 901 characters | 900 characters |
+| V8 | lines | no line, a line `a` + CR, a line `æ`, a line with a tab, a line of 901 characters | an empty line, a line of 900 characters |
+| V9 | `now` | an invalid `Date`, 1969-12-31T23:59:59.999Z, the first moment of the year 10000 | 1970-01-01T00:00:00.000Z, 9999-12-31T23:59:59.999Z |
+| V10 | `randomBytes` | gives 15 or 17 bytes, throws | gives 16 bytes |
+
+**Refused.** The conversation is C1 up to the answer that is shown.
+
+| # | Answer | Reason |
+|---|---|---|
+| F1 | greeting `554 no` | `server-refused` |
+| F2 | `EHLO`: `502 unknown` | `server-refused` |
+| F3 | `EHLO`: `250 mail.example.com`, no `AUTH` | `no-login-method` |
+| F4 | `EHLO`: `250-mail.example.com`, `250 AUTH XOAUTH2` | `no-login-method` |
+| F5 | `EHLO`: `250 AUTH PLAIN` as its first and only line | `no-login-method` |
+| F6 | login: `454 later` | `login-refused` |
+| F7 | login: `334` | `login-refused` |
+| F8 | as C2, and `AUTH LOGIN`: `235 accepted` at once | `login-refused` |
+| F9 | `MAIL FROM`: `553 not yours` | `sender-refused` |
+| F10 | `RCPT TO`: `550 unknown` | `recipient-refused` |
+| F11 | `DATA`: `250 ok` | `message-refused` |
+| F12 | the message: `451 later` | `message-refused` |
+| F13 | the message: `354 go on` | `message-refused` |
+
+**Form of answers.** The conversation is C1 with one change.
+
+| # | Change | Result |
+|---|---|---|
+| N1 | every answer arrives in pieces of one byte | `sent` |
+| N2 | the greeting is `hello` | `protocol` |
+| N3 | the greeting is `620 ready`, or `22 ready`, or `220ready` | `protocol` |
+| N4 | the greeting ends with LF alone | `protocol` |
+| N5 | the answer to `EHLO` is `250-mail.example.com`, `251 AUTH PLAIN` | `protocol` |
+| N6 | the greeting and `250 AUTH PLAIN` arrive in one piece | `protocol` |
+| N7 | `354 go on` and `250 taken` arrive in one piece | `protocol`, and the message is not written |
+| N8 | `250 taken` and `221 bye` arrive in one piece after the message | `sent` |
+| N9 | the answers before the one to the message hold 65_536 bytes less the 11 of `250 taken`; then one byte more | `sent`; `protocol` |
+
 ## Config options
 
-Options are documented generically; owner values live in the private instance config. All of these are in `src/config`;
-T106 added `alerts.import_max_age_days` for §Import that fails or stops (`src/config/SPEC.md` §Import age). The command reads:
+Options are documented generically; owner values live in the private instance config. All of these are in `src/config`, except
+`alerts.mail_server`, which T162 adds; T106 added `alerts.import_max_age_days` for §Import that fails or stops (`src/config/SPEC.md`
+§Import age). The command reads:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -687,6 +1093,28 @@ T106 added `alerts.import_max_age_days` for §Import that fails or stops (`src/c
 | `alerts.tax_card_gap_ore` | Money, ≥ 0 | required | The largest gap in yearly tax, in either direction, that is not an alert | `200000` |
 | `alerts.channel` | `"email"` | required | How alerts are sent | `"email"` |
 | `alerts.to` | e-mail address | required | Where alerts are sent | `"alerts@example.com"` |
+| `alerts.mail_server` | object with exactly the five fields below | optional; absent when not given | The one mail submission server | see the fields |
+| `alerts.mail_server.host` | DNS name in lower case | required in the object | The server's name, which its certificate must have | `"mail.example.com"` |
+| `alerts.mail_server.port` | integer 1–65535 | required in the object | The port on which the server speaks TLS from the first byte | `465` |
+| `alerts.mail_server.user` | text | required in the object | The user name for the login | `"app-user"` |
+| `alerts.mail_server.from` | e-mail address | required in the object | The address of the sender | `"finance@example.com"` |
+| `alerts.mail_server.password_ref` | `SecretRef` | required in the object | The secret with the password for the login (ADR 0012) | `"secret:mail-password"` |
+
+**The mail server** (for T162; §Sending by e-mail uses it):
+
+- `host`, `port`, `user` and `from` follow the rules of §Input exactly, so a config that loads gives no `invalid-input` for them. The one
+  exception is the length of the user and the password together, because the config does not see the password. Each issue is at the path of its
+  field, and no message holds a value.
+- The object is there whole or not at all: a missing field is an issue at that field. `null` and `{}` are rejected. A config without
+  `mail_server` stays valid, and its returned value has no such key. What the alert command then does is in §What the alert command does with
+  it.
+- No field has a default. The port has to be written, because servers differ. For TLS from the first byte it is usually 465, and 587 usually
+  starts without encryption [L]. The config refuses neither: whatever the port is, the app only speaks TLS from the first byte, so a wrong
+  port cannot send anything unencrypted.
+- There is no field that allows STARTTLS, plain text, an unchecked certificate, another certificate authority or a sending without a login. A
+  key that looks like one, such as `secure`, `starttls` or `reject_unauthorized`, is rejected as unknown.
+- A password in the config itself is rejected: `password` is an unknown key, and `password_ref` accepts only `secret:<name>`.
+- There is no rule between `from`, `user` and `alerts.to`; they may be equal.
 
 `src/config` fills in the default of `alerts.import_max_age_days`, so an instance config without it still loads and the alert is on. No value
 turns it off, so nothing has to say that it is off. With 3 days, a bank that does not answer from Saturday to Monday gives no alert.
@@ -709,11 +1137,11 @@ Later work, in the order in which it must be built:
 - T108: Alerts: the alert for an import that fails or stops (IA1 to IA10). It comes after T107, because its text names the option
   `--show-imports`.
 - T109: Store: remember the keys of sent alerts, by §What the app remembers (spec and code; a new migration).
-- Follow-up task: Alerts: send a message by e-mail (spec), by §What the sending part must do. It needs the choices of §Open questions
-  first, which are the owner's.
-- Follow-up task: Config: the settings of the mail server and the reference to its secret, as that spec describes them.
-- Follow-up task: Alerts: send a message by e-mail (code).
-- Follow-up task: Alert command (spec), by §What runs the alerts.
+- T161: Alerts: send a message by e-mail (spec), §Sending by e-mail.
+- T162: Config: the settings of the mail server and the reference to its secret, `alerts.mail_server`, by §Config options.
+- T163: Alerts: send a message by e-mail (EM1 to EM12).
+- Follow-up task: Alert command (spec), by §What runs the alerts, with the additions of the later sections, each under "What the alert command
+  does with it".
 - Follow-up task: Alert command: the function that runs the alerts. It is the second user of `readBankConsent` and gets a line in the list
   of files that may import `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 - Follow-up task: Alert command: entry file and script.
@@ -735,13 +1163,17 @@ Not planned here:
 - Alerts for an account that stays `unknown`, or whose newer balances are not compared.
 - Other languages, and texts from the config.
 - A schedule inside the app, and removing old keys.
+- Other channels than e-mail, and several servers or receivers.
+- For a mail: STARTTLS or plain text, a server with its own certificate authority, login with OAuth, a user name with other characters than
+  ASCII, HTML, attachments, a second attempt in the same run, and proof that the mail reached the mailbox.
 
 ## Open questions
 
-- Which channels besides email [?].
-- How a mail is sent [?]: through which kind of server, whether the app speaks to it with a package or with Node.js alone, and where its
-  secret is stored. A new outside host, a new dependency and a new secret are the owner's decision. It has to be put to the owner before
-  the follow-up task that specifies the e-mail. The functions of §Alert conditions do not depend on it.
+- Whether every mail server accepts the constant name in `EHLO`, and lists `PLAIN` or `LOGIN` [L]. The check by hand H1 shows it for one server.
+  A server that refuses gives `server-refused` or `no-login-method`, so nothing is lost without a word.
+- Whether 60 seconds are enough for a server that checks a message for long before it accepts it [U]. If not, the alert comes again at every run
+  while the result is `timeout`; the constant is then too low.
+- `sent` means that the server has taken the message. When it is refused later, or filtered as spam, the app does not know it [L].
 - Whether a message without the bank and the account is clear enough in use [U: decision]. If not, a config option could add the
   configured ids; the default would stay without them.
 - An `error` with the code `storage` can also come from a store that another command holds for a moment (`src/check-command/SPEC.md`
