@@ -495,4 +495,6 @@ Not part of this module:
 - Nothing tells the user of the app that a service failed or that a timer is off [U]. Until the alert command is started by a service, they look
   themselves (T126).
 - Whether an hour is the best distance between two sequences shows in use [U]. It can be changed in a drop-in.
+- DP9 counts only the aggregator, the one route that the import command has. The task that gives it another route also checks the longest time of that
+  route against `TimeoutStopSec=` of the import, and adds it to DP9 [U].
 - Whether `LimitCORE=0` also holds for a program of the machine that collects crash reports depends on that program [L].

@@ -63,12 +63,12 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, blocked: the proof of the tests in the runner does not accept systemd files (the OWNER line under Decisions).
-- **Done:** the SPEC of T124 made exact where a test needed it (form of a line, how the tests read the files, the order for DP3, the units for DP9, the
-  generated paths), and DP1 to DP12 copied here. Commit: `T125: hand-off spec`.
-- **Next step:** the owner answers the OWNER line. With the recommended answer, the runner change is merged to `main` first, and this SPEC needs no
-  further change: the spec phase can then end as done and go to its gate.
-- **Failing checks:** none known; no code changed, so no test was run. That the proof refuses these files was read in the script, not tried.
+- **Phase and state:** spec, blocked: the SPEC is ready, but this branch needs the newest `main` before its tests phase (the OWNER line under Decisions).
+- **Done:** the SPEC of T124 made exact where a test needed it, and DP1 to DP12 copied here (first session). The second session found that the runner
+  change is on `main` (#315), compared `main` with what the criteria rely on, and added one open question to the SPEC. Commits: `T125: hand-off spec`.
+- **Next step:** the owner merges `main` into this branch and unblocks the task. Then check that `isCode` in `scripts/prove-tests.mjs` names `systemd`,
+  remove the OWNER line, and end the spec phase as done: the SPEC needs no further change.
+- **Failing checks:** none known; no code changed, so no test was run. That the older script refuses these files was read in the script, not tried.
 - **Files changed:** `src/deployment/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -81,10 +81,13 @@ Not in this task:
 
 Decided in the spec phase, without an interview:
 
-OWNER: May the proof of the tests accept systemd files as implementation? `isCode` in `scripts/prove-tests.mjs` takes only script files under `src/` and `config/example.json`, both for the throwaway implementation and for the faults. The tests of this task read `.service`, `.timer` and `.target` files that do not exist before the implement phase, so they can never be proven and the task cannot pass its tests phase. Recommended: yes, in a change of its own on `main` before this task goes on: let `isCode` also accept `src/<module>/systemd/*.service`, `*.timer` and `*.target`, with a test in `tests/runner/prove.test.mjs` for a file that is accepted and one that is still refused.
+OWNER: Will you merge the newest `main` into the branch of T125 before its tests phase? The proof of the tests accepts systemd files on `main` since #315, but this branch still has the older `scripts/prove-tests.mjs`. `pnpm test:prove` in the tests phase runs the script of the branch, the runner merges `main` only at the merge gate, and a session may not merge. Recommended: yes, by hand, with the `docs/STATUS.md` of `main` where that file conflicts (the only conflict on 2026-12-29); then unblock the task. Unblocking without the merge does not solve it.
 
-- What the proof accepts was read on 2026-12-28 in `scripts/prove-tests.mjs` (`isCode`, `readFaults`, `prove`), and that the tests phase needs the proof in
-  `scripts/task.mjs`. [V]
+- The first question, whether the proof may accept systemd files as implementation, is answered: yes. `isCode` on `main` accepts `.service`, `.timer` and
+  `.target` files in `src/<module>/systemd/`, with a test (#315). The seven files of the SPEC have such paths. Read on 2026-12-29, not run. [V]
+- `main` has changed nothing that the criteria rely on: the four scripts of DP2, and the values of `adapters.enable_banking` and `actual` for DP9, are
+  the same as on this branch. Compared on 2026-12-29. [V]
+- The config on `main` also has `adapters.sb1`. DP9 leaves it out, because the import command has no route for it yet; the SPEC has an open question. [U]
 - Not chosen as a way around it: a program that writes the files, because the SPEC says that the module holds no program; tests that pass while the files are
   missing, because they prove nothing; and the type `chore`, because that has no tests phase and no security review. [U]
 - DP1, DP3, DP5 and DP9 have a clearer text and are not loosened: DP1 names the values too, the order of DP3 is defined above the criteria, DP5 allows
