@@ -54,8 +54,10 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       Over every route, the page calls no writing method of the store for the baseline.
 - [ ] W132 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
       `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
-      then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
-      after the lock is gone the next load works.
+      then has a `data-value` element. A `storage` error of the scenario repository still gives 500 with `storage-error`, and then
+      neither the baseline file nor `stored` is called (example S9). With `runPlannerWeb`: a stored loan balance that is not valid
+      gives the `stored-invalid` line, and while another connection holds an exclusive lock from before the request, the list page
+      is that 500 page. After the lock is gone the next load works.
 - [ ] W133 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
 - [ ] W134 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
       and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
@@ -77,17 +79,22 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate (round 2).
+- **Phase and state:** spec phase done; repaired again after a no of the spec gate, and waits for it.
+- **Repaired last (S5, W132 on a locked store):** the scenarios are in the same store and are read first, so a lock from before the request gives today's 500 page with `storage-error`, not the
+  `storage` line. § Startup and reading (T132) has a table of which read meets the lock. § Errors and log, § Routes (Writes) and W15 say whose `storage` error they mean. W132 has cases that can occur,
+  with the new example S9. No approved test changes by this. Only `src/planner-web/SPEC.md`, this file and `docs/STATUS.md` changed. Commit: `T132: hand-off spec`.
 - **Repaired after round 1:** the SPEC now says where the current day is worked out (`day.ts`, W130, example S8), and § Existing rules and approved tests that change names
   the three approved tests, the rules of `src/config/SPEC.md` and the shared helper that the change touches. The older rules of the page's own SPEC are amended where they stand.
-- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W128 to W139, four invariants, examples S1 to S8,
+- **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W128 to W139, four invariants, examples S1 to S9,
   two config fields, the follow-up tasks and three open questions. `src/planner-web/CLAUDE.md` has the import rule and one invariant. The lines about the page in `src/planner-baseline/SPEC.md` § Out of
   scope agree with it. No new fact was needed. Commit: `T132: hand-off spec`.
 - **Merged with `main` on 2026-12-29:** the investment pages (T141) already use W116 to W127, so the criteria here moved from those ids to W128 to W139, with the same text. Both sections are in the
   SPEC. Commits from before the merge use the old ids. Commit: `T132: merge main, and new ids W128 to W139 for its criteria`.
 - **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of
   `src/planner-baseline` are built.
-- **Failing checks:** none from this change. After the merge every part of `pnpm check` was run. All pass but `pnpm test`, where only the 9 tests of B11 and B14 in `src/actual-sync` fail, which
+- **Failing checks:** none from the last repair. Every part of `pnpm check` was run after it. All pass but `pnpm test`, where only the 9 tests of B11 and B14 fail, as before (known in the AI sandbox only).
+  `format:check` failed once on an empty placeholder file of the sandbox, which is not in the repository and is only there while a background command runs; the repository's own folders pass.
+- **Checks before the last repair:** after the merge every part of `pnpm check` was run. All pass but `pnpm test`, where only the 9 tests of B11 and B14 in `src/actual-sync` fail, which
   `docs/STATUS.md` lists as failing inside the AI sandbox only; they were not run outside it here.
 - **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/adr/0010-planner-page-access.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
 
@@ -108,6 +115,8 @@ Taken in the spec phase, without an interview (unattended run); each is the reco
 - `planner_web.baseline_path_ref` stays required. With stored data the file holds what is entered by hand, and a missing file is an error and not an empty list, because the budget could otherwise
   look better than it is. [U]
 - An error in the stored data is shown. The page never goes on with the file alone. [U]
+- A lock that stops the scenario read keeps today's 500 page, and only a failed read in `stored` is a baseline error. The order of the reads stays: without the scenarios there is nothing to show or
+  repair. [U] That the scenarios are read first, and the 500, are today's behaviour. [V] (read in `src/planner-web/scenarios.ts`, `preview.ts` and the test of W15)
 - The page gets the stored part as an optional injected function, and declares its types again with the same shape, as for the ports of the store. So only `run.ts` gets a new import. [U]
 - The current day is worked out in a new internal file `src/planner-web/day.ts` with `Intl`, because no module that `run.ts` may import exports such a function, and `new Date` stays forbidden outside
   the entry files. A shared function in `src/core` would be a change to another module for a third copy of a few lines. [U]

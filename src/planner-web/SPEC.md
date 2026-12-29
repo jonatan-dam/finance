@@ -502,8 +502,9 @@ Handler rules:
 - **Writes**: the handler builds the new `Scenario` and checks
   `parseScenario(serialiseScenario(s))`. Any issue gives **422**, and nothing is written. Otherwise it
   calls the repository. A `revision-conflict` gives **409**: a page saying the scenario changed
-  elsewhere, with a link to reload it. A `not-found` gives **404**. A `storage` error gives **500**
-  with the event `storage-error`. A `revision` that is missing or not an integer ≥ 1 gives **422**.
+  elsewhere, with a link to reload it. A `not-found` gives **404**. A `storage` error of the scenario
+  repository, on a read or a write, gives **500** with the event `storage-error`. (T132: stored data for the
+  baseline that cannot be read is a baseline error instead, § Baseline from stored data.) A `revision` that is missing or not an integer ≥ 1 gives **422**.
 - **Order of checks on an existing scenario**: `get` (404 if not found), the shape of `revision`
   (422), the posted against the stored revision (409), a readable document (422), the baseline and
   current changes where the route needs them (422), the fields (422), then the repository call, which
@@ -1708,14 +1709,24 @@ Per request that needs the baseline (the same requests as today):
 - Nothing is written to the store, also on a GET.
 
 **While an import writes to the same store**: a store call waits at most `STORE_BUSY_TIMEOUT_MS` for the lock and
-then gives `storage`, which the page shows as an error. It does not try again by itself. The reads of one
-request are not one transaction, so an import between two of them can give a page that has the new records of
+then gives `storage`. The page does not try again by itself. The scenarios are in the same store and are read
+first: `list` on the list page, `get` on every other route that needs the baseline (§ Routes, Order of checks).
+The baseline file and `stored` come after that. So the answer depends on which call meets the lock:
+
+| The lock stops | Answer |
+|---|---|
+| the scenario read | as before T132: 500 with the event `storage-error`, "The scenarios are not available." on a page, and `refused` `internal` from a JSON route. The baseline file is not read and `stored` is not called |
+| a read in `stored`, because the lock began after the scenario read | the `storage` line of § Errors and log, with its statuses and the event `baseline-error` |
+| the write of `edits` or `change-add`, after both reads | as before T132: 500 with the event `storage-error`, and nothing is written |
+
+When the lock is gone, the next load works. The reads of one request are not one transaction, so an import between two of them can give a page that has the new records of
 one account but not yet those of another; one side of a transfer can then count as spending until the next page load.
 `src/planner-baseline` reads the imported day before the records, so no month counts as complete too early.
 
 #### Errors and log (T132)
 
-The problems are baseline errors like those of § Pages: the same statuses (200 on the list, compare and
+These are the problems that `stored` gives. A `storage` error of the scenario repository is not one of them: it
+keeps its 500 and `storage-error` (§ Routes). The problems are baseline errors like those of § Pages: the same statuses (200 on the list, compare and
 change-form pages, 422 where a write or a preview needs the baseline), the same event `baseline-error`, and in
 the JSON routes `baseline-error` with the same line. Repairs work. No new event, key or status is added.
 
@@ -1883,7 +1894,7 @@ of their configs has `stored_baseline`.
 - "no computed import, …; process and the clock only in the two entry files" holds unchanged, since `day.ts` has no
   `new Date` and no `Date.now`. So does the test on literals that equal a value in `data/`.
 - The older rules of this SPEC that change are amended where they stand, marked T132: § Purpose, § Used from other modules,
-  § Pages (list page), the table of display forms in § Scenario page, § Layout, W1, W23, W72, W78, and the invariant on
+  § Routes (Writes) and W15 (both now only say that their `storage` error is that of the scenario repository), § Pages (list page), the table of display forms in § Scenario page, § Layout, W1, W23, W72, W78, and the invariant on
   money values. Apart from those of W1, their tests hold unchanged, because their pages have no `stored`.
 - Shared helpers and fixtures: `setUp` in `tests/helpers/planner-web.ts` gets an optional `stored`; without it, it does the
   same as before. `fixtures/config/valid.json` and `setUpStartup` do not change: a startup test adds `planner_baseline`,
@@ -1958,7 +1969,8 @@ Scenario operations
 - [ ] W14 The edits form locks the filled fields and unlocks the empty ones. It reads only the
       current categories, and drops edits for categories no longer in the plan.
 - [ ] W15 When `create` answers `already-exists`, a new id is drawn; after `SCENARIO_ID_ATTEMPTS`
-      failures the response is 500. A `storage` error gives 500 with the event `storage-error`.
+      failures the response is 500. A `storage` error of the scenario repository gives 500 with the event
+      `storage-error` (T132: one of `stored` is a baseline error, W132).
 
 Pages
 - [ ] W16 No HTML response body of any route, error pages included, contains `<style`, a
@@ -2438,8 +2450,10 @@ Page tests pass a fake `stored`. Startup tests use a synthetic store that the te
       Over every route, the page calls no writing method of the store for the baseline.
 - [ ] W132 Each problem in the table gives its line on the list, compare and change-form pages with 200, 422 for `edits` and
       `change-add` with nothing written, and the JSON routes' `baseline-error` with that line. The event is `baseline-error`. No page
-      then has a `data-value` element. With the store locked by another connection, the page shows the `storage` line, and
-      after the lock is gone the next load works.
+      then has a `data-value` element. A `storage` error of the scenario repository still gives 500 with `storage-error`, and then
+      neither the baseline file nor `stored` is called (example S9). With `runPlannerWeb`: a stored loan balance that is not valid
+      gives the `stored-invalid` line, and while another connection holds an exclusive lock from before the request, the list page
+      is that 500 page. After the lock is gone the next load works.
 - [ ] W133 The list page with view V has the status, the months line and exactly the rows, cells and lines of example S1, in that order.
 - [ ] W134 Each origin, note, `absent` reason, `months` kind, `doubtful` reason and rate source gives its text, with every rate label `V`, `L`, `U`
       and `?` shown unchanged. Fewer months than wanted, and `historyMonths` below the number of months, give their texts, and a category row has
@@ -2874,6 +2888,14 @@ Each of these is applied to V alone. S2 to S4 are rows of E3 there:
 | 2030-07-14T22:00:00.000Z | 2030-07-15 | 2030-05-31 |
 
 `daysBefore("2028-03-01", 1)` is `2028-02-29`, and `daysBefore("2030-03-01", 1)` is `2030-02-28`.
+
+**S9**, a store that cannot be read, for GET `/`:
+
+| Case | Status and event | Text | Calls |
+|---|---|---|---|
+| `scenarios.list` gives `storage` | 500, `storage-error` | `The scenarios are not available.` | neither the baseline file nor `stored` |
+| `scenarios.list` succeeds; `stored` gives `storage`, part `records`, id `acc-001` | 200, `baseline-error` | `Stored data could not be read (records of acc-001). Reload the page to try again.`, and the list of scenarios | the file once, then `stored` once |
+| the next request, where all succeed | 200, null | `Baseline loaded from stored data and the baseline file` | the same |
 
 ## Config options
 
