@@ -53,8 +53,9 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commit "T164: hand-off plan"). The task can be built as specified; no test looks wrong.
+- **Done before, frozen now:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
   - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
   - `src/loan-command/payments.lines.test.ts`: LY4 to LY7, LY9 and LY10, with V1 to V8 in both forms.
   - `src/loan-command/payments.calls.test.ts`: LY8 (order and number of calls, an import between the two reads), the exceptions of LY6, LY9 and LY12, and LY11 with an unexpected error.
@@ -64,9 +65,9 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
   - `src/loan-command/loan-command.exports.test.ts` (approved, changed only as T152 states): LY1.
   - `tests/helpers/loan-command.ts` (approved, only `USAGE` changed as T152 states) and `tests/helpers/loan-payments.ts` (new): records, import states and the examples.
 - Proof: 96 tests in 7 files pass with the throwaway implementation. Shown to fail: 90 on the stubs, 1 on 13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the property test on the order of the records (1.3 s; its limit is 120 s).
-- **Next step:** the plan phase, from the SPEC and these tests.
-- **Failing checks:** `pnpm test`: the new tests, LC1/LY1 (functions used), LC2 and the usage test of LE4 fail until `payments` is built, as intended. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
-- **Files changed:** the test and helper files above, `docs/STATUS.md`, this file.
+- **Next step:** the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 109 tests in `src/loan-command` fail until `payments` is built, as intended (the new tests, LC1/LY1, LC2 and the usage test of LE4). 9 more fail in `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only. `pnpm typecheck` and `pnpm lint` pass. `pnpm check` was not run as a whole.
+- **Files changed:** `docs/tasks/T164-plan.md`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: two unclear records of a loan have the same matchers in `notFound`, but one has another loan as a candidate too. Do they share one unclear line? Recommended: no; the part `, also <loan>` belongs to why a record is unclear, so they get a line each, and no line names a loan for a record that does not fit it. No test decides this.
 
 ## Decisions and assumptions (with labels)
@@ -87,6 +88,11 @@ Decided in the tests phase, in an unattended run:
 - The lines of V3 to V7 with `--show-amounts`, which the SPEC does not write out, were worked out from its rules and from V2, and hold with the functions too. [U]
 - A `RangeError` from `findLoanPayments` is an unexpected error, because the SPEC names `out-of-range` only for dividing, missing days and totals. [U]
 - A pending or vanished record with a booking date does not start the covered days, because the SPEC says `booked`. [U]
+
+Decided in the plan phase, in an unattended run:
+- Unclear records with the same `<why>` but other candidates get a line each, as the SPEC-QUESTION above recommends. It is also the one open question of the plan. [U]
+- The totals of the years are computed in both forms, although plain `payments` does not print them, because both forms must give the same exit code (V7). [V] (`src/loan-command/SPEC.md` § Start of `payments`, § Synthetic examples)
+- The start of `show` is used for `payments` as it is, and three new files hold the reading, the calls and the lines. [U]
 
 ## Before first use
 - With the user's own data, outside this repository: check that the payments on each configured loan are recognised, above all with a `kid` rule, and that no other record is shown as one. Never by an AI session.
