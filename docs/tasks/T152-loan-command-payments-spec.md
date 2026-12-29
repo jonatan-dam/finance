@@ -66,7 +66,7 @@ For the follow-up task that builds `payments`. V1 to V9 are in § Synthetic exam
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loan-command/SPEC.md` § Payments with LY1 to LY12, invariants, examples V1 to V9, the approved tests that change, § Out of scope and § Open questions; the rules in the module's `CLAUDE.md`; the entry in `src/loans/SPEC.md` § Out of scope.
 - **Next step:** the spec gate. After the merge, create the two follow-up tasks of § Out of scope in their order: the command, then the runbook.
 - **Failing checks:** none known; no test or check was run, because only text changed.
