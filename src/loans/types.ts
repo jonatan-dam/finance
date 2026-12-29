@@ -1,7 +1,8 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
 // input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035),
-// Extra payments and payment holidays (T037) and Dated plan in the schedule from config (T040).
-import type { Money, Rate, RoundingMode } from "../core/index.js";
+// Extra payments and payment holidays (T037), Dated plan in the schedule from config (T040) and Monthly
+// balances (T143).
+import type { IsoDate, Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
 /** How the principal is repaid: equal total payments (annuity) or equal principal parts (serial). */
@@ -147,3 +148,45 @@ export type PlannedScheduleRow = ScheduleRow & {
   readonly capitalised: Money; // interest added to the balance (full holiday), else 0
   readonly holiday: HolidayKind | null; // null on a regular row
 };
+
+// ---- Monthly balances (T143) ----
+
+/** What is stored for one entry. `balance` is the debt on `day`, ≥ 0; null withdraws what was entered for `day`. */
+export type LoanBalanceDocument = {
+  readonly version: 1;
+  readonly loanId: string;
+  readonly day: IsoDate;
+  readonly balance: Money | null;
+};
+
+/** The balance that counts for one loan on one day; ≥ 0, and 0 is a loan that is paid off. */
+export type LoanBalance = {
+  readonly loanId: string;
+  readonly day: IsoDate;
+  readonly balance: Money;
+};
+
+/** Why an entry is refused. It holds no value that was entered. */
+export type LoanBalanceInputError =
+  | { readonly kind: "invalid-input"; readonly field: "balance" | "day" }
+  | { readonly kind: "day-in-future" };
+
+/** One balance next to the forecast from the balance before it (`from`). */
+export type LoanBalanceComparison =
+  | { readonly kind: "first"; readonly balance: LoanBalance }
+  | {
+      readonly kind: "no-forecast";
+      readonly balance: LoanBalance;
+      readonly from: LoanBalance;
+      readonly error: LoanScheduleError; // unchanged from loanScheduleFromConfig
+    }
+  | {
+      readonly kind: "compared";
+      readonly balance: LoanBalance;
+      readonly from: LoanBalance;
+      readonly rows: number; // schedule rows counted, ≥ 0
+      readonly expected: Money; // what the forecast gives on balance.day, ≥ 0
+      readonly difference: Money; // entered − expected; above 0: more debt than forecast
+      readonly large: boolean; // |difference| is above the loan's tolerance
+      readonly rateSteps: readonly RateStep[]; // the rate steps of the counted rows
+    };

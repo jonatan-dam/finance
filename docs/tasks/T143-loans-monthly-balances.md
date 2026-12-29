@@ -55,13 +55,29 @@ From `src/loans/SPEC.md` § Acceptance criteria, Monthly balances (T127). The ta
       invariant over the loans, series and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, ready for the spec gate.
-- **Done:** § Monthly balances of `src/loans/SPEC.md` checked against the store part (T128), the tolerance (T142) and the schedule code; a few rules made
-  clearer (see Decisions); MB1 to MB12 copied to this file. Commit: `T143: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for MB1 to MB12 with the examples MN, MR, ML, MY and MC and the T127 invariants. Of the approved
-  tests only the list of runtime exports in `src/loans/amortisation.exports.test.ts` changes.
-- **Failing checks:** none known. No code changed, so no test was run.
-- **Files changed:** `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done, ready for the tests gate.
+- **Done:** the interface of the five functions and four types, and tests for MB1 to MB12. Commit: `T143: hand-off tests`.
+- **Next step:** the tests gate, then the plan phase. The functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with
+  re-exports, and removes the imports and the lint comment that only the interface needs.
+- **Failing checks:** `pnpm test`: the new tests fail until the functions are built, as intended. Types, lint, `fixtures:check`, `secrets:scan` and
+  `public:check` pass. The format is right in `src` and `tests`; `pnpm format:check` as a whole reports an error in the AI sandbox only, on a placeholder file
+  that it cannot read.
+- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.*.test.ts` (seven files),
+  `tests/helpers/monthly-balances.ts`, `docs/STATUS.md`, this file.
+
+The tests:
+  - `src/loans/amortisation.exports.test.ts`: MB1, the runtime exports. Only the approved list grew, by the five functions; its source checks (N10, A16) cover
+    the new code too.
+  - `src/loans/monthly-balances.exports.test.ts`: MB1, every exported name with the types, the four types and the five signatures.
+  - `src/loans/monthly-balances.entry.test.ts`: MB2 (MN1 to MN4) and MB3 (MN5 to MN9), with the limits of a Money and of a date.
+  - `src/loans/monthly-balances.stored.test.ts`: MB4 (MR1 to MR6) and MB5 (MR7, and more documents that the rules refuse).
+  - `src/loans/monthly-balances.pick.test.ts`: MB6 (ML1 to ML4) and MB7 (MY1 to MY8, the last days of the year, and the fields that are not read).
+  - `src/loans/monthly-balances.compare.test.ts`: MB8 (MC1 to MC8), MB9 (MC9 to MC13), MB10 (MC14 to MC19, and more late extras) and MB11 (MC20 to MC28).
+  - `src/loans/monthly-balances.arguments.test.ts`: MB12, the thrown errors, what `loanScheduleFromConfig` throws, and arguments that are frozen and not changed.
+  - `src/loans/monthly-balances.properties.test.ts`: MB12, one or more properties for each T127 invariant, and one that follows the comparison rules.
+  - `tests/helpers/monthly-balances.ts` has the loans C and C31 of the examples and the generated cases.
+- Proof: 187 tests in 8 files pass with the throwaway implementation. Shown to fail: 168 on the stubs, 2 on 40 deliberate faults, 9 by the type check only.
+  Not checked (names that existed before): 8. Slow (over 1 s): none.
 
 ## Decisions and assumptions (with labels)
 - § Monthly balances was approved with T127, so the spec phase copies MB1 to MB12 and changes the section only where it is wrong or not clear. [U]
@@ -81,3 +97,11 @@ Decided in the spec phase, without an interview:
 - Where an MC row does not state `difference` or `large`, they follow from comparison rule 6. [U]
 - The MC numbers were not computed again in this phase: the guard allows this role no scratch script. T127 computed them with `loanScheduleFromConfig`, and
   the files that compute a schedule have not changed since T040, which is before T127. [V] (git log)
+
+Decided in the tests phase:
+- Every example of the SPEC agreed with its rules when it was run, the MC numbers included; no question for the SPEC came up. [V] (`pnpm test:prove` on
+  2026-12-29)
+- The examples stand in the test files, as for the other loans tests, and not in a fixture file. All of them are invented. [U]
+- `tests/helpers/monthly-balances.ts` has its own `deepFreeze`. The one in `tests/helpers/reconcile.ts` loads a helper that sets another seed and only 50 runs
+  for fast-check in the whole test file. [V] (read in `tests/helpers/scenarios.ts` on 2026-12-29)
+- The property test of the year end puts an extra near the end of the year into most loans, because the loans of D18 rarely have one there. [U]
