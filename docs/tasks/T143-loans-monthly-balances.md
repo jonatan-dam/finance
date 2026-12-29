@@ -55,15 +55,16 @@ From `src/loans/SPEC.md` § Acceptance criteria, Monthly balances (T127). The ta
       invariant over the loans, series and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T143-plan.md`, 6 steps, no open questions. Commit: `T143: hand-off plan`. Before it: `T143: hand-off spec`, `T143: hand-off tests`.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan: the new file `src/loans/monthly-balances.ts` with `createLoanBalance`. The
-  functions in `src/loans/index.ts` throw "not implemented"; the implementation replaces them with re-exports, and removes the imports and the lint comment
-  that only the interface needs.
-- **Failing checks:** `pnpm exec vitest run src/loans`: 168 tests in 6 files fail on the stubs until the functions are built, as intended; 940 pass.
-  `pnpm typecheck` passes. The other checks were not run in this phase. `pnpm format:check` as a whole reports an error in the AI sandbox only, on a
-  placeholder file that it cannot read.
-- **Files changed:** in this phase `docs/tasks/T143-plan.md`, `docs/STATUS.md` and this file. In the tests phase `src/loans/index.ts`, `src/loans/types.ts`,
+- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Done:** the five functions. Commits: `T143: make the document for an entered loan balance`, `T143: read the stored balances of a loan`,
+  `T143: pick the balance for a day and for the end of a year`, `T143: compare each loan balance with its forecast`.
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** none in `src/loans` (1108 tests pass). `pnpm check` was run in parts, because it stops at the first failing part in the AI sandbox.
+  `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass. `test`: 15163 pass and 9 fail, all of them B11
+  and B14 of `src/actual-sync`, known to fail in the sandbox only. `format:check` fails only on a placeholder file that it cannot read;
+  `pnpm exec biome ci src tests` passes. A full `pnpm check` outside the sandbox was not run.
+- **Files changed:** in this phase `src/loans/monthly-balances.ts` (new), `src/loans/index.ts`, `docs/STATUS.md` and this file. In the plan phase
+  `docs/tasks/T143-plan.md`. In the tests phase `src/loans/index.ts`, `src/loans/types.ts`,
   `src/loans/amortisation.exports.test.ts`, `src/loans/monthly-balances.*.test.ts` (seven files) and `tests/helpers/monthly-balances.ts`.
 
 The tests:
@@ -111,3 +112,6 @@ Decided in the plan phase:
 - The five functions go in one new internal file, `src/loans/monthly-balances.ts`, and no schedule file changes. [U]
 - `rows` is counted with the month helpers of `src/loans/schedule-input.ts`, which `src/loans/dated-plan.ts` also uses to give an extra its row. So an extra is
   either on a counted row or late, never both. [V] (read in the code on 2026-12-29)
+
+Decided in the implement phase:
+- No deviation from the plan. The message about a wrong `year` states its limits as fixed text; the lint rules refuse numbers in a template text. [V]
