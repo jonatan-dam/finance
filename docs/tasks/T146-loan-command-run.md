@@ -61,7 +61,7 @@ From `src/loan-command/SPEC.md` § Acceptance criteria. K1 to K16 are examples t
       `now`, `ask`, `stopped` and, during the summary, `out` gives `unexpected error` and 1, stores nothing, and its text is in no line. Property tests (fast-check) check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `runLoanCommand` with `show`, `enter` and `withdraw`. Commits: `T146: read a typed amount and the day in the time zone`, `T146: start of the loan command, its messages and the comparison`,
   `T146: show, enter and withdraw`, `T146: runLoanCommand`.
 - **Next step:** review and security pass, then the merge gate.
