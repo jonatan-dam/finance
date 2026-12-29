@@ -4,7 +4,7 @@
 // schedule from config (T040) and Monthly balances (T143; its functions are an interface here until they
 // are built). Payment detection and Year-end check are not built yet and export nothing.
 import type { LoanConfig } from "../config/index.js";
-import type { IsoDate, MoneyResult } from "../core/index.js";
+import type { IsoDate } from "../core/index.js";
 import type { FactIndex } from "../facts/index.js";
 import type { LoanBalance, LoanBalanceComparison } from "./types.js";
 
@@ -55,17 +55,9 @@ export {
   plannedScheduleFromPayment,
 } from "./planned.js";
 
-export { createLoanBalance } from "./monthly-balances.js";
+export { createLoanBalance, readLoanBalances } from "./monthly-balances.js";
 
 /* eslint-disable @typescript-eslint/no-unused-vars -- interface stubs: nothing uses the arguments yet */
-
-/** Check the stored documents of one loan, in the order in which they were added, and return the balance that counts for each day, ascending by day. */
-export function readLoanBalances(
-  loan: LoanConfig,
-  documents: readonly unknown[],
-): MoneyResult<readonly LoanBalance[], { readonly kind: "stored-invalid" }> {
-  throw new Error("not implemented");
-}
 
 /** The newest balance on or before `day`, or null when there is none. */
 export function latestLoanBalance(
