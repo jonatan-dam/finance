@@ -1,7 +1,7 @@
 # src/loan-command
 
 Purpose: Composition root for the balances of the loans: config, facts, the two store secrets and the store; shows the newest balance of each loan next to its
-forecast, and enters or withdraws a balance after questions in the terminal. Not built yet (T144 is the spec).
+forecast, and enters or withdraws a balance after questions in the terminal. T144 is the spec, T146 builds the function; nothing starts it until the entry file is built.
 Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imported from outside).
 
 ## Invariants

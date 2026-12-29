@@ -12,7 +12,7 @@ of it and computes no amount.
 
 The command comes in parts, each tested and merged on its own:
 
-1. `runLoanCommand`, with everything from the process injected (§ Loan command). T144 specifies it; it has no code yet.
+1. `runLoanCommand`, with everything from the process injected (§ Loan command). Specified by T144, built by T146.
 2. The entry file, the `package.json` script and the runbook (§ Out of scope).
 3. The payments on a loan (§ Out of scope).
 
@@ -308,7 +308,7 @@ once it is built, its entry file.
 
 ### Loan command (T144)
 
-T144 wrote no code; the task that builds `runLoanCommand` meets these criteria. Tests use temporary directories for the config, the secrets and a
+T144 wrote no code; T146 builds `runLoanCommand` and meets these criteria. Tests use temporary directories for the config, the secrets and a
 real store, a synthetic facts file, and a stand-in for `ask` that gives prepared answers and records the prompts. No test uses the internet, a real
 key or the instance config. K1 to K16 are the examples below.
 
@@ -365,7 +365,7 @@ All values are invented. The config has the loans `loan-c` and `loan-q`, in this
 `example.loan_rate.p1` (6 `percent_per_year`, 2030-01-01 to 2030-01-31, label L) and `example.loan_rate.p2` (unknown, 2030-02-01 to 2030-03-31, label ?). `now` is 2030-04-05T12:00:00Z unless stated.
 
 A stored entry is written `day: øre`, in the order in which it was added. Lines on `err` are shown without `finance loans: `. Answers are in the order in which they are given. The comparisons with a forecast were computed with the
-functions of `src/loans` in the spec phase [L].
+functions of `src/loans` in the spec phase of T144, and again in that of T146 [L].
 
 **Stored S**: `loan-c` 2030-01-31: 1 100 000 and 2030-02-28: 1 015 000; `loan-q` 2030-02-10: 1 100 000 and 2030-02-28: 1 000 000.
 
@@ -422,7 +422,7 @@ and `maxScenarioBytes` are technical constants; the last two are chosen in the p
 Later pieces, in the order in which they must be built:
 
 - The line about loan balances in the output of the restore command, needed before this command is used: done in T145 (`src/backup-command/SPEC.md` § Output of a restore).
-- Follow-up task: Loan command: the function (LC1 to LC12).
+- The function (LC1 to LC12): built by T146.
 - Follow-up task: Terminal: the questions of the consent command in a module of their own. `src/consent-command/terminal.ts` and its tests move to a module with an `index.ts`, without a change in behaviour, so
   that both entry files use the same code (§ Open questions).
 - Follow-up task: Loan command: the entry file and the script. It specifies and builds `main.ts` and `pnpm finance:loans`, with the start checks of the other commands (ADR 0017) and its check by hand,
