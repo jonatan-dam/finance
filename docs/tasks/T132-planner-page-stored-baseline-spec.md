@@ -83,10 +83,12 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
 - **Done:** `src/planner-web/SPEC.md` has the section Baseline from stored data (types, startup, errors, what the pages show, saved scenarios, demo), W128 to W139, four invariants, examples S1 to S8,
   two config fields, the follow-up tasks and three open questions. `src/planner-web/CLAUDE.md` has the import rule and one invariant. The lines about the page in `src/planner-baseline/SPEC.md` § Out of
   scope agree with it. No new fact was needed. Commit: `T132: hand-off spec`.
+- **Merged with `main` on 2026-12-29:** the investment pages (T141) already use W116 to W127, so the criteria here moved from those ids to W128 to W139, with the same text. Both sections are in the
+  SPEC. Commits from before the merge use the old ids. Commit: `T132: merge main, and new ids W128 to W139 for its criteria`.
 - **Next step:** the spec gate. Then the follow-up tasks of `src/planner-web/SPEC.md` § Out of scope, in that order: the config option first, and the page's code only after the building, reading and debts of
   `src/planner-baseline` are built.
-- **Failing checks:** none from this change. The types and `pnpm public:check` pass. In the full test suite only the 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as
-  failing inside the AI sandbox only; they were not run outside it here. Lint and the format check were not run, because only Markdown changed.
+- **Failing checks:** none from this change. After the merge every part of `pnpm check` was run. All pass but `pnpm test`, where only the 9 tests of B11 and B14 in `src/actual-sync` fail, which
+  `docs/STATUS.md` lists as failing inside the AI sandbox only; they were not run outside it here.
 - **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `docs/adr/0010-planner-page-access.md`, `docs/tasks/T132-planner-page-stored-baseline-spec.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
