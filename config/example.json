@@ -105,7 +105,8 @@
         "payee_name_contains": "EXAMPLE MORTGAGE",
         "from_account": "acc-001"
       },
-      "balance_entry": "monthly_manual"
+      "balance_entry": "monthly_manual",
+      "balance_tolerance_ore": 20000
     }
   ],
   "tax": {

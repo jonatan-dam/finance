@@ -1074,6 +1074,51 @@ A misspelled key gives an issue at the unknown key, and one more at the field th
 - A matcher that also fits the payments of a loan, and any relation to `loans[].detection`.
 - The section with or without `planner_web`.
 
+<a id="loan-balance-tolerance"></a>
+
+### Loan balance tolerance
+
+Specified in T142. This is the instance-config field that `src/loans/SPEC.md` § Config options (T127) defines for the comparison of
+an entered balance with the forecast: the largest difference that is not called large. It is set per loan. Config validates the
+amount and returns it. It compares no balances; `compareLoanBalances` in `src/loans` does that (T143).
+
+```ts
+/** (T002, T033, T038; T142 adds `balance_tolerance_ore`) A configured loan. Fields not shown are unchanged. */
+export type LoanConfig = {
+  // ...every field of LoanConfig above, unchanged...
+  /** Largest difference between an entered balance and the forecast that is not called large; Money ≥ 0; ZERO when absent (T142). */
+  readonly balance_tolerance_ore: Money;
+};
+```
+
+`src/config/index.ts` exports `LoanConfig` already. No function or type is added.
+
+#### Validation rules (T142)
+
+A problem is `invalid-schema`, and all problems are reported together, as everywhere in config. The message is the fixed one of the
+other money fields and contains no value from the file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `loans[].balance_tolerance_ore` | optional; an amount like `loans[].fees_per_payment_ore`: a JSON integer in øre that is a safe integer ≥ 0 | `loans[i].balance_tolerance_ore` |
+
+Fractions, strings, `null`, negative numbers, booleans, lists, objects and unsafe integers are rejected. So is `-0`, which is not a
+core `Money`. There is no upper bound below the largest safe integer.
+
+**The default is 0.** When the field is absent, the returned loan has the key with the value `0`, so every returned loan has the
+field. Absent and `0` mean the same: every difference is large. No value turns the comparison off, and `null` is never read as the
+default.
+
+A config from before T142 stays valid. Its returned value differs from before in this one key of each loan only.
+
+A misspelled key gives one issue, at the unknown key, because the field itself may be absent.
+
+**No other rule.** These combinations load:
+- Different amounts on different loans, or the field on one loan only.
+- The field on any `kind`, `amortisation` or form of loan.
+- An amount above `principal_ore` or `monthly_payment_ore`.
+- Any relation to `alerts.balance_mismatch_tolerance_ore`, which is about bank accounts and not about loans.
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1951,6 +1996,41 @@ named, at that path. "Exactly" a number of issues at some paths means these and 
       Property tests (fast-check) check every T131 invariant below; the generators cover the section absent, valid and invalid,
       zero to several rules per list, repeated and different ids, and all four matcher fields.
 
+### Loan balance tolerance (T142)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: neither of its two loans has `balance_tolerance_ore`, and
+its `alerts.balance_mismatch_tolerance_ore` is `0`. "Rejected at" a path means `ok: false` with exactly one issue, `invalid-schema`,
+at that path.
+
+- [ ] BT1 Approved tests: only `tests/helpers/schedule-from-config.ts` (`LOAN_F` and `LOAN_Q`) and `tests/helpers/schedule-input.ts`
+      (`LOAN_S` and `LOAN_P`) change. These four loans end in `satisfies LoanConfig`, so each gets the line
+      `balance_tolerance_ore: m(0),`. Nothing else in the two files changes, and no other approved test, helper or fixture does. If
+      another approved test fails, the phase stops and reports it.
+- [ ] BT2 Example: in `config/example.json`, `loans[1]` has `balance_tolerance_ore` `20000` and `loans[0]` does not have the field. It
+      loads with `ok: true`, and the returned values are `20000` for `loans[1]` and `0` for `loans[0]`.
+- [ ] BT3 Absent: the fixture loads, and each of the two returned loans has the key `balance_tolerance_ore` with the value `0`. With
+      `balance_tolerance_ore` `0` on both loans in the input, the whole returned config deep-equals that one.
+- [ ] BT4 `balance_tolerance_ore` accepts `0`, `1`, `20000` and `9007199254740991`, on `loans[0]` and on `loans[1]`. Each is returned
+      unchanged, and the rest of the returned config, the other loan included, is the same as without the field.
+- [ ] BT5 `balance_tolerance_ore` rejects `-1`, `-0`, `0.5`, `2500.5`, `9007199254740992`, `"20000"`, `""`, `null`, `true`, `false`,
+      `[]`, `[20000]` and `{}` at `loans[0].balance_tolerance_ore`. `-1` on `loans[1]` is rejected at
+      `loans[1].balance_tolerance_ore`.
+- [ ] BT6 Keys: `balance_tolerance` `20000` (misspelled) on `loans[0]` is rejected at `loans[0].balance_tolerance`. With
+      `balance_tolerance_ore` `20000` and no `balance_entry` on `loans[0]`, the config is rejected at `loans[0].balance_entry`, which
+      stays required.
+- [ ] BT7 No cross-field check; each of these loads, with the amounts returned unchanged: `1` on `loans[0]` with `20000` on `loans[1]`;
+      `10000001` on `loans[0]`, whose `principal_ore` is `10000000`; `250001` on `loans[1]`, whose `monthly_payment_ore` is `250000`;
+      `20000` on `loans[0]` with `alerts.balance_mismatch_tolerance_ore` `0`, `20000` and `50000`.
+- [ ] BT8 Together and without values: a config with `version` `2`, and with `balance_tolerance_ore` `987654.5` on `loans[0]` and
+      `"zz-distinct-tolerance-zz"` on `loans[1]`, gives exactly three issues: at `version`, at `loans[0].balance_tolerance_ore` and at
+      `loans[1].balance_tolerance_ore`. No issue `message` and no `formatConfigIssues` line contains `987654.5` or
+      `zz-distinct-tolerance-zz`.
+- [ ] BT9 Types and freezing (type-level test, plus `Object.isFrozen`): `Pick<LoanConfig, "balance_tolerance_ore">` is exactly
+      `{ readonly balance_tolerance_ore: Money }`, so the field is not optional in the type. The returned loans are frozen, both with
+      `balance_tolerance_ore` `20000` and without the field.
+- [ ] BT10 Property tests (fast-check) check every T142 invariant below. The generators cover, for each of the two loans,
+      `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -2186,6 +2266,19 @@ Property-test invariants (T131; generators as in BL12):
 - Validity does not depend on how `from` relates to any other date, or a rule to `loans[].detection`: changing one of these to another
   value that is valid by its own rule adds or removes no issue.
 
+Property-test invariants (T142; generators as in BT10):
+- In every `ok` config, each loan has the key `balance_tolerance_ore`, and its value is a safe integer ≥ 0 and not `-0`.
+- The returned value of each loan is the one in the input, and `0` when that loan has none in the input.
+- For any safe integer `n` other than `-0` set as `balance_tolerance_ore` on a loan of a valid config, the config is valid exactly when
+  `n ≥ 0`. When it is not, there is exactly one issue, at that loan's `balance_tolerance_ore`.
+- For any JSON value other than a safe integer ≥ 0 set as `balance_tolerance_ore`, and for `-0`, there is exactly one issue, at that
+  field.
+- Removing `balance_tolerance_ore` from a loan of a valid config keeps it valid, and changes nothing in the returned config but that
+  loan's value, which becomes `0`.
+- Validity does not depend on how `balance_tolerance_ore` relates to `principal_ore`, `monthly_payment_ore`, the field of the other loan
+  or `alerts.balance_mismatch_tolerance_ore`: changing one of these to another value that is valid by its own rule adds or removes no
+  issue.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -2331,6 +2424,11 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | an income with `match: [{"account": "acc-001"}]` | `invalid-schema` at `planner_baseline.incomes[0].match[0]` |
 | a fixed cost with `match: [{"party_account": "- . -"}]` | `invalid-schema` at `planner_baseline.fixed_costs[0].match[0].party_account` |
 | a matcher with the `account` of no account, or of one with `on_budget: false` | `invalid-reference` at `planner_baseline.<list>[i].match[j].account` |
+| no `balance_tolerance_ore` on `loans[0]` (T142) | `ok: true`, returned as `0` (every difference is large) |
+| `loans[0].balance_tolerance_ore: 20000` (200 kr) (T142) | `ok: true`, returned unchanged |
+| `loans[0].balance_tolerance_ore: -1` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
+| `loans[0].balance_tolerance_ore: null` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
+| `loans[0].balance_tolerance: 20000` (misspelled) | `invalid-schema` at `loans[0].balance_tolerance` |
 
 Planner example (synthetic, T014):
 `"planner": {"savings": {"kind": "percent", "percent": "10"}, "past_spending_months": 6}`,
@@ -2389,7 +2487,7 @@ Loan example (synthetic): `{"id": "loan-x", "nickname": "example", "kind": "othe
 "payee_name_contains": "EXAMPLE LENDER"}, "balance_entry": "monthly_manual"}` → valid, `fees_per_payment_ore = 0`,
 `interest_rounding = "half-away-from-zero"`, `max_schedule_rows = 1200` (T033),
 `after_extra_payment = "keep-term"`, `after_payment_holiday = "extend"`, `extra_payments = []`,
-`payment_holidays = []` (T038).
+`payment_holidays = []` (T038), `balance_tolerance_ore = 0` (T142).
 
 Dated plan example (synthetic, T038), added to that loan:
 `"after_extra_payment": "keep-payment", "after_payment_holiday": "extend",
@@ -2423,6 +2521,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `loans[].after_payment_holiday` | `"extend"` \| `"keep-end"` | `"extend"` | Whether payment holidays lengthen a loan with a term or keep its last payment date; set it to match the lender. No effect with `monthly_payment_ore` (T038) | `"extend"` |
 | `loans[].extra_payments` | list of `{date, amount_ore}`, dates strictly increasing, `amount_ore` > 0 | `[]` | Planned extra principal payments; each is paid with the first planned payment on or after its date; entries on or before the balance date are skipped (T038) | `[{"date": "2030-03-20", "amount_ore": 500000}]` |
 | `loans[].payment_holidays` | list of `{from, to, kind}`, `from ≤ to`, no overlap, in date order; `kind` `"principal"` \| `"full"` | `[]` | Planned payment holidays: every planned payment from `from` to `to` (both included) pays no principal (`principal`) or nothing but the fee, with the interest added to the balance (`full`) (T038). Keep past holidays in the list: under `"extend"` they do not use up the term (T040) | `[{"from": "2030-06-01", "to": "2030-08-31", "kind": "principal"}]` |
+| `loans[].balance_tolerance_ore` | Money ≥ 0 | `0` | The largest difference between an entered balance and the forecast that is not called large; with `0`, every difference is large (T142, `src/loans/SPEC.md` § Config options) | `20000` |
 | `tax.withholding` | `table` \| `percent` | required | Withholding method on the tax card | `"table"` |
 | `tax.finnmark_zone` | boolean | required | Whether the regional tax rules apply | `false` |
 | `tax.holiday_pay_rate` | percent string | required | Holiday-pay rate used for the holiday month | `"10.2"` |
@@ -2644,6 +2743,12 @@ values in `config/example.json`. Owner values live in the private instance confi
     that is too early. The notes of the baseline show what a rule took.
   - A greatest number of rules or matchers, a least or greatest length of a text, and a pattern for account numbers.
   - A change to `planner`, `planner_web`, `reconcile`, `tax` or `loans[].detection`, and to the baseline document by hand.
+- T142 leaves these out:
+  - Comparing a balance with the forecast, and calling a difference large (`compareLoanBalances` in `src/loans`, T143).
+  - A tolerance as a percentage of the balance, one tolerance for all loans, and a value that turns the comparison off.
+  - A warning for an amount that is large next to the loan.
+  - A field for the day of the month, a reminder or the rate that the lender shows (`src/loans/SPEC.md` § What the runbook leaves open).
+  - A change to `loans[].balance_entry` or `alerts.balance_mismatch_tolerance_ore`.
 
 ## Open questions
 
@@ -2740,3 +2845,5 @@ values in `config/example.json`. Owner values live in the private instance confi
   set; else a text that config accepts could be empty there, and it then never fits (T131).
 - The limits 64 and 100 for `id` and `label` repeat the plan rules of `src/planner` (§ Rules, plan validation) [V: read there]. They are
   limits of the app, not public facts. Config may not import the planner, so a test of `src/planner-baseline` finds a difference (T131).
+- Which tolerance fits a given loan [?]. Config does not depend on the answer: the default 0 calls every difference large, and the user
+  of the app sets an amount per loan after seeing some differences (T142, `src/loans/SPEC.md` § Config options).
