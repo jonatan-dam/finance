@@ -79,7 +79,7 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; repaired again after a no of the spec gate, and waits for it.
+- **Phase and state:** merge gate: status written as merged
 - **Repaired last (S6, when `planner_baseline` is required):** `src/planner-baseline/SPEC.md` § Config options said that the section is optional without a condition. It now says that the section is
   required when `planner_web.stored_baseline` is present, and that the section alone changes nothing on the page. Its list of what the config refuses has that case. § Existing rules and approved
   tests that change in `src/planner-web/SPEC.md` names this amendment. The SPECs, `CLAUDE.md` files, tests and docs were searched again for the same statement: the other places, all in
