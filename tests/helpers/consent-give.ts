@@ -649,7 +649,7 @@ export function unknownSessions(w: World): string[] {
 }
 
 const isEmpty = (doc: StoredDoc): boolean =>
-  doc.current === null && doc.toEnd.length === 0 && doc.mayBeOpen.length === 0;
+  !isSb1Doc(doc) && doc.current === null && doc.toEnd.length === 0 && doc.mayBeOpen.length === 0;
 
 /** `status`, `status --check`, `revoke` or `revoke --forget`: without a terminal, and without a question. */
 export const run = (w: World, args: readonly string[], o: GiveOptions = {}): Promise<Ran> =>
