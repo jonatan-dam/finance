@@ -121,6 +121,8 @@ export type BankConfig = {
   readonly credentials_ref: SecretRef;
   /** The bank as the aggregator lists it; present exactly when `adapter` is `enable-banking` (T011). */
   readonly aspsp?: AspspConfig;
+  /** Names the bank within its group at the login of the SB1 route; only on a bank with `adapter` `sb1` (T154, § SB1 route options). */
+  readonly bank_key?: string;
 };
 
 /** Bank name and country at the aggregator, used to start consent (T011). */
@@ -131,9 +133,11 @@ export type AspspConfig = {
   readonly country: string;
 };
 
-/** Adapter settings by route; a route's key is required when any bank uses that route (T011). */
+/** Adapter settings by route. `enable_banking` is required when any bank uses that route (T011); `sb1` is always optional (T154). */
 export type AdaptersConfig = {
   readonly enable_banking?: EnableBankingConfig;
+  /** Settings for the SB1 route; the type is in § SB1 route options (T154). */
+  readonly sb1?: Sb1Config;
 };
 
 /** Settings for the Enable Banking route (`src/adapters/enable-banking/SPEC.md` §Config options, T011). */
@@ -314,7 +318,8 @@ export type StoreConfig = {
     `actual.server_url`. A missing value or a non-string gives one too.
 - Shared character, host and port rules for `actual.server_url` and
   `adapters.enable_banking.redirect_url` (T030). They are checked on the raw string, in addition to
-  each field's own rules, and are the same for both fields. The *authority* is the text after `//` up
+  each field's own rules, and are the same for both fields. Since T154 `adapters.sb1.redirect_url`
+  follows the whole rule of `adapters.enable_banking.redirect_url`, these parts included. The *authority* is the text after `//` up
   to the first `/` or `?`, or to the end of the string. The *host* is the authority up to its first
   `:`, or the whole `[...]` part when the authority starts with `[`.
   - Every character of the value is ASCII: none is above U+007F. With the whitespace and control rule,
@@ -352,8 +357,8 @@ export type StoreConfig = {
 - Cross-references (`invalid-reference`): `banks[].profile` names a key of `profiles`;
   `accounts[].bank` names a bank id; `loans[].detection.from_account` names an account id.
 - Enable Banking options (T011), all `invalid-schema`:
-  - `adapters` is an optional top-level object. Its only key is `enable_banking`, which is optional.
-    When the input has no `adapters`, the returned config has `adapters: {}`.
+  - `adapters` is an optional top-level object. Its keys are `enable_banking` and, since T154, `sb1`
+    (§ SB1 route options). Both are optional, and any other key is rejected. When the input has no `adapters`, the returned config has `adapters: {}`.
   - When at least one bank has `adapter: "enable-banking"`, `adapters.enable_banking` is required. A
     missing one is reported at `adapters.enable_banking`, also when `adapters` itself is absent.
     When no bank uses that route, `adapters.enable_banking` may still be present, and it is validated
@@ -1119,6 +1124,69 @@ A misspelled key gives one issue, at the unknown key, because the field itself m
 - An amount above `principal_ore` or `monthly_payment_ore`.
 - Any relation to `alerts.balance_mismatch_tolerance_ore`, which is about bank accounts and not about loans.
 
+<a id="sb1-route-options"></a>
+
+### SB1 route options
+
+Specified in T154. These are the instance-config fields that `src/adapters/sb1/SPEC.md` § Config options (T133) defines for the SB1 route:
+the optional section `adapters.sb1` and the optional field `banks[].bank_key`. Names, types and limits come from there. Config validates
+the fields and returns them. It sends nothing, builds no login address and reads no fact.
+
+```ts
+/** Settings for the SB1 route (`src/adapters/sb1/SPEC.md` § Config options, T154). Every field is required. */
+export type Sb1Config = {
+  /** Where the bank sends the user back after the login; the rule of `EnableBankingConfig.redirect_url`. */
+  readonly redirect_url: string;
+  /** How often a GET is sent again after a network error or 5xx; integer 0–10. */
+  readonly max_retries: number;
+  /** Wait before each of them in milliseconds; integer 0–60000. */
+  readonly retry_backoff_ms: number;
+  /** Most transaction pages per account and fetch; integer 1–1000. */
+  readonly max_pages: number;
+  /** Time limit of one HTTP request in milliseconds; integer 1–600000. */
+  readonly request_timeout_ms: number;
+};
+```
+
+`src/config/index.ts` exports the new type `Sb1Config`. `AdaptersConfig` gets the optional `sb1`, and `BankConfig` the optional `bank_key`
+(§ Instance config). No function is added.
+
+#### Validation rules (T154)
+
+All problems are `invalid-schema`, and all are reported together, as everywhere in config. Messages are fixed and contain no value from the
+file. Unknown keys are rejected as everywhere.
+
+| Field | Rule | Issue path |
+|---|---|---|
+| `adapters.sb1` | optional; an object with exactly the five keys below, all required. When absent, the returned `adapters` has no `sb1` key | `adapters.sb1`; a missing or unknown key at `adapters.sb1.<key>` |
+| `adapters.sb1.redirect_url` | the whole rule of `adapters.enable_banking.redirect_url` (T011, T028, T030; § Validation rules), with the same fixed messages; returned exactly as written | `adapters.sb1.redirect_url` |
+| `adapters.sb1.max_retries` | a JSON integer from 0 to 10 | `adapters.sb1.max_retries` |
+| `adapters.sb1.retry_backoff_ms` | a JSON integer from 0 to 60000 | `adapters.sb1.retry_backoff_ms` |
+| `adapters.sb1.max_pages` | a JSON integer from 1 to 1000 | `adapters.sb1.max_pages` |
+| `adapters.sb1.request_timeout_ms` | a JSON integer from 1 to 600000 | `adapters.sb1.request_timeout_ms` |
+| `banks[].bank_key` | optional; a string that matches `^[A-Za-z0-9._-]{1,64}$` as a whole. When absent, the returned bank has no `bank_key` key | `banks[i].bank_key` |
+| `banks[].bank_key` on a bank with `adapter` `"enable-banking"` | rejected, whatever its value | `banks[i].bank_key` |
+
+Fractions, strings, `null`, booleans, lists, objects and values out of range are rejected for the four integers. A JSON number counts by its
+value, so `3.0` is the integer 3. The upper limits are technical limits of the app, not the bank's, so they are not facts. The four
+integers of `adapters.enable_banking` still have no upper limit.
+
+A `bank_key` that breaks its form on an `enable-banking` bank breaks two rules and gives two issues, both at `banks[i].bank_key`. A bank
+whose `adapter` is missing or is neither of the two values gives its issue at `banks[i].adapter`, and none about a well-formed `bank_key`.
+
+**No default is filled in**, neither for the section nor for a field. A config from before T154 stays valid, and its returned value is the
+same as before.
+
+**No other rule.** These combinations load:
+- An `sb1` bank without `adapters.sb1`, without `bank_key`, or without both. A command that needs one of them refuses the bank
+  (`src/adapters/sb1/SPEC.md` § Config options).
+- `adapters.sb1` when no bank has the adapter `sb1`. The section is then validated all the same.
+- `adapters.sb1` with or without `adapters.enable_banking`, which keeps its own rule: it is required when an `enable-banking` bank exists.
+- The same `redirect_url` in both sections, or two different ones.
+- The same `bank_key` on two `sb1` banks.
+- A `redirect_url` with a query parameter `state`, `code` or `error`. The command that starts a login refuses it
+  (`src/consent-command/SPEC.md` § The commands for an SB1 bank).
+
 ## Acceptance criteria
 
 ### Instance config (T002)
@@ -1249,7 +1317,8 @@ a bank with `adapter: "enable-banking"`.
 - [ ] E11 The returned `adapters` object, `adapters.enable_banking` and each `aspsp` object are frozen.
 - [ ] E12 `AspspConfig`, `AdaptersConfig` and `EnableBankingConfig` are exported from
       `src/config/index.ts`. `InstanceConfig.adapters`, `BankConfig.aspsp` and `BankProfile.balance_type`
-      have the types in §Public API (type-level test).
+      have the types in §Public API (type-level test). Since T154 `AdaptersConfig` has two optional
+      fields, `enable_banking` and `sb1` (SO1).
 
 <a id="planner-options"></a>
 
@@ -2031,6 +2100,67 @@ at that path.
 - [ ] BT10 Property tests (fast-check) check every T142 invariant below. The generators cover, for each of the two loans,
       `balance_tolerance_ore` absent, 0, other valid amounts up to the largest safe integer, and invalid values.
 
+### SB1 route options (T154)
+
+Every case starts from `fixtures/config/valid.json`, which stays unchanged: `banks[0]` has the adapter `sb1`, `banks[1]` has the adapter
+`enable-banking`, no bank has `bank_key`, and `adapters` has only `enable_banking`. `S` is `{"redirect_url":
+"https://app.example/consent/callback", "max_retries": 2, "retry_backoff_ms": 1000, "max_pages": 50, "request_timeout_ms": 10000}`. A case
+about a field of `adapters.sb1` adds `S` with that field changed. "Rejected at" a path means `ok: false` with exactly one issue,
+`invalid-schema`, at that path.
+
+- [ ] SO1 Approved tests: two files change, and nothing else in them. In `config.enable-banking-types.test.ts`, the test "AdaptersConfig has
+      exactly one optional readonly field, enable_banking: EnableBankingConfig" (E12) asks instead for exactly two optional readonly
+      fields, `enable_banking: EnableBankingConfig` and `sb1: Sb1Config`; its name says so, and the import in its prelude gets `Sb1Config`.
+      In `config.enable-banking.test.ts`, the entry `["adapters", "sb1"]` leaves the list of unknown keys of E3, and SO5 has the case
+      instead. No other approved test, helper or fixture changes. If another approved test fails, the phase stops and reports it.
+- [ ] SO2 Example: `config/example.json` has `adapters.sb1` equal to `S`, and `bank_key` `"bank-x"` on its bank with the adapter `sb1`.
+      It loads with `ok: true`, and the returned values are the same.
+- [ ] SO3 Absent: the fixture loads, the returned `adapters` has no `sb1` key, and no returned bank has a `bank_key` key (`in` is false).
+      It also loads with only `S`, with only `bank_key` `"bank-x"` on `banks[0]`, and with both. Each is returned as given, and the rest
+      of the returned config is the same as without them.
+- [ ] SO4 Routes: with `S` where `max_retries`, `retry_backoff_ms`, `max_pages` and `request_timeout_ms` are `3`, `1500`, `40` and `20000`
+      and `redirect_url` is `"https://app.example/other"`, the returned `adapters` has both sections, each with its own values. `S` loads
+      when `banks[0]` is changed to a valid `enable-banking` bank, so that no bank has the adapter `sb1`; with `max_pages` `0` in `S`,
+      that config is rejected at `adapters.sb1.max_pages`. When `banks[1]` is changed to an `sb1` bank without `aspsp`, `adapters`
+      `{"sb1": S}` loads and is returned without an `enable_banking` key. With the fixture's own banks, `{"sb1": S}` is rejected at
+      `adapters.enable_banking`.
+- [ ] SO5 Keys: `S` without any one of its five fields is rejected at `adapters.sb1.<field>`, and `{}` gives exactly five issues, one at each
+      field. An extra key `extra` or `_comment` in `S` is rejected at that key's path. `S` with `max_retry` in place of `max_retries` gives
+      exactly two issues, at `adapters.sb1.max_retry` and `adapters.sb1.max_retries`. `adapters.sb1` as `1`, `"x"`, `true`, `null` or `[]`
+      is rejected at `adapters.sb1`. `S` under the key `adapters.sb2` is rejected there, and `bank_keys` `"bank-x"` on `banks[0]` at
+      `banks[0].bank_keys`.
+- [ ] SO6 Integers: `max_retries` accepts `0`, `1` and `10` and rejects `11`; `retry_backoff_ms` accepts `0`, `1` and `60000` and rejects
+      `60001`; `max_pages` accepts `1`, `2` and `1000` and rejects `0` and `1001`; `request_timeout_ms` accepts `1`, `2` and `600000` and
+      rejects `0` and `600001`. Accepted values are returned unchanged. All four reject `-1`, `2.5`, `9007199254740992`, `"5"`, `""`,
+      `null`, `true`, `[5]` and `{}`. Each is rejected at its own path.
+- [ ] SO7 Redirect URL accepted, and returned exactly as written: `"https://app.example"`, `"https://app.example:8443/cb"`,
+      `"https://App.Example/cb"`, `"https://app.example/cb?x=1"`, `"https://app.example/cb?"`, `"https://app.example/cb?u=a%40b"`,
+      `"http://localhost"`, `"http://localhost:8080/cb"` and `"https://app.example/cb?state=1"`.
+- [ ] SO8 Redirect URL rejected at `adapters.sb1.redirect_url`: `"http://app.example/cb"`, `"http://127.0.0.1:8080/cb"`,
+      `"/consent/callback"`, `""`, `"ftp://app.example/cb"`, `"HTTPS://app.example/cb"`, `"https:app.example/cb"`,
+      `" https://app.example/cb"`, `"https://app.example/cb\n"` (a line break), `"https://app.example/cb#top"`,
+      `"https://user:pw@app.example/cb"`, `"https://app.example/cb?u=a@b"`, `"https://app.example\\cb"` (one backslash),
+      `"https://app.example:0/cb"`, `"https://app.example:0443/cb"`, `"https://app.example:65536/cb"`, `"https://%61pp.example/cb"`,
+      `"https://nøkkel.example/cb"`, `42`, `null`, `true`, `[]` and `{}`. The message of each is the same text as for that value in
+      `adapters.enable_banking.redirect_url`.
+- [ ] SO9 `bank_key` on `banks[0]` accepts `"bank-x"`, `"A"`, `"0"`, `"."`, `"a.b_C-9"` and 64 times `"a"`, each returned unchanged. It
+      rejects `""`, 65 times `"a"`, `"bank x"`, `" bank-x"`, `"bank-x\n"` (a line break), `"bank/x"`, `"bank&x=1"`, `"bank%2Dx"`,
+      `"bånk"`, `1`, `null`, `true`, `[]` and `{}` at `banks[0].bank_key`. With `banks[1]` changed to an `sb1` bank without `aspsp`,
+      `"bank-x"` on both banks loads.
+- [ ] SO10 Another adapter: `bank_key` `"bank-x"` on `banks[1]` is rejected at `banks[1].bank_key`, with and without `S`. `"bank x"` there
+      gives exactly two issues, both `invalid-schema` at `banks[1].bank_key`. With `bank_key` `"bank-x"` and `adapter` `"other"` on
+      `banks[0]`, the config is rejected at `banks[0].adapter`.
+- [ ] SO11 Together and without values: a config with `version` `2`, with `redirect_url` `"https://zz-distinct-user-zz@app.example/cb"` and
+      `max_pages` `987654.5` in `S`, with `bank_key` `"zz distinct key zz"` on `banks[0]` and `"zz-distinct-other-zz"` on `banks[1]`,
+      gives exactly five issues: at `version`, `adapters.sb1.redirect_url`, `adapters.sb1.max_pages`, `banks[0].bank_key` and
+      `banks[1].bank_key`. No issue `message` and no `formatConfigIssues` line contains `zz-distinct-user-zz`, `987654.5`,
+      `zz distinct key zz` or `zz-distinct-other-zz`.
+- [ ] SO12 Types, freezing and properties. Type-level test: `Sb1Config` is exported from `src/config/index.ts` and has exactly the five
+      required readonly fields, `redirect_url: string` and four of type `number`; `Pick<BankConfig, "bank_key">` is exactly
+      `{ readonly bank_key?: string }`. In a loaded config with `S`, the returned `adapters.sb1` is frozen. Property tests (fast-check)
+      check every T154 invariant below; the generators cover `adapters.sb1` and `bank_key` absent, valid and invalid, both adapters, and
+      integers inside, at and outside all limits.
+
 ## Invariants
 
 - No owner-specific value is ever committed; the repo holds only `config/example.json`.
@@ -2279,6 +2409,19 @@ Property-test invariants (T142; generators as in BT10):
   or `alerts.balance_mismatch_tolerance_ore`: changing one of these to another value that is valid by its own rule adds or removes no
   issue.
 
+Property-test invariants (T154; generators as in SO12):
+- In every `ok` config, `adapters.sb1`, when present, has exactly the five fields, and its four integers are within the limits of
+  § Validation rules (T154). Each `bank_key` matches `^[A-Za-z0-9._-]{1,64}$` and is on a bank with the adapter `sb1`.
+- In every `ok` config, the returned `adapters.sb1` and each `bank_key` equal those of the input, and are absent when the input has none.
+- For any safe integer `n` other than `-0` set as one of the four integers of `adapters.sb1` in a valid config, the config is valid exactly
+  when `n` is within that field's limits. When it is not, there is exactly one issue, at that field.
+- For any JSON value set as `adapters.sb1.redirect_url`, and in turn as `adapters.enable_banking.redirect_url`, in a valid config with both
+  sections, both configs are valid or neither is. When neither is, each has exactly one issue, at its own path, with the same message.
+- For any string `s` set as the `bank_key` of an `sb1` bank in a valid config, the config is valid exactly when `s` matches the pattern.
+  When it does not, there is exactly one issue, at that `bank_key`.
+- Removing `adapters.sb1` or any `bank_key` from a valid config keeps it valid, and changes nothing else in the returned config.
+- Adding a `bank_key` to any `enable-banking` bank of a valid config makes it invalid, with an issue at that `bank_key`.
+
 ## Synthetic examples
 
 Every example and fixture carries `"_synthetic": true`. `config/example.json` is the full example.
@@ -2426,6 +2569,15 @@ Every example and fixture carries `"_synthetic": true`. `config/example.json` is
 | a matcher with the `account` of no account, or of one with `on_budget: false` | `invalid-reference` at `planner_baseline.<list>[i].match[j].account` |
 | no `balance_tolerance_ore` on `loans[0]` (T142) | `ok: true`, returned as `0` (every difference is large) |
 | `loans[0].balance_tolerance_ore: 20000` (200 kr) (T142) | `ok: true`, returned unchanged |
+| an `sb1` bank, no `adapters.sb1` and no `bank_key` (T154) | `ok: true`; neither key in the returned config |
+| `adapters.sb1: {}` (T154) | five `invalid-schema` issues, one at each missing field |
+| `adapters.sb1.max_retries: 10` | `ok: true`, returned unchanged |
+| `adapters.sb1.max_retries: 11` | `invalid-schema` at `adapters.sb1.max_retries` |
+| `adapters.sb1.request_timeout_ms: 0` | `invalid-schema` at `adapters.sb1.request_timeout_ms` |
+| `adapters.sb1.redirect_url: "http://app.example/cb"` | `invalid-schema` at `adapters.sb1.redirect_url` |
+| `banks[0].bank_key: "bank-x"` (sb1) (T154) | `ok: true`, returned unchanged |
+| `banks[0].bank_key: "bank x"` (sb1) | `invalid-schema` at `banks[0].bank_key` |
+| `banks[1].bank_key: "bank-x"` (EB) | `invalid-schema` at `banks[1].bank_key` |
 | `loans[0].balance_tolerance_ore: -1` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
 | `loans[0].balance_tolerance_ore: null` | `invalid-schema` at `loans[0].balance_tolerance_ore` |
 | `loans[0].balance_tolerance: 20000` (misspelled) | `invalid-schema` at `loans[0].balance_tolerance` |
@@ -2468,6 +2620,10 @@ Tax card interest example (synthetic, T099):
 Import age example (synthetic, T106): `"alerts": {..., "consent_warn_days": [14, 3], "import_max_age_days": 5}`. This loads
 with `ok: true`. Without `import_max_age_days` it also loads, and the returned value is `3`. With `0` it is rejected at
 `alerts.import_max_age_days`.
+
+SB1 route example (synthetic, T154): the section `S` of § Acceptance criteria, SB1 route options, under `adapters.sb1`, and the bank
+`{"id": "bank-a", "adapter": "sb1", "institution": "Example Savings Bank", "profile": null, "credentials_ref": "secret:bank-a",
+"bank_key": "bank-x"}`. This loads with `ok: true`.
 
 Backup example (synthetic, T117): `"store": {"path_ref": "secret:store-path", "key_ref": "secret:store-key"}` and
 `"backup": {"dir": "/var/lib/example-app/backups", "key_ref": "secret:backup-key"}`. This loads with `ok: true`.
@@ -2555,6 +2711,13 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `adapters.enable_banking.retry_backoff_ms` | integer ≥ 0 | required with the section | Wait before each retry, in milliseconds (T011) | `1000` |
 | `adapters.enable_banking.max_pages` | integer ≥ 1 | required with the section | Most transaction pages fetched per account per call (T011) | `50` |
 | `adapters.enable_banking.request_timeout_ms` | integer ≥ 1 | required with the section | Timeout for one HTTP request, in milliseconds (T011) | `10000` |
+| `adapters.sb1` | object | absent (a command that needs it refuses the bank) | Settings of the SB1 route (T154, `src/adapters/sb1/SPEC.md` § Config options) | see below |
+| `adapters.sb1.redirect_url` | as `adapters.enable_banking.redirect_url` | required within `adapters.sb1` | Where the bank sends the user back after the login; the same text as registered with the bank; returned as written (T154) | `"https://app.example/consent/callback"` |
+| `adapters.sb1.max_retries` | integer 0–10 | required within `adapters.sb1` | How often a GET is sent again after a network error or 5xx (T154) | `2` |
+| `adapters.sb1.retry_backoff_ms` | integer 0–60000 | required within `adapters.sb1` | Wait before each of them, in milliseconds (T154) | `1000` |
+| `adapters.sb1.max_pages` | integer 1–1000 | required within `adapters.sb1` | Most transaction pages per account and fetch (T154) | `50` |
+| `adapters.sb1.request_timeout_ms` | integer 1–600000 | required within `adapters.sb1` | Time limit of one HTTP request, in milliseconds (T154) | `10000` |
+| `banks[].bank_key` | `^[A-Za-z0-9._-]{1,64}$` | absent; forbidden unless `adapter` is `sb1` | Names the bank within its group at the login. Needed only when the bank's API asks for it; the login then refuses a bank without it (T154) | `"bank-x"` |
 | `planner` | object | absent; required when `planner_web` or `planner_baseline` (T131) is present | Planner settings (T014, `src/planner/SPEC.md` §Config options) | see below |
 | `planner.savings.kind` | `"amount"` \| `"percent"` | required with the section | How the monthly savings target is set (T014) | `"percent"` |
 | `planner.savings.monthly_ore` | Money ≥ 0 | required iff kind is `amount`, else forbidden | Fixed monthly savings target (T014) | `400000` |
@@ -2626,7 +2789,6 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Upper bounds on the four Enable Banking integers (decided against at the T011 interview).
   - Building `EbOptions` from config and facts, which is the composition root's job.
   - Defaults for `adapters.enable_banking` values.
-  - Settings for the `sb1` route under `adapters`.
   - The adapter's own `checkBank` checks (`src/adapters/enable-banking/SPEC.md` §Profiles). They stay
     in place as defence even where config now rejects the same case at load.
 - T014 leaves these out:
@@ -2749,6 +2911,15 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A warning for an amount that is large next to the loan.
   - A field for the day of the month, a reminder or the rate that the lender shows (`src/loans/SPEC.md` § What the runbook leaves open).
   - A change to `loans[].balance_entry` or `alerts.balance_mismatch_tolerance_ore`.
+- T154 leaves these out:
+  - Reading the new fields: the login, the stored access and the import (`src/consent-command/SPEC.md` § Login on the SB1 route, and the
+    follow-up tasks there and in `src/adapters/sb1/SPEC.md` § Out of scope).
+  - Refusing a config whose `sb1` bank has no `adapters.sb1` or no `bank_key`. The command that needs them refuses the bank.
+  - Checking `redirect_url` for the parameters `state`, `code` and `error`, which the command does, and checking that it is registered
+    with the bank.
+  - Checking that a bank knows a `bank_key`, and whether the API asks for one.
+  - Defaults for the fields of `adapters.sb1`, and upper limits on the integers of `adapters.enable_banking`.
+  - The default profile of the SB1 route, and a balance check on it.
 
 ## Open questions
 
@@ -2847,3 +3018,9 @@ values in `config/example.json`. Owner values live in the private instance confi
   limits of the app, not public facts. Config may not import the planner, so a test of `src/planner-baseline` finds a difference (T131).
 - Which tolerance fits a given loan [?]. Config does not depend on the answer: the default 0 calls every difference large, and the user
   of the app sets an amount per loan after seeing some differences (T142, `src/loans/SPEC.md` § Config options).
+- Whether the SB1 login needs the name of the bank [?] (fact `sb1.personal_client.api.bank_parameter`). Config does not depend on the
+  answer: `bank_key` is optional, and the command decides from the fact (T154).
+- Whether the bank accepts an `http://localhost` redirect URL, or one with a query [?] (fact `sb1.personal_client.api.login_request`).
+  Config allows both, as on the other route (T154).
+- The upper limits of `adapters.sb1` and the form of `bank_key` are technical checks of the app, not the bank's, so they are not facts
+  [U: decision] (T154, chosen in T133).

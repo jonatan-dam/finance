@@ -42,6 +42,7 @@ import type {
   BankProfile,
   EnableBankingConfig,
   InstanceConfig,
+  Sb1Config,
 } from "./index.js";
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type RequiredKeys<T> = { [K in keyof T]-?: {} extends Pick<T, K> ? never : K }[keyof T];
@@ -58,9 +59,10 @@ const CHECKS: [string, string][] = [
      }> = true;`,
   ],
   [
-    "AdaptersConfig has exactly one optional readonly field, enable_banking: EnableBankingConfig",
+    "AdaptersConfig has exactly two optional readonly fields, enable_banking: EnableBankingConfig and sb1: Sb1Config",
     `const b: Equal<AdaptersConfig, {
        readonly enable_banking?: EnableBankingConfig;
+       readonly sb1?: Sb1Config;
      }> = true;`,
   ],
   [

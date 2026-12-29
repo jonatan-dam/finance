@@ -36,6 +36,7 @@ export type {
   ReconcileConfig,
   RecordMatcherConfig,
   SavingsTargetConfig,
+  Sb1Config,
   SecretRef,
   StoreConfig,
   SyncConfig,

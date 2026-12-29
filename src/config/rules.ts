@@ -349,6 +349,10 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
       } else if (typeof bank.profile === "string") {
         ebProfiles.add(bank.profile);
       }
+      // SB1 route only (T154). The text differs from the schema's message on the form, because
+      // dedupeIssues merges equal messages and a badly formed key breaks both rules.
+      if (has(bank, "bank_key"))
+        add("invalid-schema", `${base}.bank_key`, "not allowed when adapter is not sb1");
     } else if (bank.adapter === "sb1" && has(bank, "aspsp")) {
       add("invalid-schema", `${base}.aspsp`, "not allowed when adapter is not enable-banking");
     }
