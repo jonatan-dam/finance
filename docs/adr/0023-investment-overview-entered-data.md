@@ -1,6 +1,6 @@
 # ADR 0023: Investment overview from entered data only
 
-- Status: proposed
+- Status: accepted (2026-12-29, owner)
 - Date: 2026-12-28
 
 ## Context
