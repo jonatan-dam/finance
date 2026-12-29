@@ -43,11 +43,11 @@ say that this is done. Documentation only: no rule, criterion, example, interfac
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T151-plan.md`, four steps (commit "T151: hand-off plan").
-- **Next step:** after the plan gate, step 1 of the plan: rewrite `docs/runbooks/monthly-loan-balances.md`.
-- **Failing checks:** none known; `pnpm check` was not run, because only this file, the plan and `docs/STATUS.md` changed.
-- **Files changed:** `docs/tasks/T151-plan.md`, `docs/tasks/T151-loan-balances-runbook.md`, `docs/STATUS.md`.
+- **Phase and state:** implement, done.
+- **Done:** all four steps of the plan (commit "T151: runbook describes the loan command, specs say it is done").
+- **Next step:** review and merge gate.
+- **Failing checks:** `pnpm check` stops at `test` with 9 failures in B11 and B14 (`src/actual-sync`), which `docs/STATUS.md` lists as failing in the AI sandbox only. Typecheck, lint and format check passed before it; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`, run one by one, pass.
+- **Files changed:** `docs/runbooks/monthly-loan-balances.md`, `src/loan-command/SPEC.md`, `src/loans/SPEC.md`, `docs/tasks/T151-loan-balances-runbook.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - What the runbook says today and what no longer fits. [V] (read in `docs/runbooks/monthly-loan-balances.md` and in `src/loans/SPEC.md` § What the runbook leaves open, 2026-12-29)
