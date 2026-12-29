@@ -830,7 +830,7 @@ On success the result is `{ rate, input, rateSteps, rows }`.
 
 ### Monthly balances
 
-Specified in T127. The user of the app enters the balance of each loan once a month. Five pure functions make
+Specified in T127, built by T143. The user of the app enters the balance of each loan once a month. Five pure functions make
 the document that is stored, read the stored documents back, pick a balance for a day or for the end of a year,
 and compare each balance with the forecast from the balance before it. The entered balance is the truth and the
 forecast is a check: no function changes, corrects or fills in a balance.
@@ -949,7 +949,7 @@ nothing but its kind. No clock is read, so a day in the future is not an error h
 **Which one counts**: for each day, the document that was added last. If its `balance` is null, no balance counts for
 that day. The older ones stay in the store and have no effect. Two different days both count, also in one
 month. An entry for an earlier day than the newest is put in its place by day, so it becomes the balance before the
-next one.
+next one. Each element of the result is a new object with exactly the keys `loanId`, `day` and `balance`.
 
 #### Picking a balance
 
@@ -982,8 +982,9 @@ only, so one that fails does not affect the next.
    schedule ends before `b.day`, its last row has `balanceAfter` 0.
 5. **Late extras**: an entry of `extra_payments` that is dated after the last payment day counted (after `from.day` when
    `rows` is 0) and on or before `b.day` belongs to a schedule row after `b.day` (§ Date rules), but the lender has
-   already received it. Its amount is subtracted, and `expected` is never below 0. Without this rule no
-   comparison would ever count it, because the next forecast skips an extra dated on or before its start.
+   already received it. Its amount is subtracted, and `expected` is never below 0. Several late extras are
+   subtracted one at a time, stopping at 0, so their sum never throws, however large the amounts are. Without this
+   rule no comparison would ever count it, because the next forecast skips an extra dated on or before its start.
 6. `difference = b.balance − expected`. `large` is true when `|difference|` is above `loan.balance_tolerance_ore`
    (§ Config options). A difference that equals the tolerance is not large (core `withinTolerance`).
 7. `rateSteps` are the steps of the schedule with `fromRow ≤ rows`, unchanged. The caller can then show which rate and
@@ -998,14 +999,16 @@ config therefore also changes older comparisons.
 **Thrown errors** are programmer errors, as elsewhere in this module. `TypeError`, with a message that holds no value:
 `today` or the `day` of `latestLoanBalance` is not a valid calendar date; `year` is not an integer from 1 to 9999;
 `documents` or `balances` is not an array; in `yearEndLoanBalance` and `compareLoanBalances`, a balance whose `loanId` is
-not `loan.id`; in all three functions that take `balances`, days that do not rise strictly. What
-`loanScheduleFromConfig` throws propagates unchanged, among it `RangeError` for amounts near the end of the safe
-range.
+not `loan.id`; in all three functions that take `balances`, a `day` that is not a valid calendar date, or days that do
+not rise strictly. These checks come before everything else: an invalid `today` throws also when the entry would be
+refused, and one wrong balance throws for the whole list, wherever it stands. The amounts in `balances` are not checked
+again, because `readLoanBalances` did that. What `loanScheduleFromConfig` throws propagates unchanged, among it
+`RangeError` for amounts near the end of the safe range.
 
 #### What the runbook leaves open
 
 `docs/runbooks/monthly-loan-balances.md` names three things that had no field:
-- **The tolerance** is the new config field `loans[].balance_tolerance_ore` (§ Config options).
+- **The tolerance** is the config field `loans[].balance_tolerance_ore` (§ Config options; added by T142).
 - **The rate that the lender shows** is not entered with a balance. The rate has one source, `loans[].rate`: the user
   changes `rate.value` in the config, or has the fact checked when the loan follows a published series. A second
   rate next to it could contradict the config, and the schedule would have to choose.
@@ -1631,7 +1634,7 @@ Titles and comments of those tests that name the rate-change function may be upd
 
 ### Monthly balances (T127)
 
-T127 writes no code. The task that builds the functions meets these criteria.
+T127 wrote no code. T143 builds the functions and meets these criteria.
 
 - [ ] MB1 Exports and imports: `src/loans/index.ts` exports the five functions and four types of § Monthly balances with
       exactly those signatures, besides the names of B16, and nothing else. Imports stay as in N10. The rest of A16
@@ -1656,9 +1659,9 @@ T127 writes no code. The task that builds the functions meets these criteria.
 - [ ] MB11 First, no forecast, ended and tolerance: MC20 to MC28 give the stated results. The error of `no-forecast`
       deep-equals the one of `loanScheduleFromConfig`. A list with a `no-forecast` in it goes on with the next balance.
 - [ ] MB12 Wrong arguments and properties: each `TypeError` of "Thrown errors" is thrown, with a message that holds none
-      of the values. No function changes an argument, and all accept frozen ones. Property tests (fast-check) check
-      every T127 invariant below over the loans, series and dates of D18, with 1 to 6 balances from 0 to
-      10¹² øre and tolerances from 0 to 10⁹ øre.
+      of the values, also for an invalid `today` with an entry that would be refused. No function changes an argument,
+      and all accept frozen ones. Property tests (fast-check) check every T127 invariant below over the loans, series
+      and dates of D18, with 1 to 6 balances from 0 to 10¹² øre and tolerances from 0 to 10⁹ øre.
 
 ### Payment detection (T129)
 
@@ -2174,7 +2177,9 @@ from a balance of 1 200 000), here with id `loan-c` and `balance_tolerance_ore` 
 | MY8 | none | null |
 
 `compareLoanBalances`. Each row has two balances, `from` and `b`, and shows the second element of the result. Index FY.
-Loan C unless stated; its `rateSteps` are `[]` for `rows` 0, else the one step with the config rate.
+Loan C unless stated; its `rateSteps` are `[]` for `rows` 0, else the one step with the config rate. "Then" and ";" in
+the column `b` start another call with the same `from`. Where a row does not state `difference` or `large`, they follow
+from comparison rule 6.
 
 | # | Loan, `from` | `b` | Expected |
 |---|---|---|---|
@@ -2350,7 +2355,7 @@ schedule from config):
 | `loans[].extra_payments` | list of `{date, amount_ore}` | `[]` | the plan's `extras`; entries on or before the balance date are skipped | `[{ "date": "2030-03-20", "amount_ore": 500000 }]` |
 | `loans[].payment_holidays` | list of `{from, to, kind}` | `[]` | the plan's `holidays`, and the count of remaining months; past holidays stay in the list | `[{ "from": "2030-06-01", "to": "2030-08-31", "kind": "principal" }]` |
 
-T127 names one new option, which a task of the module `config` adds before the functions are built. It is optional,
+T127 names one option, which T142 added (`src/config/SPEC.md` § Loan balance tolerance). T143 adds none. It is optional,
 so an instance config without it still loads, and config fills in the default. It is per loan, because the difference
 between monthly and daily interest grows with the balance. With the default 0, every difference is large until the
 user of the app sets a value; the difference itself is always shown.
@@ -2455,12 +2460,12 @@ Dated plan in the schedule from config (T040):
 - Any change to the planned schedule functions (T037), the config schema (T038) or `rateSteps`.
 
 Monthly balances (T127). Later pieces, in the order in which they must be built:
-- Follow-up task: Store: keep the entered loan balances (T128). It adds a document and returns all documents of one loan
+- Done in T128: Store: keep the entered loan balances. It adds a document and returns all documents of one loan
   in the order in which they were added; it has no call that deletes or replaces one.
-- Follow-up task: Config: tolerance for the difference between a loan's balance and its forecast
+- Done in T142: Config: tolerance for the difference between a loan's balance and its forecast
   (`loans[].balance_tolerance_ore`, § Config options).
-- Follow-up task: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
-- Follow-up task: Loan command: enter and show loan balances (spec). A module of its own, with the way to withdraw a
+- T143: Loans: read, pick and compare the entered balances (the five functions, MB1 to MB12).
+- Follow-up task: Loan command: enter and show loan balances (T144, spec). A module of its own, with the way to withdraw a
   day, today's date in `sync.timezone`, and what is shown without amounts.
 - Follow-up task: Loan command: the function, the entry file and the script. It also brings
   `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open.
