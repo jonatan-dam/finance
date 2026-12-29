@@ -43,7 +43,11 @@ say that this is done. Documentation only: no rule, criterion, example, interfac
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan, done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T151-plan.md`, four steps (commit "T151: hand-off plan").
+- **Next step:** after the plan gate, step 1 of the plan: rewrite `docs/runbooks/monthly-loan-balances.md`.
+- **Failing checks:** none known; `pnpm check` was not run, because only this file, the plan and `docs/STATUS.md` changed.
+- **Files changed:** `docs/tasks/T151-plan.md`, `docs/tasks/T151-loan-balances-runbook.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - What the runbook says today and what no longer fits. [V] (read in `docs/runbooks/monthly-loan-balances.md` and in `src/loans/SPEC.md` § What the runbook leaves open, 2026-12-29)
@@ -51,3 +55,5 @@ Not started.
 - `docs/runbooks/README.md` still fits ("Once a month, for each loan"), so it is not in `paths:`. [V] (read there)
 - The risk is security, because `src/loan-command` may not have risk normal. The task changes text only. [U]
 - The payments on a loan and the comparison with the tax return come later. The tasks that build those commands bring the runbook in line again. [U]
+- Plan: the line on the end of the year no longer refers to § Year-end check of `src/loans/SPEC.md`, because that section is still empty. [U: decision]
+- Plan: the runbook also says that a first balance has no difference and that `no forecast` is not a match, so that neither is read as "it fits". [U: decision]
