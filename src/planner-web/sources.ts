@@ -1,7 +1,7 @@
 // Where the baseline comes from (SPEC § Baseline from stored data, What the pages show; T174): the source block of the
 // list page and the compare page. It only formats: it adds up nothing, and compares days and months as texts.
 
-import type { Money } from "../core/index.js";
+import { isNegative, type Money, ZERO } from "../core/index.js";
 import type { Income, Plan } from "../planner/index.js";
 import { formatMoney, formatPercent } from "./format.js";
 import { type Html, html, NOTHING } from "./html.js";
@@ -12,8 +12,10 @@ import type {
   BaselineMonths,
   BaselineNote,
   BaselineRest,
+  CardBalance,
   Month,
   RecordSum,
+  ShownCard,
   StoredBaselineView,
 } from "./types.js";
 
@@ -21,6 +23,7 @@ type Age = StoredBaselineView["age"];
 type NoMonths = Extract<BaselineMonths, { readonly kind: "none" }>["reason"];
 type Monthly = Extract<BaselineItem["origin"], { readonly kind: "records" }>["monthly"];
 type Doubt = BaselineRest["doubtful"][number]["reason"];
+type NoCardBalance = Extract<CardBalance, { readonly kind: "unknown" }>["reason"];
 
 const NO_MONTHS: Readonly<Record<NoMonths, string>> = {
   "no-account": "no account is on budget",
@@ -51,6 +54,11 @@ const DOUBTS: Readonly<Record<Doubt, string>> = {
   "unclear-loan": "may be loan payments",
   "loan-without-debt": "payments on a loan that is not in the baseline",
   "ambiguous-transfer": "may be transfers",
+};
+const NO_CARD_BALANCE: Readonly<Record<NoCardBalance, string>> = {
+  "not-configured": "the config does not say how to read it",
+  "balance-includes-pending": "what the bank gives includes items that are not booked yet",
+  "no-balance": "no balance that can be used is stored",
 };
 
 // ---- What is old ----
@@ -233,6 +241,36 @@ const listed = (heading: string, lines: readonly string[]): Html =>
     ? NOTHING
     : html`<h3>${heading}</h3><ul>${lines.map((line) => html`<li>${line}</li>`)}</ul>`;
 
+/** Who owes whom, in words: the amount has no sign. */
+function owedText(owed: Money): string {
+  const amount = formatMoney(owed).replace("-", "");
+  if (owed === ZERO) return `nothing is owed (${amount})`;
+  return isNegative(owed) ? `the bank owes you ${amount}` : `you owe ${amount}`;
+}
+
+/** What is known of a card balance. One that is not known has its reason, and never an amount or a day. */
+function balanceText(card: CardBalance, age: Age): string {
+  if (card.kind === "unknown") return `balance not known, because ${NO_CARD_BALANCE[card.reason]}`;
+  const old = isOldDay(card.day, age) ? `, older than ${String(age.days)} days` : "";
+  return `${owedText(card.owed)}, balance fetched ${card.day}${old}`;
+}
+
+function cardLine(card: ShownCard, age: Age): string {
+  const offBudget = card.onBudget
+    ? ""
+    : "; this card is not on budget, so its purchases do not count as spending";
+  return `${card.label}: ${balanceText(card, age)}${offBudget}`;
+}
+
+/** The card balances (SPEC § Card balances): for show only, never in the plan. */
+function cardsPart({ cards, age }: StoredBaselineView): Html {
+  if (cards.length === 0) return NOTHING;
+  const lines = cards.map(
+    (card) => html`<li data-card="${card.accountId}">${cardLine(card, age)}</li>`,
+  );
+  return html`<div data-baseline-cards><h3>Card balances</h3><p>What the bank says is owed on each credit card. No card balance is in the plan, because the purchases on a card that is on budget count as spending already.</p><ul>${lines}</ul></div>`;
+}
+
 /** The heading above the block on both pages. */
 export const SOURCES_HEADING = "Where the baseline comes from";
 
@@ -246,5 +284,5 @@ export function sourceBlock(view: StoredBaselineView): Html {
       : html`<p>Money out in doubt counts as spending. Money in in doubt counts nowhere.</p>`;
   return html`<div data-baseline-sources><p>${monthsLine(view)}</p>
 ${itemsTable(view)}
-${listed("Not in the baseline", missing)}${listed("Stored money that is in no item", rest === null ? [] : restLines(rest, months))}${doubt}</div>`;
+${listed("Not in the baseline", missing)}${listed("Stored money that is in no item", rest === null ? [] : restLines(rest, months))}${doubt}${cardsPart(view)}</div>`;
 }

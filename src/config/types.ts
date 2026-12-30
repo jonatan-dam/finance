@@ -154,7 +154,7 @@ export type PlannerWebConfig = {
   readonly access_link_file?: string;
   /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172). */
   readonly stored_baseline?: {
-    /** A loan balance, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    /** A loan balance, a card balance on the planner page, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
     readonly old_after_days: number;
   };
 };
