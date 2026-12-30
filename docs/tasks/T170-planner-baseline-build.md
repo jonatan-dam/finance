@@ -61,12 +61,29 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Baseline from stored data was compared with today's code of `src/loans`, `src/reconcile`, `src/config`, `src/planner` and `src/core`. Four points were made exact (below, "Decided in the spec phase"), the lines
-  that were out of date since T131, T143 and T147 were corrected, and PB1 to PB12 were copied to this file. Commit: "T170: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: tests for PB1 to PB12 and the invariants.
-- **Failing checks:** none known; the tests were not run, because no code changed.
-- **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the interface stubs of § Public API, and tests for PB1 to PB12 and every invariant. Commit: "T170: hand-off tests". Spec phase before it: "T170: hand-off spec".
+- The test files, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
+  - `months`: PB1 (examples E1 and the edges of a whole month) and PB2 (the three reasons, and what is left without counted months).
+  - `matching`: PB3 (which field, account numbers, texts, white space, fields without a value, several fields and several matchers).
+  - `places`: PB4 (order of the rules, records in no amount), PB5 (transfers, loan payments) and PB6 (doubtful records).
+  - `amounts`: PB7 (incomes, special months), PB8 (fixed costs, months below 0) and PB9 (categories, `unsorted`, `moneyIn`).
+  - `together`: PB10 (entries by hand, order of the lists, `items` and `absent`) and PB11 (`historyMonths`, the three errors, wrong use).
+  - `examples`: PB12 (E2 whole, each change of E3, the planner on the plan, the greatest `id` and `label`) and § Privacy.
+  - `imports`: PB12 (allowed imports), the exported names, and the invariant that no clock and no store is read.
+  - `exports`: the types and the signature of § Public API, by the type checker.
+  - `properties`: one property test or more for each other invariant, with fixed seeds.
+- Helpers: `tests/helpers/stored-baseline.ts` (builders and the input of E2) and `tests/helpers/stored-baseline-worlds.ts` (generated inputs, and a reference for the place of a record).
+- Proof: 283 tests in 9 files pass with the throwaway implementation. Shown to fail: 269 on the stubs, 6 on 73 deliberate faults, 8 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+  The proof also stops when no test notices a fault, so each of the 73 faults is noticed by at least one test.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new tests fail on the stubs, as they should before the implementation. `pnpm typecheck`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass.
+- **Files changed:** `src/planner-baseline/index.ts`, `src/planner-baseline/types.ts`, the nine test files and two helpers above, `docs/STATUS.md`, this file. Spec phase: `src/planner-baseline/SPEC.md`,
+  `src/planner-baseline/CLAUDE.md`.
+
+SPEC-QUESTION: Does `fits-several` also stand on an item when the only record that fits several rules is in a month that the amount does not use (an older month with `newest`, a special month, or a category month that `historyMonths` cuts off)? Recommended: yes, because the note is about which rule took a record, and § Which item a record belongs to names no such limit. No test decides it.
+
+SPEC-QUESTION: Does `transfers.fitsRule` count a side with money in that a rule fits, when that side would have been doubtful if it were not in a pair? Recommended: yes, because `fitsRule` looks only at the rules of lines 4 to 6. No test decides it.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T130), so the spec phase only copies PB1 to PB12 and corrects what no longer fits the code since T131 and T147. [U]
@@ -90,6 +107,13 @@ Decided in the spec phase, in an unattended run:
 - `sum` and `add` of `src/core` throw when a partial sum is outside the safe range. [V] (read in `src/core/money.ts`) The SPEC says that a partial sum never gives an error, so the plan phase chooses another exact way to add. [U]
 - 12 criteria, not split: one function, and T130 decided this. [U]
 - No new fact, config option or ADR is needed. [U]
+
+Decided in the tests phase, in an unattended run:
+- E1 to E3 were run in the proof, and every value in them holds. [V] (`pnpm test:prove`, 2026-12-30)
+- The message of a `TypeError` must hold the name of the argument (`today`, `config`, `accounts` or `debts`), and none of the ids or dates that were passed. The rest of the text is free. [U]
+- For two records with the same id the test accepts a `TypeError` or a `RangeError`: `findLoanPayments` and `matchTransfers` throw different ones, and the SPEC does not say which is called first. [U]
+- "A sum in the result" is read literally: a month that `newest` does not use can be outside the safe range without an error, because `totals` does not hold it. [U]
+- A record of 0 øre is in no number of records, because the SPEC gives a place only to an amount other than 0. [U]
 
 ## Before first use
 - With the user's own data, outside this repository, once the page shows this baseline: check that each rule takes the records it should, and that a payee keeps the same name and account from month to month (also in the
