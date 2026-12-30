@@ -259,7 +259,7 @@ export type FetchState = {
   readonly pausedUntil: string | null;
   /** The consent id for which the bank said that the consent has expired. */
   readonly expiredConsent: string | null;
-  /** The latest `window.to` of an imported transactions response. */
+  /** The latest `window.to` of an imported transactions response that was complete (§ Incomplete answer, T182). */
   readonly importedTo: IsoDate | null;
   /** Stored raw responses, ascending by number, with the day of the attempt. */
   readonly raws: readonly { readonly number: number; readonly day: IsoDate }[];
@@ -317,8 +317,11 @@ export type BankRoute = {
     readonly transactions: MoneyResult<RawTransactionPages, RouteError>;
     readonly balances: MoneyResult<string, RouteError>;
   }>;
-  /** `leftOut` counts the items whose status is neither booked nor pending. The error is a kind name. */
-  parseTransactions(accountId: string, raw: RawTransactionPages, rawRef: string): MoneyResult<{ readonly batch: FetchBatch; readonly leftOut: number }, string>;
+  /**
+   * `leftOut` counts the items that the parser could not use. `incomplete` says why the answer does not count as complete
+   * (§ Incomplete answer, T182): kind names, never text from a bank; absent or empty for a complete answer. The error is a kind name.
+   */
+  parseTransactions(accountId: string, raw: RawTransactionPages, rawRef: string): MoneyResult<{ readonly batch: FetchBatch; readonly leftOut: number; readonly incomplete?: readonly string[] }, string>;
   parseBalance(accountId: string, raw: string, rawRef: string): MoneyResult<AccountBalance, string>;
   readonly rules: IngestRules;
 };
@@ -368,7 +371,8 @@ export type ImportDeps = {
 export type ImportOutcome = {
   readonly transactions:
     | { readonly kind: "none" }
-    | { readonly kind: "imported"; readonly inserted: number; readonly updated: number; readonly events: number; readonly leftOut: number }
+    /** `incomplete` is there only when the answer was not complete; it is then not empty (§ Incomplete answer, T182). */
+    | { readonly kind: "imported"; readonly inserted: number; readonly updated: number; readonly events: number; readonly leftOut: number; readonly incomplete?: readonly string[] }
     | { readonly kind: "failed"; readonly code: string };
   readonly balance: { readonly kind: "none" } | { readonly kind: "saved" } | { readonly kind: "failed"; readonly code: string };
 };
@@ -407,7 +411,7 @@ export function storedImportedTo(imports: ImportRepository, accountId: string): 
 export type StoredImportProgress =
   /** Transactions are imported up to this day. */
   | { readonly kind: "imported"; readonly to: IsoDate }
-  /** Tried, but no transactions were ever imported. `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  /** Tried, but no complete answer with transactions was ever imported (T182). `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
   | { readonly kind: "never-imported"; readonly lastTried: IsoDate; readonly triedOnOtherDay: boolean }
   /** No attempt was ever made. */
   | { readonly kind: "never-tried" };
@@ -499,11 +503,12 @@ not checked, and neither are date and amount texts inside `fields`.
 
 `storedImportedTo` (T088) reads the state of one account with one call of `imports.state` and returns its `importedTo`.
 Of the fetch state, other modules get only this day and what §Import progress gives. The value is the latest `window.to`
-of an imported transactions response; more transactions of that day can still come, since a window ends on the day of its
-fetch.
+of an imported transactions response that was complete; more transactions of that day can still come, since a window ends
+on the day of its fetch. An incomplete answer does not move it, so records of later days can be stored (§ Incomplete
+answer, T182).
 
 - Revision 0 (nothing is saved for the account) gives null. So does a valid state whose `importedTo` is null: no
-  transactions have been imported yet. The caller cannot tell these two apart; §Import progress says more.
+  complete answer has been imported yet. The caller cannot tell these two apart; §Import progress says more.
 - Any other state is checked as a whole, by the rules for the state in "Checks on read" (§Import of a stored response).
   A state that breaks any of them gives `stored-invalid`, also when its `importedTo` is a valid date. A saved `null` (at
   a revision above 0) is such a state. Nothing is repaired or written, and the error carries nothing but its kind.
@@ -531,7 +536,8 @@ exactly the fields shown:
   apply.
 - Row 2 goes before row 3, because "Checks on read" accepts an `importedTo` without an attempt. No run writes that.
 - Only `importedTo`, `attempts` and `lastAttempt` count. A pause, an expired consent, a stored raw response and a pointer
-  never change the result, so it does not show that a response still waits for its import.
+  never change the result, so it does not show that a response still waits for its import. Nor does it show that the last
+  answers were not complete, or that `never-imported` has some records already (§ Incomplete answer, T182).
 - It reports and does not judge: it reads no clock and compares no day with today's.
 - The result holds no number of attempts, time of day, pause, consent id or number of a raw response.
 - `StoredImportProgress` has the form of the first three kinds of `ImportProgress` in `src/alerts/SPEC.md`. This module
@@ -593,7 +599,8 @@ never deleted without a last try):
    - `pendingTransactions` and `pendingBalance`: the attempt's number for each part that succeeded; a failed part leaves
      its pointer as it is. **Late response (T068)**: when `raws` already holds a higher number, another run has fetched
      in the meantime. The raw response is then stored, but neither pointer changes, so it is never imported over newer
-     data. If the newer response had no transactions, `importedTo` has not moved, and the next window covers the days;
+     data. If the newer response had no transactions, or was not complete (§ Incomplete answer, T182), `importedTo` has
+     not moved, and the next window covers the days;
    - after `rate-limited` in either part, `pausedUntil` = now + the longest pause, in the form of `toISOString()`, unless
      the stored one is later. A part's pause is `retryAfterSeconds`, or `rateLimitPauseMinutes` when that is null, not a
      number, or negative; more than 31 days counts as 31 days, a technical bound that keeps the date valid. A part of a
@@ -631,7 +638,8 @@ whose pointer is null is `none`. When both are `none` or failed, nothing is writ
   `planImport(records, batch, route.rules, today)`. On success the commit has the plan's inserts and updates, its
   events, `pendingTransactions` null, and `importedTo` = the later of `importedTo` and the stored `window.to`. An empty
   plan is saved too, since the pointer changes. The outcome is `imported` with the lengths of the plan's three lists and
-  the parser's `leftOut`.
+  the parser's `leftOut`. When the parser says that the answer is not complete, `importedTo` stays as it is, and the
+  outcome says why (§ Incomplete answer, T182).
 - **Balance**: read the raw response and parse it. On success the commit has the balance for the **day of the attempt**
   (the raw response's `day`, not `today`), and `pendingBalance` null. The outcome is `saved`. The latest fetch of a day
   replaces an earlier one.
@@ -778,7 +786,8 @@ Stored records and exports (T067):
       `localeCompare` and every other use of `Intl`.
 
 Aggregator route and import of a stored response (T068). The tests of `importStored` import it from its file and use a
-real store in a temporary directory, or a fake `ImportRepository` where a store error or a conflict is needed:
+real store in a temporary directory, or a fake `ImportRepository` where a store error or a conflict is needed. What F10,
+F11, F29 and F43 say about `importedTo` holds for complete answers; PA2 has the others (T182):
 - [ ] F23 `createEnableBankingRoute` behaves as in §Aggregator route for each `EbError` kind, for an account without a
       link, for an answer with no result, two results or another account's result, and for an adapter that rejects;
       tested with a fake adapter. Each `fetchAccount` calls `fetchAccounts` once with exactly one link and the given
@@ -949,14 +958,15 @@ error or a count of calls is needed:
 - `fetchWindow` always gives `from ≤ to`, `to` = `today`, and `from ≤ importedTo` when that is not null (T067).
 - For any records built by applying generated plans and committed to a store, `storedRecords` returns records equal to
   them (T067).
-- `importedTo` never moves back, and it moves only when the transactions of a window that ends there are imported. The
-  windows of successive imported fetches leave no day uncovered (T064).
+- `importedTo` never moves back, and it moves only when a complete answer for a window that ends there is imported. The
+  windows of successive imported fetches leave no day uncovered, and after the first complete one neither do those of the
+  complete ones alone (T064; T182).
 - The transactions, or the balance, of a raw response are never imported after those of a newer one (T064; T068).
 - For any sequence of valid batches, each stored as a raw response and imported with `importStored`, the stored records
   equal those of `planImport` and `applyPlan` alone, a repeated call changes nothing, and the state that `importStored`
   writes always passes "Checks on read" (T068).
 - After each import in any sequence of valid batches, each stored as a raw response and imported with `importStored`,
-  `storedImportedTo` gives the latest `window.to` imported so far (T088).
+  `storedImportedTo` gives the latest `window.to` of a complete answer imported so far (T088; T182).
 - For any valid saved state, `storedImportedTo` gives exactly its `importedTo`, whatever the other fields hold. The same
   state without one of its keys, or with one more key, gives `stored-invalid` (T088).
 - For any saved state, valid or not, and for none, `storedImportProgress` agrees with `storedImportedTo`: the kind is
@@ -1161,7 +1171,8 @@ refuses to start.
 
 From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). Both
 have a value [V] (the second one since 2026-12-22). If a later check sets one of them to unknown, the import command
-refuses to start.
+refuses to start. Both hold for the banks of every route (§ SB1 route, Quota, says why). That route also needs an
+`ingest.fetch.overlap_days` that is not too short (§ SB1 route, Overlap); no route adds a config option.
 
 On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
 [V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
@@ -1187,9 +1198,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
   has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
   the state, its checks or the rules of an import.
-- A route for the SB1 adapter. Of that adapter the login, fetching and parsing are specified (`src/adapters/sb1/SPEC.md`, T133, T160 and T179);
-  its § Out of scope has the order of the follow-up tasks, the route among them. An answer on that route can be incomplete: its items are imported, but `importedTo`
-  must then stay where it is. `BankRoute` and §Import of a stored response have no rule for that yet; the spec of the route adds it.
+- A bank on the SB1 route. T181 specifies what ingest needs for it, in two parts with their own criteria and follow-up tasks: § Incomplete answer (PA1 to PA12, built
+  by T182) and § SB1 route (SX1 to SX12). `src/adapters/sb1/SPEC.md` § Out of scope has the order of the other tasks.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
   `src/alerts/SPEC.md` §Import that fails or stops (T103, built by T108). What this module offers for it is §Import progress.
@@ -1275,3 +1285,442 @@ Dedup and pending to booked (T004, T019, T024):
 - While a stored record is not valid, no transactions of that account are imported. The window then grows with each
   fetch and can reach back further than the bank's history, so the fetch can start to fail [L]. The outcome of every run
   shows it, and no tool for repair exists yet (T069).
+
+<a id="incomplete-answer"></a>
+
+## Incomplete answer
+
+Specified in T181, built by T182 (PA1 to PA12). It can be merged without § SB1 route: no route gives an incomplete answer yet, and nothing changes for the
+aggregator route.
+
+A bank can answer without an error and still leave items out, and its answer can hold items that nobody can read with certainty
+(`src/adapters/sb1/SPEC.md` § Incomplete answers). What did arrive is then imported, but the days of the window do not count as imported, so the next fetch asks
+for them again. If they did count, the missing transactions would be missing for good.
+
+### How a route says it
+
+`parseTransactions` of a `BankRoute` has one more member in its result, `incomplete` (§ Schedule, Routes):
+
+- It lists why the answer does not count as complete, as kind names in an order that the route chooses. It never holds text from a bank, an id, an amount or a day.
+- Absent or an empty list means that the answer is complete. The aggregator route never has it.
+- The route finds this in the stored text alone. So a response that is imported days later, after a crash or by another run, gives the same.
+
+`fetchAccount` does not change: an answer that arrived is `ok` there and is stored like any other, whether it is complete or not.
+
+### What the import does with it
+
+`importStored` handles an incomplete answer like a complete one (§Import of a stored response), except for this:
+
+1. **No item vanishes.** The batch goes to `planImport` with `pendingComplete` false, also when the route says true.
+2. **`importedTo` stays as it is**, also when it is null.
+3. **The outcome** of the transactions is `imported` with the four counts and one more key, `incomplete`, with the reasons that the route gave, in its order.
+   For a complete answer the outcome has no such key.
+
+`pendingTransactions` becomes null as always: everything in the response has been imported, and reading it again would give nothing more. So the next run does not
+try it again. The raw response stays until it is too old. The balance is not affected: it is saved, and `pendingBalance` becomes null.
+
+An incomplete answer that cannot be imported (a parser error, an `IngestError`, a store error, a conflict) is `failed` like any other. Its pointer stays, and the
+outcome does not say `incomplete`.
+
+### What follows
+
+- **Next window.** `fetchWindow` counts from `importedTo`, so the next fetch asks for the same first day again, up to its own day. The first complete answer moves
+  `importedTo` to the end of its window. Items that are stored already are not stored again, because equal items of one day are numbered from 0 (§Keys): the
+  complete answer adds only what was missing.
+- **First import.** `importedTo` stays null, so each later fetch goes `firstFetchDays` back from its own day. On the same day that is the same window. On a later
+  day it starts as many days later. The days that fall off at the beginning are then not asked for again, and can lack items [L]. The user of the app can
+  prevent it: while `importedTo` is null, a higher `ingest.fetch.first_fetch_days` asks for those days again.
+- **A response left from an earlier run** (step 2 of §Order of a run) follows the same rules, and the reasons are in `retried`.
+- **A late response** (step 6) is stored and never imported, whether it or the newer one is complete. An incomplete newer response has not moved `importedTo`, so
+  the next fetch covers the days.
+- **Imported day.** `storedImportedTo` gives the end of the latest complete answer. Records of later days can be stored. Its readers already treat such days as not
+  finished (`src/reconcile/SPEC.md` §Which balances are used, `src/loan-command/SPEC.md` § Reading for `payments`, `src/planner-baseline/SPEC.md` § Months that count).
+- **Import progress.** Before the first complete answer it stays `never-imported`, also when records are stored. Its form does not change.
+- **Alert.** While every answer is incomplete the imported day stands still, and "import stopped" follows by the rules that exist (`src/alerts/SPEC.md` §Import that
+  fails or stops): when that day is too far away; before the first complete answer, from the second day with an attempt on. The first complete answer ends it.
+- **An answer that never becomes complete.** The first day of the window does not move, so one item that can never be read, such as a purchase in a currency that the
+  route does not take, keeps every later answer incomplete. Everything else is still imported at each fetch. But the alert stays, and the window grows until the
+  bank refuses it or cuts the list. The app has no way out of that yet (§ Out of scope of an incomplete answer).
+
+The stored fetch state and the stored raw response keep their form, and nothing that is stored is rewritten.
+
+**The promise of `FetchBatch.window`.** An incomplete batch does not hold every booked item of each covered day. The comment in `src/core/SPEC.md` § Adapter output
+types has this exception, and T182 copies it into `src/core/types.ts`. The type itself does not change. Numbering equal items within a day still works, for the
+reason above, as long as `amount` is one of the profile's `dedup_fields`. Without it, two purchases of one day with different amounts can have one key, and an
+incomplete answer can then leave a wrong sum.
+
+### Acceptance criteria of an incomplete answer
+
+The tests use a stand-in for a route and a real store in a temporary directory. "Incomplete" means that the route gives at least one reason.
+
+- [ ] PA1 **Types.** `incomplete` is an optional `readonly string[]` in the result of `BankRoute.parseTransactions` and in the kind `imported` of `ImportOutcome`.
+      `createEnableBankingRoute` still gives exactly the keys `batch` and `leftOut`, and the outcome of a complete answer has exactly the keys it had. `index.ts` exports
+      no new name.
+- [ ] PA2 **Import.** After `importStored` of an incomplete answer, the records equal `applyPlan` of the earlier records and the plan of the batch with
+      `pendingComplete` false; the events are those of that plan, each with `today`; the balance is saved; both pointers are null; `importedTo` and every other field
+      of the state are unchanged; the raw response is still stored. The outcome has the four counts and the reasons in the order of the route. All of it is one commit.
+- [ ] PA3 **Nothing vanishes.** A stored pending record that an incomplete batch leaves out stays `pending` without an event `pending-vanished`, also when the batch has
+      `pendingComplete` true. With the same batch and no reason it becomes `vanished`.
+- [ ] PA4 **Empty list.** With `incomplete` `[]` the import does the same as without the key: `importedTo` moves, `pendingComplete` counts, and the outcome has no
+      key `incomplete`.
+- [ ] PA5 **First import.** With `importedTo` null an incomplete answer leaves it null: `storedImportedTo` gives null, and `storedImportProgress` gives `never-imported` with
+      the day of the attempt. A complete answer after it gives `imported` with its `window.to`.
+- [ ] PA6 **Failures.** An incomplete answer whose plan gives an `IngestError`, whose batch is for another account, or whose commit fails with `storage` or with three
+      conflicts, has the same outcome and leaves the same stored data as without the reasons: `failed`, no key `incomplete`, and the pointer stays. After one
+      conflict it is imported as in PA2.
+- [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
+      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
+- [ ] PA8 **Next window.** In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is not null, also after several of
+      them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
+- [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
+      `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
+- [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
+      not imported either, `importedTo` stays, and the next fetch covers the days of both.
+- [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
+      reasons and `leftOut` are in the outcome, beside the counts of the plan.
+- [ ] PA12 **Examples and invariants.** PX1 to PX8 pass as tests, property tests check the invariants below, and every fixture carries `"_synthetic": true`. The
+      comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
+
+**Approved tests that change: none.** The new key is optional, and no present route gives it. This was looked up for each use of the types:
+
+| Where | Why it stays right |
+|---|---|
+| `src/ingest/route.test.ts` (keys of the parse result), `import-stored.*.test.ts`, `import-run.*.test.ts` (whole outcomes) | their routes give no reasons, so both results have the keys they had |
+| `src/ingest/dedup.boundaries.test.ts`, `dedup.amounts.test.ts`, `imported-day.test.ts` (lists of exports) | no new name |
+| `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. The line of an account does not show `incomplete` yet, and no route gives it |
+| `src/alerts`, `src/check-command`, `src/reconcile`, `src/push-command`, `src/loan-command`, `src/planner-baseline` | they read the imported day, the progress or the records, whose forms do not change |
+
+The helpers `fakePages`, `fakeBatch` and `fakeRoute` in `tests/helpers/import-stored.ts`, and those in `tests/helpers/import-run.ts`, may take reasons as an option.
+Without the option they do what they do now.
+
+**Approved text that changes** (done in T181, with the mark T182): the comments on `parseTransactions`, `ImportOutcome`, `importedTo` and `StoredImportProgress` in § Schedule; a
+sentence each in §Imported day, §Import progress, step 6 of §Order of a run, §Import of a stored response and before F23; two invariants; the comment on
+`FetchBatch.window` in `src/core/SPEC.md`; and a rule in `src/alerts/SPEC.md` §Import that fails or stops. T182 copies the comments into `src/ingest/types.ts`.
+
+### Invariants of an incomplete answer
+
+- For any sequence of answers, each stored and then imported: `importedTo` is the latest `window.to` of the complete ones, or null when there is none.
+- An incomplete answer never gives an event `pending-vanished`.
+- For any set of booked items inside a window, and any sequence of incomplete answers that each hold some of them, followed by a complete one with all of them: the
+  stored booked records have the same `bookedKey`s, each with the same amount, as after the complete answer alone. This holds with `amount` in `dedup_fields`.
+- Importing the same incomplete answer twice, as two responses, adds nothing the second time.
+- For any sequence of complete answers, the stored data and the outcomes are those from before T182.
+
+### Synthetic examples of an incomplete answer
+
+The setup is that of the examples of `importStored` and `runImport` (§ Synthetic examples, Schedule), with a stand-in route that gives the reasons named here. "After I1" has
+"COFFEE 1" of 03-09 stored and `importedTo` 2026-03-10.
+
+| # | Before, and what is stored or answered | Expected |
+|---|---|---|
+| PX1 incomplete | after I1; response 2 of 03-11, window 02-28 to 03-11, "COFFEE 1" and booked 03-11 −9900 "BOOKS 1", leftOut 1, reasons `["skipped"]`, balance 87000 | `{ kind: "imported", inserted: 1, updated: 0, events: 0, leftOut: 1, incomplete: ["skipped"] }`; `saved`; balance 87000 for 03-11; `importedTo` 2026-03-10; both pointers null |
+| PX2 nothing left | after PX1, no new response | `none`, `none`; the revision is unchanged |
+| PX3 complete again | after PX1; response 3 of 03-12, window 02-28 to 03-12, the two items of PX1 and booked 03-11 −3000 "SHOP 1", no reasons | inserted 1, updated 0, events 0, leftOut 0 and no key `incomplete`; three records; `importedTo` 2026-03-12 |
+| PX4 look-alikes | after I1; response 2 of 03-11 with booked 03-11 −4500 "COFFEE 1" once, reasons `["row-limit"]`; then response 3 of 03-12 with it twice, no reasons; both also with the item of I1 | inserted 1; then inserted 1; two records of 03-11, with the ordinals 0 and 1 |
+| PX5 first import | the shared state of I1, reasons `["errors"]` | inserted 1, `incomplete` `["errors"]`; `importedTo` null; progress `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: false }` |
+| PX6 windows | X1; then the route answers with reasons at 03-11 06:05 and at 03-12 06:05, and without at 03-13 06:05 | all three fetches ask for 02-28 to their own day; `importedTo` stays 2026-03-10 until the third is imported, and is then 2026-03-13 |
+| PX7 first windows | empty store; the route answers with reasons at 03-10 06:05 and 16:00 | windows from 2025-12-10 for both; the fetch of 03-11 06:05 starts at 2025-12-11 |
+| PX8 crash | as X5, where the response of 16:00 also has the reasons `["errors", "skipped"]` | at 16:15 `retried` has inserted 1 and `incomplete` `["errors", "skipped"]`, balance `saved`, fetch `not-due`; `importedTo` 2026-03-10; at 16:30 `retried` is null |
+
+### Out of scope of an incomplete answer
+
+- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: the follow-up task of that command (§ Notes for the import command).
+- Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
+  on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
+- Asking for the missing items alone, dividing a window, or fetching again in the same run.
+- A field in the stored fetch state for the reasons, for the first day ever asked for, or for the time since the last complete answer.
+
+### Open questions of an incomplete answer
+
+- How often an answer will be incomplete on the SB1 route [?]: `src/adapters/sb1/SPEC.md` § Open questions of fetching and § Open questions of parsing. If ordinary answers always carry
+  errors, the imported day never moves, and the follow-up task above comes first.
+- Whether the days that fall off at the start of the first window matter [U]. A field for the first day asked for would settle it, but it would change the stored
+  state. Recommended: not now, because the first complete answer usually comes on the first day.
+
+<a id="sb1-route"></a>
+
+## SB1 route
+
+Specified in T181 (SX1 to SX12). Its code is a follow-up task, after T182. `createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
+the parsers of `src/adapters/sb1/SPEC.md`. The rules of the run (§ Schedule) do not change, and the decisions of ADR 0019 and ADR 0024 hold as they are.
+
+### Types of the SB1 route
+
+```ts
+import type { AccountLink, Sb1ParseRules, Sb1Reader, Sb1TransportError } from "../adapters/sb1/index.js";
+
+/** An access token. It is behind a function, so that printing the object does not show it. */
+export type Sb1RouteAccess = {
+  readonly accessToken: () => string;
+  readonly accessTokenUntil: Date;
+  /** The consent after the refresh; its `id` can differ from the one that was passed in. */
+  readonly consent: { readonly id: string };
+};
+
+/** Why there is no access token. No variant holds a token, an id or a text from the bank. */
+export type Sb1RouteAccessError =
+  | { readonly kind: "no-consent" | "consent-expired" | "busy" | "conflict" | "not-saved" | "storage" | "stored-invalid" }
+  | { readonly kind: "refresh-failed"; readonly cause: Sb1TransportError };
+
+/** `ingest.fetch.overlap_days` is too low for this bank; `needed` is the lowest value that is accepted. */
+export type Sb1RouteError = { readonly kind: "overlap-too-short"; readonly needed: number };
+
+/** The route of one bank on the SB1 route, for one run. `RangeError` for wiring errors. Sends nothing itself. */
+export function createSb1Route(input: {
+  readonly reader: Pick<Sb1Reader, "fetchAccount">;
+  /** Gets a new access token for the consent with this id. Every call can cost a refresh. */
+  readonly access: (consentId: string) => Promise<MoneyResult<Sb1RouteAccess, Sb1RouteAccessError>>;
+  readonly now: () => Date;
+  /** The id of the consent that the links belong to, the same as in `ImportBank.consent`; null without a consent. */
+  readonly consentId: string | null;
+  /** The effective profile, from the adapter's `checkBank`. */
+  readonly profile: BankProfile;
+  readonly ingest: IngestConfig;
+  readonly links: readonly AccountLink[];
+  readonly parseRules: Sb1ParseRules;
+  /** Config `ingest.fetch.overlap_days`, the same as in `ImportRunInput.window`. */
+  readonly overlapDays: number;
+}): MoneyResult<BankRoute, Sb1RouteError>;
+```
+
+- The two types of the access fit `Sb1Access` and `Sb1AccessError` of `src/consent-command/SPEC.md` § Functions for a run. Ingest never imports that module, so it
+  declares them itself. The import command passes in a function that calls `refreshSb1Access` with its own dependencies, the bank and the id.
+- **Wiring errors.** `createSb1Route` throws `RangeError` when two links have the same account id or the same account key, since one account would then be imported
+  twice, and when `overlapDays` is not a safe integer or is below 0. The message holds no value.
+- `rules` is `ingestRules(profile, ingest)`.
+- The route keeps the access token, the id of the consent and the reason why it stopped in memory, for one run. It is made anew for each run, and its
+  `fetchAccount` is called for one account at a time, as the run does.
+
+<a id="sb1-overlap"></a>
+
+### Overlap
+
+On this route a booked item has the day on which it was performed, not the day on which the bank booked it (`src/adapters/sb1/SPEC.md` § The day of a transaction). An
+item that is performed on one day and booked *k* days later is seen as booked only when a window still covers the first day. The last complete fetch without it was at
+most *k* days after that day, so the next window is certain to cover it when `overlapDays` is at least *k*.
+
+How long a purchase takes is unknown [?]. But the user of the app has already set how long a booking may take after the pending item: `rules.matchWindowDays`, from
+`profiles.<id>.pending_match.window_days` or `ingest.pending_match_window_days`. With a shorter overlap, bookings that this setting allows would be left out for good. So:
+
+- `needed` is the higher of 1 and `rules.matchWindowDays`. The 1 covers a first or last day of a window that the bank leaves out [?].
+- `overlapDays` below `needed` gives `overlap-too-short` instead of a route. The caller then does not import this bank and says why; other banks go on. Nothing
+  is lost, because the first window after the setting is right goes back to the last imported day.
+- At least `ingest.pending_stale_after_days` is advised, as for the other route, and more when the check by hand shows that purchases take longer. The route does
+  not check that.
+
+<a id="sb1-access"></a>
+
+### Fetching an account
+
+`fetchAccount(accountId, window)` does this. "Both parts" are `transactions` and `balances`.
+
+1. **Nothing to ask.** The first that applies: no link for the account: both parts are `failed` with `invalid-response`, as on the aggregator route; the route has stopped
+   (below): both parts have the remembered error; `consentId` is null: both parts are `consent-expired`. No token is asked for and nothing is sent.
+2. **Access token.** The one that the route holds is used while `now()` is before its `accessTokenUntil`. Without one, or when it has ended (an invalid `Date` and a
+   `now()` that throws count as ended), `access` is called once with the id of the consent. A token that was just received is used without this check. From then on
+   the id is the one in the result.
+3. **Request.** `reader.fetchAccount` is called with the token, the link and the window.
+4. **When the bank refuses the token**, the route forgets it.
+   - `access-refused` for the transactions: `access` is called once more, and with the new token `reader.fetchAccount` is called once more. That second answer
+     counts. When it is `access-refused` for the transactions too, both parts are `failed` with `access-refused`, and the route stops.
+   - `access-refused` for the balance only, because the token ended between the two requests: the transactions are kept, and the balance is `failed` with
+     `access-refused`. Nothing is asked for again, because that would send the request for the transactions twice. The next account gets a new token.
+5. **Result.** `transactions` is `{ window, pages }` and `balances` is the body, as the reader gave them, or the errors of the two tables below.
+
+So a token is asked for only when a request is about to be sent: not when the route is made, not for a leftover, and not for an account that is not due. One
+token serves all accounts of the bank until it ends. A run in which no account of the bank is due costs no refresh.
+
+**Stopped.** After an error of `access`, after a second refusal and after a rate limit, the route asks for no token and sends no request for the rest of the run. Each
+later account of the bank gets the same error for both parts. Trying again would only cost another refresh, or another request against a limit that is reached.
+
+**Errors of `access`.** Each stops the route:
+
+| Error | Both parts | New login | Tried again |
+|---|---|---|---|
+| `no-consent`, `consent-expired` | `consent-expired` | yes: `give <bank>` | after the login |
+| `busy` | `failed`, `access-busy` | no | at the next sync time |
+| `conflict` | `failed`, `access-conflict` | no: a login or a `revoke` came in between, so the links may be of the earlier consent | at the next sync time, with what is stored then |
+| `not-saved` | `failed`, `access-not-saved` | not known yet | at the next sync time |
+| `storage` | `failed`, `access-storage` | no | at the next sync time |
+| `stored-invalid` | `failed`, `access-stored-invalid` | yes, after `revoke --forget` | at the next sync time |
+| `refresh-failed` with the cause `rate-limited` | `rate-limited` with the `retryAfterSeconds` of the cause | not known yet | at the first sync time that is due after the pause |
+| `refresh-failed` with another cause | `failed`, `access-refresh-failed` | not known yet; only a later `consent-expired` means yes | at the next sync time |
+| `access` rejects or throws | `failed`, `unexpected`; the error is not looked at | no | at the next sync time |
+
+**Errors of the reader** (`Sb1ReadError`), for each part on its own:
+
+| Error | Part | New login | Route |
+|---|---|---|---|
+| `access-refused` | as in step 4 | not known: the refresh worked, so the access may well be valid | stops after the second refusal |
+| `rate-limited` | `rate-limited` with its `retryAfterSeconds` | no | stops; when both parts are limited, the error of the transactions is remembered |
+| `network`, `server-error`, `client-error`, `invalid-response`, `invalid-window`, `invalid-link` | `failed` with the kind as code, and no other field of the error | no | goes on |
+| `account-not-listed` | `failed`, `account-not-listed` | no: the list can have errors. When it stays so, `give <bank>` links the account again | goes on |
+| the reader rejects or throws | both parts `failed`, `unexpected`; the error is not looked at | no | goes on |
+
+**"At the next sync time".** The run saves the attempt before it calls the route. So an account that got an error is due again at the next sync time and not at the next
+start of the command, as after every other error (§Order of a run, step 6). That holds for `busy` too: a run that overlaps with one that refreshes can cost some
+accounts one sync time [U: accepted]. The next window covers the days.
+
+### The consent id
+
+`ImportBank.consent` is what the import command read before the run, and the run keeps it to the end. A refresh can give the consent a new id, when its end becomes
+later. The route uses the new id in its next call of `access`; the run does not learn it. That is safe:
+
+- **`expiredConsent` is stored only after `consent-expired`**, and with a consent this route gives that only when `access` said `no-consent` or `consent-expired`. The access was
+  then given up, refused by the bank, or has reached the end that the app counts. The same id never becomes valid again: a login always gives a new one, and so does a
+  refresh that moves the end (`src/consent-command/SPEC.md` § Reading for a run and for the alerts). So a stored `expiredConsent` never blocks a valid access.
+- **A refused access token is not `consent-expired`.** As `consent-expired` it would block every later run until a new login, although the refresh worked. As `failed` it is
+  tried again at the next sync time.
+- When the id changed during the run and `access` then says `consent-expired`, the run stores the id it started with, which blocks nothing. The next run reads the new
+  id with the end that the consent command saved at the refusal, and `decideFetch` stops there. If that could not be saved, the refresh is tried and refused once more.
+- When the end that the run read passes while the run goes on, the later accounts are `skipped`, `consent-expired`, without an attempt, also when a refresh has moved the
+  end. The next run reads the new end and catches up.
+
+<a id="sb1-quota"></a>
+
+### Quota
+
+The API allows a number of requests an hour for each of its APIs [L] (fact `sb1.personal_client.api.request_limits`). The fact names no limit a day. In one round each of
+the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retries` it sends (`src/adapters/sb1/SPEC.md` § Requests and answers, Number of requests):
+
+| Round | Transactions API | Accounts API |
+|---|---|---|
+| without a fault | *n* | *n* |
+| at most, when no token is refused | *n* × (*r* + 1) | *n* × (*r* + 1) |
+| at most, when tokens are refused | *n* × 2 × (*r* + 1) | *n* × (*r* + 1) |
+
+- **Fetches a day.** `ImportRunInput.factMaxPerDay` and `configMaxPerDay` hold for this route too: one limit for all banks, from the fact
+  `enable_banking.background_fetches_per_day` and from `sync.max_fetches_per_day`. The quota of this route allows more, and the lower of the two counts. A higher limit for this
+  route alone would change nothing: an account is fetched at most once for each sync time, and all banks share the sync times, of which there are at most as many as the limit.
+- **Pause after a rate limit.** `retryAfterSeconds` when the bank gives it, else `ImportRunInput.rateLimitPauseMinutes`, from the fact `enable_banking.rate_limit_pause`, for this
+  route too. That fact is about the aggregator, but its value is now longer than the hour that this quota counts. If it ever becomes shorter, an account can be
+  limited once more and is paused again; nothing is lost.
+- **Within an hour.** The quota is kept when the last row, times the number of rounds in any hour, is not above the number in the fact. With 5 accounts and `max_retries` 2 that row is
+  30. Sync times at least an hour apart give each round the whole quota [U: advice]. The code does not check this, because the fact is a text with the label [L]. If the
+  quota is used up all the same, the first 429 stops the route for that run.
+- Whether calls without the user are allowed at all is not stated [?] (same fact). The user of the app reads the agreement before the first use.
+
+### What is stored, and what is shown
+
+- The run stores the texts of the reader unchanged (`src/adapters/sb1/SPEC.md` § What is stored): the answer with the transactions and the row limit that was sent, and
+  the three members of the balance. Beside them it stores the window and the day of the attempt.
+- **Not stored** by the route or the run: the access token and the account key. The consent id is stored only as `expiredConsent`.
+- An outcome, an error and a message hold kinds, codes, reasons and counts only: no token, account key, consent id, amount, or text from the bank or of a thrown error.
+  The answer with the transactions can name other people; it is only in the sealed raw response, and what is read from it in the sealed records.
+
+### Parsing on the SB1 route
+
+- `parseTransactions(accountId, raw, rawRef)` is the adapter's `parseTransactions` with the profile and `parseRules`. `batch` is passed on. `leftOut` is the number of items in
+  `skipped`, whatever their reason. `incomplete` has the reasons of the adapter (`errors`, `row-limit`, `skipped`) in its order, and is absent when there are none. What
+  follows from it is in § Incomplete answer.
+- `parseBalance` is the adapter's `parseBalance` with the profile.
+- The error of both is the `kind` alone.
+- Neither needs a link, a token or a consent, so a response from before a new login can still be imported.
+
+### Notes for the import command
+
+For its follow-up task (`src/adapters/sb1/SPEC.md` § Out of scope). Its own spec decides.
+
+- It builds the route with `checkBank`, `createSb1Reader` and `createSb1Login` of the adapter, and `sb1ReaderOptions`, `sb1LoginOptions`, `readSb1Consent` and `refreshSb1Access` of the consent
+  command. `consentId` and `ImportBank.consent` come from the same `readSb1Consent`. `parseRules` follows `src/adapters/sb1/SPEC.md` § Fact of the parser.
+- `overlap-too-short` is a problem of the bank, like a setup error of `checkBank`: recommended is a line that names the settings, and `bank-problem` for the accounts.
+- For a bank whose consent or secret cannot be read it passes `consentId` null and no links. A leftover is then still imported, and nothing is sent.
+- It has to show `incomplete` in the line of the account, for the leftover and for the import. Recommended: with exit code 2, because transactions can be missing.
+- The column "New login" says for which codes a line can name `give`.
+
+### Acceptance criteria of the SB1 route
+
+The tests use a stand-in for the reader and for `access` that record their calls, a fake clock, the real parsers of the adapter, and for SX11 and SX12 `runImport` with a real store in a
+temporary directory. All tokens, ids and answers are invented.
+
+- [ ] SX1 **Wiring.** Two links with one account id or one account key, and an `overlapDays` of −1, 1.5 or `NaN`, throw `RangeError` with a message that holds none of the values. `index.ts` also
+      exports the function `createSb1Route` and the types `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError`, and no other new name. The boundary test of D18 passes without a
+      change to its source checks.
+- [ ] SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
+- [ ] SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
+      account id nor the account key. Without a link both parts are `failed` with `invalid-response`, and with `consentId` null `consent-expired`; neither `access` nor the reader is called.
+- [ ] SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
+      after it the next account gets a new token; one millisecond before it does not. An invalid `accessTokenUntil` and a `now()` that throws give a new token for each account. A token that
+      has ended when it arrives is still used for the request that it was asked for.
+- [ ] SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
+- [ ] SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
+- [ ] SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal. The reader
+      is not called after it. For every later account of the route both parts have the same error, without a call of `access` or of the reader.
+- [ ] SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
+      with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token.
+- [ ] SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
+      there is a reason. The same holds for an account without a link and after the route has stopped.
+- [ ] SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
+      the parsers, no message, and no `JSON.stringify` or `util.inspect` (with `showHidden` and unlimited depth) of the route holds one. Nothing is written to `console`.
+- [ ] SX11 **Access in a run.** RX4 to RX7 give the named outcomes and stored states. No outcome holds a token, an account key, a consent id or a marker from an answer, and no stored state and no
+      stored raw response holds a token or an account key.
+- [ ] SX12 **Answers in a run, examples and invariants.** RX8 gives the named outcomes and `importedTo`. Every example passes as a test, property tests check the invariants below, and every fixture
+      carries `"_synthetic": true`.
+
+**Approved tests that change.** The tests phase of the code task changes only these, titles and comments included:
+
+| Test in `src/ingest` | Change |
+|---|---|
+| the lists of exported functions: D23 in `dedup.boundaries.test.ts` and D28 in `dedup.amounts.test.ts` | one name more, `createSb1Route`: eleven |
+| the list of exported types: F42 in `imported-day.test.ts` | three names more: `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError` |
+
+From that task on, the list of F48 is read together with SX1.
+
+### Invariants of the SB1 route
+
+- For any answers, one `fetchAccount` calls `access` at most twice and the reader at most twice. After the route has stopped, it calls neither.
+- The reader only ever gets a token that `access` gave to this route in this run, and never one that the bank has refused in it.
+- For any answers, a part is `consent-expired` only when `consentId` is null or `access` said `no-consent` or `consent-expired`.
+- For any sequence of runs, refreshes and logins in which a login and a refresh that moves the end give a new id: while the stored access is valid, a run that starts skips no account
+  because of a stored `expiredConsent`.
+- For any stored text that the adapter can parse, `parseTransactions` of the route has a non-empty `incomplete` exactly when the adapter's is not empty, and `leftOut` is the length of `skipped`.
+- No access token and no account key is in an error, a message, an outcome or a stored state.
+
+### Synthetic examples of the SB1 route
+
+Every value is invented. The bank has the links `acc-001` to `key-1` and `acc-002` to `key-2`, the consent `c1`, the default profile of the adapter, `ingest.pending_match_window_days` 5 and
+`overlapDays` 10. `access` gives `AT-1`, then `AT-2` and so on, each valid for 5 minutes, with the id `c1`. "Calls" are those of `access` / of the reader. A stored text of transactions is
+`{"rowLimit":100,"answer":{"transactions":[…]}}`, with items in the form of `ITEM` in `src/adapters/sb1/SPEC.md` § Synthetic examples of parsing and profiles. For `runImport` the times, the
+limits and the other rules are those of the examples in § Synthetic examples, Schedule.
+
+| # | Input | Expected |
+|---|---|---|
+| RX1 overlap | `overlapDays` 5 / 4 / 10 with `pending_match.window_days` 12 in the profile / 0 with a match window of 0 / 1 with a match window of 0 | a route / `needed` 5 / `needed` 12 / `needed` 1 / a route |
+| RX2 refused | (a) `AT-1` refused for the transactions, `AT-2` accepted; (b) both refused; (c) `AT-1` refused for the balance only; (d) `AT-1` refused, then `access` gives `consent-expired` | (a) the answer to `AT-2`, calls 2 / 2; the next account uses `AT-2`; (b) `failed`, `access-refused` for both parts, calls 2 / 2; the next account the same, with no call; (c) the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account calls `access` first; (d) `consent-expired` for both parts, calls 2 / 1 |
+| RX3 parsing | one item / the same with `"errors":["E"]` / `rowLimit` 1 and one item / one item and one with the status `X` / `<html>` | `leftOut` 0 and no key `incomplete` / 0, `["errors"]` / 0, `["row-limit"]` / 1, `["skipped"]` / the error `invalid-response` |
+| RX4 one refresh | both accounts due at 03-10 06:05, both answers complete; then a run at 06:20 | `ok`, `ok` for both, with one call of `access` in all; at 06:20 `not-due` for both and no call |
+| RX5 login needed | both due at 03-10 06:05; `access` gives `consent-expired`; then a run at 16:00 with the consent `c2` and an `access` that works | `acc-001`: `consent-expired` for both parts, and `expiredConsent` `c1`; `acc-002`: `skipped`, `consent-expired`, no attempt; at 16:00 both are fetched |
+| RX6 refused twice | both due at 03-10 06:05; the bank refuses every token; then a run at 16:00 with the same `c1`, whose tokens it takes | `access-refused` for both parts of both accounts, with two calls of `access` in all; `expiredConsent` null for both; at 16:00 both are fetched |
+| RX7 new id | both due; `AT-1` comes with the id `c2` and has ended when `acc-002` starts; `access` then gives `conflict` | the second call of `access` has `c2`; `acc-001`: `ok`, `ok`; `acc-002`: `access-conflict` for both parts; `expiredConsent` null for both |
+| RX8 incomplete | `acc-001` after a complete first import at 03-10 06:05; at 03-11 06:05 an answer with one new readable item and one with the status `X`; at 03-12 06:05 a complete one | at 03-11 `imported` with inserted 1, `leftOut` 1 and `incomplete` `["skipped"]`, `importedTo` 2026-03-10; at 03-12 the window is 02-28 to 03-12, and `importedTo` is then 2026-03-12 |
+
+### Config options of the SB1 route
+
+None is new. These existing ones count here; the values are synthetic.
+
+| Name | Type | Default | Description | Example |
+|---|---|---|---|---|
+| `ingest.fetch.overlap_days` | integer 0–3650 | required in `ingest.fetch` | On this route at least 1 and at least the match window of the bank (§ Overlap). With a lower value the bank is not imported | `10` |
+| `ingest.pending_match_window_days`, `profiles.<id>.pending_match.window_days` | integer ≥ 0 | as in § Config options | The most days that a booking may come after the purchase; on this route also the lowest overlap | `5` |
+| `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | One limit for the banks of every route (§ Quota) | `2` |
+| `adapters.sb1.max_retries` | integer 0–10 | required in `adapters.sb1` | Counts in the quota (§ Quota) | `2` |
+
+### Out of scope of the SB1 route
+
+- Follow-up task: Ingest: route for the SB1 adapter. The code of `createSb1Route`, SX1 to SX12, after T182.
+- The import command for banks on this route, the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
+- For the task of the balance check: when the first import was incomplete, the bank's balance of that day covers items that are stored only later. The complete import after it then looks like
+  a gap that stays. That task has to say that `accounts[].balance_check_from` is set to the day of the first complete import, or to find another rule.
+- A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
+- Waiting for another process that refreshes, and getting a new token before the old one has ended.
+- Telling the run a new consent id or end, so that it could go on past the end that it read.
+- Asking for the list of accounts once for several accounts (`src/adapters/sb1/SPEC.md` § Out of scope of fetching).
+
+### Open questions of the SB1 route
+
+None holds up the code. Those about the bank are checked by hand by the user of the app, outside this repository; only the rule is reported.
+
+- Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before the first use.
+- How long a purchase takes to be listed and booked [?] (`src/adapters/sb1/SPEC.md` § Open questions of parsing). When it is longer than the match window, both settings have to be higher.
+- Whether a 429 has a `retry-after` header, and whether the token address has a quota of its own [?]. The rules hold in both cases.
+- Whether an account that stays `account-not-listed` or gives `client-error` at every fetch should be told apart from a fault that passes [U]. The alert for an import that stops covers it.

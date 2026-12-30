@@ -25,14 +25,19 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - `importStored` is internal: only this module and its tests import it, from `import-stored.ts` (T068).
 - `runImport` keeps the order of SPEC §Order of a run (T069): the attempt is committed before the request, the raw
   response before any parser, and a leftover response is imported before old ones are deleted.
-- Fetch frequency never exceeds the configured limit; the default limit comes from facts.
+- An answer that is not complete is imported, but it never moves `importedTo` and no item vanishes because of it; the outcome gives the
+  reasons as kind names (SPEC § Incomplete answer, PA1 to PA12; specified in T181, not built yet: T182).
+- The SB1 route (SPEC § SB1 route, SX1 to SX12; specified in T181, not built yet) gets its access token from a function that the caller
+  passes in, and only when a request is to be sent. The token stays in memory: never in an outcome, an error or the store. Only an
+  access that has ended is `consent-expired`; a refused access token is not. An overlap below the match window refuses the bank.
+- Fetch frequency never exceeds the configured limit; the default limit comes from facts. One limit holds for the banks of every route.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/store/index.ts`, `src/adapters/sb1/index.ts`, `src/adapters/enable-banking/index.ts`.
-- Must not import: `reconcile`, `loans`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
+- Must not import: `consent-command` (the types that the SB1 route needs are declared here), `reconcile`, `loans`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
 - No direct I/O: network only through adapters, disk only through store.
 
 Test only this module: `pnpm test -- src/ingest`
