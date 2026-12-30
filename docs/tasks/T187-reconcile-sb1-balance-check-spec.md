@@ -59,7 +59,7 @@ From `src/reconcile/SPEC.md` § Balance check on the SB1 route, for the tests-on
 - [ ] BV9 **Invariants.** Property tests check every invariant of § Invariants on the SB1 route.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/reconcile/SPEC.md` § Balance check on the SB1 route (anchor `sb1-balance-check`): settings, the cases in which the balance and the list differ, incomplete answers, the comparison after a push, six
   checks by hand, BV1 to BV9, four invariants and the examples Q1 to Q16. No code has to change. Text of other places that this made wrong is corrected. Commit: `T187: hand-off spec`.
 - **How the examples were found:** by calling the present `compareBalances` and `compareWithActual` with the synthetic numbers, without writing a file. BV5 to BV8 were worked out from the specs and not run.
