@@ -21,4 +21,9 @@ export type ImportCommandIo = {
   readonly now: () => Date;
   readonly sleep: (ms: number) => Promise<void>;
   readonly http: HttpClient;
+  /**
+   * Cryptographically secure random bytes; only the refresh of an SB1 bank uses them. Optional in this interface stub
+   * only, until `main.ts` passes it: the SPEC and the tests want it required (T186).
+   */
+  readonly randomBytes?: (count: number) => Uint8Array;
 };

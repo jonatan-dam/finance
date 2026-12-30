@@ -63,17 +63,27 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, with the repair after round 1 of the spec gate (S6); it waits for the spec gate.
-- **Repair:** `src/import-command/SPEC.md` § Open questions said that SIGKILL is safe. It now says so for the imported data only, and points to § Stop signal on the SB1 route. The first table of § Approved text and
-  tests that change has a new row for it, which also names § Failures and § Entry file, step 3: both were corrected before but not listed. A search of the SPECs, CLAUDE.md files and ADRs for the same claim in
-  other words found no other place.
-- **Done:** the approved section was compared with the code that it uses (first session); it fits, and no rule or criterion of it changed. Each text in the first table of § Approved text and tests that change
-  is brought up to date, as are the `Follow-up task:` lines and the notes "not built yet". IB1 to IB12 are copied above. All commits: "T186: hand-off spec".
-- **Next step:** after the spec gate, the tests phase: the second table of § Approved text and tests that change, then new tests for IB1 to IB12. Comments in `run.banks.test.ts` and `run.output.test.ts` name the old
-  title "Accounts without a route"; the SPEC names the old title at the new one, so the first file needs no change.
-- **Failing checks:** none. `pnpm check:fast` (types pass; no test file is affected by text), `pnpm public:check` and `pnpm secrets:scan` pass. The full `pnpm check` was not run.
-- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/check-command/SPEC.md`, `src/alerts/SPEC.md`, `src/ingest/SPEC.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`,
-  `docs/STATUS.md`, this file.
+- **Phase and state:** spec phase done; tests phase in progress. The approved tests that change are changed; the new tests for IB2 to IB11 and the proof are left.
+- **Done** (commit "T186: hand-off tests"): the interface stub (`randomBytes`), and every row of the second table of § Approved text and tests that change:
+  - `import-command.exports.test.ts`: IB1 (the fields, each required; the allowed imports with `src/adapters/sb1` and `node:crypto`; the six names of `src/consent-command`).
+  - `run.refusals.test.ts`: IC3 as amended (accounts only at an SB1 bank, without a facts file: refused).
+  - `run.examples.test.ts`: N7. `run.output.test.ts`: IC9 and IC10 as amended. `run.failures.test.ts`: IC11 with an SB1 bank without settings. `run.properties.test.ts`: `no-route` is gone.
+  - `entry.start.test.ts`: IE3 as amended. `entry.stand-in.test.ts`: the fields of IE11, and `randomBytes` of IB12.
+  - `tests/helpers/import-command.ts`: `command` passes `randomBytes` (`Over` can replace it) and knows the line forms of the SB1 route. After each command it checks that an aggregator bank's stored consent is unchanged,
+    that an SB1 bank's changed only when `http` got a request for one (`isSb1Request`), and the rules for a line about a new login. `withBankA` still has no `adapters.sb1`, for N7.
+- **Next step:** a fresh session of the tests phase:
+  1. A helper `tests/helpers/import-command-sb1.ts` with the setup of § Synthetic examples of the SB1 route: a config edit that puts `bank-a` with both accounts and `adapters.sb1` first; the facts of
+     `fixtures/consent-command/sb1.json` (`facts` and `readerFacts`; row limit 100 in place of 3; `pending_transactions` "unknown"); the secret `bank-a`; the document from `docA()` of `tests/helpers/consent-sb1.ts`; and
+     a fake bank for `login.example` and `api.example` that gives a new token pair at each refresh, beside the `Aggregator`. Item texts: `tests/helpers/sb1-parse.ts`.
+  2. New test files for IB2 to IB11, IX1 to IX12 and the invariants of the SB1 route; then IX13 to IX15 with a copy of the program (`copyProgram`, `closingServer` and `silentServer` of `tests/helpers/import-entry.ts`;
+     its facts must also name the server of the test for the SB1 route).
+  3. The proof of § 3 of `/write-tests`; nothing of it is made yet. Two tests in `import-command.exports.test.ts` got a new title and already pass on the stubs ("one of the nine index files" and
+     "node:module, node:path and node:crypto"), so each needs a fault. Add the `Proof:` line here.
+- **Failing checks:** `pnpm test -- src/import-command` runs all tests: 13 tests of this module fail, as they should without the code. 9 tests on the real library in `src/actual-sync` (`create-client.download.test.ts` and
+  `create-client.offline-budget.test.ts` among them) fail too; this task changes nothing there, and whether they fail on the base commit was not checked. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
+  `pnpm format:check` stops at a file of the sandbox that it cannot read, and names no other problem in the end of its output, which is all that was read. `pnpm test:prove` was not run.
+- **Files changed:** `src/import-command/types.ts`, the eight test files above, `tests/helpers/import-command.ts`, `docs/STATUS.md`, this file. In the spec phase: the SPEC files of six modules and
+  `src/import-command/CLAUDE.md`.
 
 ## Decisions and assumptions (with labels)
 - It is one task, as § Out of scope of this section says: the entry file gets one field, and without it the program does not compile. The section has 12 criteria, the most that one task may have. [V] (read on 2026-12-30)
@@ -86,6 +96,10 @@ Not in this task:
 - No request is sent outside the machine by a test. Every token, id, key and answer is invented. [U]
 - The risk is security, because the command reads the client secret and has access tokens in memory. The rules for amounts hold too. [U]
 - No new dependency, outside host or listening port is needed: the addresses are those of the facts that `src/adapters/sb1` already uses. [L]
+
+Decided in the tests phase:
+- `randomBytes` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet, as with `dataDir` in T102. The type test compares `Required<ImportCommandIo>`, and a test that
+  reads the source refuses an optional field, so the implementation makes it required. [U]
 
 ## Before first use
 - By the user of the app, on the production machine and outside this repository, once the login scope and the row limit are known facts and a login was given: one import of an SB1 bank, and a second one at once. T188 puts

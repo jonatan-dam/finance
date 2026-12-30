@@ -4,7 +4,9 @@
 // is synthetic.
 //
 // `command` runs one command. Whatever the test is about, it checks after every run: the code is 0, 1 or 2; the
-// store is closed; every line has a form of the SPEC and holds no marker; the stored consents are unchanged; exit
+// store is closed; every line has a form of the SPEC and holds no marker; the stored consent of an aggregator bank is
+// unchanged, and so is that of an SB1 bank unless `http` got a request for one (T186); a line about a new login comes
+// only for an SB1 bank, once, and beside exit code 2; exit
 // code 1 means nothing on stdout, no request and no changed row; and any other command that did not end by an
 // exception has exactly one line per configured account.
 import { existsSync } from "node:fs";
@@ -78,10 +80,11 @@ export const withoutCalls = (lines: readonly string[]): string[] =>
 
 const KIND = "[a-z]+(?:-[a-z]+)*";
 const PARTS =
-  `transactions (?:none|inserted \\d+ updated \\d+ events \\d+ left out \\d+|failed ${KIND}), ` +
+  `transactions (?:none|inserted \\d+ updated \\d+ events \\d+ left out \\d+` +
+  `(?: incomplete(?: (?:errors|row-limit|skipped))+)?|failed ${KIND}), ` +
   `balance (?:none|saved|failed ${KIND})`;
 const REASONS =
-  "stopped|not-linked|no-consent|consent-expired|clock|paused|not-due|daily-limit|busy|bank-problem|no-route";
+  "stopped|not-linked|no-consent|consent-expired|clock|paused|not-due|daily-limit|busy|bank-problem";
 const OUT_FORM = new RegExp(
   `^acc-\\d{3}: (?:skipped, (?:${REASONS})|fetched, transactions ${KIND}, balance ${KIND}|` +
     `error, (?:storage|stored-invalid|conflict))(?:; leftover: ${PARTS})?(?:; import: ${PARTS})?$`,
@@ -95,6 +98,12 @@ const ERR_FORMS: readonly RegExp[] = [
   /^bank-[a-z]: the stored consent cannot be read: (?:storage|stored-invalid)$/,
   /^stopped by a signal$/,
   /^unexpected error$/,
+  // § Lines and exit codes of the SB1 route
+  /^call (?:refresh-tokens|balance), status (?:\d+|-), attempt \d+$/,
+  /^bank-[a-z]: (?:adapters\.sb1|bank_key) is not set$/,
+  /^bank-[a-z]: fact sb1\.personal_client\.[a-z_.]+: (?:unknown|invalid)$/,
+  /^bank-[a-z]: ingest\.fetch\.overlap_days must be at least \d+ on this route, and not below ingest\.pending_match_window_days or the profile's pending_match\.window_days$/,
+  /^(bank-[a-z]): a new login is needed: finance:consent (?:give \1|revoke --forget \1, then give \1)$/,
 ];
 /** Besides the lines of `formatConfigIssues`, which `command` works out itself. */
 const REFUSAL_FORMS: readonly RegExp[] = [
@@ -130,7 +139,7 @@ export function configure(setup: Setup, ...edits: readonly Edit[]): void {
   });
 }
 
-/** `bank-a` on another route with acc-001, at the start of the config (N7). */
+/** The SB1 bank `bank-a` with acc-001 and without `adapters.sb1`, at the start of the config (N7). */
 export const withBankA: Edit = (doc) => {
   const example = readJson("fixtures/config/valid.json") as JsonObject;
   (doc.banks as JsonObject[]).unshift((example.banks as JsonObject[])[0] as JsonObject);
@@ -308,6 +317,23 @@ export class Aggregator {
   }
 }
 
+// ---- The SB1 route (T186) ----
+
+/** The hosts of the synthetic facts of the SB1 route (fixtures/consent-command/sb1.json). */
+const SB1_HOSTS: readonly string[] = ["login.example", "api.example"];
+/** A request for an SB1 bank, and not for the aggregator. */
+export const isSb1Request = (req: Pick<HttpRequest, "url">): boolean =>
+  SB1_HOSTS.includes(new URL(req.url).hostname);
+
+/** Random bytes that differ at every call, and are the same in every run of the test. */
+function countingBytes(): NonNullable<ImportCommandIo["randomBytes"]> {
+  let calls = 0;
+  return (count) => {
+    calls += 1;
+    return new Uint8Array(count).fill(calls % 256);
+  };
+}
+
 // ---- One command ----
 
 export type Step =
@@ -334,7 +360,7 @@ export const callsOf = (ran: Ran): string[] =>
   });
 
 export type Over = Partial<
-  Pick<ImportCommandIo, "args" | "env" | "now" | "stopped" | "factsPath" | "http">
+  Pick<ImportCommandIo, "args" | "env" | "now" | "stopped" | "factsPath" | "http" | "randomBytes">
 > & {
   /** `out` and `err` throw on every line, after the test has noted it. */
   readonly deaf?: boolean;
@@ -369,6 +395,7 @@ export async function command(w: World, now: Date, o: Over = {}): Promise<Ran> {
       steps.push({ kind: "request", req });
       return answer(req);
     },
+    randomBytes: o.randomBytes ?? countingBytes(),
   });
   // Read at once: a store that is closed later than the command resolves is a fault.
   const open = openFilesUnder(setup.dataDir);
@@ -386,8 +413,13 @@ export async function command(w: World, now: Date, o: Over = {}): Promise<Ran> {
   expect([0, 1, 2]).toContain(code);
   expect(open, "open files of the store").toEqual([]);
   expect(unprefixed, "lines on stderr without the prefix").toEqual([]);
-  expect(after.bank_consents, "the stored consents").toEqual(before.bank_consents);
-  checkLines(w, env, ran);
+  const sb1Banks = checkLines(w, env, ran);
+  // The first column is the id of the bank.
+  const mayChange = (row: string): boolean =>
+    ran.requests.some(isSb1Request) &&
+    sb1Banks.includes((JSON.parse(row) as readonly unknown[])[0] as string);
+  const kept = ({ bank_consents }: Rows): string[] => bank_consents.filter((r) => !mayChange(r));
+  expect(kept(after), "the stored consents").toEqual(kept(before));
   if (code === 1) {
     expect(ran.out, "a refusal writes nothing on stdout").toEqual([]);
     expect(ran.requests, "a refusal sends no request").toEqual([]);
@@ -396,7 +428,8 @@ export async function command(w: World, now: Date, o: Over = {}): Promise<Ran> {
   return ran;
 }
 
-function checkLines({ markers }: World, env: ImportCommandIo["env"], ran: Ran): void {
+/** Checks the lines of one command, and gives the ids of the configured SB1 banks. */
+function checkLines({ markers }: World, env: ImportCommandIo["env"], ran: Ran): readonly string[] {
   const path = configPathFromEnv(env);
   const loaded = path.ok ? loadConfig(path.value) : path;
   const configLines = loaded.ok ? [] : formatConfigIssues(loaded.error).split("\n");
@@ -411,9 +444,20 @@ function checkLines({ markers }: World, env: ImportCommandIo["env"], ran: Ran): 
   // The lines about the config may hold its path, and no other marker is in the config of a test with markers.
   for (const line of [...ran.out, ...others])
     for (const marker of markers) expect(line).not.toContain(marker);
-  if (ran.code === 1 || ran.err.includes(UNEXPECTED)) return;
+  const sb1Banks = loaded.ok
+    ? loaded.value.banks.filter(({ adapter }) => adapter === "sb1").map(({ id }) => id)
+    : [];
+  const logins = ran.err.filter((line) => line.includes(": a new login is needed: "));
+  const loginBanks = logins.map((line) => line.slice(0, line.indexOf(":")));
+  expect(new Set(loginBanks).size, "at most one line about a new login per bank").toBe(
+    logins.length,
+  );
+  expect(loginBanks.filter((id) => !sb1Banks.includes(id))).toEqual([]);
+  if (logins.length > 0) expect(ran.code, "the code beside a line about a new login").toBe(2);
+  if (ran.code === 1 || ran.err.includes(UNEXPECTED)) return sb1Banks;
   if (!loaded.ok) throw new Error("a config that is not valid must give exit code 1");
   const ids = loaded.value.accounts.map(({ id }) => id);
   if (ids.length === 0) expect(ran.out).toEqual([NO_ACCOUNT]);
   else expect(ran.out.map((l) => l.slice(0, l.indexOf(":"))).sort()).toEqual(ids.sort());
+  return sb1Banks;
 }
