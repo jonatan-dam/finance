@@ -416,9 +416,8 @@ Follow-up tasks, in the order in which they must be built:
   says so (§ Incomplete answers).
 - Specified in T183 and built by T184: `src/ingest/SPEC.md` § SB1 route, a `BankRoute` on `Sb1Reader`. It settles the quota (with the table of § Requests and answers, Number of requests), which
   `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
-- Follow-up task: Import command: banks on the SB1 route (spec T185, then code). Until then their accounts are `no-route`. That task
-  makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
-  tests in that module that expect `no-route` for a bank with the adapter `sb1`.
+- Specified in T185: `src/import-command/SPEC.md` § Banks on the SB1 route (IB1 to IB12), with the approved text and tests that it makes wrong.
+- Follow-up task: Import command: import the banks on the SB1 route. It builds that section. Until then their accounts are `no-route`.
 - Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, the default, and what it does with an item that the
   bank's balance counts on a later day than the day on which it was performed (§ The day of a transaction).
 - Follow-up task: SB1 adapter: credit cards (spec). Only after the fact `sb1.personal_client.api.card_transactions` is checked: whether cards are listed, and how they are

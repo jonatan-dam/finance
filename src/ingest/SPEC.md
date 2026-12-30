@@ -1476,7 +1476,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 ### Out of scope of an incomplete answer
 
-- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: the follow-up task "Import command: banks on the SB1 route".
+- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: `src/import-command/SPEC.md` § Banks on the SB1 route (T185, not built yet).
 - The first route that gives an incomplete answer: § SB1 route, specified in T183 and built by T184.
 - Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
   on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
@@ -1498,7 +1498,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 ## SB1 route
 
 Specified in T183, from the design that T181 left; built by T184 (SX1 to SX12). It is the first route that gives an incomplete answer. No command makes this
-route before the import command does (specified by T185).
+route before the import command does (`src/import-command/SPEC.md` § Banks on the SB1 route, specified in T185, not built yet).
 
 `createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
 the parsers of `src/adapters/sb1/SPEC.md`. The rules of the run (§ Schedule) do not change, and the decisions of ADR 0019 and ADR 0024 hold as they are.
@@ -1696,7 +1696,7 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 
 ### Notes for the import command
 
-For T185, whose spec decides. These notes are no criteria of this section.
+T185 has decided on them: `src/import-command/SPEC.md` § Banks on the SB1 route holds where it says more or something else. These notes are no criteria of this section.
 
 - It builds the route with `checkBank`, `createSb1Reader` and `createSb1Login` of the adapter, and `sb1ReaderOptions`, `sb1LoginOptions`, `readSb1Consent` and `refreshSb1Access` of the consent
   command. `consentId` and `ImportBank.consent` come from the same `readSb1Consent`. `parseRules` follows `src/adapters/sb1/SPEC.md` § Fact of the parser.
@@ -1791,7 +1791,7 @@ None is new. These existing ones count here; the values are synthetic.
 
 ### Out of scope of the SB1 route
 
-- The import command for banks on this route (T185 specifies it), the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
+- The import command for banks on this route (specified in T185, not built yet), the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - For the task of the balance check: what a first import that was not complete does to the check is settled in § Incomplete answer, What it means for the readers.
 - A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
 - Waiting for another process that refreshes, and getting a new token before the old one has ended.

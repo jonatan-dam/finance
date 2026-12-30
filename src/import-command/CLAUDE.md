@@ -18,6 +18,10 @@ Read SPEC.md first. Public API: `src/import-command/index.ts` (nothing else is i
 - No bank name and no bank-specific branch in code (ADR 0003).
 - Money is integer øre; never a float for money.
 - No real data. Synthetic fixtures only, each with "_synthetic": true. Never test against the aggregator.
+- SPEC § Banks on the SB1 route (IB1 to IB12; specified in T185, not built yet). The task that builds it changes these rules here: an
+  unknown fact, setting or secret that only an SB1 bank needs is a problem of that bank, never a refusal; its stored access changes, only
+  through `refreshSb1Access`; an answer that is not complete is shown and gives 2; `src/adapters/sb1/index.ts`, four more names of
+  `src/consent-command`, and `node:crypto` in `main.ts` may be imported. One HTTP client serves both routes.
 
 ## Imports
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts`, `src/secret-refs/index.ts` (only in
