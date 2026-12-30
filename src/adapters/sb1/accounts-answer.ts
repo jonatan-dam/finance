@@ -40,7 +40,7 @@ function numberEndOf(entry: unknown): string | null {
 }
 
 /** Whether the answer reports errors. Every value but absent, null and an empty list counts. */
-function hasErrors(answer: unknown): boolean {
+export function hasErrors(answer: unknown): boolean {
   const errors = get(answer, "errors") ?? null;
   return errors !== null && !(Array.isArray(errors) && errors.length === 0);
 }
