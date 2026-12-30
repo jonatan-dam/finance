@@ -7,6 +7,7 @@ import type {
   EbError,
   EnableBankingAdapter,
 } from "../adapters/enable-banking/index.js";
+import { ask, askForCode } from "./approval.js";
 import {
   type BankRun,
   bankRun,
@@ -18,27 +19,22 @@ import {
   loadOrReport,
   showStatus,
 } from "./bank-run.js";
-import { CONSENT_ID_BYTES, MAX_PASTES, STATE_BYTES } from "./limits.js";
-import { askForLinks, PASTE_PROMPT, sortAccounts, type StoredLinks } from "./linking.js";
+import { CONSENT_ID_BYTES, STATE_BYTES } from "./limits.js";
+import { askForLinks, sortAccounts, type StoredLinks } from "./linking.js";
 import {
   failedLine,
   leftOutLine,
   mayBeOpenLine,
-  mayEndEarlierLine,
   notActiveLine,
   notChangedLine,
   notLinkedLine,
-  OPEN_ADDRESS,
-  pasteLine,
   stoppedLine,
   UNEXPECTED,
 } from "./output.js";
-import { readBankAddress, readPaste } from "./paste.js";
 import { randomText } from "./random-text.js";
 import type { GiveReady } from "./start.js";
 import {
   addPossibleSession,
-  isAfter,
   removePossibleSession,
   removeSession,
   stopUsing,
@@ -94,49 +90,21 @@ async function getConsent(run: Run): Promise<string | null> {
   return links !== null && (await use(run, session, links)) ? session.sessionId : null;
 }
 
-// ---- Injected functions with a rule of their own ----
-
-/** Null also when a stop signal has come before or during the question. */
-async function ask({ io }: Run, prompt: string, hidden: boolean): Promise<string | null> {
-  if (io.stopped()) return null;
-  const answer = await io.ask(prompt, { hidden });
-  return io.stopped() ? null : answer;
-}
-
 // ---- Steps 1 to 3 ----
 
 type Approval = { readonly code: string; readonly state: string };
 
 async function approve(run: Run): Promise<Approval | null> {
-  const { io, ready, out, err, adapter } = run;
-  const { bankId, aspsp, validUntil, redirectUrl, earlier, startedAt } = ready;
+  const { io, ready, err, adapter } = run;
+  const { bankId, aspsp, validUntil, redirectUrl } = ready;
   const state = randomText(io, STATE_BYTES, "base64url");
   const started = await adapter.startAuthorization({ aspsp, validUntil, redirectUrl, state });
   if (!started.ok) {
     err(failedLine(bankId, "start", started.error));
     return null;
   }
-  const address = readBankAddress(started.value.url);
-  if (address === null) {
-    err(failedLine(bankId, "start", { kind: "invalid-response", detail: "shape" }));
-    return null;
-  }
-  if (earlier !== null && isAfter(earlier.validUntil, startedAt)) out(mayEndEarlierLine(bankId));
-  out(OPEN_ADDRESS);
-  out(address);
-
-  for (let pastes = 0; pastes < MAX_PASTES; pastes += 1) {
-    const pasted = await ask(run, PASTE_PROMPT, true);
-    if (pasted === null) {
-      err(stoppedLine(bankId));
-      return null;
-    }
-    const code = readPaste(pasted, redirectUrl, state);
-    if (code.ok) return { code: code.value, state };
-    err(pasteLine(code.error));
-    if (code.error === "not-approved") return null;
-  }
-  return null;
+  const code = await askForCode(run, { ...ready, address: started.value.url, state });
+  return code === null ? null : { code, state };
 }
 
 // ---- Steps 4 to 6 ----
@@ -232,7 +200,7 @@ async function link(run: Run, session: ConsentSession): Promise<StoredLinks | nu
     return null;
   }
   const links = await askForLinks(sorted, ready.accountIds, ready.earlier?.links ?? [], (prompt) =>
-    ask(run, prompt, false),
+    ask(io, prompt, false),
   );
   if (links.ok) return links.value;
   err(notLinkedLine(bankId, links.error));
