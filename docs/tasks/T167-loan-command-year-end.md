@@ -52,12 +52,14 @@ X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC1
       Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T167-plan.md`, 6 steps, no open questions (commit "T167: hand-off plan").
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test src/loan-command`: 156 of 611 tests fail, as intended until the command is built (all 129 of `year-end.*.test.ts`, 26 that compare `USAGE`, 1 of the import list). `pnpm typecheck` and `pnpm lint` pass. The
-  other parts of `pnpm check` were not run in this phase.
-- **Files changed:** `docs/tasks/T167-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Done:** commits "T167: share the search for payments and the text of a rate", "T167: start, messages and lines of year-end" and "T167: the command year-end".
+- **Next step:** the review of the branch, then the merge gate.
+- **Failing checks:** 9 tests of `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only; this branch does not change that module. `pnpm check` cannot finish as one command in the sandbox (`format:check` stops at an unreadable
+  placeholder file, `.mcp.json`), so each part was run on its own: types, lint, tools tests, golden, fixtures, secrets and `public:check` pass; `format:check` reports only that placeholder; `pnpm test` passes but for those 9; all 611 tests of
+  `src/loan-command` pass.
+- **Files changed:** in `src/loan-command/`: `year-end.ts` and `year-end-lines.ts` (new), `arguments.ts`, `command.ts`, `lines.ts`, `output.ts`, `payment-accounts.ts`, `payments.ts`, `start.ts`, `types.ts`; `docs/STATUS.md`, this file. No test, helper,
+  SPEC, fact, dependency or script was changed in this phase.
 
 From the tests phase (commits "T167: hand-off tests"):
 - **Approved tests.** No stub was needed: `index.ts` and `types.ts` get no new API.
@@ -93,6 +95,9 @@ Decided in the tests phase, in an unattended run:
 Decided in the plan phase, in an unattended run:
 - `accountOf` and `findPayments` move from `payments.ts` to `payment-accounts.ts`, and the text of a rate becomes a function of its own in `lines.ts`, so that `year-end` and the older commands share one implementation. The output of the older commands stays the same; their approved tests check it. [U]
 - The payments are found and divided after the last answer, as the SPEC orders it. So nothing is computed when the command ends without a comparison. [V] (`src/loan-command/SPEC.md` § Reading for `year-end`)
+
+Decided in the implement phase, in an unattended run:
+- No deviation from the plan in the code. Steps 2 and 3 share a commit, and so do steps 4 and 5, because the tests reach them only together. [U]
 
 ## Before first use
 - With the user's own data, outside this repository: compare one year with the tax return, for each pair of figures that it shows, and check that the named loans are the right group (also in the task file of T153). Never by an AI session.
