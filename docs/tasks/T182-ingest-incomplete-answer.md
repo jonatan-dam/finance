@@ -62,7 +62,7 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the behaviour in `src/ingest/import-stored.ts`, and the two comments in `src/core/types.ts` and `src/ingest/types.ts`. Commit: `T182: import an incomplete answer without moving the imported day`. All 46 new
   tests pass, and no approved test changed. The diff of `src/core/types.ts` is that one comment.
 - **Done before, in the tests phase:** 46 tests in 5 new files, and the types with their comments in `src/ingest/types.ts`. No approved test changed. Commit: `T182: hand-off tests`.
