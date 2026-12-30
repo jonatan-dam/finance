@@ -495,6 +495,7 @@ Follow-up tasks, in the order in which they must be built:
 - Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It takes `readBaselineData`, `baselineDebts` and the kinds and parts
   of the read error from § Reading and debts.
 - The config option (T172, built), and then the code of the page (built by T174): § Out of scope of `src/planner-web/SPEC.md`.
+- Planner page: show the card balances (spec in T175, to be built by T176): `src/planner-web/SPEC.md` § Card balances. It takes `cards` of `readBaselineData`; nothing here changes.
 
 Not planned:
 
@@ -511,6 +512,8 @@ Known limits:
 - An income that is doubtful, for example because the same amount left another account of the user twice on that day, is missing from its month. `doubtful` shows it, and the
   user of the app can enter the income by hand.
 - A card bill whose two sides are not found as a pair (dates too far apart, a different amount) counts as spending in `unsorted`, on top of the purchases. A rule cannot leave a record out.
+- The purchases on a card that is off budget are in no item, because only records of accounts on budget are counted. When both sides of its bill are found as a pair, the bill is in `transfers` and not
+  in an item either, so that spending is missing from the plan. The planner page says next to such a card that its purchases do not count (T175).
 - An income that has ended stays in an average until its months are over. `none-in-newest-month` shows it.
 
 ## Open questions
@@ -634,9 +637,9 @@ also when another one has a later day.
   type of that function also has the reason `no-usable-balance`, which it never gives; it would be `no-balance` too.
 - An unknown card balance is not a failure. The amount of a balance that includes pending items is not shown.
 
-A card balance is **never put in the plan**. The purchases on the card are spending already, so a debt for the same purchases would count
+A card balance is **never put in the plan**. The purchases on a card that is on budget are spending already, so a debt for the same purchases would count
 them twice, and a `Debt` needs a rate, a term and a limit, which the bank's balance does not give. The user of the app enters a credit line by
-hand and can compare it with `cards`. The balances of other accounts are not read at all.
+hand and can compare it with `cards`, which the planner page shows (`src/planner-web/SPEC.md` § Card balances, T175). The balances of other accounts are not read at all.
 
 ### Debts from the loans (`baselineDebts`)
 
