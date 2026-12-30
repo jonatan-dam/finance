@@ -2,7 +2,7 @@
 
 Purpose: Builds the planner's baseline from the stored records, the entered loan balances, the rules in the config and what was entered by hand, and says where each number comes from.
 Read SPEC.md first. Public API: `src/planner-baseline/index.ts` (nothing else is imported from outside).
-Approved is only the building (`buildBaseline`). SPEC § Draft: reading and debts is not approved: build nothing from it before its own spec task.
+Approved is only the building (`buildBaseline`, built by T170). SPEC § Draft: reading and debts is not approved: build nothing from it before its own spec task.
 
 ## Invariants
 - The budget never looks better than the data: a doubtful expense counts as spending, and doubtful money in skips all rules: it is no income and lowers no cost.

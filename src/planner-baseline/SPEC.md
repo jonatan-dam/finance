@@ -2,9 +2,9 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-T130 specifies the first part: building the baseline (`buildBaseline`, PB1 to PB12) and the config fields for its rules. Nothing is built yet. The second part, reading the store
-and making the debts, is only a draft at the end of this file (§ Draft: reading and debts). It has no acceptance criteria, and nothing is built from it before a follow-up spec
-task has completed it.
+T130 specifies the first part: building the baseline (`buildBaseline`, PB1 to PB12), which T170 builds, and the config fields for its rules, which T131 built. The second part, reading the
+store and making the debts, is only a draft at the end of this file (§ Draft: reading and debts). It has no acceptance criteria, and nothing is built from it before a follow-up spec
+task (T171) has completed it.
 
 ## Purpose
 
@@ -18,7 +18,7 @@ counts as spending, and doubtful money in does not count as income and lowers no
 
 ## Baseline from stored data
 
-Specified in T130. One pure function: the caller passes the stored records, the debts and the day. It does no I/O and reads no clock.
+Specified in T130, built by T170. One pure function: the caller passes the stored records, the debts and the day. It does no I/O and reads no clock.
 
 ### Public API
 
@@ -74,7 +74,7 @@ export type BaselineMonths =
 
 /** What the records of one rule add up to. */
 export type RecordTotals = {
-  /** The months that were used for the amount in the plan, ascending. */
+  /** The months that were used for the amount in the plan, ascending; for a category all counted months, also those that `historyMonths` cuts off. */
   readonly months: readonly Month[];
   /** One total per month of `months`, before a total below 0 is raised to 0. */
   readonly totals: readonly Money[];
@@ -242,7 +242,8 @@ second matcher makes a rule wider and a second field makes a matcher narrower.
 | `description_contains` | `description` | `description` |
 
 `party_account` is compared as `payee_account`, and the other two texts as `payee_name_contains`, in `src/loans/SPEC.md` § How a matcher compares; when a field
-has no value is defined there too (§ Which records are read). What is "not found" there does not fit here. `src/loans` exports no function for this, so this module has
+has no value is defined there too (§ Which records are read). What is "not found" there does not fit here. White space is what JavaScript's `\s` matches, as in the code of
+`src/loans` and in `src/config/SPEC.md` § Validation rules (T131), so a text that the config accepts is never empty here. `src/loans` exports no function for this, so this module has
 an internal helper of its own with the same rules.
 
 **When a bank changes the text of a payee**, the rule stops fitting. The money is then in `unsorted` or in `moneyIn`, never lost, and the item gets the note
@@ -267,7 +268,7 @@ category. Sums are exact, and the order of the records never decides.
 - **A month with two payments, or with none**: `average` spreads them, and a month without a payment counts as 0. `newest` takes the newest month as it is,
   so it is for an amount that has changed for good and is paid once every month.
 - **A cost or category total below 0** (more came back than was paid) is raised to 0 in the plan, before the average, with the note `raised-to-zero`. `totals`
-  shows it as it was.
+  shows it as it was. The note is there only when a month that the amount in the plan uses was raised: not for an older month with `newest`, and not for a category month that `historyMonths` cuts off.
 - `stored.months`, `stored.totals` and `stored.records` cover the months used: for `average` all of them, for `newest` one month, and for a category all
   counted months. Two notes look at all months that `average` would use, also for `newest`: `no-records` means that the rule has no record in them, and
   `none-in-newest-month` that it has some, but none in the newest of them.
@@ -314,14 +315,14 @@ amounts, days and months (T132).
 
 ## Acceptance criteria
 
-One follow-up code task builds them (§ Out of scope). T130 itself has no code.
+T170 builds them. T130 itself has no code.
 
 - [ ] PB1 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
       one day later, `today`, more and fewer whole months than wanted (examples E1).
 - [ ] PB2 Without counted months the three reasons are right, every rule that is not replaced by hand is absent with `no-months`, `rest` and `historyMonths` are null, and debts and items
       by hand are in the plan unchanged.
 - [ ] PB3 Each field of a matcher compares as in § How a rule compares, for money out and money in. All fields of a matcher must fit, and one matcher of a rule is enough.
-      A field without a value does not fit, apart from the name, which then uses the description.
+      A field without a value does not fit, apart from the name, which then uses the description. White space is what `\s` matches.
 - [ ] PB4 A record that reaches the rules and fits several goes to the first by the order income, fixed cost, category and then config order, with `fits-several` on that item. An income
       rule never takes money out. Pending, vanished and off-budget records and those of other months are in no amount.
 - [ ] PB5 Both sides of a transfer pair, also one with an off-budget account or with its other side in a month that does not count, are left out, and each side that is in a counted account
@@ -340,6 +341,7 @@ One follow-up code task builds them (§ Out of scope). T130 itself has no code.
 - [ ] PB11 All categories are cut to `historyMonths`, also with a shorter and a longer history by hand. The three errors occur as specified, and each wrong use of § Errors and wrong use
       throws `TypeError` without a value in the message.
 - [ ] PB12 The whole of example E2 gives the plan, the items with their notes and the rest shown there, each change of E3 has its effect, and `evaluateScenario` accepts the plan of E2.
+      It also accepts the plan when each rule has an `id` of 64 characters and a `label` of 100 UTF-16 code units, the greatest that the config accepts.
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Invariants
@@ -430,8 +432,8 @@ Each row is applied to E2 alone.
 
 ## Config options
 
-T131 adds these fields to `src/config`. The section `planner_baseline` is optional, unless `planner_web.stored_baseline` is present: then it is required, and a config without it is refused (T132, not built
-yet; `src/planner-web/SPEC.md` § Config options). Without the section no baseline is built from stored data, and the file by hand is used as before. The section alone changes nothing on the page: only
+T131 added these fields to `src/config`. The section `planner_baseline` is optional, unless `planner_web.stored_baseline` is present: then it is required, and a config without it is refused (T132, built by
+T172; `src/planner-web/SPEC.md` § Config options). Without the section no baseline is built from stored data, and the file by hand is used as before. The section alone changes nothing on the page: only
 `planner_web.stored_baseline` turns the stored data on there.
 
 | Field | Type | Default | Description | Synthetic example |
@@ -467,7 +469,7 @@ yet; `src/planner-web/SPEC.md` § Config options). Without the section no baseli
 
 What the config must refuse, besides unknown keys and wrong types:
 
-- `planner_web.stored_baseline` without `planner_baseline` (T132, not built yet);
+- `planner_web.stored_baseline` without `planner_baseline` (T132, built by T172);
 - `planner_baseline` without the section `planner` or without `reconcile`: without the search for transfers, moving money would count as spending;
 - the category id `unsorted`;
 - the same id twice in one list (the same id in two lists is allowed);
@@ -482,15 +484,15 @@ Fields that exist and are read here: `planner.past_spending_months`, `accounts[]
 
 Follow-up tasks, in the order in which they must be built:
 
-- Follow-up task: Config: rules for the baseline from stored data (T131). § Config options.
-- Follow-up task: Planner baseline: build the baseline from the records and the entries by hand. PB1 to PB12. It needs the function of `src/loans/SPEC.md` § Payment detection,
-  `findLoanPayments`, which is not built yet.
-- Follow-up task: Planner baseline: read the stored data and make the debts (spec). It completes § Draft: reading and debts and gives it at most 12 acceptance criteria.
-- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part. It needs the functions of `src/loans/SPEC.md` § Monthly balances, which are not
-  built yet.
+- Config: rules for the baseline from stored data (T131, built). § Config options.
+- Planner baseline: build the baseline from the records and the entries by hand (T170). PB1 to PB12. The function that it needs, `findLoanPayments` of `src/loans/SPEC.md` § Payment
+  detection, is built (T147).
+- Planner baseline: read the stored data and make the debts (T171, spec). It completes § Draft: reading and debts and gives it at most 12 acceptance criteria.
+- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part. The functions that it needs, those of `src/loans/SPEC.md` § Monthly balances, are
+  built (T143).
 - Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It came before the draft was completed, and names what it takes from it: `readBaselineData`,
   `baselineDebts` and the kinds and parts of the read error. The spec task that completes the draft brings that section in line when it changes one of them.
-- The config option and the code of the page, after T132 and both code tasks above: the follow-up tasks in § Out of scope of `src/planner-web/SPEC.md`.
+- The config option (T172), and after both code tasks above the code of the page: the follow-up tasks in § Out of scope of `src/planner-web/SPEC.md`.
 
 Not planned:
 
