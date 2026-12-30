@@ -1,5 +1,5 @@
 // T178 consent command: `give` for an SB1 bank that is refused, stopped or does not succeed (src/consent-command/SPEC.md § The
-// commands for an SB1 bank, § Details of give; SL11 and SL15), and R20 and R21. The examples are data in
+// commands for an SB1 bank, § Details of give; SL11, SL15 and the address of SL10), and R20 and R21. The examples are data in
 // tests/helpers/consent-sb1-give.ts. After each failure the access that imports use is the one from before.
 import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
@@ -27,6 +27,7 @@ import {
   type AccessDoc,
   END,
   type FactChanges,
+  OPTIONS,
   PLAIN,
   type ReaderFactChanges,
   refusal,
@@ -49,6 +50,7 @@ import {
 } from "../../tests/helpers/consent-sb1-commands.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  addressOf,
   atLast,
   CAN_END,
   docB,
@@ -267,6 +269,64 @@ describe("SL11 the refusals of the start", () => {
   });
 });
 
+// The rules of § Give and renew, step 2. The address begins with a checked fact, so what is left to break is its length.
+describe("SL10 the address of the bank", () => {
+  /** The longest address that is printed. */
+  const LONGEST = 4096;
+  /** The fact that makes the address of `loginUrl` exactly `length` characters long. The state always has the same length. */
+  async function factFor(length: number): Promise<{ readonly "api.authorize_url": string }> {
+    const usual = addressOf(await runGive(await giveWorld(), [null]));
+    return { "api.authorize_url": OPTIONS.authorizeUrl + "a".repeat(length - usual.length) };
+  }
+
+  it("of 4096 characters is printed before the paste, and the login goes on", async () => {
+    const facts = await factFor(LONGEST);
+    const w = await giveWorld({ facts });
+    const ran = await runGive(w);
+    const address = addressOf(ran);
+    expect(address).toHaveLength(LONGEST);
+    expect(address.startsWith(`${facts["api.authorize_url"]}?`)).toBe(true);
+    expect(shown(ran).slice(0, 3)).toEqual([CAN_END, ...OPENED]);
+    expect([ran.said, ran.calls, ran.code]).toEqual([[], [TOKEN_CALL, LIST_CALL], 0]);
+  });
+
+  it("of 4097 characters gives start failed and 2, without an address, a question, a request or a change", async () => {
+    const facts = await factFor(LONGEST + 1);
+    const cases = [
+      { world: giveWorld, summary: USABLE },
+      { world: firstWorld, summary: NO_CONSENT },
+    ];
+    for (const { world, summary } of cases) {
+      const w = await world({ facts });
+      const rows = rowsOf(w);
+      const ran = await runGive(w, []);
+      expect(ran.said).toEqual([said("start failed: invalid-response"), NOT_CHANGED]);
+      // Without an address the line that approving can end the consent is not written either.
+      expect(ran.out).toEqual(summary);
+      expect(ran.prompts).toEqual([]);
+      expect(ran.calls).toEqual([]);
+      expect(rowsOf(w)).toEqual(rows);
+      expect(ran.code).toBe(2);
+    }
+  });
+
+  it("that is not https, or has a user or a password, is refused at the start as a fact", async () => {
+    for (const address of [
+      "http://login.example/authorize",
+      "https://user@login.example/authorize",
+      "https://:pass@login.example/authorize",
+    ]) {
+      const w = await giveWorld({ facts: { "api.authorize_url": address } });
+      const rows = rowsOf(w);
+      const ran = await runGive(w, []);
+      expect(ran.err).toEqual(["fact sb1.personal_client.api.authorize_url: invalid"]);
+      expect([ran.out, ran.prompts, ran.calls]).toEqual([[], [], []]);
+      expect(rowsOf(w)).toEqual(rows);
+      expect(ran.code).toBe(1);
+    }
+  });
+});
+
 describe("SL11 before the exchange", () => {
   it("a refusal at the bank and a third unusable paste end the attempt without a change", async () => {
     const noCode: Answer = ({ state }) => `${REDIRECT}?state=${state}`;
@@ -389,6 +449,9 @@ describe("SL15 each error of the exchange", () => {
     ["client-error 400", reply(400, { error: "invalid_request" }), "removed"],
     ["client-error 401", reply(401), "removed"],
     ["client-error 499", reply(499), "removed"],
+    // A redirect is a client-error with a status outside 400 to 499: a login may exist.
+    ["client-error 302", reply(302), "stays"],
+    ["client-error 399", reply(399), "stays"],
     ["server-error 500", reply(500), "stays"],
     ["network", NETWORK, "stays"],
     ["network", TIMEOUT, "stays"],
@@ -412,9 +475,12 @@ describe("SL11 the list of accounts", () => {
   const cases: readonly (readonly [string, Reply, number])[] = [
     ["access-refused", reply(401), 1],
     ["rate-limited", reply(429), 1],
+    ["client-error 302", reply(302), 1],
     ["client-error 404", reply(404), 1],
     ["server-error 500", reply(500), 3],
     ["network", TIMEOUT, 3],
+    // Also what the HTTP client gives for an answer that is too large.
+    ["network", NETWORK, 3],
     ["invalid-response", reply(200, "not json"), 1],
     ["invalid-response", reply(200, { accounts: 1 }), 1],
   ];

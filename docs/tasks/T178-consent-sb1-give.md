@@ -67,11 +67,18 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done: all tests are written and proven.
+- **Phase and state:** tests phase done, round 2: all tests are written and proven. The tests gate said no in round 1; what it named is repaired:
+  - The rules for the address (SL10): new block "SL10 the address of the bank" in `sb1-give.failures.test.ts`. An address of 4096 characters is printed; one of 4097 gives
+    `start failed: invalid-response`, 2, and no address, question, request or change, for a renewal and a first login.
+  - Of the other rules in step 2 of § Give and renew no test can give `start failed`: an address that is not `https:`, or has a user or a password, is refused
+    earlier as `fact sb1.personal_client.api.authorize_url: invalid` with 1 (tested there too), and `loginUrl` encodes the rest, so its text and its `URL.href` have the same length.
+  - Errors of the exchange (SL15): `client-error` 302 and 399, for which the note stays. `state-mismatch`, `consent-expired` and `code-refused` for an empty code have no test through `give`:
+    the rules for the paste come first, and the adapter gives `consent-expired` only for a refresh.
+  - Also added for the list of accounts (SL11): `client-error` 302, and `network` as the HTTP client gives it for an answer that is too large.
 - **Tests written:**
   - `sb1-reader-options.test.ts`: SL14 (Q1 to Q8).
   - `sb1-give.examples.test.ts`: SL10 (W1, W2, W9, W10, W12, W15, the address, the pastes, the questions, the saves).
-  - `sb1-give.failures.test.ts`: SL11 (the refusals and their order, W3 to W8, W11, W13, W14, W16, W17, stops, conflicts), SL15 (errors of
+  - `sb1-give.failures.test.ts`: SL10 (the length of the address), SL11 (the refusals and their order, W3 to W8, W11, W13, W14, W16, W17, stops, conflicts), SL15 (errors of
     the exchange, exceptions, R20, R21).
   - `sb1-give.secrets.test.ts`: SL12 (the runs with markers). `sb1-refresh.between.test.ts`: SL16 (F16 to F18).
   - Changed as the SPEC's table says: `consent-command.exports.test.ts` (CC1), `give.refusals.test.ts` (CC2: `bank-a` left the list),
@@ -80,10 +87,10 @@ of the reader and § Details of give (T178). The full text of each criterion is 
   - `sb1-give.properties.test.ts`: § Invariants of this section with `give` in the sequences of two processes, among them the four that T178 adds,
     when any one request or save fails. `sb1-give.ends.properties.test.ts`: the same after a stop, an exception or a process that ends. What
     holds is checked in the new helper `tests/helpers/consent-sb1-sequences.ts`. `sb1-commands.properties.test.ts` stays as it is.
-- **Proof:** 287 tests in 10 files pass with the throwaway implementation. Shown to fail: 127 on the stubs, 23 on 8 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 137. Slow (over 1 s): the two property tests (7.3 s and 5.3 s), each with a time
-  limit of its own.
-- **Done:** `T178: hand-off spec` (the five open points of the goal are settled in the SPEC), `T178: hand-off tests` (twice).
+- **Proof:** whole branch: 294 tests in 10 files pass with the throwaway implementation. Shown to fail: 134 on the stubs, 23 on 11 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 137. Slow (over 1 s): the two property tests (7.7 s and 5.6 s), each with a time limit of its own.
+  This round (the one changed file): 73 tests pass; shown to fail: 70 on the stubs, 3 on 5 deliberate faults.
+- **Done:** `T178: hand-off spec` (the five open points of the goal are settled in the SPEC), `T178: hand-off tests` (three times).
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** none. `pnpm test:prove`, `pnpm typecheck` and `pnpm fixtures:check` pass. `sb1ReaderOptions` and `give` for an SB1 bank are not
   built yet, so on the stub alone the new tests fail, as they should.
