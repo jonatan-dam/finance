@@ -52,8 +52,15 @@ X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC1
       Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; ready for the tests gate.
-- **Done:** commits "T167: hand-off tests". No stub was needed: `index.ts` and `types.ts` get no new API.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T167-plan.md`, 6 steps, no open questions (commit "T167: hand-off plan").
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test src/loan-command`: 156 of 611 tests fail, as intended until the command is built (all 129 of `year-end.*.test.ts`, 26 that compare `USAGE`, 1 of the import list). `pnpm typecheck` and `pnpm lint` pass. The
+  other parts of `pnpm check` were not run in this phase.
+- **Files changed:** `docs/tasks/T167-plan.md`, `docs/STATUS.md`, this file.
+
+From the tests phase (commits "T167: hand-off tests"):
+- **Approved tests.** No stub was needed: `index.ts` and `types.ts` get no new API.
   - `src/loan-command/year-end.lines.test.ts`: LR4, LR5, LR7, LR8, LR9, and the sum outside the safe range of LR10 (X1 to X8, the last case of X9).
   - `src/loan-command/year-end.start.test.ts`: LR2, LR3, the refusals of X9 and the first moment at which the year is over.
   - `src/loan-command/year-end.ending.test.ts`: LR6, and of LR11 the exceptions from `now`, `ask`, `stopped`, `out` and `err`.
@@ -64,9 +71,6 @@ X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC1
   - `src/loan-command/loan-command.exports.test.ts` (LR1), `src/loan-command/payments.start.test.ts` and `tests/helpers/loan-command.ts`: the four changes of "Approved tests that change (T166)", only as stated there.
   - Helpers: `tests/helpers/loan-year-end.ts` (the examples, and one run with its checks) and `tests/helpers/loan-year-worlds.ts` (the generators and the reader of lines for the properties).
 - **Proof:** 152 tests in 9 files pass with the throwaway implementation. Shown to fail: 136 on the stubs, 0 on 18 deliberate faults (each fault was noticed), 0 by the type check only. Not checked (names that existed before): 16. Slow (over 1 s): three property tests (2.0, 1.1 and 1.0 s), each with a time limit of its own.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the tests of `year-end`, and those that compare `USAGE` or the import list, fail until the command is built, as intended. `pnpm typecheck`, `pnpm lint`, biome on the changed folders and `pnpm fixtures:check` pass.
-- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T166), so the spec phase only copies LR1 to LR12 and corrects what no longer fits the code. [U]
@@ -85,6 +89,10 @@ Decided in the tests phase, in an unattended run:
 - X1 to X8, X7 with the record y0, the sum of X9 and the second case of LR9 were run with the functions of `src/loans`, and none differs from the SPEC. [V] (`src/loan-command/year-end.lines.test.ts`) The refusals of X9, and X10, were run in the second session and do not differ either. [V] (`src/loan-command/year-end.start.test.ts`, `src/loan-command/year-end.entry.test.ts`)
 - The tests phase took two sessions; the second wrote the other half and ran the proof. [U]
 - The years of the property tests are 2028 to 2032, so that there are years before and after all records, as the invariants ask. One generated world in four has tidier data, because two loans with a known interest were otherwise too rare. [U]
+
+Decided in the plan phase, in an unattended run:
+- `accountOf` and `findPayments` move from `payments.ts` to `payment-accounts.ts`, and the text of a rate becomes a function of its own in `lines.ts`, so that `year-end` and the older commands share one implementation. The output of the older commands stays the same; their approved tests check it. [U]
+- The payments are found and divided after the last answer, as the SPEC orders it. So nothing is computed when the command ends without a comparison. [V] (`src/loan-command/SPEC.md` § Reading for `year-end`)
 
 ## Before first use
 - With the user's own data, outside this repository: compare one year with the tax return, for each pair of figures that it shows, and check that the named loans are the right group (also in the task file of T153). Never by an AI session.
