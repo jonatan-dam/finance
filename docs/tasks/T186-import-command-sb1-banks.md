@@ -63,7 +63,7 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 7 steps of `docs/tasks/T186-plan.md` are built. No approved test, helper, fixture or SPEC was changed in this phase.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T186: pass random bytes to the import command" (step 1) and "T186: import the banks on the SB1 route" (steps 2 to 6). The SB1 banks are prepared in the new `sb1-bank.ts`; `banks.ts` handles the
   banks of both adapters in config order, and `no-route` is gone from the source.
 - **Next step:** the reviews (`/review-task`, `/security-pass`) and the merge gate. Places to look at first: a bank with a problem keeps a route whose `access` and reader only reject, and `loginLine` in `sb1-bank.ts` chooses the
