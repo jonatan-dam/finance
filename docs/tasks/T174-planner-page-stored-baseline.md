@@ -82,7 +82,20 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
   - `tests/helpers/planner-web-stored.ts`: view V, changes to it, a fake `stored`, and a reader of the source block.
   - `tests/helpers/planner-web.ts`: `setUp` takes an optional `stored`. `tests/helpers/startup.ts`: `start` uses a given `now`.
 - `Proof: 59 tests in 2 files pass with the throwaway implementation. Shown to fail: 43 on the stubs, 2 on 2 deliberate faults, 0 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): none.`
-- **Next step:** the tests that are left, each proven like the first file (`.scratch/` is still there; its part for startup is not made yet):
+- **Second tests session (partial, at the turn limit). NOT PROVEN yet: the last `pnpm test:prove` ended with 3 tests failing with the throwaway implementation.** Written:
+  - `src/planner-web/planner-web.stored-errors.test.ts`: W131 and W132 with fakes, S9. None of its tests was among the 3 that failed.
+  - `src/planner-web/planner-web.stored-compare.test.ts`: W136, W137, W138.
+  - `src/planner-web/planner-web.stored-properties.test.ts`: three of the four invariants, and of W139 the types, the imports and the log.
+  - `tests/helpers/planner-web-stored.ts`: views of any plan, the problem lines and the routes that need the baseline.
+  - `src/planner-web/planner-web.day.test.ts`, `tests/helpers/startup-stored.ts` and a change in `tests/helpers/startup.ts`: a start on W130 and the startup part, written by a subagent that had not reported back. Not reviewed; read them first.
+- **The 3 failing tests:** two were corrected after that run and not run again: "the change forms offer the items of the view" (an empty choice is now left out) and "the money values, checks and fingerprint are the same" (the plan is now
+  the one that the file gives back). The third is open: W137 "change-add accepts an item of the view, ..." in the compare file. Likely the last `expect` reads a field name that a stored change does not have; the cause was not checked.
+- **Left:** run the type check and the proof again; W128, W129, the startup parts of W130 and W132, stderr in W139, and the invariant "No request writes a baseline, ..." (also the last sentence of W131) as a property through `runPlannerWeb`.
+  For W128 a fault is needed in `run.ts` that always gives `stored`. The faults for the startup part belong in `.scratch/broken.json`.
+- That `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged has no test of its own: it is seen in the diff of the branch. [U]
+- Do not copy the repository to a tree of your own: the guard and the permissions refuse it. `pnpm test:prove` makes its own copy.
+- **Failing checks:** `pnpm test:prove` (the 3 tests above). `pnpm typecheck` passed before the last corrections and was not run after them.
+- **Next step as written by the first session** (the parts above are done as stated there):
   - W136 to W138: the compare page, escaping, plan of the view, saved scenarios and live updates.
   - W131, W132 and S9 with fakes: the calls, the problem lines and the statuses.
   - W130 and S8: `day.ts` and the clock. `day.ts` does not exist before the implementation, so load it by path, as `tests/helpers/startup.ts` does with `run.ts`.

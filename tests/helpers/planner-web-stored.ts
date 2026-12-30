@@ -10,11 +10,14 @@ import type { StoredBaseline } from "../../src/planner-baseline/index.js";
 // eslint-disable-next-line no-restricted-imports -- index.ts does not export the types of the stored baseline
 import type {
   BaselineItem,
+  RouteName,
   StoredBaselineProblem,
   StoredBaselineSource,
   StoredBaselineView,
+  WebResponse,
 } from "../../src/planner-web/types.js";
 import { elements, type HtmlElement, textContent } from "./html.js";
+import { at, type Fields, get, type Harness, post, SCN, type Session } from "./planner-web.js";
 import { build, type ChangeE2, inputE2 } from "./stored-baseline.js";
 
 // ---- View V ----
@@ -93,6 +96,105 @@ export function viewNotImported(): StoredBaselineView {
     rest: null,
   };
 }
+
+/** A view whose plan is `plan`, with every item entered by hand and nothing old, missing or in doubt. */
+export function viewOfPlan(plan: Plan): StoredBaselineView {
+  const lists = ["incomes", "debts", "fixedCosts", "categories", "borrowers"] as const;
+  return {
+    plan,
+    months: { kind: "counted", months: ["2026-02", "2026-03", "2026-04"], wanted: 3 },
+    items: lists.flatMap((list) =>
+      plan[list].map(
+        ({ id }): BaselineItem => ({
+          list,
+          id,
+          origin: { kind: "manual", stored: null },
+          notes: [],
+        }),
+      ),
+    ),
+    absent: [],
+    historyMonths: 3,
+    rest: null,
+    age: AGE_V,
+  };
+}
+
+// ---- Problems of `stored` ----
+
+/** Each problem of § Errors and log with its line, those with a part once per part. */
+export const PROBLEM_LINES: readonly (readonly [StoredBaselineProblem, string])[] = [
+  ...(
+    [
+      ["imported-day", "imported day"],
+      ["records", "records"],
+      ["loan-balances", "loan balances"],
+      ["card-balance", "card balance"],
+    ] as const
+  ).flatMap(([part, text]): (readonly [StoredBaselineProblem, string])[] => [
+    [
+      { kind: "storage", part, id: "acc-001" },
+      `Stored data could not be read (${text} of acc-001). Reload the page to try again.`,
+    ],
+    [
+      { kind: "stored-invalid", part, id: "acc-001" },
+      `Stored data is not valid (${text} of acc-001)`,
+    ],
+  ]),
+  [{ kind: "reserved-id" }, "Baseline file: the category id unsorted is reserved"],
+  [
+    { kind: "manual-history-empty", id: "cat-own" },
+    "Baseline file: the category cat-own has no past months",
+  ],
+  [{ kind: "amount-out-of-range" }, "Amounts are too large to calculate"],
+];
+
+// ---- Routes that need the baseline ----
+
+const NEW_COST = {
+  kind: "add-fixed-cost",
+  label: "new cost",
+  monthly: "300",
+  revision: "1",
+} as const;
+const SAVINGS = { savings: "6 000", revision: "1" } as const;
+
+export type BaselineRoute = readonly [
+  name: RouteName,
+  method: "GET" | "POST",
+  target: string,
+  fields: Fields,
+];
+
+/** Every route that needs the baseline, on a stored scenario `SCN` at revision 1. */
+export const BASELINE_ROUTES: readonly BaselineRoute[] = [
+  ["list", "GET", "/", {}],
+  ["show", "GET", at(SCN), {}],
+  ["change-form", "GET", at(SCN, "/changes/new?kind=add-fixed-cost"), {}],
+  ["edits", "POST", at(SCN, "/edits"), SAVINGS],
+  ["change-add", "POST", at(SCN, "/changes"), NEW_COST],
+  ["evaluation", "GET", at(SCN, "/evaluation"), {}],
+  ["preview-edits", "POST", at(SCN, "/preview/edits"), SAVINGS],
+  ["preview-change", "POST", at(SCN, "/preview/changes"), NEW_COST],
+];
+
+/** Those of `BASELINE_ROUTES` with these names, in the order of `names`. */
+export const routesNamed = (...names: readonly RouteName[]): BaselineRoute[] =>
+  names.map((name) => {
+    const found = BASELINE_ROUTES.find((route) => route[0] === name);
+    if (found === undefined) throw new Error(`test setup: no route ${name}`);
+    return found;
+  });
+
+/** Sends the request of one of `BASELINE_ROUTES`. */
+export const visit = (
+  h: Harness,
+  s: Session,
+  [, method, target, fields]: BaselineRoute,
+): Promise<WebResponse> => {
+  const token = { "x-csrf-token": s.csrf };
+  return method === "GET" ? get(h, target, s, token) : post(h, target, fields, s, token);
+};
 
 // ---- A fake `stored` ----
 
