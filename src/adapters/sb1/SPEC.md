@@ -1,7 +1,7 @@
 # Adapter: SpareBank 1 Personlig klient: specification
 
 T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching
-(SF1 to SF12). It is not built yet, and has its own types, criteria, invariants and examples. The third part, parsing and profiles, is only a draft at the end of this
+(SF1 to SF12), built by T177. It has its own types, criteria, invariants and examples. The third part, parsing and profiles, is only a draft at the end of this
 file (§ Draft: parsing and profiles). It is not approved, and nothing is built from it before a follow-up spec task (§ Out of scope).
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
@@ -407,7 +407,7 @@ Follow-up tasks, in the order in which they must be built:
   order of a refresh, and the function that builds `Sb1LoginOptions`. Its code comes in three tasks, and § Out of scope there says where they stand between the
   tasks below. For linking, § Fetching has `Sb1Account`; code that links accounts waits until fetching is built.
 - Done: login, tokens and HTTP client (T135, LT1 to LT12), the settings in the config (T154), and the spec of fetching (T160).
-- Follow-up task: SB1 adapter: fetching. `createSb1Reader`, SF1 to SF12, and the comment on `max_pages` in `src/config/types.ts` (§ Acceptance criteria of
+- Built by T177: fetching. `createSb1Reader`, SF1 to SF12, and the comment on `max_pages` in `src/config/types.ts` (§ Acceptance criteria of
   fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
   (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
 - Follow-up task: SB1 adapter: parsing and profiles (spec). It checks § Draft: parsing and profiles, changes it where needed, and gives it acceptance criteria. It needs
@@ -450,7 +450,7 @@ Not planned here:
 
 ## Fetching
 
-Specified in T160, not built yet: `createSb1Reader`, SF1 to SF12. `Sb1Reader` lists the accounts, sends the requests for one account, and gives texts that the caller
+Specified in T160, built by T177: `createSb1Reader`, SF1 to SF12. `Sb1Reader` lists the accounts, sends the requests for one account, and gives texts that the caller
 stores before anything is parsed. It never parses a transaction: turning the stored texts into the shared types of `src/core/SPEC.md` § Adapter output types is the third
 part (§ Draft: parsing and profiles). Fetching can be built, tested and merged without that part.
 
@@ -699,9 +699,9 @@ Tests use a stand-in for the HTTP client that records requests, a fake `sleep`, 
 | Place | What is wrong | Repair |
 |---|---|---|
 | `src/config/SPEC.md`: the comment on `max_pages` in § SB1 route options, and its row in § Config options | "Most transaction pages per account and fetch", but the API has no pages | done in T160: no effect, still required, same validation |
-| `src/config/types.ts`: the comment on `Sb1Config.max_pages` | the same text | the code task of fetching copies the new comment from that SPEC. Only the comment changes, and the `paths` of that task name this file |
+| `src/config/types.ts`: the comment on `Sb1Config.max_pages` | the same text | the code task of fetching (T177) copies the new comment from that SPEC. Only the comment changes; the goal of that task names this file |
 | `src/consent-command/SPEC.md` § Open questions of this section: whether an account keeps its id | it said that the spec of fetching must settle this | done in T160: it says what happens while the fact is unknown, as § Open questions of fetching does |
-| LT12: "exports the names of the code block in § Adapter interface and no other" | fetching adds names | once fetching is built, LT12 is read together with SF12: those names, the names of SF12, and no other |
+| LT12: "exports the names of the code block in § Adapter interface and no other" | fetching adds names | from T177 on, LT12 is read together with SF12: those names, the names of SF12, and no other |
 
 ### Invariants of fetching
 

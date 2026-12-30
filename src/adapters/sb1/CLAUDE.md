@@ -2,7 +2,7 @@
 
 Purpose: Reads accounts, balances and transactions through SpareBank 1's Personlig klient API.
 Read SPEC.md first. Public API: `src/adapters/sb1/index.ts` (nothing else is imported from outside).
-Built: login, tokens and HTTP client (T135, LT1 to LT12). Specified and not built: § Fetching (T160, SF1 to SF12).
+Login, tokens and HTTP client: built by T135 (LT1 to LT12). § Fetching (spec T160, SF1 to SF12): built by T177, `createSb1Reader`.
 Only a draft: § Draft: parsing and profiles. Nothing is built from it before a follow-up spec task. The lines below marked (draft) are its plan, not approved rules.
 
 ## Invariants
