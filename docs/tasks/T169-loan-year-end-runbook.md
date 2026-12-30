@@ -37,11 +37,11 @@ changes.
 - [ ] The new text holds no real amount, lender, account number, date of a person or path of a machine. Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. The plan is ready for the plan gate.
-- **Done:** `docs/tasks/T169-plan.md`, 4 steps, with the full text of the new part of the runbook; no open questions (commit "T169: hand-off plan").
-- **Next step:** plan gate, then the implement phase starts with step 1 of the plan.
-- **Failing checks:** none known. `pnpm public:check` passes; `pnpm check` was not run, because only the plan and status texts changed.
-- **Files changed:** `docs/tasks/T169-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done.
+- **Done:** all 4 steps of `docs/tasks/T169-plan.md`, with the text of the plan (commit "T169: runbook describes the year-end check").
+- **Next step:** review and merge gate.
+- **Failing checks:** `pnpm check` stops at `test`, where only B11 and B14 fail (9 tests), which fail in the AI sandbox only. `typecheck`, `lint` and `format:check` run before it and passed; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` were run by themselves and pass.
+- **Files changed:** `docs/runbooks/monthly-loan-balances.md`, `docs/runbooks/README.md`, `src/loan-command/SPEC.md`, `src/loans/SPEC.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The task waits for T167, because the runbook describes only what the app has, and for T168, because both change the same file and the new part refers to the part about the payments. [U]
