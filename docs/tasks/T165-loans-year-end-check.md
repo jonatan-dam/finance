@@ -49,11 +49,21 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** YC1 to YC12 copied from the approved section; the section compared with the code of `src/loans` and with the three readings of 2026-12-29; wording that no longer fitted corrected (commit "T165: hand-off spec").
-- **Next step:** the spec gate, then the tests phase. It confirms YE1 to YE28 with the existing functions and stops if one differs.
-- **Failing checks:** none known; no code or data changed, and `pnpm check` was not run.
-- **Files changed:** `src/loans/SPEC.md`, `src/loans/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the stub of `checkLoanYear`, the eight types and the tests below (commit "T165: hand-off tests"). YE1 to YE28 give the stated values with the divisions of the existing functions.
+  - `src/loans/year-end-check.exports.test.ts`: YC1, the eight types and the signature.
+  - `src/loans/year-end-check.compare.test.ts`: YC2 to YC4 (YE1 to YE7), other refused figures, the largest figure, and a sum outside the safe range.
+  - `src/loans/year-end-check.debt.test.ts`: YC5 (YE8 to YE11), records on the edges of the range, records of another loan, an extra payment after the balance, and a balance of 0.
+  - `src/loans/year-end-check.interest.test.ts`: YC6 to YC10 (YE12 to YE28), and more cases of the needed days (first payment, full holiday, the years 1 and 9999) and of the rates (order, skipped days, periods in the year before).
+  - `src/loans/year-end-check.arguments.test.ts`: YC11, and the frozen arguments of YC12.
+  - `src/loans/year-end-check.properties.test.ts`: YC12, every T153 invariant.
+  - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts`: YC1, the two approved tests, changed only as the SPEC states.
+- Proof: 107 tests in 8 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 2 on 18 deliberate faults, 9 by the type check only. Not checked (names that existed before): 17. Slow (1 to 2 s, each with a time limit of 60 s): three property tests.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new tests fail on the stub, as they should. `pnpm typecheck`, lint of `src/loans` and `tests/helpers`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass.
+- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, the eight test files above, `tests/helpers/year-end-check.ts`, `tests/helpers/year-end-check-cases.ts`, `docs/STATUS.md`, this file.
+
+SPEC-QUESTION: A balance of 0 from an earlier year counts for 31 December. § The debt counts in `recordsAfter` every record after `balance.day`, but the comment on the type says "records after that day in the year". Do records between that balance and 1 January count? Recommended: yes, as § The debt says. No test decides it.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T153), so the spec phase only copies YC1 to YC12 and corrects what no longer fits the code. [U]
@@ -73,3 +83,8 @@ Decided in the spec phase, in an unattended run:
 - One reading says that lenders report each loan account on its own; whether the tax return shows them so is not settled. [?] It changes nothing: the caller names the group, which can be one loan. [U]
 - The other changes are wording only: the SPEC and the module's `CLAUDE.md` name T165 as the task that builds the function, and § Out of scope names T166 for the spec of the command. [U]
 - 12 criteria, not split: one function, and T153 decided this. [U]
+
+Decided in the tests phase, in an unattended run:
+- YE1 to YE28 were run with the existing functions for the balances, divisions, totals and missing payments, and none differs. [V] (the test files above)
+- The property tests use the loans, records and balances of LP12. About half of the loans get other balances and payments: paid regularly around the year, or paid off before it. Without them, too few groups have an estimate for every loan. [U]
+- Each loan of a generated group has a rate series of its own, because `checkLoanYear` takes one index of facts for the whole group. [U]

@@ -1,8 +1,11 @@
 // Public API of src/loans (SPEC.md). Only re-exports: the implementation lives in the module's own files.
 // Amortisation (T012, T017), Schedule input from config (T033), Schedule from config (T034), Rate
 // changes within a schedule (T035), Extra payments and payment holidays (T037), Dated plan in the
-// schedule from config (T040), Monthly balances (T143) and Payment detection (T147). Year-end
-// check is not built yet and exports nothing.
+// schedule from config (T040), Monthly balances (T143), Payment detection (T147) and Year-end check (T165).
+import type { MoneyResult } from "../core/index.js";
+import type { FactIndex } from "../facts/index.js";
+import type { LoanYearCheck, LoanYearFigures, LoanYearInput, LoanYearInputError } from "./types.js";
+
 export type {
   AfterExtra,
   AfterHoliday,
@@ -28,6 +31,14 @@ export type {
   LoanScheduleError,
   LoanTerms,
   LoanTermsError,
+  LoanYearCheck,
+  LoanYearDebt,
+  LoanYearFigures,
+  LoanYearGap,
+  LoanYearInput,
+  LoanYearInputError,
+  LoanYearInterest,
+  LoanYearPayments,
   PaymentHoliday,
   PlannedScheduleRow,
   RateChange,
@@ -74,3 +85,13 @@ export {
 } from "./payment-detection.js";
 
 export { divideLoanPayments } from "./payment-division.js";
+
+/** Compare the debt at the end of `year` and the interest of `year` on `loans` together with one pair of figures. */
+export const checkLoanYear: (
+  year: number,
+  loans: readonly LoanYearInput[],
+  figures: LoanYearFigures,
+  facts: FactIndex,
+) => MoneyResult<LoanYearCheck, LoanYearInputError> = () => {
+  throw new Error("not implemented");
+};
