@@ -33,11 +33,11 @@ read its lines, and what to do with an unclear record or a missing payment day. 
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T168-plan.md` is ready for the plan gate: 3 steps, no open questions.
-- **Done:** the plan, with the full text for the new part of the runbook (commit "T168: hand-off plan").
-- **Next step:** implement, step 1 of the plan.
-- **Failing checks:** none (the plan changes no code; `pnpm check` was not run).
-- **Files changed:** `docs/tasks/T168-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement, done.
+- **Done:** the new part of the runbook and the entry in the SPEC, with the plan's text unchanged (commit "T168: hand-off implement").
+- **Next step:** review and merge gate.
+- **Failing checks:** `pnpm check` stops at the tests with only the B11 and B14 tests failing, which `docs/STATUS.md` lists as failing in the AI sandbox only. The steps after it that could run one by one (`test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`) pass, as do `typecheck` and `lint`. `format:check` exits 0 but reports a permission error on a sandbox placeholder file.
+- **Files changed:** `docs/runbooks/monthly-loan-balances.md`, `src/loan-command/SPEC.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - T167 was merged before this task, so `year-end` now has code and the runbook's sentence that no command compares the year yet is out of date. It stays, as the criterion says; T169 replaces it. [V] (`docs/STATUS.md`)

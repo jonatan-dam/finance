@@ -58,6 +58,64 @@ For each loan:
 
 The older entry stays in the store in both cases.
 
+## Checking the payments
+
+`pnpm finance:loans payments` shows which payments on each loan the app recognised in the bank's
+records. It only reads: it asks nothing and stores nothing.
+
+Run `pnpm finance:loans payments --show-amounts`:
+
+- once a month, after an import that covers the payment day of each loan;
+- again after you changed a rule in `loans[].detection`.
+
+The option needs a terminal; use one that is not recorded. Without the option, the command shows
+neither amounts nor days, so you cannot find a record at the bank with it. All lines are in
+`src/loan-command/SPEC.md` § Payments.
+
+### Reading the lines
+
+- The first line of a loan counts its payments, the returns (money that came back), the unclear
+  records and, as `missing`, the payment days without a payment.
+- `records from … to …` shows which days the stored records cover. If the last day is long ago, look
+  at the imports first.
+- `payments unknown, not imported` means that nothing is known about the payments, not that there
+  are none.
+- `missing unknown` is not 0: there are no covered days to look at.
+- A payment day counts as missing only when a late payment would have been seen too, about half a
+  month later. So `missing 0` says nothing yet about a payment day of the last weeks.
+- A year with `(in part)` is not covered completely, so its totals can be too low. The current year
+  always has it.
+- Fee, interest and principal are an estimate, calculated from a balance you entered. The lender's
+  own statement decides. `no estimate` comes with its reason, for example `no-balance`.
+- A line with `error` gives exit code 2. Unclear records and missing payment days do not, so read
+  the lines also when the exit code is 0.
+
+### An unclear record
+
+The app is not certain that the record belongs to the loan, so it counts it in no amount. Find it at
+the bank by its day and amount, in the account that `detection.from_account` of the loan names. Then
+look at the reason in the line:
+
+- `<matcher> not found`: the other rules of the loan fit, but the bank delivered nothing to compare
+  this one with. If the record is a payment on the loan, correct that field of `loans[].detection`,
+  or remove it. Removing it has a cost: another loan with the same other rules can no longer be told
+  apart, and its payments can then be counted for this loan. So do not remove it when the line also
+  says `also <loan>`. If the record is no payment on the loan, leave the rules as they are.
+- `every rule fits, also <loan>`: the rules of two loans fit the same record. Give each loan a rule
+  of its own, for example its `kid`.
+
+### A missing payment day
+
+Look at the unclear records near that day first: a payment that is unclear also leaves its payment
+day without a payment, so one record can show in both numbers. Without such a record, either no
+payment was made, or a rule differs from what the bank delivers. Compare the rules with the payment
+at the bank.
+
+### Changing a rule
+
+Change rules only in the private instance config. A changed rule also holds for older records, from
+the next run on, because the result is never stored. Run the command again and read the lines.
+
 ## When the rate or the loan changes
 
 - A rate is not entered with a balance. When the lender shows another rate than the config, change
