@@ -4,6 +4,7 @@ import type { Money } from "../core/index.js";
 import type { Change, IncomeCard } from "../planner/index.js";
 import { formatMoney, formatPercent } from "./format.js";
 import type { BaselineProblem, PlannerProblem } from "./state.js";
+import type { StoredBaselineProblem } from "./types.js";
 
 const describeCard = (card: IncomeCard): string =>
   card.method === "table"
@@ -51,11 +52,39 @@ const READ_ERRORS = {
   "invalid-json": "Baseline file is not valid JSON",
 } as const;
 
-/** One line for a file that could not be read, or one for each issue in it. */
+type StoredPart = Extract<StoredBaselineProblem, { readonly part: unknown }>["part"];
+
+const STORED_PARTS: Readonly<Record<StoredPart, string>> = {
+  "imported-day": "imported day",
+  records: "records",
+  "loan-balances": "loan balances",
+  "card-balance": "card balance",
+};
+
+const TOO_LARGE = "Amounts are too large to calculate";
+
+/** One line for a baseline that could not be read or built, or one for each issue in the file. */
 export function describeBaselineProblem(problem: BaselineProblem): readonly string[] {
-  return problem.kind === "invalid"
-    ? problem.issues.map(({ path, message }) => `${path}: ${message}`)
-    : [READ_ERRORS[problem.kind]];
+  switch (problem.kind) {
+    case "invalid":
+      return problem.issues.map(({ path, message }) => `${path}: ${message}`);
+    case "missing":
+    case "unreadable":
+    case "invalid-json":
+      return [READ_ERRORS[problem.kind]];
+    case "storage":
+      return [
+        `Stored data could not be read (${STORED_PARTS[problem.part]} of ${problem.id}). Reload the page to try again.`,
+      ];
+    case "stored-invalid":
+      return [`Stored data is not valid (${STORED_PARTS[problem.part]} of ${problem.id})`];
+    case "reserved-id":
+      return ["Baseline file: the category id unsorted is reserved"];
+    case "manual-history-empty":
+      return [`Baseline file: the category ${problem.id} has no past months`];
+    case "amount-out-of-range":
+      return [TOO_LARGE];
+  }
 }
 
 /** The kind and everything else an error carries, nested errors included, e.g. "change: 0". */
@@ -69,7 +98,5 @@ function errorParts(error: object): readonly string[] {
 }
 
 export function describePlannerProblem(problem: PlannerProblem): string {
-  return problem.kind === "too-large"
-    ? "Amounts are too large to calculate"
-    : errorParts(problem).join(", ");
+  return problem.kind === "too-large" ? TOO_LARGE : errorParts(problem).join(", ");
 }

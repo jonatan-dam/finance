@@ -362,7 +362,7 @@ All of these are merged [V: the modules' `index.ts`], apart from those marked T0
 - **`src/core`**: `rateToPercentString` (T013), the canonical percent string for `formatPercent`.
 - **`src/config`** (T014): the `planner` and `planner_web` sections. With `stored_baseline` (T132), `run.ts` also passes
   the whole config on to `src/planner-baseline`, and reads `sync.timezone` and `loans`.
-- **`src/planner-baseline`** (T132, not built yet): `readBaselineData`, `baselineDebts` and `buildBaseline`. Only `run.ts`
+- **`src/planner-baseline`** (T132, built by T174): `readBaselineData`, `baselineDebts` and `buildBaseline`. Only `run.ts`
   imports it.
 - **`src/planner`** (T026, T029): `parseScenario`, `serialiseScenario`, `applyChanges`,
   `evaluateScenario` and their types.
@@ -1598,7 +1598,7 @@ array is overwritten with zeros as soon as `openStore` has settled. The file is 
 
 ### Baseline from stored data (T132)
 
-Specified in T132, not built yet. The page can use the baseline that `src/planner-baseline` builds from the
+Specified in T132, built by T174. The page can use the baseline that `src/planner-baseline` builds from the
 stored records, the entered loan balances, the rules in the config and the **baseline file** (§ Baseline
 document). It shows where each number comes from, which day or months it is from, and what is missing. "Item"
 means one entry of a list of the `Plan`.
@@ -1622,8 +1622,10 @@ means one entry of a list of the `Plan`.
 The page gets the stored part as a function, so only `run.ts` imports `src/planner-baseline`. The types stand
 in `types.ts` and are not exported from `index.ts`. `BaselineMonths`, `RecordTotals`, `BaselineNote`,
 `BaselineItem`, `AbsentItem` and `BaselineRest` are declared there again with the shape they have in
-`src/planner-baseline/SPEC.md` § Public API, as store's ports are. The rate of a loan in `BaselineItem` is written out
-there too (the shape of `ResolvedRate` of `src/loans`), because this module does not import `loans`.
+`src/planner-baseline/SPEC.md` § Public API, as store's ports are. So are the types they use: `Month`, `BaselineList`,
+`NoDebtReason` and `RecordSum`. The rate of a loan in `BaselineItem` is written out
+there too (the shape of `ResolvedRate` of `src/loans`), because this module does not import `loans`. Its label is written
+as `"V" | "L" | "U" | "?"`, because only `run.ts` imports `facts`.
 
 ```ts
 /** Why there is no baseline although the file was fine. `id` is an id from the config or the baseline file. */
@@ -1674,8 +1676,11 @@ the function `stored`. `settingsFromConfig` keeps its result; `run.ts` reads the
 Each call of `stored` does this, in order:
 1. `today` is `dayIn(now(), sync.timezone)`, and `oldBefore` is `daysBefore(today, old_after_days)` (below).
 2. `readBaselineData(store, config)`. An error ends the call.
-3. `baselineDebts(config.loans, data.loans, facts, today)`.
+3. `baselineDebts(config.loans, data.loans, facts, today)`, with the facts that step 5 of § Startup loaded.
 4. `buildBaseline` with these, the config and `manual`. An error ends the call.
+
+What one of these functions throws is not caught here: it is an exception from `stored` (§ Errors and log). An example is a
+booked record without a booking day (`src/planner-baseline/SPEC.md` § Errors and wrong use).
 
 **The day** is worked out in a new internal file, `day.ts`, which only `run.ts` and tests import. No index file that
 `run.ts` may import gives such a function, and this module may not import `alerts` or `ingest`, which have one of their
@@ -1770,7 +1775,9 @@ The page compares days and months as texts to find what is old. It adds up nothi
    `absent` is empty.
 4. **Stored money that is in no item**, a list. Left out when `rest` is null.
 
-Cells of an item:
+Cells of an item. The label and the amount are those of the plan's item at the same place, since `items` has the order of the
+plan. They are not looked up by id: `parseBaseline` accepts a file with the same id twice, and the list page then shows both
+rows, while the planner refuses the plan on the compare page.
 
 | Item in list | Text of Amount |
 |---|---|
@@ -1871,7 +1878,7 @@ Found by searching the SPECs, the `CLAUDE.md` files, the tests and the helpers f
 zone and the baseline. The tests phase of the named follow-up task (§ Out of scope) amends each test below, and changes
 nothing else in it.
 
-**With the config option** (`src/config`):
+**With the config option** (`src/config`), all done by T172:
 
 | Test or rule | Why it is wrong then | Amendment |
 |---|---|---|
@@ -1889,7 +1896,7 @@ The field has the inline type `{ readonly old_after_days: number }`, so config e
 hold. BL1 to BL12 and the property test of the invariant (`config.baseline-rules.properties.test.ts`) hold unchanged: none
 of their configs has `stored_baseline`.
 
-**With the page** (`src/planner-web`), both in `planner-web.exports.test.ts` (W1):
+**With the page** (`src/planner-web`, T174), both in `planner-web.exports.test.ts` (W1):
 
 | Test | Why it is wrong then | Amendment |
 |---|---|---|
@@ -1903,7 +1910,8 @@ of their configs has `stored_baseline`.
   money values. Apart from those of W1, their tests hold unchanged, because their pages have no `stored`.
 - Shared helpers and fixtures: `setUp` in `tests/helpers/planner-web.ts` gets an optional `stored`; without it, it does the
   same as before. `fixtures/config/valid.json` and `setUpStartup` do not change: a startup test adds `planner_baseline`,
-  `reconcile` and `stored_baseline` with `editConfig`.
+  `reconcile` and `stored_baseline` with `editConfig`. `start` in `tests/helpers/startup.ts` always uses its own fixed clock,
+  also when a test gives `now`; W130 needs another day, so `start` uses the given `now` (T174). No test gives one today.
 - `scenarios.exports.test.ts` of `src/store` and `secret-refs.boundaries.test.ts` hold unchanged: the five port types stay
   as they are, and `run.ts` may import `secret-refs` already. No approved test limits who imports `src/planner-baseline`.
 
@@ -1926,7 +1934,7 @@ Exports and boundaries
       `node:path`, `node:url` and the tool the plan chooses (`node:module` or `typescript`), and no other
       file imports it. `client-files.ts` imports nothing. Files in `client/` import values only from
       `./<name>.js` in `client/` and types only from `../wire.js`. Only `client/planner.ts` refers to the
-      browser globals listed in § Interactive pages, `fetch` included. Amended by T132, when W139 is built: `run.ts` may
+      browser globals listed in § Interactive pages, `fetch` included. Amended by T132 (built by T174, W139): `run.ts` may
       also import the index file of `planner-baseline`, and `Intl` is in `day.ts` and in no other file.
       Amended by § Investments (W116): the
       exports, the index file of `investments`, and the index file of `store` in `demo.ts`.
@@ -2854,7 +2862,7 @@ the browser console shows no CSP or Trusted Types errors, and with scripts turne
 as before.
 
 Baseline from stored data (T132). View V is the result of `src/planner-baseline/SPEC.md` § Synthetic examples, E2,
-with `age` `{ days: 45, oldBefore: "2026-03-26" }`, so today is 2026-05-10. Spaces in amounts are U+00A0.
+with `age` `{ days: 45, oldBefore: "2026-03-26" }`, so today is 2026-05-10. Spaces in amounts (before `kr` too) and before `%` are U+00A0.
 
 **S1**, the source block of V. The months line is `Months used: 2026-02, 2026-03, 2026-04 (3 of 3 wanted).`
 
@@ -2937,11 +2945,11 @@ the port is part of the private instance setup (ADR 0010).
 
 - Building the baseline from stored data: that is `src/planner-baseline`, which `run.ts` calls (T132).
 - T132, follow-up tasks in the order in which they must be built. The building, the reading and the debts of
-  `src/planner-baseline` (§ Out of scope there) come before the second one:
-  - Follow-up task: Config: let the planner page use a baseline from stored data (T172). The two fields `planner_web.stored_baseline`
+  `src/planner-baseline` (§ Out of scope there, built by T170 and T173) come before the second one:
+  - Config: let the planner page use a baseline from stored data (T172, built). The two fields `planner_web.stored_baseline`
     of § Config options, and the rules and the test of `src/config` in § Existing rules and approved tests that change. The fields
     do not go into `config/example.json` yet (§ Demo).
-  - Follow-up task: Planner page: show a baseline from stored data. W128 to W139, and the two tests of `src/planner-web` named there.
+  - Planner page: show a baseline from stored data (built by T174). W128 to W139, and the two tests of `src/planner-web` named there.
   - Follow-up task: Planner demo: synthetic stored data (spec). The demo fills its own temporary store, and the example config gets the option.
   - Follow-up task: Planner page: show the card balances next to the baseline (spec). `readBaselineData` gives them, but they are never
     in the plan.
@@ -3062,8 +3070,10 @@ the port is part of the private instance setup (ADR 0010).
 - T044: whether every current browser lets the keyboard scroll a `.table-scroll` box with nothing to focus
   in it [U]. The manual check covers this, so it does not block the task.
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
-  ten years to be fast enough [L], but it is not measured. Not blocking: a slow answer shows "Updating…". It is measured with
-  a synthetic store in the code task; if it is too slow, a cache needs a task of its own.
+  ten years to be fast enough [L], but it is not measured there. Not blocking: a slow answer shows "Updating…". The implement phase of
+  T174 measures it once and writes the result in its task file: a synthetic store with 3 accounts, 100 records a month in each
+  for 10 years, and one loan; the list page, the compare page and `preview-edits`, five times each, with the middle time and
+  the longest. It is no test and has no limit to pass. If it is too slow, a cache needs a task of its own.
 - T132: whether 45 days is a good default for "old" [U: decision]. It is a config option.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check

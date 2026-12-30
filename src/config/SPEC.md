@@ -1203,8 +1203,7 @@ page: the optional object `planner_web.stored_baseline`. Its presence says that 
 together with the baseline file. Without it, the page uses the file alone. Names, types, limits and the default come from there. Config
 validates the object, fills in the default of its field and returns it. It reads no stored data and decides nothing about age.
 
-**No effect yet.** Until the page's code for stored data is built (`src/planner-web/SPEC.md` § Out of scope, T132), nothing reads the
-option, and the page uses the baseline file alone also when the object is there.
+The planner page reads the option when it starts (T174, `src/planner-web/SPEC.md` § Baseline from stored data). Nothing else reads it.
 
 ```ts
 /** (T014, T032; T172 adds `stored_baseline`) Local planner page settings. Fields not shown are unchanged. */
@@ -2870,7 +2869,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `planner_web.cookie_secure` | boolean | `false` | Add `Secure` to the session cookie, for HTTPS through a proxy (T014) | `false` |
 | `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` | absolute path | absent | Private file for the access link, used when stdout is not a terminal (T032, `src/planner-web/SPEC.md` § Startup) | `"/run/example-app/access-link"` |
-| `planner_web.stored_baseline` | object, also `{}` | absent (the page uses the baseline file alone) | Present: the page is to build its baseline from stored data together with the baseline file; needs `planner_baseline`. No effect until the page's code for it is built (T172, `src/planner-web/SPEC.md` § Baseline from stored data) | `{"old_after_days": 60}` |
+| `planner_web.stored_baseline` | object, also `{}` | absent (the page uses the baseline file alone) | Present: the page is to build its baseline from stored data together with the baseline file; needs `planner_baseline` (T172; read by the page since T174, `src/planner-web/SPEC.md` § Baseline from stored data) | `{"old_after_days": 60}` |
 | `planner_web.stored_baseline.old_after_days` | integer 1–3650 | `45` within the object | The page marks a loan balance, or the newest month used, that is more days old than this (T172) | `60` |
 | `accounts[].actual` | object | absent (the account is not pushed) | Maps the account to an account in Actual (T060, `src/actual-sync/SPEC.md` § Config options) | see below |
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there (T060) | `"synthetic-actual-account-1"` |

@@ -494,7 +494,7 @@ Follow-up tasks, in the order in which they must be built:
 - Planner baseline: read the stored data and make the debts (spec in T171, built by T173). § Reading and debts, RD1 to RD12.
 - Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It takes `readBaselineData`, `baselineDebts` and the kinds and parts
   of the read error from § Reading and debts.
-- The config option (T172, built), and then the code of the page (T174): § Out of scope of `src/planner-web/SPEC.md`.
+- The config option (T172, built), and then the code of the page (built by T174): § Out of scope of `src/planner-web/SPEC.md`.
 
 Not planned:
 
@@ -735,7 +735,7 @@ Built by T173.
 
 ### Synthetic examples of the second part
 
-All values are invented, and amounts are in øre. The examples were worked out by hand and not run [L].
+All values are invented, and amounts are in øre. The examples were worked out by hand, and the tests of T173 run them.
 
 **E4 Cards.** Card `acc-003` with `balance_type` `ITAV`:
 
