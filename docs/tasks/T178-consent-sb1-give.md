@@ -67,7 +67,14 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done: `docs/tasks/T178-plan.md` is ready for the plan gate, with seven steps and no open questions. The code is not begun.
+- **Phase and state:** implement phase done: all seven steps of `docs/tasks/T178-plan.md` are built.
+- **Done:** `T178: options of the reader from facts and config`, `T178: changes and lines for give on the SB1 route`, `T178: address and paste of give for both routes`,
+  `T178: give for an SB1 bank` (plan steps 4 to 6 in one commit).
+- **Next step:** code review and security review of the branch.
+- **Failing checks:** `pnpm test`: 9 of 18303 tests fail, all in `src/actual-sync` (`create-client.download` and `create-client.offline-budget`), as before this task;
+  probably only in the AI sandbox [L]. The other parts of `pnpm check` pass, each run on its own; `pnpm check` itself stops at these 9. All 1162 tests of `src/consent-command` pass.
+- **Files changed:** in `src/consent-command/`: `approval.ts`, `give-sb1.ts` and `sb1-reader-options.ts` (new), `bank-run.ts`, `check-sb1.ts`, `give.ts`, `index.ts`,
+  `limits.ts`, `linking.ts`, `output.ts`, `start-steps.ts`, `start.ts`, `stored-changes.ts`; `docs/STATUS.md`, this file. No test, helper, fixture or SPEC.
 - **About the approved tests**, for the implementer (round 2 of the tests phase):
   - The rules for the address (SL10): new block "SL10 the address of the bank" in `sb1-give.failures.test.ts`. An address of 4096 characters is printed; one of 4097 gives
     `start failed: invalid-response`, 2, and no address, question, request or change, for a renewal and a first login.
@@ -88,15 +95,8 @@ of the reader and § Details of give (T178). The full text of each criterion is 
   - `sb1-give.properties.test.ts`: § Invariants of this section with `give` in the sequences of two processes, among them the four that T178 adds,
     when any one request or save fails. `sb1-give.ends.properties.test.ts`: the same after a stop, an exception or a process that ends. What
     holds is checked in the new helper `tests/helpers/consent-sb1-sequences.ts`. `sb1-commands.properties.test.ts` stays as it is.
-- **Proof:** whole branch: 294 tests in 10 files pass with the throwaway implementation. Shown to fail: 134 on the stubs, 23 on 11 deliberate faults, 0 by the
-  type check only. Not checked (names that existed before): 137. Slow (over 1 s): the two property tests (7.7 s and 5.6 s), each with a time limit of its own.
-  This round (the one changed file): 73 tests pass; shown to fail: 70 on the stubs, 3 on 5 deliberate faults.
-- **Done:** the plan (`T178: hand-off plan`). Before it: `T178: hand-off spec` and `T178: hand-off tests` (three times).
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`sb1ReaderOptions`).
-- **Failing checks:** `pnpm test`: 143 tests fail. 134 are the new tests of this task in `src/consent-command`, which fail until the code is built. The other 9 are in
-  `src/actual-sync` (`create-client.download` and `create-client.offline-budget`), which this task does not touch; probably only in the AI sandbox [L].
-  `pnpm typecheck`, `pnpm lint` and `pnpm public:check` pass.
-- **Files changed in this phase:** `docs/tasks/T178-plan.md`, `docs/STATUS.md`, this file.
+- **Proof (tests phase):** 294 tests in 10 files pass with the throwaway implementation. Shown to fail: 134 on the stubs, 23 on 11 deliberate faults. Not checked
+  (names that existed before): 137. Slow (over 1 s): the two property tests, each with a time limit of its own.
 
 ## Decisions and assumptions (with labels)
 - No missing fact holds up building: the tests use synthetic facts, invented tokens and a fake bank. While `sb1.personal_client.api.login_scope` is unknown, `sb1LoginOptions` refuses, so with the real
@@ -131,6 +131,11 @@ of the reader and § Details of give (T178). The full text of each criterion is 
   leave its token in the store. [U] (a reading of the SPEC that its invariants require)
 - Plan phase: the forms of the reader's options are written in this module too, because the adapter does not export its check and its list of exports is
   approved. A property test compares the two. [V] (read in `sb1-reader-options.test.ts`)
+- Implement phase: `clearUnlinked` compares the token in the newest document before it drops expired entries, as the plan says. For a login whose end passes during the
+  linking this was checked only by reading the code: no approved test looks at `unlinked` there. [U]
+- Implement phase: `bank-run.ts` also makes the reader and has the reported form of `clearUnlinked`, and `start-steps.ts` has two small shared functions for the facts file
+  and a failing fact. The plan does not name these; no other file is touched for them. [U]
+- Implement phase: a login whose end is not after `now` when the list has come gives `nothing-to-link`, as § Linking says for a session. [U]
 
 ## Before first use
 - Only by the user of the app, on the production machine and outside this repository, once the scope and the row limit are known facts: a first login, a renewal, and whether the accounts keep their keys
