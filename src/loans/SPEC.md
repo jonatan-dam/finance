@@ -2893,11 +2893,7 @@ Not planned:
 
 Year-end check (T153). Later pieces, in the order in which they must be built:
 - Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
-- T166: Loan command: ask for the figures of the tax return and show the year-end check (spec). It decides how the user of the app names the year and the loans of a
-  group, refuses a year that is not over, reads the records as `payments` does (`src/loan-command/SPEC.md` § Reading for `payments`), and always shows that the interest is an estimate, every gap, the day of each balance, `recordsAfter`, the
-  labels of the rates and that the amounts are of whole loans.
-- Follow-up task: Loan command: the year-end check (the code of that spec).
-- Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`.
+- Specified by T166: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check). Its code and the step in the runbook are the follow-up tasks in § Out of scope there.
 
 Not planned:
 - Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.

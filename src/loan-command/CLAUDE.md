@@ -31,7 +31,17 @@ Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imp
 - Unclear records and missing payment days never change the exit code; only a line with `error` gives 2.
 - Never shown: a record id, a description, an account number or account id, a payment reference, another party's name, a value of a detection rule. Without `--show-amounts` also no amount, day or year.
 
+## The command `year-end` (SPEC § Year-end check, specified by T166; no code yet)
+- It only reads, asks for two figures, and stores nothing: not the figures and not the result. It computes no amount: the comparison is `checkLoanYear` of `src/loans`.
+- The arguments are the year and the loans that one pair of figures is for. The command never guesses or completes that group. A figure is never an argument.
+- An empty answer means that the figure is not there: null, never 0. An amount that is unknown is `unknown`, never 0, and has no difference.
+- Of what is typed, the result shows only the year, the loan ids and the two usable figures, in the form of the app and on stdout. A stop signal counts until `stopped()` was read after the last answer: `nothing was compared`, code 2.
+- A year that is not over in `sync.timezone`, and a loan in the group whose stored balances cannot be read, are refused before a question is asked. Everything is read before the first question.
+- Always shown: that the amounts are of whole loans, that the interest is estimated, every gap, the day of each balance, the later records, the fees, and the rates with their labels. A difference is app minus tax return, and is never called large or fine.
+- The search for payments has all configured loans whose account was read, also those outside the group. Only a line with `error`, or an end without a comparison, gives 2.
+
 ## Imports
+- For `year-end` (SPEC § Year-end check) also `checkLoanYear` of `src/loans/index.ts`; the approved import test follows in the tests phase of its code task.
 - May import: `src/core/index.ts`, `src/config/index.ts`, `src/facts/index.ts` (only `loadFacts` and types), `src/secret-refs/index.ts` (only in `start.ts`),
   `src/store/index.ts` (only `openStore` and types), `src/loans/index.ts` (only `createLoanBalance`, `readLoanBalances`, `compareLoanBalances` and types).
 - For `payments` (SPEC § Payments, T164) also `src/ingest/index.ts` (only `storedRecords`, `storedImportedTo` and types), and of `src/loans/index.ts` also `findLoanPayments`, `divideLoanPayments`,
