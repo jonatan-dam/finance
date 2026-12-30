@@ -710,6 +710,8 @@ would then be imported twice. The message holds neither.
   imported.
 - `rules` is `ingestRules(profile, ingest)`.
 
+The route of a bank with the adapter `sb1` is in § SB1 route (T183).
+
 ## Acceptance criteria
 
 ### Dedup and pending to booked (T004)
@@ -757,6 +759,7 @@ export rules of D23 and D28 are amended: `index.ts` also exports the names of §
 only the names it builds (F28 for T067; F36 for T068, which adds one function to the list of F28; F37 for T069, which
 adds the eighth; F42 for T088, which adds the ninth; F48 for T105, which adds the tenth). The lists and counts in D23,
 D28, F28, F36, F37 and F42 are those of their own task; since T105, the list of F48 is the one that holds.
+From T184 on it holds together with the names of SX1 (§ SB1 route), which add the eleventh function.
 
 When and which dates (T067):
 - [ ] F1 `decideFetch` applies its rules in the order given: when several reasons apply, the first one is returned.
@@ -1174,13 +1177,14 @@ refuses to start.
 | `sync.times` (existing) | `HH:MM[]` | required | Local times at which an account becomes due; at most as many as the daily limit | `["06:00", "16:00"]` |
 | `sync.timezone` (existing) | IANA zone | required | Zone of `sync.times`, and of the day that the daily limit counts | `"Europe/Oslo"` |
 | `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | Lowers the daily limit per account; a value above the fact is refused | `2` |
-| `ingest.fetch.overlap_days` | integer 0–3650 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised | `10` |
+| `ingest.fetch.overlap_days` | integer 0–3650 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised. A bank on the SB1 route needs at least 1 and at least its match window, else it is not imported (§ SB1 route, Overlap; T184) | `10` |
 | `ingest.fetch.first_fetch_days` | integer 1–3650 | required in `ingest.fetch` | How many days back the first fetch of an account goes, and each later one until a complete answer is imported (T182) | `90` |
 | `ingest.fetch.raw_retention_days` | integer 1–3650 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
 
 From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). Both
 have a value [V] (the second one since 2026-12-22). If a later check sets one of them to unknown, the import command
-refuses to start. An incomplete answer (T181) adds no config option.
+refuses to start. Both hold for the banks of every route (§ SB1 route, Quota). An incomplete answer (T181) and the SB1 route
+(T183) add no config option; § Config options of the SB1 route names the existing ones that count there.
 
 On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
 [V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
@@ -1206,11 +1210,9 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
   has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
   the state, its checks or the rules of an import.
-- A bank on the SB1 route. T181 specifies the first part of what ingest needs for it, § Incomplete answer (PA1 to PA12, built by T182). The rest are follow-up tasks;
-  `src/adapters/sb1/SPEC.md` § Out of scope has the order of those in other modules:
-  - Follow-up task: Ingest: route for the SB1 adapter (spec). It checks § Draft: SB1 route, changes it where needed, and gives it acceptance criteria: the function that
-    makes the route, when an access token is asked for and what a refused one gives, the errors, the consent id, the quota, the overlap, and what is stored and shown.
-  - Follow-up task: Ingest: route for the SB1 adapter. The code of that spec, after T182.
+- A bank on the SB1 route. T181 specifies the first part of what ingest needs for it, § Incomplete answer (PA1 to PA12, built by T182), and T183 the
+  second, § SB1 route (SX1 to SX12). `src/adapters/sb1/SPEC.md` § Out of scope has the order of the tasks in other modules:
+  - Follow-up task: Ingest: route for the SB1 adapter (T184). The code of § SB1 route.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
   `src/alerts/SPEC.md` §Import that fails or stops (T103, built by T108). What this module offers for it is §Import progress.
@@ -1301,8 +1303,8 @@ Dedup and pending to booked (T004, T019, T024):
 
 ## Incomplete answer
 
-Specified in T181, built by T182 (PA1 to PA12). It can be built and merged without a route for the SB1 adapter, which is only a draft (§ Draft: SB1 route): no
-route gives an incomplete answer yet, and nothing changes for the aggregator route.
+Specified in T181, built by T182 (PA1 to PA12). It was built before the route for the SB1 adapter (§ SB1 route, T184), which is the first one that gives an
+incomplete answer. Nothing changes for the aggregator route.
 
 A bank can answer without an error and still leave items out, and its answer can hold items that nobody can read with certainty
 (`src/adapters/sb1/SPEC.md` § Incomplete answers). What did arrive is then imported, but the days of the window do not count as imported, so the next fetch asks
@@ -1476,7 +1478,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 ### Out of scope of an incomplete answer
 
 - Showing `incomplete` in the line of the import command, and whether it gives exit code 2: the follow-up task "Import command: banks on the SB1 route".
-- Follow-up task: Ingest: route for the SB1 adapter (spec). The first route that gives an incomplete answer (§ Draft: SB1 route).
+- The first route that gives an incomplete answer: § SB1 route, specified in T183 and built by T184.
 - Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
   on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
 - Follow-up task: Ingest: the first day from which the records are complete (spec). The store would keep the first day of the first complete window. The loan command and the
@@ -1494,12 +1496,10 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 <a id="sb1-route"></a>
 
-## Draft: SB1 route
+## SB1 route
 
-**Not approved with T181.** This is the design of the second part so far, kept for the follow-up spec task "Ingest: route for the SB1 adapter (spec)" (§ Out of scope).
-Nothing is built from it, and every rule, type, example and number in it can still change. No approved text relies on it. That spec task also adds what follows from it
-to § Config options, to `src/ingest/CLAUDE.md` and to the table "Which failures need a new login" in `src/consent-command/SPEC.md`: "the next run" there is, for an account
-that was tried, the run at its next sync time.
+Specified in T183, from the design that T181 left; built by T184 (SX1 to SX12). Not built yet: until T184 is merged, no route gives an incomplete answer. No command makes this
+route before the import command does (specified by T185).
 
 `createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
 the parsers of `src/adapters/sb1/SPEC.md`. The rules of the run (§ Schedule) do not change, and the decisions of ADR 0019 and ADR 0024 hold as they are.
@@ -1545,6 +1545,7 @@ export function createSb1Route(input: {
 
 - The two types of the access fit `Sb1Access` and `Sb1AccessError` of `src/consent-command/SPEC.md` § Functions for a run. Ingest never imports that module, so it
   declares them itself. The import command passes in a function that calls `refreshSb1Access` with its own dependencies, the bank and the id.
+- In this section `AccountLink` is that of the SB1 adapter, with an `accountKey`. The links of `readSb1Consent` fit it as they are.
 - **Wiring errors.** `createSb1Route` throws `RangeError` when two links have the same account id or the same account key, since one account would then be imported
   twice, and when `overlapDays` is not a safe integer or is below 0. The message holds no value.
 - `rules` is `ingestRules(profile, ingest)`.
@@ -1560,11 +1561,14 @@ item that is performed on one day and booked *k* days later is seen as booked on
 most *k* days after that day, so the next window is certain to cover it when `overlapDays` is at least *k*.
 
 How long a purchase takes is unknown [?]. But the user of the app has already set how long a booking may take after the pending item: `rules.matchWindowDays`, from
-`profiles.<id>.pending_match.window_days` or `ingest.pending_match_window_days`. With a shorter overlap, bookings that this setting allows would be left out for good. So:
+`profiles.<id>.pending_match.window_days` or `ingest.pending_match_window_days`. With a shorter overlap, bookings that this setting allows would be left out for good. (To match
+the two versions of an item, this route often needs less, because the booked item can keep the day of the pending one. Here the setting counts as what the user of the app
+says about the time.) So:
 
 - `needed` is the higher of 1 and `rules.matchWindowDays`. The 1 covers a first or last day of a window that the bank leaves out [?].
-- `overlapDays` below `needed` gives `overlap-too-short` instead of a route. The caller then does not import this bank and says why; other banks go on. Nothing
-  is lost, because the first window after the setting is right goes back to the last imported day.
+- `overlapDays` below `needed` gives `overlap-too-short` instead of a route. The caller then does not import this bank and says why; other banks go on. A response left from
+  an earlier run waits too. Nothing is lost by the wait: once the setting is right, the first run imports what was left before it deletes old responses (§Order of a run, steps 2
+  and 3), and when `importedTo` is not null its window goes back to that day and further. While it is null, § Incomplete answer, First import, holds.
 - At least `ingest.pending_stale_after_days` is advised, as for the other route, and more when the check by hand shows that purchases take longer. The route does
   not check that.
 
@@ -1578,20 +1582,25 @@ How long a purchase takes is unknown [?]. But the user of the app has already se
    (below): both parts have the remembered error; `consentId` is null: both parts are `consent-expired`. No token is asked for and nothing is sent.
 2. **Access token.** The one that the route holds is used while `now()` is before its `accessTokenUntil`. Without one, or when it has ended (an invalid `Date` and a
    `now()` that throws count as ended), `access` is called once with the id of the consent. A token that was just received is used without this check. From then on
-   the id is the one in the result.
+   the id is the one in the result. An `accessToken()` that throws counts as an `access` that throws.
 3. **Request.** `reader.fetchAccount` is called with the token, the link and the window.
 4. **When the bank refuses the token**, the route forgets it.
    - `access-refused` for the transactions: `access` is called once more, and with the new token `reader.fetchAccount` is called once more. That second answer
-     counts. When it is `access-refused` for the transactions too, both parts are `failed` with `access-refused`, and the route stops.
-   - `access-refused` for the balance only, because the token ended between the two requests: the transactions are kept, and the balance is `failed` with
-     `access-refused`. Nothing is asked for again, because that would send the request for the transactions twice. The next account gets a new token.
-5. **Result.** `transactions` is `{ window, pages }` and `balances` is the body, as the reader gave them, or the errors of the two tables below.
+     counts. When it is `access-refused` for the transactions too, both parts are `failed` with `access-refused`, and the route forgets this token as well and stops. The
+     refusals are counted for each account: when the token is refused for a later account, that account gets a second try of its own.
+   - `access-refused` for the balance only, in the first or in the second answer, for example because the token ended between the two requests: the result of the transactions
+     is kept, and the balance is `failed` with `access-refused`. Nothing is asked for again, because that would send the request for the transactions twice. The route does not
+     stop because of it, and the next account gets a new token.
+5. **Result.** `transactions` is `{ window, pages }` and `balances` is the body, as the reader gave them, or the errors of the two tables below. The account id in the
+   answer of the reader is left out.
 
 So a token is asked for only when a request is about to be sent: not when the route is made, not for a leftover, and not for an account that is not due. One
-token serves all accounts of the bank until it ends. A run in which no account of the bank is due costs no refresh.
+token serves all accounts of the bank until it ends. A run in which no account of the bank is due costs no refresh. The refresh is a request to the bank too. It comes after
+the attempt is saved, because the run saves that before it calls `fetchAccount` (ADR 0019).
 
 **Stopped.** After an error of `access`, after a second refusal and after a rate limit, the route asks for no token and sends no request for the rest of the run. Each
-later account of the bank gets the same error for both parts. Trying again would only cost another refresh, or another request against a limit that is reached.
+later account of the bank gets the same error for both parts; after a rate limit the run therefore pauses each of them too. Trying again would only cost another refresh, or
+another request against a limit that is reached. What arrived beside the error is kept: a balance next to transactions that are `rate-limited` is stored.
 
 **Errors of `access`.** Each stops the route:
 
@@ -1599,11 +1608,11 @@ later account of the bank gets the same error for both parts. Trying again would
 |---|---|---|---|
 | `no-consent`, `consent-expired` | `consent-expired` | yes: `give <bank>` | after the login |
 | `busy` | `failed`, `access-busy` | no | at the next sync time |
-| `conflict` | `failed`, `access-conflict` | no: a login or a `revoke` came in between, so the links may be of the earlier consent | at the next sync time, with what is stored then |
+| `conflict` | `failed`, `access-conflict` | no: the stored access was changed after the command had read it, by a login, by a refresh of another process that gave a new id, or by a `revoke` during the request; so the links may be of the earlier consent | at the next sync time, with what is stored then |
 | `not-saved` | `failed`, `access-not-saved` | not known yet | at the next sync time |
 | `storage` | `failed`, `access-storage` | no | at the next sync time |
-| `stored-invalid` | `failed`, `access-stored-invalid` | yes, after `revoke --forget` | at the next sync time |
-| `refresh-failed` with the cause `rate-limited` | `rate-limited` with the `retryAfterSeconds` of the cause | not known yet | at the first sync time that is due after the pause |
+| `stored-invalid` | `failed`, `access-stored-invalid` | yes, after `revoke --forget` | after the login: until then `readSb1Consent` gives no consent |
+| `refresh-failed` with the cause `rate-limited` | `rate-limited` with the `retryAfterSeconds` of the cause | not known yet | when the pause has ended and a sync time has passed |
 | `refresh-failed` with another cause | `failed`, `access-refresh-failed` | not known yet; only a later `consent-expired` means yes | at the next sync time |
 | `access` rejects or throws | `failed`, `unexpected`; the error is not looked at | no | at the next sync time |
 
@@ -1613,9 +1622,11 @@ later account of the bank gets the same error for both parts. Trying again would
 |---|---|---|---|
 | `access-refused` | as in step 4 | not known: the refresh worked, so the access may well be valid | stops after the second refusal |
 | `rate-limited` | `rate-limited` with its `retryAfterSeconds` | no | stops; when both parts are limited, the error of the transactions is remembered |
-| `network`, `server-error`, `client-error`, `invalid-response`, `invalid-window`, `invalid-link` | `failed` with the kind as code, and no other field of the error | no | goes on |
-| `account-not-listed` | `failed`, `account-not-listed` | no: the list can have errors. When it stays so, `give <bank>` links the account again | goes on |
+| `network`, `server-error`, `client-error`, `invalid-response`, `invalid-window`, `invalid-link` | `failed` with the kind as code, and no other field of the error | no; for `client-error` see the next row | goes on |
+| `account-not-listed` | `failed`, `account-not-listed` | not known: the list can have errors, or the account has another key now [?] (fact `sb1.personal_client.api.account_id_stable`), and the transactions then give `client-error` [L]. When it stays so, `give <bank>` links the account again | goes on |
 | the reader rejects or throws | both parts `failed`, `unexpected`; the error is not looked at | no | goes on |
+
+Each of these is tried again at the next sync time, and `rate-limited` only when its pause has ended too.
 
 **"At the next sync time".** The run saves the attempt before it calls the route. So an account that got an error is due again at the next sync time and not at the next
 start of the command, as after every other error (§Order of a run, step 6). That holds for `busy` too: a run that overlaps with one that refreshes can cost some
@@ -1628,13 +1639,18 @@ later. The route uses the new id in its next call of `access`; the run does not 
 
 - **`expiredConsent` is stored only after `consent-expired`**, and with a consent this route gives that only when `access` said `no-consent` or `consent-expired`. The access was
   then given up, refused by the bank, or has reached the end that the app counts. The same id never becomes valid again: a login always gives a new one, and so does a
-  refresh that moves the end (`src/consent-command/SPEC.md` § Reading for a run and for the alerts). So a stored `expiredConsent` never blocks a valid access.
+  refresh that moves the end (`src/consent-command/SPEC.md` § Reading for a run and for the alerts). So a stored `expiredConsent` never blocks a valid access, as long as
+  `access` says these two only of an access that has ended. The last point below has the two rare cases in which it can be wrong.
 - **A refused access token is not `consent-expired`.** As `consent-expired` it would block every later run until a new login, although the refresh worked. As `failed` it is
   tried again at the next sync time.
 - When the id changed during the run and `access` then says `consent-expired`, the run stores the id it started with, which blocks nothing. The next run reads the new
   id with the end that the consent command saved at the refusal, and `decideFetch` stops there. If that could not be saved, the refresh is tried and refused once more.
 - When the end that the run read passes while the run goes on, the later accounts are `skipped`, `consent-expired`, without an attempt, also when a refresh has moved the
-  end. The next run reads the new end and catches up.
+  end. Nothing is stored for them, and the next run reads the new end and catches up.
+- **Two rare cases** in which `access` says `consent-expired` of an access that still works: the clock jumps past the counted end between the check of the run and the refresh, and is
+  put right later; or a refresh is held up until its claim has run out, another process refreshes, the bank refuses the older token, and just then the newest document cannot be
+  judged (`src/consent-command/SPEC.md` § Getting an access token, step 5). The route cannot tell. The bank is then skipped as `consent-expired` until a login with `give`, which
+  always gives a new id. The next windows cover the days in between as after every other stop [U: accepted].
 
 <a id="sb1-quota"></a>
 
@@ -1658,6 +1674,8 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 - **Within an hour.** The quota is kept when the last row, times the number of rounds in any hour, is not above the number in the fact. With 5 accounts and `max_retries` 2 that row is
   30. Sync times at least an hour apart give each round the whole quota [U: advice]. The code does not check this, because the fact is a text with the label [L]. If the
   quota is used up all the same, the first 429 stops the route for that run.
+- The Accounts API also gets the requests of `give` for the list of accounts. Whether the quota is counted for each client is not stated [?]. When several banks of the config use the same
+  client, it is safest to take *n* as the accounts of all of them.
 - Whether calls without the user are allowed at all is not stated [?] (same fact). The user of the app reads the agreement before the first use.
 
 ### What is stored, and what is shown
@@ -1679,62 +1697,66 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 
 ### Notes for the import command
 
-For its follow-up task (`src/adapters/sb1/SPEC.md` § Out of scope). Its own spec decides.
+For T185, whose spec decides. These notes are no criteria of this section.
 
 - It builds the route with `checkBank`, `createSb1Reader` and `createSb1Login` of the adapter, and `sb1ReaderOptions`, `sb1LoginOptions`, `readSb1Consent` and `refreshSb1Access` of the consent
   command. `consentId` and `ImportBank.consent` come from the same `readSb1Consent`. `parseRules` follows `src/adapters/sb1/SPEC.md` § Fact of the parser.
 - `overlap-too-short` is a problem of the bank, like a setup error of `checkBank`: recommended is a line that names the settings, and `bank-problem` for the accounts.
-- For a bank whose consent or secret cannot be read it passes `consentId` null and no links. A leftover is then still imported, and nothing is sent.
+- For a bank whose consent or secret cannot be read, or for which a fact of the login or of the reader is missing, it passes `consentId` null, no links, and null as `ImportBank.consent`. A
+  leftover is then still imported, and nothing is sent: the route calls neither `access` nor the reader, so both can be functions that only reject.
+- After `overlap-too-short` there is no route, so a leftover of that bank waits (§ Overlap).
+- For the longest time after a stop signal: one account costs at most 2 calls of `access`, 2 × (*r* + 1) requests for transactions and *r* + 1 for the balance (§ Quota).
 - It has to show `incomplete` in the line of the account, for the leftover and for the import. Recommended: with exit code 2, because transactions can be missing.
 - The column "New login" says for which codes a line can name `give`.
 
-### Proposed criteria of the SB1 route
+### Acceptance criteria of the SB1 route
 
-A proposal for the follow-up spec task. These are not acceptance criteria of T181, and no code task is built from them before that spec is approved.
+Built by T184. The tests use a stand-in for the reader and for `access` that record their calls, a fake clock, the real parsers of the adapter, and for SX11 and SX12 `runImport` with a real
+store in a temporary directory. All tokens, ids and answers are invented.
 
-The tests use a stand-in for the reader and for `access` that record their calls, a fake clock, the real parsers of the adapter, and for SX11 and SX12 `runImport` with a real store in a
-temporary directory. All tokens, ids and answers are invented.
-
-- SX1 **Wiring.** Two links with one account id or one account key, and an `overlapDays` of −1, 1.5 or `NaN`, throw `RangeError` with a message that holds none of the values. `index.ts` also
-      exports the function `createSb1Route` and the types `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError`, and no other new name. The boundary test of D18 passes without a
-      change to its source checks.
-- SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
-- SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
+- [ ] SX1 **Wiring.** Two links with one account id or one account key, and an `overlapDays` of −1, 1.5 or `NaN`, throw `RangeError` with a message that holds none of the values. `index.ts` also
+      exports the function `createSb1Route` and the types `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError`, with the signatures in "Types of the SB1 route", and no other new name.
+      The boundary test of D18 passes without a change to its source checks.
+- [ ] SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
+- [ ] SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
       account id nor the account key. Without a link both parts are `failed` with `invalid-response`, and with `consentId` null `consent-expired`; neither `access` nor the reader is called.
-- SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
+- [ ] SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
       after it the next account gets a new token; one millisecond before it does not. An invalid `accessTokenUntil` and a `now()` that throws give a new token for each account. A token that
       has ended when it arrives is still used for the request that it was asked for.
-- SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
-- SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
-- SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal. The reader
-      is not called after it. For every later account of the route both parts have the same error, without a call of `access` or of the reader.
-- SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
-      with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token.
-- SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
-      there is a reason. The same holds for an account without a link and after the route has stopped.
-- SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
+- [ ] SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
+- [ ] SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
+- [ ] SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal; an
+      `accessToken()` that throws does the same as an `access` that throws. The reader is not called after it. For every later account of the route both parts have the same error, without a call of
+      `access` or of the reader.
+- [ ] SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
+      with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token. `fetchAccount` never rejects.
+- [ ] SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
+      there is a reason. The same holds for an account without a link, with `consentId` null and after the route has stopped.
+- [ ] SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
       the parsers, no message, and no `JSON.stringify` or `util.inspect` (with `showHidden` and unlimited depth) of the route holds one. Nothing is written to `console`.
-- SX11 **Access in a run.** RX4 to RX7 give the named outcomes and stored states. No outcome holds a token, an account key, a consent id or a marker from an answer, and no stored state and no
+- [ ] SX11 **Access in a run.** RX4 to RX7 and RX9 give the named outcomes and stored states. No outcome holds a token, an account key, a consent id or a marker from an answer, and no stored state and no
       stored raw response holds a token or an account key.
-- SX12 **Answers in a run, examples and invariants.** RX8 gives the named outcomes and `importedTo`. Every example passes as a test, property tests check the invariants below, and every fixture
+- [ ] SX12 **Answers in a run, examples and invariants.** RX8 gives the named outcomes and `importedTo`. Every example passes as a test, property tests check the invariants below, and every fixture
       carries `"_synthetic": true`.
 
-**Approved tests that would change.** The tests phase of the code task would change only these, titles and comments included:
+**Approved tests that change.** The tests phase of T184 changes only these, titles and comments included:
 
 | Test in `src/ingest` | Change |
 |---|---|
 | the lists of exported functions: D23 in `dedup.boundaries.test.ts` and D28 in `dedup.amounts.test.ts` | one name more, `createSb1Route`: eleven |
 | the list of exported types: F42 in `imported-day.test.ts` | three names more: `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError` |
 
-From that task on, the list of F48 is read together with SX1.
+From that task on, the list of F48 is read together with SX1: its ten functions and `createSb1Route`, and its types and the three of SX1. `import-progress.test.ts` (F48) and
+`incomplete-answer.types.test.ts` (PA1) only point to these lists and stay as they are. The helpers in `tests/helpers` may take new options; without them they do what they do now.
 
 ### Invariants of the SB1 route
 
 - For any answers, one `fetchAccount` calls `access` at most twice and the reader at most twice. After the route has stopped, it calls neither.
-- The reader only ever gets a token that `access` gave to this route in this run, and never one that the bank has refused in it.
+- The reader only ever gets a token that `access` gave to this route in this run, and never one that the bank has refused in it, as long as
+  each call of `access` gives another token.
 - For any answers, a part is `consent-expired` only when `consentId` is null or `access` said `no-consent` or `consent-expired`.
-- For any sequence of runs, refreshes and logins in which a login and a refresh that moves the end give a new id: while the stored access is valid, a run that starts skips no account
-  because of a stored `expiredConsent`.
+- For any sequence of runs, refreshes and logins in which a login and a refresh that moves the end give a new id, and in which `access` says `no-consent` and `consent-expired` only of an access
+  that has ended: while the stored access is valid, a run that starts skips no account because of a stored `expiredConsent`.
 - For any stored text that the adapter can parse, `parseTransactions` of the route has a non-empty `incomplete` exactly when the adapter's is not empty, and `leftOut` is the length of `skipped`.
 - No access token and no account key is in an error, a message, an outcome or a stored state.
 
@@ -1743,18 +1765,19 @@ From that task on, the list of F48 is read together with SX1.
 Every value is invented. The bank has the links `acc-001` to `key-1` and `acc-002` to `key-2`, the consent `c1`, the default profile of the adapter, `ingest.pending_match_window_days` 5 and
 `overlapDays` 10. `access` gives `AT-1`, then `AT-2` and so on, each valid for 5 minutes, with the id `c1`. "Calls" are those of `access` / of the reader. A stored text of transactions is
 `{"rowLimit":100,"answer":{"transactions":[…]}}`, with items in the form of `ITEM` in `src/adapters/sb1/SPEC.md` § Synthetic examples of parsing and profiles. For `runImport` the times, the
-limits and the other rules are those of the examples in § Synthetic examples, Schedule.
+limits and the other rules are those of the examples in § Synthetic examples, Schedule. Each run gets a new route.
 
 | # | Input | Expected |
 |---|---|---|
-| RX1 overlap | `overlapDays` 5 / 4 / 10 with `pending_match.window_days` 12 in the profile / 0 with a match window of 0 / 1 with a match window of 0 | a route / `needed` 5 / `needed` 12 / `needed` 1 / a route |
-| RX2 refused | (a) `AT-1` refused for the transactions, `AT-2` accepted; (b) both refused; (c) `AT-1` refused for the balance only; (d) `AT-1` refused, then `access` gives `consent-expired` | (a) the answer to `AT-2`, calls 2 / 2; the next account uses `AT-2`; (b) `failed`, `access-refused` for both parts, calls 2 / 2; the next account the same, with no call; (c) the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account calls `access` first; (d) `consent-expired` for both parts, calls 2 / 1 |
+| RX1 overlap | `overlapDays` 5 / 4 / 4 with `pending_match.window_days` 3 in the profile / 10 with 12 there / 0 with a match window of 0 / 1 with a match window of 0 | a route / `needed` 5 / a route / `needed` 12 / `needed` 1 / a route |
+| RX2 refused | (a) `AT-1` refused for the transactions, `AT-2` accepted; (b) both refused; (c) `AT-1` refused for the balance only; (d) `AT-1` refused, then `access` gives `consent-expired`; (e) `AT-1` refused for the transactions, `AT-2` for the balance only; (f) with `AT-1` the transactions are `rate-limited` without a time, and the balance is refused | (a) the answer to `AT-2`, calls 2 / 2; the next account uses `AT-2`; (b) `failed`, `access-refused` for both parts, calls 2 / 2; the next account the same, with no call; (c) the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account calls `access` first; (d) `consent-expired` for both parts, calls 2 / 1; the next account the same, with no call; (e) the transactions, and `failed`, `access-refused` for the balance, calls 2 / 2; the next account calls `access` first; (f) `rate-limited` with null for the transactions, and `failed`, `access-refused` for the balance, calls 1 / 1; the next account `rate-limited` with null for both parts, with no call |
 | RX3 parsing | one item / the same with `"errors":["E"]` / `rowLimit` 1 and one item / one item and one with the status `X` / `<html>` | `leftOut` 0 and no key `incomplete` / 0, `["errors"]` / 0, `["row-limit"]` / 1, `["skipped"]` / the error `invalid-response` |
 | RX4 one refresh | both accounts due at 03-10 06:05, both answers complete; then a run at 06:20 | `ok`, `ok` for both, with one call of `access` in all; at 06:20 `not-due` for both and no call |
 | RX5 login needed | both due at 03-10 06:05; `access` gives `consent-expired`; then a run at 16:00 with the consent `c2` and an `access` that works | `acc-001`: `consent-expired` for both parts, and `expiredConsent` `c1`; `acc-002`: `skipped`, `consent-expired`, no attempt; at 16:00 both are fetched |
 | RX6 refused twice | both due at 03-10 06:05; the bank refuses every token; then a run at 16:00 with the same `c1`, whose tokens it takes | `access-refused` for both parts of both accounts, with two calls of `access` in all; `expiredConsent` null for both; at 16:00 both are fetched |
 | RX7 new id | both due; `AT-1` comes with the id `c2` and has ended when `acc-002` starts; `access` then gives `conflict` | the second call of `access` has `c2`; `acc-001`: `ok`, `ok`; `acc-002`: `access-conflict` for both parts; `expiredConsent` null for both |
 | RX8 incomplete | `acc-001` after a complete first import at 03-10 06:05; at 03-11 06:05 an answer with one new readable item and one with the status `X`; at 03-12 06:05 a complete one | at 03-11 `imported` with inserted 1, `leftOut` 1 and `incomplete` `["skipped"]`, `importedTo` 2026-03-10; at 03-12 the window is 02-28 to 03-12, and `importedTo` is then 2026-03-12 |
+| RX9 rate limit | both due at 03-10 06:05; for `acc-001` the transactions are `rate-limited` with 1800 seconds, and the balance arrives; then runs at 06:20 and 16:00, whose answers are complete | at 06:05 `acc-001`: `rate-limited`, `ok`, and the balance is `saved`; `acc-002`: `rate-limited` for both parts; one call of `access` and one of the reader in all; `pausedUntil` is 30 minutes after the answer for both; at 06:20 both are `paused`, with no call; at 16:00 both are fetched |
 
 ### Config options of the SB1 route
 
@@ -1769,8 +1792,8 @@ None is new. These existing ones count here; the values are synthetic.
 
 ### Out of scope of the SB1 route
 
-- The code of `createSb1Route`: the follow-up task after the spec task (§ Out of scope).
-- The import command for banks on this route, the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
+- The code of `createSb1Route`: T184.
+- The import command for banks on this route (T185 specifies it), the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - For the task of the balance check: what a first import that was not complete does to the check is settled in § Incomplete answer, What it means for the readers.
 - A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
 - Waiting for another process that refreshes, and getting a new token before the old one has ended.
@@ -1784,4 +1807,5 @@ None holds up the code. Those about the bank are checked by hand by the user of 
 - Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before the first use.
 - How long a purchase takes to be listed and booked [?] (`src/adapters/sb1/SPEC.md` § Open questions of parsing). When it is longer than the match window, both settings have to be higher.
 - Whether a 429 has a `retry-after` header, and whether the token address has a quota of its own [?]. The rules hold in both cases.
+- Whether the quota is counted for each client [?] (same fact). Only the advice in § Quota depends on it.
 - Whether an account that stays `account-not-listed` or gives `client-error` at every fetch should be told apart from a fault that passes [U]. The alert for an import that stops covers it.
