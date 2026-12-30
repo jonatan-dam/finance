@@ -52,7 +52,7 @@ X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC1
       Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T167: share the search for payments and the text of a rate", "T167: start, messages and lines of year-end" and "T167: the command year-end".
 - **Next step:** the review of the branch, then the merge gate.
 - **Failing checks:** 9 tests of `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only; this branch does not change that module. `pnpm check` cannot finish as one command in the sandbox (`format:check` stops at an unreadable
