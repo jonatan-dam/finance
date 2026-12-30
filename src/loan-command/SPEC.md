@@ -285,7 +285,8 @@ entries count again. A loan that replaces another therefore gets a new id (`src/
 #### Privacy
 
 - Every line holds only what this section names. Never a nickname, a lender, a secret or a path (only the lines of
-  `formatConfigIssues` name the config file), and never a text that was typed, but for the day and the amount in the summary, in the form of the app.
+  `formatConfigIssues` name the config file), and never a text that was typed, but for the day and the amount in the summary, in the form of the app, and what
+  "Privacy of `year-end`" names (§ Year-end check).
 - Without `--show-amounts`, `show` holds only loan ids, fixed words, kinds, reasons and codes. So it tells that a loan has a balance, and
   whether the difference is large, but no amount, day, rate or fact id.
 - The command contacts no bank and no Actual server, opens no port, and gives nothing to Actual Budget.
@@ -558,14 +559,18 @@ Specified by T166; no code yet. A fifth command, `year-end`, puts the debt at th
 
 | Section | Change |
 |---|---|
-| Public API | none: `runLoanCommand` and `LoanCommandIo` stay as they are, and nothing new is exported. `interactive`, `ask`, `stopped` and `now` are used as for `enter` |
+| Public API | none: `runLoanCommand` and `LoanCommandIo` stay as they are, and nothing new is exported. `interactive`, `ask`, `stopped` and `now` are used as for `enter`, and the comments of `interactive` and `runLoanCommand` also name `year-end` |
 | § Arguments | the form below |
+| § Start of a command | "Start of `year-end`" below |
 | § Questions | "Questions of `year-end`" below. The rules for white space, for an unusable answer and for `stopped()` hold; `now()` is read during the start |
 | § Messages | the usage message is `usage: show [--show-amounts] \| payments [--show-amounts] \| enter <loan> \| withdraw <loan> \| year-end <year> <loan> ...` (as written here, without the backslashes), and the messages below are added |
 | § Exit codes, § Failures | "Exit codes and failures of `year-end`" below |
+| § Input from outside | the typed figures are as the typed amount. At the end of input nothing is compared, with exit code 2. Stored balances that are not usable are a refusal for a loan in the group; stored import data that is not usable gives `not-readable` ("Reading for `year-end`") |
+| § Privacy | the typed year and the two typed figures are shown in the result ("Privacy of `year-end`" below). The rule there names this exception |
 | § Imports and disk | of `src/loans` also `checkLoanYear` |
-| § Entry file | the code does not change: `main.ts` passes the arguments on and knows no command. In the table of the stop signals, "nothing was stored" is `nothing was compared` for `year-end`, and a signal after the last answer has no effect |
+| § Stop signal, § Entry file | the code of the entry file does not change: `main.ts` passes the arguments on and knows no command. In the table of the stop signals, what is said about `enter` holds for `year-end`, with `nothing was compared` for "nothing was stored" and the last answer for the `yes`. So a signal after the Enter of the last answer, while `src/terminal` still drops input, also gives `nothing was compared` and code 2, because `stopped()` is read after the answer. Only a signal after that reading has no effect: all lines are written |
 | § Check by hand | none: the questions use the same `ask` as those of `enter` |
+| § Invariants | the last one for `main.ts` names the typed year and figures; "For `year-end` (T166)" is added. The others hold as they are |
 
 | Arguments | Does |
 |---|---|
@@ -680,8 +685,8 @@ In both, an amount of the app that is null gives `debt unknown` or `interest unk
 - **2**: the command ended without a comparison, or a line says `: error, `.
 - **An amount outside the safe range**: a `RangeError` from `divideLoanPayments` or `checkLoanYear` gives only the line `year <yyyy>: error, out-of-range` on `out`, and code 2.
 - An exception from `err`, from `out`, and from closing the store is ignored, as in `show`.
-- After a stop signal during the start or during the reading, both go on, and a refusal keeps its message and code 1. Then no question is asked. A signal during a question ends that question. Both give `nothing was compared` and code 2. Once `stopped()` has been read as false after the last
-  answer, all lines are written.
+- After a stop signal during the start or during the reading, both go on, and a refusal keeps its message and code 1. Then no question is asked. A signal during a question, or after its Enter and before `stopped()` is read, ends that question, also the last one. Each of these gives
+  `nothing was compared` and code 2. Once `stopped()` has been read as false after the last answer, a signal has no effect and all lines are written.
 
 The messages that are added to § Messages, on `err`:
 
@@ -695,7 +700,7 @@ The messages that are added to § Messages, on `err`:
 #### Privacy of `year-end`
 
 - **Nothing is stored**: not the figures, not the result, and not that the command was run. The store is only read. Opening it can create or migrate its file, as with every command.
-- The figures are shown in the last two lines, in the form of the app, and only there. They and every amount, day and rate go only to `out`, which is a terminal. A line on `err` holds none of them but the fixed example in the message for the amount.
+- Of what is typed, only this is shown: the year and the ids of the loans, and each usable figure in the last two lines, in the form of the app and only there. An answer that is not usable is in no line. The figures and every amount, day and rate go only to `out`, which is a terminal. A line on `err` holds none of them but the fixed example in the message for the amount.
 - Never shown: a record id, a description, an account number, an account id of the config, a payment reference, the name of another party, a value of `loans[].detection`, a nickname, a lender, a secret or a path (only the lines of `formatConfigIssues` name the config file).
 - The command contacts nobody. It does not read the tax return from a file or from Skatteetaten.
 
@@ -839,14 +844,14 @@ T166 writes no code; its follow-up task builds `year-end` and meets these criter
       `out`, and `ask` is not called. When two steps would fail, the message is that of the first; with two loans whose balances cannot be read, it names the first in the arguments. A balance that is not valid of a loan outside the group changes nothing.
 - [ ] LR4 Comparison: X1 and X2 give exactly the stated prompts, lines and code 0: both differences 0; and two loans in the order of the arguments, not of the config, with one difference above 0 and one below.
 - [ ] LR5 A figure that is not there: X3 gives the stated lines and code 0. With only the first or only the second answer empty, the other comparison is as in X1. An answer of only spaces counts as empty. The answers `0` and `0` give `tax return 0.00 kr` and the app's amounts as differences.
-- [ ] LR6 Ending: `1.234`, `-100` and `kr 100` at either question give the message for the amount three times, then `nothing was compared`, nothing on `out` and code 2; two unusable answers and then a usable one go on. Null from `ask` at each question, and `stopped()` true before and after each question, give
+- [ ] LR6 Ending: `1.234`, `-100` and `kr 100` at either question give the message for the amount three times, then `nothing was compared`, nothing on `out` and code 2; two unusable answers and then a usable one go on. Null from `ask` at each question, and `stopped()` true before and after each question, also after the last answer, give
       `nothing was compared`, nothing on `out` and code 2. A `stopped()` that turns true after it was read as false after the last answer changes nothing.
 - [ ] LR7 Gaps: X4 and X7 give the stated lines and code 0: each of the five gaps, in the order of the table, `with gaps` in the comparison, and an interest that is unknown with its gaps. X7 with the record y0 has the gap `no payment for` with the 12 payment days of 2030 in one line.
 - [ ] LR8 Unknown amounts: X5 and X6 give the stated lines and codes 0 and 2. X6 is the same with an imported day that is not valid, with a record that cannot be opened, and with an exception from the store. Without `loan-y` in the arguments, X6 has code 0 and only the lines of `loan-c` and its group.
 - [ ] LR9 Fees, rates and later records: X8 gives the stated lines and code 0. X1 with the last balance on 2030-12-20 and the December payment on 2030-12-22 has `loan-y: debt 12000.00 kr, balance on 2030-12-20, later records up to 31 December 1`.
 - [ ] LR10 Calls, with the store and the functions of `src/ingest` and `src/loans` observed: `list` is called once for each loan in the group and for no other; each account that a configured loan names is read once, first its imported day and then its records; `ask` is first called after the last read; `checkLoanYear` is called once,
       after the last answer. A record without a KID, which also fits a configured loan outside the group in part, is in `unclear records` of the loan in the group; a record that fits only the loan outside the group completely is not. A sum outside the safe range (X9) gives its one line and code 2.
-- [ ] LR11 Privacy and failures: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err` in X1 to X9 and with an unexpected error. No typed text is in a line on `err`. An exception from `now`, `ask` or
+- [ ] LR11 Privacy and failures: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err` in X1 to X9 and with an unexpected error. An answer with a marker, which is not usable, is in no line on `out` or `err`. In X1 with the debt typed as `12 345,60`, no line holds that text, `12345.60` is on `out` only in `tax return 12345.60 kr`, and it is not on `err`. An exception from `now`, `ask` or
       `stopped`, and a `TypeError` from a function of `src/loans`, give `unexpected error`, 1 and nothing on `out`, and their text is in no line. An exception from `out` changes neither the code nor the other lines. After every run each row of the store is unchanged, and the store file is closed.
 - [ ] LR12 Whole command and properties: the terminal copy gives X10. SIGTERM at each of its two prompts gives code 2, `nothing was compared` as the only line on stderr, and a stdout that ends with that prompt and one line break. The repository's own `main.ts`, started with pipes, gives `year-end needs a terminal`, code 1 and an empty stdout.
       Property tests (fast-check) check every T166 invariant below.
@@ -885,7 +890,8 @@ For `main.ts` (checked by LE2 to LE12, because every case starts a process):
 - The exit code is always 0, 1 or 2, unless a signal ends the process: SIGKILL or another one that it does not handle, or a stop signal before its handlers are in place or once it is ending.
 - Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_DEBUG` set, nothing of the config, the secrets, the store, the facts or the standard input is read.
 - Whatever signal comes and whenever, the stored entries are those from before, unchanged, and at most one complete entry more. There is one only after a `yes`.
-- Amounts and days are written to stdout only when it is a terminal, and never to stderr but for the fixed example of the message for the amount. What is typed is never written by the program, but for the day and the amount in the summary.
+- Amounts and days are written to stdout only when it is a terminal, and never to stderr but for the fixed example of the message for the amount. What is typed is never written by the program, but for the day and the amount in the summary,
+  and for the year and the two figures in the result of `year-end` (T166).
 
 For `payments` (T152): property tests with generated configs of 0 to 4 loans on 1 to 3 accounts, 0 to 20 records for each account, import states, stored balances and facts:
 
@@ -1159,7 +1165,7 @@ Later pieces, in the order in which they must be built:
 - The year-end check: specified by T166 (§ Year-end check, LR1 to LR12), with the function `checkLoanYear` of T165.
 - Follow-up task: Loan command: compare a year with the pre-filled tax return. It builds `year-end` and meets LR1 to LR12.
 - Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`: enter the balance of 31 December of each loan, wait until an import covers the needed days,
-  find out which loans one pair of figures is for, run `year-end`, and read its lines, with the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels).
+  find out which loans one pair of figures is for, run `year-end`, and read its lines, with the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels). It also replaces the runbook's words that no command compares the year yet.
 
 Not part of `year-end`:
 

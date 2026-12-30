@@ -35,6 +35,7 @@ Read SPEC.md first. Public API: `src/loan-command/index.ts` (nothing else is imp
 - It only reads, asks for two figures, and stores nothing: not the figures and not the result. It computes no amount: the comparison is `checkLoanYear` of `src/loans`.
 - The arguments are the year and the loans that one pair of figures is for. The command never guesses or completes that group. A figure is never an argument.
 - An empty answer means that the figure is not there: null, never 0. An amount that is unknown is `unknown`, never 0, and has no difference.
+- Of what is typed, the result shows only the year, the loan ids and the two usable figures, in the form of the app and on stdout. A stop signal counts until `stopped()` was read after the last answer: `nothing was compared`, code 2.
 - A year that is not over in `sync.timezone`, and a loan in the group whose stored balances cannot be read, are refused before a question is asked. Everything is read before the first question.
 - Always shown: that the amounts are of whole loans, that the interest is estimated, every gap, the day of each balance, the later records, the fees, and the rates with their labels. A difference is app minus tax return, and is never called large or fine.
 - The search for payments has all configured loans whose account was read, also those outside the group. Only a line with `error`, or an end without a comparison, gives 2.
