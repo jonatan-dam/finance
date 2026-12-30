@@ -223,7 +223,7 @@ describe("IC10 the exit code of whole commands", () => {
     putCredentialsC(w);
     await saveConsent(w.setup, "bank-c", consentDoc(CONSENTS["bank-c"]));
     const ran = await command(w, now);
-    expect(ran.out[2]).toBe(done("acc-005"));
+    expect(ran.out.at(-1)).toBe(done("acc-005"));
     return ran;
   }
   const both = (reason: string) => [skipped("acc-003", reason), skipped("acc-004", reason)];
