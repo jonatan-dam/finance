@@ -232,7 +232,8 @@ amount is equal, for example when a pending transfer is booked.
 #### Balances
 
 "Push balances" means reading back, never writing. The user enters the starting balance in Actual: the
-bank's booked balance at the end of the day before `start_date`. After a push, the connection reads the
+bank's booked balance at the end of the day before `start_date`. For an account on the SB1 route, it also includes items
+performed before `start_date` and booked later (T187, `src/reconcile/SPEC.md` §Balance check on the SB1 route). After a push, the connection reads the
 entries again and returns `actualBalance` for each account. The push command compares it with the bank's balance
 (`src/push-command/SPEC.md` §Balance in Actual, built by T113 and T114). The app never creates an opening balance or an adjustment entry.
 

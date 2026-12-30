@@ -8,6 +8,7 @@ Daily balance checks (computed balance against the bank's balance) and matching 
 
 §Balance check is specified by T085 and built by T089. §Transfer matching is specified by T086 and built by T092. §Balance in Actual,
 which compares the balance in Actual with the bank's stored balance after a push, is specified by T111 and built by T113.
+§Balance check on the SB1 route, at the end, says how the first of these is set up and read for a bank with the adapter `sb1` (T187); it changes no code.
 
 ## Public API (TypeScript signatures)
 
@@ -761,11 +762,13 @@ Balance check:
   answer: the two profile fields are set in the instance config, and rule 3 leaves out a balance whose reference date
   leaves doubt.
 - How far a real bank's balance and its list of transactions agree within one fetch [?]. When the list is behind by one
-  fetch day, the gap stays `unconfirmed` and is then solved. When it is behind for longer, a confirmed gap is reported
-  and later disappears [U]. When it is behind at the very first balance used, the gap stays, and `balance_check_from`
-  is the way to leave it out [U].
+  fetch day and has caught up at the next, the gap stays `unconfirmed` and is then solved. When it is behind for longer, or
+  when another item is behind at the next fetch day (corrected by T187, examples Q5 and Q6), a confirmed gap is reported
+  and later disappears [L] (worked out from §Gaps). When it is behind at the very first balance used, the gap stays, and
+  `balance_check_from` is the way to leave it out [L]. §Balance check on the SB1 route has every case.
 - A bank that gives a balance as of an earlier day but no reference date would give false gaps [?]. To be checked before
-  first use with that bank; without `balance_check` it is not checked.
+  first use with that bank; without `balance_check` it is not checked. The SB1 route never has a reference date: the
+  checks by hand are in §Balance check on the SB1 route.
 - Whether accounts of different kinds at one bank can need different signs [?]. The field belongs to the profile, so
   they would then need two profiles, and so two entries in `banks`.
 - With a closing balance whose reference date is the day before, days with new bookings are left out, so a very active
@@ -784,3 +787,233 @@ Transfer matching (T086):
   belong to two different transfers, so the pairs cross (example T17). One transfer can then be left without a partner [L].
 - Two equal transfers on one day whose other sides are booked on different days stay ambiguous (example T14), although both
   are transfers [U]. This keeps the rule simple and is never a wrong pair.
+
+<a id="sb1-balance-check"></a>
+
+## Balance check on the SB1 route
+
+Specified in T187. **No code changes.** The rules of §Balance check already hold for an account at a bank with the adapter `sb1`: they
+read stored records, stored balances and the profile, and nothing in them depends on a bank or an adapter (ADR 0003). This section says
+which settings the user of the app gives, what the check says until then, and what its results mean on this route.
+
+There is no new export, signature, config option or fact. The functions are `balanceCheckRules`, `compareBalances` and `checkBalances`
+of §Balance check, and `compareWithActual` for the comparison after a push.
+
+### What the check gets from this route
+
+The adapter is specified in `src/adapters/sb1/SPEC.md` (§ Parsing, Balance; § The day of a transaction), and the import in
+`src/ingest/SPEC.md` (§Import of a stored response, § SB1 route).
+
+| Value | On this route | What follows |
+|---|---|---|
+| `balanceType` | `"balance"` or `"availableBalance"`, the names of the API. One balance is saved for each fetch: the one that the profile names, else `"balance"` | Rule 1 of §Which balances are used compares exactly this name |
+| `referenceDate` | always null: the API gives no date | Rule 3 never leaves out a balance. So an active day is compared too, but nothing warns when the balance is older or newer than the list |
+| `amount` of a balance | the sign as delivered | Only `balance_check.sign` says how to read it |
+| `day` of a balance | the day of the fetch | as at the aggregator |
+| `bookingDate` of a record | the day on which the item was performed, on or before the day on which the bank booked it [L] | Only rule 4 looks at it (below) |
+| the number in `rawRef` | that of the answer that first listed the item as booked | It decides which records count, as at the aggregator |
+
+In one fetch the list of transactions is asked for first, and the balance after it. So an item that is booked between the two requests
+is in the balance one fetch before it is in the records (example Q3).
+
+**The day of performance needs no new rule.** An item that is performed on one day and booked days later gets the number of the answer
+that lists it as booked. Its day has no effect on that (example Q1). In rule 4 an earlier day can only leave out more balances, never
+fewer, and only balances from before the first answer with a booked item. That happens when the first answers had no booked item at all: the
+comparison then starts some days later, and an account that was `equal` can be `too-few-balances` again until the next day (example Q12).
+It never opens a gap.
+
+### Settings
+
+| The profile of the bank | Result of the check |
+|---|---|
+| `profile: null` | `unknown`, `not-configured` |
+| a profile without `balance_check` | `unknown`, `not-configured` |
+| a profile with `balance_check` but without `balance_type` | `unknown`, `not-configured` |
+| both, with `includes_pending: true` | `unknown`, `balance-includes-pending` |
+| both, with `includes_pending: false` | the balances of that type are compared |
+| `balance_type` is a name that this route does not deliver | `unknown`, `too-few-balances`. The import leaves the bank out and says why (`src/import-command/SPEC.md` § Banks on the SB1 route) |
+
+- **The default profile gets no `balance_check`.** It is unknown [?] whether `balance` is the booked balance, whether either balance includes
+  pending items, and which sign a debt has (fact `sb1.personal_client.api.balance_fields`). Until the user of the app has set
+  `balance_check`, the result stays `unknown`. Nothing is guessed.
+- **The import and the check may differ about a missing `balance_type`.** `checkBank` fills in `"balance"`, so the import saves that balance.
+  `balanceCheckRules` reads the config, finds no name and says `not-configured`. This stays so: the default belongs to the adapter,
+  which this module may not import. Nothing is lost by it. Once the profile names `"balance"`, every balance that was saved under that name
+  can be used, also those from before.
+- **Which balance.** Recommended is `"balance"` [U]: it is the one that the import saves already. The checks by hand decide. After a change
+  to the other name the comparison starts again, because only balances saved from then on have it (rule 1).
+- **A profile of its own after the first import** must have the values of the default profile in `dedup_fields`, `amount_sign` and
+  `booking_date_field` (`src/adapters/sb1/SPEC.md` § Profiles). Other `dedup_fields` give new keys, and another `amount_sign` turns the amounts
+  round, so items could be stored twice. It is simplest to write the profile before the first import, without `balance_check`, and to add that later.
+- **The profile holds for all accounts of the bank.** So `balance_check` is set only when it is right for each of them.
+- **The tolerance** (`alerts.balance_mismatch_tolerance_ore`) is no remedy for a lag: it holds for every account, and it would hide real gaps.
+
+A synthetic profile, equal to the default one apart from its last field (`consent_days` is not used on this route):
+
+```json
+{
+  "consent_days": 20,
+  "dedup_fields": ["transaction_date", "amount"],
+  "pending_has_stable_id": false,
+  "amount_sign": "debit_negative",
+  "booking_date_field": "transaction_date",
+  "balance_type": "balance",
+  "balance_check": { "includes_pending": false, "sign": "owed_negative" }
+}
+```
+
+### When the balance and the list differ
+
+An item is in the balance from one fetch on, and in the records as booked from the same or another fetch on. How often they differ at this bank is
+unknown [?]. For an expense the difference is **negative** while only the balance has it, and **positive** while only the records have it. For
+money in it is the other way round.
+
+| Case | The check says | Right? | What the user of the app can do |
+|---|---|---|---|
+| Both at the same fetch, whatever the day of performance (Q1) | `equal` | yes | nothing |
+| One is one fetch ahead, and both agree at the next (Q2, Q3) | `unconfirmed`, then `equal` | yes | nothing |
+| One is two or more fetches ahead (Q4) | `unconfirmed`, then `mismatch` with a confirmed gap, then `equal` | a false `mismatch` that goes away by itself | wait for the next imports; when it happens often, take `balance_check` out |
+| Each lag is one fetch, but another item lags at the next fetch (Q5, Q6) | `mismatch` from the second fetch on, until a fetch at which both agree | the same | the same |
+| Two items open one gap and arrive at different fetches (Q7) | `mismatch` with two gaps in between, then `equal` | the same | the same |
+| They differ at the first balance that is used (Q8, Q9) | a gap that stays | a false `mismatch` that does not go away | compare the bank's own list of these days with the entries in Actual; when nothing is missing, set `accounts[].balance_check_from` to the last day of the gap (`to`) |
+| The balance includes an item while it is pending | as when the balance is ahead: the gap goes when the item is booked | a false gap | name the other balance, or set `includes_pending: true` |
+| The item was never listed as booked while a window covered its day | a gap that stays | yes: a record is missing | a higher `ingest.fetch.overlap_days` asks for older days again. When the item then arrives, the gap is solved (§Gaps, step 3) |
+| The day of a booked item changed later, and it is stored twice (Q10) | a gap that stays, with the opposite sign of the item | yes: the records are wrong | look at the entries of these days; `balance_check_from` starts the check after the gap |
+
+- With several fetches a day only the last balance of the day is kept, so a lag that ends before the last fetch of the day leaves no trace.
+- A lag that ends leaves nothing behind: with tolerance 0 the result is `equal` as soon as the newest used balance agrees with the records (§ Invariants on the SB1 route).
+- **Lags in a row are a known limit** of the rules in §Gaps, at every bank. A gap is confirmed when a newer balance has not solved it, and a new
+  lag looks like that. Nothing in the stored data tells the two apart. The rules stay, because a change would also change the results at the
+  aggregator, and whether it happens is unknown [?]. Each such gap can give one alert (§What alerts read).
+
+### An answer that was not complete
+
+`src/ingest/SPEC.md` § Incomplete answer, What it means for the readers, and §Which balances are used above hold unchanged, and this
+route needs no more. An incomplete answer is likelier here, because one item that cannot be read is enough for it. What the user of the app then sees:
+
+- The imported day stands still, so balances of later days are not used. The result stays that of the last complete answer, and `newerNotCompared` rises
+  (example Q13). This is no fault of the balance, and the alert "import stopped" covers it. The next complete answer makes the
+  balances usable.
+- A gap that opened on the imported day itself stays `unconfirmed` until then.
+- When the first complete answer came on a later day than the first import, `balance_check_from` is set to a day whose last answer was complete.
+
+### The comparison after a push
+
+`src/push-command/SPEC.md` §What is compared and §Result hold unchanged. Three things are different or easy to miss on this route:
+
+- **Items around `start_date`.** A record has the day of performance, so an item that was performed before `accounts[].actual.start_date` is not pushed, also when the
+  bank booked it on that day or later. But the bank's booked balance of the evening before `start_date` does not have it yet. With that balance as the starting balance
+  Actual lacks the item, and every push shows its amount as a `mismatch` (example Q14). So on this route the starting balance is the bank's booked balance at the end of
+  the day before `start_date` **plus every item performed before `start_date` that was booked later**. Until such an item is booked, the push then shows it as a difference; after that
+  the two agree. The user of the app sees nothing of this in the balance check, which does not read Actual.
+- **Lags in a row** give a `mismatch` here too, until a fetch at which both agree (example Q15). A lag at the first balance does no lasting harm here, because only the two newest are compared.
+- **A credit limit** in `"availableBalance"` does not disturb the balance check, but it is a constant difference after every push (example Q16).
+
+### Checks by hand before the result is relied on
+
+Done by the user of the app with the user's own access, outside this repository. Only the rule is reported, never the data. The runbook (T188) takes this list over. Steps 1 to
+4 come before `balance_check` is set. No command shows a stored balance, so the last answer comes from a trial: step 5 sets the field, and step 6 decides whether it stays.
+
+1. **The sign of money out** has been checked (`src/adapters/sb1/SPEC.md` § Open questions of parsing). It comes first, because a wrong `amount_sign` together with a wrong `sign` gives `equal`
+   (example Q11).
+2. **The profile** is the bank's own, with the values that §Settings names, and it has `balance_type`.
+3. **The first complete answer**: when it came on a later day than the first import, `balance_check_from` is set.
+4. **The sign**: an account with money in it shows it as a positive balance [L], which is `owed_negative`. What the bank gives when an account owes money is unknown [?]. When an account
+   of the bank can be overdrawn, the first time that it happens is looked at too: a gap of twice the amount owed means that the sign is not the expected one, and `balance_check` is taken out.
+5. **Trial**: `balance_check` is set to `{ "includes_pending": false, "sign": "owed_negative" }`. After each import `pnpm finance:check --show-amounts` is run in a terminal, over days that have at least one expense, one
+   payment in, and one item that is first pending and booked on a later day. During the trial a `mismatch` gives exit code 2, and it says nothing about the records yet.
+6. **What was seen**:
+
+| Seen | Meaning | Then |
+|---|---|---|
+| `equal` on all days, also while the item was pending | the settings are right | they stay |
+| a gap of twice each change | `sign` or `amount_sign` is wrong | step 1 again |
+| a gap of the pending item that goes away when it is booked | the balance includes pending items, or counts an item before the list does | try the other `balance_type`, or set `includes_pending: true` |
+| a gap of an item after the list has it as booked, which goes away later | the balance counts items later than the list | rare: the settings stay. Often: `balance_check` is taken out |
+| a gap that stays | one of the cases that stay in §When the balance and the list differ | as there |
+
+### Acceptance criteria on the SB1 route
+
+For the tests-only follow-up task (§ Out of scope on the SB1 route). They describe what the present code does, so each test passes without a change to code or to an approved test. When one fails, the task stops and
+reports it. BV1 to BV4 and BV9 are tests of this module and import no adapter. BV5 to BV8 run the functions of the import command and the check command on one store, with a fake bank and a fixed
+clock, as the tests of T101 do. In these, a day is a day with one import, `acc` is one account at an SB1 bank with a booked item in the first answer, every other change of its balance is explained by an item unless stated, and "own profile" is
+the synthetic one of §Settings.
+
+- [ ] BV1 **Lags.** Every row Q1 to Q13 gives the named results of `compareBalances` at each stage; the fixture carries `"_synthetic": true`.
+- [ ] BV2 **After a push.** Every row Q14 to Q16 gives the named results of `compareWithActual`; the fixture carries `"_synthetic": true`.
+- [ ] BV3 **Days.** With `referenceDate` null, any other `bookingDate` for records whose number is above the lowest one gives a deep-equal result of `compareBalances`. With an earlier `bookingDate` for a
+      record with the lowest number, the balances used are the same or fewer, and each one left out has a number below that one.
+- [ ] BV4 **Settings.** `balanceCheckRules` gives the result of each of the first five rows of §Settings, for a bank with the adapter `sb1` and for both names of the balance. For the rows that give `unknown`, `checkBalances` makes no
+      store call.
+- [ ] BV5 **Default, then a profile of its own.** After two days with `profile: null` the line is `acc: unknown, not-configured`. With the own profile, and without a new import, it is
+      `acc: equal, compared 2, newer not compared 0, gaps 0`. The import of a third day adds only the new items, the ids of the stored records stay the same, and the line has `compared 3`. With the own profile without
+      `balance_type` it is `acc: unknown, not-configured`.
+- [ ] BV6 **The other balance.** After two days with the own profile, `balance_type` becomes `"availableBalance"`. The line is `acc: unknown, too-few-balances` before and after the import of the third day, and
+      `acc: equal, compared 2, newer not compared 0, gaps 0` after that of the fourth, also when that balance is higher than `balance` by a constant amount.
+- [ ] BV7 **Incomplete.** Two days are complete. The answer of the third day has errors and lacks an item that the balance includes: `acc: equal, compared 2, newer not compared 1, gaps 0`. The answer of the fourth day is complete
+      and has the item: `acc: equal, compared 4, newer not compared 0, gaps 0`.
+- [ ] BV8 **Pending, then booked.** An item is pending on the second day and booked on the third, with the same `date`. When `balance` has it from the third day on, the line is `equal` on both days. When `balance` has it from the
+      second day on, it is `acc: unconfirmed, compared 2, newer not compared 0, gaps 1` and then `acc: equal, compared 3, newer not compared 0, gaps 0`.
+- [ ] BV9 **Invariants.** Property tests check every invariant below.
+
+### Invariants on the SB1 route
+
+With tolerance 0, `referenceDate` null and amounts small enough that no value leaves the safe range. An item has an amount, the number of the fetch from which the balance has it, and the number of the answer that first lists it
+as booked. The first balance used agrees with the records.
+
+- `difference` is the sum of the items that the newest used balance has and the records do not, minus the sum of those that the records have and it does not.
+- The result is `equal`, without a gap, exactly when that difference is 0, whatever the lags before it were.
+- The result is `mismatch` exactly when both the newest used balance and the one before it have a difference other than 0, and `unconfirmed` when only the newest has.
+- Turning the amounts of all records round and choosing the other `sign` gives the same kinds, days and counts, and every difference with the opposite sign. So `equal` alone never proves that the two signs are right.
+
+### Synthetic examples on the SB1 route
+
+The setup and the notation are those of §Synthetic examples, Balance check, but the type of every balance and of the rules is `"balance"`. "After 3" is the result once the first three balances and the records with a number up to 3
+are stored, with `importedTo` the day of balance 3 unless stated. Gaps are `from–to difference`, and "conf." means confirmed. Every row carries `"_synthetic": true`.
+
+| # | Balances | Records | After 2 | After 3 | After 4 |
+|---|---|---|---|---|---|
+| Q1 performed days before | `[100000, 88000, 88000]` | `r0`, (2, 02-27, −12000) | `equal`, 0 | `equal`, 0 | |
+| Q2 records one fetch ahead | `[100000, 100000, 88000]` | `r0`, (2, 03-02, −12000) | `unconfirmed`, 12000 | `equal`, compared 3, 0 | |
+| Q3 balance one fetch ahead | `[100000, 88000, 88000]` | `r0`, (3, 03-02, −12000) | `unconfirmed`, −12000 | `equal`, compared 3, 0 | |
+| Q4 balance two fetches ahead | `[100000, 88000, 88000, 88000]` | `r0`, (4, 03-02, −12000) | `unconfirmed`, −12000 | `mismatch`, gap 03-01–03-02 −12000 conf. | `equal`, compared 4, 0 |
+| Q5 lags in a row | `[100000, 88000, 85000, 85000]` | `r0`, (3, 03-02, −12000), (4, 03-03, −3000) | `unconfirmed`, −12000 | `mismatch`, −3000, gaps 03-01–03-02 −12000 conf. and 03-02–03-03 9000 not conf. | `equal`, compared 4, 0 |
+| Q6 the same with equal amounts | `[100000, 90000, 80000, 80000]` | `r0`, (3, 03-02, −10000), (4, 03-03, −10000) | `unconfirmed`, −10000 | `mismatch`, −10000, gap 03-01–03-02 −10000 conf. | `equal`, compared 4, 0 |
+| Q7 one gap, solved in two parts | `[100000, 85000, 85000, 85000]` | `r0`, (3, 03-02, −12000), (4, 03-02, −3000) | `unconfirmed`, −15000 | `mismatch`, −3000, gaps 03-01–03-02 −15000 conf. and 03-02–03-03 12000 not conf. | `equal`, compared 4, 0 |
+| Q8 the first balance lacks an item that is listed | `[100000, 88000, 88000]` | `r0`, (1, 03-01, −12000) | `unconfirmed`, −12000 | `mismatch`, gap 03-01–03-02 −12000 conf.; with `rules.from` 03-02 `equal`, 03-02 to 03-03, compared 2, 0 | |
+| Q9 the first balance has an item that is not listed | `[88000, 88000, 88000]` | `r0`, (2, 03-01, −12000) | `unconfirmed`, 12000 | `mismatch`, gap 03-01–03-02 12000 conf.; with `rules.from` 03-02 `equal`, 03-02 to 03-03, compared 2, 0 | |
+| Q10 one item stored twice | `[100000, 88000, 88000, 88000]` | `r0`, (2, 03-01, −12000), (3, 03-02, −12000) | `equal`, 0 | `unconfirmed`, 12000 | `mismatch`, gap 03-02–03-03 12000 conf. |
+| Q11 signs | `[100000, 88000, 88000]` | `r0`, (2, 03-02, −12000), with `sign` `owed_positive` / the same with 5000 and 12000 as amounts, `owed_negative` / those, `owed_positive` | | `mismatch`, 24000 / `mismatch`, −24000 / `equal`, 0 | |
+| Q12 no booked item in the first answer | `[100000, 88000, 88000]` | only (2, 03-01, −12000) / only (2, 03-02, −12000) | `too-few-balances` / `equal`, 0 | `equal`, 03-02 to 03-03, compared 2, 0 / `equal`, compared 3, 0 | |
+| Q13 incomplete answers | `[100000, 88000, 83000, 83000]` | `r0`, (2, 03-02, −12000), with `importedTo` 03-02 from then on | `equal`, 0 | `equal`, compared 2, `newerNotCompared` 1, 0 | `equal`, compared 2, `newerNotCompared` 2, 0 |
+
+For `compareWithActual`, with `startDate` 03-01, and `cleared` as Actual has it at that stage:
+
+| # | Balances | Records | `cleared` | Expected |
+|---|---|---|---|---|
+| Q14 performed before `startDate`, booked after it | `[100000, 88000]` | `r0`, (2, 02-28, −12000) | after 2: 100000, the bank's balance as starting balance / after 1 and after 2: 88000, the item included | `mismatch`, 03-02, −12000 / `unconfirmed`, 03-01, 12000, then `equal`, 03-02, 0 |
+| Q15 lags in a row | as Q5 | as Q5 | after 2: 100000 / after 3: 88000 / after 4: 85000 | `unconfirmed`, −12000 / `mismatch`, −3000 / `equal`, 0 |
+| Q16 a limit in the balance | `[150000, 138000]` | `r0`, (2, 03-02, −12000) | after 2: 88000 | `mismatch`, 03-02, 50000; `compareBalances` gives `equal`, 0 |
+
+### Config options on the SB1 route
+
+None is new. `profiles.<id>.balance_type`, `profiles.<id>.balance_check`, `accounts[].balance_check_from` and `alerts.balance_mismatch_tolerance_ore` are in §Config options; what they mean here is in §Settings.
+
+### Out of scope on the SB1 route
+
+- Follow-up task: Tests only: the balance check on the SB1 route. BV1 to BV9 with the examples Q1 to Q16 and the invariants. No code, and no approved test changes. It is worth a task, because no approved test runs an import of this
+  route and the check on one store, and because the results for lags are what the user of the app reads the trial by.
+- Follow-up task: Reconcile: a balance that is often ahead of the list or behind it (spec). Only when the trial shows that lags in a row happen at a bank. It would say when a gap counts as confirmed, for every bank.
+- A default for `balance_check` on this route, and showing a stored balance so that it can be compared by hand.
+- A balance that includes pending items, credit cards on this route, and loans.
+- Telling a lag from a missing record, and saying which item a gap belongs to.
+- Marking in the store which answers were complete (`src/ingest/SPEC.md` § Out of scope of an incomplete answer).
+
+### Open questions on the SB1 route
+
+None holds up the tests. The first three are answered by the checks by hand.
+
+- Whether `balance` is the booked balance, and whether either balance includes pending items [?] (fact `sb1.personal_client.api.balance_fields`).
+- Which sign a balance has when the account owes money [?] (same fact).
+- How many fetches the balance and the list can be apart, and how often [?].
+- Whether an account that can be overdrawn needs another sign than the others of its bank [?]: §Open questions, accounts of different kinds.
