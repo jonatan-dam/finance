@@ -138,7 +138,7 @@ export type SavingsTargetConfig =
   | { readonly kind: "amount"; readonly monthly_ore: Money }
   | { readonly kind: "percent"; readonly percent: Rate };
 
-/** Local planner page settings; config fills in a default for every field but `baseline_path_ref` and `access_link_file` (T014). */
+/** Local planner page settings; config fills in a default for every field but `baseline_path_ref`, `access_link_file` and `stored_baseline` (T014). */
 export type PlannerWebConfig = {
   /** Loopback TCP port; integer 1024–65535; 8790 when absent. */
   readonly port: number;
@@ -152,6 +152,11 @@ export type PlannerWebConfig = {
   readonly baseline_path_ref: SecretRef;
   /** Absolute path of the private file for the access link when stdout is not a terminal; absent when the input has none (T032). */
   readonly access_link_file?: string;
+  /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172). */
+  readonly stored_baseline?: {
+    /** A loan balance, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    readonly old_after_days: number;
+  };
 };
 
 /** One access route to one institution (ADR 0003). */

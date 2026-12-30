@@ -75,13 +75,16 @@ path. "Exactly" a number of issues at some paths means these and no others, all 
 "Below" in OB12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T172)". `P` is in § Acceptance criteria, Baseline rules (T131), there.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** `src/config/SPEC.md` has the new section § Stored baseline option (type, validation rules, OB1 to OB12, invariants, examples, config options, out of scope, one open question). The older rules there that the option
-  makes wrong are amended where they stand. `src/planner-web/SPEC.md` says that this task brings the option in. Commit: `T172: hand-off spec`.
-- **Next step:** the spec gate. Then the tests phase: tests for OB2 to OB12, and the change of PL14 in `config.planner-types.test.ts` that OB1 describes.
-- **Failing checks:** `pnpm test`: 9 of 17105 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm format:check` cannot read one placeholder file that the sandbox puts in
-  the folder and that is not in the repository; it names no other file. Types, lint, tool tests, golden, fixtures, secrets and public check pass, each run on its own.
-- **Files changed:** `src/config/SPEC.md`, `src/planner-web/SPEC.md`, `docs/tasks/T172-config-stored-baseline-option.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** the tests below and the type of `PlannerWebConfig.stored_baseline` in `src/config/types.ts`, with its comments from the SPEC. Commit: `T172: hand-off tests`.
+  - `src/config/config.stored-baseline.test.ts`: OB2 to OB11, and the freezing of OB12.
+  - `src/config/config.stored-baseline.properties.test.ts`: the property tests of OB12, at least one for each T172 invariant.
+  - `src/config/config.stored-baseline-types.test.ts`: the type-level test of OB12.
+  - `src/config/config.planner-types.test.ts`: OB1; only the title and the type of the one PL14 check changed. No other approved test, helper or fixture changed.
+- Proof: 96 tests in 4 files pass with the throwaway implementation. Shown to fail: 69 on the stubs, 20 on 13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 7. Slow (over 1 s): none.
+- **Next step:** the tests gate. Then the plan phase, and the validation rules of § Stored baseline option in `src/config`.
+- **Failing checks:** the new tests that need the validation rules fail until the code is built, as intended. `pnpm typecheck`, lint of `src/config`, `pnpm fixtures:check` and `pnpm public:check` pass. The whole `pnpm check` was not run.
+- **Files changed:** `src/config/types.ts`, `src/config/config.planner-types.test.ts`, the three new test files above, `docs/tasks/T172-config-stored-baseline-option.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - Names, types, limits and the default come from T132 and are not chosen again here. [V] (read in `src/planner-web/SPEC.md` § Config options)
