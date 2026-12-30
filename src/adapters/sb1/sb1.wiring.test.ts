@@ -1,5 +1,5 @@
 // T135 SB1 adapter: exports, imports, disk, global fetch and fixtures (SPEC.md § Adapter interface and
-// § Invariants; the second half of acceptance criterion LT12, with the names that SF12 adds). Checked over the
+// § Invariants; the second half of acceptance criterion LT12, with the names that SF12 and SP11 add). Checked over the
 // module's source files, tests excluded, and at run time.
 import { readdirSync } from "node:fs";
 import ts from "typescript";
@@ -42,45 +42,66 @@ function exportedNames(text: string): string[] {
 }
 
 describe("LT12 exports", () => {
-  it("SF12: at run time, index.ts exports exactly the four functions and MAX_RESPONSE_BYTES", () => {
+  it("SP11: at run time, index.ts exports exactly the seven functions and the four constants", () => {
     expect(Object.keys(sb1).sort()).toEqual([
       "MAX_RESPONSE_BYTES",
+      "SB1_BALANCE_TYPES",
+      "SB1_FIELDS",
+      "SB1_UNSTABLE_FIELDS",
+      "checkBank",
       "createClient",
       "createHttpClient",
       "createSb1Login",
       "createSb1Reader",
+      "parseBalance",
+      "parseTransactions",
     ]);
   });
 
-  it("SF12: with the types counted, index.ts exports exactly the names of § Adapter interface and § Types of fetching", () => {
+  it("SP11: with the types counted, index.ts exports exactly the names of § Adapter interface, § Types of fetching and § Types of parsing and profiles", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
     expect(exportedNames(text).sort()).toEqual([
+      "AccountBalance",
       "AccountFetch",
       "AccountLink",
+      "FetchBatch",
+      "FetchedTransaction",
       "HttpClient",
       "HttpRequest",
       "HttpResponse",
       "MAX_RESPONSE_BYTES",
       "OAuthErrorCode",
+      "ParsedTransactions",
       "RawBalance",
       "RawTransactions",
+      "SB1_BALANCE_TYPES",
+      "SB1_FIELDS",
+      "SB1_UNSTABLE_FIELDS",
       "Sb1Account",
       "Sb1AccountList",
       "Sb1Client",
+      "Sb1Incomplete",
       "Sb1LogEntry",
       "Sb1Login",
       "Sb1LoginError",
       "Sb1LoginOptions",
+      "Sb1ParseError",
+      "Sb1ParseRules",
       "Sb1ReadError",
       "Sb1Reader",
       "Sb1ReaderOptions",
       "Sb1Result",
+      "Sb1SetupError",
       "Sb1TransportError",
+      "SkippedItem",
       "TokenGrant",
+      "checkBank",
       "createClient",
       "createHttpClient",
       "createSb1Login",
       "createSb1Reader",
+      "parseBalance",
+      "parseTransactions",
     ]);
   });
 });

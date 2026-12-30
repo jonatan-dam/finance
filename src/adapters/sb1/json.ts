@@ -21,7 +21,7 @@ export class JsonNumber {
 
 /**
  * As `parseJson`, with every number as a `JsonNumber`, so that an amount never goes through floating point.
- * `isObject` is true for a `JsonNumber`. A text nested some thousand levels deep gives `ok: false`.
+ * `isObject` is false for a `JsonNumber`. A text nested some thousand levels deep gives `ok: false`.
  */
 export function parseJsonNumbers(text: string): { ok: true; value: unknown } | { ok: false } {
   // The types of TypeScript do not have the third parameter yet; it holds the text of the value.
@@ -40,12 +40,19 @@ export function parseJsonNumbers(text: string): { ok: true; value: unknown } | {
   }
 }
 
-/** A plain JSON object (not null, not an array). */
+/** A plain JSON object (not null, not an array, and not a number kept as a `JsonNumber`). */
 export function isObject(x: unknown): x is Readonly<Record<string, unknown>> {
-  return typeof x === "object" && x !== null && !Array.isArray(x);
+  return typeof x === "object" && x !== null && !Array.isArray(x) && !(x instanceof JsonNumber);
 }
 
 /** `obj[key]` when `obj` is an object and has it as an own property; else undefined. */
 export function get(obj: unknown, key: string): unknown {
   return isObject(obj) && Object.hasOwn(obj, key) ? obj[key] : undefined;
+}
+
+/** The trimmed text; null when `x` is not a text, or is empty after trimming. */
+export function trimmedOrNull(x: unknown): string | null {
+  if (typeof x !== "string") return null;
+  const trimmed = x.trim();
+  return trimmed === "" ? null : trimmed;
 }
