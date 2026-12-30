@@ -190,6 +190,8 @@ account, in config order, by the `kind` of what `storedImportProgress` gives, or
 | `error` | `import of <account>: error, <code>`, with `storage` or `stored-invalid` (§Failures) |
 
 - `<day>` is the stored `YYYY-MM-DD`, as it is. More transactions of the day `to` can still come (`src/ingest/SPEC.md` §Imported day).
+- `never imported` means that no complete answer was imported yet. Records of an answer that was not complete can be stored (T182,
+  `src/ingest/SPEC.md` § Incomplete answer).
 - The line is the same for both values of `triedOnOtherDay`. Nothing else of the stored state is known here: no number of attempts, time
   of day, pause, consent or raw response.
 - Every configured account has the line, also one without balance check settings. An account at a bank without a route has no stored

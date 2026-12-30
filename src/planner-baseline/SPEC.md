@@ -188,6 +188,9 @@ A calendar month is **whole** when all of this holds:
 With `none`, every rule of the config that no item by hand replaces is absent with `no-months`, there is no `unsorted`, and the debts and the parts entered by hand are used as they
 are. Nothing in the app can tell that `from` is too early; condition 2 catches only months before the first record.
 
+After a first import that was not complete, the first record can be of a day on which others are missing (T182, `src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). Condition 2
+then does not catch a month that was not imported in full, and its amounts can be wrong. So `from` must not be before the first complete window of any counted account.
+
 ### Which item a record belongs to
 
 Every booked record of a counted account in a counted month, with an amount other than 0, belongs to **exactly one** place. The first line that

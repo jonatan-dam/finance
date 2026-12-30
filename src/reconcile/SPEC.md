@@ -155,6 +155,16 @@ A balance is used when all of this holds:
    `day`. That happens when the first fetches saved a balance but no transactions; the later import of the whole first
    window is not a change of the balance.
 
+**After an answer that was not complete** (T182, `src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). Its balance is
+saved, but items that the balance includes can be missing and come only with a later response. Rules 2 and 4 cannot see this, because
+nothing in the store shows which answers were complete:
+
+- When the first used balance is of such an answer, each of these items opens a gap that stays, although nothing is missing any more. That
+  happens when the first import was not complete and the first complete answer came on a later day. The user of the app then sets
+  `accounts[].balance_check_from` to a day whose last answer was complete.
+- A later balance of such an answer does no lasting harm. One of a day after `importedTo` is used only once a complete answer has brought the
+  missing items, and the gap is then solved (§Gaps, step 3). One of the day `importedTo` itself can show an unconfirmed gap until then.
+
 With fewer than two such balances the result is `unknown` with `too-few-balances`.
 
 #### Gaps

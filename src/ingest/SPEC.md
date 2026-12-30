@@ -1342,12 +1342,12 @@ outcome does not say `incomplete`.
 - **First import.** `importedTo` stays null, so each later fetch goes `firstFetchDays` back from its own day. On the same day that is the same window. On a later
   day it starts as many days later. The days that fall off at the beginning are then not asked for again, and can lack items [L]. When a fetch is
   more than `firstFetchDays` + 1 days after the one before it, the days between the two windows are not asked for at all (PX7). The user of the app can prevent both: while `importedTo` is
-  null, a higher `ingest.fetch.first_fetch_days` asks for those days again.
+  null, a higher `ingest.fetch.first_fetch_days` asks for those days again. What it means for other modules is in "What it means for the readers" below.
 - **A response left from an earlier run** (step 2 of §Order of a run) follows the same rules, and the reasons are in `retried`.
 - **A late response** (step 6) is stored and never imported, whether it or the newer one is complete. An incomplete newer response does not move
   `importedTo`. So when `importedTo` is not null, the next fetch covers the days of both. While it is null, First import above holds: a fetch on a later day starts later.
-- **Imported day.** `storedImportedTo` gives the end of the latest complete answer. Records of later days can be stored. Its readers already treat such days as not
-  finished (`src/reconcile/SPEC.md` §Which balances are used, `src/loan-command/SPEC.md` § Reading for `payments`, `src/planner-baseline/SPEC.md` § Months that count).
+- **Imported day.** `storedImportedTo` gives the end of the latest complete answer. Records of later days can be stored, and its readers already treat those days as not
+  finished. It does not say how far back the records are complete: "What it means for the readers" below.
 - **Import progress.** Before the first complete answer it stays `never-imported`, also when records are stored. Its form does not change.
 - **Alert.** While every answer is incomplete the imported day stands still, and "import stopped" follows by the rules that exist (`src/alerts/SPEC.md` §Import that
   fails or stops): when that day is too far away; before the first complete answer, from the second day with an attempt on. The first complete answer ends it.
@@ -1362,6 +1362,34 @@ The stored fetch state and the stored raw response keep their form, and nothing 
 types has this exception, and T182 copies it into `src/core/types.ts`. The type itself does not change. Numbering equal items within a day still works, for the
 reason above, as long as `amount` is one of the profile's `dedup_fields`. Without it, two purchases of one day with different amounts can have one key, and an
 incomplete answer can then leave a wrong sum.
+
+<a id="incomplete-readers"></a>
+
+### What it means for the readers
+
+Other modules get the imported day, the balances and the records, and nothing tells them that an answer was not complete. For the days after the imported day that does no
+harm. Two other cases make approved rules give a wrong result. T182 changes no code for them; each rule now says it at its own place, with the mark T182.
+
+**1. Days before the first complete window.** The *first complete window* is that of the first complete answer. It starts `firstFetchDays` before the day of its fetch. From
+that first day up to the imported day the records are complete, except that more items of the imported day itself can still come. Before that first day, the store can hold
+records of an earlier, incomplete answer: those days can lack items, and some may never have been asked for. The earliest stored record can lie there, so it does not show from which day the records are complete. There are no such days when
+the first complete answer comes on the same day as the first attempt. The user of the app can work out the first day: `pnpm finance:check --show-imports` shows an
+imported day as soon as the first complete answer is imported, and the window starts `ingest.fetch.first_fetch_days` before that day.
+
+**2. A balance of an incomplete answer.** The balance itself is right, but the answer beside it can lack items that the balance includes. Such an item gets the number of the
+later response that brings it, so by its number it seems to come after the balance.
+
+| Rule that is affected | Effect | What holds |
+|---|---|---|
+| `src/reconcile/SPEC.md` §Which balances are used, rules 2 and 4: the first used balance | Once a complete answer has set `importedTo`, the balances of the earlier incomplete answers are used too, unless rule 4 or the config leaves them out. When the first used balance is one of them, each missing item that comes later is a gap that stays: a false `mismatch`, and its alert. A change on a day that was never asked for does the same | The rules stay. The user of the app sets `accounts[].balance_check_from` to a day whose last answer was complete. The check then starts from a balance whose items are all stored |
+| the same rules: a later balance | A later answer on the imported day can be incomplete, and its balance replaces the earlier one of that day. The gap is `unconfirmed`, and the next complete answer solves it | Nothing to do. The balance of a later day is used only from the next complete answer on, and that answer brings the missing items too |
+| `src/push-command/SPEC.md` §What is compared and §Result | The older of the two balances can be one of case 2. A difference of the newest one is then `mismatch` one import too early, instead of `unconfirmed`. And with `accounts[].actual.start_date` in the days of case 1, items that are missing there are missing in Actual too: the same difference at every push | The same `balance_check_from`, and a `start_date` that is not before the first complete window |
+| `src/loan-command/SPEC.md` § Reading for `payments`, step 4.3, which `year-end` uses too; `src/loans/SPEC.md` § How the stored records reach these functions | The covered days start at the earliest booked record, which can lie in the days of case 1. A payment that was made there can be called missing, a total can lack it, and a year can lack ` (in part)` or the gap `not-covered` | A known limit: the user of the app looks the payment up at the bank. No setting takes these days out; the follow-up spec task in § Out of scope of an incomplete answer would |
+| `src/planner-baseline/SPEC.md` § Months that count, condition 2 | A month in the days of case 1 can count as whole although items are missing, so its amounts can be wrong | `planner_baseline.from` is by its definition the first day from which the records are complete. The user of the app sets it no earlier than the first complete window of each on-budget account |
+| `src/check-command/SPEC.md` §Output, Imports: `never imported` | Records can be stored for such an account | The line means that no complete answer was imported yet. Its text stays |
+
+Matching transfers does not use the imported day. While one side is missing, the other is handled as when a bank lists a side late (`src/reconcile/SPEC.md` §Transfer
+matching). Nothing of a match is stored, so a later search is right once both sides are there. In the days of case 1 a side can be missing for good.
 
 ### Acceptance criteria of an incomplete answer
 
@@ -1402,7 +1430,7 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
 | `src/ingest/route.test.ts` (keys of the parse result), `import-stored.*.test.ts`, `import-run.*.test.ts` (whole outcomes) | their routes give no reasons, so both results have the keys they had |
 | `src/ingest/dedup.boundaries.test.ts`, `dedup.amounts.test.ts`, `imported-day.test.ts` (lists of exports) | no new name |
 | `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. The line of an account does not show `incomplete` yet, and no route gives it |
-| `src/alerts`, `src/check-command`, `src/reconcile`, `src/push-command`, `src/loan-command`, `src/planner-baseline` | they read the imported day, the progress or the records, whose forms do not change |
+| `src/alerts`, `src/check-command`, `src/reconcile`, `src/push-command`, `src/loan-command`, `src/loans`, `src/planner-baseline` | neither their code nor the form of what they read changes, and no test there has an incomplete answer. That is about the tests only: after an incomplete answer some of their rules can give a wrong result, and "What it means for the readers" names each one |
 
 The helpers `fakePages`, `fakeBatch` and `fakeRoute` in `tests/helpers/import-stored.ts`, and those in `tests/helpers/import-run.ts`, may take reasons as an option.
 Without the option they do what they do now.
@@ -1411,6 +1439,7 @@ Without the option they do what they do now.
 sentence or two in §Which dates, §Imported day, §Import progress, step 6 of §Order of a run, §Import of a stored response and before F23; four invariants (the one on
 crashes, the one on `importedTo`, and those on the records and on `storedImportedTo` after `importStored`); `ingest.fetch.first_fetch_days` in § Config options; the comment on
 `FetchBatch.window` in `src/core/SPEC.md`; and a rule in `src/alerts/SPEC.md` §Import that fails or stops. T182 copies the comments into `src/ingest/types.ts`.
+Notes that change no behaviour are at each rule in the table of "What it means for the readers", and at `ingest.fetch.first_fetch_days` in `src/config/SPEC.md` § Config options.
 
 ### Invariants of an incomplete answer
 
@@ -1443,15 +1472,18 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 - Follow-up task: Ingest: route for the SB1 adapter (spec). The first route that gives an incomplete answer (§ Draft: SB1 route).
 - Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
   on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
+- Follow-up task: Ingest: the first day from which the records are complete (spec). The store would keep the first day of the first complete window. The loan command and the
+  planner's baseline could then leave out the days before it, and the balance check the balances before the first complete answer, without a setting ("What it means for the
+  readers"). It adds a field to the stored fetch state, so the user of the app decides on it. Recommended: when a first import stays incomplete for more than one day [U].
 - Asking for the missing items alone, dividing a window, or fetching again in the same run.
-- A field in the stored fetch state for the reasons, for the first day ever asked for, or for the time since the last complete answer.
+- A field in the stored fetch state for the reasons, or for the time since the last complete answer.
 
 ### Open questions of an incomplete answer
 
 - How often an answer will be incomplete on the SB1 route [?]: `src/adapters/sb1/SPEC.md` § Open questions of fetching and § Open questions of parsing. If ordinary answers always carry
   errors, the imported day never moves, and the follow-up task above comes first.
-- Whether the days that fall off at the start of the first window matter [U]. A field for the first day asked for would settle it, but it would change the stored
-  state. Recommended: not now, because the first complete answer usually comes on the first day.
+- How often the days before the first complete window matter [?]. Their effects are in "What it means for the readers"; the follow-up spec task on the first day from which the
+  records are complete would settle them, with a new field in the stored state. Recommended: not now, because the first complete answer probably comes on the first day [U].
 
 <a id="sb1-route"></a>
 
@@ -1732,8 +1764,7 @@ None is new. These existing ones count here; the values are synthetic.
 
 - The code of `createSb1Route`: the follow-up task after the spec task (§ Out of scope).
 - The import command for banks on this route, the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
-- For the task of the balance check: when the first import was incomplete, the bank's balance of that day covers items that are stored only later. The complete import after it then looks like
-  a gap that stays. That task has to say that `accounts[].balance_check_from` is set to the day of the first complete import, or to find another rule.
+- For the task of the balance check: what a first import that was not complete does to the check is settled in § Incomplete answer, What it means for the readers.
 - A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
 - Waiting for another process that refreshes, and getting a new token before the old one has ended.
 - Telling the run a new consent id or end, so that it could go on past the end that it read.

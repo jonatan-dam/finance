@@ -27,6 +27,8 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
   response before any parser, and a leftover response is imported before old ones are deleted.
 - An answer that is not complete is imported, but it never moves `importedTo` and no item vanishes because of it; the outcome gives the
   reasons as kind names (SPEC § Incomplete answer, PA1 to PA12; specified in T181, not built yet: T182).
+- Other modules cannot see that an answer was not complete. Which of their rules that affects, and what the user of the app sets then, is in the
+  same section, "What it means for the readers"; a change to either side changes that table too.
 - SPEC § Draft: SB1 route is only a draft: nothing is built from it before a follow-up spec task.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.

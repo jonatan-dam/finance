@@ -76,17 +76,18 @@ off: a draft without approval in the same file, for a spec task of its own (see 
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; waits for that gate again.
-- **Done:** the three contradictions of S5 are repaired; the behaviour is the same. (1) "No day uncovered" now holds for the windows of complete answers from the first one on, and nothing is promised
-  while `importedTo` is null; § Which dates, step 6, § What follows and PX7 (with the example of `firstFetchDays` 1) agree. (2) PA10 and the text on a late response say that the days of both are
-  covered only when `importedTo` is not null. (3) The invariant on the stored records says that an incomplete batch goes to `planImport` with `pendingComplete` false, and PA3 names its conditions.
-  The same limits are now in the invariant on crashes, the note before F23, PA8, the description of `ingest.fetch.first_fetch_days` and the adapter's SPEC. Commit: "T181: hand-off spec".
+- **Phase and state:** spec phase done, repaired after rounds 1 and 2 of the spec gate; waits for that gate again.
+- **Done:** S6 of round 2 is repaired; the criteria and the behaviour are the same. § Incomplete answer has a new part, "What it means for the readers": the two causes (days before the first complete window,
+  and a balance of an incomplete answer) and a table with each approved rule that they affect, the effect and what holds. The bullet on the imported day, the reason in the table of approved tests
+  and the line in the draft now agree with it. Each affected rule says it at its own place, with the mark T182. A follow-up spec task is named for a rule without settings.
+  Commit: "T181: hand-off spec". (Round 1, S5, was repaired in the session before.)
 - **To approve:** § Incomplete answer of `src/ingest/SPEC.md` (PA1 to PA12, PX1 to PX8) and the lines with the mark T182. § Draft: SB1 route is not approved with it.
 - **Next step:** the spec gate. After the merge T182, and a new task "Ingest: route for the SB1 adapter (spec)", which starts from the draft; then its code.
 - **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `pnpm format:check` was not run on the
   root, where the sandbox puts placeholder files; the same check passes on `src`, `docs`, `data`, `config`, `tests` and `scripts`. Types, lint, `test:tools`, `test:golden`,
   `fixtures:check`, `public:check` and `secrets:scan` pass.
 - **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/core/SPEC.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/alerts/SPEC.md`, `src/import-command/SPEC.md`,
+  `src/reconcile/SPEC.md`, `src/push-command/SPEC.md`, `src/loan-command/SPEC.md`, `src/loans/SPEC.md`, `src/planner-baseline/SPEC.md`, `src/check-command/SPEC.md`, `src/config/SPEC.md`,
   `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
@@ -114,6 +115,13 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
   fix needs a new field in the stored state; a higher `ingest.fetch.first_fetch_days` is the way out. [U]
 - After round 1 of the spec gate: each promise that a later fetch covers the days again is limited to an `importedTo` that is not null, and "no day uncovered" to the complete answers from the first one on.
   The invariants on the stored records and on crashes say how they hold for incomplete answers. The behaviour does not change, only what is promised. [U]
+- After round 2 of the spec gate: § Incomplete answer, What it means for the readers, names each approved rule of another module that gives a wrong result after an incomplete first import. Besides the two rules
+  that the gate named (the balance check and the payments command), these are the comparison with Actual, the year-end check, the whole months of the planner's baseline, and the line `never imported`. [V] (read in the
+  SPECs of these modules)
+- These rules stay, and T182 changes no code for them. For the balance check, the comparison with Actual and the baseline, settings that exist are the way out (`accounts[].balance_check_from`,
+  `accounts[].actual.start_date`, `planner_baseline.from`). For the loan command there is none: a known limit. [U]
+- Not chosen: leaving out the balance of an incomplete answer while `importedTo` is null. It would avoid the false gap, but a right balance would be lost, and the loan command would gain nothing. [U]
+- A rule without settings needs a new field in the stored fetch state (the first day from which the records are complete). It is a follow-up spec task, on which the user of the app decides. [U]
 - When `importedTo` is not null, an item that can never be read keeps every later answer incomplete, because the first day of the window does not move. This follows from approved rules. [V] (read in § Which dates and in
   `src/adapters/sb1/SPEC.md` § What the parser says of an incomplete answer) It is written down as a limit with a follow-up spec task, not solved here. [U]
 - No new fact: the open points are covered by `sb1.personal_client.api.request_limits` or are checked by hand. No ADR is changed or needed. [U]
@@ -128,3 +136,5 @@ Decided for the draft, so only a proposal, which the follow-up spec task can sti
 
 ## Before first use
 - By the user of the app, outside this repository: read in the agreement for the API whether automatic calls without the user are allowed. Only the rule is reported.
+- By the user of the app, once a bank on the SB1 route is imported: when the first complete answer came on a later day than the first attempt, set the settings that `src/ingest/SPEC.md` § Incomplete answer,
+  What it means for the readers, names.
