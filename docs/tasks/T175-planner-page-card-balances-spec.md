@@ -63,7 +63,10 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** spec phase done, after a repair for round 1 of the spec gate; waits for the spec gate (round 2).
+- **Repaired (S5 and S6):** in `src/planner-web/SPEC.md` the table of display forms, the rule on signs and "All amounts are `formatMoney`" have the exception for a card balance. The same search found two more places, also
+  amended: "What is old", and the note, where "a balance" could be read as that of a card. All of them, and the invariant on money values, are named in the list "Existing rules and approved tests that change".
+  Commit: `T175: hand-off spec`.
 - **Done:** `src/planner-web/SPEC.md` § Card balances: types, texts, places, what the cards never change, and the helpers that change; W140 to W150, two invariants and the examples S10 to S13. The order in § Out of scope and the
   example of an exception from `stored` are corrected. `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md` and `src/config/SPEC.md` have the lines that would otherwise be wrong. Commit: `T175: hand-off spec`.
 - **Next step:** the spec gate. Then T176 builds the part.
@@ -93,4 +96,5 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - The SPEC-QUESTION of T174 is settled as recommended: the example of an exception from `stored` is a clock outside the years 1970 to 9999. No behaviour changes. [V] (T174 ran both cases)
 - `src/config/SPEC.md` is amended in three places that describe `old_after_days`; no rule of the config changes. The same comment in `src/config/types.ts` is for the implement phase of T176. [U]
 - The examples S10 to S13 were worked out by hand against the code and not run. The amounts and the day that is 45 days before 2026-05-10 were calculated in Node.js. [L]
+- Round 2: the display rule stays (words and no `-`). The older rules in `src/planner-web/SPEC.md` that said otherwise got an exception for a card balance, and the note now says "a loan balance". No criterion, text or example changed. [U]
 - No new fact, config option, ADR, dependency, route, secret, port or host is needed. [V] (each function and config field that the section names exists)

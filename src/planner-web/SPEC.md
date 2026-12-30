@@ -996,12 +996,14 @@ warning about unsaved amounts to them (§ Live updates, Warning about unsaved am
 | Compare page: summary band (T044) | `formatKroner` | `formatKronerDifference` |
 | Compare page: texts of the bars (T045) | `formatKroner` | none |
 | Compare page: interest deduction | `formatKroner` | none |
-| List page and compare page: the source block (T132) | `formatMoney` | none |
+| List page and compare page: the source block (T132), apart from a card balance | `formatMoney` | none |
+| List page and compare page: a card balance in the source block (T175) | `formatMoney` without its `-` | none |
 | Preview panel and charts, through `WireAmount.text` | `formatKroner` | `formatKronerDifference` |
 | Compare page: live updates, through `WireLive` (T046) | that of the element it replaces | that of the element it replaces |
 
 "Differences" are the fields of the planner's `Difference` only. A negative amount that is not a
-difference, such as a negative `available`, has `-` but never `+`.
+difference, such as a negative `available`, has `-` but never `+`. A card balance (T175) is an exception: it has
+neither, because the words next to it say who owes whom (§ Card balances).
 
 **Two new differences**: `Difference` has `available` and `unallocated` since T043 (`src/planner/SPEC.md`,
 P37). The compare page shows them in the rows "Available" and "Not allocated" as
@@ -1754,7 +1756,7 @@ with the event `internal-error`, as any other.
 #### What the pages show (T132)
 
 Everything here is there only with a `StoredBaselineView`. It is HTML from the server, without a script. All
-amounts are `formatMoney` and all rates `formatPercent`. Days are shown as `YYYY-MM-DD` and months as `YYYY-MM`.
+amounts are `formatMoney`, that of a card balance without its `-` (T175, § Card balances), and all rates `formatPercent`. Days are shown as `YYYY-MM-DD` and months as `YYYY-MM`.
 The page compares days and months as texts to find what is old. It adds up nothing. No text of a bank is there, because the view has none.
 
 **The source block** is `<div data-baseline-sources>` with these parts, in this order:
@@ -1837,7 +1839,7 @@ Lines of part 4, in this order. `<n>` and `<sum>` are `records` and `amount`, an
 **What is old** [U: decision]: a loan balance is old when its day is before `oldBefore`. The newest counted
 month is old when its last day is before `oldBefore`, which is when it is before the month of `oldBefore`.
 Items from records are not marked one by one, since the months line covers them. An item entered by hand has no day, so the page
-cannot tell its age, and says `no day`.
+cannot tell its age, and says `no day`. For a card balance (T175), see § Card balances.
 
 **Places**:
 
@@ -1847,7 +1849,7 @@ cannot tell its age, and says `no day`.
   refused write:
   - Right after the disclaimer, `<p class="note" data-baseline-note>` with `The baseline is built from stored data and
     the baseline file.` When something needs a look, ` Some of it is old, missing or in doubt. See "Where the baseline comes
-    from" below.` follows. That is when a balance or the newest month is old, `months` is `none` or has fewer months than wanted,
+    from" below.` follows. That is when a loan balance or the newest month is old, `months` is `none` or has fewer months than wanted,
     `absent` has a reason other than `paid-off`, or `doubtful` is not empty.
   - Between "Interest deduction" and "Rename", a section with the heading "Where the baseline comes from" and one closed
     `details` with the `summary` "Sources of the baseline" that holds the source block.
@@ -1924,13 +1926,20 @@ sentence, because the note is about the numbers that are calculated with [U: dec
 - A page without `stored`: it has no source block and so no cards, whatever the config says.
 
 **Existing rules and approved tests that change (T175).** Found by searching the SPECs, the `CLAUDE.md` files, the tests and the helpers for
-`StoredBaselineView`, the source block, the cards and `old_after_days`. The tests phase of T176 changes the helper, and nothing else in it:
+`StoredBaselineView`, the source block, the cards, `old_after_days`, `formatMoney` and the rules on signs. The rules in the SPECs are amended in T175
+already. The tests phase of T176 changes the helper file as the first two rows say, and nothing else in it:
 
 | What | Why it is wrong then | Amendment |
 |---|---|---|
 | `viewOf` and `viewOfPlan` in `tests/helpers/planner-web-stored.ts` | their views have no `cards` | `cards: []`; the views made from them get it too |
 | `sourceBlock` in the same file | `lines` has every `li` of the block, and `after` every later paragraph | both leave out what is in `data-baseline-cards`, and a new field `cards` has the text of each `data-card` |
 | the comment of `old_after_days` in `src/config/types.ts`, and the same one twice in `src/config/SPEC.md` | it names only a loan balance and the newest month | `A loan balance, a card balance on the planner page, or the newest month used, …`; the SPEC is amended in T175, the comment in the code in the implement phase of T176 |
+| § Scenario page, the table "Where each form is used" | the source block has only `formatMoney` | a row of its own for a card balance |
+| § Scenario page, the rule on signs below that table | a negative amount that is not a difference has `-` | a card balance is an exception |
+| § What the pages show, the first paragraph | all amounts are `formatMoney` | that of a card balance is without its `-` |
+| § What the pages show, What is old | it names only a loan balance and the newest month | it refers to this section for a card balance |
+| § What the pages show, Places, the note | "a balance" that is old could also be that of a card | "a loan balance" |
+| § Invariants, the one on every money value | an amount in the source block is `formatMoney` | that of a card is without its `-` |
 
 No approved test changes. These were looked at, all in `src/planner-web`:
 - `planner-web.stored-sources.test.ts` (W133 to W135) and `planner-web.stored-compare.test.ts` (W136 to W138): their views have no card, so every row, line and note
@@ -1940,6 +1949,7 @@ No approved test changes. These were looked at, all in `src/planner-web`:
 - `planner-web.stored-errors.test.ts` has the two lines with `card balance` already. The invariant on writes in `planner-web.stored-startup.test.ts`
   allows `imports.balances` already. The accounts of its setup have no credit card.
 - `planner-web.exports.test.ts`: no new import, no new export and no new name from `core`.
+- `planner-web.formatting.test.ts`: `formatMoney` itself does not change.
 
 #### Saved scenarios and live updates (T132)
 
