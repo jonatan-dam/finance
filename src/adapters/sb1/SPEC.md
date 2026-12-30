@@ -422,7 +422,7 @@ Follow-up tasks, in the order in which they must be built:
   `balance_check`, and what the check says when the balance and the list differ. No code changes; the follow-up task for its tests is named there.
 - Follow-up task: SB1 adapter: credit cards (spec). Only after the fact `sb1.personal_client.api.card_transactions` is checked: whether cards are listed, and how they are
   told apart from pension agreements. It does not hold up the other tasks.
-- Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
+- The runbook for the SB1 personal client, `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand: done by T188.
 
 Not planned here:
 

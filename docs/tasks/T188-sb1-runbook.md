@@ -46,7 +46,14 @@ gets; both specs then say that this is done. Documentation only: no rule, criter
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** all 7 steps of the plan, in one commit: "T188: write the runbook for the SB1 personal client".
+- **Next step:** review of the branch.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14, which `docs/STATUS.md` lists as failing in the AI sandbox only. The other steps of `pnpm check` were run one by one and passed; `biome ci` also printed a permission message about a sandbox placeholder file and ended with code 0.
+- **Files changed:** `docs/runbooks/sb1-personal-client.md`, `docs/runbooks/consent-renewal.md`, `docs/runbooks/README.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `docs/STATUS.md`, `docs/tasks/T188-sb1-runbook.md`.
+
+## Before first use
+- The checks by hand in `docs/runbooks/sb1-personal-client.md` § Checks by hand, by the user of the app.
 
 ## Decisions and assumptions (with labels)
 - It waits for T186, because the runbook describes only what the app has, and for T187, because the part on the balance check follows from that spec. [U]
@@ -56,3 +63,9 @@ Not started.
 - The risk is security, because the text tells how a secret and a login are handled. The task changes text only. [U]
 - No alert is sent before the end of an access yet: that needs the alert command of roadmap G5. The runbook says so in the same way as `docs/runbooks/consent-renewal.md` does, unless the command exists by then. [V] (read
   there on 2026-12-30)
+- Difference from the criteria: the row limit is needed for a login too, not only before anything is fetched, because `give` reads the facts of the reader before it shows an address. The runbook follows the SPEC. [V]
+  (`src/consent-command/SPEC.md` § Details of give, read on 2026-12-30)
+- The sign of money out stays the first check before the first import. No command shows it, so the runbook also says what to do when it cannot be found: wait, or a trial with a backup before it and no push. [U] (plan, open question 1)
+- The label of the statement that a customer registers a client and logs in with BankID is lowered from [V] to [L]: no fact and no dated entry in `docs/facts-log.md` was found for it. [U]
+- "Never in this repository" is repeated as the criterion words it; the runbook adds that a fact changes only in a facts task with a dated public source. [U] (plan, open question 2)
+- The checks by hand are not done in this task. The runbook lists them for the user of the app, before first use. [U]
