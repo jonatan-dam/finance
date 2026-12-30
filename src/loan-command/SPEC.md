@@ -459,7 +459,7 @@ Both forms need the facts, because both make the same calls and so give the same
       empty list.
    2. `divideLoanPayments` with these balances, all `payments` and the facts.
    3. **The days that the records cover**: `from` is the earliest `bookingDate` among all `booked` records of the loan's account, whatever they are for, and `to` is the imported day. When no booked record is dated on or before `to`, there are
-      no such days.
+      no such days. After a first import that was not complete, the first of these days can lack records (§ Known limits of `payments`, T182).
    4. `missingLoanPayments` with these days. Without them it is not called, and the number is `unknown`, never 0. So a payment from before the first stored record is never called missing (`src/loans/SPEC.md` § Missing payments, rule 1).
    5. `totalLoanPayments` once for each year that is shown (below), with 1 January to 31 December of that year.
 
@@ -542,6 +542,9 @@ A changed rule holds from the next run on, also for older records, because nothi
 - An unclear record that is a payment also leaves its payment day missing, so it can show in both numbers. The day of an unclear record helps to see this.
 - The imported day can be long ago, and plain `payments` cannot say so. With `--show-amounts` the user of the app sees the day, and the check command tells about imports that stopped.
 - The covered days start at the first booked record. An account without any record between its first import and that day covers a little less than it could, and a year can say ` (in part)` although nothing is missing from it.
+- (T182) The covered days can also start too early. When the first import was not complete, the days before the first complete window can lack records (`src/ingest/SPEC.md` § Incomplete answer, What it means for the readers), and the first booked
+  record can be one of those days. A payment that was made then can be called missing and is in no total, and its year can lack ` (in part)`. `year-end` uses the same days, so it can lack the gap `not-covered`. The app cannot tell. The user of the app looks up
+  a missing payment at the bank; a follow-up spec task named there would settle it.
 - An estimate can rest on a rate from a fact that is not a primary source. The functions do not return the rate or its label, so the command cannot show it next to the estimate; `show --show-amounts` shows the rates of the forecast with their labels.
 - With a wrong store path in the secret, every loan is `not imported` (§ Known limits).
 - The limits of `src/loans/SPEC.md` § Known limits of payment detection hold too.

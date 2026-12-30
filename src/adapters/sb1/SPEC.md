@@ -412,12 +412,12 @@ Follow-up tasks, in the order in which they must be built:
   fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
   (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
 - Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
-- Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`, then its code. It settles:
-  - incomplete answers: the batch is imported, `importedTo` stays where it is, and the outcome of the run says so (§ Incomplete answers). `BankRoute` and
-    `importStored` have no place for that today, so this changes approved text and tests of `src/ingest`. The promise of `FetchBatch.window` in
-    `src/core/SPEC.md` § Adapter output types needs the same exception in its comment;
+- Specified in T181 and built by T182: `src/ingest/SPEC.md` § Incomplete answer. The batch is imported, `importedTo` stays where it is, and the outcome of the run
+  says so (§ Incomplete answers).
+- Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`. It checks the draft of T181 (`src/ingest/SPEC.md` § Draft: SB1 route) and settles:
   - the quota: how many fetches a day `sb1.personal_client.api.request_limits` allows, with the table of § Requests and answers, Number of requests;
   - which `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
+- Follow-up task: Ingest: route for the SB1 adapter. The code of that spec, after T182.
 - Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
   makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
   tests in that module that expect `no-route` for a bank with the adapter `sb1`.
@@ -628,7 +628,7 @@ An answer with status 200 can lack items. Fetching stores it all the same, and s
 - An answer with transactions **does not count as complete** when it has errors (§ Requests and answers, Errors in an answer), or when its list has `rowLimit` items or
   more. The API gives no sign of its own for a cut. Both can be seen in the stored text alone, also days later.
 - Its items may be imported, but the caller must not count its window as imported, and no stored item is marked as vanished because of it. How the parser tells the caller
-  is in § What the parser says of an incomplete answer; what the caller does with it is for the route in `src/ingest` (§ Out of scope).
+  is in § What the parser says of an incomplete answer; what the caller does with it is in `src/ingest/SPEC.md` § Incomplete answer.
 - An account that is missing from the list of accounts gives `account-not-listed` and no balance. It never means that the account is closed or that the balance is 0.
 - What `rowLimit` cannot show: a server that cuts at a lower number than it was asked for, without saying so [?]. The fact `sb1.personal_client.api.row_limit` must
   therefore be a value that the API really applies.
@@ -854,7 +854,7 @@ export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfi
   (`src/ingest/SPEC.md` § Pending to booked, step 4).
 - `FetchBatch` promises that every booked item of each covered day is there. An incomplete batch does not keep that promise. It may be imported: equal items are
   numbered from 0, so a later complete answer adds only what is missing. But the caller **must not count its window as imported**: the next fetch asks for the
-  same days again. Today `importStored` moves `importedTo` after every import, so the route needs a change there (§ Out of scope).
+  same days again, before the first complete answer only as far as `ingest.fetch.first_fetch_days` goes back (`src/ingest/SPEC.md` § Incomplete answer, built by T182).
 - While every answer stays incomplete, that day stands still, and the alert "import stopped" follows (`src/alerts/SPEC.md` § Import that fails or stops). The user
   of the app is told, and what did arrive is stored.
 
@@ -1083,7 +1083,8 @@ midnight at the start of 2026-03-02 in Norway. In P2 to P5 each value is put in 
 
 - Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
 - Credit cards (§ Out of scope, follow-up task).
-- What a caller does with an incomplete answer, with a skipped item and with `balance_check`: the route in `src/ingest` and the balance check (§ Out of scope).
+- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer; the route is a follow-up task), and with `balance_check` (the balance
+  check, § Out of scope).
 - Checking an amount against the range of ingest (`src/ingest/SPEC.md` § Amounts), which ingest does itself.
 
 ### Open questions of parsing

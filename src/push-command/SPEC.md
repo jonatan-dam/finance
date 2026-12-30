@@ -510,7 +510,10 @@ Unlike the balance check, one usable balance is enough. For a usable balance `k`
   from before `startDate` counts too: it is not pushed, but it belongs in the starting balance.
 - `difference(k)` is `bank(k) − cleared`.
 
-So the bank's side always covers the same booked records as Actual does, also when the newest usable balance is some days old.
+So the bank's side always covers the same booked records as Actual does, also when the newest usable balance is some days old. The exception
+is a balance from an answer that was not complete (T182, `src/reconcile/SPEC.md` §Which balances are used): it can include items whose
+records come only with a later response, and these are then added once more. As `p` below, such a balance can make a difference `mismatch`
+one import too early. The remedy is the same as there: `accounts[].balance_check_from`.
 
 #### Result
 
@@ -608,6 +611,7 @@ The command names the difference and never the cause. These are for the user of 
 | Seen | Possible cause |
 |---|---|
 | The same difference at every push since the first one | The starting balance is wrong. When it is missing or not cleared, the difference is the whole starting balance. It must be the bank's booked balance at the end of the day before `start_date`, of the type that `balance_type` names, and a debt is negative in Actual whatever `sign` says |
+| The same, and the first import of the account was not complete (T182) | `start_date` is before the first complete window, and items of those days are missing in the store and in Actual (`src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). `start_date` must not be before that window |
 | Positive, the size of one expense | The expense counts twice in Actual: a cleared entry typed in by hand, the extra entry that Actual made for a transfer into an account that is pushed too, or an entry moved to before `start_date` that is also in the starting balance |
 | The size of one entry, with `kept` above 0 in the account's line | `split` or `transfer`: the entry was not updated, so it can have an old amount or be uncleared. `locked`: it differs from the record. `deleted`: it is not in Actual. `duplicate`: it is there more than once |
 | `differences` above 0 in the account's line | A rule in Actual changed the amount or the cleared status of a new entry |

@@ -1296,7 +1296,9 @@ leaves those loans out and says so, and never shows them as loans without a paym
 record belongs only to loans that name its account.
 
 For `missingLoanPayments`, `days` starts at the earliest booking date among the account's booked records and ends at its
-imported day (`storedImportedTo`). Without either, the caller does not call it.
+imported day (`storedImportedTo`). Without either, the caller does not call it. After a first import that was not complete, the first of these
+days can lack records (T182, `src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). A payment that was made then can be in the list, because
+rule 1 of § Missing payments holds for its day although nobody could see it. The caller cannot tell: a known limit.
 
 **Nothing is stored.** The results are computed again from the records each time. A changed rule, a late record or a new balance
 entry therefore changes older results too, and no stored data needs a repair.
@@ -1571,6 +1573,8 @@ error holds a record id, an account, a text of a record or a detection rule.
   of the year are `undivided` until the next entered balance.
 - A payment day without a payment is a gap also when it was really not paid. The estimate is then right.
 - The covered days start at the first booked record (§ How the stored records reach these functions), so the year in which an account was first imported often has a `not-covered` gap.
+  When that import was not complete, this gap can be absent although records of the first days are missing (T182, the same section). A planned payment is then in the gap `missing`, but a missing
+  extra payment or return gives no gap, so `complete` can be true.
 - A loan that was not in the config, or whose id was changed in the year, has only the part that the config of today finds.
 
 ## Acceptance criteria

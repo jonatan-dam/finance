@@ -372,6 +372,8 @@ For each account, in the order of the input, the first rule that applies:
 - **Rule 7.** One failed fetch is no alert, because the next sync time often repairs it. An account without purchases is no alert either:
   the imported day also moves on when the bank answers without any new transaction. A day far after today means that the clock was wrong;
   the import can then be stopped until that day (`src/ingest/SPEC.md` §When a fetch is due).
+- **Answers that are not complete** (T182, `src/ingest/SPEC.md` § Incomplete answer) do not move the imported day, although what they hold is imported. When no
+  complete answer comes, rule 5 or 7 gives the alert; `never-imported` then means that no complete answer was ever imported.
 - **Rule 8** is the only way in which the condition ends: the import works again. If it stops later, that is a new alert.
 - A pause after a rate limit, the daily limit and an account that the current consent does not cover have no rule of their own.
 - Only transactions count. When only the balance of an account cannot be fetched or saved, there is no alert.

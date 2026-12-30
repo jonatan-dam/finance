@@ -1993,7 +1993,7 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: SB1 adapter: parsing and profiles (spec) (T179) (adapter). `give` does not wait for it.
 - Follow-up task: SB1 adapter: parsing and profiles (T180) (adapter).
 - Follow-up task: Ingest: route for the SB1 adapter (spec, then code) (adapter). It takes the consent, the links and a function that gives the access token, and maps
-  `Sb1AccessError` to its own outcomes.
+  `Sb1AccessError` to its own outcomes. T181 has a draft of it (`src/ingest/SPEC.md` § Draft: SB1 route), and T182 (§ Incomplete answer there) is built before its code.
 - Follow-up task: Import command: banks on the SB1 route (adapter). It uses `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions` and `sb1ReaderOptions`, and changes the lines in its
   SPEC and `CLAUDE.md` that allow only two names of this module.
 - Follow-up task: Runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank.
