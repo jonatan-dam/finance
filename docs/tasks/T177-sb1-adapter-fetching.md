@@ -57,7 +57,7 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of `docs/tasks/T177-plan.md` are built, and all 971 tests of `src/adapters/sb1` pass. No approved test, fixture or golden file changed.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** the options (`T177: check the options of the reader`), one `GET` (`T177: send one GET with its retries`), the list and the balance (`T177: read a list of accounts and
   the balance to store`), the reader (`T177: createSb1Reader`), and the comment in the config types (`T177: say that max_pages has no effect`).
 - **Done in the tests phase:** the types of § Types of fetching, a stub of `createSb1Reader`, and tests for SF1 to SF12 with the examples G1 to G9. Commit: `T177: hand-off tests`. The tests, all in `src/adapters/sb1`:
