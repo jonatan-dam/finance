@@ -45,22 +45,16 @@ All files below are in `src/planner-baseline/`. Every test calls `buildBaseline`
    - Categories by hand are cut to their newest `historyMonths` months as new objects, because the arguments are frozen. Without counted months nothing is cut.
    - `absent`: debts, incomes, fixed costs, categories, each in config order, without those replaced by hand.
    - `index.ts`: replace the stub by `export { buildBaseline } from "./build.js";`, and remove the imports that only the stub used. Its list of types stays as it is.
-6. The lines about what is built: `SPEC.md`. Done when `git diff` of the file shows only these three places.
-   - Top of the file: "which T170 builds" becomes "built by T170".
-   - § Acceptance criteria: "T170 builds them." becomes "T170 built them."
-   - § Out of scope: "(T170). PB1 to PB12." becomes "(T170, built). PB1 to PB12."
-   - `CLAUDE.md` of the module already says "built by T170", and neither file still says that `findLoanPayments` is not built. Change neither for that.
-7. Full check: no further files. Done when every part of `pnpm check` passes, except the known sandbox failures under Risks.
+6. Full check: no further files. Done when every part of `pnpm check` passes, except the known sandbox failures under Risks.
    - Read the new code once next to the table of § Which item a record belongs to and next to the two answers under Open questions, which no test decides.
-   - `git diff main --stat -- src tests` names only the files of this plan, the test files and the helpers of the tests phase; those last two are unchanged since the commit "T170: hand-off tests".
+   - `git diff --stat <commit "T170: hand-off tests"> -- src tests` names only the six files in `src/planner-baseline/` under Files to touch. No test, helper, `types.ts`, `SPEC.md` or `CLAUDE.md` is in it.
 
 ## Files to touch
 - `src/planner-baseline/months.ts`, `matchers.ts`, `places.ts`, `amounts.ts`, `build.ts`: new, internal.
 - `src/planner-baseline/index.ts`: the stub becomes a re-export.
-- `src/planner-baseline/SPEC.md`: three places that say what is built.
 - `docs/tasks/T170-planner-baseline-build.md` (Progress, Decisions) and `docs/STATUS.md` at `/end-session`.
 
-Not touched: `src/planner-baseline/types.ts` (complete already), all tests and helpers, every other module, `data/`, `config/`, `package.json`.
+Not touched: `src/planner-baseline/types.ts` (complete already), `SPEC.md` and `CLAUDE.md` of the module (the implementer may not write them; see Risks), all tests and helpers, every other module, `data/`, `config/`, `package.json`.
 
 ## Acceptance criteria
 - [ ] PB1 The counted months follow § Months that count (examples E1): met by step 1, checked by `planner-baseline.months.test.ts`.
@@ -87,6 +81,9 @@ Not touched: `src/planner-baseline/types.ts` (complete already), all tests and h
 - `findLoanPayments` and `matchTransfers` are called only when months are counted. Without counted months, what they would throw for wrong use does not appear; the SPEC does not say and no test decides it [U].
   The records come from `storedRecords`, so this needs a fault of the caller.
 - The type of a booking date allows null, although a booked record always has one. A booked record without it gives a `TypeError` that names only `accounts`; it is never skipped, because that would drop money.
+- The spec phase already did the part of the task about the lines that say what is not built: neither `SPEC.md` nor `CLAUDE.md` of the module still says that nothing is built, or that `findLoanPayments` is not built [V].
+  Three places in `SPEC.md` still name T170 as work to come: "which T170 builds" at the top, "T170 builds them." in § Acceptance criteria, and the entry of T170 in § Out of scope. They say nothing about behaviour, and the
+  coding role may not write a SPEC. Follow-up: T171, a spec task on the same file that waits for T170, puts them in the past tense. [U]
 - `src/config/SPEC.md` still calls applying the rules "a follow-up task" in two places [V]. That file is not in the scope of this task, so it stays; a later chore can change it.
 - `pnpm check:fast` runs the new tests, so it cannot pass before step 5. A session that has to stop earlier ends as `partial`.
 - B11 and B14 fail in the AI sandbox only (`docs/STATUS.md`) [V]. Report them as such; no other failure is expected.

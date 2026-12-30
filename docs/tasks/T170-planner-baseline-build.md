@@ -61,8 +61,10 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T170-plan.md`, 7 steps, one session of the implementer. Commit: "T170: hand-off plan". Before it: "T170: hand-off spec" and "T170: hand-off tests" (the interface stubs of § Public API, and tests for PB1 to PB12 and
+- **Phase and state:** plan phase done (round 2); the plan is ready for the plan gate.
+- **Repaired after round 1 (P2):** the step that changed `src/planner-baseline/SPEC.md` is out of the plan, because the coding role may not write a SPEC. T171 is named as the follow-up for its three lines. The last step now
+  compares with the commit of the tests phase, and its list of files has only files that the coding role may write.
+- **Done:** `docs/tasks/T170-plan.md`, 6 steps, one session of the implementer. Commit: "T170: hand-off plan". Before it: "T170: hand-off spec" and "T170: hand-off tests" (the interface stubs of § Public API, and tests for PB1 to PB12 and
   every invariant).
 - The test files, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
   - `months`: PB1 (examples E1 and the edges of a whole month) and PB2 (the three reasons, and what is left without counted months).
@@ -121,6 +123,8 @@ Decided in the plan phase, in an unattended run:
 - The plan is written with the recommended answer to both SPEC-QUESTION lines above. [U]
 - `findLoanPayments` and `matchTransfers` are called only when months are counted. [U]
 - `src/config/SPEC.md` still calls applying the rules a follow-up task. It is outside the scope of this task and stays as it is. [U]
+- The implement phase leaves `src/planner-baseline/SPEC.md` as it is. The spec phase already corrected the lines that said that nothing is built. [V] (read in both files) Three places still say that T170 "builds" the part (the top
+  of the file, § Acceptance criteria, and the entry in § Out of scope). Follow-up: T171 changes the same file after this task and puts them in the past tense. [U]
 
 ## Before first use
 - With the user's own data, outside this repository, once the page shows this baseline: check that each rule takes the records it should, and that a payee keeps the same name and account from month to month (also in the
