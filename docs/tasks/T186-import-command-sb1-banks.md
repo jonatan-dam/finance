@@ -32,7 +32,22 @@ Not in this task:
 (filled at the spec gate)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase in progress; the text of the other files is left (Next step).
+- **Done:** the approved section was compared with the code of the command, the route, `sb1LoginOptions`, `sb1ReaderOptions`, `readSb1Consent`, and the signatures of the adapter and of `refreshSb1Access`. It fits, and no
+  rule or criterion of it changed. `src/import-command/SPEC.md` is brought up to date by the first table of § Approved text and tests that change. Commit: "T186: hand-off spec".
+- **Next step:** a fresh session of the spec phase does the rest:
+  1. `src/import-command/CLAUDE.md`: the rules and import lists that the table names; the last invariant ("not built yet") becomes a rule.
+  2. `src/check-command/SPEC.md`: §Output, Imports (the point on "a bank without a route", which names the old title) and § Out of scope ("whether its bank has a route"). CP6 does not speak of a route and can stay.
+  3. `src/alerts/SPEC.md` §Import that fails or stops, step 1 of "What the alert command does with it", and § Out of scope. The comment on `AccountImport` is the same text as in `src/alerts/types.ts` and stays
+     true; recommended: leave it, and say in step 1 that every configured bank has a route since T186. An SB1 bank without a login has no consent, so rule 1 there gives no alert.
+  4. `src/ingest/SPEC.md`: the places with "T185, not built yet" (§ Out of scope of an incomplete answer, the start of § SB1 route, § Out of scope of the SB1 route), and the row on `output.test.ts` in § Incomplete answer.
+  5. The `Follow-up task:` lines in `src/adapters/sb1/SPEC.md` § Out of scope (join with the line on T185: "built by T186") and `src/consent-command/SPEC.md` § Out of scope of this section (add T186), and
+     § Imports and disk there ("from the task on that builds").
+  6. Read `src/import-command/SPEC.md` once more: the words "as now" in the tables of § Banks on the SB1 route may become "as for an aggregator bank".
+  7. Copy IB1 to IB12 into "Acceptance criteria" of this file, add the decisions, and update `docs/STATUS.md` (not touched yet).
+- For the tests phase: comments in `run.banks.test.ts` and `run.output.test.ts` name the old title "Accounts without a route"; the SPEC names the old title at the new one, so the first file needs no change.
+- **Failing checks:** not run in this session: `pnpm check:fast`, `pnpm public:check` and `pnpm secrets:scan`. Only text changed.
+- **Files changed:** `src/import-command/SPEC.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It is one task, as § Out of scope of this section says: the entry file gets one field, and without it the program does not compile. The section has 12 criteria, the most that one task may have. [V] (read on 2026-12-30)
