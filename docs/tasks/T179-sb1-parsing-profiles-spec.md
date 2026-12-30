@@ -57,7 +57,7 @@ profiles".
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, waiting for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Parsing and profiles in `src/adapters/sb1/SPEC.md`, with SP1 to SP11, the invariants, the examples P1 to P9 and the approved tests that the code task may
   change. Text in other files that called it a draft is brought in line. Commit: "T179: hand-off spec".
 - **Next step:** the spec gate. After the merge: a task "SB1 adapter: parsing and profiles" for the code, then the spec of the route in `src/ingest`.
