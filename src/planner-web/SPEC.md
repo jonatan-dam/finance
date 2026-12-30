@@ -1886,6 +1886,9 @@ export type ShownCard = CardBalance & { readonly label: string; readonly onBudge
 `nickname` and `on_budget` of the account with that id in the config. An id that is not in the config cannot come from
 `readBaselineData`; it would be an exception from `stored`. `cards` is an argument of neither `baselineDebts` nor `buildBaseline`.
 
+`cards` is a required field, so that `run.ts` cannot leave it out unnoticed. Until `run.ts` fills it in, a required field would fail the type check, so in the
+interface stub of the tests phase of T176 the field is optional (`cards?:`). The implement phase makes it required, and W149 checks that (T176).
+
 **The part** is the last one of the source block, on the list page and the compare page alike:
 `<div data-baseline-cards>` with the heading `Card balances`, at the level of the headings of parts 3 and 4, then the paragraph below, and
 then a list with one `<li data-card="<accountId>">` per entry of `cards`, in that order. With an empty `cards` the whole `div` is left out.
@@ -2611,8 +2614,8 @@ examples. "The part" is `data-baseline-cards`.
       rows are those of S1. A balance that is stored during the run is in the next page load, without a restart. The change of the profile and that of
       `on_budget` in S13 give their lines. A stored balance that is not valid gives `Stored data is not valid (card balance of acc-002)`, and no part.
 - [ ] W149 A nickname and an id with `<>&"'` are escaped on both pages. No nickname, id, day or amount of a card is in a log entry or on a stderr line, after the list page was seen to
-      show them. `CardBalance` of `types.ts` and that of `src/planner-baseline` are mutually assignable. `index.ts` exports the same names as before, and still only `run.ts`
-      imports `src/planner-baseline`.
+      show them. `CardBalance` of `types.ts` and that of `src/planner-baseline` are mutually assignable, and `cards` is a required field of `StoredBaselineView`. `index.ts` exports
+      the same names as before, and still only `run.ts` imports `src/planner-baseline`.
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Invariants

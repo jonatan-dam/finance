@@ -23,16 +23,56 @@ Not in this task:
 - A new config option, route or dependency, and any write to the store.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and the examples S10 to S13 are in § Synthetic examples there; "the part" is `data-baseline-cards`.
+
+- [ ] W140 With view V, whose `cards` is empty, neither the list page nor the compare page has a `data-baseline-cards` or `data-card` element or the
+      text `Card balances`. Without `stored`, no page has them.
+- [ ] W141 With the cards of example S10, the list page has the part once, as the last part of the source block: the heading, the paragraph word for word, and
+      exactly the lines of S10 with their `data-card`, in that order. The other parts are those of example S1.
+- [ ] W142 A known balance gives the words for its sign and the amount without `-`: above 0, 0 and below 0, 1 øre on each side of 0, and the largest and
+      smallest safe integer (examples S10 and S11).
+- [ ] W143 Each of the three reasons for `unknown` gives its text, and the line then has no `kr`, no day and no mark for old, also when `oldBefore` is
+      far in the future.
+- [ ] W144 A card balance is marked old exactly from the first day before `oldBefore`, with the `days` of the view (example S11).
+- [ ] W145 A card that is off budget has text 3 at the end of its line: with a known balance, with an old one (after the mark) and with each
+      reason for `unknown`. A card that is on budget never has it.
+- [ ] W146 The compare page has the same part inside the closed `details` "Sources of the baseline": with an evaluation, with a planner error and after
+      a refused write (422). With a baseline error, one with the part `card-balance` included, no page has it.
+- [ ] W147 The note on the compare page has only its first sentence when a card balance is old, not known for each reason, or of a card off budget, each tried
+      alone on view V. With example S2 and the same cards it has both sentences (example S12).
+- [ ] W148 With `runPlannerWeb` and example S13: the line of the card is on the list page, with the nickname, `on_budget` and the balance from the config and the store, and the
+      rows are those of S1. A balance that is stored during the run is in the next page load, without a restart. The change of the profile and that of
+      `on_budget` in S13 give their lines. A stored balance that is not valid gives `Stored data is not valid (card balance of acc-002)`, and no part.
+- [ ] W149 A nickname and an id with `<>&"'` are escaped on both pages. No nickname, id, day or amount of a card is in a log entry or on a stderr line, after the list page was seen to
+      show them. `CardBalance` of `types.ts` and that of `src/planner-baseline` are mutually assignable, and `cards` is a required field of `StoredBaselineView`. `index.ts` exports
+      the same names as before, and still only `run.ts` imports `src/planner-baseline`.
+- [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** the part of T175 was compared with the code of T173 and T174. One gap, in the order of the work: how the required field `cards` passes the type check in the tests phase. It is closed in § Card balances and W149; the criteria
+  are copied here. Commit: `T176: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: `types.ts` with `cards?:` in the stub, the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names, and tests for W140 to W150. The test that `cards` is
+  required can use `typeErrors` of `tests/helpers/type-check.ts`.
+- **Failing checks:** `pnpm format:check`: one error, "permission denied" on `.mcp.json`, a placeholder of the AI sandbox that is not in the repository; no other finding. `public:check` and `fixtures:check` pass. Types, lint and tests were
+  not run: only Markdown files changed.
+- **Files changed:** `src/planner-web/SPEC.md`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from the part of T175 and writes no new rules, unless that part has a gap. [U]
 - The page only formats: the amount, its sign and its day come from `readBaselineData`. [V] (`src/planner-web/CLAUDE.md`; `src/planner-baseline/SPEC.md` § Reading and debts)
 - Approved tests change only where the part of T175 names them. [U]
 - The risk is money: the page shows an amount and the sign decides who owes whom. [U]
+
+Decided in the spec phase, in an unattended run; each choice is the recommended option:
+- The part of T175 has one gap, about the order of the work and not about what the page shows. `cards` is a required field, but the tests phase may change `types.ts` and not `run.ts`, and `pnpm typecheck` must pass at the
+  tests gate. So the field is optional in the interface stub, the implement phase makes it required, and W149 now also checks that it is. T038 did the same. [V] (read in `.claude/roles.json`, `scripts/task.mjs`, `run.ts` and
+  the task file of T038) The choice itself is [U].
+- The test that `cards` is required must fail when it runs and not in `pnpm typecheck`, as DX12 does in `src/config/config.dated-plan-types.test.ts`. [U]
+- Nothing else in the part changes: W140 to W148 and W150, the texts, the invariants and the examples S10 to S13 are those of T175. 11 criteria, so no split. [U]
+- The part was compared with the code of T173 and T174: the shape of `CardBalance`, the store calls, the headings, the rule for "old", the test helpers that it names, and the bank profile that S13 changes. All fit. [V] (read on 2026-12-30)
+- S13 is still not run: this role may not write a script. It was followed by reading the code of the config, `src/reconcile` and `src/planner-baseline`. The tests phase runs it. [L]
+- No new fact, config option, ADR, dependency, route, secret, port or host is needed. [V] (the part uses only what exists)
 
 ## Before first use
 - With synthetic data only, look at the card balances on the list page and the compare page in a browser, also in a narrow window.
