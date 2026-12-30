@@ -57,13 +57,25 @@ section. SX7 is more precise than in T183.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § SB1 route of `src/ingest/SPEC.md` was compared with the code and fits. SX7, "Stopped" and RX5 are more precise, the lines that said "not built yet" are changed, and SX1 to SX12 are copied here. Commit:
-  "T184: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: SX1 to SX12, RX1 to RX9, a property test for each invariant, and the changes to the lists of D23, D28 and F42.
-- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18620 pass. `pnpm format:check` was not run on the root, where the sandbox puts
-  placeholder files; the same check passes on `src`, `docs`, `data`, `config`, `tests` and `scripts`. Types, lint, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
-- **Files changed:** `src/ingest/SPEC.md`, `src/adapters/sb1/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate. Before it: spec phase done ("T184: hand-off spec").
+- **Done:** the interface stub of `createSb1Route` and its three types, and the tests below. Commit: "T184: hand-off tests". All are in `src/ingest`:
+  - `sb1-route.wiring.test.ts`: SX1 (types, wiring errors, fit with the types of the consent command), SX2 with RX1.
+  - `sb1-route.request.test.ts`: SX3, SX4, SX6.
+  - `sb1-route.errors.test.ts`: SX5 with RX2, SX7, SX8.
+  - `sb1-route.parse.test.ts`: SX9 with RX3, and the invariant on `incomplete` and `leftOut`.
+  - `sb1-route.secrets.test.ts`: SX10.
+  - `sb1-route.run.test.ts`: SX11 with RX4 to RX7 and RX9, SX12 with RX8, and the leftover of SX4 ("not for a leftover").
+  - `sb1-route.properties.test.ts`: SX12, the other invariants.
+  - `dedup.boundaries.test.ts` (D23), `dedup.amounts.test.ts` (D28), `imported-day.test.ts` (F42): only the lists that the SPEC names, with their titles and comments (SX1).
+- Proof: 296 tests in 10 files pass with the throwaway implementation. Shown to fail: 155 on the stubs, 3 on 28 deliberate faults, 3 by the type check only. Not checked (names that existed before): 135. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The stub in `src/ingest/index.ts` has a lint exception for its unused argument, which goes away with the stub.
+- **Failing checks:** `pnpm test`: the new tests fail on the stubs, as they must. All other tests were run in the proof, which found no failure that the base commit does not have. `pnpm format:check` was not run on
+  the root, where the sandbox puts placeholder files; the same check passes on `src`, `docs`, `data`, `config`, `tests`, `scripts` and `fixtures`. Types, lint, `test:tools`, `test:golden`, `fixtures:check`,
+  `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/ingest/index.ts`, `src/ingest/types.ts`, the ten test files above, `tests/helpers/sb1-route.ts`, `fixtures/ingest/sb1-route.json`, `docs/STATUS.md`, this file.
+
+SPEC-QUESTION: When the first answer has `access-refused` for the transactions and `rate-limited` for the balance, does the route still ask for a second token (step 4) or stop at once ("Stopped")? And does that rate limit
+count for later accounts? Recommended: step 4 holds, only the second answer counts, and the rate limit of the first is not remembered. No test covers this case; the property tests accept both readings.
 
 ## Decisions and assumptions (with labels)
 - It builds only what T183 approves. When that spec differs from this Goal, the spec holds. [U]
@@ -83,4 +95,7 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - The approved tests that change are the three lists that the section names (D23, D28 and F42). No other test lists the names that `src/ingest/index.ts` exports. [V] (searched on 2026-12-30)
 - The later phases may not write a SPEC, so the lines in the SPECs of `src/ingest` and `src/adapters/sb1` already say "built by T184". They are true once this task is merged; `src/ingest/CLAUDE.md` already said
   so. [U]
+- Tests phase: the types of the SPEC compile as written, and those of the consent command fit them. [V] (type check on 2026-12-30)
+- Tests phase: a test in `src/ingest` imports types, and only types, from `src/consent-command/index.ts`, to check that fit. The module itself still never imports it, which D18 checks. [U]
+- Tests phase: `overlapDays` of `Infinity` and of one above the safe integers are tested as `RangeError` too, because § Types of the SB1 route says "not a safe integer". [U]
 - No new fact, config option or ADR. The checks by hand about the bank's API are under "Before first use" in the task file of T183; this task adds none. [U]

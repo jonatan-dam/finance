@@ -1,5 +1,7 @@
 // Types of src/ingest (SPEC.md § Public API › Dedup, § Pending to booked; T004, T019 and T024 amendments;
-// § Schedule, the parts of T067, T068, T069 and T105).
+// § Schedule, the parts of T067, T068, T069 and T105; § SB1 route, T184).
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1TransportError } from "../adapters/sb1/index.js";
 import type { AccountBalance, FetchBatch, IsoDate, Money, MoneyResult } from "../core/index.js";
 import type { ImportRepository } from "../store/index.js";
 
@@ -211,6 +213,33 @@ export type BankRoute = {
   parseBalance(accountId: string, raw: string, rawRef: string): MoneyResult<AccountBalance, string>;
   readonly rules: IngestRules;
 };
+
+// ---- SB1 route (T184, SPEC § Types of the SB1 route) ----
+
+/** An access token. It is behind a function, so that printing the object does not show it. */
+export type Sb1RouteAccess = {
+  readonly accessToken: () => string;
+  readonly accessTokenUntil: Date;
+  /** The consent after the refresh; its `id` can differ from the one that was passed in. */
+  readonly consent: { readonly id: string };
+};
+
+/** Why there is no access token. No variant holds a token, an id or a text from the bank. */
+export type Sb1RouteAccessError =
+  | {
+      readonly kind:
+        | "no-consent"
+        | "consent-expired"
+        | "busy"
+        | "conflict"
+        | "not-saved"
+        | "storage"
+        | "stored-invalid";
+    }
+  | { readonly kind: "refresh-failed"; readonly cause: Sb1TransportError };
+
+/** `ingest.fetch.overlap_days` is too low for this bank; `needed` is the lowest value that is accepted. */
+export type Sb1RouteError = { readonly kind: "overlap-too-short"; readonly needed: number };
 
 // ---- Import of a stored response (T068, SPEC § Import of a stored response) ----
 
