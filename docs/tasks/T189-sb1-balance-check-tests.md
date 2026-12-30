@@ -44,7 +44,7 @@ item unless stated, and "own profile" is the synthetic one of § Settings. Q1 to
 - [ ] BV9 **Invariants.** Property tests check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** tests for BV1 to BV9 (commit "T189: hand-off tests"). Every test passes on the present code, so no repair task is needed. No code, SPEC, approved test or existing fixture changed.
 - **Next step:** the tests gate.
 - **Failing checks:** none. `pnpm typecheck`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass; lint and all other tests ran as part of the proof. `pnpm format:check` reports only a placeholder file of the AI sandbox that it cannot read.
