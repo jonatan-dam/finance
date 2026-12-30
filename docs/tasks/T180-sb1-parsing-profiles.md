@@ -56,7 +56,7 @@ the criteria.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the three functions and the three constants, for SP1 to SP11. Commits: `T180: shared readers for the parser`, `T180: names of the fields and the day of an instant`, `T180: the profile of a bank`,
   `T180: the balance of a stored answer`, `T180: the transactions of a stored answer`.
 - **Next step:** the review of the branch.
