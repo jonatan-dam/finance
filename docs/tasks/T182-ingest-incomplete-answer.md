@@ -62,8 +62,9 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T182-plan.md`: 3 steps, no open questions. Commit: `T182: hand-off plan`. The behaviour is one change in `src/ingest/import-stored.ts`; the rest is comments.
+- **Phase and state:** implement phase done; all 3 steps of the plan are built.
+- **Done:** the behaviour in `src/ingest/import-stored.ts`, and the two comments in `src/core/types.ts` and `src/ingest/types.ts`. Commit: `T182: import an incomplete answer without moving the imported day`. All 46 new
+  tests pass, and no approved test changed. The diff of `src/core/types.ts` is that one comment.
 - **Done before, in the tests phase:** 46 tests in 5 new files, and the types with their comments in `src/ingest/types.ts`. No approved test changed. Commit: `T182: hand-off tests`.
   - `src/ingest/incomplete-answer.types.test.ts`: PA1 (both types, the keys of the aggregator route) and the comment of PA12. The lists of exports in `imported-day.test.ts` and
     `dedup.boundaries.test.ts` already check that `index.ts` has no new name.
@@ -74,11 +75,10 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
   - Helpers: `fakePages`, `fakeRoute` and `answer` take reasons as an option, as the section allows; without it they do what they did. `partly` is the outcome of an incomplete answer.
 - Proof: 46 tests in 5 files pass with the throwaway implementation. Shown to fail: 30 on the stubs, 14 on 21 deliberate faults, 2 by the type check only. Not checked (names that existed before): 0. Slow
   (over 1 s): none.
-- **Next step:** the plan gate, then the implementation from step 1 of the plan. The comment on `FetchBatch.window` in `src/core/types.ts` is left to the implement phase, and a test waits for it. That nothing else in
-  that file changes has no test: the review reads it in the diff.
-- **Failing checks:** `pnpm test`: 30 of the new tests fail until the behaviour is built, as they should; and 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only (seen again in the plan phase). In the tests phase types, lint,
-  `fixtures:check`, `public:check` and `secrets:scan` passed; `pnpm format:check` stopped on a placeholder file of the sandbox, and Biome on `src` and `tests` passed.
-- **Files changed:** in the plan phase `docs/tasks/T182-plan.md`, `docs/STATUS.md` and this file. In the tests phase `src/ingest/types.ts`, `src/ingest/incomplete-answer.*.test.ts` (5),
+- **Next step:** the review of the branch. That nothing else in `src/core/types.ts` changes has no test: the review reads it in the diff.
+- **Failing checks:** `pnpm check` as one command cannot pass in the AI sandbox, so its parts ran one by one. `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, known to fail in the AI sandbox only; the other
+  18620 pass. `pnpm format:check` stops on a placeholder file of the sandbox that it may not read; Biome on `src` and `tests` passes. Types, lint, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** in the implement phase `src/ingest/import-stored.ts`, `src/ingest/types.ts`, `src/core/types.ts`, `docs/STATUS.md` and this file. In the plan phase `docs/tasks/T182-plan.md`. In the tests phase `src/ingest/types.ts`, `src/ingest/incomplete-answer.*.test.ts` (5),
   `tests/helpers/import-stored.ts` and `tests/helpers/import-run.ts`.
 
 ## Decisions and assumptions (with labels)
@@ -111,3 +111,7 @@ Decided in the plan phase, in an unattended run:
 - An absent key and an empty list become the same value in one place, so that the plan, the imported day and the outcome cannot disagree on what is complete. [U]
 - A route that gives something else than a list breaks its contract. It gives `failed` with `unexpected`, as other broken contracts of a parser do; no approved test has it. [U]
 - One comment in `src/ingest/types.ts` lacks a space that the SPEC has. The implement phase adds it. [V] (read on 2026-12-30)
+
+Decided in the implement phase, in an unattended run:
+- The import checks with `Array.isArray` that the reasons are a list. Looking at the length alone, as the plan says, would take a number or an object for a complete answer and move the imported day. Null gives
+  `unexpected` too; only an absent key counts as an empty list. No approved test has these cases. [U]
