@@ -197,7 +197,7 @@ export type Sb1Config = {
   readonly max_retries: number;
   /** Wait before each of them in milliseconds; integer 0–60000. */
   readonly retry_backoff_ms: number;
-  /** Most transaction pages per account and fetch; integer 1–1000. */
+  /** No effect: the API has no pages (T160). Still required, so that existing configs stay valid; integer 1–1000. */
   readonly max_pages: number;
   /** Time limit of one HTTP request in milliseconds; integer 1–600000. */
   readonly request_timeout_ms: number;
