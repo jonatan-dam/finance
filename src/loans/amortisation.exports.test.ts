@@ -39,6 +39,7 @@ const SPEC_FUNCTIONS = [
   "divideLoanPayments", // T147, LP1
   "missingLoanPayments", // T147, LP1
   "totalLoanPayments", // T147, LP1
+  "checkLoanYear", // T165, YC1
 ];
 const SPEC_VALUES = ["DEFAULT_LOAN_CONVENTIONS", "DEFAULT_SCHEDULE_PLAN"]; // T037 B16: DEFAULT_SCHEDULE_PLAN
 

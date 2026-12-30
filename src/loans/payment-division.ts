@@ -2,7 +2,7 @@
 // then interest, then principal, from the newest entered balance before the payment. The lender may have
 // divided it differently: an estimate is never stored and never changes an entered balance. Pure.
 import type { LoanConfig } from "../config/index.js";
-import type { Money, Rate } from "../core/index.js";
+import type { Money } from "../core/index.js";
 import { add, greaterThan, isZero, min, rateSign, subtract, ZERO } from "../core/index.js";
 import type { FactIndex } from "../facts/index.js";
 import { monthlyInterest } from "./amortisation.js";
@@ -20,7 +20,7 @@ import {
   validDay,
 } from "./schedule-input.js";
 import { resolveLoanRate } from "./schedule-from-config.js";
-import type { LoanBalance, LoanPayment, LoanPaymentDivision } from "./types.js";
+import type { LoanBalance, LoanPayment, LoanPaymentDivision, ResolvedRate } from "./types.js";
 
 type Reason = Extract<LoanPaymentDivision, { kind: "not-divided" }>["reason"];
 
@@ -39,14 +39,22 @@ type Group = {
 };
 
 /** The month index of a planned payment day. */
-function monthOf(loan: LoanConfig, dueDay: Day): number {
+export function monthOf(loan: LoanConfig, dueDay: Day): number {
   return firstPaymentMonthOnOrAfter(dueDay, loan.payment_day);
 }
 
-/** A new group. Its first payment can be a late one, whose period ended before the balance was entered. */
-function startGroup(loan: LoanConfig, from: DatedBalance, firstDue: Day): Group {
+/**
+ * The month index of the first period of the group that starts from a balance on `from`. `firstDue` is the
+ * due day of its first payment, which can be a late one: its period ended before the balance was entered.
+ */
+export function firstPeriodMonth(loan: LoanConfig, from: Day, firstDue: Day): number {
   const kind = fixedPaymentOf(loan) === null ? "term" : "payment";
-  const firstMonth = Math.min(rowOneMonth(loan, kind, from.at), monthOf(loan, firstDue));
+  return Math.min(rowOneMonth(loan, kind, from), monthOf(loan, firstDue));
+}
+
+/** A new group. */
+function startGroup(loan: LoanConfig, from: DatedBalance, firstDue: Day): Group {
+  const firstMonth = firstPeriodMonth(loan, from.at, firstDue);
   return {
     from,
     firstMonth,
@@ -58,11 +66,20 @@ function startGroup(loan: LoanConfig, from: DatedBalance, firstDue: Day): Group 
   };
 }
 
-/** The yearly rate of a period, or null when none is found or it is below 0. No rate is carried on. */
-function periodRate(loan: LoanConfig, group: Group, month: number, facts: FactIndex): Rate | null {
-  const rateDay = month === group.firstMonth ? group.from.at : nextDay(plannedDay(loan, month - 1));
+/**
+ * The yearly rate of the period `month` in the group with this `from` day and first period, or null when
+ * none is found or it is below 0. No rate is carried on.
+ */
+export function periodRate(
+  loan: LoanConfig,
+  from: Day,
+  firstMonth: number,
+  month: number,
+  facts: FactIndex,
+): ResolvedRate | null {
+  const rateDay = month === firstMonth ? from : nextDay(plannedDay(loan, month - 1));
   const found = resolveLoanRate(loan.rate, formatDay(rateDay), facts);
-  return found.ok && rateSign(found.value.annualRate) >= 0 ? found.value.annualRate : null;
+  return found.ok && rateSign(found.value.annualRate) >= 0 ? found.value : null;
 }
 
 /** Opens the group's next period: its fee and interest become owed. */
@@ -77,12 +94,12 @@ function openPeriod(
   const firstPaid = paidDays.get(formatDay(dueDay));
   const alreadyPaid = firstPaid !== undefined && compareDays(firstPaid, group.from.at) <= 0;
   if (!alreadyPaid && !isZero(group.balance)) {
-    const rate = periodRate(loan, group, month, facts);
+    const rate = periodRate(loan, group.from.at, group.firstMonth, month, facts);
     if (rate === null) {
       group.reason = "no-rate";
       return;
     }
-    const interest = monthlyInterest(group.balance, rate, loan.interest_rounding);
+    const interest = monthlyInterest(group.balance, rate.annualRate, loan.interest_rounding);
     group.interestOwed = add(group.interestOwed, interest);
   }
   // A fee that the period before left owed is dropped; its interest stays owed.

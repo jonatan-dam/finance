@@ -1,7 +1,8 @@
 // Types of the loans API (SPEC.md § Public API): Amortisation (T012, amended in T017), Schedule
 // input from config (T033), Schedule from config (T034), Rate changes within a schedule (T035),
 // Extra payments and payment holidays (T037), Dated plan in the schedule from config (T040), Monthly
-// balances (T143) and Payment detection (T147).
+// balances (T143), Payment detection (T147) and Year-end check (T165).
+import type { LoanConfig } from "../config/index.js";
 import type { IsoDate, Money, Rate, RoundingMode } from "../core/index.js";
 import type { Label } from "../facts/index.js";
 
@@ -271,4 +272,97 @@ export type LoanPaymentTotals = {
   readonly undivided: Money; // payments without an estimate
   readonly returned: Money; // money that came back; not subtracted from anything
   readonly unclear: number; // records that may belong to this loan; not in any amount
+};
+
+// ---- Year-end check (T165) ----
+
+/** What the tax return shows for the checked loans together; each ≥ 0, or null when the user does not have it. */
+export type LoanYearFigures = { readonly debt: Money | null; readonly interest: Money | null };
+
+/** What the stored records say about one loan, or why they say nothing. */
+export type LoanYearPayments =
+  | {
+      readonly kind: "read";
+      readonly divisions: readonly LoanPaymentDivision[]; // all of divideLoanPayments, of every year
+      readonly unclear: readonly UnclearLoanRecord[];
+      readonly days: LoanDays | null; // the days that the records cover; null when there are none
+    }
+  | { readonly kind: "unknown"; readonly reason: "not-imported" | "not-readable" };
+
+/** One of the loans that the figures are for. */
+export type LoanYearInput = {
+  readonly loan: LoanConfig;
+  readonly balances: readonly LoanBalance[];
+  readonly payments: LoanYearPayments;
+};
+
+/** Why the figures are refused. It holds no value that was entered. */
+export type LoanYearInputError = {
+  readonly kind: "invalid-input";
+  readonly field: "debt" | "interest";
+};
+
+/** One reason why the estimated interest of a loan can be wrong by more than the estimate itself. */
+export type LoanYearGap =
+  | { readonly kind: "not-covered"; readonly days: LoanDays | null; readonly needed: LoanDays }
+  | { readonly kind: "missing"; readonly days: readonly IsoDate[] } // payment days without a payment
+  | { readonly kind: "unclear"; readonly records: number } // > 0
+  | { readonly kind: "undivided"; readonly amount: Money } // > 0
+  | { readonly kind: "returned"; readonly amount: Money }; // > 0
+
+/** The debt of one loan on 31 December. */
+export type LoanYearDebt =
+  | {
+      readonly kind: "entered";
+      readonly loanId: string;
+      readonly balance: LoanBalance; // its `day` can be before 31 December
+      readonly recordsAfter: number | null; // records after that day in the year; null when payments are unknown
+    }
+  | { readonly kind: "unknown"; readonly loanId: string; readonly reason: "no-balance" }
+  | {
+      readonly kind: "unknown";
+      readonly loanId: string;
+      readonly reason: "payment-after";
+      readonly newest: LoanBalance; // the balance that does not count
+    };
+
+/** The interest that was paid on one loan in the year. */
+export type LoanYearInterest =
+  | {
+      readonly kind: "estimated";
+      readonly loanId: string;
+      readonly interest: Money;
+      readonly fee: Money; // the fees in the same payments; not in `interest`
+      readonly gaps: readonly LoanYearGap[]; // empty: no known reason for doubt
+      readonly rates: readonly ResolvedRate[]; // the rates behind the estimate, with their labels
+    }
+  | {
+      readonly kind: "unknown";
+      readonly loanId: string;
+      readonly reason: "not-imported" | "not-readable";
+    }
+  | {
+      readonly kind: "unknown";
+      readonly loanId: string;
+      readonly reason: "no-estimate";
+      readonly gaps: readonly LoanYearGap[]; // at least one
+    };
+
+/** The app's amounts next to the figures. Every difference is app − tax return. */
+export type LoanYearCheck = {
+  readonly year: number;
+  readonly amountsOf: "whole-loans"; // no share of a loan is known: a figure can be for only a part of it
+  readonly debt: {
+    readonly loans: readonly LoanYearDebt[];
+    readonly total: Money | null;
+    readonly figure: Money | null;
+    readonly difference: Money | null;
+  };
+  readonly interest: {
+    readonly loans: readonly LoanYearInterest[];
+    readonly estimate: Money | null;
+    readonly complete: boolean; // every loan is estimated, without a gap; still an estimate
+    readonly figure: Money | null;
+    readonly difference: Money | null;
+  };
 };
