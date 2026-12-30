@@ -854,7 +854,7 @@ export function parseBalance(raw: RawBalance, rawRef: string, profile: BankProfi
   (`src/ingest/SPEC.md` § Pending to booked, step 4).
 - `FetchBatch` promises that every booked item of each covered day is there. An incomplete batch does not keep that promise. It may be imported: equal items are
   numbered from 0, so a later complete answer adds only what is missing. But the caller **must not count its window as imported**: the next fetch asks for the
-  same days again (`src/ingest/SPEC.md` § Incomplete answer, built by T182).
+  same days again, before the first complete answer only as far as `ingest.fetch.first_fetch_days` goes back (`src/ingest/SPEC.md` § Incomplete answer, built by T182).
 - While every answer stays incomplete, that day stands still, and the alert "import stopped" follows (`src/alerts/SPEC.md` § Import that fails or stops). The user
   of the app is told, and what did arrive is stored.
 

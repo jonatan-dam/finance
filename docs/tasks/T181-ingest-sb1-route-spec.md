@@ -53,8 +53,8 @@ off: a draft without approval in the same file, for a spec task of its own (see 
 - [ ] PA2 **Import.** After `importStored` of an incomplete answer, the records equal `applyPlan` of the earlier records and the plan of the batch with
       `pendingComplete` false; the events are those of that plan, each with `today`; the balance is saved; both pointers are null; `importedTo` and every other field
       of the state are unchanged; the raw response is still stored. The outcome has the four counts and the reasons in the order of the route. All of it is one commit.
-- [ ] PA3 **Nothing vanishes.** A stored pending record that an incomplete batch leaves out stays `pending` without an event `pending-vanished`, also when the batch has
-      `pendingComplete` true. With the same batch and no reason it becomes `vanished`.
+- [ ] PA3 **Nothing vanishes.** A stored pending record inside the window that matches no item of an incomplete batch stays `pending` without an event
+      `pending-vanished`, also when the batch has `pendingComplete` true. With the same batch, `pendingComplete` true and no reason, it becomes `vanished`.
 - [ ] PA4 **Empty list.** With `incomplete` `[]` the import does the same as without the key: `importedTo` moves, `pendingComplete` counts, and the outcome has no
       key `incomplete`.
 - [ ] PA5 **First import.** With `importedTo` null an incomplete answer leaves it null: `storedImportedTo` gives null, and `storedImportProgress` gives `never-imported` with
@@ -64,25 +64,27 @@ off: a draft without approval in the same file, for a spec task of its own (see 
       conflict it is imported as in PA2.
 - [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
       the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
-- [ ] PA8 **Next window.** In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is not null, also after several of
-      them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
+- [ ] PA8 **Next window.** The clock is not put back here. In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is
+      not null, also after several of them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
 - [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
       `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
 - [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
-      not imported either, `importedTo` stays, and the next fetch covers the days of both.
+      not imported either, and `importedTo` stays. When it is not null, the next fetch covers the days of both; when it is null, the next fetch has the `from` of PA8.
 - [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
       reasons and `leftOut` are in the outcome, beside the counts of the plan.
 - [ ] PA12 **Examples and invariants.** PX1 to PX8 pass as tests, property tests check the invariants below, and every fixture carries `"_synthetic": true`. The
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the task had 24 criteria and is split. To approve: § Incomplete answer of `src/ingest/SPEC.md` (PA1 to PA12, PX1 to PX8), unchanged in its rules. The lines of the import
-  itself that change carry the mark T182. The route is now § Draft: SB1 route, not approved, with its criteria as a proposal; § Out of scope names its follow-up tasks, and other files
-  no longer call it specified. Commit: "T181: hand-off spec".
+- **Phase and state:** spec phase done, repaired after round 1 of the spec gate; waits for that gate again.
+- **Done:** the three contradictions of S5 are repaired; the behaviour is the same. (1) "No day uncovered" now holds for the windows of complete answers from the first one on, and nothing is promised
+  while `importedTo` is null; § Which dates, step 6, § What follows and PX7 (with the example of `firstFetchDays` 1) agree. (2) PA10 and the text on a late response say that the days of both are
+  covered only when `importedTo` is not null. (3) The invariant on the stored records says that an incomplete batch goes to `planImport` with `pendingComplete` false, and PA3 names its conditions.
+  The same limits are now in the invariant on crashes, the note before F23, PA8, the description of `ingest.fetch.first_fetch_days` and the adapter's SPEC. Commit: "T181: hand-off spec".
+- **To approve:** § Incomplete answer of `src/ingest/SPEC.md` (PA1 to PA12, PX1 to PX8) and the lines with the mark T182. § Draft: SB1 route is not approved with it.
 - **Next step:** the spec gate. After the merge T182, and a new task "Ingest: route for the SB1 adapter (spec)", which starts from the draft; then its code.
-- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `pnpm format:check` stops on
-  a placeholder file that the sandbox puts in the root; the same check passes on `src`, `docs`, `data`, `config`, `tests` and `scripts`. Types, lint, `test:tools`, `test:golden`,
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `pnpm format:check` was not run on the
+  root, where the sandbox puts placeholder files; the same check passes on `src`, `docs`, `data`, `config`, `tests` and `scripts`. Types, lint, `test:tools`, `test:golden`,
   `fixtures:check`, `public:check` and `secrets:scan` pass.
 - **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/core/SPEC.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/alerts/SPEC.md`, `src/import-command/SPEC.md`,
   `docs/STATUS.md`, this file.
@@ -108,9 +110,11 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - Incomplete answer: one optional key `incomplete` with kind names, in the result of the parser and in the outcome. No approved test changes. [V] (looked up in the tests that use the types)
 - `pendingTransactions` becomes null after an incomplete answer: the response is used up, and only a new fetch can bring what is missing. The stored state keeps its form. [U]
 - `importStored` treats `pendingComplete` as false for an incomplete answer, also when a route says true, so that a mistake in a route cannot make items vanish. [U]
-- First import: while `importedTo` is null, the start of the window moves with the day of the fetch, so the oldest days can fall off. Accepted, because a fix needs a new field in the stored state;
-  a higher `ingest.fetch.first_fetch_days` is the way out. [U]
-- An item that can never be read keeps every later answer incomplete, because the first day of the window does not move. This follows from approved rules. [V] (read in § Which dates and in
+- First import: while `importedTo` is null, the start of the window moves with the day of the fetch, so the oldest days can fall off, and days between two windows can be left out. Accepted, because a
+  fix needs a new field in the stored state; a higher `ingest.fetch.first_fetch_days` is the way out. [U]
+- After round 1 of the spec gate: each promise that a later fetch covers the days again is limited to an `importedTo` that is not null, and "no day uncovered" to the complete answers from the first one on.
+  The invariants on the stored records and on crashes say how they hold for incomplete answers. The behaviour does not change, only what is promised. [U]
+- When `importedTo` is not null, an item that can never be read keeps every later answer incomplete, because the first day of the window does not move. This follows from approved rules. [V] (read in § Which dates and in
   `src/adapters/sb1/SPEC.md` § What the parser says of an incomplete answer) It is written down as a limit with a follow-up spec task, not solved here. [U]
 - No new fact: the open points are covered by `sb1.personal_client.api.request_limits` or are checked by hand. No ADR is changed or needed. [U]
 

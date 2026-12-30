@@ -472,8 +472,10 @@ so the account is `not-due` until the first sync time after that attempt.
 #### Which dates
 
 `fetchWindow`: `to` is `today`. `from` is `importedTo − overlapDays`, or `today − firstFetchDays` when `importedTo` is
-null; if that is after `today`, `from` is `today`. So a long stop is covered by one longer window. Today is never a
-finished day; the next fetch covers it again, because its window starts on or before `importedTo`.
+null; if that is after `today`, `from` is `today`. So once `importedTo` is set, a long stop is covered by one longer
+window. Today is never a finished day; the next fetch after its import covers it again, because its window starts on or
+before `importedTo`. While `importedTo` is null, the window only goes `firstFetchDays` back, whatever earlier fetches asked
+for (§ Incomplete answer, First import; T182).
 
 `fetchWindow` throws `RangeError` (T067) when `today` or a non-null `importedTo` is not a valid date (§Dates),
 `overlapDays` is not a safe integer or is below 0, `firstFetchDays` is not a safe integer or is below 1, or `from` would
@@ -599,8 +601,9 @@ never deleted without a last try):
    - `pendingTransactions` and `pendingBalance`: the attempt's number for each part that succeeded; a failed part leaves
      its pointer as it is. **Late response (T068)**: when `raws` already holds a higher number, another run has fetched
      in the meantime. The raw response is then stored, but neither pointer changes, so it is never imported over newer
-     data. If the newer response had no transactions, or was not complete (§ Incomplete answer, T182), `importedTo` has
-     not moved, and the next window covers the days;
+     data. If the newer response had no transactions, or was not complete (§ Incomplete answer, T182), it does not move
+     `importedTo`. The next window then covers the days when `importedTo` is not null; while it is null, the next window
+     goes `firstFetchDays` back from its own day;
    - after `rate-limited` in either part, `pausedUntil` = now + the longest pause, in the form of `toISOString()`, unless
      the stored one is later. A part's pause is `retryAfterSeconds`, or `rateLimitPauseMinutes` when that is null, not a
      number, or negative; more than 31 days counts as 31 days, a technical bound that keeps the date valid. A part of a
@@ -787,7 +790,8 @@ Stored records and exports (T067):
 
 Aggregator route and import of a stored response (T068). The tests of `importStored` import it from its file and use a
 real store in a temporary directory, or a fake `ImportRepository` where a store error or a conflict is needed. What F10,
-F11, F29 and F43 say about `importedTo` holds for complete answers; PA2 has the others (T182):
+F11, F29 and F43 say about `importedTo`, and F10 and F29 about the plan of the batch, holds for complete answers; PA2 has
+the others. The same `from` in F16 is for an `importedTo` that is not null; PA8 has the other case (T182):
 - [ ] F23 `createEnableBankingRoute` behaves as in §Aggregator route for each `EbError` kind, for an account without a
       link, for an answer with no result, two results or another account's result, and for an adapter that rejects;
       tested with a fake adapter. Each `fetchAccount` calls `fetchAccounts` once with exactly one link and the given
@@ -947,10 +951,11 @@ error or a count of calls is needed:
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts. For any sequence of runs,
   clock steps, crashes and route answers, an account has at most `maxPerDay` attempts per local day, and
   `route.fetchAccount` is called at most once per saved attempt (T064).
-- For any sequence of runs in which the bank's data stay the same and lie inside every window asked for, crashes at any
-  store call or request included: the records after the next successful fetch and import equal those of a sequence
-  without crashes, apart from `rawRef`, and no transaction is stored twice (T064; T069: `rawRef` names the response that
-  was imported first, and data that change between runs can give other ids).
+- For any sequence of runs in which every answer is complete and the bank's data stay the same and lie inside every window
+  asked for, crashes at any store call or request included: the records after the next successful fetch and import equal
+  those of a sequence without crashes, apart from `rawRef`, and no transaction is stored twice (T064; T069: `rawRef` names
+  the response that was imported first, and data that change between runs can give other ids; T182: complete answers only,
+  § Invariants of an incomplete answer has the others).
 - For any rules and any sequence of instants, also when they jump back and forth, starting without a state and saving
   each `fetch` as step 5 of §Order of a run does: `decideFetch` allows at most `maxPerDay` fetches per local day, and
   between two fetches in a row there is a sync time after the first and at or before the second, compared as
@@ -958,15 +963,19 @@ error or a count of calls is needed:
 - `fetchWindow` always gives `from ≤ to`, `to` = `today`, and `from ≤ importedTo` when that is not null (T067).
 - For any records built by applying generated plans and committed to a store, `storedRecords` returns records equal to
   them (T067).
-- `importedTo` never moves back, and it moves only when a complete answer for a window that ends there is imported. The
-  windows of successive imported fetches leave no day uncovered, and after the first complete one neither do those of the
-  complete ones alone (T064; T182).
+- `importedTo` never moves back, and it moves only when a complete answer for a window that ends there is imported. From the
+  first complete answer on, the windows of the imported complete answers leave no day uncovered: each day from the start of
+  the first one's window to `importedTo` lies in one of them. Before it, while `importedTo` is null, nothing is promised:
+  windows of incomplete answers on different days can leave days between them (T064; T182, § Incomplete answer, First
+  import).
 - The transactions, or the balance, of a raw response are never imported after those of a newer one (T064; T068).
 - For any sequence of valid batches, each stored as a raw response and imported with `importStored`, the stored records
-  equal those of `planImport` and `applyPlan` alone, a repeated call changes nothing, and the state that `importStored`
-  writes always passes "Checks on read" (T068).
+  equal those of `planImport` and `applyPlan` alone, where the batch of an incomplete answer goes to `planImport` with
+  `pendingComplete` false. A repeated call changes nothing, and the state that `importStored` writes always passes "Checks
+  on read" (T068; T182).
 - After each import in any sequence of valid batches, each stored as a raw response and imported with `importStored`,
-  `storedImportedTo` gives the latest `window.to` of a complete answer imported so far (T088; T182).
+  `storedImportedTo` gives the latest `window.to` of a complete answer imported so far, or null when there is none (T088;
+  T182).
 - For any valid saved state, `storedImportedTo` gives exactly its `importedTo`, whatever the other fields hold. The same
   state without one of its keys, or with one more key, gives `stored-invalid` (T088).
 - For any saved state, valid or not, and for none, `storedImportProgress` agrees with `storedImportedTo`: the kind is
@@ -1166,7 +1175,7 @@ refuses to start.
 | `sync.timezone` (existing) | IANA zone | required | Zone of `sync.times`, and of the day that the daily limit counts | `"Europe/Oslo"` |
 | `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | Lowers the daily limit per account; a value above the fact is refused | `2` |
 | `ingest.fetch.overlap_days` | integer 0–3650 | required in `ingest.fetch` | Days fetched again before the end of the last imported window. A pending item older than the window is never marked as vanished, so a value of at least `pending_stale_after_days` is advised | `10` |
-| `ingest.fetch.first_fetch_days` | integer 1–3650 | required in `ingest.fetch` | How many days back the first fetch of an account goes | `90` |
+| `ingest.fetch.first_fetch_days` | integer 1–3650 | required in `ingest.fetch` | How many days back the first fetch of an account goes, and each later one until a complete answer is imported (T182) | `90` |
 | `ingest.fetch.raw_retention_days` | integer 1–3650 | required in `ingest.fetch` | Raw responses are deleted when they are older than this | `30` |
 
 From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). Both
@@ -1297,7 +1306,8 @@ route gives an incomplete answer yet, and nothing changes for the aggregator rou
 
 A bank can answer without an error and still leave items out, and its answer can hold items that nobody can read with certainty
 (`src/adapters/sb1/SPEC.md` § Incomplete answers). What did arrive is then imported, but the days of the window do not count as imported, so the next fetch asks
-for them again. If they did count, the missing transactions would be missing for good.
+for them again (before the first complete answer only as far as `firstFetchDays` goes back, see First import below). If they did count, the missing transactions
+would be missing for good.
 
 ### How a route says it
 
@@ -1326,23 +1336,25 @@ outcome does not say `incomplete`.
 
 ### What follows
 
-- **Next window.** `fetchWindow` counts from `importedTo`, so the next fetch asks for the same first day again, up to its own day. The first complete answer moves
-  `importedTo` to the end of its window. Items that are stored already are not stored again, because equal items of one day are numbered from 0 (§Keys): the
+- **Next window.** When `importedTo` is not null, `fetchWindow` counts from it, so the next fetch asks for the same first day again, up to its own day. The next
+  complete answer moves `importedTo` to the end of its window. Items that are stored already are not stored again, because equal items of one day are numbered from 0 (§Keys): the
   complete answer adds only what was missing.
 - **First import.** `importedTo` stays null, so each later fetch goes `firstFetchDays` back from its own day. On the same day that is the same window. On a later
-  day it starts as many days later. The days that fall off at the beginning are then not asked for again, and can lack items [L]. The user of the app can
-  prevent it: while `importedTo` is null, a higher `ingest.fetch.first_fetch_days` asks for those days again.
+  day it starts as many days later. The days that fall off at the beginning are then not asked for again, and can lack items [L]. When a fetch is
+  more than `firstFetchDays` + 1 days after the one before it, the days between the two windows are not asked for at all (PX7). The user of the app can prevent both: while `importedTo` is
+  null, a higher `ingest.fetch.first_fetch_days` asks for those days again.
 - **A response left from an earlier run** (step 2 of §Order of a run) follows the same rules, and the reasons are in `retried`.
-- **A late response** (step 6) is stored and never imported, whether it or the newer one is complete. An incomplete newer response has not moved `importedTo`, so
-  the next fetch covers the days.
+- **A late response** (step 6) is stored and never imported, whether it or the newer one is complete. An incomplete newer response does not move
+  `importedTo`. So when `importedTo` is not null, the next fetch covers the days of both. While it is null, First import above holds: a fetch on a later day starts later.
 - **Imported day.** `storedImportedTo` gives the end of the latest complete answer. Records of later days can be stored. Its readers already treat such days as not
   finished (`src/reconcile/SPEC.md` §Which balances are used, `src/loan-command/SPEC.md` § Reading for `payments`, `src/planner-baseline/SPEC.md` § Months that count).
 - **Import progress.** Before the first complete answer it stays `never-imported`, also when records are stored. Its form does not change.
 - **Alert.** While every answer is incomplete the imported day stands still, and "import stopped" follows by the rules that exist (`src/alerts/SPEC.md` §Import that
   fails or stops): when that day is too far away; before the first complete answer, from the second day with an attempt on. The first complete answer ends it.
-- **An answer that never becomes complete.** The first day of the window does not move, so one item that can never be read, such as a purchase in a currency that the
-  route does not take, keeps every later answer incomplete. Everything else is still imported at each fetch. But the alert stays, and the window grows until the
-  bank refuses it or cuts the list. The app has no way out of that yet (§ Out of scope of an incomplete answer).
+- **An answer that never becomes complete.** When `importedTo` is not null, the first day of the window does not move, so one item that can never be read, such as a
+  purchase in a currency that the route does not take, keeps every later answer incomplete. Everything else is still imported at each fetch. But the alert stays, and
+  the window grows until the bank refuses it or cuts the list. The app has no way out of that yet (§ Out of scope of an incomplete answer). While `importedTo` is
+  null, the window does not grow, and such an item falls out of it once its day is more than `firstFetchDays` back.
 
 The stored fetch state and the stored raw response keep their form, and nothing that is stored is rewritten.
 
@@ -1361,8 +1373,8 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
 - [ ] PA2 **Import.** After `importStored` of an incomplete answer, the records equal `applyPlan` of the earlier records and the plan of the batch with
       `pendingComplete` false; the events are those of that plan, each with `today`; the balance is saved; both pointers are null; `importedTo` and every other field
       of the state are unchanged; the raw response is still stored. The outcome has the four counts and the reasons in the order of the route. All of it is one commit.
-- [ ] PA3 **Nothing vanishes.** A stored pending record that an incomplete batch leaves out stays `pending` without an event `pending-vanished`, also when the batch has
-      `pendingComplete` true. With the same batch and no reason it becomes `vanished`.
+- [ ] PA3 **Nothing vanishes.** A stored pending record inside the window that matches no item of an incomplete batch stays `pending` without an event
+      `pending-vanished`, also when the batch has `pendingComplete` true. With the same batch, `pendingComplete` true and no reason, it becomes `vanished`.
 - [ ] PA4 **Empty list.** With `incomplete` `[]` the import does the same as without the key: `importedTo` moves, `pendingComplete` counts, and the outcome has no
       key `incomplete`.
 - [ ] PA5 **First import.** With `importedTo` null an incomplete answer leaves it null: `storedImportedTo` gives null, and `storedImportProgress` gives `never-imported` with
@@ -1372,12 +1384,12 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
       conflict it is imported as in PA2.
 - [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
       the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
-- [ ] PA8 **Next window.** In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is not null, also after several of
-      them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
+- [ ] PA8 **Next window.** The clock is not put back here. In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is
+      not null, also after several of them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
 - [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
       `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
 - [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
-      not imported either, `importedTo` stays, and the next fetch covers the days of both.
+      not imported either, and `importedTo` stays. When it is not null, the next fetch covers the days of both; when it is null, the next fetch has the `from` of PA8.
 - [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
       reasons and `leftOut` are in the outcome, beside the counts of the plan.
 - [ ] PA12 **Examples and invariants.** PX1 to PX8 pass as tests, property tests check the invariants below, and every fixture carries `"_synthetic": true`. The
@@ -1396,7 +1408,8 @@ The helpers `fakePages`, `fakeBatch` and `fakeRoute` in `tests/helpers/import-st
 Without the option they do what they do now.
 
 **Approved text that changes** (done in T181, with the mark T182): the comments on `parseTransactions`, `ImportOutcome`, `importedTo` and `StoredImportProgress` in § Schedule; a
-sentence each in §Imported day, §Import progress, step 6 of §Order of a run, §Import of a stored response and before F23; two invariants; the comment on
+sentence or two in §Which dates, §Imported day, §Import progress, step 6 of §Order of a run, §Import of a stored response and before F23; four invariants (the one on
+crashes, the one on `importedTo`, and those on the records and on `storedImportedTo` after `importStored`); `ingest.fetch.first_fetch_days` in § Config options; the comment on
 `FetchBatch.window` in `src/core/SPEC.md`; and a rule in `src/alerts/SPEC.md` §Import that fails or stops. T182 copies the comments into `src/ingest/types.ts`.
 
 ### Invariants of an incomplete answer
@@ -1405,7 +1418,7 @@ sentence each in §Imported day, §Import progress, step 6 of §Order of a run, 
 - An incomplete answer never gives an event `pending-vanished`.
 - For any set of booked items inside a window, and any sequence of incomplete answers that each hold some of them, followed by a complete one with all of them: the
   stored booked records have the same `bookedKey`s, each with the same amount, as after the complete answer alone. This holds with `amount` in `dedup_fields`.
-- Importing the same incomplete answer twice, as two responses, adds nothing the second time.
+- When the same incomplete answer is imported twice on one day, as two responses, the second import has inserted, updated and events 0 and changes no record.
 - For any sequence of complete answers, the stored data and the outcomes are those from before T182.
 
 ### Synthetic examples of an incomplete answer
@@ -1421,7 +1434,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 | PX4 look-alikes | after I1; response 2 of 03-11 with booked 03-11 −4500 "COFFEE 1" once, reasons `["row-limit"]`; then response 3 of 03-12 with it twice, no reasons; both also with the item of I1 | inserted 1; then inserted 1; two records of 03-11, with the ordinals 0 and 1 |
 | PX5 first import | the shared state of I1, reasons `["errors"]` | inserted 1, `incomplete` `["errors"]`; `importedTo` null; progress `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: false }` |
 | PX6 windows | X1; then the route answers with reasons at 03-11 06:05 and at 03-12 06:05, and without at 03-13 06:05 | all three fetches ask for 02-28 to their own day; `importedTo` stays 2026-03-10 until the third is imported, and is then 2026-03-13 |
-| PX7 first windows | empty store; the route answers with reasons at 03-10 06:05 and 16:00 | windows from 2025-12-10 for both; the fetch of 03-11 06:05 starts at 2025-12-11 |
+| PX7 first windows | empty store; the route answers with reasons at 03-10 06:05 and 16:00 | windows from 2025-12-10 for both; the fetch of 03-11 06:05 starts at 2025-12-11. With `firstFetchDays` 1 and answers with reasons at 03-10 06:05 and 03-13 06:05, the windows are 03-09 to 03-10 and 03-12 to 03-13: no fetch asks for 03-11, and `importedTo` is null |
 | PX8 crash | as X5, where the response of 16:00 also has the reasons `["errors", "skipped"]` | at 16:15 `retried` has inserted 1 and `incomplete` `["errors", "skipped"]`, balance `saved`, fetch `not-due`; `importedTo` 2026-03-10; at 16:30 `retried` is null |
 
 ### Out of scope of an incomplete answer
@@ -1567,7 +1580,7 @@ later account of the bank gets the same error for both parts. Trying again would
 
 **"At the next sync time".** The run saves the attempt before it calls the route. So an account that got an error is due again at the next sync time and not at the next
 start of the command, as after every other error (§Order of a run, step 6). That holds for `busy` too: a run that overlaps with one that refreshes can cost some
-accounts one sync time [U: accepted]. The next window covers the days.
+accounts one sync time [U: accepted]. The next window covers the days when `importedTo` is not null (§ Incomplete answer, First import, has the other case).
 
 ### The consent id
 
