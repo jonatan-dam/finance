@@ -62,14 +62,22 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Incomplete answer of `src/ingest/SPEC.md` (approved with T181) was compared with the code. The first session changed nothing in the SPEC, so the runner did not accept it. This session closes the
-  two gaps that were found, with no change in behaviour: PA7 and PX8 have a second crash whose window ends after `importedTo`; "What follows", PA9 and one invariant say what holds for look-alikes with
-  different texts. PA1 to PA12 are copied here. The line in `src/ingest/CLAUDE.md` that said "not built yet" names T182 since the first session. Commits: `T182: hand-off spec`, twice.
-- **Next step:** the spec gate, then the tests phase: tests for PA1 to PA12, PX1 to PX8 (PX8 has two crashes) and each invariant.
-- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `public:check`, `secrets:scan` and
-  `fixtures:check` pass. Types, lint and the format check were not run, because only text changed.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** 46 tests in 5 new files, and the types with their comments in `src/ingest/types.ts`. No approved test changed. Commit: `T182: hand-off tests`.
+  - `src/ingest/incomplete-answer.types.test.ts`: PA1 (both types, the keys of the aggregator route) and the comment of PA12. The lists of exports in `imported-day.test.ts` and
+    `dedup.boundaries.test.ts` already check that `index.ts` has no new name.
+  - `src/ingest/incomplete-answer.import.test.ts`: PA2, PA3, PA4, PA5, PA9 (with look-alikes, also with different texts), PX1 to PX5.
+  - `src/ingest/incomplete-answer.failures.test.ts`: PA6 (each `IngestError` that a batch can cause, another account, `storage`, one and three conflicts) and PA11.
+  - `src/ingest/incomplete-answer.run.test.ts`: PA7 (both crashes of PX8, the second also without reasons), PA8 (PX6, PX7) and PA10.
+  - `src/ingest/incomplete-answer.properties.test.ts`: the five invariants of the section, and those of § Invariants with the mark T182 on the records and on `storedImportedTo`.
+  - Helpers: `fakePages`, `fakeRoute` and `answer` take reasons as an option, as the section allows; without it they do what they did. `partly` is the outcome of an incomplete answer.
+- Proof: 46 tests in 5 files pass with the throwaway implementation. Shown to fail: 30 on the stubs, 14 on 21 deliberate faults, 2 by the type check only. Not checked (names that existed before): 0. Slow
+  (over 1 s): none.
+- **Next step:** the tests gate, then the plan and the implementation. The comment on `FetchBatch.window` in `src/core/types.ts` is left to the implement phase, and a test waits for it. That nothing else in
+  that file changes has no test: the review reads it in the diff.
+- **Failing checks:** `pnpm test`: 30 of the new tests fail until the behaviour is built, as they should; and 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only. Types, lint,
+  `fixtures:check`, `public:check` and `secrets:scan` pass. `pnpm format:check` stops on a placeholder file of the sandbox; Biome on `src` and `tests` passes.
+- **Files changed:** `src/ingest/types.ts`, `src/ingest/incomplete-answer.*.test.ts` (5), `tests/helpers/import-stored.ts`, `tests/helpers/import-run.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It builds only what T181 approves. When that spec differs from this Goal, the spec holds. [U]
@@ -91,3 +99,8 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - The role of the implement phase may not write a `CLAUDE.md`, so the line in `src/ingest/CLAUDE.md` already says "built by T182". It is true once this task is merged. The SPEC already says so. [U]
 - The comments that this task copies are those on `parseTransactions`, `ImportOutcome`, `importedTo` and `StoredImportProgress` into `src/ingest/types.ts`, and the one on `FetchBatch.window` into `src/core/types.ts`. [V]
   (read in § Acceptance criteria of an incomplete answer, "Approved text that changes")
+
+Decided in the tests phase, in an unattended run:
+- The code compiles with the new optional key, and `src/import-command/output.ts` needs no line. [V] (type check of 2026-12-30)
+- The comments in `src/ingest/types.ts` are already those of the SPEC, because the types are the stubs of this phase. [U]
+- PA6 compares two imports of the same stored response: the route gives reasons in one and none in the other. So the stored data can be compared in full. [U]
