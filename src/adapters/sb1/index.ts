@@ -3,9 +3,7 @@
 
 import type { BankProfile } from "../../config/index.js";
 import type {
-  AccountBalance,
   ParsedTransactions,
-  RawBalance,
   RawTransactions,
   Sb1ParseError,
   Sb1ParseRules,
@@ -49,6 +47,7 @@ export { createClient } from "./client.js";
 export { SB1_BALANCE_TYPES, SB1_FIELDS, SB1_UNSTABLE_FIELDS } from "./fields.js";
 export { createHttpClient, MAX_RESPONSE_BYTES } from "./http-client.js";
 export { createSb1Login } from "./login.js";
+export { parseBalance } from "./parse.js";
 export { checkBank } from "./profiles.js";
 export { createSb1Reader } from "./reader.js";
 
@@ -62,14 +61,5 @@ export function parseTransactions(
   profile: BankProfile,
   rules: Sb1ParseRules,
 ): Sb1Result<ParsedTransactions, Sb1ParseError> {
-  throw new Error("not implemented");
-}
-
-/** The balance that the profile's `balance_type` names; "balance" when it names none. Never throws. */
-export function parseBalance(
-  raw: RawBalance,
-  rawRef: string,
-  profile: BankProfile,
-): Sb1Result<AccountBalance, Sb1ParseError> {
   throw new Error("not implemented");
 }
