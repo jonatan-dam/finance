@@ -61,8 +61,9 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the interface stubs of § Public API, and tests for PB1 to PB12 and every invariant. Commit: "T170: hand-off tests". Spec phase before it: "T170: hand-off spec".
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T170-plan.md`, 7 steps, one session of the implementer. Commit: "T170: hand-off plan". Before it: "T170: hand-off spec" and "T170: hand-off tests" (the interface stubs of § Public API, and tests for PB1 to PB12 and
+  every invariant).
 - The test files, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
   - `months`: PB1 (examples E1 and the edges of a whole month) and PB2 (the three reasons, and what is left without counted months).
   - `matching`: PB3 (which field, account numbers, texts, white space, fields without a value, several fields and several matchers).
@@ -76,10 +77,10 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
 - Helpers: `tests/helpers/stored-baseline.ts` (builders and the input of E2) and `tests/helpers/stored-baseline-worlds.ts` (generated inputs, and a reference for the place of a record).
 - Proof: 283 tests in 9 files pass with the throwaway implementation. Shown to fail: 269 on the stubs, 6 on 73 deliberate faults, 8 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
   The proof also stops when no test notices a fault, so each of the 73 faults is noticed by at least one test.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail on the stubs, as they should before the implementation. `pnpm typecheck`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass.
-- **Files changed:** `src/planner-baseline/index.ts`, `src/planner-baseline/types.ts`, the nine test files and two helpers above, `docs/STATUS.md`, this file. Spec phase: `src/planner-baseline/SPEC.md`,
-  `src/planner-baseline/CLAUDE.md`.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/planner-baseline/months.ts`).
+- **Failing checks:** the new tests fail on the stubs, as they should before the implementation. The plan phase changed only text and ran no tests.
+- **Files changed:** plan phase: `docs/tasks/T170-plan.md`, `docs/STATUS.md`, this file. Tests phase: `src/planner-baseline/index.ts`, `src/planner-baseline/types.ts`, the nine test files and two helpers above.
+  Spec phase: `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`.
 
 SPEC-QUESTION: Does `fits-several` also stand on an item when the only record that fits several rules is in a month that the amount does not use (an older month with `newest`, a special month, or a category month that `historyMonths` cuts off)? Recommended: yes, because the note is about which rule took a record, and § Which item a record belongs to names no such limit. No test decides it.
 
@@ -114,6 +115,12 @@ Decided in the tests phase, in an unattended run:
 - For two records with the same id the test accepts a `TypeError` or a `RangeError`: `findLoanPayments` and `matchTransfers` throw different ones, and the SPEC does not say which is called first. [U]
 - "A sum in the result" is read literally: a month that `newest` does not use can be outside the safe range without an error, because `totals` does not hold it. [U]
 - A record of 0 øre is in no number of records, because the SPEC gives a place only to an amount other than 0. [U]
+
+Decided in the plan phase, in an unattended run:
+- Sums are added in `bigint` inside the module and become `Money` only after a check of the range, as `src/reconcile` does. [V] (read in `src/reconcile/compare.ts`) This fits ADR 0002: the result holds only `Money`. [U]
+- The plan is written with the recommended answer to both SPEC-QUESTION lines above. [U]
+- `findLoanPayments` and `matchTransfers` are called only when months are counted. [U]
+- `src/config/SPEC.md` still calls applying the rules a follow-up task. It is outside the scope of this task and stays as it is. [U]
 
 ## Before first use
 - With the user's own data, outside this repository, once the page shows this baseline: check that each rule takes the records it should, and that a payee keeps the same name and account from month to month (also in the
