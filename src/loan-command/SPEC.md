@@ -1163,8 +1163,7 @@ Later pieces, in the order in which they must be built:
 - The payments on each loan, what is unclear and what is missing: specified by T152 and built by T164 (§ Payments, LY1 to LY12).
 - The runbook `docs/runbooks/monthly-loan-balances.md` also describes `payments`: when to run it, how to read its lines, and what to do with an unclear record or a missing payment day (§ Unclear records and missing payments): done by T168.
 - The year-end check: specified by T166 and built by T167 (§ Year-end check, LR1 to LR12), with the function `checkLoanYear` of T165.
-- Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`: enter the balance of 31 December of each loan, wait until an import covers the needed days,
-  find out which loans one pair of figures is for, run `year-end`, and read its lines, with the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels). It also replaces the runbook's words that no command compares the year yet.
+- The runbook `docs/runbooks/monthly-loan-balances.md` also describes `year-end`: the steps for the end of the year, how to read its lines, and the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels): done by T169.
 
 Not part of `year-end`:
 
