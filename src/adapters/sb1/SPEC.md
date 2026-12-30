@@ -418,8 +418,8 @@ Follow-up tasks, in the order in which they must be built:
   `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
 - Specified in T185 and built by T186: `src/import-command/SPEC.md` § Banks on the SB1 route (IB1 to IB12). The import command imports these banks in the same run
   as those at the aggregator.
-- Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, the default, and what it does with an item that the
-  bank's balance counts on a later day than the day on which it was performed (§ The day of a transaction).
+- Specified in T187: `src/reconcile/SPEC.md` § Balance check on the SB1 route. Which balance and which sign the profile names, why the default profile has no
+  `balance_check`, and what the check says when the balance and the list differ. No code changes; the follow-up task for its tests is named there.
 - Follow-up task: SB1 adapter: credit cards (spec). Only after the fact `sb1.personal_client.api.card_transactions` is checked: whether cards are listed, and how they are
   told apart from pension agreements. It does not hold up the other tasks.
 - Follow-up task: Runbook for the SB1 personal client. It completes `docs/runbooks/sb1-personal-client.md`, with the form of the secret and the checks by hand.
@@ -952,7 +952,8 @@ within one day (`src/ingest/SPEC.md` § Keys). By any other date, a day at the e
 | An item arrives whose day is outside the window [?] | Ingest leaves a booked one out until a window covers its day (`src/ingest/SPEC.md` § Pending to booked, step 1a) |
 
 - An item counts in the month in which it was performed, also when the bank books it in the next one.
-- The balance of the bank can count an item on a later day than this one. The balance check can then see a gap for some days (§ Out of scope, balance check).
+- The balance of the bank can count an item on a later day than this one. That alone gives no gap: the balance check goes by the answer that first lists the item as booked, not by its
+  day. A gap opens only when the balance has the item at an earlier or later fetch than that one (`src/reconcile/SPEC.md` § Balance check on the SB1 route, corrected by T187).
 
 <a id="profiles"></a>
 
@@ -983,7 +984,7 @@ whole profile for `profile: null`; it has no other key. The examples are synthet
 | `amount_sign` | `debit_negative` or `debit_positive` | `"debit_negative"` [?], to be checked by hand before the first import | either | `"debit_positive"` |
 | `booking_date_field` | text | `"transaction_date"` | only `transaction_date` | `"transaction_date"` |
 | `balance_type` | text | `"balance"` | a name of `SB1_BALANCE_TYPES`, or absent | `"availableBalance"` |
-| `balance_check` | object | absent, because the sign of a debt is unknown | any; for the balance check (§ Out of scope) | absent |
+| `balance_check` | object | absent, because the sign of a debt is unknown | any; only the balance check reads it, and it is set after the checks by hand of `src/reconcile/SPEC.md` § Balance check on the SB1 route | absent |
 
 **Why no `stable_id_field`.** No id of this route is known to be stable [?]. With one, ingest gives all pending items with the same value one key, and books an item on a
 pending one with the same value without looking at the amount (`src/ingest/SPEC.md` § Keys, and § Pending to booked, step 2.2). With a field such as `description` two
@@ -1080,8 +1081,8 @@ midnight at the start of 2026-03-02 in Norway. In P2 to P5 each value is put in 
 
 - Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
 - Credit cards (§ Out of scope, follow-up task).
-- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer and § SB1 route), and with `balance_check` (the balance
-  check, § Out of scope).
+- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer and § SB1 route), and with `balance_check`
+  (`src/reconcile/SPEC.md` § Balance check on the SB1 route).
 - Checking an amount against the range of ingest (`src/ingest/SPEC.md` § Amounts), which ingest does itself.
 
 ### Open questions of parsing
