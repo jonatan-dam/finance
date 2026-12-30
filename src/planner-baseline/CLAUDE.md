@@ -2,7 +2,7 @@
 
 Purpose: Builds the planner's baseline from the stored records, the entered loan balances, the rules in the config and what was entered by hand, and says where each number comes from.
 Read SPEC.md first. Public API: `src/planner-baseline/index.ts` (nothing else is imported from outside).
-Built: `buildBaseline` (T170). Specified and not built yet: `readBaselineData` and `baselineDebts` (T171, SPEC § Reading and debts, RD1 to RD12).
+Built: `buildBaseline` (T170), and `readBaselineData` and `baselineDebts` (T173, SPEC § Reading and debts, RD1 to RD12).
 
 ## Invariants
 - The budget never looks better than the data: a doubtful expense counts as spending, and doubtful money in skips all rules: it is no income and lowers no cost.
@@ -23,11 +23,11 @@ Built: `buildBaseline` (T170). Specified and not built yet: `readBaselineData` a
 - No real data. Synthetic fixtures only, each with "_synthetic": true.
 
 ## Imports
-- May import: `src/core/index.ts`, `src/config/index.ts`, `src/reconcile/index.ts` (only `matchTransfers` and types), `src/loans/index.ts` (only `findLoanPayments` and types);
-  only types from `src/ingest/index.ts` and `src/planner/index.ts`. Tests may also call `src/planner/index.ts` and `src/facts/index.ts`.
-- For reading and debts (SPEC § Reading and debts) also: `src/ingest/index.ts` (only `storedImportedTo`, `storedRecords` and types), of `src/reconcile/index.ts` also `readStoredBalances`, of `src/loans/index.ts` also
-  `readLoanBalances`, `latestLoanBalance`, `resolveLoanRate`, `scheduleInputFromConfig`, `amortisationSchedule` and `scheduleFromPayment`, and only types from `src/store/index.ts` and
-  `src/facts/index.ts`. The approved import test follows in the tests phase of its code task.
+- May import: `src/core/index.ts` and `src/config/index.ts`; and, besides types, only these functions:
+  - `src/ingest/index.ts`: `storedImportedTo` and `storedRecords`;
+  - `src/reconcile/index.ts`: `matchTransfers` and `readStoredBalances`;
+  - `src/loans/index.ts`: `findLoanPayments`, `readLoanBalances`, `latestLoanBalance`, `resolveLoanRate`, `scheduleInputFromConfig`, `amortisationSchedule` and `scheduleFromPayment`.
+- Only types from `src/store/index.ts`, `src/facts/index.ts` and `src/planner/index.ts`. Tests may also call `src/planner/index.ts`, `src/facts/index.ts` and `src/store/index.ts`.
 - Must not import: `planner-web`, `adapters/sb1`, `adapters/enable-banking`, `tax`, `actual-sync`, `alerts`; never another module's internal files.
 - No package and no `node:` built-in. No I/O but the store that `readBaselineData` is given.
 

@@ -31,10 +31,40 @@ Not in this task:
 - A balance brought forward to today, and dated extra payments or payment holidays in a debt (§ Out of scope there).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/planner-baseline/SPEC.md` § Reading and debts. Examples E4 to E7 and the invariants of the second part are there too; each invariant gets a test.
+
+- [ ] RD1 The result has one entry per configured account, per configured loan and per account of kind `credit_card`, each list in config order. Accounts of every kind, on and off budget, are there.
+      `importedTo`, `records` and `balances` are what `storedImportedTo`, `storedRecords` and `readLoanBalances` give, also for an account that was never imported (null and no records) and a
+      loan without entries (no balances).
+- [ ] RD2 The store calls are made in the order of the table in § Reading, one at a time: none starts before the one before it has answered. No other function of the store is called. For a card without rules
+      `imports.balances` is not called.
+- [ ] RD3 For each store call of each read, all three failures give `storage` with the right `part` and `id`: the call gives an error, throws, or rejects. No later store call is made, the
+      promise never rejects, and the error has exactly its three fields.
+- [ ] RD4 A stored state, record, loan document and card balance that is not valid gives `stored-invalid` with the right `part` and `id`, and no later store call is made. A failure of only the second read of a
+      card's imported day has the part `card-balance`.
+- [ ] RD5 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. The next call gives the new data.
+- [ ] RD6 The balance of a card is right in each row of example E4: the type, the highest number, both signs, 0, and the three reasons for `unknown`. `referenceDate`, `balance_check_from`, the tolerance and the
+      imported day change nothing.
+- [ ] RD7 For each loan the first line of the table in § Debts from the loans that applies decides, also when later ones apply too. A loan with the balance 0 is `paid-off` also without a rate, and a loan with
+      `principal_ore` but without a balance up to `today` is `no-balance`. Each loan is in exactly one list, in config order.
+- [ ] RD8 Each field of a debt is as stated, for a loan with a fixed payment, a serial loan and an annuity with a term, with and without a fee. The remaining months are those on the day of the balance, also
+      with a payment holiday before that day under `extend` and `keep-end`, and extra payments and later holidays change nothing (example E5).
+- [ ] RD9 The rate is that of `today` and not of the day of the balance, from the config and from a fact, and `rate` has the fact's id and its label as stored. No series, no period, an unknown value, a wrong unit and a rate
+      below 0 each give `no-rate` (example E6).
+- [ ] RD10 `term-ended` is decided on `today`. `no-schedule` is given for a payment that does not cover the interest, for more than 1200 remaining months whatever `max_schedule_rows` is, and for an
+      amount outside the safe range; a lower `max_schedule_rows` and `interest_rounding` change nothing (example E5).
+- [ ] RD11 Each wrong use of § Wrong use throws `TypeError` with the name of the argument and without a value, also when the loan it is about would be absent, and `today` is checked first. No argument is changed.
+- [ ] RD12 Example E7: from a store, the three functions in a row give the baseline of E2, and `evaluateScenario` accepts it. `src/planner-baseline/index.ts` exports exactly the names of
+      § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Reading and debts was checked against the code and fits it, so RD1 to RD12 are copied here unchanged. § Errors and wrong use has the two corrections from T170. The lines that said that this part is not built
+  yet are changed, in the SPEC and in `src/planner-baseline/CLAUDE.md`, whose § Imports is one list now. Commit: `T173: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: RD1 to RD12, E4 to E7, a test for each invariant of the second part, a test for each of the two corrections, and the amendments named in § Approved tests that change.
+- **Failing checks:** `pnpm test`: 9 of 17193 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` stops at them here, so the parts after them were run on their own:
+  all pass, as do types, lint and format.
+- **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `docs/tasks/T173-baseline-reading-debts.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T171), so the spec phase copies RD1 to RD12 and corrects only what no longer fits the code. [U]
@@ -43,3 +73,16 @@ Not started.
 - Examples E4 to E7 were worked out by hand and not run, so they stay [L] until the tests phase. If one is wrong, the phase says so and does not bend the code to it.
 - The risk is money: the debts and their rates go into the plan. [U]
 - No new fact, dependency, secret, port or host is needed: the caller passes a store that is open already. [V] (read in § Reading and debts)
+
+Decided in the spec phase, in an unattended run:
+- § Reading and debts fits the code: the signatures, results and errors of the functions it names in `src/ingest`, `src/reconcile`, `src/loans` and `src/store`, and the way the planner builds the schedule of a debt. [V] (read
+  in the code) RD1 to RD12, the invariants and E4 to E7 are unchanged.
+- E4, E5 and E6 were followed once more by hand against `src/reconcile` and `src/loans`, and no difference was found. They were not run, so they stay [L].
+- § Errors and wrong use now has the two corrections. The `TypeError` for a booked record without a booking day comes after `reserved-id` and before `manual-history-empty`, and holds for every configured account, also one that
+  is off budget. [V] (read in `src/planner-baseline/build.ts` and `months.ts`)
+- Recommended for the tests phase: a new test for each of the two corrections, because no approved test decides them. They describe code that exists, so they pass from the start. PB11 keeps its text and its tests. [U]
+- The SPEC and `src/planner-baseline/CLAUDE.md` already say "built by T173", because the branch is merged as a whole. Until the implement phase is done, that is ahead of the code. [U]
+- `src/planner-baseline/CLAUDE.md` § Imports is one list now. The module may import the same as before; new is that its tests may call `src/store`, for a real store in RD5 and RD12. [U]
+- `src/planner-web/SPEC.md` and its `CLAUDE.md` still say "not built yet" about the page; T174 changes that. [U]
+- 12 criteria, not split: T171 decided this. [U]
+- No ADR and no config option is needed. [U]
