@@ -76,7 +76,7 @@ From `src/import-command/SPEC.md` § Banks on the SB1 route, for the code task. 
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; repaired after round 1 of the spec gate, waits for round 2.
+- **Phase and state:** merge gate: status written as merged
 - **Repaired:** the gate named three places that were missing from § Approved text and tests that change. The list of names in `src/consent-command/SPEC.md` § Imports and disk and the open question on
   `never tried` in `src/check-command/SPEC.md` are amended and in the table; IC9 is in the table with a pointer at the rule. A new search, with more wordings, also found: § Input of the run, § Input from
   outside and the comment on `accountLine` (import command); § Out of scope of the check command and of the alerts; two notes in `src/ingest/SPEC.md`; one more rule in `src/import-command/CLAUDE.md`.
