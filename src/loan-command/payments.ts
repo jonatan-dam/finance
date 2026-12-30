@@ -5,7 +5,6 @@ import type { LoanConfig } from "../config/index.js";
 import type { FactIndex } from "../facts/index.js";
 import {
   divideLoanPayments,
-  findLoanPayments,
   type LoanBalance,
   type LoanDays,
   type LoanPaymentMatches,
@@ -14,7 +13,13 @@ import {
 } from "../loans/index.js";
 import { readStored } from "./balances.js";
 import type { CommandRun, ExitCode } from "./output.js";
-import { type AccountRead, type AccountRecords, readAccounts } from "./payment-accounts.js";
+import {
+  accountOf,
+  type AccountRead,
+  type AccountRecords,
+  findPayments,
+  readAccounts,
+} from "./payment-accounts.js";
 import {
   linesOfForm,
   paymentLines,
@@ -42,30 +47,6 @@ export async function payments(
   }
   for (const line of lines) out(line);
   return failed ? 2 : 0;
-}
-
-function accountOf(accounts: ReadonlyMap<string, AccountRead>, loan: LoanConfig): AccountRead {
-  const account = accounts.get(loan.detection.from_account);
-  if (account === undefined) throw new Error("the account of a loan was not read");
-  return account;
-}
-
-/**
- * One search for all loans whose account was read. A loan whose balances cannot be read takes part too: without it, a
- * record that fits two loans would be given to the other one.
- */
-function findPayments(
-  loans: readonly LoanConfig[],
-  accounts: ReadonlyMap<string, AccountRead>,
-): LoanPaymentMatches {
-  const known = loans.filter((loan) => {
-    const account = accountOf(accounts, loan);
-    return account.ok && account.value !== null;
-  });
-  const records = [...accounts.values()].flatMap((account) =>
-    account.ok && account.value !== null ? account.value.records : [],
-  );
-  return findLoanPayments(known, records);
 }
 
 async function reportLoan(

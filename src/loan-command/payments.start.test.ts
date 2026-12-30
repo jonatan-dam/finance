@@ -41,7 +41,7 @@ describe("LY2 arguments and terminal", () => {
     "$args gives 1 and the new usage line",
     async ({ args }) => {
       expect(USAGE).toBe(
-        "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan>",
+        "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan> | year-end <year> <loan> ...",
       );
       const setup = await machine();
       for (const terminal of [true, false])

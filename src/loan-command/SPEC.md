@@ -16,7 +16,7 @@ The command comes in parts, each tested and merged on its own:
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§ Entry file). T150.
 3. The runbook. T151.
 4. The command `payments`, which shows the payments on each loan that were recognised in the stored records (§ Payments). Specified by T152, built by T164.
-5. The command `year-end`, which compares a year's debt and interest with the figures of the pre-filled tax return (§ Year-end check). Specified by T166; no code yet.
+5. The command `year-end`, which compares a year's debt and interest with the figures of the pre-filled tax return (§ Year-end check). Specified by T166, built by T167.
 
 ## Public API (TypeScript signatures)
 
@@ -550,7 +550,7 @@ A changed rule holds from the next run on, also for older records, because nothi
 
 ### Year-end check
 
-Specified by T166; no code yet. A fifth command, `year-end`, puts the debt at the end of a year and the interest of that year next to the two figures that the user of the app reads in the pre-filled tax return. The comparison is
+Specified by T166, built by T167. A fifth command, `year-end`, puts the debt at the end of a year and the interest of that year next to the two figures that the user of the app reads in the pre-filled tax return. The comparison is
 `checkLoanYear` (`src/loans/SPEC.md` § Year-end check). This module reads the data for it, asks for the figures and writes the result as lines. It computes no amount, does not say which side is right, and stores nothing.
 
 `show`, `enter`, `withdraw` and `payments` keep their output.
@@ -833,7 +833,7 @@ New helper functions may be added to the helper files. Comments in these files m
 
 ### Year-end check (T166)
 
-T166 writes no code; its follow-up task builds `year-end` and meets these criteria. The tests work as those of T152. X1 to X10 are the examples below. LC1 to LC12, LE1 to LE12 and LY1 to LY12 still hold, as amended here.
+T166 wrote no code; T167 builds `year-end` and meets these criteria. The tests work as those of T152. X1 to X10 are the examples below. LC1 to LC12, LE1 to LE12 and LY1 to LY12 still hold, as amended here.
 
 - [ ] LR1 (amends LC1 and LY1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the changes of § Payments and § Year-end check: of `src/loans` only the eight named functions and types. No new dependency.
       The test-writer changes the approved tests of "Approved tests that change (T166)" below, only as stated there.
@@ -856,9 +856,9 @@ T166 writes no code; its follow-up task builds `year-end` and meets these criter
 - [ ] LR12 Whole command and properties: the terminal copy gives X10. SIGTERM at each of its two prompts gives code 2, `nothing was compared` as the only line on stderr, and a stdout that ends with that prompt and one line break. The repository's own `main.ts`, started with pipes, gives `year-end needs a terminal`, code 1 and an empty stdout.
       Property tests (fast-check) check every T166 invariant below.
 
-T166 has 12 criteria for one follow-up task. A split would build a command without its result, or a result that nothing shows.
+T166 has 12 criteria in one task, T167. A split would build a command without its result, or a result that nothing shows.
 
-**Approved tests that change (T166).** The test-writer of the follow-up task changes only these, and only as stated. If any other approved test fails, it stops and reports it.
+**Approved tests that change (T166).** The test-writer of T167 changes only these, and only as stated. If any other approved test fails, it stops and reports it.
 
 | Approved test or helper | Change |
 |---|---|
@@ -1162,8 +1162,7 @@ Later pieces, in the order in which they must be built:
 - The runbook `docs/runbooks/monthly-loan-balances.md` describes this command and follows `src/loans/SPEC.md` § What the runbook leaves open: done by T151.
 - The payments on each loan, what is unclear and what is missing: specified by T152 and built by T164 (§ Payments, LY1 to LY12).
 - Follow-up task: Docs: the runbook for monthly loan balances describes the payments command. It adds to `docs/runbooks/monthly-loan-balances.md` when to run `payments`, how to read its lines, and § Unclear records and missing payments.
-- The year-end check: specified by T166 (§ Year-end check, LR1 to LR12), with the function `checkLoanYear` of T165.
-- Follow-up task: Loan command: compare a year with the pre-filled tax return. It builds `year-end` and meets LR1 to LR12.
+- The year-end check: specified by T166 and built by T167 (§ Year-end check, LR1 to LR12), with the function `checkLoanYear` of T165.
 - Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`: enter the balance of 31 December of each loan, wait until an import covers the needed days,
   find out which loans one pair of figures is for, run `year-end`, and read its lines, with the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels). It also replaces the runbook's words that no command compares the year yet.
 
