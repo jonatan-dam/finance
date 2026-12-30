@@ -29,10 +29,44 @@ Not in this task:
 - Any change to the form of the stored fetch state or of a stored raw response.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptance criteria of an incomplete answer. The examples PX1 to PX8 and the invariants are in the same section. No approved test changes.
+
+- [ ] PA1 **Types.** `incomplete` is an optional `readonly string[]` in the result of `BankRoute.parseTransactions` and in the kind `imported` of `ImportOutcome`.
+      `createEnableBankingRoute` still gives exactly the keys `batch` and `leftOut`, and the outcome of a complete answer has exactly the keys it had. `index.ts` exports
+      no new name.
+- [ ] PA2 **Import.** After `importStored` of an incomplete answer, the records equal `applyPlan` of the earlier records and the plan of the batch with
+      `pendingComplete` false; the events are those of that plan, each with `today`; the balance is saved; both pointers are null; `importedTo` and every other field
+      of the state are unchanged; the raw response is still stored. The outcome has the four counts and the reasons in the order of the route. All of it is one commit.
+- [ ] PA3 **Nothing vanishes.** A stored pending record inside the window that matches no item of an incomplete batch stays `pending` without an event
+      `pending-vanished`, also when the batch has `pendingComplete` true. With the same batch, `pendingComplete` true and no reason, it becomes `vanished`.
+- [ ] PA4 **Empty list.** With `incomplete` `[]` the import does the same as without the key: `importedTo` moves, `pendingComplete` counts, and the outcome has no
+      key `incomplete`.
+- [ ] PA5 **First import.** With `importedTo` null an incomplete answer leaves it null: `storedImportedTo` gives null, and `storedImportProgress` gives `never-imported` with
+      the day of the attempt. A complete answer after it gives `imported` with its `window.to`.
+- [ ] PA6 **Failures.** An incomplete answer whose plan gives an `IngestError`, whose batch is for another account, or whose commit fails with `storage` or with three
+      conflicts, has the same outcome and leaves the same stored data as without the reasons: `failed`, no key `incomplete`, and the pointer stays. After one
+      conflict it is imported as in PA2.
+- [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
+      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
+- [ ] PA8 **Next window.** The clock is not put back here. In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is
+      not null, also after several of them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
+- [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
+      `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
+- [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
+      not imported either, and `importedTo` stays. When it is not null, the next fetch covers the days of both; when it is null, the next fetch has the `from` of PA8.
+- [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
+      reasons and `leftOut` are in the outcome, beside the counts of the plan.
+- [ ] PA12 **Examples and invariants.** PX1 to PX8 pass as tests, property tests check the invariants below, and every fixture carries `"_synthetic": true`. The
+      comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** § Incomplete answer of `src/ingest/SPEC.md` (approved with T181) was compared with the code; nothing in it changes. The criteria PA1 to PA12 are copied here, unchanged. The line in
+  `src/ingest/CLAUDE.md` that said "not built yet" now names T182. Commit: `T182: hand-off spec`.
+- **Next step:** the spec gate, then the tests phase: tests for PA1 to PA12, PX1 to PX8 and each invariant, with the two notes for the tests phase under Decisions.
+- **Failing checks:** `pnpm test`, run in three parts: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `public:check`, `secrets:scan` and
+  `fixtures:check` pass. Types, lint and the format check were not run, because only text changed.
+- **Files changed:** `src/ingest/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It builds only what T181 approves. When that spec differs from this Goal, the spec holds. [U]
@@ -40,3 +74,16 @@ Not started.
 - The stored fetch state needs no new field: `importedTo` only stays as it was, so stored data is not rewritten. [L] The spec of T181 confirms this.
 - The risk is money: an imported day that moves too far would leave transactions out for good, and every sum after it would be wrong. [U]
 - No new dependency is needed. [L]
+
+Decided in the spec phase, in an unattended run; each choice is the recommended option:
+- The section was compared with the code of the import, the run, the plan and the keys. It fits, and no rule, criterion or example of it changes. [V] (read on 2026-12-30)
+- 12 criteria, so no split. [V] (read in `src/ingest/SPEC.md` § Acceptance criteria of an incomplete answer)
+- No approved test changes: no test in `src/ingest` or `src/import-command` compares the exact type of the parser's result or of `ImportOutcome`, and the stand-in routes there give no reasons. [V] (searched on
+  2026-12-30) That the code still compiles with the new optional key was not tried, because this role may not change code; the tests phase tries it. [L]
+- For the tests phase: in PX8 the window ends on the day that `importedTo` already has, so PX8 cannot show that `importedTo` stays. The test of PA7 also needs a leftover whose window ends on a later day. [V] (read in
+  the example X5)
+- For the tests phase: the invariant about sets of booked items compares `bookedKey`s and amounts, not whole records. With look-alikes that differ in a field outside `dedup_fields`, the stored text can be that
+  of another one of them. [V] (read in `src/ingest/keys.ts` and `plan.ts`)
+- The role of the implement phase may not write a `CLAUDE.md`, so the line in `src/ingest/CLAUDE.md` already says "built by T182". It is true once this task is merged. The SPEC already says so. [U]
+- The comments that this task copies are those on `parseTransactions`, `ImportOutcome`, `importedTo` and `StoredImportProgress` into `src/ingest/types.ts`, and the one on `FetchBatch.window` into `src/core/types.ts`. [V]
+  (read in § Acceptance criteria of an incomplete answer, "Approved text that changes")
