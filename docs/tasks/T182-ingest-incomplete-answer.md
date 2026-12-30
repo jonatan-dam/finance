@@ -29,7 +29,7 @@ Not in this task:
 - Any change to the form of the stored fetch state or of a stored raw response.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptance criteria of an incomplete answer. The examples PX1 to PX8 and the invariants are in the same section. No approved test changes.
+From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptance criteria of an incomplete answer. PA7 and PA9 are more precise than in T181. The examples PX1 to PX8 and the invariants are in the same section. No approved test changes.
 
 - [ ] PA1 **Types.** `incomplete` is an optional `readonly string[]` in the result of `BankRoute.parseTransactions` and in the kind `imported` of `ImportOutcome`.
       `createEnableBankingRoute` still gives exactly the keys `batch` and `leftOut`, and the outcome of a complete answer has exactly the keys it had. `index.ts` exports
@@ -47,11 +47,13 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
       conflicts, has the same outcome and leaves the same stored data as without the reasons: `failed`, no key `incomplete`, and the pointer stays. After one
       conflict it is imported as in PA2.
 - [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
-      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
+      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null. This is also tested with a stored window that ends after
+      `importedTo` (PX8, the second crash), because only there would a day that moves be seen.
 - [ ] PA8 **Next window.** The clock is not put back here. In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is
       not null, also after several of them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
 - [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
-      `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
+      `window.to`, also with look-alikes on one day (PX4). An item is missing when its `bookedKey` is not stored; look-alikes with different texts follow the rule of
+      that name in "What follows". The balance of each response is saved for its own day.
 - [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
       not imported either, and `importedTo` stays. When it is not null, the next fetch covers the days of both; when it is null, the next fetch has the `from` of PA8.
 - [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
@@ -61,12 +63,13 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
 
 ## Progress / hand-off (written by /end-session)
 - **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Incomplete answer of `src/ingest/SPEC.md` (approved with T181) was compared with the code; nothing in it changes. The criteria PA1 to PA12 are copied here, unchanged. The line in
-  `src/ingest/CLAUDE.md` that said "not built yet" now names T182. Commit: `T182: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for PA1 to PA12, PX1 to PX8 and each invariant, with the two notes for the tests phase under Decisions.
-- **Failing checks:** `pnpm test`, run in three parts: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `public:check`, `secrets:scan` and
+- **Done:** § Incomplete answer of `src/ingest/SPEC.md` (approved with T181) was compared with the code. The first session changed nothing in the SPEC, so the runner did not accept it. This session closes the
+  two gaps that were found, with no change in behaviour: PA7 and PX8 have a second crash whose window ends after `importedTo`; "What follows", PA9 and one invariant say what holds for look-alikes with
+  different texts. PA1 to PA12 are copied here. The line in `src/ingest/CLAUDE.md` that said "not built yet" names T182 since the first session. Commits: `T182: hand-off spec`, twice.
+- **Next step:** the spec gate, then the tests phase: tests for PA1 to PA12, PX1 to PX8 (PX8 has two crashes) and each invariant.
+- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18574 pass. `public:check`, `secrets:scan` and
   `fixtures:check` pass. Types, lint and the format check were not run, because only text changed.
-- **Files changed:** `src/ingest/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It builds only what T181 approves. When that spec differs from this Goal, the spec holds. [U]
@@ -76,14 +79,15 @@ From `src/ingest/SPEC.md` § Incomplete answer (specified in T181), § Acceptanc
 - No new dependency is needed. [L]
 
 Decided in the spec phase, in an unattended run; each choice is the recommended option:
-- The section was compared with the code of the import, the run, the plan and the keys. It fits, and no rule, criterion or example of it changes. [V] (read on 2026-12-30)
+- The section was compared with the code of the import, the run, the plan and the keys. It fits, and no behaviour in it changes. [V] (read on 2026-12-30)
+- The comparison found two gaps in the text of the section. The first session only noted them here; the SPEC now closes them. The wording is the recommended one. [U]
+  - In PX8 the window ended on the day that `importedTo` already had, so a wrong move of that day would have passed. PX8 has a second crash, on 03-11, and PA7 asks for it. [V] (read in the example X5 and in
+    `src/ingest/import-stored.ts`)
+  - "Adds only what was missing" did not say what happens to look-alikes of one day with different texts. Both records can end with the text of the same item, with an event `booked-changed`. "What follows" now
+    says so, and PA9 and the invariant about sets of booked items refer to it. [V] (read in `src/ingest/keys.ts` and `src/ingest/plan.ts`)
 - 12 criteria, so no split. [V] (read in `src/ingest/SPEC.md` § Acceptance criteria of an incomplete answer)
 - No approved test changes: no test in `src/ingest` or `src/import-command` compares the exact type of the parser's result or of `ImportOutcome`, and the stand-in routes there give no reasons. [V] (searched on
   2026-12-30) That the code still compiles with the new optional key was not tried, because this role may not change code; the tests phase tries it. [L]
-- For the tests phase: in PX8 the window ends on the day that `importedTo` already has, so PX8 cannot show that `importedTo` stays. The test of PA7 also needs a leftover whose window ends on a later day. [V] (read in
-  the example X5)
-- For the tests phase: the invariant about sets of booked items compares `bookedKey`s and amounts, not whole records. With look-alikes that differ in a field outside `dedup_fields`, the stored text can be that
-  of another one of them. [V] (read in `src/ingest/keys.ts` and `plan.ts`)
 - The role of the implement phase may not write a `CLAUDE.md`, so the line in `src/ingest/CLAUDE.md` already says "built by T182". It is true once this task is merged. The SPEC already says so. [U]
 - The comments that this task copies are those on `parseTransactions`, `ImportOutcome`, `importedTo` and `StoredImportProgress` into `src/ingest/types.ts`, and the one on `FetchBatch.window` into `src/core/types.ts`. [V]
   (read in § Acceptance criteria of an incomplete answer, "Approved text that changes")
