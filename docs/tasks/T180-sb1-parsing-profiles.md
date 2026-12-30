@@ -56,11 +56,33 @@ the criteria.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate.
+- **Phase and state:** tests phase done; waits at the tests gate.
+- **Done in the tests phase:** the types of § Types of parsing and profiles, stubs of the three functions and the three constants (the constants are empty lists), and tests for SP1 to SP11 with the
+  examples P1 to P9 and every invariant. Commit: `T180: hand-off tests`. The tests, all in `src/adapters/sb1`:
+  - `sb1.parse.shape.test.ts`: SP1 (P1, the ends of `rowLimit`, any texts, and the texts that the reader of T177 makes).
+  - `sb1.parse.items.test.ts`: SP2 (P2), SP3 (P3, and the ends of the range of `Money`) and SP4 (P4).
+  - `sb1.parse.dates.test.ts`: SP5 (P5, four time zones of the process, and any instant from 2000 to 2099 against the rule for summer time).
+  - `sb1.parse.fields.test.ts`: SP6 (P6).
+  - `sb1.parse.batch.test.ts`: SP7 (P7, and the order of the reasons) and SP8.
+  - `sb1.parse.balance.test.ts`: SP9 (P8).
+  - `sb1.profiles.test.ts`: SP10 (P9, and the order of the checks).
+  - `sb1.parse.secrets.test.ts`: SP11, secrecy, and nothing sent or printed at run time.
+  - `sb1.parse.properties.test.ts`: the invariants of parsing, for generated answers.
+  - `sb1.parse.types.test.ts`: SP11, the types; the type check decides these.
+  - `sb1.wiring.test.ts` (approved, changed as the SPEC says): SP11, the names that `index.ts` exports. Its tests on imports, `node:fs`, the global `fetch` and the fixtures cover the new files as they are.
+- Proof: 280 tests in 11 files pass with the throwaway implementation. Shown to fail: 268 on the stubs, 2 on 28 deliberate faults, 4 by the type check only. Not checked (names that existed before): 6.
+  Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** on the stubs the new tests fail, as they must. The proof ran all tests of the repository and found no failure that the base commit does not have too (known: B11 and B14 in
+  `src/actual-sync`, in the AI sandbox only). `pnpm typecheck`, `lint`, `fixtures:check`, `public:check` and `secrets:scan` pass. `pnpm format:check` finds nothing to format, but reports a file
+  that the AI sandbox puts in the folder.
+- **Files changed in the tests phase:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the eleven test files above, `tests/helpers/sb1-parse.ts`, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: What does `checkBank` give for a profile with `pending_has_stable_id` true and no `stable_id_field`? The table of § Profiles says "only `false`", but none of the six steps refuses it. No test covers it. Recommended: no check of its own, because the config already refuses such a profile.
+
+Earlier, in the spec phase:
 - **Done:** the criteria SP1 to SP11 are copied here, unchanged. The SPEC says in § Fetching that a list of accounts that is JSON but nested too deeply gives "json" for the balance, and the lines that
   called this part a follow-up task now name T180. Commit: `T180: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for SP1 to SP11 with the examples P1 to P9 and the invariants, and the two approved tests that the SPEC names.
-- **Failing checks:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18294 pass. `pnpm public:check` and `pnpm secrets:scan` pass. Types, lint
+- **Checks in the spec phase:** `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync`, known to fail in the AI sandbox only; the other 18294 pass. `pnpm public:check` and `pnpm secrets:scan` pass. Types, lint
   and the format check were not run, because only text changed.
 - **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `docs/STATUS.md`, this file.
 
@@ -82,6 +104,12 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
   test was not run)
 - For the plan: `isObject` in `src/adapters/sb1/json.ts` is true for a `JsonNumber`. If the parser uses that reader, an item `7` must still give "shape" (P1). [V] (read in the code)
 - The role of the implement phase may not write a SPEC or `CLAUDE.md`, so their lines already say "built by T180". They are true once this task is merged. [V] (read in `.claude/roles.json`)
+
+Decided in the tests phase, in an unattended run:
+- No new fixture: the window and the account come from `fixtures/adapters/sb1/fetching.json`, as the SPEC says, and the invented answers are JSON texts in `tests/helpers/sb1-parse.ts`, because the text of a
+  number matters. [U]
+- The set `TECHNICAL` in `sb1.invariants.test.ts` is unchanged: the SPEC lets it grow only if `data/` has one of the three years as a value, and none was found. [L] (searched on 2026-12-30)
+- Cases beyond the examples follow from the text of § Parsing and § Profiles, for example a year of five digits, `rowLimit` `1e2`, and `currencyAmount` beside an empty `currencyCode`. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, before the first import: the points of § Open questions of parsing, the sign of money out first. Only the rule is reported,

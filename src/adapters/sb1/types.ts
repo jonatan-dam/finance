@@ -1,7 +1,10 @@
-// Types of the SB1 adapter (SPEC.md § Adapter interface and § Types of fetching): login, tokens, HTTP client
-// and fetching.
+// Types of the SB1 adapter (SPEC.md § Adapter interface, § Types of fetching and § Types of parsing and
+// profiles): login, tokens, HTTP client, fetching, parsing and profiles.
 
-import type { IsoDate } from "../../core/index.js";
+import type { FetchBatch, IsoDate } from "../../core/index.js";
+
+/** Re-exported unchanged from core. */
+export type { AccountBalance, FetchBatch, FetchedTransaction } from "../../core/index.js";
 
 export type Sb1Result<T, E> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: E };
@@ -200,4 +203,56 @@ export type Sb1Reader = {
     readonly link: AccountLink;
     readonly window: { readonly from: IsoDate; readonly to: IsoDate };
   }): Promise<AccountFetch>;
+};
+
+// ---- Parsing and profiles (SPEC.md § Types of parsing and profiles) ----
+
+/** Why an answer does not count as complete. */
+export type Sb1Incomplete = "errors" | "row-limit" | "skipped";
+
+/** An item that was left out because it cannot be read with certainty. `index` counts from 0. */
+export type SkippedItem = {
+  readonly index: number;
+  readonly reason: "status" | "amount" | "currency" | "date";
+};
+
+/** What a stored answer with transactions gives. */
+export type ParsedTransactions = {
+  readonly batch: FetchBatch;
+  /** Empty only for a complete answer. Else the caller must not count the window as imported (§ Incomplete answers). */
+  readonly incomplete: readonly Sb1Incomplete[];
+  /** In the order of the answer. */
+  readonly skipped: readonly SkippedItem[];
+};
+
+/** No variant holds text of an answer. `parseTransactions` gives only the first one. */
+export type Sb1ParseError =
+  | { readonly kind: "invalid-response"; readonly detail: "json" | "shape" }
+  | { readonly kind: "unsupported-currency" }
+  | { readonly kind: "invalid-amount" }
+  | { readonly kind: "missing-balance-type"; readonly balanceType: string };
+
+/** Why a bank or its profile cannot be used on this route. `bank` is the id of the bank in the config. */
+export type Sb1SetupError =
+  | { readonly kind: "wrong-adapter"; readonly bank: string }
+  | { readonly kind: "profile-not-found"; readonly bank: string; readonly profileId: string }
+  /** The setting names something that this route does not deliver, or cannot use there. */
+  | {
+      readonly kind: "unknown-field";
+      readonly profileId: string;
+      readonly setting: string;
+      readonly field: string;
+    }
+  /** The setting needs a value that stays the same, and this one is not known to. */
+  | {
+      readonly kind: "unstable-field";
+      readonly profileId: string;
+      readonly setting: string;
+      readonly field: string;
+    };
+
+/** What the caller knows from facts, and the parser cannot see in an answer. */
+export type Sb1ParseRules = {
+  /** True only when it is known that an answer lists every current pending item. */
+  readonly pendingComplete: boolean;
 };
