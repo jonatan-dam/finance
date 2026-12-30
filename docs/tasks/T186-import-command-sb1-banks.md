@@ -63,39 +63,15 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, tests and plan phases done. The plan is `docs/tasks/T186-plan.md` (7 steps, one open question with a recommended answer) and is ready for the plan gate.
-- **Tests phase:** the tests gate said no once (T1, T3 and T4), and all three are repaired.
-- **Repaired after the first tests gate** (last commit "T186: hand-off tests"):
-  - T1: the new `run.sb1.two-banks.test.ts` has two SB1 banks with different client ids, secrets, tokens and accounts. IB3: each `POST` has the client and the refresh token of its own bank, and each `GET` the token of that refresh.
-    IB4 and IB5: with a `bank_key`, secret or stored document of one bank that is wrong, the other SB1 bank and the aggregator bank are imported completely, with the bank without the problem first and last in the config.
-    IB9: the lines about a new login of two banks. The two tests with a second SB1 bank moved here from `run.sb1.problems.test.ts`.
-  - T1, the invariant: the first property test of `run.sb1.properties.test.ts` also compares a second SB1 bank: its lines, whole requests, stored data and stored access.
-  - T3: the clocks there are also set back, or give one reading that is no valid date. The problems of the aggregator bank are now all of § One bank, and those of the SB1 bank include the overlap and a refused secret.
-  - T4: the test of the daily limit counts for each account and each limit apart. Each of the six must be reached, and no command may be a refusal.
-- **Done** (commits "T186: hand-off tests"). New test files in `src/import-command`:
-  - `run.sb1.examples.test.ts`: IX1 to IX12 (IB12, and the examples that IB3 to IB10 name).
-  - `run.sb1.import.test.ts`: IB2, IB3, and IB8 for whole commands with the fact on pending items.
-  - `run.sb1.problems.test.ts`: IB4 to IB7. `run.sb1.two-banks.test.ts`: IB3, IB4, IB5 and IB9 with two SB1 banks.
-  - `run.sb1.codes.test.ts`: IB9 and IB10. `output.sb1.test.ts`: IB8 and IB9 for `accountLine` and `needsAttention`.
-  - `run.sb1.secrets.test.ts`: IB11.
-  - `run.sb1.properties.test.ts`: § Invariants of the SB1 route (IB12). `entry.sb1.test.ts`: IX13 to IX15 (IB12).
-  - `tests/helpers/import-command-sb1.ts`: the setup of the examples, and a fake bank that takes each refresh token once and only its last access token.
-- Proof of the files changed in this round: 56 tests in 3 files pass with the throwaway implementation. Shown to fail: 56 on the stubs, 0 on 6 deliberate faults, 0 by the type check only. Not checked: 0.
-- Proof of the whole branch against `main`: 321 tests in 17 files pass with the throwaway implementation. Shown to fail: 133 on the stubs, 92 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 96. Slow (over 1 s):
-  five, each with a time limit of its own or in a file that had it before: IX15, IE11 with 1 MiB of lines, the two property tests of `run.properties.test.ts`, and the first one of `run.sb1.properties.test.ts`.
-- From the session before, and one repair: the interface stub (`randomBytes`), and every row of the second table of § Approved text and tests that change:
-  - `import-command.exports.test.ts`: IB1 (the fields, each required; the allowed imports with `src/adapters/sb1` and `node:crypto`; the six names of `src/consent-command`).
-  - `run.refusals.test.ts`: IC3 as amended (accounts only at an SB1 bank, without a facts file: refused).
-  - `run.examples.test.ts`: N7. `run.output.test.ts`: IC9 and IC10 as amended. `run.failures.test.ts`: IC11 with an SB1 bank without settings. `run.properties.test.ts`: `no-route` is gone.
-  - `entry.start.test.ts`: IE3 as amended. `entry.stand-in.test.ts`: the fields of IE11, and `randomBytes` of IB12.
-  - `tests/helpers/import-command.ts`: `command` passes `randomBytes` (`Over` can replace it) and knows the line forms of the SB1 route. After each command it checks that an aggregator bank's stored consent is unchanged,
-    that an SB1 bank's changed only when `http` got a request for one (`isSb1Request`), and the rules for a line about a new login. `withBankA` still has no `adapters.sb1`, for N7.
-  - The repair: in `run.output.test.ts` a helper of IC10 looked for the line of `acc-005` at a fixed place, which is wrong when `bank-a` comes first; it now takes the last line.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** the new tests fail without the code, as they should: 133 of the 405 in `src/import-command` (run again in the plan phase). In the tests phase: `pnpm typecheck`, `pnpm fixtures:check` and `pnpm test:prove` pass; the last one also runs lint and all other tests, and found no failure that the
-  base commit does not have. `pnpm format:check` passes too. `pnpm check` was not run as a whole.
-- **Files changed:** in the plan phase `docs/tasks/T186-plan.md`, `docs/STATUS.md` and this file. In the tests phase `src/import-command/types.ts`, the test files above, `tests/helpers/import-command.ts`, `tests/helpers/import-command-sb1.ts`, `docs/STATUS.md`, this file. In the spec phase: the SPEC files of
-  six modules and `src/import-command/CLAUDE.md`.
+- **Phase and state:** implement phase done; all 7 steps of `docs/tasks/T186-plan.md` are built. No approved test, helper, fixture or SPEC was changed in this phase.
+- **Done:** commits "T186: pass random bytes to the import command" (step 1) and "T186: import the banks on the SB1 route" (steps 2 to 6). The SB1 banks are prepared in the new `sb1-bank.ts`; `banks.ts` handles the
+  banks of both adapters in config order, and `no-route` is gone from the source.
+- **Next step:** the reviews (`/review-task`, `/security-pass`) and the merge gate. Places to look at first: a bank with a problem keeps a route whose `access` and reader only reject, and `loginLine` in `sb1-bank.ts` chooses the
+  line about a new login.
+- **Failing checks:** `pnpm check` was not run as one command, because it stops at the known sandbox failures; its parts were run one by one, with the main test suite in two shards. All 405 tests in `src/import-command` pass, and so do the type check, lint,
+  format, tool tests, golden tests, fixtures, secrets and public check. In the main suite 9 tests fail, all of B11 and B14 in `src/actual-sync`: the failures that `docs/STATUS.md` names as seen in the AI sandbox only. This branch does not touch that
+  module. Not checked: that they pass outside the sandbox with this branch; CI shows it.
+- **Files changed:** `src/import-command/types.ts`, `main.ts`, `output.ts`, `start.ts`, `banks.ts`, `command.ts`, `bank-setup.ts` (new) and `sb1-bank.ts` (new), all in that folder; `docs/STATUS.md` and this file.
 
 ## Decisions and assumptions (with labels)
 - It is one task, as § Out of scope of this section says: the entry file gets one field, and without it the program does not compile. The section has 12 criteria, the most that one task may have. [V] (read on 2026-12-30)
@@ -120,6 +96,11 @@ Decided in the tests phase:
 Decided in the plan phase:
 - After `stored-invalid` in step 4, the line with `revoke --forget` comes only when an account of the bank has `bank-problem` in its line, and not when all of them are, for example, `stopped`. The SPEC does not say it apart, and
   no test covers it. [U]
+
+Decided in the implement phase:
+- Steps 2 to 6 of the plan are one commit and not five, because the files depend on each other: `options` that can be null and the removed `no-route` line do not compile without the new `banks.ts` and `command.ts`. The
+  checks named in those steps were run together afterwards. [U]
+- `BankSetup` also carries `ingest.fetch`, which the start has already checked, for the overlap of the route. [U]
 
 ## Before first use
 - By the user of the app, on the production machine and outside this repository, once the login scope and the row limit are known facts and a login was given: one import of an SB1 bank, and a second one at once. T188 puts
