@@ -580,7 +580,7 @@ export async function renewalWorld(
 export type Asked = {
   readonly prompt: string;
   readonly hidden: boolean;
-  /** The state that this run sent with `POST /auth`. */
+  /** The state that this run sent with `POST /auth`, or that is in the address it printed for an SB1 bank (T178). */
   readonly state: string;
 };
 /** One prepared answer: the text, null, or a function that may change the world first or throw. */
@@ -701,6 +701,8 @@ export async function give(
     interactive: o.interactive ?? true,
     out: (line) => {
       out.push(line);
+      if (args[1] === "bank-a" && isAddress(out, out.length - 1))
+        state = new URL(line).searchParams.get("state") ?? "";
       timeline.push(`out ${line}`);
       o.out?.(line);
     },
@@ -765,7 +767,7 @@ export async function give(
     problems.push("the store is still open");
   if (o.answer === undefined && asked.length < answers.length)
     problems.push(`only ${String(asked.length)} of ${String(answers.length)} answers were used`);
-  if (o.forms !== false) problems.push(...wrongLines(args[0] === "give", out, err));
+  if (o.forms !== false) problems.push(...wrongLines(args, out, err));
   problems.push(...leaks(w, storedBefore, out, err, asked));
   expect(problems).toEqual([]);
 
@@ -887,11 +889,12 @@ export const OTHER_OUT_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: removed from the store$`),
   new RegExp(`^${ID}: sessions that may be open until ${TIME}: ${N}$`),
 ];
+const LASTS_FORM = new RegExp(
+  `^${ID}: access that the app no longer uses may last until ${TIME}; end it at the bank by hand$`,
+);
 /** The lines of these commands that only an SB1 bank or its document can give (T156). */
 export const SB1_OUT_FORMS: readonly RegExp[] = [
-  new RegExp(
-    `^${ID}: access that the app no longer uses may last until ${TIME}; end it at the bank by hand$`,
-  ),
+  LASTS_FORM,
   new RegExp(`^${ID}: checked, active after the end that the app counts$`),
 ];
 /** A document of the other route, which every command can find (T156). */
@@ -931,6 +934,40 @@ export const SB1_ERR_RUN_FORMS: readonly RegExp[] = [
   new RegExp(`^${ID}: check failed: fact-(unknown|invalid) [a-z0-9_]+([.][a-z0-9_]+)+$`),
   OTHER_ROUTE_FORM,
 ];
+/** The lines of a `give` for an SB1 bank that has passed § Start (T178). None of them is about a session. */
+const SB1_GIVE_OUT_FORMS: readonly RegExp[] = [
+  new RegExp(
+    `^${ID}: approving can end the consent in use at once; finish the renewal to keep imports going$`,
+  ),
+  new RegExp(`^${OPEN_THIS}$`),
+  new RegExp(`^${ID}: (usable until|expired on) ${TIME}$`),
+  new RegExp(`^${ID}: no consent$`),
+  new RegExp(`^${ID}: ${ID} (linked|not linked)$`),
+  LASTS_FORM,
+];
+const SB1_GIVE_ERR_RUN_FORMS: readonly RegExp[] = [
+  /^call exchange-code, status ([1-5][0-9]{2}|-), attempt 1$/,
+  // Only the GET is sent again: `max_retries` of the config is 2.
+  /^call accounts, status ([1-5][0-9]{2}|-), attempt [1-3]$/,
+  new RegExp(`^${ID}: (start|exchange|listing the accounts) failed: ${KIND}$`),
+  /^the pasted text is not usable: (wrong-address|other-attempt|not-approved|no-code)$/,
+  new RegExp(`^${ID}: stopped before the exchange$`),
+  new RegExp(`^${ID}: not saved: (conflict|storage|stored-invalid)$`),
+  new RegExp(
+    `^${ID}: ${N} accounts (in another currency|without an id|that this route cannot import, such as credit cards)$`,
+  ),
+  new RegExp(
+    `^${ID}: the bank reported errors with the list of accounts; an account can be missing$`,
+  ),
+  new RegExp(`^${ID}: not linked: (nothing-to-link|not-linked|stopped)$`),
+  new RegExp(`^${ID}: the consent that imports use was not changed$`),
+  new RegExp(`^${ID}: the stored consent cannot be read: (storage|stored-invalid)$`),
+  LASTS_FORM,
+];
+/** The refusals that only an SB1 bank can give (T178). */
+const SB1_REFUSAL_FORMS: readonly RegExp[] = [
+  new RegExp(`^${ID}: (adapters[.]sb1|bank_key) is not set$`),
+];
 /** § Messages. */
 const REFUSAL_FORMS: readonly RegExp[] = [
   /^usage: give <bank> \| status \[--check\] \| revoke \[--forget\] <bank>$/,
@@ -958,9 +995,22 @@ const OTHER_ERR_FORMS: readonly RegExp[] = [
 /** The bank's address is the line after `OPEN_THIS`; it is the only line without a form. */
 const isAddress = (out: readonly string[], i: number): boolean => out[i - 1] === OPEN_THIS;
 
-function wrongLines(isGive: boolean, out: readonly string[], err: readonly string[]): string[] {
-  const outForms = isGive ? OUT_FORMS : [...OTHER_OUT_FORMS, ...SB1_OUT_FORMS];
-  const errForms = isGive ? ERR_FORMS : OTHER_ERR_FORMS;
+type Forms = { readonly out: readonly RegExp[]; readonly err: readonly RegExp[] };
+/** The forms of a command's lines; those of `give` differ for an SB1 bank, which is always `bank-a` here (T178). */
+function formsOf(args: readonly string[]): Forms {
+  if (args[0] !== "give")
+    return { out: [...OTHER_OUT_FORMS, ...SB1_OUT_FORMS], err: OTHER_ERR_FORMS };
+  if (args[1] !== "bank-a") return { out: OUT_FORMS, err: ERR_FORMS };
+  const err = [...SB1_GIVE_ERR_RUN_FORMS, ...SB1_REFUSAL_FORMS, ...REFUSAL_FORMS];
+  return { out: SB1_GIVE_OUT_FORMS, err };
+}
+
+function wrongLines(
+  args: readonly string[],
+  out: readonly string[],
+  err: readonly string[],
+): string[] {
+  const { out: outForms, err: errForms } = formsOf(args);
   const wrongOut = out.filter((l, i) => !isAddress(out, i) && !outForms.some((f) => f.test(l)));
   const wrongErr = err.filter(
     (l) => !l.startsWith(PREFIX) || !errForms.some((f) => f.test(l.slice(PREFIX.length))),

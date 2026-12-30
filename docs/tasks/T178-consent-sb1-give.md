@@ -67,7 +67,22 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** tests phase in progress: all tests but the property tests are written; not proven yet.
+- **Tests written:**
+  - `sb1-reader-options.test.ts`: SL14 (Q1 to Q8).
+  - `sb1-give.examples.test.ts`: SL10 (W1, W2, W9, W10, W12, W15, the address, the pastes, the questions, the saves).
+  - `sb1-give.failures.test.ts`: SL11 (the refusals and their order, W3 to W8, W11, W13, W14, W16, W17, stops, conflicts), SL15 (errors of
+    the exchange, exceptions, R20, R21).
+  - `sb1-give.secrets.test.ts`: SL12 (the runs with markers). `sb1-refresh.between.test.ts`: SL16 (F16 to F18).
+  - Changed as the SPEC's table says: `consent-command.exports.test.ts` (CC1), `give.refusals.test.ts` (CC2: `bank-a` left the list),
+    `sb1-commands.test.ts` (the block "SL13 give for an SB1 bank" is gone), and the helpers `consent-give.ts`, `consent-sb1.ts` and
+    `consent-sb1-commands.ts`; new helper `consent-sb1-give.ts`, which has the examples as data.
+- **Next step (tests phase):** 1. write `sb1-give.properties.test.ts`: § Invariants of this section with `give` in the sequences, among them the
+  four that T178 adds; `sb1-commands.properties.test.ts` stays as it is and is the pattern. 2. Run `pnpm test:prove` until it prints `Proof:`
+  and add that line here. 3. Bring `docs/STATUS.md` up to date (it still says that the spec gate is next).
+- **Failing checks (tests phase):** `pnpm test:prove` gives no `Proof:` line yet. In its last run before this hand-off every new test passed, and
+  lint then stopped it; whether each test can also fail has not been shown yet.
+- **Before this phase:** the spec phase, below.
 - **Done:** `T178: hand-off spec`: the five open points of the goal are settled in § The commands for an SB1 bank, § Options of the reader and § Details of give (T178); SL10 to SL13 brought up to date, SL14 to SL16, the
   examples Q1 to Q8, W9 to W17, R20, R21 and F16 to F18 added, W1 to W3 corrected.
 - **Next step:** the tests phase, with the approved tests and helpers that § Existing rules and tests that change gives to "Give (T178)".
