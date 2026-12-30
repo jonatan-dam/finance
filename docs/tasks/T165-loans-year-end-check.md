@@ -27,10 +27,33 @@ Not in this task:
 - The tax effect of the interest (roadmap G11).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic examples, § Invariants). In the examples the divisions come from `divideLoanPayments`, and not from hand-made objects.
+
+- [ ] YC1 Exports and imports (adds to the list of LP1): `src/loans/index.ts` also exports `checkLoanYear` and the eight types of § Year-end check with exactly those
+      signatures, and nothing else. Imports stay as in N10, and the rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for the new code. The
+      tests phase changes two approved tests, only as stated in "Approved tests that change (T153)" of the SPEC.
+- [ ] YC2 Comparison: YE1 to YE4 give the stated amounts and differences, app − tax return, with both figures, one and none. The whole result of YE1 deep-equals the stated object.
+- [ ] YC3 Figures that are refused: YE5 gives the stated errors, `debt` before `interest`. An error has no key but `kind` and `field`.
+- [ ] YC4 Several loans: YE6 and YE7 give the stated sums and lists in the order of `loans`. One loan with an unknown amount makes that sum and its difference null, and
+      leaves the other amount and the elements of the other loans as they are.
+- [ ] YC5 Debt: YE8 to YE11 give the stated debt: no balance, only one in January, a payment after the newest balance, and a record after the balance that counts.
+- [ ] YC6 Gaps: YE12 to YE16 give the stated interest and gaps, in the order of the table, and `complete` false.
+- [ ] YC7 Needed days: YE17 to YE22 give the stated `not-covered` and `missing` gaps or none: the last and the first needed day, `days` null, and a payment day before the year.
+- [ ] YC8 Unknown and 0: YE23 to YE26 give the stated reasons, or an interest of 0 without a gap.
+- [ ] YC9 The day of the payment decides: YE27 gives the stated interest for both years.
+- [ ] YC10 Fee and rates: YE28 gives the stated `fee`, and `rates` with ids and labels in that order. A loan with a config rate has one element (YE1), and a loan with no `estimated` division in the
+      year has none (YE26).
+- [ ] YC11 Wrong arguments and privacy: each `TypeError` of "Thrown errors of the year-end check" is thrown, with a message that holds none of the values, also with a figure that would be refused. With
+      distinctive markers in the record ids, the account ids, the nicknames and the three matchers, no marker is in a message or in a result.
+- [ ] YC12 Properties: the function changes no argument and accepts frozen ones. Property tests (fast-check) check every T153 invariant of the SPEC over the generated loans, records and balances of LP12, with 1 to 3 loans in
+      the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** YC1 to YC12 copied from the approved section; the section compared with the code of `src/loans` and with the three readings of 2026-12-29; wording that no longer fitted corrected (commit "T165: hand-off spec").
+- **Next step:** the spec gate, then the tests phase. It confirms YE1 to YE28 with the existing functions and stops if one differs.
+- **Failing checks:** none known; no code or data changed, and `pnpm check` was not run.
+- **Files changed:** `src/loans/SPEC.md`, `src/loans/CLAUDE.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T153), so the spec phase only copies YC1 to YC12 and corrects what no longer fits the code. [U]
@@ -40,3 +63,13 @@ Not started.
 - YE1 to YE28 were worked out by hand and not run. [L] (task file of T153) The tests phase confirms them with the existing functions, and stops if one differs.
 - It does not wait for T164: the function takes all data as arguments, and the two tasks change different modules. [U]
 - The risk is money, although `src/loans` may have tasks with normal risk: the function compares amounts of debt and interest. [U]
+
+Decided in the spec phase, in an unattended run:
+- § Year-end check fits the code: `yearEndLoanBalance`, `totalLoanPayments`, `missingLoanPayments`, `divideLoanPayments` and `resolveLoanRate` have the signatures and rules that it uses, and the two approved tests that it names have the stated titles and
+  numbers (21 runtime names and 34 types today). [V] (read in the code and the tests) No rule, criterion, invariant or example was changed.
+- YE1 to YE28 were followed once more by hand through the code, and no difference was found. They were still not run, so they stay [L] until the tests phase.
+- The readings of 2026-12-29 (`docs/facts-log.md`) are cases of the table in § The differences, or a part or a mix of them: interest by period, except interest that is due and not paid; some fees; debt with interest that is due and not paid; whole kroner; a shared loan
+  divided equally. One sentence after the table now says that rows can hold together or in part. It has the label [?] and claims none of the readings. [U]
+- One reading says that lenders report each loan account on its own; whether the tax return shows them so is not settled. [?] It changes nothing: the caller names the group, which can be one loan. [U]
+- The other changes are wording only: the SPEC and the module's `CLAUDE.md` name T165 as the task that builds the function, and § Out of scope names T166 for the spec of the command. [U]
+- 12 criteria, not split: one function, and T153 decided this. [U]

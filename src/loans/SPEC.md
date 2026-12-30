@@ -1,7 +1,7 @@
 # Loans: specification
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
-Year-end check: specified by T153, not built yet.
+Year-end check: specified by T153, built by T165.
 
 ## Purpose
 
@@ -1336,7 +1336,7 @@ matchers in `notFound`. Amounts and dates are shown only at a terminal and on re
 
 ### Year-end check
 
-Specified in T153, not built yet. One pure function compares two amounts that the app has with the two figures that the user of the
+Specified in T153, built by T165. One pure function compares two amounts that the app has with the two figures that the user of the
 app reads in the pre-filled tax return: the debt at the end of a year, and the interest of that year. The app's debt is the entered
 balance. Its interest is **an estimate** (§ Payment detection). The check is for information: it changes no balance, no record and
 no config value, and it does not say which side is right.
@@ -1539,6 +1539,8 @@ What is not known about the tax return, and how it would show. The section claim
 | counts interest that has run and is not paid as debt [?] | for the debt: lower by up to about one month's interest |
 | shows whole kroner [?] | off by less than one krone for each figure that was rounded |
 | shows only the user's part of a shared loan [?] | above 0 by about the same share of the debt and of the interest |
+
+Several rows can hold at once, and a row can hold only in part, for example for some fees only, or only for interest that is not yet due [?]. The difference is then the sum of these parts.
 
 Interest by day at the lender [L] gives a small difference of either sign (§ Known limits of the comparison).
 
@@ -1946,7 +1948,7 @@ A16 stay as they are. They read no test file, so a test may import the type `Ing
 
 ### Year-end check (T153)
 
-T153 wrote no code; a follow-up task builds the function and meets these criteria. YE1 to YE28 are in § Synthetic examples. In the examples the divisions come from
+T153 wrote no code; T165 builds the function and meets these criteria. YE1 to YE28 are in § Synthetic examples. In the examples the divisions come from
 `divideLoanPayments`, and not from hand-made objects.
 
 - [ ] YC1 Exports and imports (adds to the list of LP1): `src/loans/index.ts` also exports `checkLoanYear` and the eight types of § Year-end check with exactly those
@@ -1968,7 +1970,7 @@ T153 wrote no code; a follow-up task builds the function and meets these criteri
 - [ ] YC12 Properties: the function changes no argument and accepts frozen ones. Property tests (fast-check) check every T153 invariant below over the generated loans, records and balances of LP12, with 1 to 3 loans in
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
-**Approved tests that change (T153).** The tests phase changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
+**Approved tests that change (T153).** The tests phase of T165 changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
 
 | Approved test | Change |
 |---|---|
@@ -2863,7 +2865,7 @@ Monthly balances (T127). Later pieces, in the order in which they must be built:
 - The parts of that command, in the order of its § Out of scope: the function (T146), the entry file and the script (T150), and the
   chore that brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open: done by T151.
 - Loans: recognise loan payments in the stored records: specified by T129, built by T147 (§ Payment detection).
-- Specified by T153: Loans: year-end check against the pre-filled tax return (§ Year-end check). Its later pieces are in the list of T153 below.
+- Specified by T153, built by T165: Loans: year-end check against the pre-filled tax return (§ Year-end check). Its later pieces are in the list of T153 below.
 
 Not planned:
 - Deleting or rewriting a stored entry, and entries of a loan that is no longer in the config.
@@ -2890,8 +2892,8 @@ Not planned:
 - An alert for a missing payment.
 
 Year-end check (T153). Later pieces, in the order in which they must be built:
-- Follow-up task: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
-- Follow-up task: Loan command: ask for the figures of the tax return and show the year-end check (spec). It decides how the user of the app names the year and the loans of a
+- Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
+- T166: Loan command: ask for the figures of the tax return and show the year-end check (spec). It decides how the user of the app names the year and the loans of a
   group, refuses a year that is not over, reads the records as `payments` does (`src/loan-command/SPEC.md` § Reading for `payments`), and always shows that the interest is an estimate, every gap, the day of each balance, `recordsAfter`, the
   labels of the rates and that the amounts are of whole loans.
 - Follow-up task: Loan command: the year-end check (the code of that spec).
