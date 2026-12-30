@@ -74,13 +74,25 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the spec gate is next.
-- **Done:** W128 to W139 copied without a change. The approved section was compared with the code of T170, T172 and T173, and only what no longer fitted was corrected (§ Decisions). Commit: `T174: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for W128 to W139, S1 to S9 and the four invariants, the two approved tests in `planner-web.exports.test.ts`, the optional `stored` in `setUp`
-  (`tests/helpers/planner-web.ts`), and `start` in `tests/helpers/startup.ts` that uses a given `now`.
-- **Failing checks:** `pnpm test`: 9 of 17384 tests fail, all in `src/actual-sync`, as many as the known failures of B11 and B14 in the AI sandbox (`docs/STATUS.md`); not run outside it here. It ran before the last text edits in this file,
-  `docs/STATUS.md` and one sentence of `src/planner-baseline/SPEC.md`. Types, lint, format, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass. The parts were run one by one.
-- **Files changed:** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `src/config/SPEC.md`, `docs/adr/0010-planner-page-access.md`,
+- **Phase and state:** tests phase in progress. The types and the first test file are written and proven; most criteria have no test yet.
+- **Done (tests phase, commit `T174: hand-off tests`):**
+  - `src/planner-web/types.ts`: the types of § Port and types and the optional `stored` in `PlannerWebDeps`. `index.ts` does not change.
+  - `src/planner-web/planner-web.stored-sources.test.ts`: W133, W134 and W135 on the list page, S1 to S7. The note on the compare page in S1, S2 and S6 is not in it.
+  - `src/planner-web/planner-web.exports.test.ts` (approved file): the two amendments that the SPEC names for W1, nothing else.
+  - `tests/helpers/planner-web-stored.ts`: view V, changes to it, a fake `stored`, and a reader of the source block.
+  - `tests/helpers/planner-web.ts`: `setUp` takes an optional `stored`. `tests/helpers/startup.ts`: `start` uses a given `now`.
+- `Proof: 59 tests in 2 files pass with the throwaway implementation. Shown to fail: 43 on the stubs, 2 on 2 deliberate faults, 0 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): none.`
+- **Next step:** the tests that are left, each proven like the first file (`.scratch/` is still there; its part for startup is not made yet):
+  - W136 to W138: the compare page, escaping, plan of the view, saved scenarios and live updates.
+  - W131, W132 and S9 with fakes: the calls, the problem lines and the statuses.
+  - W130 and S8: `day.ts` and the clock. `day.ts` does not exist before the implementation, so load it by path, as `tests/helpers/startup.ts` does with `run.ts`.
+  - W128, W129 and the startup parts of W130 and W132, with a synthetic store that the test fills. `tests/helpers/stored-baseline.ts` and `tests/helpers/baseline-data.ts` have records, a config and loan documents.
+  - W139: who imports what, the types against those of `src/planner-baseline`, the log and the unchanged files.
+  - A property test for each of the four invariants marked T132. `worldArb` in `tests/helpers/stored-baseline-worlds.ts` makes inputs for `buildBaseline`.
+- A `Rate` does not survive `structuredClone`, so a fake must not copy a view with it.
+- **Failing checks:** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, `pnpm format:check` for these files and `pnpm fixtures:check`.
+- **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
+- **Files changed (spec phase, commit `T174: hand-off spec`):** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `src/config/SPEC.md`, `docs/adr/0010-planner-page-access.md`,
   `docs/tasks/T174-planner-page-stored-baseline.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -91,6 +103,11 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
 - The page only formats. All amounts and days come from `src/planner-baseline` and `src/planner`. [V] (`src/planner-web/CLAUDE.md`)
 - The measurement has no pass limit, because the SPEC names none. It is not a test that can fail by chance under load. [U]
 - The risk is money: the page takes the baseline of every calculation from this. [U]
+
+Decided in the tests phase, in an unattended run:
+- The tests read the lines of "Not in the baseline" and of the stored money as `li` elements, and the cells of a row as `td` or `th`, because the SPEC says "a list" and "a table". They ask for no heading level. [U]
+- The SPEC gives "Not in the baseline" as the name of part 3, so the tests expect that text in the block when an item is absent, and not otherwise. [U]
+- `1 days` is expected for an age of one day: the SPEC writes the singular only for records. [U]
 
 Decided in the spec phase, in an unattended run:
 - The types, results and errors of § Port and types, the four steps of a call and the store calls fit the code of `src/planner-baseline`, `src/config` and `src/store`. [V] (read in the code) No criterion, invariant or

@@ -441,6 +441,7 @@ export async function start(setup: Setup, over: Partial<RunIo> = {}): Promise<Ru
         ...over,
         ...captured,
         stopped: over.stopped ?? captured.stopped,
+        now: over.now ?? captured.now,
         randomBytes: over.randomBytes ?? captured.randomBytes,
       }),
     over,
