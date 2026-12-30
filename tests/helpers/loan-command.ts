@@ -22,7 +22,8 @@ export type { Setup } from "./consent-give.js";
 
 export const PREFIX = "finance loans: ";
 export const AMOUNTS = "--show-amounts";
-export const USAGE = "usage: show [--show-amounts] | enter <loan> | withdraw <loan>";
+export const USAGE =
+  "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan>";
 export const UNEXPECTED = "unexpected error";
 export const NOW = "2030-04-05T12:00:00Z";
 
