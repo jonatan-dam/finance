@@ -67,7 +67,7 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all seven steps of `docs/tasks/T178-plan.md` are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `T178: options of the reader from facts and config`, `T178: changes and lines for give on the SB1 route`, `T178: address and paste of give for both routes`,
   `T178: give for an SB1 bank` (plan steps 4 to 6 in one commit).
 - **Next step:** code review and security review of the branch.
