@@ -57,7 +57,7 @@ section. SX7 is more precise than in T183.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, all 3 steps of the plan. Before it: spec, tests and plan phases ("T184: hand-off spec", "T184: hand-off tests", "T184: hand-off plan").
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** `createSb1Route` in `src/ingest/sb1-route.ts`; `src/ingest/index.ts` exports it in place of the stub. Commits: "T184: SB1 route, wiring, overlap and parsing"
   and "T184: SB1 route, fetching an account". No test, helper, fixture or SPEC changed.
 - **Done in the tests phase:** the interface stub of `createSb1Route` and its three types, and the tests below. Commit: "T184: hand-off tests". All are in `src/ingest`:
