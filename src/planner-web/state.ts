@@ -4,12 +4,24 @@
 import type { MoneyResult } from "../core/index.js";
 import { applyChanges, type Plan, type PlannerError, type Scenario } from "../planner/index.js";
 import { parseBaseline } from "./baseline.js";
-import { fail, ok } from "./rules.js";
-import type { BaselineIssue, BaselineReadError, LogEvent, PlannerWebDeps } from "./types.js";
+import { fail } from "./rules.js";
+import type {
+  BaselineIssue,
+  BaselineReadError,
+  LogEvent,
+  PlannerWebDeps,
+  StoredBaselineProblem,
+  StoredBaselineView,
+} from "./types.js";
 
 export type BaselineProblem =
-  BaselineReadError | { readonly kind: "invalid"; readonly issues: readonly BaselineIssue[] };
-export type BaselineState = MoneyResult<Plan, BaselineProblem>;
+  | BaselineReadError
+  | { readonly kind: "invalid"; readonly issues: readonly BaselineIssue[] }
+  | StoredBaselineProblem;
+/** `value` is the plan that every calculation uses. `view` says where it comes from; null for the file alone. */
+export type BaselineState =
+  | { readonly ok: true; readonly value: Plan; readonly view: StoredBaselineView | null }
+  | { readonly ok: false; readonly error: BaselineProblem };
 
 /** A planner error, or a result outside the safe range. */
 export type PlannerProblem = PlannerError | { readonly kind: "too-large" };
@@ -31,11 +43,15 @@ export function calculated<T>(run: () => MoneyResult<T, PlannerError>): Calculat
   }
 }
 
-export async function loadBaseline({ baseline }: PlannerWebDeps): Promise<BaselineState> {
+/** Reads the file and then, when the page has it, the stored part. When one fails, the other is not used alone. */
+export async function loadBaseline({ baseline, stored }: PlannerWebDeps): Promise<BaselineState> {
   const read = await baseline();
   if (!read.ok) return read;
   const parsed = parseBaseline(read.value);
-  return parsed.ok ? ok(parsed.value) : fail({ kind: "invalid", issues: parsed.error });
+  if (!parsed.ok) return fail({ kind: "invalid", issues: parsed.error });
+  if (stored === undefined) return { ok: true, value: parsed.value, view: null };
+  const built = await stored(parsed.value);
+  return built.ok ? { ok: true, value: built.value.plan, view: built.value } : built;
 }
 
 export async function loadState(deps: PlannerWebDeps, scenario: Scenario): Promise<PageState> {
