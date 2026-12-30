@@ -74,7 +74,8 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done. W128 to W139, S1 to S9 and the four invariants marked T132 have tests, apart from the unchanged files of W139 (below).
+- **Phase and state:** plan phase done; the plan is ready for the plan gate. No code yet.
+- **Done (plan phase, commit `T174: hand-off plan`):** `docs/tasks/T174-plan.md`, 7 steps, with one open question (the SPEC-QUESTION below) and its recommended answer.
 - **Done (tests phase, commits `T174: hand-off tests`):**
   - `src/planner-web/types.ts`: the types of § Port and types and the optional `stored` in `PlannerWebDeps`. `index.ts` does not change.
   - `src/planner-web/planner-web.stored-sources.test.ts`: W133, W134 and W135 on the list page, S1 to S7.
@@ -87,17 +88,19 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
   - `src/planner-web/planner-web.exports.test.ts` (approved file): the two amendments that the SPEC names for W1, nothing else.
   - Helpers: `tests/helpers/planner-web-stored.ts`, `tests/helpers/startup-stored.ts` (E2 as a config, a file and a filled store), an optional `stored` in `tests/helpers/planner-web.ts`, and in `tests/helpers/startup.ts` a given `now`,
     the exported `load` and `postPreview`.
-- **Repaired after round 1 of the tests gate (this session):** no log test of W139 had a fact id in the baseline. Now both have a loan with a rate from a fact, first check that the list page
+- **Repaired after round 1 of the tests gate (tests phase):** no log test of W139 had a fact id in the baseline. Now both have a loan with a rate from a fact, first check that the list page
   shows the fact id, the balance day and the amount, and then that none of them is in the log. `planner-web.stored-properties.test.ts` does this for the log entries, `planner-web.stored-startup.test.ts` for stderr.
   Both also look for an amount as the page writes it, and both were seen to fail when only the fact id is logged. No other test changed.
 - Against `main`: `Proof: 209 tests in 8 files pass with the throwaway implementation. Shown to fail: 188 on the stubs, 4 on 8 deliberate faults, 3 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): the test with the exclusive lock (1.0 s).`
-  Only the two files of this session: `Proof: 17 tests in 2 files pass with the throwaway implementation. Shown to fail: 14 on the stubs, 2 on 5 deliberate faults, 1 by the type check only.`
+  Only the two files repaired after round 1: `Proof: 17 tests in 2 files pass with the throwaway implementation. Shown to fail: 14 on the stubs, 2 on 5 deliberate faults, 1 by the type check only.`
   The slow test waits for the store's busy timeout and has a limit of 30 s.
 - That `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged has no test of its own: it is seen in the diff of the branch. [U]
-- **Next step:** the tests gate (round 2), then the plan phase.
-- **Failing checks:** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, the format check of `src/planner-web` and `tests/helpers`, and `pnpm fixtures:check`. `pnpm check` was not run as a whole.
+- **Next step:** the plan gate, then the implement phase: step 1 of `docs/tasks/T174-plan.md` (`src/planner-web/day.ts`).
+- **Failing checks (plan phase):** none known, but none were run: the one command with the tests of the module, the type check and the lint was refused, and it was not tried again. The new tests fail until the code exists.
+- **Failing checks (tests phase):** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, the format check of `src/planner-web` and `tests/helpers`, and `pnpm fixtures:check`. `pnpm check` was not run as a whole.
 - SPEC-QUESTION: § Startup and reading names a booked record without a booking day as an example of an exception from `stored`. Through a real store the reading refuses such a record first, so the page shows the `stored-invalid` line (`records`).
   Should the example change? Recommended: yes, name a clock outside the years 1970 to 9999 instead. No behaviour changes, and the tests expect what the code of `src/planner-baseline` does today.
+- **Files changed (plan phase):** `docs/tasks/T174-plan.md`, `docs/STATUS.md` and this file.
 - **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
 - **Files changed (spec phase, commit `T174: hand-off spec`):** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `src/config/SPEC.md`, `docs/adr/0010-planner-page-access.md`,
   `docs/tasks/T174-planner-page-stored-baseline.md`, `docs/STATUS.md`.
@@ -110,6 +113,14 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
 - The page only formats. All amounts and days come from `src/planner-baseline` and `src/planner`. [V] (`src/planner-web/CLAUDE.md`)
 - The measurement has no pass limit, because the SPEC names none. It is not a test that can fail by chance under load. [U]
 - The risk is money: the page takes the baseline of every calculation from this. [U]
+
+Decided in the plan phase, in an unattended run:
+- The loaded baseline keeps its plan as `value` and gets the view beside it, so the routes, the previews and the fingerprint need no change. [U]
+- On the list page "Where the baseline comes from" is a section of its own right after the one with the status, and the names of parts 3 and 4 of the block are headings below it, on both pages. The SPEC names no level. [U]
+- When the items of a view do not fit its plan, the page throws (500) and shows no row. The SPEC does not name this case, and no test covers it. [U]
+- The labels of absent items are looked up in the list of the item, because an id is unique only within its list. [V] (`src/config/SPEC.md`, rules for `planner_baseline`)
+- The measurement uses two temporary files in the module, which are deleted and never committed. [U]
+- The SPEC-QUESTION above does not block: the code follows the tests, and the next spec phase of this module changes the example. [U]
 
 Decided in the tests phase, in an unattended run:
 - The tests read the lines of "Not in the baseline" and of the stored money as `li` elements, and the cells of a row as `td` or `th`, because the SPEC says "a list" and "a table". They ask for no heading level. [U]
