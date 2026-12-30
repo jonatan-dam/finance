@@ -636,7 +636,7 @@ An answer with status 200 can lack items. Fetching stores it all the same, and s
 
 ### Facts and options of the reader
 
-The rules of § Options and facts hold here too. The caller builds the options; that function is part of the follow-up task for `give`. While a needed fact is
+The rules of § Options and facts hold here too. The caller builds the options with `sb1ReaderOptions` of `src/consent-command/SPEC.md` (T178). While a needed fact is
 unknown, nothing is fetched. The ids start with `sb1.personal_client.`. **No fact in this table must be checked before fetching is built**: the tests use
 invented options and answers.
 

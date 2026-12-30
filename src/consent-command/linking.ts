@@ -1,4 +1,5 @@
-// The questions that link the accounts of a session to configured accounts (SPEC.md § Linking, T074, T075, T077).
+// The questions that link the accounts of a session, or of a login at an SB1 bank, to configured accounts (SPEC.md
+// § Linking, T074, T075, T077; § Details of give, T178).
 // Names and number ends appear in the text of a prompt only; this file writes no line.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { SessionAccount } from "../adapters/enable-banking/index.js";
@@ -16,15 +17,17 @@ const CHANGED_OVERVIEW_END = "yes saves, n starts again: ";
 /** The app's currency; accounts in another one are not imported. */
 const CURRENCY = "NOK";
 
+/** An account of either route. For an SB1 bank `uid` is the account key, and the currency can be unknown. */
+type LinkAccount = Omit<SessionAccount, "currency"> & { readonly currency: string | null };
 /** An account of the session with its place in the adapter's list, counted from 1. */
-type Numbered = { readonly number: number; readonly account: SessionAccount };
+type Numbered = { readonly number: number; readonly account: LinkAccount };
 type Link = { readonly from: Numbered; readonly accountId: string };
 export type StoredLinks = NonNullable<StoredConsent["current"]>["links"];
 
 type Sorted = {
   readonly usable: readonly Numbered[];
   /** Every account but those with a repeated uid, also in another currency. */
-  readonly delivered: readonly SessionAccount[];
+  readonly delivered: readonly LinkAccount[];
   /** Match keys that two accounts have, also when one of them is in another currency. */
   readonly sharedKeys: ReadonlySet<string>;
   /** Accounts with the uid of an earlier one. */
@@ -45,7 +48,7 @@ function keysTwice(items: readonly { readonly matchKey: string | null }[]): Read
 }
 
 /** Leaves out the accounts with a repeated uid first, and then those in another currency. */
-export function sortAccounts(accounts: readonly SessionAccount[]): Sorted {
+export function sortAccounts(accounts: readonly LinkAccount[]): Sorted {
   const seen = new Set<string>();
   const unique: Numbered[] = [];
   for (const [i, account] of accounts.entries()) {
@@ -130,7 +133,7 @@ async function askAll(
 type Known = {
   readonly accountIds: readonly string[];
   readonly earlier: StoredLinks;
-  readonly delivered: readonly SessionAccount[];
+  readonly delivered: readonly LinkAccount[];
 };
 
 /**

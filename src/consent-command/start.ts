@@ -1,9 +1,11 @@
 // The start of each command (SPEC.md § Start of a command, T074, T075, T077), with exactly the steps of its row in
-// "Details (T077)", or for an SB1 bank in § The commands for an SB1 bank (T156), in the SPEC's order. The first failure is the one reported. Nothing is requested or changed here.
+// "Details (T077)", or for an SB1 bank in § The commands for an SB1 bank (T156, T178), in the SPEC's order. The first failure is the one reported. Nothing is requested or changed here.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { checkBank, consentValidUntil } from "../adapters/enable-banking/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { Aspsp, EbOptions, Signer } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1Client, Sb1LoginOptions, Sb1ReaderOptions } from "../adapters/sb1/index.js";
 import type {
   BankConfig,
   EnableBankingConfig,
@@ -16,6 +18,8 @@ import {
   factLine,
   NEEDS_TERMINAL,
   noAccountLine,
+  noBankKeyLine,
+  noSb1SettingsLine,
   otherRouteLine,
   REDIRECT_PARAMETERS,
   setupLine,
@@ -24,18 +28,23 @@ import {
   UNKNOWN_BANK,
   unreadableLine,
 } from "./output.js";
+import { sb1LoginOptions } from "./sb1-options.js";
+import { sb1ReaderOptions } from "./sb1-reader-options.js";
 import {
   type ConfiguredBank,
   configuredBanks,
   open,
+  openWithClient,
   openWithSigner,
   orClose,
   type ReadClient,
   readConfig,
+  readFacts,
   readOptions,
   readRoute,
   type ReadSigner,
   refuse,
+  refuseFact,
   type Step,
 } from "./start-steps.js";
 import { accessOf, consentOf, type Stored, type StoredAccess, type View } from "./stored-access.js";
@@ -87,8 +96,9 @@ async function loadStored<Document extends object>(
 
 // ---- give ----
 
-export type GiveReady = BankReady &
+export type GiveConsentReady = BankReady &
   RequestSetup & {
+    readonly route: "aggregator";
     readonly aspsp: Aspsp;
     readonly redirectUrl: string;
     /** The `now` that `validUntil` was computed from. */
@@ -98,12 +108,30 @@ export type GiveReady = BankReady &
     /** The consent in use at the start, also when it has expired. */
     readonly earlier: StoredCurrent | null;
   };
+/** For an SB1 bank. The run uses these options to its end. */
+export type GiveAccessReady = BankReady & {
+  readonly route: "sb1";
+  readonly redirectUrl: string;
+  readonly loginOptions: Sb1LoginOptions;
+  readonly readerOptions: Sb1ReaderOptions;
+  readonly client: Sb1Client;
+  readonly startedAt: Date;
+  /** The access in use at the start, also when it has expired. */
+  readonly earlier: StoredAccess["current"];
+};
+export type GiveReady = GiveConsentReady | GiveAccessReady;
 
 const MAX_DAYS_FACT = "psd2.consent.max_days";
 /** The parameters that the pasted address is read by. */
 const OWN_PARAMETERS = ["state", "code", "error"];
 
-type GiveSetup = Pick<GiveReady, "aspsp" | "redirectUrl" | "accountIds"> & {
+/** True when a pasted address could never be read. */
+function hasOwnParameter(redirectUrl: string): boolean {
+  const query = new URL(redirectUrl).searchParams;
+  return OWN_PARAMETERS.some((name) => query.has(name));
+}
+
+type GiveSetup = Pick<GiveConsentReady, "aspsp" | "redirectUrl" | "accountIds"> & {
   readonly bank: BankConfig;
   readonly adapterConfig: EnableBankingConfig;
   readonly consentDays: number;
@@ -121,8 +149,7 @@ function checkGiveBank(config: InstanceConfig, asked: string): Step<GiveSetup> {
   if (!profile.ok) return refuse(setupLine(bank.id, profile.error.kind));
   if (accountIds.length === 0) return refuse(noAccountLine(bank.id));
   const redirectUrl = adapterConfig.redirect_url;
-  const query = new URL(redirectUrl).searchParams;
-  if (OWN_PARAMETERS.some((name) => query.has(name))) return refuse(REDIRECT_PARAMETERS);
+  if (hasOwnParameter(redirectUrl)) return refuse(REDIRECT_PARAMETERS);
   const consentDays = profile.value.consent_days;
   return { ok: true, value: { bank, aspsp, redirectUrl, accountIds, adapterConfig, consentDays } };
 }
@@ -143,7 +170,7 @@ function readMaxDays(facts: FactIndex): Step<number> {
 function readGiveFacts(
   io: ConsentCommandIo,
   { bank, adapterConfig, consentDays }: GiveSetup,
-): Step<Pick<GiveReady, "options" | "startedAt" | "validUntil">> {
+): Step<Pick<GiveConsentReady, "options" | "startedAt" | "validUntil">> {
   const read = readOptions(io, adapterConfig);
   if (!read.ok) return read;
   const { facts, options } = read.value;
@@ -159,6 +186,8 @@ export async function startGive(io: ConsentCommandIo, asked: string): Promise<St
   if (!io.interactive) return refuse(NEEDS_TERMINAL);
   const config = readConfig(io);
   if (!config.ok) return config;
+  const configured = findConfigured(config.value, asked);
+  if (configured?.bank.adapter === "sb1") return startGiveAccess(io, config.value, configured);
   const setup = checkGiveBank(config.value, asked);
   if (!setup.ok) return setup;
   const facts = readGiveFacts(io, setup.value);
@@ -173,6 +202,7 @@ export async function startGive(io: ConsentCommandIo, asked: string): Promise<St
     if (!stored.ok) return stored;
     const value: GiveReady = {
       ...facts.value,
+      route: "aggregator",
       bankId: bank.id,
       aspsp,
       redirectUrl,
@@ -180,6 +210,62 @@ export async function startGive(io: ConsentCommandIo, asked: string): Promise<St
       accountIds,
       timezone: config.value.sync.timezone,
       signer,
+      document,
+      store,
+    };
+    return { ok: true, value };
+  });
+}
+
+/** Step 4 of `give` for an SB1 bank. Every fact is read here, so an unknown one stops `give` before the user logs in. */
+function readAccessOptions(
+  io: ConsentCommandIo,
+  config: Sb1Config,
+  bank: BankConfig,
+): Step<Pick<GiveAccessReady, "loginOptions" | "readerOptions">> {
+  const facts = readFacts(io);
+  if (!facts.ok) return facts;
+  const login = sb1LoginOptions(facts.value, config, bank);
+  if (!login.ok)
+    return login.error.kind === "bank-key-missing"
+      ? refuse(noBankKeyLine(bank.id))
+      : refuseFact(login.error);
+  const reader = sb1ReaderOptions(facts.value, config);
+  if (!reader.ok) return refuseFact(reader.error);
+  return { ok: true, value: { loginOptions: login.value, readerOptions: reader.value } };
+}
+
+/** `give` for an SB1 bank, from the second check of step 3 on. */
+async function startGiveAccess(
+  io: ConsentCommandIo,
+  config: InstanceConfig,
+  { bank, accountIds }: ConfiguredBank,
+): Promise<Step<GiveReady>> {
+  if (accountIds.length === 0) return refuse(noAccountLine(bank.id));
+  const adapterConfig = config.adapters.sb1;
+  if (adapterConfig === undefined) return refuse(noSb1SettingsLine(bank.id));
+  const redirectUrl = adapterConfig.redirect_url;
+  if (hasOwnParameter(redirectUrl)) return refuse(REDIRECT_PARAMETERS);
+  const options = readAccessOptions(io, adapterConfig, bank);
+  if (!options.ok) return options;
+  const startedAt = io.now();
+  const opened = await openWithClient(io, config, bank);
+  if (!opened.ok) return opened;
+  const { store, client } = opened.value;
+  return orClose(store, async () => {
+    const document = bankDocument(store.consents, bank.id, () => io.now());
+    const stored = await loadStored(io, bank.id, document, accessOf);
+    if (!stored.ok) return stored;
+    const value: GiveReady = {
+      ...options.value,
+      route: "sb1",
+      bankId: bank.id,
+      redirectUrl,
+      startedAt,
+      earlier: stored.value.current,
+      accountIds,
+      timezone: config.sync.timezone,
+      client,
       document,
       store,
     };
