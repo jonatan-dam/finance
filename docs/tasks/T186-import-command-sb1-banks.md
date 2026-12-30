@@ -63,7 +63,8 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase and tests phase done; the tests gate said no once (T1, T3 and T4), and all three are repaired. Ready for the tests gate again.
+- **Phase and state:** spec, tests and plan phases done. The plan is `docs/tasks/T186-plan.md` (7 steps, one open question with a recommended answer) and is ready for the plan gate.
+- **Tests phase:** the tests gate said no once (T1, T3 and T4), and all three are repaired.
 - **Repaired after the first tests gate** (last commit "T186: hand-off tests"):
   - T1: the new `run.sb1.two-banks.test.ts` has two SB1 banks with different client ids, secrets, tokens and accounts. IB3: each `POST` has the client and the refresh token of its own bank, and each `GET` the token of that refresh.
     IB4 and IB5: with a `bank_key`, secret or stored document of one bank that is wrong, the other SB1 bank and the aggregator bank are imported completely, with the bank without the problem first and last in the config.
@@ -90,10 +91,10 @@ Not in this task:
   - `tests/helpers/import-command.ts`: `command` passes `randomBytes` (`Over` can replace it) and knows the line forms of the SB1 route. After each command it checks that an aggregator bank's stored consent is unchanged,
     that an SB1 bank's changed only when `http` got a request for one (`isSb1Request`), and the rules for a line about a new login. `withBankA` still has no `adapters.sb1`, for N7.
   - The repair: in `run.output.test.ts` a helper of IC10 looked for the line of `acc-005` at a fixed place, which is wrong when `bank-a` comes first; it now takes the last line.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail without the code, as they should. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm test:prove` pass; the last one also runs lint and all other tests, and found no failure that the
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** the new tests fail without the code, as they should: 133 of the 405 in `src/import-command` (run again in the plan phase). In the tests phase: `pnpm typecheck`, `pnpm fixtures:check` and `pnpm test:prove` pass; the last one also runs lint and all other tests, and found no failure that the
   base commit does not have. `pnpm format:check` passes too. `pnpm check` was not run as a whole.
-- **Files changed:** `src/import-command/types.ts`, the test files above, `tests/helpers/import-command.ts`, `tests/helpers/import-command-sb1.ts`, `docs/STATUS.md`, this file. In the spec phase: the SPEC files of
+- **Files changed:** in the plan phase `docs/tasks/T186-plan.md`, `docs/STATUS.md` and this file. In the tests phase `src/import-command/types.ts`, the test files above, `tests/helpers/import-command.ts`, `tests/helpers/import-command-sb1.ts`, `docs/STATUS.md`, this file. In the spec phase: the SPEC files of
   six modules and `src/import-command/CLAUDE.md`.
 
 ## Decisions and assumptions (with labels)
@@ -115,6 +116,10 @@ Decided in the tests phase:
 - A missing `adapters.sb1` or a fact that is not usable is shared by every SB1 bank, so no SB1 bank is then without the problem. For these the tests compare the aggregator bank only, and require that no SB1 bank gets a
   request. The `bank_key`, the secret, the stored document, the profile and its match window belong to one bank, and are tested beside an SB1 bank that works. [U]
 - An event for a pending item that is gone is tested with `events 1` and any count of `updated`, because the SPEC promises only the event. [U]
+
+Decided in the plan phase:
+- After `stored-invalid` in step 4, the line with `revoke --forget` comes only when an account of the bank has `bank-problem` in its line, and not when all of them are, for example, `stopped`. The SPEC does not say it apart, and
+  no test covers it. [U]
 
 ## Before first use
 - By the user of the app, on the production machine and outside this repository, once the login scope and the row limit are known facts and a login was given: one import of an SB1 bank, and a second one at once. T188 puts
