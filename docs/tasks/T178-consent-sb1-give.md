@@ -38,10 +38,42 @@ Not in this task:
 - Any value for a fact that is still unknown, and any call to the real API.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The names Q1 to Q8, W1 to W17, R20, R21, F16 to F18 and the setups are those of § Synthetic examples of this section in `src/consent-command/SPEC.md`. The rules are in § The commands for an SB1 bank, § Options
+of the reader and § Details of give (T178). The full text of each criterion is in § Acceptance criteria of this section.
+
+- [ ] SL10 **Login.** W1 to W3, W9, W10, W12 and W15 give the stated requests, lines and documents. The rules of § Give and renew for the address, the three
+      pastes and the questions hold. When the code is exchanged, `mayBeOpen` already holds the note, and when the list of accounts is asked for, `unlinked`
+      already holds the refresh token and `mayBeOpen` its end. A refresh by another process during the linking of W2 gives no `conflict`, and the new login is
+      used (W15). The exchange has the code of the paste and the configured `redirect_url`.
+- [ ] SL11 **Login that does not succeed.** Each refusal in the table of **Start** gives 1, no request and no change; with two causes, the first one in the
+      order of § Details of give is reported. W4 to W8, W11, W13, W14, W16 and W17 give the stated result. After a
+      failed list of accounts, a failed save in step 4 or 6, and a stop at each question, `current` is unchanged, `unlinked` is null unless its own change
+      failed, and the exit code is 2. A `revoke`, a `revoke --forget` or another `give` that is saved during the linking gives `not saved: conflict`, and what
+      it saved stays.
+- [ ] SL12 **Secrecy and wiring**, the part of T178. With markers as tokens, code, state, client id and secret, claim, account keys, match keys, names, number ends and texts from the bank, no line of the
+      runs of W1 to W17, R20 and R21 holds one (the bank's address aside), and no file in the store directory holds one as UTF-8 after each of them. Names and number ends occur only in prompts. T178 adds
+      `sb1ReaderOptions` to the index file and no other name, and the module imports only what § Imports and disk allows. Fixtures carry `"_synthetic": true` where they have a place for it.
+- [ ] SL14 **Options of the reader (T178).** `sb1ReaderOptions` gives Q1 to Q8. For each of the first five facts, "unknown" and a missing fact give
+      `fact-unknown` and a wrong unit gives `fact-invalid`, each with the full id. With two failing facts the first in the order of the table is reported. No
+      error holds a part of a value. For any texts in the facts the function does not throw, and `createSb1Reader` accepts the options that it gives.
+- [ ] SL15 **Give, details (T178).** For each error of the exchange the note is removed or stays as step 3 says. A stop signal before the exchange sends no
+      request and leaves no note; one that comes during the exchange gives `not linked: stopped`, no `GET`, `unlinked` null and exit code 2. `http` that throws
+      during the exchange, or during the request for the list, gives `unexpected error`, the line about access that may last on `err`, exit code 2 and
+      `unlinked` null. `randomBytes` that throws for `state` gives `unexpected error` and 1, without a change. `y` does not save the overview of W10, and `yes`
+      does. When another process has replaced `unlinked`, step 7 saves nothing. R20 and R21 give the stated lines and documents.
+- [ ] SL16 **Refresh, two results (T178).** F16 to F18 give the stated result and document. This needs no change of the code.
+- [ ] CC1 (as amended by T178) The index file exports exactly seven functions and six types: those of T155 and `sb1ReaderOptions`. `package.json` has no new dependency.
+- [ ] CC2 (as amended by T178) holds for aggregator banks as before; an SB1 bank in the config is no longer refused as a bank on another route.
+- [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; waits for the spec gate.
+- **Done:** `T178: hand-off spec`: the five open points of the goal are settled in § The commands for an SB1 bank, § Options of the reader and § Details of give (T178); SL10 to SL13 brought up to date, SL14 to SL16, the
+  examples Q1 to Q8, W9 to W17, R20, R21 and F16 to F18 added, W1 to W3 corrected.
+- **Next step:** the tests phase, with the approved tests and helpers that § Existing rules and tests that change gives to "Give (T178)".
+- **Failing checks:** none found. `pnpm public:check` passes. `pnpm format:check` only reports an unreadable `.mcp.json`, a placeholder of the sandbox that is not in the repository. No tests were run: only
+  documents changed.
+- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `src/adapters/sb1/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - No missing fact holds up building: the tests use synthetic facts, invented tokens and a fake bank. While `sb1.personal_client.api.login_scope` is unknown, `sb1LoginOptions` refuses, so with the real
@@ -53,6 +85,19 @@ Not started.
 - `main.ts` does not change, because its HTTP client serves both adapters. [V] (read in § The commands for an SB1 bank)
 - ADR 0024 is not changed. The refresh token is kept where T155 already keeps it, so no new place, key or file for secrets is made. [L]
 - No new dependency, host or port is needed. [L]
+- Spec phase: 9 criteria with the amended CC1 and CC2 and the property tests, so the task is not split. No new fact and no ADR is needed. [U]
+- Spec phase: accounts without an owner get one line with their number; those without a key count in the line that already exists for accounts without an id. Neither changes the exit code. [U]
+- Spec phase: a list with errors gives one line before the first question. A link that is lost then needs the full word `yes`, by the rule that exists already. The app does not take over the old link: the new
+  login did not show that account, and its key may have changed. [U]
+- Spec phase: all facts are read in step 4 of the start, those of the login first and then those of the reader. [U]
+- Spec phase: the end of a login in `unlinked` is already in the line about access that may last, because step 4 of `give` saves it in `mayBeOpen` in the same change. So `revoke` and `revoke --forget` need no
+  change; R20 and R21 test it. [V] (read in `src/consent-command/stored-changes.ts` and `output.ts`)
+- Spec phase: both texts about `refreshSb1Access` now follow the code of T155. F16 to F18 are tests of what it does already. [V] (read in `src/consent-command/sb1-refresh.ts`)
+- Spec phase: the approved examples W1 to W3 had a match key `m1` for one account and none for the other. The adapter cannot give that: it gives every account its account key, or none. W1 to W3 now have no
+  match keys, and W9 has the case with suggestions. [V] (read in `src/adapters/sb1/SPEC.md` § Requests and answers)
+- Spec phase: a stop signal that came during the exchange is read before the list of accounts is asked for, so no request is sent whose answer would not be used. [U]
+- Spec phase: the row limit in a fact is a text of 1 to 9 digits, because its placeholder has the unit `text`. [U]
+- Spec phase: `sb1-commands.test.ts` and `consent-command.exports.test.ts` join the approved tests that change, because they say that `give` refuses the bank and which names are exported. [V] (read in both)
 
 ## Before first use
 - Only by the user of the app, on the production machine and outside this repository, once the scope and the row limit are known facts: a first login, a renewal, and whether the accounts keep their keys
