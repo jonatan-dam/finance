@@ -57,12 +57,25 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
-- **Done:** the criteria SF1 to SF12 are copied from the approved section, unchanged. The lines of the module's SPEC and `CLAUDE.md` that said that fetching is not built now say that T177 builds it, and the
-  remark about `paths` in the SPEC is corrected. Commit: `T177: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: tests for SF1 to SF12 with the examples G1 to G9, and the two approved tests in the table "Approved tests that change" of the SPEC.
-- **Failing checks:** none known. Only text changed, so types, lint and tests were not run; `pnpm public:check` is run before the commit.
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; it waits for the tests gate.
+- **Done:** the types of § Types of fetching, a stub of `createSb1Reader`, and tests for SF1 to SF12 with the examples G1 to G9. Commit: `T177: hand-off tests`. The tests, all in `src/adapters/sb1`:
+  - `sb1.reader.options.test.ts`: SF1 (G1, and the last accepted and first refused value of each option).
+  - `sb1.reader.requests.test.ts`: SF2 (G2) and SF3 (G3, and the order token, window, link).
+  - `sb1.reader.accounts.test.ts`: SF4 (G4, and the rules of each member) and SF5 (G5).
+  - `sb1.reader.stored.test.ts`: SF6 (G6), SF7 (G7) and SF8 (G8).
+  - `sb1.reader.errors.test.ts`: SF9 (G9, for `listAccounts` and for both parts of `fetchAccount`) and SF10.
+  - `sb1.reader.secrets.test.ts`: SF11.
+  - `sb1.reader.properties.test.ts`: the five invariants of fetching, and SF2, SF4, SF6, SF7, SF10 and SF11 for generated input.
+  - `sb1.reader.types.test.ts`: SF12, the types; the type check decides these.
+  - `sb1.reader.wiring.test.ts`: SF12 at run time: only the injected client, no `POST`, the log is optional.
+  - `sb1.wiring.test.ts` (approved, changed as the SPEC says): SF12, the names that `index.ts` exports. Its tests on imports, `node:fs`, the global `fetch` and the fixtures cover the new files as they are.
+- Proof: 516 tests in 10 files pass with the throwaway implementation. Shown to fail: 504 on the stubs, 2 on 32 deliberate faults, 4 by the type check only. Not checked (names that existed before): 6. Slow
+  (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** the new tests fail on the stub, as they should until the code is written. Types, lint, format, `fixtures:check`, `public:check` and `secrets:scan` pass.
+- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the ten test files above, `tests/helpers/sb1-reader.ts`, `fixtures/adapters/sb1/fetching.json`, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: Is an encoded dot segment (`%2e%2e`) in the path of `accountsRequest` or `transactionsRequest` refused too? The SPEC names only `.` and `..`, but `URL` reads the encoded forms the same way. No test covers it. Recommended: refuse them, in any mix of capitals.
+- SPEC-QUESTION: May a `name` end with a space when the cut to 40 code points falls just after one? The SPEC trims before it cuts. No test covers it. Recommended: keep the order of the SPEC and allow it.
 
 ## Decisions and assumptions (with labels)
 - The section is approved and has 12 criteria, SF1 to SF12. The spec phase copies them and does not add any. [V] (read in `src/adapters/sb1/SPEC.md`)
@@ -82,6 +95,13 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - The role of the implement phase may not write a SPEC or `CLAUDE.md`, so their lines already say "built by T177". They are true once this task is merged. [V] (read in `.claude/roles.json`)
 - Two places outside this module still say that fetching, or the adapter, is not built: `src/consent-command/SPEC.md` § The commands for an SB1 bank (`give`), which the spec phase of T178 changes, and the
   first lines of `docs/runbooks/sb1-personal-client.md`, which belong to the follow-up task for the runbook. [U]
+
+Decided in the tests phase, in an unattended run; each choice is the recommended option:
+- The titles of the two tests under "LT12 exports" changed with their lists, because "exactly the three functions" and "exactly the names of § Adapter interface" would be wrong with the new names. No other
+  approved test changed, and `TECHNICAL` in `sb1.invariants.test.ts` did not have to grow. [V] (all tests ran with the proof)
+- The accounts are expected in the order of the answer, as in G4; the SPEC does not say so in words. [U]
+- With `retryBackoffMs` of any value, `sleep` is called before each new request and waited for. [V] (read in § Requests and answers, Errors of a `GET`)
+- `rowLimit` without a value counts as a parameter `rowLimit` in `transactionsRequest`, so it is refused. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, as § Open questions of fetching says; only the rule is reported, never the data. Nothing is fetched while the fact

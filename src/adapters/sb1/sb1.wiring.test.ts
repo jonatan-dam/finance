@@ -1,6 +1,6 @@
 // T135 SB1 adapter: exports, imports, disk, global fetch and fixtures (SPEC.md § Adapter interface and
-// § Invariants; the second half of acceptance criterion LT12). Checked over the module's source files, tests
-// excluded, and at run time.
+// § Invariants; the second half of acceptance criterion LT12, with the names that SF12 adds). Checked over the
+// module's source files, tests excluded, and at run time.
 import { readdirSync } from "node:fs";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -42,34 +42,45 @@ function exportedNames(text: string): string[] {
 }
 
 describe("LT12 exports", () => {
-  it("at run time, index.ts exports exactly the three functions and MAX_RESPONSE_BYTES", () => {
+  it("SF12: at run time, index.ts exports exactly the four functions and MAX_RESPONSE_BYTES", () => {
     expect(Object.keys(sb1).sort()).toEqual([
       "MAX_RESPONSE_BYTES",
       "createClient",
       "createHttpClient",
       "createSb1Login",
+      "createSb1Reader",
     ]);
   });
 
-  it("with the types counted, index.ts exports exactly the names of § Adapter interface", () => {
+  it("SF12: with the types counted, index.ts exports exactly the names of § Adapter interface and § Types of fetching", () => {
     const text = sources.find(({ file }) => file === INDEX)?.text ?? "";
     expect(exportedNames(text).sort()).toEqual([
+      "AccountFetch",
+      "AccountLink",
       "HttpClient",
       "HttpRequest",
       "HttpResponse",
       "MAX_RESPONSE_BYTES",
       "OAuthErrorCode",
+      "RawBalance",
+      "RawTransactions",
+      "Sb1Account",
+      "Sb1AccountList",
       "Sb1Client",
       "Sb1LogEntry",
       "Sb1Login",
       "Sb1LoginError",
       "Sb1LoginOptions",
+      "Sb1ReadError",
+      "Sb1Reader",
+      "Sb1ReaderOptions",
       "Sb1Result",
       "Sb1TransportError",
       "TokenGrant",
       "createClient",
       "createHttpClient",
       "createSb1Login",
+      "createSb1Reader",
     ]);
   });
 });
