@@ -273,7 +273,7 @@ describe("W137 every route uses the plan of the view, not that of the file", () 
     const cost = { kind: "add-fixed-cost", label: "new cost", monthly: "300", revision: "2" };
     expect(await add(cost)).toBe(303);
     const { changes } = h.repo.stored(SCN).document as { changes: Record<string, unknown>[] };
-    expect(changes.map((c) => c.debtId ?? c.id)).toEqual(["loan-001", "new-cost-2"]);
+    expect(changes.map((c) => c.debt_id ?? c.id)).toEqual(["loan-001", "new-cost-2"]);
   });
 
   it("edits and their preview read the categories of the view", async () => {

@@ -37,11 +37,13 @@ import {
 import { build } from "../../tests/helpers/stored-baseline.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { worldArb } from "../../tests/helpers/stored-baseline-worlds.js";
+import type { Change } from "../planner/index.js";
 import type * as plannerBaseline from "../planner-baseline/index.js";
 import { parseBaseline } from "./index.js";
 import type * as own from "./types.js";
 
 const PROPERTY_TIMEOUT_MS = 30_000;
+const GONE: Change = { kind: "remove-debt", debtId: "debt-that-is-gone" };
 const LISTS = ["incomes", "debts", "fixedCosts", "categories", "borrowers"] as const;
 
 describe("(T132) invariants of the page", { timeout: PROPERTY_TIMEOUT_MS }, () => {
@@ -90,6 +92,11 @@ describe("(T132) invariants of the page", { timeout: PROPERTY_TIMEOUT_MS }, () =
 
   it("the money values, checks and fingerprint are the same from the file alone and from stored", async () => {
     const seen = { result: 0, "planner-error": 0 };
+    // The generated scenarios are valid. One in five also names an item that no plan has, a planner error.
+    const goneArb = fc.oneof(
+      { weight: 4, arbitrary: fc.constant<readonly Change[]>([]) },
+      { weight: 1, arbitrary: fc.constant<readonly Change[]>([GONE]) },
+    );
     const shown = (root: HtmlElement): string[] =>
       ["data-value", "data-summary", "data-live", "data-bar", "data-baseline"].flatMap((name) =>
         withAttribute(root, name).map(
@@ -97,7 +104,8 @@ describe("(T132) invariants of the page", { timeout: PROPERTY_TIMEOUT_MS }, () =
         ),
       );
     await fc.assert(
-      fc.asyncProperty(caseArb, async ({ plan, changes, edits, options }) => {
+      fc.asyncProperty(caseArb, goneArb, async ({ plan, changes: valid, edits, options }, gone) => {
+        const changes = [...valid, ...gone];
         const answers = async (over: HarnessOver) => {
           const { h, s } = await signedIn({ options, ...over });
           seed(h, { changes, edits });
@@ -117,7 +125,7 @@ describe("(T132) invariants of the page", { timeout: PROPERTY_TIMEOUT_MS }, () =
       { numRuns: 100, seed: 174 },
     );
     expect(seen.result).toBeGreaterThan(20);
-    expect(seen["planner-error"]).toBeGreaterThan(0);
+    expect(seen["planner-error"]).toBeGreaterThan(5);
   });
 
   it("a page shows a baseline only when the file and stored both succeed", async () => {

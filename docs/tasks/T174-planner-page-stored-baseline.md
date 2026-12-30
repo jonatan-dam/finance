@@ -74,36 +74,26 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. The types and the first test file are written and proven; most criteria have no test yet.
-- **Done (tests phase, commit `T174: hand-off tests`):**
+- **Phase and state:** tests phase done. W128 to W139, S1 to S9 and the four invariants marked T132 have tests, apart from the unchanged files of W139 (below).
+- **Done (tests phase, commits `T174: hand-off tests`):**
   - `src/planner-web/types.ts`: the types of § Port and types and the optional `stored` in `PlannerWebDeps`. `index.ts` does not change.
-  - `src/planner-web/planner-web.stored-sources.test.ts`: W133, W134 and W135 on the list page, S1 to S7. The note on the compare page in S1, S2 and S6 is not in it.
-  - `src/planner-web/planner-web.exports.test.ts` (approved file): the two amendments that the SPEC names for W1, nothing else.
-  - `tests/helpers/planner-web-stored.ts`: view V, changes to it, a fake `stored`, and a reader of the source block.
-  - `tests/helpers/planner-web.ts`: `setUp` takes an optional `stored`. `tests/helpers/startup.ts`: `start` uses a given `now`.
-- `Proof: 59 tests in 2 files pass with the throwaway implementation. Shown to fail: 43 on the stubs, 2 on 2 deliberate faults, 0 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): none.`
-- **Second tests session (partial, at the turn limit). NOT PROVEN yet: the last `pnpm test:prove` ended with 3 tests failing with the throwaway implementation.** Written:
-  - `src/planner-web/planner-web.stored-errors.test.ts`: W131 and W132 with fakes, S9. None of its tests was among the 3 that failed.
-  - `src/planner-web/planner-web.stored-compare.test.ts`: W136, W137, W138.
+  - `src/planner-web/planner-web.stored-sources.test.ts`: W133, W134 and W135 on the list page, S1 to S7.
+  - `src/planner-web/planner-web.stored-errors.test.ts`: W131 and W132 with fakes, S9.
+  - `src/planner-web/planner-web.stored-compare.test.ts`: W136, W137 and W138.
   - `src/planner-web/planner-web.stored-properties.test.ts`: three of the four invariants, and of W139 the types, the imports and the log.
-  - `tests/helpers/planner-web-stored.ts`: views of any plan, the problem lines and the routes that need the baseline.
-  - `src/planner-web/planner-web.day.test.ts`, `tests/helpers/startup-stored.ts` and a change in `tests/helpers/startup.ts`: a start on W130 and the startup part, written by a subagent that had not reported back. Not reviewed; read them first.
-- **The 3 failing tests:** two were corrected after that run and not run again: "the change forms offer the items of the view" (an empty choice is now left out) and "the money values, checks and fingerprint are the same" (the plan is now
-  the one that the file gives back). The third is open: W137 "change-add accepts an item of the view, ..." in the compare file. Likely the last `expect` reads a field name that a stored change does not have; the cause was not checked.
-- **Left:** run the type check and the proof again; W128, W129, the startup parts of W130 and W132, stderr in W139, and the invariant "No request writes a baseline, ..." (also the last sentence of W131) as a property through `runPlannerWeb`.
-  For W128 a fault is needed in `run.ts` that always gives `stored`. The faults for the startup part belong in `.scratch/broken.json`.
+  - `src/planner-web/planner-web.day.test.ts`: W130 and S8 for `dayIn` and `daysBefore`.
+  - `src/planner-web/planner-web.stored-startup-day.test.ts`: W130 and S8 through `runPlannerWeb`: midnight in two time zones, `old_after_days`, and a clock outside 1970 to 9999.
+  - `src/planner-web/planner-web.stored-startup.test.ts`: W128, W129, W132 with a real store, stderr in W139, and the invariant that no request writes a baseline, a record, a loan balance or an imported day (also the last sentence of W131).
+  - `src/planner-web/planner-web.exports.test.ts` (approved file): the two amendments that the SPEC names for W1, nothing else.
+  - Helpers: `tests/helpers/planner-web-stored.ts`, `tests/helpers/startup-stored.ts` (E2 as a config, a file and a filled store), an optional `stored` in `tests/helpers/planner-web.ts`, and in `tests/helpers/startup.ts` a given `now`,
+    the exported `load` and `postPreview`.
+- `Proof: 209 tests in 8 files pass with the throwaway implementation. Shown to fail: 188 on the stubs, 4 on 7 deliberate faults, 3 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): the test with the exclusive lock (1.0 s).`
+  The slow test waits for the store's busy timeout and has a limit of 30 s.
 - That `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged has no test of its own: it is seen in the diff of the branch. [U]
-- Do not copy the repository to a tree of your own: the guard and the permissions refuse it. `pnpm test:prove` makes its own copy.
-- **Failing checks:** `pnpm test:prove` (the 3 tests above). `pnpm typecheck` passed before the last corrections and was not run after them.
-- **Next step as written by the first session** (the parts above are done as stated there):
-  - W136 to W138: the compare page, escaping, plan of the view, saved scenarios and live updates.
-  - W131, W132 and S9 with fakes: the calls, the problem lines and the statuses.
-  - W130 and S8: `day.ts` and the clock. `day.ts` does not exist before the implementation, so load it by path, as `tests/helpers/startup.ts` does with `run.ts`.
-  - W128, W129 and the startup parts of W130 and W132, with a synthetic store that the test fills. `tests/helpers/stored-baseline.ts` and `tests/helpers/baseline-data.ts` have records, a config and loan documents.
-  - W139: who imports what, the types against those of `src/planner-baseline`, the log and the unchanged files.
-  - A property test for each of the four invariants marked T132. `worldArb` in `tests/helpers/stored-baseline-worlds.ts` makes inputs for `buildBaseline`.
-- A `Rate` does not survive `structuredClone`, so a fake must not copy a view with it.
-- **Failing checks:** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, `pnpm format:check` for these files and `pnpm fixtures:check`.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, the format check of `src/planner-web` and `tests/helpers`, and `pnpm fixtures:check`. `pnpm check` was not run as a whole.
+- SPEC-QUESTION: § Startup and reading names a booked record without a booking day as an example of an exception from `stored`. Through a real store the reading refuses such a record first, so the page shows the `stored-invalid` line (`records`).
+  Should the example change? Recommended: yes, name a clock outside the years 1970 to 9999 instead. No behaviour changes, and the tests expect what the code of `src/planner-baseline` does today.
 - **Files changed (tests phase):** the files named under Done, `docs/STATUS.md` and this file.
 - **Files changed (spec phase, commit `T174: hand-off spec`):** `src/planner-web/SPEC.md`, `src/planner-web/CLAUDE.md`, `src/planner-baseline/SPEC.md`, `src/config/SPEC.md`, `docs/adr/0010-planner-page-access.md`,
   `docs/tasks/T174-planner-page-stored-baseline.md`, `docs/STATUS.md`.
@@ -121,6 +111,8 @@ Decided in the tests phase, in an unattended run:
 - The tests read the lines of "Not in the baseline" and of the stored money as `li` elements, and the cells of a row as `td` or `th`, because the SPEC says "a list" and "a table". They ask for no heading level. [U]
 - The SPEC gives "Not in the baseline" as the name of part 3, so the tests expect that text in the block when an item is absent, and not otherwise. [U]
 - `1 days` is expected for an age of one day: the SPEC writes the singular only for records. [U]
+- The invariant on writes is tested over every route that reads or writes a scenario or the baseline. The investment routes (T141) are not built yet, so they are not among them. [V] (read in `types.ts` and `routes.ts`)
+- A stored record without a booking day is `stored-invalid` through a real store. [V] (run on 2026-12-30)
 
 Decided in the spec phase, in an unattended run:
 - The types, results and errors of § Port and types, the four steps of a call and the store calls fit the code of `src/planner-baseline`, `src/config` and `src/store`. [V] (read in the code) No criterion, invariant or

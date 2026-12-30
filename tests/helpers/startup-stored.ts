@@ -238,6 +238,29 @@ export async function visit(
 export const sourcesOf = async (visitor: Visitor): Promise<SourceBlock> =>
   sourceBlock(await getPage(visitor, "/"));
 
+/**
+ * `store` that also writes down each call of a repository in `calls`, as "<repository>.<method>". Nothing else changes,
+ * so a test can see what the page asks of its store.
+ */
+export function noted(store: Store, calls: string[]): Store {
+  const watch = (name: string, repository: object): object =>
+    new Proxy(repository, {
+      get(target, key) {
+        const found: unknown = Reflect.get(target, key, target);
+        if (typeof found !== "function") return found;
+        return (...args: unknown[]): unknown => {
+          calls.push(`${name}.${String(key)}`);
+          return Reflect.apply(found, target, args);
+        };
+      },
+    });
+  const parts = Object.entries(store).map(([name, part]: [string, unknown]) => [
+    name,
+    typeof part === "object" && part !== null ? watch(name, part) : part,
+  ]);
+  return Object.fromEntries(parts) as Store;
+}
+
 /** The last request in the log. */
 export function lastLogged({ err }: Running): unknown {
   const line = err.at(-1);
