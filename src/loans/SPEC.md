@@ -2893,7 +2893,7 @@ Not planned:
 
 Year-end check (T153). Later pieces, in the order in which they must be built:
 - Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
-- Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook is a follow-up task in § Out of scope there.
+- Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook was done by T169.
 
 Not planned:
 - Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.
