@@ -2000,7 +2000,7 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
   `Sb1AccessError` to its own outcomes. Specified in T183 (`src/ingest/SPEC.md` § SB1 route). T182 (§ Incomplete answer there) is built before it.
 - Follow-up task: Import command: import the banks on the SB1 route (T186) (adapter). Specified in T185 (`src/import-command/SPEC.md` § Banks on the SB1 route). It uses
   `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions` and `sb1ReaderOptions`, as § Imports and disk of this SPEC allows.
-- Follow-up task: Runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank.
+- The runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank: done by T188.
 
 Not planned here:
 
