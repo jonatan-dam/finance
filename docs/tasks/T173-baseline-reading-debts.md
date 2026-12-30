@@ -60,7 +60,7 @@ From `src/planner-baseline/SPEC.md` § Reading and debts. Examples E4 to E7 and 
       § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; the code is ready for review.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 4 steps of the plan. `baselineDebts` (`debts.ts`), `readBaselineData` (`read.ts`), both exported from `index.ts`, and the one comment in `src/reconcile/check-actual.ts`. Commits: `T173: read the stored data and make the
   debts` (steps 1 and 2), `T173: comment of readStoredBalances names when the order holds` (step 3).
 - **Done before (tests phase):** interface stubs (`index.ts`, `types.ts`) and the tests below. Commit: `T173: hand-off tests`. All test files are in `src/planner-baseline/`:
