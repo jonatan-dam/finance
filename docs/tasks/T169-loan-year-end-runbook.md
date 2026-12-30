@@ -37,10 +37,18 @@ changes.
 - [ ] The new text holds no real amount, lender, account number, date of a person or path of a machine. Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan, done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T169-plan.md`, 4 steps, with the full text of the new part of the runbook; no open questions (commit "T169: hand-off plan").
+- **Next step:** plan gate, then the implement phase starts with step 1 of the plan.
+- **Failing checks:** none known. `pnpm public:check` passes; `pnpm check` was not run, because only the plan and status texts changed.
+- **Files changed:** `docs/tasks/T169-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The task waits for T167, because the runbook describes only what the app has, and for T168, because both change the same file and the new part refers to the part about the payments. [U]
 - What the tax return holds is not confirmed: the facts `tax.return.loan_figures`, `tax.return.loan_interest_basis` and `tax.return.joint_loans` are [?]. If one of them has another label when this task runs, the runbook keeps to what `src/loans/SPEC.md` § The differences says then. [U]
 - `docs/runbooks/README.md` says "Once a month, for each loan" for this runbook, which no longer covers a step once a year. [V] (read there)
 - The risk is security, because `src/loan-command` may not have risk normal. The task changes text only. [U]
+- The new part comes after "Checking the payments", because it refers back to its parts on unclear records and missing payment days. [U]
+- `docs/facts-log.md` has unconfirmed readings of 2026-12-29 for the three facts. The runbook does not use them; it follows the table in `src/loans/SPEC.md` § The differences. [U]
+- The entry about T166 in `src/loans/SPEC.md` § Out of scope already says that T167 built the code, so only its last sentence changes. [V] (read there)
+- The text also explains `later records`, `no-estimate`, the exit code and what helps after a return, which the criteria do not ask for. [V] (`src/loans/SPEC.md` § Year-end check and § Division rules, `src/loan-command/SPEC.md` § Year-end check)
