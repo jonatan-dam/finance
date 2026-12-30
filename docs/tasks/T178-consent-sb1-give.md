@@ -67,7 +67,8 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done, round 2: all tests are written and proven. The tests gate said no in round 1; what it named is repaired:
+- **Phase and state:** plan phase done: `docs/tasks/T178-plan.md` is ready for the plan gate, with seven steps and no open questions. The code is not begun.
+- **About the approved tests**, for the implementer (round 2 of the tests phase):
   - The rules for the address (SL10): new block "SL10 the address of the bank" in `sb1-give.failures.test.ts`. An address of 4096 characters is printed; one of 4097 gives
     `start failed: invalid-response`, 2, and no address, question, request or change, for a renewal and a first login.
   - Of the other rules in step 2 of § Give and renew no test can give `start failed`: an address that is not `https:`, or has a user or a password, is refused
@@ -90,12 +91,12 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - **Proof:** whole branch: 294 tests in 10 files pass with the throwaway implementation. Shown to fail: 134 on the stubs, 23 on 11 deliberate faults, 0 by the
   type check only. Not checked (names that existed before): 137. Slow (over 1 s): the two property tests (7.7 s and 5.6 s), each with a time limit of its own.
   This round (the one changed file): 73 tests pass; shown to fail: 70 on the stubs, 3 on 5 deliberate faults.
-- **Done:** `T178: hand-off spec` (the five open points of the goal are settled in the SPEC), `T178: hand-off tests` (three times).
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** none. `pnpm test:prove`, `pnpm typecheck` and `pnpm fixtures:check` pass. `sb1ReaderOptions` and `give` for an SB1 bank are not
-  built yet, so on the stub alone the new tests fail, as they should.
-- **Files changed in this phase:** the test files and helpers above, `fixtures/consent-command/sb1.json`, `src/consent-command/index.ts`,
-  `docs/STATUS.md`, this file.
+- **Done:** the plan (`T178: hand-off plan`). Before it: `T178: hand-off spec` and `T178: hand-off tests` (three times).
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan (`sb1ReaderOptions`).
+- **Failing checks:** `pnpm test`: 143 tests fail. 134 are the new tests of this task in `src/consent-command`, which fail until the code is built. The other 9 are in
+  `src/actual-sync` (`create-client.download` and `create-client.offline-budget`), which this task does not touch; probably only in the AI sandbox [L].
+  `pnpm typecheck`, `pnpm lint` and `pnpm public:check` pass.
+- **Files changed in this phase:** `docs/tasks/T178-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - No missing fact holds up building: the tests use synthetic facts, invented tokens and a fake bank. While `sb1.personal_client.api.login_scope` is unknown, `sb1LoginOptions` refuses, so with the real
@@ -126,6 +127,10 @@ of the reader and § Details of give (T178). The full text of each criterion is 
   `sb1.personal_client.api.new_login_effect`). [U]
 - Tests phase: a refresh token that is saved in step 4 of `give` after a `revoke` counts as "the next login" in the invariant about `revoke`: the login
   was then saved after it, and step 6 gives a conflict. [U]
+- Plan phase: step 7 of `give` looks for the refresh token before expired entries are dropped, so that a login whose end passed during the linking does not
+  leave its token in the store. [U] (a reading of the SPEC that its invariants require)
+- Plan phase: the forms of the reader's options are written in this module too, because the adapter does not export its check and its list of exports is
+  approved. A property test compares the two. [V] (read in `sb1-reader-options.test.ts`)
 
 ## Before first use
 - Only by the user of the app, on the production machine and outside this repository, once the scope and the row limit are known facts: a first login, a renewal, and whether the accounts keep their keys
