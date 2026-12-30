@@ -687,7 +687,7 @@ A command has the steps of § Order of a command. For the two routes together:
 | Facts | Read when | When one is unknown or invalid |
 |---|---|---|
 | the file itself, `enable_banking.background_fetches_per_day`, `enable_banking.rate_limit_pause` | any account is configured | the command is refused; they hold for the run of every bank (`src/ingest/SPEC.md` § SB1 route, Quota) |
-| the six of `aggregatorOptions` | an aggregator bank has an account | the command is refused, as now |
+| the six of `aggregatorOptions` | an aggregator bank has an account | the command is refused, as before T186 |
 | those of `sb1LoginOptions` and `sb1ReaderOptions` | an SB1 bank has an account; used in step 7 | a problem of that bank only |
 | `sb1.personal_client.pending_transactions` | the same | no problem: `pendingComplete` is then false |
 
@@ -695,7 +695,7 @@ A command has the steps of § Order of a command. For the two routes together:
 
 | Accounts at | Then |
 |---|---|
-| aggregator banks only | as now; nothing of an SB1 bank is read, also when one is configured without an account |
+| aggregator banks only | as before T186; nothing of an SB1 bank is read, also when one is configured without an account |
 | SB1 banks only | `adapters.enable_banking` may be absent, and the six facts of `aggregatorOptions` may be unknown |
 | both | all of it; a problem of a bank on one route changes nothing for the other |
 | none | `no account is configured` and 0; no facts, secrets or store |
@@ -737,11 +737,11 @@ All forms of § Output hold for both routes. For an SB1 bank these come on `err`
 
 | When | Rest of the line |
 |---|---|
-| step 1, `checkBank` | `<bank>: <kind>`, as now |
+| step 1, `checkBank` | `<bank>: <kind>`, as for an aggregator bank |
 | step 1, the overlap | `<bank>: ingest.fetch.overlap_days must be at least <n> on this route, and not below ingest.pending_match_window_days or the profile's pending_match.window_days`, with `needed` of the route as `<n>` |
 | step 2 | `<bank>: adapters.sb1 is not set`; `<bank>: fact <id>: <unknown or invalid>`; `<bank>: bank_key is not set` |
-| step 3 | `<bank>: the credentials cannot be used: <kind>`, as now |
-| step 4 | `<bank>: the stored consent cannot be read: <storage or stored-invalid>`, as now |
+| step 3 | `<bank>: the credentials cannot be used: <kind>`, as for an aggregator bank |
+| step 4 | `<bank>: the stored consent cannot be read: <storage or stored-invalid>`, as for an aggregator bank |
 | a new login is needed | `<bank>: a new login is needed: finance:consent give <bank>` |
 | the same, when the stored document cannot be used | `<bank>: a new login is needed: finance:consent revoke --forget <bank>, then give <bank>` |
 

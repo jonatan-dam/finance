@@ -194,9 +194,10 @@ account, in config order, by the `kind` of what `storedImportProgress` gives, or
   `src/ingest/SPEC.md` § Incomplete answer).
 - The line is the same for both values of `triedOnOtherDay`. Nothing else of the stored state is known here: no number of attempts, time
   of day, pause, consent or raw response.
-- Every configured account has the line, also one without balance check settings. An account at a bank without a route has no stored
-  state, so it is `never tried`. The command does not know which banks have a route; the import command names such an account in every
-  run (`src/import-command/SPEC.md` §Accounts without a route). If a state is stored for it all the same, that is what the line says.
+- Every configured account has the line, also one without balance check settings. An account for which no fetch was ever
+  tried, for example because its bank has a problem or no consent, is `never tried`. This command does not know why; the import command
+  names such an account in every run (`src/import-command/SPEC.md` §Output). If a state is stored for it all the same, that is what the
+  line says. Since T186 the import command has a route for every configured bank.
 - The command shows the import and does not judge it. It reads no consent, no clock and not `alerts.import_max_age_days`, so the line of a
   day long ago or far ahead has the same form as any other. Judging it is the work of the alert (`src/alerts/SPEC.md` §Import that
   fails or stops).
@@ -901,7 +902,7 @@ Not part of the command:
 - Alerts (`src/alerts/SPEC.md` §What runs the alerts): their own command calls `checkBalances` itself, not this command.
 - Judging the tax-card gap, with `alerts.tax_card_gap_ore` or otherwise: the alert for it (T104). Changing how it is computed
   (`src/tax`), what was already withheld, and what to do about a gap: the runbook `docs/runbooks/tax-card-check.md`.
-- Judging the import of an account, by its age, its consent or whether its bank has a route: the alert for it (`src/alerts/SPEC.md`
+- Judging the import of an account, by its age, its consent or a problem of its bank: the alert for it (`src/alerts/SPEC.md`
   §Import that fails or stops). Why an import fails, and repairing a stored state that is not valid (`src/ingest`).
 - An option for the tax card alone, and naming the problems in `data/`: `pnpm facts:due` does that.
 - Checking one account only, a period, and output in another format such as JSON.

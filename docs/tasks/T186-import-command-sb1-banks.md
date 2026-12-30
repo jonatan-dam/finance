@@ -29,29 +29,55 @@ Not in this task:
 - A new config option, argument, fact, dependency or schedule.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+- [ ] IB1 **Wiring.** `ImportCommandIo` has exactly the fields of § Import command and `randomBytes`. `index.ts` exports no new name. The module and `main.ts` import only what the lists allow with the
+      additions of § Imports for the SB1 route, and exactly the six names of `src/consent-command`.
+- [ ] IB2 **What is read.** Each row of the table "Accounts at" holds. With SB1 banks only, the import works without `adapters.enable_banking` and without the six facts of `aggregatorOptions`, and each
+      of the two run facts, when unknown, still gives 1 and its message. With aggregator accounts only, and an SB1 bank without an account whose facts, `adapters.sb1` and secret are missing, the
+      result is that of N1. Without any account the result is that of IC3.
+- [ ] IB3 **Import.** IX1, IX2 and IX5 give the named lines, requests and stored records. The refresh has the client id and secret of the bank's own secret and its stored refresh token, and each `GET` has
+      the access token of that refresh. All accounts of a bank share one refresh while its token is valid. After the command the stored access has the refresh token of the answer and no
+      claim, and the next refresh sends that one. With `adapters.sb1.max_retries` 1, a 503 for a `GET` is followed by `sleep(retry_backoff_ms)` and one more request; one for the `POST` is not.
+- [ ] IB4 **Problems of step 2.** Without `adapters.sb1`; with each needed fact of the login and of the reader unknown, missing, and of a wrong form; and without the `bank_key` that the facts ask for:
+      the bank has exactly the line of the table, its accounts get `skipped, bank-problem`, nothing is sent for it, its row of `bank_consents` does not change, an aggregator bank and an SB1
+      bank without the problem are imported as usual, and the code is 2. A missing secret and an invalid stored document give no line then. With two causes only the first is told. IX3 and IX4
+      give the named lines.
+- [ ] IB5 **Problems of steps 3 and 4.** The result is the same for a missing secret, one that `createClient` refuses, a stored document that is not valid (`stored-invalid`), and one that the store cannot open
+      (`storage`). With a wrong secret and a document that is not valid, both lines are written, the secret first. Two SB1 banks with the same missing secret each have their line.
+- [ ] IB6 **Left out.** A profile that `checkBank` refuses and an overlap that is too short (IX7) each give their one line, also with an unknown fact and a missing secret beside it. The accounts get
+      `skipped, bank-problem` after the lines of the run, in config order together with those of an aggregator bank that was left out. With the overlap equal to `<n>` the bank is imported.
+- [ ] IB7 **Leftover.** After a problem of step 2, 3 or 4, without a stored access, and with one that has ended, a response left from an earlier run is imported and shown as `leftover`, and nothing is
+      sent (IX11). With `profile` null this also holds while `sb1.personal_client.refresh_token_lifetime` is unknown. After a problem of step 1 the response stays unchanged, and the first
+      command after the repair imports it.
+- [ ] IB8 **Incomplete.** `accountLine` and `needsAttention` give the text and `true` for each reason alone and for all three, for `retried` and for `imported`; an empty list gives the line and result of a
+      complete answer. IX6 gives the named lines and codes. With `pending_transactions` `yes, all of them`, a stored pending item that a complete answer lacks counts as an event; with
+      another value, with "unknown" and without the fact it does not.
+- [ ] IB9 **Codes and new login.** For each row of the table "Codes of the route" the line of the account, the exit code and the line about a new login are as named. Where a command cannot bring a code about
+      at will, `accountLine` and `needsAttention` are tested with it. IX8 to IX10 give the named lines, once for both accounts. When the end that the run read passes after a refresh has
+      moved it (fact `refresh_rolls_forward` `yes`), the later account is `skipped, consent-expired` and there is no line about a new login.
+- [ ] IB10 **Stop and exceptions.** IX12 gives the named lines and requests. A stop signal before step 8 gives 1 and changes no row. An `http` that throws gives `unexpected` for both parts of the SB1
+      accounts and 2. So does a `randomBytes` that throws; nothing is then sent for the bank, and its row does not change. `out` and `err` that throw change neither requests nor code. After each
+      of these the store is closed.
+- [ ] IB11 **Secrecy.** Every line has a form of § Output, § Messages or this section. With markers as client id and secret, access and refresh tokens, account keys, consent id, claim, `bank_key`, the addresses
+      of the facts, and the amounts, names and texts of every answer, and in what `http` throws, no line holds one, and no file in the directory of the store holds a token as UTF-8.
+- [ ] IB12 **Entry file, examples and invariants.** The `randomBytes` that `main.ts` passes gives 16 bytes for 16, and another value at the next call. IX13 to IX15 pass with a copy of the program. No test sends a
+      request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase in progress; the text of the other files is left (Next step).
-- **Done:** the approved section was compared with the code of the command, the route, `sb1LoginOptions`, `sb1ReaderOptions`, `readSb1Consent`, and the signatures of the adapter and of `refreshSb1Access`. It fits, and no
-  rule or criterion of it changed. `src/import-command/SPEC.md` is brought up to date by the first table of § Approved text and tests that change. Commit: "T186: hand-off spec".
-- **Next step:** a fresh session of the spec phase does the rest:
-  1. `src/import-command/CLAUDE.md`: the rules and import lists that the table names; the last invariant ("not built yet") becomes a rule.
-  2. `src/check-command/SPEC.md`: §Output, Imports (the point on "a bank without a route", which names the old title) and § Out of scope ("whether its bank has a route"). CP6 does not speak of a route and can stay.
-  3. `src/alerts/SPEC.md` §Import that fails or stops, step 1 of "What the alert command does with it", and § Out of scope. The comment on `AccountImport` is the same text as in `src/alerts/types.ts` and stays
-     true; recommended: leave it, and say in step 1 that every configured bank has a route since T186. An SB1 bank without a login has no consent, so rule 1 there gives no alert.
-  4. `src/ingest/SPEC.md`: the places with "T185, not built yet" (§ Out of scope of an incomplete answer, the start of § SB1 route, § Out of scope of the SB1 route), and the row on `output.test.ts` in § Incomplete answer.
-  5. The `Follow-up task:` lines in `src/adapters/sb1/SPEC.md` § Out of scope (join with the line on T185: "built by T186") and `src/consent-command/SPEC.md` § Out of scope of this section (add T186), and
-     § Imports and disk there ("from the task on that builds").
-  6. Read `src/import-command/SPEC.md` once more: the words "as now" in the tables of § Banks on the SB1 route may become "as for an aggregator bank".
-  7. Copy IB1 to IB12 into "Acceptance criteria" of this file, add the decisions, and update `docs/STATUS.md` (not touched yet).
-- For the tests phase: comments in `run.banks.test.ts` and `run.output.test.ts` name the old title "Accounts without a route"; the SPEC names the old title at the new one, so the first file needs no change.
-- **Failing checks:** not run in this session: `pnpm check:fast`, `pnpm public:check` and `pnpm secrets:scan`. Only text changed.
-- **Files changed:** `src/import-command/SPEC.md`, this file.
+- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Done:** the approved section was compared with the code that it uses (first session); it fits, and no rule or criterion of it changed. Each text in the first table of § Approved text and tests that change
+  is brought up to date, as are the `Follow-up task:` lines and the notes "not built yet". IB1 to IB12 are copied above. Both commits: "T186: hand-off spec".
+- **Next step:** after the spec gate, the tests phase: the second table of § Approved text and tests that change, then new tests for IB1 to IB12. Comments in `run.banks.test.ts` and `run.output.test.ts` name the old
+  title "Accounts without a route"; the SPEC names the old title at the new one, so the first file needs no change.
+- **Failing checks:** none. `pnpm check:fast` (types pass; no test file is affected by text), `pnpm public:check` and `pnpm secrets:scan` pass. The full `pnpm check` was not run.
+- **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/check-command/SPEC.md`, `src/alerts/SPEC.md`, `src/ingest/SPEC.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It is one task, as § Out of scope of this section says: the entry file gets one field, and without it the program does not compile. The section has 12 criteria, the most that one task may have. [V] (read on 2026-12-30)
 - The spec phase changes no rule and no criterion of the approved section. It brings the older text up to date, by the table in § Approved text and tests that change. [U]
+- The texts say "built by T186" from the spec phase on, because they are merged together with the code. [U]
+- The comment on `AccountImport` in `src/alerts/SPEC.md` and CP6 in `src/check-command/SPEC.md` stay as they are: both are still true, and the first is the same text as in `src/alerts/types.ts`. [U]
+- The alert command reads the import progress of every configured account. An SB1 bank without a login has no consent, so rule 1 of the import alert gives no alert for it; the import command names it in every run. [U]
 - With the facts of today the login scope and the row limit are unknown, so each SB1 bank with an account gets one line about a fact, and nothing is sent (IX3). The tests use a synthetic facts file, so this does not hold
   up the code. [V] (read in the SPEC on 2026-12-30)
 - No request is sent outside the machine by a test. Every token, id, key and answer is invented. [U]

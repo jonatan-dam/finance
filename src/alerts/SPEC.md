@@ -420,9 +420,9 @@ consent, no clock and not `alerts.import_max_age_days`.
 
 **What the alert command does with it.** This adds to §What runs the alerts:
 
-1. After step 3 there and before it reads `now`, it reads the import progress of every configured account of a bank on a route that the
-   import command can use, in config order. An account at a bank without a route is left out: that is a known gap in the app, which the
-   import command names in every run.
+1. After step 3 there and before it reads `now`, it reads the import progress of every configured account, in config order. Since
+   T186 the import command has a route for every configured bank, so no account is left out because of its route. A bank on the SB1 route
+   without a login has no consent, so rule 1 applies to its accounts; the import command names them in every run.
 2. `consentEnd` is `validUntil` of the consent from step 3, null for a bank without a consent, or `"unreadable"` when that consent could not
    be read.
 3. The error `stored-invalid` becomes the kind of that name. For any other error, and for a call that rejects, the account is left out, with
@@ -729,7 +729,7 @@ Not planned here:
 
 - Alerts for stored events, for problems of a push, and for a stored consent that cannot be read. The last one also stops the import, so
   §Import that fails or stops reports its effect.
-- An alert for one failed fetch or import, for an account of which only the balance fails, or for an account at a bank without a route.
+- An alert for one failed fetch or import, for an account of which only the balance fails, or for an account at a bank without a consent.
 - Storing the outcome of an import run, or the day of the first attempt.
 - A page that shows alerts (ADR 0013), and a list of past alerts.
 - Reminders: an alert that nobody acts on is not sent again, except for the next warning day and the end of a consent.
