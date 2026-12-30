@@ -7,13 +7,14 @@ import { importSpecifiers, moduleSources } from "../../tests/helpers/boundaries.
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { type HtmlElement, parsePage, textContent } from "../../tests/helpers/html.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { caseArb, unwrap } from "../../tests/helpers/planner.js";
+import { caseArb, pct, unwrap } from "../../tests/helpers/planner.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   at,
   baselineDocumentB,
   get,
   type HarnessOver,
+  kr,
   page,
   SCN,
   seed,
@@ -24,6 +25,7 @@ import { baselineDocument } from "../../tests/helpers/planner-web-layout.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   BASELINE_ROUTES,
+  type FakeStored,
   fakeStored,
   PROBLEM_LINES,
   sourceBlock,
@@ -32,6 +34,7 @@ import {
   viewV,
   visit,
   withAttribute,
+  withItem,
 } from "../../tests/helpers/planner-web-stored.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { build } from "../../tests/helpers/stored-baseline.js";
@@ -218,33 +221,47 @@ describe("W139 types, imports and the log", () => {
   it("no label, id, day, amount or fact id of a view is in a log entry", async () => {
     const marker = "viewmarker";
     const base = viewV({ loanAbsent: "no-balance" });
-    const view: own.StoredBaselineView = {
+    const withAbsent: own.StoredBaselineView = {
       ...base,
       plan: {
         ...base.plan,
         borrowers: base.plan.borrowers.map((b) => ({ ...b, id: `${marker}-id` })),
         fixedCosts: base.plan.fixedCosts.map((c) => ({ ...c, label: `${marker} label` })),
       },
+      items: base.items.map((i) => (i.list === "borrowers" ? { ...i, id: `${marker}-id` } : i)),
       absent: base.absent.map((a) => ({ ...a, label: `${marker} absent` })),
     };
-    const stored = fakeStored(view);
+    const factId = `${marker}.rate`;
+    const withFactRate = withItem(viewV(), "debts.loan-001", {
+      origin: {
+        kind: "loan",
+        balanceDay: "2026-04-30",
+        rate: { source: "fact", annualRate: pct("5.25"), factId, label: "U" },
+      },
+    });
+    const stored = fakeStored();
     const { h, s } = await signedIn({ stored: stored.source });
     seed(h);
-    const answers = [
-      view,
-      { kind: "stored-invalid", part: "records", id: `${marker}-id` },
-      new Error(`${marker} exception`),
-    ] as const;
-    for (const answer of answers) {
+    // Each answer with what the list page must show of it: only then could the log repeat it.
+    const answers: readonly (readonly [FakeStored["answer"], readonly string[]])[] = [
+      [withAbsent, [`${marker} label`, `${marker} absent`, `borrowers.${marker}-id`]],
+      [withFactRate, [factId, "debts.loan-001", "2026-04-30", kr(12_000_000)]],
+      [{ kind: "stored-invalid", part: "records", id: `${marker}-id` }, [`${marker}-id`]],
+      [new Error(`${marker} exception`), []],
+    ];
+    for (const [answer, shown] of answers) {
       stored.answer = answer;
-      if (!(answer instanceof Error))
-        expect((await get(h, "/", s)).body, "the page shows it").toContain(marker);
+      const { body } = await get(h, "/", s);
+      for (const part of shown) expect(body, "the page shows it").toContain(part);
       for (const route of BASELINE_ROUTES) await visit(h, s, route);
     }
     expect(h.logs.length).toBeGreaterThan(answers.length * BASELINE_ROUTES.length);
     for (const entry of h.logs) {
       expect(Object.keys(entry).sort()).toEqual(["event", "method", "route", "status"]);
-      expect(JSON.stringify(entry)).not.toMatch(/viewmarker|loan-001|\d{4}-\d{2}|\d{4,}/);
+      // The last two parts are an amount in øre and one as the page writes it.
+      expect(JSON.stringify(entry)).not.toMatch(
+        /viewmarker|loan-001|inc-pay|cat-food|\d{4}-\d{2}|\d{4,}|\d\s\d{3}/,
+      );
     }
   });
 });

@@ -87,10 +87,14 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
   - `src/planner-web/planner-web.exports.test.ts` (approved file): the two amendments that the SPEC names for W1, nothing else.
   - Helpers: `tests/helpers/planner-web-stored.ts`, `tests/helpers/startup-stored.ts` (E2 as a config, a file and a filled store), an optional `stored` in `tests/helpers/planner-web.ts`, and in `tests/helpers/startup.ts` a given `now`,
     the exported `load` and `postPreview`.
-- `Proof: 209 tests in 8 files pass with the throwaway implementation. Shown to fail: 188 on the stubs, 4 on 7 deliberate faults, 3 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): the test with the exclusive lock (1.0 s).`
+- **Repaired after round 1 of the tests gate (this session):** no log test of W139 had a fact id in the baseline. Now both have a loan with a rate from a fact, first check that the list page
+  shows the fact id, the balance day and the amount, and then that none of them is in the log. `planner-web.stored-properties.test.ts` does this for the log entries, `planner-web.stored-startup.test.ts` for stderr.
+  Both also look for an amount as the page writes it, and both were seen to fail when only the fact id is logged. No other test changed.
+- Against `main`: `Proof: 209 tests in 8 files pass with the throwaway implementation. Shown to fail: 188 on the stubs, 4 on 8 deliberate faults, 3 by the type check only. Not checked (names that existed before): 14. Slow (over 1 s): the test with the exclusive lock (1.0 s).`
+  Only the two files of this session: `Proof: 17 tests in 2 files pass with the throwaway implementation. Shown to fail: 14 on the stubs, 2 on 5 deliberate faults, 1 by the type check only.`
   The slow test waits for the store's busy timeout and has a limit of 30 s.
 - That `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged has no test of its own: it is seen in the diff of the branch. [U]
-- **Next step:** the tests gate, then the plan phase.
+- **Next step:** the tests gate (round 2), then the plan phase.
 - **Failing checks:** none in what ran: `pnpm test:prove` (it also runs lint and all other tests), `pnpm typecheck`, the format check of `src/planner-web` and `tests/helpers`, and `pnpm fixtures:check`. `pnpm check` was not run as a whole.
 - SPEC-QUESTION: § Startup and reading names a booked record without a booking day as an example of an exception from `stored`. Through a real store the reading refuses such a record first, so the page shows the `stored-invalid` line (`records`).
   Should the example change? Recommended: yes, name a clock outside the years 1970 to 9999 instead. No behaviour changes, and the tests expect what the code of `src/planner-baseline` does today.

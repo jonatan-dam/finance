@@ -44,7 +44,9 @@ import {
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   addLoanDocument,
+  addRateFacts,
   addRecord,
+  FACT_RATE,
   fill,
   INVALID_BALANCE,
   lastLogged,
@@ -263,9 +265,11 @@ describe("W139 stderr", { timeout: PATIENCE_MS }, () => {
   it("has no label, id, day, amount or fact id of the baseline, also with an exception and a baseline error", async () => {
     const setup = await setUpE2({
       "loans[0].nickname": "viewmarker loan",
+      "loans[0].rate": FACT_RATE,
       "planner_baseline.incomes[0].label": "viewmarker pay",
       "planner_baseline.categories[0].id": "viewmarker-food",
     });
+    addRateFacts(setup, "2026-06-30", "2026-07-01");
     await fill(setup);
     // The last instant of 9999 in Oslo, the time zone of the setup. One millisecond later there is no day.
     const clock = { now: Date.UTC(10_000, 0, 1) - 3_600_001 };
@@ -275,7 +279,10 @@ describe("W139 stderr", { timeout: PATIENCE_MS }, () => {
       for (const route of BASELINE_ROUTES) await send(visitor, onScenario(route, path));
     };
     const { body } = await get(visitor, "/");
-    for (const shown of ["viewmarker loan", "viewmarker pay", "categories.viewmarker-food"])
+    for (const shown of [
+      ...["viewmarker loan", "viewmarker pay", "categories.viewmarker-food"],
+      ...["synthetic.rate.p2", "2026-04-30", kr(12_000_000)],
+    ])
       expect(body, "the page shows it").toContain(shown);
     await visitAll();
 
@@ -299,7 +306,10 @@ describe("W139 stderr", { timeout: PATIENCE_MS }, () => {
     for (const line of lines) {
       const keys = Object.keys(JSON.parse(line) as object);
       expect(keys).toEqual(["method", "route", "status", "event"]);
-      expect(line).not.toMatch(/viewmarker|loan-001|acc-00|inc-pay|\d{4}-\d{2}|\d{4,}/);
+      // The last two parts are an amount in øre and one as the page writes it.
+      expect(line).not.toMatch(
+        /viewmarker|synthetic\.rate|loan-001|acc-00|inc-pay|\d{4}-\d{2}|\d{4,}|\d\s\d{3}/,
+      );
     }
   });
 });
