@@ -49,7 +49,7 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done: all 4 steps of `docs/tasks/T176-plan.md` are built, with no deviation.
+- **Phase and state:** merge gate: status written as merged
 - Proof of the tests phase: 59 tests in 4 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 2 on 18 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
 - **Done:** the code. Commits: `T176: show the card balances in the source block` and `T176: name the card balance in the comment of old_after_days`. Before it, the plan (`T176: hand-off plan`), and in the tests phase: the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
   - `planner-web.cards.test.ts`: W140 to W145, with the examples S10 and S11 on the list page.
