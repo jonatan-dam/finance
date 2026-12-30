@@ -2882,7 +2882,8 @@ Payment detection (T129). Later pieces, in the order in which they must be built
 - Follow-up task: Enable Banking adapter: deliver the payment reference in a field of its own, and compare `kid` with it. Only
   if the aggregator has such a field (fact `enable_banking.api.transaction_payment_reference`) and a bank fills it.
 
-The spec of the adapter `sb1` (roadmap G10) should give the other party's account and name the field names that § Which records are read uses.
+The spec of the adapter `sb1` (`src/adapters/sb1/SPEC.md` § Parsing, T179) gives the other party's name and account under the field names that § Which records
+are read uses.
 
 Not planned:
 - Any change to a record, to the budget in Actual, or to how transfers are matched, and finding loans that are not in the config.
