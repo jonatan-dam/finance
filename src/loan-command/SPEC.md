@@ -16,6 +16,7 @@ The command comes in parts, each tested and merged on its own:
 2. The entry file `main.ts`, the `package.json` script, how to start the command and the check by hand (§ Entry file). T150.
 3. The runbook. T151.
 4. The command `payments`, which shows the payments on each loan that were recognised in the stored records (§ Payments). Specified by T152, built by T164.
+5. The command `year-end`, which compares a year's debt and interest with the figures of the pre-filled tax return (§ Year-end check). Specified by T166; no code yet.
 
 ## Public API (TypeScript signatures)
 
@@ -80,7 +81,7 @@ export function dayIn(now: Date, timezone: string): IsoDate;
 one too many, and a `<loan>` that is empty or starts with `-`. So a day or an amount is never taken from the arguments, which end up in the
 shell history. A refusal never repeats an argument.
 
-§ Payments adds a fourth command, `payments`, and says what it changes here and in the sections below.
+§ Payments adds a fourth command, `payments`, and says what it changes here and in the sections below. § Year-end check does the same for a fifth, `year-end`.
 
 #### Start of a command
 
@@ -377,7 +378,7 @@ SIGHUP, the end of the input, or both.
 
 The command opens no listening port and makes no connection.
 
-§ Payments, further down, changes nothing in this section.
+§ Payments, further down, changes nothing in this section. § Year-end check changes no code of the entry file; it says what a stop signal does to `year-end`.
 
 <a id="starting-the-command"></a>
 
@@ -544,6 +545,169 @@ A changed rule holds from the next run on, also for older records, because nothi
 - With a wrong store path in the secret, every loan is `not imported` (§ Known limits).
 - The limits of `src/loans/SPEC.md` § Known limits of payment detection hold too.
 
+<a id="year-end-check"></a>
+
+### Year-end check
+
+Specified by T166; no code yet. A fifth command, `year-end`, puts the debt at the end of a year and the interest of that year next to the two figures that the user of the app reads in the pre-filled tax return. The comparison is
+`checkLoanYear` (`src/loans/SPEC.md` § Year-end check). This module reads the data for it, asks for the figures and writes the result as lines. It computes no amount, does not say which side is right, and stores nothing.
+
+`show`, `enter`, `withdraw` and `payments` keep their output.
+
+**What it changes in the sections above.** What they say about the other commands is not about `year-end`, but for the changes in this table and the rules below.
+
+| Section | Change |
+|---|---|
+| Public API | none: `runLoanCommand` and `LoanCommandIo` stay as they are, and nothing new is exported. `interactive`, `ask`, `stopped` and `now` are used as for `enter` |
+| § Arguments | the form below |
+| § Questions | "Questions of `year-end`" below. The rules for white space, for an unusable answer and for `stopped()` hold; `now()` is read during the start |
+| § Messages | the usage message is `usage: show [--show-amounts] \| payments [--show-amounts] \| enter <loan> \| withdraw <loan> \| year-end <year> <loan> ...` (as written here, without the backslashes), and the messages below are added |
+| § Exit codes, § Failures | "Exit codes and failures of `year-end`" below |
+| § Imports and disk | of `src/loans` also `checkLoanYear` |
+| § Entry file | the code does not change: `main.ts` passes the arguments on and knows no command. In the table of the stop signals, "nothing was stored" is `nothing was compared` for `year-end`, and a signal after the last answer has no effect |
+| § Check by hand | none: the questions use the same `ask` as those of `enter` |
+
+| Arguments | Does |
+|---|---|
+| `year-end <year> <loan> ...` | Asks for the debt and the interest in the tax return, and shows them next to the app's amounts for these loans together |
+
+- `<year>` is exactly four digits 0 to 9, and not `0000`.
+- One or more `<loan>` follow, each as in § Arguments. **They are the group that one pair of figures is for** (`src/loans/SPEC.md` § One figure for several loans). For another pair of figures the command is run again. The command never proposes or
+  completes a group.
+- Anything else gives the usage message: no loan, a loan that is named twice, another form of the year, `--show-amounts`.
+- A figure is never an argument, because arguments end up in the shell history. A year and the ids of loans say nothing about an amount.
+
+The command has no form without amounts: it needs a terminal for its questions, and starting it is the request to see the amounts.
+
+#### Start of `year-end`
+
+In this order. The first failure is a refusal: exit code 1 and its message, nothing on `out`, and nothing asked.
+
+1. **Arguments.**
+2. **Terminal**: `interactive`, else `year-end needs a terminal`. Nothing of the config, the facts, the secrets or the store has been read yet.
+3. **Config**, as in § Start of a command.
+4. **Loans**: every `<loan>` is in `loans`, else `the loan is not in the config`.
+5. **Year**: `now()` is read once, and today is `dayIn(now, sync.timezone)`. The year is over when today is later than its 31 December, else `the year is not over`. So nobody types figures for a year that cannot be compared yet.
+6. **Facts**, 7. **Secrets** and 8. **Store**, as in § Start of a command.
+9. **Stored balances** of the named loans, in the order of the arguments: `list` once for each, then `readLoanBalances`. The first loan for which either fails gives the refusal
+   `<loan>: the stored balances cannot be read: <storage or stored-invalid>`. A group without this loan would compare a wrong sum (`src/loans/SPEC.md` § Year-end check). A loan without a balance is no failure.
+
+#### Reading for `year-end`
+
+After the start and before the first question, the accounts are read as in § Reading for `payments`, step 1: those of all configured loans, each once, first the imported day and then the records. After the last answer nothing is read any more. Then:
+
+1. `findLoanPayments` is called once, as in § Reading for `payments`, step 3: with every configured loan whose account was read, also those that are not in the group, and the records of all these accounts. So a record that fits a loan in the group and another one is
+   `unclear`, and is never wrongly given to the loan in the group. The balances of the loans outside the group are not read.
+2. For each loan in the group, in the order of the arguments, `payments` of its `LoanYearInput` is:
+
+   | The loan's account | `payments` |
+   |---|---|
+   | was read | `read`: `divisions` from `divideLoanPayments` with the loan's balances, all `payments` and the facts; `unclear`, the whole list; `days`, the days that the records cover (§ Reading for `payments`, step 4.3), or null |
+   | has no imported day | `unknown`, `not-imported` |
+   | gives an error or an exception | `unknown`, `not-readable` |
+
+3. `checkLoanYear` is called once, with the year, the group, the two figures and the facts.
+
+An account that cannot be read does not end the command: the debt can still be compared. An account of a loan outside the group that cannot be read changes nothing.
+
+#### Questions of `year-end`
+
+| Question | `prompt` |
+|---|---|
+| Debt | `tax return, debt of these loans at the end of the year, in kroner, or Enter if it is not there: ` |
+| Interest | `tax return, interest of these loans in the year, in kroner, or Enter if it is not there: ` |
+
+- Always both, in this order. Each answer is empty or an amount as in § Amount: without a sign, whatever sign the tax return shows. A figure in whole kroner is typed as it is.
+- **An empty answer means that the figure is not there**: it is null for `checkLoanYear`. It is never 0, and `0` is never "not there". Both answers may be empty; the app's own amounts are then shown without a difference.
+- An answer that is not usable gives `the amount is not usable: write kroner without a sign, for example 1234567,89 or 1 234 567,89` on `err`, without a loan id, and the same question is asked again: at most 3 answers for each figure.
+- **Ending without a comparison.** Null from `ask` and a third unusable answer end the command. It writes `nothing was compared` on `err`, nothing on `out`, and gives exit code 2.
+- There is no confirmation, because nothing is stored. The result repeats the figures, so a digit too many is seen there. The command is then run again.
+
+What a figure of the tax return holds is not known (facts `tax.return.loan_figures`, `tax.return.loan_interest_basis` and `tax.return.joint_loans`, all [?]). The prompts, the lines and this section claim nothing about it. How it can show is in `src/loans/SPEC.md` § The differences.
+
+#### Lines of `year-end`
+
+All lines are made before the first one is written. `<amount>` and `<day>` are as in § Show, and `<yyyy>` is the year as it was typed. The lines about the group start with `year <yyyy>: `, which no loan id can be, because an id holds no space.
+
+**1. The group**: `year <yyyy>: <loan>, <loan>, amounts of whole loans`, with every loan in the order of the arguments. This line is always there, also with one loan and when every difference is 0 (`src/loans/SPEC.md` § A shared loan).
+
+**2. For each loan**, in the order of the arguments, these lines in this order:
+
+- The debt:
+
+  | `debt.loans` | Line |
+  |---|---|
+  | `entered` | `<loan>: debt <amount> kr, balance on <day>, later records up to 31 December <recordsAfter, or unknown for null>` |
+  | `no-balance` | `<loan>: debt unknown, no-balance` |
+  | `payment-after` | `<loan>: debt unknown, payment-after, newest balance <amount> kr on <day>` |
+
+- The interest:
+
+  | `interest.loans` | Line |
+  |---|---|
+  | `estimated` | `<loan>: estimated interest <interest> kr, fees not in it <fee> kr, gaps <number of gaps>` |
+  | `no-estimate` | `<loan>: interest unknown, no-estimate, gaps <number of gaps>` |
+  | `not-imported` | `<loan>: interest unknown, not imported` |
+  | `not-readable` | `<loan>: error, interest unknown, not readable` |
+
+- One line for each gap, in the order of `gaps`:
+
+  | Gap | Line |
+  |---|---|
+  | `not-covered` | `<loan>: gap, records from <from> to <to>, needed from <from> to <to>`; with `days` null `<loan>: gap, no booked record, needed from <from> to <to>` |
+  | `missing` | `<loan>: gap, no payment for <day>, <day>`, with all its days in one line, ascending |
+  | `unclear` | `<loan>: gap, unclear records <n>` |
+  | `undivided` | `<loan>: gap, payments without an estimate <amount> kr` |
+  | `returned` | `<loan>: gap, returned <amount> kr` |
+
+- One line for each of the `rates` of an `estimated` loan, in their order: `<loan>: rate <percent> %, config` or `<loan>: rate <percent> %, fact <factId> [<label>]`, with the label as it is stored. `<percent>` is as in § Show.
+
+**3. The two comparisons**, the debt and then the interest:
+
+- `year <yyyy>: debt <total> kr, tax return <figure> kr, app minus tax return <difference> kr`
+- `year <yyyy>: estimated interest <estimate> kr, tax return <figure> kr, app minus tax return <difference> kr`. When `complete` is false, ` with gaps` follows directly after the amount of the estimate.
+
+In both, an amount of the app that is null gives `debt unknown` or `interest unknown`, a figure that is null gives `tax return not given`, and a difference that is null gives `no difference` in place of the last part.
+
+- **An interest is always called estimated**, also without a gap. No line calls it exact or complete.
+- **No difference is called large, small, fine or wrong**, also not one of 0. The lines give no cause. The runbook names the usual ones (§ Out of scope).
+- `payments --show-amounts` shows more about a gap: the single payments, the unclear records and why they are unclear, and why an account cannot be read.
+
+#### Exit codes and failures of `year-end`
+
+- **0**: the result was shown and no line says `: error, `. A gap, an unknown debt or interest, an account that was not imported, a figure that is not given and any difference do not change the code: the lines say it.
+- **1**: refused at the start, or an exception that is not named here: `unexpected error`. That is also so for an exception from `now`, `ask` or `stopped` and for every `TypeError` of `src/loans`, before and after the questions. Nothing has then been written on `out`.
+- **2**: the command ended without a comparison, or a line says `: error, `.
+- **An amount outside the safe range**: a `RangeError` from `divideLoanPayments` or `checkLoanYear` gives only the line `year <yyyy>: error, out-of-range` on `out`, and code 2.
+- An exception from `err`, from `out`, and from closing the store is ignored, as in `show`.
+- After a stop signal during the start or during the reading, both go on, and a refusal keeps its message and code 1. Then no question is asked. A signal during a question ends that question. Both give `nothing was compared` and code 2. Once `stopped()` has been read as false after the last
+  answer, all lines are written.
+
+The messages that are added to § Messages, on `err`:
+
+| Cause | Rest of the line | Exit code |
+|---|---|---|
+| Terminal | `year-end needs a terminal` | 1 |
+| Year | `the year is not over` | 1 |
+| An unusable answer | `the amount is not usable: …`, as above | none by itself |
+| Ended without a comparison | `nothing was compared` | 2 |
+
+#### Privacy of `year-end`
+
+- **Nothing is stored**: not the figures, not the result, and not that the command was run. The store is only read. Opening it can create or migrate its file, as with every command.
+- The figures are shown in the last two lines, in the form of the app, and only there. They and every amount, day and rate go only to `out`, which is a terminal. A line on `err` holds none of them but the fixed example in the message for the amount.
+- Never shown: a record id, a description, an account number, an account id of the config, a payment reference, the name of another party, a value of `loans[].detection`, a nickname, a lender, a secret or a path (only the lines of `formatConfigIssues` name the config file).
+- The command contacts nobody. It does not read the tax return from a file or from Skatteetaten.
+
+#### Known limits of `year-end`
+
+- A loan that is missing in the group, or one too many, shows only as a difference of about its size. The command does not know which loans the tax return puts together.
+- In the first days of January the last records of December are often not covered yet. The estimate then has a gap that a later import closes. The debt is known only once a balance that counts for 31 December was entered.
+- `later records` counts every payment, return and unclear record of the loan after the day of the balance, up to 31 December of the year. When a balance of 0 from an earlier year counts, that includes records of the years between.
+- With a wrong store path in the secret, every loan has `no-balance` and `not imported` (§ Known limits).
+- A figure cannot be changed once it was answered. Ctrl+C at the second question ends the command, and nothing is lost but the first answer.
+- The limits of `src/loans/SPEC.md` § Known limits of the year-end check hold too.
+
 ## Acceptance criteria
 
 ### Loan command (T144)
@@ -552,11 +716,11 @@ T144 wrote no code; T146 builds `runLoanCommand` and meets these criteria. Tests
 real store, a synthetic facts file, and a stand-in for `ask` that gives prepared answers and records the prompts. No test uses the internet, a real
 key or the instance config. K1 to K16 are the examples below.
 
-- [ ] LC1 (amended by LE1 and LY1) `src/loan-command/index.ts` exports exactly `runLoanCommand` and the type `LoanCommandIo`. A test that reads the module's source files finds only the
+- [ ] LC1 (amended by LE1, LY1 and LR1) `src/loan-command/index.ts` exports exactly `runLoanCommand` and the type `LoanCommandIo`. A test that reads the module's source files finds only the
       imports that § Imports and disk allows, `start.ts` as the only one that imports `src/secret-refs`, and no global `process`, `fetch` or timer. `package.json` has no
       new dependency. The test-writer adds `src/loan-command/start.ts` to the list in the approved test of SR1
       (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included.
-- [ ] LC2 (usage line amended by LY2) Each of these `args` gives 1, the usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `[]`, `["show", "x"]`,
+- [ ] LC2 (usage line amended by LY2 and LR2) Each of these `args` gives 1, the usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `[]`, `["show", "x"]`,
       `["--show-amounts"]`, `["--show-amounts", "show"]`, `["show", "--show-amounts", "--show-amounts"]`, `["enter"]`, `["enter", ""]`, `["enter", "-x"]`, `["enter", "loan-c", "100"]`,
       `["withdraw"]`, `["Enter", "loan-c"]`, and an argument with a marker, which is in no line.
 - [ ] LC3 `show --show-amounts` with `stdoutIsTerminal` false, and `enter` and `withdraw` with `interactive` false, give 1 and their message, also with both environment variables unset.
@@ -627,9 +791,9 @@ T150 has 12 criteria. The entry file is one small file that cannot be merged in 
 
 T152 wrote no code; T164 builds `payments` and meets these criteria. The tests work as those of T144, with records and import states put in the real store. V1 to V9 are the examples below. LC1 to LC12 and LE1 to LE12 still hold, as amended here.
 
-- [ ] LY1 (amends LC1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the change of § Payments: of `src/ingest` only `storedRecords`, `storedImportedTo` and types, and of `src/loans` only the seven
+- [ ] LY1 (amends LC1; amended by LR1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the change of § Payments: of `src/ingest` only `storedRecords`, `storedImportedTo` and types, and of `src/loans` only the seven
       named functions and types. No new dependency. The test-writer changes the approved tests of "Approved tests that change (T152)" below, only as stated there.
-- [ ] LY2 (amends the usage message of LC2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["payments", "x"]`, `["payments", "loan-c"]`, `["payments", "2030"]`, `["--show-amounts", "payments"]`,
+- [ ] LY2 (amends the usage message of LC2; amended by LR2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["payments", "x"]`, `["payments", "loan-c"]`, `["payments", "2030"]`, `["--show-amounts", "payments"]`,
       `["payments", "--show-amounts", "--show-amounts"]`, `["Payments"]`, and `["payments", <marker>]`, whose marker is in no line. `payments --show-amounts` with `stdoutIsTerminal` false gives 1 and `--show-amounts needs a terminal as standard output`, also with both environment variables unset,
       and no store file has been made. Plain `payments` gives the same lines and code with both values of `stdoutIsTerminal` and `interactive`.
 - [ ] LY3 Start: an unset `FINANCE_CONFIG`, a config that is not valid, a missing facts file, an unset `FINANCE_SECRETS_DIR` and another key than that of the existing store each give 1, the message of § Messages and nothing on `out`, with both forms. When two steps would fail, the message is that of
@@ -659,6 +823,44 @@ T152 has 12 criteria in one task, T164. The two forms share every step and most 
 | `src/loan-command/loan-command.exports.test.ts`, "every import is a file of the module or one of the six index files …" | its list of allowed modules also holds `ingest`; "six" in the title becomes "seven" |
 | the same file, "of src/facts, src/store and src/loans it uses only the functions that the SPEC names, and types" | the list for `src/loans` also holds `divideLoanPayments`, `findLoanPayments`, `missingLoanPayments` and `totalLoanPayments`; a new list for `src/ingest` holds `storedImportedTo` and `storedRecords`; the title also names `src/ingest` |
 | `tests/helpers/loan-command.ts` | the constant `USAGE` is the new usage message, which LC2 and LE4 compare with |
+
+New helper functions may be added to the helper files. Comments in these files may change to match.
+
+### Year-end check (T166)
+
+T166 writes no code; its follow-up task builds `year-end` and meets these criteria. The tests work as those of T152. X1 to X10 are the examples below. LC1 to LC12, LE1 to LE12 and LY1 to LY12 still hold, as amended here.
+
+- [ ] LR1 (amends LC1 and LY1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the changes of § Payments and § Year-end check: of `src/loans` only the eight named functions and types. No new dependency.
+      The test-writer changes the approved tests of "Approved tests that change (T166)" below, only as stated there.
+- [ ] LR2 (amends the usage message of LC2 and LY2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["year-end"]`, `["year-end", "2030"]`, `["year-end", "loan-y"]`, `["year-end", "loan-y", "2030"]`, `["year-end", "30", "loan-y"]`,
+      `["year-end", "02030", "loan-y"]`, `["year-end", "0000", "loan-y"]`, `["year-end", "२०३०", "loan-y"]`, `["year-end", "2030", ""]`, `["year-end", "2030", "-x"]`, `["year-end", "2030", "loan-y", "loan-y"]`, `["year-end", "2030", "loan-y", "--show-amounts"]`, `["Year-end", "2030", "loan-y"]`, and
+      `["year-end", <marker>, "loan-y"]`, whose marker is in no line. With `interactive` false, `year-end 2030 loan-y` gives 1 and `year-end needs a terminal`, also with both environment variables unset, and no store file has been made.
+- [ ] LR3 Start: X9 gives the stated refusals. An unset `FINANCE_CONFIG`, a config that is not valid, a missing facts file, an unset `FINANCE_SECRETS_DIR`, another key than that of the existing store, and a stored balance of a loan in the group that is not valid or cannot be opened each give 1, their message and nothing on
+      `out`, and `ask` is not called. When two steps would fail, the message is that of the first; with two loans whose balances cannot be read, it names the first in the arguments. A balance that is not valid of a loan outside the group changes nothing.
+- [ ] LR4 Comparison: X1 and X2 give exactly the stated prompts, lines and code 0: both differences 0; and two loans in the order of the arguments, not of the config, with one difference above 0 and one below.
+- [ ] LR5 A figure that is not there: X3 gives the stated lines and code 0. With only the first or only the second answer empty, the other comparison is as in X1. An answer of only spaces counts as empty. The answers `0` and `0` give `tax return 0.00 kr` and the app's amounts as differences.
+- [ ] LR6 Ending: `1.234`, `-100` and `kr 100` at either question give the message for the amount three times, then `nothing was compared`, nothing on `out` and code 2; two unusable answers and then a usable one go on. Null from `ask` at each question, and `stopped()` true before and after each question, give
+      `nothing was compared`, nothing on `out` and code 2. A `stopped()` that turns true after it was read as false after the last answer changes nothing.
+- [ ] LR7 Gaps: X4 and X7 give the stated lines and code 0: each of the five gaps, in the order of the table, `with gaps` in the comparison, and an interest that is unknown with its gaps. X7 with the record y0 has the gap `no payment for` with the 12 payment days of 2030 in one line.
+- [ ] LR8 Unknown amounts: X5 and X6 give the stated lines and codes 0 and 2. X6 is the same with an imported day that is not valid, with a record that cannot be opened, and with an exception from the store. Without `loan-y` in the arguments, X6 has code 0 and only the lines of `loan-c` and its group.
+- [ ] LR9 Fees, rates and later records: X8 gives the stated lines and code 0. X1 with the last balance on 2030-12-20 and the December payment on 2030-12-22 has `loan-y: debt 12000.00 kr, balance on 2030-12-20, later records up to 31 December 1`.
+- [ ] LR10 Calls, with the store and the functions of `src/ingest` and `src/loans` observed: `list` is called once for each loan in the group and for no other; each account that a configured loan names is read once, first its imported day and then its records; `ask` is first called after the last read; `checkLoanYear` is called once,
+      after the last answer. A record without a KID, which also fits a configured loan outside the group in part, is in `unclear records` of the loan in the group; a record that fits only the loan outside the group completely is not. A sum outside the safe range (X9) gives its one line and code 2.
+- [ ] LR11 Privacy and failures: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err` in X1 to X9 and with an unexpected error. No typed text is in a line on `err`. An exception from `now`, `ask` or
+      `stopped`, and a `TypeError` from a function of `src/loans`, give `unexpected error`, 1 and nothing on `out`, and their text is in no line. An exception from `out` changes neither the code nor the other lines. After every run each row of the store is unchanged, and the store file is closed.
+- [ ] LR12 Whole command and properties: the terminal copy gives X10. SIGTERM at each of its two prompts gives code 2, `nothing was compared` as the only line on stderr, and a stdout that ends with that prompt and one line break. The repository's own `main.ts`, started with pipes, gives `year-end needs a terminal`, code 1 and an empty stdout.
+      Property tests (fast-check) check every T166 invariant below.
+
+T166 has 12 criteria for one follow-up task. A split would build a command without its result, or a result that nothing shows.
+
+**Approved tests that change (T166).** The test-writer of the follow-up task changes only these, and only as stated. If any other approved test fails, it stops and reports it.
+
+| Approved test or helper | Change |
+|---|---|
+| `src/loan-command/loan-command.exports.test.ts`, "of src/facts, src/store, src/loans and src/ingest it uses only the functions that the SPEC names, and types" | the list for `src/loans` also holds `checkLoanYear` |
+| `src/loan-command/payments.start.test.ts`, "$args gives 1 and the new usage line" | the text that it compares `USAGE` with is the new usage message |
+| `tests/helpers/loan-command.ts`, the constant `USAGE` | the new usage message, which LC2, LE4 and LY2 compare with |
+| `tests/helpers/loan-command.ts`, the checks after every command in `run` | `year-end` may ask, read `stopped`, and read the clock at most once. For it, too, no entry is added. The checks of the other commands stay as they are |
 
 New helper functions may be added to the helper files. Comments in these files may change to match.
 
@@ -696,6 +898,20 @@ For `payments` (T152): property tests with generated configs of 0 to 4 loans on 
 - Over the year lines of a loan, the numbers of `unclear` and of `missing` add up to those of its loan line. Reading the amounts back with `parseMoney`, `paid` is the sum of the payments, `returned` that of the returns, and in each year line `paid` = `without estimate` + `fee` + `interest` + `principal`.
 - In each payment line with an estimate, `fee` + `interest` + `principal` is the amount of the payment. No line has one of these three words without `estimate` before it.
 - The order in which the records were stored changes no line.
+
+For `year-end` (T166): property tests with the generated configs, records, import states, balances and facts of `payments`, a group of 1 to all of the loans in any order, a year before, in or after the records that is over, and answers that are empty, an amount from 0 to 10¹² øre or not usable:
+
+- It resolves with 0, 1 or 2 and changes nothing in the store. It calls `now` at most once and `ask` at most 6 times.
+- With code 0, and with code 2 when `err` holds no `nothing was compared`, the lines are either only `year <yyyy>: error, out-of-range`, or: one line for the group, then for each loan in the order of the arguments its lines, and then the two comparisons. Otherwise nothing is on `out`.
+- After the start the code is 2 exactly when a line has `: error, ` or `err` holds `nothing was compared`, and else 0, unless there is an unexpected error.
+- Each loan has exactly one line with `debt` and one with `interest`. The number after `gaps` is the number of its lines that start with `<loan>: gap, `.
+- When an amount comes directly after the word `interest`, the word `estimated` is directly before it.
+- Reading the amounts back with `parseMoney`: in each comparison with a difference, it is the amount of the app minus the figure. A debt or an interest in a comparison is the sum of those in the lines of the loans, and `unknown` exactly when one of them is.
+- `with gaps` is in the comparison of the interest exactly when that is an amount and a loan has a gap.
+- A figure in the last two lines is the amount that was typed, and `not given` exactly for an empty answer. Another figure changes only the figures and the differences, never another part of a line, nor the code.
+- Another order of the loans in the arguments gives the same lines for each loan and the same two comparisons.
+- The lines of a loan depend only on the year, the config, the facts, its own balances and what is stored for its own account. The order in which the records were stored changes no line.
+- No line on `err` holds a digit outside a loan id and the fixed example of the message for the amount, but for the lines of `formatConfigIssues`.
 
 Money is integer øre; no floating point for money. No rate, limit or tax literal in code.
 
@@ -810,6 +1026,104 @@ loan-q: unclear 1, kid not found, also loan-c
 loan-q: unclear payment 1100.00 kr on 2030-03-21
 ```
 
+Year-end check (T166). All loans have `payment_day` 20, `start_date` 2030-01-01, a serial plan of 100 000 a month and `detection` with `payee_account` `"0000.00.00001"` and `from_account` `"acc-001"`. The config has, in this order:
+
+| Loan | Terms | Balances | Payments in the records |
+|---|---|---|---|
+| `loan-c` | that of the examples above: 1 200 000 over 12 months, 12 %; `kid` `"000111"` | 2030-01-10: 1 200 000; 2030-12-31: 3 000 | on the 20th of each month of 2030: 112 000, 111 000, …, 101 000 (interest 12 000, …, 1 000, together 78 000) |
+| `loan-y` | 2 400 000 over 24 months, 12 %; `kid` `"000333"` | 2030-01-10: 2 400 000; 2030-07-31: 1 700 000; 2030-12-31: 1 200 000 | on the 20th of each month of 2030: 124 000, 123 000, …, 113 000 (interest 24 000, …, 13 000, together 222 000) |
+
+These are Loan C and Loan Y of the approved YE1 and YE6 of `src/loans/SPEC.md`. All records are `booked` in `acc-001`, whose imported day is 2031-01-31, with `P` and the description `KID` and the number, as in "Records R". The record y0 is `GROCERY 1` on 2030-01-01, like r1. `now` is
+2031-02-01T12:00:00Z. The answers are in the order debt, interest; `""` is an empty one. The lines are below the table. The amounts of X1 to X7 come from the approved examples YE1 to YE24; X8 was worked out by hand [L].
+None of the examples was run. The tests phase confirms them, and stops if one differs.
+
+| # | Setup and command | Answers | Expected |
+|---|---|---|---|
+| X1 | `year-end 2030 loan-y` | `12 000,00`, `2220` | the lines X1; the two prompts; code 0 |
+| X2 | `year-end 2030 loan-y loan-c` | `12000`, `3100,50` | the lines X2; code 0 |
+| X3 | as X1 | `""`, `""` | the lines of X1 without the last two, then the lines X3; code 0 |
+| X4 | as X1, without the balance of `loan-y` of 2030-01-10, without its June payment and with y0 on 2030-01-02; also a record of −119 000 on 2030-06-20 with `P` and the description `PAYMENT`, and one of 113 000 on 2030-12-28 with `D` and `KID 000333` | `""`, `2220` | the lines X4; code 0 |
+| X5 | as X2, without the balance of `loan-c` of 2030-12-31, with only y0 and the payments of `loan-c` in `acc-001`, and `loan-y` with `from_account` `acc-002`, for which nothing is stored | `12030`, `3000` | the lines X5; code 0 |
+| X6 | as X5, and `acc-002` imported to 2031-01-31 with one stored record that is not valid | `12030`, `3000` | the lines of X5, with `loan-y: error, interest unknown, not readable` as the third; code 2 |
+| X7 | as X1, without balances of `loan-y` and without any record | `""`, `""` | the lines X7; code 0 |
+| X8 | only `loan-q`: 1 200 000 over 12 months, `fees_per_payment_ore` 5 000, `kid` `"000222"`, the fact series `example.loan_rate` with p1 (6 `percent_per_year`, 2030-01-01 to 2030-01-31, label L) and p2 (12, 2030-02-01 to 2030-12-31, label V); balances 2030-01-10: 1 200 000 and 2030-03-31: 0; y0 and payments of 111 000 on 2030-01-20, 110 500 on 2030-02-20 and 1 015 000 on 2030-03-20; `year-end 2030 loan-q` | `0`, `365,00` | the lines X8; code 0 |
+| X9 | `year-end 2030 loan-x`; `year-end 2030 loan-y loan-x`. `year-end 2030 loan-y` with `now` 2030-12-31T22:59:59Z (a second before the new year in the time zone); `year-end 2031 loan-y`. X2 with the balance of `loan-c` of 2030-12-31 at 9 007 199 254 740 991 | none; none; none; none; those of X2 | `the loan is not in the config`, twice, and `the year is not over`, twice, on `err`, each with code 1. Then only `year 2030: error, out-of-range` on `out`, code 2. With `now` 2030-12-31T23:00:00Z, X1 has the same result as with its own `now` |
+| X10 | the terminal copy with the setup of K4, whose `now` is in 2030; `year-end 2029 loan-c` as a process | `""`, `""` | stdout: the two prompts without a line break between them, then the lines X10, each with a line feed; nothing on stderr; code 0 |
+
+In X8 the interest is 6 000 and 5 500 at 6 %, then 10 000 at 12 %, together 21 500, and the fees are 15 000.
+
+```text
+X1
+year 2030: loan-y, amounts of whole loans
+loan-y: debt 12000.00 kr, balance on 2030-12-31, later records up to 31 December 0
+loan-y: estimated interest 2220.00 kr, fees not in it 0.00 kr, gaps 0
+loan-y: rate 12 %, config
+year 2030: debt 12000.00 kr, tax return 12000.00 kr, app minus tax return 0.00 kr
+year 2030: estimated interest 2220.00 kr, tax return 2220.00 kr, app minus tax return 0.00 kr
+
+X2
+year 2030: loan-y, loan-c, amounts of whole loans
+loan-y: debt 12000.00 kr, balance on 2030-12-31, later records up to 31 December 0
+loan-y: estimated interest 2220.00 kr, fees not in it 0.00 kr, gaps 0
+loan-y: rate 12 %, config
+loan-c: debt 30.00 kr, balance on 2030-12-31, later records up to 31 December 0
+loan-c: estimated interest 780.00 kr, fees not in it 0.00 kr, gaps 0
+loan-c: rate 12 %, config
+year 2030: debt 12030.00 kr, tax return 12000.00 kr, app minus tax return 30.00 kr
+year 2030: estimated interest 3000.00 kr, tax return 3100.50 kr, app minus tax return -100.50 kr
+
+X3, the last two lines
+year 2030: debt 12000.00 kr, tax return not given, no difference
+year 2030: estimated interest 2220.00 kr, tax return not given, no difference
+
+X4
+year 2030: loan-y, amounts of whole loans
+loan-y: debt 12000.00 kr, balance on 2030-12-31, later records up to 31 December 0
+loan-y: estimated interest 750.00 kr, fees not in it 0.00 kr, gaps 5
+loan-y: gap, records from 2030-01-02 to 2031-01-31, needed from 2030-01-01 to 2031-01-04
+loan-y: gap, no payment for 2030-06-20
+loan-y: gap, unclear records 1
+loan-y: gap, payments without an estimate 7280.00 kr
+loan-y: gap, returned 1130.00 kr
+loan-y: rate 12 %, config
+year 2030: debt 12000.00 kr, tax return not given, no difference
+year 2030: estimated interest 750.00 kr with gaps, tax return 2220.00 kr, app minus tax return -1470.00 kr
+
+X5
+year 2030: loan-y, loan-c, amounts of whole loans
+loan-y: debt 12000.00 kr, balance on 2030-12-31, later records up to 31 December unknown
+loan-y: interest unknown, not imported
+loan-c: debt unknown, payment-after, newest balance 12000.00 kr on 2030-01-10
+loan-c: estimated interest 780.00 kr, fees not in it 0.00 kr, gaps 0
+loan-c: rate 12 %, config
+year 2030: debt unknown, tax return 12030.00 kr, no difference
+year 2030: interest unknown, tax return 3000.00 kr, no difference
+
+X7
+year 2030: loan-y, amounts of whole loans
+loan-y: debt unknown, no-balance
+loan-y: interest unknown, no-estimate, gaps 1
+loan-y: gap, no booked record, needed from 2030-01-01 to 2031-01-04
+year 2030: debt unknown, tax return not given, no difference
+year 2030: interest unknown, tax return not given, no difference
+
+X8
+year 2030: loan-q, amounts of whole loans
+loan-q: debt 0.00 kr, balance on 2030-03-31, later records up to 31 December 0
+loan-q: estimated interest 215.00 kr, fees not in it 150.00 kr, gaps 0
+loan-q: rate 6 %, fact example.loan_rate.p1 [L]
+loan-q: rate 12 %, fact example.loan_rate.p2 [V]
+year 2030: debt 0.00 kr, tax return 0.00 kr, app minus tax return 0.00 kr
+year 2030: estimated interest 215.00 kr, tax return 365.00 kr, app minus tax return -150.00 kr
+
+X10
+year 2029: loan-c, amounts of whole loans
+loan-c: debt unknown, no-balance
+loan-c: interest unknown, not imported
+year 2029: debt unknown, tax return not given, no difference
+year 2029: interest unknown, tax return not given, no difference
+```
+
 ## Config options
 
 No new config option and no new fact. The command reads these existing fields (`src/config/SPEC.md`); all values are synthetic:
@@ -828,6 +1142,8 @@ and `maxScenarioBytes` are technical constants; the last two are chosen in the p
 `payments` (T152) adds no option and no fact either. It also uses `loans[].detection`: this module reads only `from_account` (an account id, required, for example `"acc-001"`), and `src/loans` reads the three matchers. The fields for the rate, the fee, the payment day and the holidays are read
 by `src/loans` as well (`src/loans/SPEC.md` § Config options).
 
+`year-end` (T166) adds no option and no fact either, and none for a lender or a share of a loan (`src/loans/SPEC.md` § Config options, T153). It uses the options of `payments`, and `sync.timezone` for whether the year is over.
+
 ## Out of scope
 
 Later pieces, in the order in which they must be built:
@@ -840,13 +1156,25 @@ Later pieces, in the order in which they must be built:
 - The runbook `docs/runbooks/monthly-loan-balances.md` describes this command and follows `src/loans/SPEC.md` § What the runbook leaves open: done by T151.
 - The payments on each loan, what is unclear and what is missing: specified by T152 and built by T164 (§ Payments, LY1 to LY12).
 - Follow-up task: Docs: the runbook for monthly loan balances describes the payments command. It adds to `docs/runbooks/monthly-loan-balances.md` when to run `payments`, how to read its lines, and § Unclear records and missing payments.
+- The year-end check: specified by T166 (§ Year-end check, LR1 to LR12), with the function `checkLoanYear` of T165.
+- Follow-up task: Loan command: compare a year with the pre-filled tax return. It builds `year-end` and meets LR1 to LR12.
+- Follow-up task: Docs: the runbook for monthly loan balances describes the year-end check. It adds the step for the end of the year to `docs/runbooks/monthly-loan-balances.md`: enter the balance of 31 December of each loan, wait until an import covers the needed days,
+  find out which loans one pair of figures is for, run `year-end`, and read its lines, with the usual causes of a gap and of a difference (`src/loans/SPEC.md` § The differences, with its labels).
+
+Not part of `year-end`:
+
+- Any change to `checkLoanYear`, to how a balance counts, or to how payments are found, divided and added up (`src/loans`).
+- Storing the figures or the result, comparing with the year before, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.
+- A config field for the lender or for a share of a loan, a proposal for the group, and more than one group in one command.
+- Calling a difference large, naming its cause, and a form without amounts or for a scheduler.
+- A page, and the projection of the year's tax (roadmap G11).
 
 Not part of `payments`:
 
 - Giving an unclear record to a loan by hand, an alert for a missing payment, and a page.
 - Any change to how payments are found, divided, missed or added up, to the detection rules, or to a stored record (`src/loans`, `src/config`, `src/ingest`).
 - An argument for one loan, a year or a range of days, and totals between two balance entries.
-- Comparing the year's interest with the pre-filled tax return: T153 specifies the check (`src/loans/SPEC.md` § Year-end check).
+- Comparing the year's interest with the pre-filled tax return: that is `year-end` (§ Year-end check).
 - The rate and its label next to an estimate: `src/loans` would first have to return them.
 
 Not part of the command:
@@ -856,7 +1184,7 @@ Not part of the command:
 - A list of all balances of a loan, the older entries of a day, and a comparison of any balance but the newest and the one being entered.
 - Entering several loans in one command, reading balances from a file, a pipe or an argument, and output in another format such as JSON.
 - A rate or a note with a balance, and saying why a difference is large.
-- The year-end check, a page (ADR 0013 allows one later, with the same functions), a reminder and an alert.
+- A page (ADR 0013 allows one later, with the same functions), a reminder and an alert.
 - Starting the command from a scheduler: only plain `show` would work there, and nothing needs it.
 - One shared file for the start checks, the resolve hook and the signals of the entry files, and an automated test with a real terminal (`src/terminal/SPEC.md` § Out of scope).
 
@@ -879,4 +1207,10 @@ Payments (T152), none of them blocking:
 - That an unclear record, a missing payment day and an account that was not imported give exit code 0 [U: decision]. A person reads the lines, and an account that is not linked would otherwise give 2 at every run.
 - Whether the output gets too long after some years of records [U]. An argument for a year can be added later without changing the lines.
 - Whether the numbers of plain `payments` tell too much for a file or a log [U]. `src/loans/SPEC.md` § Privacy of payment detection allows them.
+
+Year-end check (T166), none of them blocking:
+
+- What the figures of the tax return hold, how its interest is counted and how it divides a shared loan [?]: the facts `tax.return.loan_figures`, `tax.return.loan_interest_basis` and `tax.return.joint_loans`, for `pnpm task facts <id>`. No line depends on them.
+- That an empty answer means "not there" [U: decision]. A key pressed too early then gives `tax return not given`, which the result shows, and nothing is stored. The other way is a word such as `none`, which has to be explained.
+- That the figures are asked for also when the app has no amount to compare them with [U: decision]. The questions are then always the same two, and the figure is shown next to `unknown`.
 - Whether a bank delivers the KID, and the account or the name of the lender [?] (`src/loans/SPEC.md` § Open questions). The unclear lines show which one is not found, and the user of the app checks it with their own data, outside this repository.
