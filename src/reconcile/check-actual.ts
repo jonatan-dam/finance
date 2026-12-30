@@ -17,7 +17,7 @@ import type {
 
 const failure = (code: ActualCheckError["code"]): ActualCheckError => ({ kind: "error", code });
 
-/** Reads the balances and the imported day of one account. Called before its records are read. Only reads. Never rejects. */
+/** Reads the balances and the imported day of one account. Called before its records are read when the two are compared. Only reads. Never rejects. */
 export async function readStoredBalances(
   imports: ImportRepository,
   account: AccountConfig,

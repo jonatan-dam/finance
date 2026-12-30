@@ -467,7 +467,7 @@ export type StoredBalancesResult =
   | ActualUnknown
   | ActualCheckError;
 
-/** Reads the balances and the imported day of one account. Called before its records are read. Only reads. Never rejects. */
+/** Reads the balances and the imported day of one account. Called before its records are read when the two are compared. Only reads. Never rejects. */
 export function readStoredBalances(
   imports: ImportRepository,
   account: AccountConfig,
@@ -542,6 +542,10 @@ reads `imports.balances` and then `storedImportedTo`, once each, and checks what
 `checkBalances` does (`src/reconcile/SPEC.md` §Reading the stored data, for the checks of a stored balance too). It does not read the
 records. Its codes are `storage` and `stored-invalid`, as there; a missing, malformed or damaged value is one of the two and is never
 repaired or skipped.
+
+A caller that compares the balances with the records, as this command does, calls it before it reads the records of the account ("In the
+push command", step 7). For a caller that compares nothing the order does not matter: `src/planner-baseline` (T173) reads the balance of a
+card only to show it, after all records (`src/planner-baseline/SPEC.md` § Reading).
 
 `checkActualBalance` returns a `stored` that is not `read` as it is. Else it takes the booked ones of `records`, with the number from
 their `rawRef`, and calls `compareWithActual`. A booked record without a booking date, or with a `rawRef` that does not have the form of

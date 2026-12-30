@@ -1,6 +1,6 @@
-// T170 planner baseline: the last sentence of criterion PB12 ("The module imports only what
-// src/planner-baseline/CLAUDE.md allows"), the names that index.ts exports (SPEC.md § Public API), and the static
-// part of the invariant "The function reads no clock and no store". Static checks of the source files: they pass
+// T170 and T173 planner baseline: the last sentence of the criteria PB12 and RD12 ("the module imports only what
+// src/planner-baseline/CLAUDE.md allows"), the names that index.ts exports (SPEC.md § Public API and § Public API of
+// the second part), and the static part of the invariant "The function reads no clock and no store". Static checks of the source files: they pass
 // against the interface stub too and guard the implementation.
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
@@ -55,10 +55,10 @@ const IMPORTED: readonly Imported[] = SOURCES.flatMap(({ file, text }) =>
 const fromModule = (from: string) => IMPORTED.filter((i) => i.from === from);
 
 describe("PB12 the module imports only what src/planner-baseline/CLAUDE.md allows", () => {
-  it("every import is one of its own files or the index of core, config, reconcile, loans, ingest or planner", () => {
-    const allowed = ["core", "config", "reconcile", "loans", "ingest", "planner"].map(
-      (name) => `../${name}/index.js`,
-    );
+  it("every import is one of its own files or the index of core, config, reconcile, loans, ingest, planner, facts or store", () => {
+    const allowed = [
+      ...["core", "config", "reconcile", "loans", "ingest", "planner", "facts", "store"],
+    ].map((name) => `../${name}/index.js`);
     expect(SOURCES.map(({ file }) => file)).toContain("src/planner-baseline/index.ts");
     let checked = 0;
     for (const { file, text } of SOURCES) {
@@ -72,32 +72,41 @@ describe("PB12 the module imports only what src/planner-baseline/CLAUDE.md allow
     expect(checked).toBeGreaterThan(0);
   });
 
-  it("from src/loans it loads only findLoanPayments, and from src/reconcile only matchTransfers; all else is a type", () => {
+  it("from src/ingest, src/loans and src/reconcile it loads only the functions of § Imports; all else is a type", () => {
     const LOADED = {
-      "../loans/index.js": "findLoanPayments",
-      "../reconcile/index.js": "matchTransfers",
+      "../ingest/index.js": ["storedImportedTo", "storedRecords"],
+      "../loans/index.js": [
+        ...["findLoanPayments", "readLoanBalances", "latestLoanBalance", "resolveLoanRate"],
+        ...["scheduleInputFromConfig", "amortisationSchedule", "scheduleFromPayment"],
+      ],
+      "../reconcile/index.js": ["matchTransfers", "readStoredBalances"],
     };
-    for (const [from, name] of Object.entries(LOADED))
+    for (const [from, names] of Object.entries(LOADED)) {
+      expect(fromModule(from).length, from).toBeGreaterThan(0);
       for (const i of fromModule(from))
-        if (!i.typeOnly && i.name !== name)
+        if (!i.typeOnly && !names.includes(i.name))
           expect.fail(`${i.file} loads "${i.name}" from ${from}: use "import type"`);
-    expect(fromModule("../loans/index.js").length).toBeGreaterThan(0);
+    }
   });
 
-  it("src/ingest and src/planner give it only types", () => {
-    const names = [...fromModule("../ingest/index.js"), ...fromModule("../planner/index.js")];
-    expect(names.length).toBeGreaterThan(0);
-    expect(names.filter((i) => !i.typeOnly)).toEqual([]);
+  it("src/planner, src/facts and src/store give it only types", () => {
+    for (const from of ["planner", "facts", "store"]) {
+      const names = fromModule(`../${from}/index.js`);
+      expect(names.length, from).toBeGreaterThan(0);
+      expect(names.filter((i) => !i.typeOnly)).toEqual([]);
+    }
   });
 });
 
-describe("§ Public API: src/planner-baseline/index.ts exports buildBaseline and the types, and nothing else", () => {
-  it("the only export at run time is the function buildBaseline", () => {
-    expect(Object.keys(plannerBaseline)).toEqual(["buildBaseline"]);
-    expect(typeof plannerBaseline.buildBaseline).toBe("function");
+describe("§ Public API: src/planner-baseline/index.ts exports the three functions and the types, and nothing else", () => {
+  const FUNCTIONS = ["baselineDebts", "buildBaseline", "readBaselineData"];
+
+  it("the only exports at run time are the functions buildBaseline, readBaselineData and baselineDebts", () => {
+    expect(Object.keys(plannerBaseline).sort()).toEqual(FUNCTIONS);
+    for (const value of Object.values(plannerBaseline)) expect(typeof value).toBe("function");
   });
 
-  it("the exported types are the sixteen of the SPEC", () => {
+  it("the exported types are the nineteen of the SPEC", () => {
     const index = SOURCES.find(({ file }) => file === "src/planner-baseline/index.ts");
     const source = ts.createSourceFile("index.ts", index?.text ?? "", ts.ScriptTarget.Latest, true);
     const names = source.statements.flatMap((s) => {
@@ -112,10 +121,11 @@ describe("§ Public API: src/planner-baseline/index.ts exports buildBaseline and
         ? [s.name.text]
         : [];
     });
-    expect(names.filter((name) => name !== "buildBaseline").sort()).toEqual([
-      ...["AbsentItem", "BaselineBuildError", "BaselineInput", "BaselineItem", "BaselineList"],
-      ...["BaselineMonths", "BaselineNote", "BaselineRest", "LoanDebt", "LoanDebts", "Month"],
-      ...["NoDebtReason", "RecordSum", "RecordTotals", "StoredAccount", "StoredBaseline"],
+    expect(names.filter((name) => !FUNCTIONS.includes(name)).sort()).toEqual([
+      ...["AbsentItem", "BaselineBuildError", "BaselineData", "BaselineDataError"],
+      ...["BaselineInput", "BaselineItem", "BaselineList", "BaselineMonths", "BaselineNote"],
+      ...["BaselineRest", "CardBalance", "LoanDebt", "LoanDebts", "Month", "NoDebtReason"],
+      ...["RecordSum", "RecordTotals", "StoredAccount", "StoredBaseline"],
     ]);
   });
 });

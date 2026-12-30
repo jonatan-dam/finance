@@ -1,8 +1,9 @@
-// Types of src/planner-baseline (SPEC.md § Public API, T130, built in T170).
+// Types of src/planner-baseline (SPEC.md § Public API, T130, built in T170; § Public API of the second part, T171,
+// built in T173).
 import type { InstanceConfig } from "../config/index.js";
 import type { IsoDate, Money } from "../core/index.js";
 import type { IngestRecord } from "../ingest/index.js";
-import type { ResolvedRate } from "../loans/index.js";
+import type { LoanBalance, ResolvedRate } from "../loans/index.js";
 import type { Debt, Plan } from "../planner/index.js";
 
 // ---- Input ----
@@ -127,3 +128,39 @@ export type BaselineBuildError =
   /** A category entered by hand has no past month while the stored ones have some. */
   | { readonly kind: "manual-history-empty"; readonly id: string }
   | { readonly kind: "amount-out-of-range" };
+
+// ---- Reading and debts (T173) ----
+
+/** The stored data of all configured accounts and loans, checked. Financial data: never logged. */
+export type BaselineData = {
+  /** One per configured account, in config order: `input.accounts` of `buildBaseline`. */
+  readonly accounts: readonly StoredAccount[];
+  /** One per configured loan, in config order. `balances` is what `readLoanBalances` gave. */
+  readonly loans: readonly {
+    readonly loanId: string;
+    readonly balances: readonly LoanBalance[];
+  }[];
+  /** One per configured account of kind `credit_card`, in config order. For show only. */
+  readonly cards: readonly CardBalance[];
+};
+
+/** What the bank says is owed on a card. `day` is the day on which it was fetched. `owed` below 0: the bank owes the user of the app. */
+export type CardBalance =
+  | {
+      readonly kind: "balance";
+      readonly accountId: string;
+      readonly day: IsoDate;
+      readonly owed: Money;
+    }
+  | {
+      readonly kind: "unknown";
+      readonly accountId: string;
+      readonly reason: "not-configured" | "balance-includes-pending" | "no-balance";
+    };
+
+/** Which read failed. `id` is the id of the account or loan in the config. */
+export type BaselineDataError = {
+  readonly kind: "storage" | "stored-invalid";
+  readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
+  readonly id: string;
+};

@@ -2,9 +2,9 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-T130 specified the first part: building the baseline (`buildBaseline`, PB1 to PB12), which T170 built, and the config fields for its rules, which T131 built. T171 specifies the second
-part, reading the store and making the debts (`readBaselineData` and `baselineDebts`, RD1 to RD12). It is at the end of this file (§ Reading and debts), with its own criteria, invariants
-and examples, and is not built yet.
+T130 specified the first part: building the baseline (`buildBaseline`, PB1 to PB12), which T170 built, and the config fields for its rules, which T131 built. T171 specified the second
+part, reading the store and making the debts (`readBaselineData` and `baselineDebts`, RD1 to RD12), which T173 built. It is at the end of this file (§ Reading and debts), with its own
+criteria, invariants and examples.
 
 ## Purpose
 
@@ -148,7 +148,7 @@ export type BaselineBuildError =
 export function buildBaseline(input: BaselineInput): MoneyResult<StoredBaseline, BaselineBuildError>;
 ```
 
-`src/planner-baseline/index.ts` exports this function and the types above, what § Reading and debts adds once that is built, and nothing else.
+`src/planner-baseline/index.ts` exports this function and the types above, what § Reading and debts adds, and nothing else.
 
 ### Where each part comes from
 
@@ -303,10 +303,15 @@ safe-integer range gives `amount-out-of-range`; a partial sum never does. The er
 
 `TypeError`, with a message that names only the argument, for programmer errors: `today` is not a valid calendar date; `config` has no `planner_baseline`, `planner`
 or `reconcile` section; `accounts` does not have exactly the configured accounts, in config order; `debts` does not have each configured loan in exactly one of its lists, in config
-order. What `findLoanPayments` and `matchTransfers` throw for wrong use propagates.
+order. These are checked before anything else.
 
-The records are those that `storedRecords` accepted, so they are not checked again. A stored document that is missing or not valid is found by the reading (§ Reading and debts), before this function is
-called.
+A booked record without a booking day, in any configured account, also gives a `TypeError` that names only `accounts`, because leaving the record out would drop money. It is found after `reserved-id` and
+before the months are counted, so it is thrown also when no month is counted.
+
+`findLoanPayments` and `matchTransfers` are called only when months are counted. What they throw for wrong use then propagates; without counted months neither is called, so neither can throw.
+
+The records are those that `storedRecords` accepted, so apart from the booking day this function does not check them again. A stored document that is missing or not valid is found by the reading
+(§ Reading and debts), before this function is called.
 
 ### Privacy
 
@@ -486,12 +491,10 @@ Follow-up tasks, in the order in which they must be built:
 
 - Config: rules for the baseline from stored data (T131, built). § Config options.
 - Planner baseline: build the baseline from the records and the entries by hand (T170, built). PB1 to PB12.
-- Planner baseline: read the stored data and make the debts (T171, spec). § Reading and debts.
-- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part: RD1 to RD12, and the approved tests named in § Reading and debts, "Approved tests that
-  change". Every function that it needs is built.
+- Planner baseline: read the stored data and make the debts (spec in T171, built by T173). § Reading and debts, RD1 to RD12.
 - Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It takes `readBaselineData`, `baselineDebts` and the kinds and parts
   of the read error from § Reading and debts.
-- The config option (T172), and after both code tasks above the code of the page: the follow-up tasks in § Out of scope of `src/planner-web/SPEC.md`.
+- The config option (T172, built), and then the code of the page (T174): § Out of scope of `src/planner-web/SPEC.md`.
 
 Not planned:
 
@@ -524,7 +527,7 @@ Known limits:
 
 ## Reading and debts
 
-Specified in T171, not built yet. Two functions: `readBaselineData` reads the store and never writes, and `baselineDebts` (pure) makes the `LoanDebts` that `buildBaseline` takes. The
+Specified in T171, built by T173. Two functions: `readBaselineData` reads the store and never writes, and `baselineDebts` (pure) makes the `LoanDebts` that `buildBaseline` takes. The
 caller calls all three in a row, with the same config and the same day:
 
 ```ts
@@ -617,7 +620,8 @@ The error has `kind`, `part` and `id` and nothing else: no message, cause, day, 
 
 - The imported day of an account is read before its records. An import between the two can only make the records newer than the day says, so no month counts as complete too early.
 - An import between two accounts can give the new records of the second and not those of the first. Then one side of a transfer can count as spending, or be in `moneyIn`, until the next read.
-- A card balance can be newer than the records. It is only shown.
+- A card balance can be newer than the records, because step 3 comes after all records. It is only shown and never compared with them. A caller that compares the two reads the balance first
+  (`src/push-command/SPEC.md` § Balance in Actual, "Reading and checking"); that rule does not hold here.
 
 Nothing is read again to find out, and nothing is kept: the next call reads all of it again.
 
@@ -693,7 +697,7 @@ whose result has no such text (§ Privacy). An error or an exception holds at mo
 
 ### Acceptance criteria of the second part
 
-One follow-up task builds them (§ Out of scope).
+Built by T173.
 
 - [ ] RD1 The result has one entry per configured account, per configured loan and per account of kind `credit_card`, each list in config order. Accounts of every kind, on and off budget, are there.
       `importedTo`, `records` and `balances` are what `storedImportedTo`, `storedRecords` and `readLoanBalances` give, also for an account that was never imported (null and no records) and a
@@ -804,6 +808,22 @@ With the code of this part, all in `src/planner-baseline/planner-baseline.import
 | "the exported types are the sixteen of the SPEC" | three types are added | the nineteen |
 
 The test that no source file uses a clock, randomness, the process or the console holds unchanged, and so do PB1 to PB12 and all their other tests.
+
+### Text of other modules that changes
+
+The three SPEC texts are amended in the spec phase of T173, and the comment in its implement phase. No behaviour, signature, criterion or test of these modules changes:
+
+| Text | Why it is wrong then | Amendment |
+|---|---|---|
+| `src/reconcile/SPEC.md` § Rules from the config: "No other module reads the sign of a stored balance today." | `readBaselineData` applies `rules.sign` to the balance of a card (§ Reading, RD6) | it names this module as the one other reader, with the reason |
+| `src/reconcile/SPEC.md` § Balance in Actual: only the push command is named as a caller of `readStoredBalances` | `readBaselineData` calls it too (§ Reading, step 3) | a line that names this module, and that it compares nothing |
+| `src/push-command/SPEC.md` § Balance in Actual, the comment of `readStoredBalances`: "Called before its records are read." | step 3 calls it after the records of the same card were read in step 1 (RD2) | the order holds "when the two are compared"; "Reading and checking" says why, and names this module |
+| `src/reconcile/check-actual.ts`, the same comment above `readStoredBalances` | the same | the comment of the amended SPEC, word for word; no other line of the file changes |
+
+Unchanged, because they are about the push command, which compares: its steps 7 and 12, BA6 and BA8, and `src/push-command/CLAUDE.md`. The order of `checkBalances` (`src/reconcile/SPEC.md`
+§ Reading the stored data) stays for the same reason.
+
+`src/core/SPEC.md` § Adapter output types, "Sign of a balance", stays: a reader that needs the sign uses the setting, and this module does so, through `readStoredBalances`.
 
 ### Open questions of the second part
 

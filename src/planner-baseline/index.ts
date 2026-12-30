@@ -1,15 +1,17 @@
-// Public API of src/planner-baseline (SPEC.md § Public API, T130, built in T170).
-// Only re-exports: the implementation lives in the internal files of this module.
-
+// Public API of src/planner-baseline (SPEC.md § Public API, T130, built in T170; § Public API of the second part, T171,
+// built in T173).
 export type {
   AbsentItem,
   BaselineBuildError,
+  BaselineData,
+  BaselineDataError,
   BaselineInput,
   BaselineItem,
   BaselineList,
   BaselineMonths,
   BaselineNote,
   BaselineRest,
+  CardBalance,
   LoanDebt,
   LoanDebts,
   Month,
@@ -21,3 +23,5 @@ export type {
 } from "./types.js";
 
 export { buildBaseline } from "./build.js";
+export { baselineDebts } from "./debts.js";
+export { readBaselineData } from "./read.js";
