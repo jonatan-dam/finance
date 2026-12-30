@@ -2,9 +2,9 @@
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
-T130 specifies the first part: building the baseline (`buildBaseline`, PB1 to PB12), which T170 builds, and the config fields for its rules, which T131 built. The second part, reading the
-store and making the debts, is only a draft at the end of this file (§ Draft: reading and debts). It has no acceptance criteria, and nothing is built from it before a follow-up spec
-task (T171) has completed it.
+T130 specified the first part: building the baseline (`buildBaseline`, PB1 to PB12), which T170 built, and the config fields for its rules, which T131 built. T171 specifies the second
+part, reading the store and making the debts (`readBaselineData` and `baselineDebts`, RD1 to RD12). It is at the end of this file (§ Reading and debts), with its own criteria, invariants
+and examples, and is not built yet.
 
 ## Purpose
 
@@ -148,7 +148,7 @@ export type BaselineBuildError =
 export function buildBaseline(input: BaselineInput): MoneyResult<StoredBaseline, BaselineBuildError>;
 ```
 
-`src/planner-baseline/index.ts` exports this function and the types above, and nothing else.
+`src/planner-baseline/index.ts` exports this function and the types above, what § Reading and debts adds once that is built, and nothing else.
 
 ### Where each part comes from
 
@@ -305,7 +305,7 @@ safe-integer range gives `amount-out-of-range`; a partial sum never does. The er
 or `reconcile` section; `accounts` does not have exactly the configured accounts, in config order; `debts` does not have each configured loan in exactly one of its lists, in config
 order. What `findLoanPayments` and `matchTransfers` throw for wrong use propagates.
 
-The records are those that `storedRecords` accepted, so they are not checked again. A stored document that is missing or not valid is found by the reading (draft), before this function is
+The records are those that `storedRecords` accepted, so they are not checked again. A stored document that is missing or not valid is found by the reading (§ Reading and debts), before this function is
 called.
 
 ### Privacy
@@ -315,7 +315,7 @@ amounts, days and months (T132).
 
 ## Acceptance criteria
 
-T170 builds them. T130 itself has no code.
+Those of the first part, built by T170. Those of the second part are in § Reading and debts.
 
 - [ ] PB1 The counted months follow § Months that count: `from` in the middle of a month, the month of the first record, `importedTo` on the last day of a month and
       one day later, `today`, more and fewer whole months than wanted (examples E1).
@@ -485,13 +485,12 @@ Fields that exist and are read here: `planner.past_spending_months`, `accounts[]
 Follow-up tasks, in the order in which they must be built:
 
 - Config: rules for the baseline from stored data (T131, built). § Config options.
-- Planner baseline: build the baseline from the records and the entries by hand (T170). PB1 to PB12. The function that it needs, `findLoanPayments` of `src/loans/SPEC.md` § Payment
-  detection, is built (T147).
-- Planner baseline: read the stored data and make the debts (T171, spec). It completes § Draft: reading and debts and gives it at most 12 acceptance criteria.
-- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part. The functions that it needs, those of `src/loans/SPEC.md` § Monthly balances, are
-  built (T143).
-- Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It came before the draft was completed, and names what it takes from it: `readBaselineData`,
-  `baselineDebts` and the kinds and parts of the read error. The spec task that completes the draft brings that section in line when it changes one of them.
+- Planner baseline: build the baseline from the records and the entries by hand (T170, built). PB1 to PB12.
+- Planner baseline: read the stored data and make the debts (T171, spec). § Reading and debts.
+- Follow-up task: Planner baseline: read the stored data and make the debts. The code of that part: RD1 to RD12, and the approved tests named in § Reading and debts, "Approved tests that
+  change". Every function that it needs is built.
+- Planner page: show a baseline from stored data (T132, spec): `src/planner-web/SPEC.md` § Baseline from stored data. It takes `readBaselineData`, `baselineDebts` and the kinds and parts
+  of the read error from § Reading and debts.
 - The config option (T172), and after both code tasks above the code of the page: the follow-up tasks in § Out of scope of `src/planner-web/SPEC.md`.
 
 Not planned:
@@ -500,6 +499,7 @@ Not planned:
 - Reading categories or amounts from Actual, and any write to the store, to Actual or to the file by hand.
 - Savings: a `Plan` has no place for them.
 - Yearly costs that are older than the counted months, price changes and seasons.
+- A loan balance brought forward to today, and dated extra payments or payment holidays in a debt: a `Debt` has no place for them.
 
 Known limits:
 
@@ -520,18 +520,28 @@ Known limits:
 - [U] That the pay is higher in the holiday-pay month and the half-tax month holds for most payers in Norway, not for all. The option `special_months` settles it per income.
 - [L] A record holds what was received, so an income from records is net.
 
-<a id="draft-reading-and-debts"></a>
+<a id="reading-and-debts"></a>
 
-## Draft: reading and debts
+## Reading and debts
 
-**Not approved with T130.** This is the design of the second part so far, kept for the follow-up spec task (§ Out of scope), which can still change it. Nothing is built from it: it has no
-acceptance criteria. The types of § Public API are not part of the draft.
-
-Two functions: `readBaselineData` reads the store and never writes, and `baselineDebts` (pure) makes the `LoanDebts` that `buildBaseline` takes.
-
-### Types of the second part
+Specified in T171, not built yet. Two functions: `readBaselineData` reads the store and never writes, and `baselineDebts` (pure) makes the `LoanDebts` that `buildBaseline` takes. The
+caller calls all three in a row, with the same config and the same day:
 
 ```ts
+const data = await readBaselineData(store, config); // an error ends it here
+const debts = baselineDebts(config.loans, data.value.loans, facts, today);
+const baseline = buildBaseline({ config, accounts: data.value.accounts, debts, manual, today });
+```
+
+### Public API of the second part
+
+```ts
+import type { InstanceConfig, LoanConfig } from "../config/index.js";
+import type { IsoDate, Money, MoneyResult } from "../core/index.js";
+import type { FactIndex } from "../facts/index.js";
+import type { LoanBalance } from "../loans/index.js";
+import type { Store } from "../store/index.js";
+
 /** The stored data of all configured accounts and loans, checked. Financial data: never logged. */
 export type BaselineData = {
   /** One per configured account, in config order: `input.accounts` of `buildBaseline`. */
@@ -542,7 +552,7 @@ export type BaselineData = {
   readonly cards: readonly CardBalance[];
 };
 
-/** What the bank says is owed on a card. `owed` below 0: the bank owes the user of the app. */
+/** What the bank says is owed on a card. `day` is the day on which it was fetched. `owed` below 0: the bank owes the user of the app. */
 export type CardBalance =
   | { readonly kind: "balance"; readonly accountId: string; readonly day: IsoDate; readonly owed: Money }
   | {
@@ -552,7 +562,7 @@ export type CardBalance =
     };
 
 /** Which read failed. `id` is the id of the account or loan in the config. */
-export type BaselineReadError = {
+export type BaselineDataError = {
   readonly kind: "storage" | "stored-invalid";
   readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
   readonly id: string;
@@ -562,7 +572,7 @@ export type BaselineReadError = {
 export function readBaselineData(
   store: Pick<Store, "imports" | "loanBalances">,
   config: InstanceConfig,
-): Promise<MoneyResult<BaselineData, BaselineReadError>>;
+): Promise<MoneyResult<BaselineData, BaselineDataError>>;
 
 /** One debt, or the reason for none, per loan; both lists in the order of `loans`. */
 export function baselineDebts(
@@ -573,28 +583,56 @@ export function baselineDebts(
 ): LoanDebts;
 ```
 
+`src/planner-baseline/index.ts` exports the two functions and the types `BaselineData`, `CardBalance` and `BaselineDataError` next to what it has. The error is not called `BaselineReadError`,
+because `src/store` and `src/planner-web` have that name for the baseline file.
+
 ### Reading (`readBaselineData`)
 
-The reads are one at a time, in this order:
+The reads are one at a time, and one starts only when the one before it has succeeded. The order is:
 
-1. for each configured account, in config order: `storedImportedTo`, then `storedRecords`;
-2. for each configured loan, in config order: `loanBalances.list`, then `readLoanBalances` on the result;
-3. for each account of kind `credit_card`, in config order: `readStoredBalances` (`src/reconcile`).
+| Step | For each, in config order | Reads | `part` of an error |
+|---|---|---|---|
+| 1 | configured account | `storedImportedTo` | `imported-day` |
+| | the same account, before the next one | `storedRecords` | `records` |
+| 2 | configured loan | `loanBalances.list`, then `readLoanBalances` on what it gave | `loan-balances` |
+| 3 | account of kind `credit_card` | `readStoredBalances` of `src/reconcile` | `card-balance` |
 
-All accounts are read, whatever their kind or `on_budget`: a transfer can have its other side in any of them. The day comes before the records,
-so an import at the same time can only add records that are newer than the day says, which does no harm.
+- All accounts are read, whatever their kind or `on_budget`: a transfer can have its other side in any of them. The records are read also when the imported day is null.
+- `readStoredBalances` reads the balances of the account and then its imported day once more. That day is not used, but a failure to read it is one of the part `card-balance`. For an
+  account without rules for its balance it reads nothing.
+- Only `imports.state`, `imports.records`, `imports.balances` and `loanBalances.list` of the store are called: never `commit` or `add`, and never `raw` or `events`.
 
-**The first failure ends the whole read**, and no result is built from a part of the data. A store call that gives an error, throws or rejects
-is `storage`; a document that is not valid is `stored-invalid`, and so is any other error of `readStoredBalances`. The error names the part and the id and holds nothing else.
+**The first failure ends the whole read.** No later read is started, and no result is built from a part of the data.
 
-**Card balance.** Of the stored balances whose type is the `balance_type` of the bank's profile, the one with the highest number counts.
-`day` is its `day`. `owed` is its amount with the sign turned round for `balance_check.sign` `owed_negative`, and unchanged for `owed_positive`.
-Without a rule for the account the reason is that of `balanceCheckRules`; without a balance of that type it is `no-balance`. An unknown card
-balance is not a failure.
+| What happens in a read | `kind` |
+|---|---|
+| the store gives an error of any kind, or anything throws or rejects | `storage` |
+| `storedImportedTo`, `storedRecords` or `readLoanBalances` gives `stored-invalid` | `stored-invalid` |
+| `readStoredBalances` gives `error` with the code `storage` | `storage` |
+| `readStoredBalances` gives `error` with any other code | `stored-invalid` |
+
+The error has `kind`, `part` and `id` and nothing else: no message, cause, day, amount, number or record id.
+
+**While an import runs.** Each call of the store is one atomic read, but the whole is not one transaction. So an import, or an entry in the loan command, can come between two reads:
+
+- The imported day of an account is read before its records. An import between the two can only make the records newer than the day says, so no month counts as complete too early.
+- An import between two accounts can give the new records of the second and not those of the first. Then one side of a transfer can count as spending, or be in `moneyIn`, until the next read.
+- A card balance can be newer than the records. It is only shown.
+
+Nothing is read again to find out, and nothing is kept: the next call reads all of it again.
+
+**Card balance.** Of the stored balances whose type is `rules.balanceType` of `readStoredBalances` (the `balance_type` of the bank's profile), the one with the highest `number` counts,
+also when another one has a later day.
+
+- `day` is its `day`. `owed` is its amount with the sign turned round for `rules.sign` `owed_negative`, and unchanged for `owed_positive`. An amount of 0 gives 0, never -0.
+- Its `referenceDate`, the imported day, the tolerance and `accounts[].balance_check_from` are not used. They are for comparing a balance with the records, and here it is only shown.
+- `unknown` of `readStoredBalances` gives `unknown` with the same reason: `not-configured` or `balance-includes-pending`. Without a balance of the right type the reason is `no-balance`. The
+  type of that function also has the reason `no-usable-balance`, which it never gives; it would be `no-balance` too.
+- An unknown card balance is not a failure. The amount of a balance that includes pending items is not shown.
 
 A card balance is **never put in the plan**. The purchases on the card are spending already, so a debt for the same purchases would count
 them twice, and a `Debt` needs a rate, a term and a limit, which the bank's balance does not give. The user of the app enters a credit line by
-hand and can compare it with `cards`. The balances of other accounts are not used at all.
+hand and can compare it with `cards`. The balances of other accounts are not read at all.
 
 ### Debts from the loans (`baselineDebts`)
 
@@ -609,44 +647,167 @@ For each loan, the first line that applies decides:
 | 5 | the schedule that the planner will build fails (below) | absent, `no-schedule` |
 | 6 | else | a debt |
 
+A balance dated after `today` is not used, but it is no error: an older one then counts.
+
 The debt comes from a second call of `scheduleInputFromConfig`, now with **the day of the balance** as `asOf`, because the remaining months must
-fit the balance:
+fit the balance. It cannot give `term-ended`: on an earlier day at least as many months remain.
 
 - `id` is `loan.id`, `label` is `loan.nickname`, `balance` is the entered balance, unchanged, and `annualRate` is the rate on `today`.
 - `amortisation` is `loan.amortisation`. `term` is `{ kind: "months", months: termMonths }` for a result of kind `term`, and
   `{ kind: "payment", payment }` for one of kind `payment`. `feePerPayment` is `fees_per_payment_ore`.
 - `creditLimit` and `propertyValue` are null, and `otherSecuredDebt` is 0.
+- Next to the debt, `balanceDay` is the day of the balance and `rate` is what `resolveLoanRate` gave. The label of a rate from a fact is copied and never upgraded.
 
-Line 5 calls `amortisationSchedule` or `scheduleFromPayment` with the debt's values and without conventions, exactly as the planner does. Any error is
-`no-schedule`, for example a payment that does not cover the interest. So a debt in the result never stops the planner.
+**The schedule of line 5** is `amortisationSchedule` or `scheduleFromPayment` with the debt's values and without conventions, exactly as the planner calls it. The result is `no-schedule` for any error it
+gives, for example a payment that does not cover the interest, and for a `RangeError` that it throws because an amount leaves the safe range. Any other exception propagates. So:
 
-The balance is not brought forward from its day to `today`; `balanceDay` shows how old it is, and a balance entered some time ago gives a debt that is a little too high. The dated
-extra payments and payment holidays of a loan are not used: a `Debt` has no place for them. The label of a rate from a fact is copied and never upgraded.
+- `interest_rounding` and `max_schedule_rows` of the loan are not used, because a `Debt` has no place for them. More than 1200 remaining months, the default of `src/loans`, give `no-schedule`,
+  also when `max_schedule_rows` is higher.
+- The planner never gives its error `loan` for a debt in the result, as long as no change of a scenario touches it. It can still throw a `RangeError` for sums near the end of the
+  safe range, as for any plan.
 
-`TypeError`, with a message that names only the argument, when `today` is not a valid calendar date or `balances` does not have exactly the given loans in their order.
+**What a debt does not show:**
 
-Config fields that exist and that this part reads: `accounts[].kind`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `loans[]`.
+- The balance is not brought forward from its day to `today`. `balanceDay` shows how old it is, and a balance entered some time ago gives a debt that is a little too high.
+- The dated extra payments are not used at all, and payment holidays do not change a payment. But with `after_payment_holiday` `extend`, `scheduleInputFromConfig` does not count the payment
+  days inside a holiday, so a holiday before the day of the balance gives more remaining months, and one before `today` can keep line 4 from applying.
+- After an extra payment with `after_extra_payment` `keep-payment`, the loan ends earlier than its term, but the debt still has the months of the term. Its monthly cost is then too low, and
+  the budget looks better than it is. `src/loans` has the same limit, because the config does not hold the payment that was kept. The user of the app corrects it with a debt by hand
+  that has the id of the loan.
+
+### Wrong use
+
+`readBaselineData` never rejects, whatever the store does. `baselineDebts` checks its arguments before it makes any debt, `today` first. It throws `TypeError`, with a message that names only the argument and
+holds no value, when:
+
+- `today` is not a valid calendar date;
+- `balances` does not have exactly the given loans, in their order;
+- an entry of `balances` has a balance of another loan, an amount that is not a whole number of øre of at least 0, a day that is not a valid calendar date, or days that do not rise strictly.
+
+What `resolveLoanRate` and `scheduleInputFromConfig` throw for a loan or a fact that no loader would accept propagates.
+
+### Privacy of the second part
+
+`BaselineData` and `LoanDebts` are financial data, and `BaselineData` also holds texts from the bank, in the records. Nothing is logged. The page gets `accounts` only through `buildBaseline`,
+whose result has no such text (§ Privacy). An error or an exception holds at most an id that the user of the app chose in the config.
+
+### Acceptance criteria of the second part
+
+One follow-up task builds them (§ Out of scope).
+
+- [ ] RD1 The result has one entry per configured account, per configured loan and per account of kind `credit_card`, each list in config order. Accounts of every kind, on and off budget, are there.
+      `importedTo`, `records` and `balances` are what `storedImportedTo`, `storedRecords` and `readLoanBalances` give, also for an account that was never imported (null and no records) and a
+      loan without entries (no balances).
+- [ ] RD2 The store calls are made in the order of the table in § Reading, one at a time: none starts before the one before it has answered. No other function of the store is called. For a card without rules
+      `imports.balances` is not called.
+- [ ] RD3 For each store call of each read, all three failures give `storage` with the right `part` and `id`: the call gives an error, throws, or rejects. No later store call is made, the
+      promise never rejects, and the error has exactly its three fields.
+- [ ] RD4 A stored state, record, loan document and card balance that is not valid gives `stored-invalid` with the right `part` and `id`, and no later store call is made. A failure of only the second read of a
+      card's imported day has the part `card-balance`.
+- [ ] RD5 When an import is saved between any two store calls, the read succeeds, and the records of an account hold every record of the import that saved its `importedTo`. The next call gives the new data.
+- [ ] RD6 The balance of a card is right in each row of example E4: the type, the highest number, both signs, 0, and the three reasons for `unknown`. `referenceDate`, `balance_check_from`, the tolerance and the
+      imported day change nothing.
+- [ ] RD7 For each loan the first line of the table in § Debts from the loans that applies decides, also when later ones apply too. A loan with the balance 0 is `paid-off` also without a rate, and a loan with
+      `principal_ore` but without a balance up to `today` is `no-balance`. Each loan is in exactly one list, in config order.
+- [ ] RD8 Each field of a debt is as stated, for a loan with a fixed payment, a serial loan and an annuity with a term, with and without a fee. The remaining months are those on the day of the balance, also
+      with a payment holiday before that day under `extend` and `keep-end`, and extra payments and later holidays change nothing (example E5).
+- [ ] RD9 The rate is that of `today` and not of the day of the balance, from the config and from a fact, and `rate` has the fact's id and its label as stored. No series, no period, an unknown value, a wrong unit and a rate
+      below 0 each give `no-rate` (example E6).
+- [ ] RD10 `term-ended` is decided on `today`. `no-schedule` is given for a payment that does not cover the interest, for more than 1200 remaining months whatever `max_schedule_rows` is, and for an
+      amount outside the safe range; a lower `max_schedule_rows` and `interest_rounding` change nothing (example E5).
+- [ ] RD11 Each wrong use of § Wrong use throws `TypeError` with the name of the argument and without a value, also when the loan it is about would be absent, and `today` is checked first. No argument is changed.
+- [ ] RD12 Example E7: from a store, the three functions in a row give the baseline of E2, and `evaluateScenario` accepts it. `src/planner-baseline/index.ts` exports exactly the names of
+      § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
+
+### Invariants of the second part
+
+- `readBaselineData` never writes to the store and never rejects. The same stored data and config always give the same result.
+- A result holds all accounts, loans and cards of the config; with any failure there is no result.
+- No card balance is in `accounts`, in `loans` or in a debt.
+- `baselineDebts` is pure: no clock, no store. Each loan is in exactly one of its lists, both in the order of the loans, so `buildBaseline` accepts the result for the same config.
+- The balance of a debt is an entered balance dated on or before `today`, unchanged and above 0. It never comes from `principal_ore`.
+- For every debt in the result, the schedule that the planner builds from it succeeds.
+- One loan never changes the result of another.
 
 ### Synthetic examples of the second part
 
-Card `acc-003` with `balance_type` `ITAV`:
+All values are invented, and amounts are in øre. The examples were worked out by hand and not run [L].
+
+**E4 Cards.** Card `acc-003` with `balance_type` `ITAV`:
 
 | Stored balances (number, day, type, amount) | `sign` | Result |
 |---|---|---|
 | 1, 2026-04-01, ITAV, -100000 / 2, 2026-05-09, ITAV, -250000 | `owed_negative` | day 2026-05-09, `owed` 250000 |
 | the same with +250000 as number 2 | `owed_positive` | day 2026-05-09, `owed` 250000 |
 | 1, 2026-05-09, ITAV, 3000 | `owed_negative` | day 2026-05-09, `owed` -3000 |
+| 1, 2026-05-09, ITAV, 0 | `owed_negative` | day 2026-05-09, `owed` 0 |
+| 1, 2026-05-08, ITAV, -250000 / 2, 2026-05-09, OTHR, -90000 | `owed_negative` | day 2026-05-08, `owed` 250000 |
+| 3, 2026-05-08, ITAV, -250000 / 2, 2026-05-09, ITAV, -100000 | `owed_negative` | day 2026-05-08, `owed` 250000: the highest number counts, not the latest day |
+| the first row, with `balance_check_from` 2026-06-01 | `owed_negative` | as the first row |
 | 1, 2026-05-09, OTHR, -250000 | `owed_negative` | `unknown`, `no-balance` |
+| none | `owed_negative` | `unknown`, `no-balance` |
 | any, profile without `balance_check` | – | `unknown`, `not-configured` |
 | any, `includes_pending` true | – | `unknown`, `balance-includes-pending` |
 
-Debts, `today` 2026-05-10:
+**E5 Debts**, `today` 2026-05-10. `loan-001` is an annuity with `monthly_payment_ore` 250000, rate `"6"` from the config and no fee. `loan-002` is serial, with `term_months` 12, `start_date` 2026-01-01,
+`payment_day` 20, rate `"6"` from the config and `fees_per_payment_ore` 5000. All other options have their defaults.
 
 | Loan | Entered balance | Result |
 |---|---|---|
-| `loan-001`: annuity, `monthly_payment_ore` 250000, rate `"6"` | 2026-04-30: 12000000 | balance 12000000, term payment 250000, `balanceDay` 2026-04-30 |
-| `loan-002`: serial, `term_months` 12, `start_date` 2026-01-01, `payment_day` 20, rate `"6"`, fee 5000 | 2026-03-31: 900000 | term 9 months (January to March were paid), fee 5000 |
-| the same with `term_months` 4 | 2026-03-31: 100000 | absent, `term-ended`: the last payment day was 2026-04-20 |
+| `loan-001` | 2026-04-30: 12000000 | balance 12000000, term payment 250000, fee 0, `balanceDay` 2026-04-30. The planner's next payment: interest 60000, principal 190000, cost 250000 |
+| `loan-002` | 2026-03-31: 900000 | balance 900000, term 9 months (January to March were paid), fee 5000. The planner's next payment: interest 4500, principal 100000, cost 109500 |
+| `loan-002` with `term_months` 4 | 2026-03-31: 100000 | absent, `term-ended`: the last payment day was 2026-04-20 |
+| `loan-002` with a full holiday 2026-02-01 to 2026-02-28 and `extend` | 2026-03-31: 900000 | term 10 months (February does not count) |
+| the same with `keep-end` | 2026-03-31: 900000 | term 9 months |
+| `loan-002` with `term_months` 4 and that holiday, `extend` | 2026-03-31: 100000 | term 2 months: on `today` one month remains, so the term has not ended |
+| `loan-002` with an extra payment of 100000 on 2026-06-20 and a full holiday 2026-07-01 to 2026-08-31 | 2026-03-31: 900000 | as `loan-002` |
+| `loan-002` with `max_schedule_rows` 6 | 2026-03-31: 900000 | as `loan-002` |
+| `loan-002` with `max_schedule_rows` 2000 and `term_months` 1203 | 2026-03-31: 900000 | term 1200 months |
+| the same with `term_months` 1204 | 2026-03-31: 900000 | absent, `no-schedule`: 1201 months remain |
+| `loan-002` as an annuity, with `term_months` 4 and `start_date` 2026-02-01 | 2026-04-30: `Number.MAX_SAFE_INTEGER` | absent, `no-schedule`: one month remains, and its payment is outside the safe range |
 | `loan-001` with `monthly_payment_ore` 50000 | 2026-04-30: 12000000 | absent, `no-schedule`: the first month's interest is 60000 |
 | `loan-001` | 2026-04-30: 0 | absent, `paid-off` |
 | `loan-001` | only 2026-05-11: 12000000 | absent, `no-balance` |
+| `loan-001` | 2026-04-30: 12000000, and 2026-05-11: 11000000 | as the first row |
+| `loan-001` | 2026-04-30: 12000000, and 2026-05-10: 11000000 | balance 11000000, `balanceDay` 2026-05-10 |
+
+**E6 Rates from facts.** `loan-001` with the rate from a series, the balance 12000000 of 2030-06-15, and the invented facts of `fixtures/loans/facts-fx.json`:
+
+| Series | `today` | Result |
+|---|---|---|
+| `example.loan_rate`: 4 % to 2030-06-30 [V], then 5 % to 2030-12-31 [L] | 2030-08-10 | 5 %, fact `example.loan_rate.p2`, label `L`, although the balance is of a day with 4 % |
+| the same | 2030-06-20 | 4 %, fact `example.loan_rate.p1`, label `V` |
+| the same | 2031-01-10 | absent, `no-rate`: no period covers the day |
+| `example.open_rate` (value unknown), `example.flat_rate` (another unit), `example.neg_rate` (below 0), `example.none` (no such series) | 2030-08-10 | absent, `no-rate`, for each |
+
+**E7 The whole.** The config is that of E2, in which `loan-001` has the nickname `example loan`, `monthly_payment_ore` 250000 and the rate `"6"`. The store holds, for both accounts, the imported day
+2026-05-09 and the records of E2, and for `loan-001` two documents: 13000000 of 2026-04-30, and then 12000000 of the same day, which replaces it. There is no card.
+
+- `readBaselineData` calls `state` and `records` of `acc-001`, `state` and `records` of `acc-002`, and `list` of `loan-001`. `cards` is empty, and `loans` has one balance, 12000000 of 2026-04-30.
+- `baselineDebts` with `today` 2026-05-10 gives the `debts` of E2, and `buildBaseline` with the entries by hand of E2 gives its whole result.
+- With `acc-002` as a card (`credit_card`) whose profile has rules, `balances` and `state` of `acc-002` follow after `list`, and `cards` has one entry. The baseline is the same.
+
+### Config fields of the second part
+
+No new field. These exist and are read here, some of them through other modules: `accounts[]` (`id`, `kind`, `bank`), `banks[].profile`, `profiles.<id>.balance_type`, `profiles.<id>.balance_check` and `loans[]`.
+
+### Approved tests that change
+
+With the code of this part, all in `src/planner-baseline/planner-baseline.imports.test.ts`:
+
+| Test | Why it is wrong then | Amendment |
+|---|---|---|
+| "every import is one of its own files or the index of core, config, …" | the module also imports `facts` and `store` | both are added |
+| "from src/loans it loads only findLoanPayments, and from src/reconcile only matchTransfers; …" | it loads more functions | the lists of `src/planner-baseline/CLAUDE.md` § Imports |
+| "src/ingest and src/planner give it only types" | `ingest` gives two functions | `src/planner`, `src/facts` and `src/store` give only types; `src/ingest` gives `storedImportedTo` and `storedRecords` and types |
+| "the only export at run time is the function buildBaseline" | two functions are added | the three functions |
+| "the exported types are the sixteen of the SPEC" | three types are added | the nineteen |
+
+The test that no source file uses a clock, randomness, the process or the console holds unchanged, and so do PB1 to PB12 and all their other tests.
+
+### Open questions of the second part
+
+- [U] Whether a balance that a bank gives for a card is right as it is shown, with the sign that the profile says. Not blocking: it is never in the plan. It is checked with the user's own data, outside this
+  repository, before first use of the task that shows the cards.
+- [U] How long the whole read takes with some years of records. Not blocking: `src/planner-web/SPEC.md` § Open questions measures it in its code task.
+- [U] Whether a debt after an extra payment under `keep-payment` needs a mark of its own in the result. Not blocking: it is a known limit above, and a debt by hand corrects it.
