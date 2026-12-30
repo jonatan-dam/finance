@@ -49,7 +49,8 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Done in the implement phase:** the shared rules (commit "T165: share the year check, the days check and the period rules"), then `checkLoanYear` with its interest and needed days (commit "T165: compare a year's debt and interest with the pre-filled tax return"). No test, helper, SPEC, type, fact or `package.json` was changed.
 - **Done in the plan phase:** `docs/tasks/T165-plan.md`, 6 steps and one open question with a recommended answer (commit "T165: hand-off plan"). No code, test or SPEC was changed.
 - **Done in the tests phase:** the stub of `checkLoanYear`, the eight types and the tests below (commit "T165: hand-off tests"). YE1 to YE28 give the stated values with the divisions of the existing functions.
   - `src/loans/year-end-check.exports.test.ts`: YC1, the eight types and the signature.
@@ -60,9 +61,9 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
   - `src/loans/year-end-check.properties.test.ts`: YC12, every T153 invariant.
   - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts`: YC1, the two approved tests, changed only as the SPEC states.
 - Proof: 107 tests in 8 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 2 on 18 deliberate faults, 9 by the type check only. Not checked (names that existed before): 17. Slow (1 to 2 s, each with a time limit of 60 s): three property tests.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test src/loans`: 79 of 1433 tests fail on the stub, as they should. `pnpm format:check` fails in the AI sandbox only, on a placeholder file. `pnpm typecheck` and `pnpm lint` pass. The whole `pnpm check` was not run in the plan phase.
-- **Files changed:** plan phase: `docs/tasks/T165-plan.md`, `docs/STATUS.md`, this file. Tests phase: `src/loans/index.ts`, `src/loans/types.ts`, the eight test files above, `tests/helpers/year-end-check.ts`, `tests/helpers/year-end-check-cases.ts`.
+- **Next step:** the code review of the task branch, then the merge gate. The review reads the first payment of a group in `src/loans/year-end-interest.ts` (`groupsOfYear`): the plan's Risks name it, because no example has a fixed value for a late first payment in the year before.
+- **Failing checks:** 9 tests of `src/actual-sync` (B11 and B14), the known failure of the AI sandbox; that module does not use `src/loans`. `pnpm format:check` stops only at an unreadable placeholder file of the sandbox, `.mcp.json`; `biome ci src` passes. `pnpm check` cannot finish as one command there, so each part was run on its own, the test suite in three shards: the other 16 684 tests, types, lint, tools tests, golden, fixtures, secrets and `public:check` pass.
+- **Files changed:** implement phase: `src/loans/index.ts`, `src/loans/monthly-balances.ts`, `src/loans/payment-detection.ts`, `src/loans/payment-division.ts`, `src/loans/planned-days.ts`, `src/loans/year-end-check.ts`, `src/loans/year-end-interest.ts`, `docs/STATUS.md`, this file. Plan phase: `docs/tasks/T165-plan.md`, `docs/STATUS.md`, this file. Tests phase: `src/loans/index.ts`, `src/loans/types.ts`, the eight test files above, `tests/helpers/year-end-check.ts`, `tests/helpers/year-end-check-cases.ts`.
 
 SPEC-QUESTION: A balance of 0 from an earlier year counts for 31 December. § The debt counts in `recordsAfter` every record after `balance.day`, but the comment on the type says "records after that day in the year". Do records between that balance and 1 January count? Recommended: yes, as § The debt says. No test decides it.
 
@@ -94,3 +95,6 @@ Decided in the plan phase, in an unattended run:
 - The rules for the periods and the rate of a period are shared with `divideLoanPayments`, through functions that `index.ts` does not export, and are not written twice. The behaviour of the division does not change. [U]
 - The first payment of a group is looked up among the estimates of all years, because a group can begin in the year before. [L] (read in `payment-division.ts`: after a payment that is not estimated, no later one of the group is)
 - `recordsAfter` counts every record after `balance.day` up to 31 December, also those before 1 January, as § The debt says. This is the recommended answer to the SPEC-QUESTION above. [U]
+
+Decided in the implement phase, in an unattended run:
+- `checkLoanYear` is built as the plan says, with the recommended answer to its open question. No deviation from the plan. [U]
