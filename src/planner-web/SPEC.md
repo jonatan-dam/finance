@@ -2904,8 +2904,8 @@ Each of these is applied to V alone. S2 to S4 are rows of E3 there:
 
 ## Config options
 
-In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, not
-there yet). Real values live in the private instance config. The values below are synthetic.
+In the instance-config schema since T014, apart from `access_link_file` (T032) and `stored_baseline` (T132, brought
+in by T172, `src/config/SPEC.md` § Stored baseline option). Real values live in the private instance config. The values below are synthetic.
 
 | Name | Type | Default | Description | Example |
 |---|---|---|---|---|
@@ -2938,7 +2938,7 @@ the port is part of the private instance setup (ADR 0010).
 - Building the baseline from stored data: that is `src/planner-baseline`, which `run.ts` calls (T132).
 - T132, follow-up tasks in the order in which they must be built. The building, the reading and the debts of
   `src/planner-baseline` (§ Out of scope there) come before the second one:
-  - Follow-up task: Config: let the planner page use a baseline from stored data. The two fields `planner_web.stored_baseline`
+  - Follow-up task: Config: let the planner page use a baseline from stored data (T172). The two fields `planner_web.stored_baseline`
     of § Config options, and the rules and the test of `src/config` in § Existing rules and approved tests that change. The fields
     do not go into `config/example.json` yet (§ Demo).
   - Follow-up task: Planner page: show a baseline from stored data. W128 to W139, and the two tests of `src/planner-web` named there.
