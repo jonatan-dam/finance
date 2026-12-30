@@ -153,7 +153,8 @@ export function findLoanPayments(
 
 type DayRange = { readonly from: Day; readonly to: Day };
 
-function checkedDays(days: LoanDays): DayRange {
+/** Checks and parses a range of days, or throws a TypeError with a fixed message. */
+export function checkedDays(days: LoanDays): DayRange {
   const from = dayArgument(days.from, "days.from");
   const to = dayArgument(days.to, "days.to");
   if (compareDays(from, to) > 0) throw new TypeError("days.from is after days.to");
