@@ -46,7 +46,11 @@ gets; both specs then say that this is done. Documentation only: no rule, criter
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done:** `docs/tasks/T188-plan.md` (7 steps, text only), with a table of the checks by hand. Two open questions, each with a recommended answer. Commit "T188: hand-off plan".
+- **Next step:** after the plan gate, step 1 of the plan: the start, the facts and the secret in `docs/runbooks/sb1-personal-client.md`.
+- **Failing checks:** none known; no check was run, because only the plan and status text changed.
+- **Files changed:** `docs/tasks/T188-plan.md`, `docs/tasks/T188-sb1-runbook.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - It waits for T186, because the runbook describes only what the app has, and for T187, because the part on the balance check follows from that spec. [U]
@@ -56,3 +60,7 @@ Not started.
 - The risk is security, because the text tells how a secret and a login are handled. The task changes text only. [U]
 - No alert is sent before the end of an access yet: that needs the alert command of roadmap G5. The runbook says so in the same way as `docs/runbooks/consent-renewal.md` does, unless the command exists by then. [V] (read
   there on 2026-12-30)
+- Difference from the criteria: the row limit is needed for a login too, not only before anything is fetched, because `give` reads the facts of the reader before it shows an address. The runbook follows the SPEC. [V]
+  (`src/consent-command/SPEC.md` § Details of give, read on 2026-12-30)
+- The sign of money out stays the first check before the first import. No command shows it, so the runbook also says what to do when it cannot be found: wait, or a trial with a backup before it and no push. [U] (plan, open question 1)
+- The checks by hand are not done in this task. The runbook lists them for the user of the app, before first use. [U]
