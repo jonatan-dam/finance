@@ -75,7 +75,7 @@ path. "Exactly" a number of issues at some paths means these and no others, all 
 "Below" in OB12 is `src/config/SPEC.md` § Invariants, "Property-test invariants (T172)". `P` is in § Acceptance criteria, Baseline rules (T131), there.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 3 steps of `docs/tasks/T172-plan.md` are built, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the option in the schema (commit `T172: accept planner_web.stored_baseline in the config schema`) and the section it needs (commit `T172: require planner_baseline when stored_baseline is present`). All tests in `src/config` pass. Before it, in the tests phase (commit `T172: hand-off tests`), the tests below and the type of `PlannerWebConfig.stored_baseline` in `src/config/types.ts`, with its comments from the SPEC.
   - `src/config/config.stored-baseline.test.ts`: OB2 to OB11, and the freezing of OB12.
   - `src/config/config.stored-baseline.properties.test.ts`: the property tests of OB12, at least one for each T172 invariant.
