@@ -1171,8 +1171,7 @@ refuses to start.
 
 From facts, not config: `enable_banking.background_fetches_per_day` and `enable_banking.rate_limit_pause` (minutes). Both
 have a value [V] (the second one since 2026-12-22). If a later check sets one of them to unknown, the import command
-refuses to start. Both hold for the banks of every route (§ SB1 route, Quota, says why). That route also needs an
-`ingest.fetch.overlap_days` that is not too short (§ SB1 route, Overlap); no route adds a config option.
+refuses to start. An incomplete answer (T181) adds no config option.
 
 On the aggregator route, `transaction_id` is not stable: it may change when the list is fetched again
 [V] (fact `enable_banking.pending_id_stable_on_booking`). A profile for that route should therefore
@@ -1198,8 +1197,11 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
   has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
   the state, its checks or the rules of an import.
-- A bank on the SB1 route. T181 specifies what ingest needs for it, in two parts with their own criteria and follow-up tasks: § Incomplete answer (PA1 to PA12, built
-  by T182) and § SB1 route (SX1 to SX12). `src/adapters/sb1/SPEC.md` § Out of scope has the order of the other tasks.
+- A bank on the SB1 route. T181 specifies the first part of what ingest needs for it, § Incomplete answer (PA1 to PA12, built by T182). The rest are follow-up tasks;
+  `src/adapters/sb1/SPEC.md` § Out of scope has the order of those in other modules:
+  - Follow-up task: Ingest: route for the SB1 adapter (spec). It checks § Draft: SB1 route, changes it where needed, and gives it acceptance criteria: the function that
+    makes the route, when an access token is asked for and what a refused one gives, the errors, the consent id, the quota, the overlap, and what is stored and shown.
+  - Follow-up task: Ingest: route for the SB1 adapter. The code of that spec, after T182.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
   `src/alerts/SPEC.md` §Import that fails or stops (T103, built by T108). What this module offers for it is §Import progress.
@@ -1290,8 +1292,8 @@ Dedup and pending to booked (T004, T019, T024):
 
 ## Incomplete answer
 
-Specified in T181, built by T182 (PA1 to PA12). It can be merged without § SB1 route: no route gives an incomplete answer yet, and nothing changes for the
-aggregator route.
+Specified in T181, built by T182 (PA1 to PA12). It can be built and merged without a route for the SB1 adapter, which is only a draft (§ Draft: SB1 route): no
+route gives an incomplete answer yet, and nothing changes for the aggregator route.
 
 A bank can answer without an error and still leave items out, and its answer can hold items that nobody can read with certainty
 (`src/adapters/sb1/SPEC.md` § Incomplete answers). What did arrive is then imported, but the days of the window do not count as imported, so the next fetch asks
@@ -1424,7 +1426,8 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 ### Out of scope of an incomplete answer
 
-- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: the follow-up task of that command (§ Notes for the import command).
+- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: the follow-up task "Import command: banks on the SB1 route".
+- Follow-up task: Ingest: route for the SB1 adapter (spec). The first route that gives an incomplete answer (§ Draft: SB1 route).
 - Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
   on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
 - Asking for the missing items alone, dividing a window, or fetching again in the same run.
@@ -1439,9 +1442,14 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 <a id="sb1-route"></a>
 
-## SB1 route
+## Draft: SB1 route
 
-Specified in T181 (SX1 to SX12). Its code is a follow-up task, after T182. `createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
+**Not approved with T181.** This is the design of the second part so far, kept for the follow-up spec task "Ingest: route for the SB1 adapter (spec)" (§ Out of scope).
+Nothing is built from it, and every rule, type, example and number in it can still change. No approved text relies on it. That spec task also adds what follows from it
+to § Config options, to `src/ingest/CLAUDE.md` and to the table "Which failures need a new login" in `src/consent-command/SPEC.md`: "the next run" there is, for an account
+that was tried, the run at its next sync time.
+
+`createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
 the parsers of `src/adapters/sb1/SPEC.md`. The rules of the run (§ Schedule) do not change, and the decisions of ADR 0019 and ADR 0024 hold as they are.
 
 ### Types of the SB1 route
@@ -1628,36 +1636,38 @@ For its follow-up task (`src/adapters/sb1/SPEC.md` § Out of scope). Its own spe
 - It has to show `incomplete` in the line of the account, for the leftover and for the import. Recommended: with exit code 2, because transactions can be missing.
 - The column "New login" says for which codes a line can name `give`.
 
-### Acceptance criteria of the SB1 route
+### Proposed criteria of the SB1 route
+
+A proposal for the follow-up spec task. These are not acceptance criteria of T181, and no code task is built from them before that spec is approved.
 
 The tests use a stand-in for the reader and for `access` that record their calls, a fake clock, the real parsers of the adapter, and for SX11 and SX12 `runImport` with a real store in a
 temporary directory. All tokens, ids and answers are invented.
 
-- [ ] SX1 **Wiring.** Two links with one account id or one account key, and an `overlapDays` of −1, 1.5 or `NaN`, throw `RangeError` with a message that holds none of the values. `index.ts` also
+- SX1 **Wiring.** Two links with one account id or one account key, and an `overlapDays` of −1, 1.5 or `NaN`, throw `RangeError` with a message that holds none of the values. `index.ts` also
       exports the function `createSb1Route` and the types `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError`, and no other new name. The boundary test of D18 passes without a
       change to its source checks.
-- [ ] SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
-- [ ] SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
+- SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
+- SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
       account id nor the account key. Without a link both parts are `failed` with `invalid-response`, and with `consentId` null `consent-expired`; neither `access` nor the reader is called.
-- [ ] SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
+- SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
       after it the next account gets a new token; one millisecond before it does not. An invalid `accessTokenUntil` and a `now()` that throws give a new token for each account. A token that
       has ended when it arrives is still used for the request that it was asked for.
-- [ ] SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
-- [ ] SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
-- [ ] SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal. The reader
+- SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
+- SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
+- SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal. The reader
       is not called after it. For every later account of the route both parts have the same error, without a call of `access` or of the reader.
-- [ ] SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
+- SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
       with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token.
-- [ ] SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
+- SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
       there is a reason. The same holds for an account without a link and after the route has stopped.
-- [ ] SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
+- SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
       the parsers, no message, and no `JSON.stringify` or `util.inspect` (with `showHidden` and unlimited depth) of the route holds one. Nothing is written to `console`.
-- [ ] SX11 **Access in a run.** RX4 to RX7 give the named outcomes and stored states. No outcome holds a token, an account key, a consent id or a marker from an answer, and no stored state and no
+- SX11 **Access in a run.** RX4 to RX7 give the named outcomes and stored states. No outcome holds a token, an account key, a consent id or a marker from an answer, and no stored state and no
       stored raw response holds a token or an account key.
-- [ ] SX12 **Answers in a run, examples and invariants.** RX8 gives the named outcomes and `importedTo`. Every example passes as a test, property tests check the invariants below, and every fixture
+- SX12 **Answers in a run, examples and invariants.** RX8 gives the named outcomes and `importedTo`. Every example passes as a test, property tests check the invariants below, and every fixture
       carries `"_synthetic": true`.
 
-**Approved tests that change.** The tests phase of the code task changes only these, titles and comments included:
+**Approved tests that would change.** The tests phase of the code task would change only these, titles and comments included:
 
 | Test in `src/ingest` | Change |
 |---|---|
@@ -1707,7 +1717,7 @@ None is new. These existing ones count here; the values are synthetic.
 
 ### Out of scope of the SB1 route
 
-- Follow-up task: Ingest: route for the SB1 adapter. The code of `createSb1Route`, SX1 to SX12, after T182.
+- The code of `createSb1Route`: the follow-up task after the spec task (§ Out of scope).
 - The import command for banks on this route, the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - For the task of the balance check: when the first import was incomplete, the bank's balance of that day covers items that are stored only later. The complete import after it then looks like
   a gap that stays. That task has to say that `accounts[].balance_check_from` is set to the day of the first complete import, or to find another rule.

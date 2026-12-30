@@ -412,11 +412,12 @@ Follow-up tasks, in the order in which they must be built:
   fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
   (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
 - Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
-- Specified in T181 (`src/ingest/SPEC.md`), in two parts that are built one after the other:
-  - § Incomplete answer, built by T182: the batch is imported, `importedTo` stays where it is, and the outcome of the run says so (§ Incomplete answers);
-  - § SB1 route: `BankRoute` on `Sb1Reader`, with the quota, the `overlap_days` that the route needs (§ The day of a transaction), and what it does after
-    `access-refused`.
-- Follow-up task: Ingest: route for the SB1 adapter. The code of `src/ingest/SPEC.md` § SB1 route, after T182.
+- Specified in T181 and built by T182: `src/ingest/SPEC.md` § Incomplete answer. The batch is imported, `importedTo` stays where it is, and the outcome of the run
+  says so (§ Incomplete answers).
+- Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`. It checks the draft of T181 (`src/ingest/SPEC.md` § Draft: SB1 route) and settles:
+  - the quota: how many fetches a day `sb1.personal_client.api.request_limits` allows, with the table of § Requests and answers, Number of requests;
+  - which `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
+- Follow-up task: Ingest: route for the SB1 adapter. The code of that spec, after T182.
 - Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
   makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
   tests in that module that expect `no-route` for a bank with the adapter `sb1`.
@@ -647,7 +648,7 @@ invented options and answers.
 | `api.accounts_request`, `api.transactions_request` [V] | `accountsRequest`, `transactionsRequest` | a request as below | nothing is fetched |
 | `api.row_limit` [?] | `rowLimit` | an integer ≥ 1 | nothing is fetched, because a cut list could not be noticed |
 | `api.account_id_stable` [?] | `accountKeyStable` | true only for `yes` | false; no refusal |
-| `api.request_limits` [L] | how often the route in `src/ingest` may fetch (`src/ingest/SPEC.md` § Quota) | description | no code reads it |
+| `api.request_limits` [L] | how often the route in `src/ingest` may fetch | description | for that task |
 
 The options `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are the fields of `adapters.sb1` in the config. The fact `api.balance_request` is no longer used.
 
@@ -949,7 +950,7 @@ within one day (`src/ingest/SPEC.md` § Keys). By any other date, a day at the e
 | As above, but `date` becomes day 3 when it is booked [?] | Matched too, when `pending_match_window_days` covers the two days |
 | As above, but `date` becomes a day before day 1 when it is booked [?] | Not matched: the booked item is new, and the pending one stays beside it, flagged as old after some days. The check by hand looks for this |
 | `date` of an item that is already booked changes later [?] | A new key: the item is stored twice. The check by hand looks for this |
-| Performed on day 1, first listed or booked on day 5 | Seen only if the window still covers day 1. `ingest.fetch.overlap_days` must be at least as long as that can take (`src/ingest/SPEC.md` § Overlap) |
+| Performed on day 1, first listed or booked on day 5 | Seen only if the window still covers day 1. `ingest.fetch.overlap_days` must be at least as long as that can take |
 | The API leaves out the first or the last day of a window [?] | An `overlap_days` of 1 or more covers it |
 | An item arrives whose day is outside the window [?] | Ingest leaves a booked one out until a window covers its day (`src/ingest/SPEC.md` § Pending to booked, step 1a) |
 
@@ -1082,7 +1083,7 @@ midnight at the start of 2026-03-02 in Norway. In P2 to P5 each value is put in 
 
 - Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
 - Credit cards (§ Out of scope, follow-up task).
-- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer and § SB1 route), and with `balance_check` (the balance
+- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer; the route is a follow-up task), and with `balance_check` (the balance
   check, § Out of scope).
 - Checking an amount against the range of ingest (`src/ingest/SPEC.md` § Amounts), which ingest does itself.
 

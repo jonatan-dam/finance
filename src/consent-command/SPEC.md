@@ -1406,10 +1406,7 @@ both cases.
 | `storage` | no | a problem of the bank for this run |
 | `stored-invalid` | yes, after `revoke --forget` | a problem of the bank for this run |
 
-For an account that was tried, "the next run" in this table is the run at its next sync time, because the attempt has been counted (`src/ingest/SPEC.md` § Fetching
-an account, T181).
-
-**How an import run uses it** (`src/ingest/SPEC.md` § SB1 route; its code and the import command are follow-up tasks). It reads consent and links with `readSb1Consent`, and
+**How an import run uses it** (for the follow-up tasks of ingest and the import command). It reads consent and links with `readSb1Consent`, and
 decides which accounts are due. Only when a request is to be sent does it call `refreshSb1Access`, once, and it goes on with the `consent` of the
 result. It calls it again only when `accessTokenUntil` has passed or the bank refuses the access token. The access token stays in memory. It never
 comes into a line, an error, a stored raw answer or an argument of a process.
@@ -1995,8 +1992,8 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: Consent command: give on the SB1 route (T178). SL10 to SL12 and SL14 to SL16, with § Options of the reader and § Details of give.
 - Follow-up task: SB1 adapter: parsing and profiles (spec) (T179) (adapter). `give` does not wait for it.
 - Follow-up task: SB1 adapter: parsing and profiles (T180) (adapter).
-- Follow-up task: Ingest: route for the SB1 adapter (adapter). Specified in T181 (`src/ingest/SPEC.md` § SB1 route). It takes the id of the consent, the links and a function that
-  gives the access token, and maps `Sb1AccessError` to its own outcomes. T182 (§ Incomplete answer there) is built before it.
+- Follow-up task: Ingest: route for the SB1 adapter (spec, then code) (adapter). It takes the consent, the links and a function that gives the access token, and maps
+  `Sb1AccessError` to its own outcomes. T181 has a draft of it (`src/ingest/SPEC.md` § Draft: SB1 route), and T182 (§ Incomplete answer there) is built before its code.
 - Follow-up task: Import command: banks on the SB1 route (adapter). It uses `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions` and `sb1ReaderOptions`, and changes the lines in its
   SPEC and `CLAUDE.md` that allow only two names of this module.
 - Follow-up task: Runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank.
