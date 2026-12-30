@@ -52,22 +52,21 @@ X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC1
       Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress. About half of the criteria have their tests; the proof has not been run yet.
-- **Done:** commit "T167: hand-off tests".
-  - The four changes of "Approved tests that change (T166)", only as stated there. No stub is needed: `index.ts` and `types.ts` get no new API.
-  - `tests/helpers/loan-year-end.ts`: the prompts, the messages, the worlds and lines of X1 to X8 and the sum of X9, `yearEnd` (one run, with the checks after it) and `expectExample`.
-  - `src/loan-command/year-end.lines.test.ts`, 19 tests: LR4, LR5, LR7, LR8 (without the exception from the store), LR9, and the sum outside the safe range of LR10. All pass with an implementation that follows the SPEC.
-  - `src/loan-command/loan-command.exports.test.ts`: LR1.
-- **Next step:** write the other tests with `tests/helpers/loan-year-end.ts`, then the proof. `.scratch/` is still there, with `bash .scratch/try.sh pnpm -s --config.verify-deps-before-run=false exec vitest run <file>` to run a test file.
-  1. `year-end.start.test.ts`: LR2, LR3 and the refusals of X9, with X1 at `now` 2030-12-31T23:00:00Z. Follow `payments.start.test.ts`; the order of the steps is config, loans, year, facts, secrets, store, balances.
-  2. `year-end.ending.test.ts`: LR6, and from LR11 the exceptions of `now`, `ask`, `stopped` and `out`. Follow `ending.test.ts`.
-  3. `year-end.calls.test.ts`: LR10, from LR8 the exception from the store, and from LR11 a `TypeError` of each function of `src/loans`. Follow the mocks in `payments.calls.test.ts`.
-  4. `year-end.privacy.test.ts`: LR11 with `marked` and `PRIVATE` of `tests/helpers/loan-payments.ts`, the answer with a marker, and the debt typed as `12 345,60`.
-  5. `year-end.entry.test.ts`: LR12 and X10, with `startInTerminal`, `untilPrompt`, `writeInput` and `outcomeOf` of `tests/helpers/loan-entry.ts`; `now` of the terminal copy is in 2030.
-  6. `year-end.properties.test.ts`: every T166 invariant. The generators of `payments` stand in `payments.properties.test.ts`, which may not change: copy them into a new helper file. Years 2029 and 2030, a `now` after them, and amounts from 0 to 10¹² øre.
-  7. `.scratch/broken.json` for tests that already pass on the present code, `pnpm test:prove`, `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check`; then the `Proof:` line here.
-- **Failing checks:** `pnpm test`: the tests that compare `USAGE`, the import list and the lines of `year-end` fail until the command is built, as intended. `pnpm test:prove` was not run. `pnpm typecheck`, eslint and biome on the changed files, and `pnpm fixtures:check` pass.
-- **Files changed:** `tests/helpers/loan-year-end.ts`, `tests/helpers/loan-command.ts`, `src/loan-command/year-end.lines.test.ts`, `src/loan-command/payments.start.test.ts`, `src/loan-command/loan-command.exports.test.ts`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; ready for the tests gate.
+- **Done:** commits "T167: hand-off tests". No stub was needed: `index.ts` and `types.ts` get no new API.
+  - `src/loan-command/year-end.lines.test.ts`: LR4, LR5, LR7, LR8, LR9, and the sum outside the safe range of LR10 (X1 to X8, the last case of X9).
+  - `src/loan-command/year-end.start.test.ts`: LR2, LR3, the refusals of X9 and the first moment at which the year is over.
+  - `src/loan-command/year-end.ending.test.ts`: LR6, and of LR11 the exceptions from `now`, `ask`, `stopped`, `out` and `err`.
+  - `src/loan-command/year-end.calls.test.ts`: LR10, of LR8 the exception from the store, and of LR11 a `TypeError` of each function of `src/loans`, also with markers.
+  - `src/loan-command/year-end.privacy.test.ts`: LR11, the markers in X1 to X9, an answer with a marker, and the debt typed as `12 345,60`.
+  - `src/loan-command/year-end.entry.test.ts`: LR12, X10, SIGTERM at each prompt, and the repository's own `main.ts` with pipes.
+  - `src/loan-command/year-end.properties.test.ts`: LR12, every T166 invariant.
+  - `src/loan-command/loan-command.exports.test.ts` (LR1), `src/loan-command/payments.start.test.ts` and `tests/helpers/loan-command.ts`: the four changes of "Approved tests that change (T166)", only as stated there.
+  - Helpers: `tests/helpers/loan-year-end.ts` (the examples, and one run with its checks) and `tests/helpers/loan-year-worlds.ts` (the generators and the reader of lines for the properties).
+- **Proof:** 152 tests in 9 files pass with the throwaway implementation. Shown to fail: 136 on the stubs, 0 on 18 deliberate faults (each fault was noticed), 0 by the type check only. Not checked (names that existed before): 16. Slow (over 1 s): three property tests (2.0, 1.1 and 1.0 s), each with a time limit of its own.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test`: the tests of `year-end`, and those that compare `USAGE` or the import list, fail until the command is built, as intended. `pnpm typecheck`, `pnpm lint`, biome on the changed folders and `pnpm fixtures:check` pass.
+- **Files changed:** the test files and helpers above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T166), so the spec phase only copies LR1 to LR12 and corrects what no longer fits the code. [U]
@@ -83,8 +82,9 @@ Decided in the spec phase, in an unattended run:
 - Only wording changed in the two specs and the module's `CLAUDE.md`: they now say that T167 builds the command, and § Out of scope no longer lists it as a follow-up. The two chores for the runbook stay there (T168 and T169). [U]
 
 Decided in the tests phase, in an unattended run:
-- X1 to X8, X7 with the record y0, the sum of X9 and the second case of LR9 were run with the functions of `src/loans`, and none differs from the SPEC. [V] (`src/loan-command/year-end.lines.test.ts`) The refusals of X9, and X10, were not run yet. [L]
-- The session stopped at its estimated context limit, before the proof, so that a fresh session writes the other half. [U]
+- X1 to X8, X7 with the record y0, the sum of X9 and the second case of LR9 were run with the functions of `src/loans`, and none differs from the SPEC. [V] (`src/loan-command/year-end.lines.test.ts`) The refusals of X9, and X10, were run in the second session and do not differ either. [V] (`src/loan-command/year-end.start.test.ts`, `src/loan-command/year-end.entry.test.ts`)
+- The tests phase took two sessions; the second wrote the other half and ran the proof. [U]
+- The years of the property tests are 2028 to 2032, so that there are years before and after all records, as the invariants ask. One generated world in four has tidier data, because two loans with a known interest were otherwise too rare. [U]
 
 ## Before first use
 - With the user's own data, outside this repository: compare one year with the tax return, for each pair of figures that it shows, and check that the named loans are the right group (also in the task file of T153). Never by an AI session.

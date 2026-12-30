@@ -2,8 +2,8 @@
 // to X10). Test code only; nothing here is the implementation. The worlds are those of tests/helpers/loan-payments.ts. Every
 // value is synthetic.
 //
-// `yearEnd` runs the command. After every run it checks, besides what `run` checks, that no row of the store has changed and
-// that at most 6 questions were asked.
+// `yearEnd` runs the command. After every run it checks, besides what `run` checks, that no row of the store has changed,
+// that at most 6 questions were asked, and that nothing was on stdout when a question was asked.
 import { expect } from "vitest";
 import type { JsonObject } from "./json.js";
 import {
@@ -57,6 +57,7 @@ export async function yearEnd(
 ): Promise<Ran> {
   const ran = await pay(setup, args, { now: FEBRUARY, ...o });
   expect(ran.prompts.length, "how many questions").toBeLessThanOrEqual(6);
+  for (const { out } of ran.moments) expect(out, "on stdout before the last answer").toEqual([]);
   return ran;
 }
 
