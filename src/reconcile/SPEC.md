@@ -451,6 +451,8 @@ transfer matching changes.
 - §Privacy and imports holds for this part too.
 - The push command calls `readStoredBalances` and `checkActualBalance` (T114), by "In the push command" there. `compareWithActual` is
   called only inside this module.
+- `src/planner-baseline` (T173) also calls `readStoredBalances`, to show the balance of a card. It compares nothing, so it may call it after
+  the records are read (`src/push-command/SPEC.md`, "Reading and checking").
 
 ## Acceptance criteria
 

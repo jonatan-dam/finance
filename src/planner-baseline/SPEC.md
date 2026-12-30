@@ -620,7 +620,8 @@ The error has `kind`, `part` and `id` and nothing else: no message, cause, day, 
 
 - The imported day of an account is read before its records. An import between the two can only make the records newer than the day says, so no month counts as complete too early.
 - An import between two accounts can give the new records of the second and not those of the first. Then one side of a transfer can count as spending, or be in `moneyIn`, until the next read.
-- A card balance can be newer than the records. It is only shown.
+- A card balance can be newer than the records, because step 3 comes after all records. It is only shown and never compared with them. A caller that compares the two reads the balance first
+  (`src/push-command/SPEC.md` § Balance in Actual, "Reading and checking"); that rule does not hold here.
 
 Nothing is read again to find out, and nothing is kept: the next call reads all of it again.
 
@@ -810,11 +811,17 @@ The test that no source file uses a clock, randomness, the process or the consol
 
 ### Text of other modules that changes
 
-One line, amended in the spec phase of T173. No code, criterion or test of that module changes:
+The three SPEC texts are amended in the spec phase of T173, and the comment in its implement phase. No behaviour, signature, criterion or test of these modules changes:
 
 | Text | Why it is wrong then | Amendment |
 |---|---|---|
 | `src/reconcile/SPEC.md` § Rules from the config: "No other module reads the sign of a stored balance today." | `readBaselineData` applies `rules.sign` to the balance of a card (§ Reading, RD6) | it names this module as the one other reader, with the reason |
+| `src/reconcile/SPEC.md` § Balance in Actual: only the push command is named as a caller of `readStoredBalances` | `readBaselineData` calls it too (§ Reading, step 3) | a line that names this module, and that it compares nothing |
+| `src/push-command/SPEC.md` § Balance in Actual, the comment of `readStoredBalances`: "Called before its records are read." | step 3 calls it after the records of the same card were read in step 1 (RD2) | the order holds "when the two are compared"; "Reading and checking" says why, and names this module |
+| `src/reconcile/check-actual.ts`, the same comment above `readStoredBalances` | the same | the comment of the amended SPEC, word for word; no other line of the file changes |
+
+Unchanged, because they are about the push command, which compares: its steps 7 and 12, BA6 and BA8, and `src/push-command/CLAUDE.md`. The order of `checkBalances` (`src/reconcile/SPEC.md`
+§ Reading the stored data) stays for the same reason.
 
 `src/core/SPEC.md` § Adapter output types, "Sign of a balance", stays: a reader that needs the sign uses the setting, and this module does so, through `readStoredBalances`.
 

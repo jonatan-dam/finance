@@ -23,12 +23,13 @@ In scope:
 - § Errors and wrong use of the SPEC, only where it differs from the code of T170: a booked record without a booking day gives a `TypeError`, also when no month is counted; and `findLoanPayments` and `matchTransfers`
   are called, and so can throw, only when months are counted.
 - The lines of the SPEC and of `src/planner-baseline/CLAUDE.md` that say that this part is not built yet.
-- One line of `src/reconcile/SPEC.md` § Rules from the config, which said that no other module reads the sign of a stored balance (§ Text of other modules that changes of the SPEC). Text only, done in the spec phase.
+- The text of other modules that § Text of other modules that changes of the SPEC names: two places in `src/reconcile/SPEC.md` and one rule in `src/push-command/SPEC.md` (done in the spec phase), and the comment above
+  `readStoredBalances` in `src/reconcile/check-actual.ts` (in the implement phase: that comment and nothing else in the file).
 
 Not in this task:
 - Any change to the code of `buildBaseline` or to PB1 to PB12.
 - The page and its call of the three functions (T174), and showing the card balances there.
-- Any other change to another module (never its code or tests), a new config field, or a write to the store.
+- Any other change to another module (never its behaviour or tests), a new config field, or a write to the store.
 - A balance brought forward to today, and dated extra payments or payment holidays in a debt (§ Out of scope there).
 
 ## Acceptance criteria (copied from the approved SPEC section)
@@ -59,14 +60,17 @@ From `src/planner-baseline/SPEC.md` § Reading and debts. Examples E4 to E7 and 
       § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done again after round 1 of the spec gate; waits for round 2.
-- **Repaired after round 1:** the line of `src/reconcile/SPEC.md` § Rules from the config that RD6 makes wrong is amended, and the SPEC names it in § Text of other modules that changes. RD1 to RD12 are unchanged.
+- **Phase and state:** spec phase done again after round 2 of the spec gate; waits for round 3.
+- **Repaired after round 2:** the contract of `readStoredBalances` in `src/push-command/SPEC.md` said that it is called before the records are read. The order now holds for a caller that compares the two, and the SPEC names this,
+  the same comment in `src/reconcile/check-actual.ts` and the list of callers in `src/reconcile/SPEC.md` in § Text of other modules that changes. RD1 to RD12 are unchanged.
+- **Repaired after round 1:** the line of `src/reconcile/SPEC.md` § Rules from the config about who reads the sign of a balance.
 - **Done:** § Reading and debts was checked against the code and fits it, so RD1 to RD12 are copied here unchanged. § Errors and wrong use has the two corrections from T170. The lines that said that this part is not built
   yet are changed, in the SPEC and in `src/planner-baseline/CLAUDE.md`, whose § Imports is one list now. Commit: `T173: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: RD1 to RD12, E4 to E7, a test for each invariant of the second part, a test for each of the two corrections, and the amendments named in § Approved tests that change.
-- **Failing checks:** in the first spec session (the repair changed text only, and the full tests were not run again) `pnpm test`: 9 of 17193 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` stops at them here, so the parts after them were run on their own:
+- **Next step:** the spec gate, then the tests phase: RD1 to RD12, E4 to E7, a test for each invariant of the second part, a test for each of the two corrections, and the amendments named in § Approved tests that change. The implement phase also
+  changes the one comment in `src/reconcile/check-actual.ts`, word for word as in `src/push-command/SPEC.md` § Balance in Actual.
+- **Failing checks:** in the first spec session (the two repairs changed text only, and the full tests were not run again) `pnpm test`: 9 of 17193 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` stops at them here, so the parts after them were run on their own:
   all pass, as do types, lint and format.
-- **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `src/reconcile/SPEC.md`, `docs/tasks/T173-baseline-reading-debts.md`, `docs/STATUS.md`.
+- **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `src/reconcile/SPEC.md`, `src/push-command/SPEC.md`, `docs/tasks/T173-baseline-reading-debts.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T171), so the spec phase copies RD1 to RD12 and corrects only what no longer fits the code. [U]
@@ -96,3 +100,11 @@ Decided after round 1 of the spec gate, in an unattended run:
   by words, not a full reading)
 - Found on the way and not changed: `src/reconcile/SPEC.md` § Open questions, Transfer matching, says that a pair "is only shown". That has not been so since T170, which uses pairs and has the limit in `src/planner-baseline/SPEC.md`
   § Out of scope, Known limits. Recommended: a later text task corrects it; this task does not change how pairs are used. [U]
+
+Decided after round 2 of the spec gate, in an unattended run:
+- The order "balance before records" protects a comparison: an import in between can then only add records with higher numbers. A card balance is only shown, so the order of § Reading stays, and the contract of
+  `readStoredBalances` is made exact instead. [U] The function itself does not depend on the order: it never reads the records. [V] (read in `src/reconcile/check-actual.ts`)
+- The comment in `src/reconcile/check-actual.ts` repeats the contract, so it changes in this task too, in the implement phase, because the spec role may not write code. It is a comment only: no behaviour and no test of
+  `src/reconcile` changes. [U]
+- The SPEC and `CLAUDE.md` files, the ADRs, the runbooks and the comments in the code were searched once more, for the order of reads, for who calls or reads what, and for the functions of `src/ingest`, `src/reconcile` and
+  `src/loans` that this part calls. Found besides: the list of callers in `src/reconcile/SPEC.md` § Balance in Actual, which is amended. [L] (a search by words, not a full reading)
