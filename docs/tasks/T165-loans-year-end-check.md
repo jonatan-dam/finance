@@ -49,7 +49,7 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** the shared rules (commit "T165: share the year check, the days check and the period rules"), then `checkLoanYear` with its interest and needed days (commit "T165: compare a year's debt and interest with the pre-filled tax return"). No test, helper, SPEC, type, fact or `package.json` was changed.
 - **Done in the plan phase:** `docs/tasks/T165-plan.md`, 6 steps and one open question with a recommended answer (commit "T165: hand-off plan"). No code, test or SPEC was changed.
 - **Done in the tests phase:** the stub of `checkLoanYear`, the eight types and the tests below (commit "T165: hand-off tests"). YE1 to YE28 give the stated values with the divisions of the existing functions.
