@@ -1,5 +1,5 @@
 // Reading and changing a bank's stored document (SPEC.md § Stored document, "Change" and its details, T074; § Revoke,
-// T077; for both routes, T156). A change is always made on the newest document, so nothing that another process saved is
+// T077; for both routes, T156; § Details of give, T178). A change is always made on the newest document, so nothing that another process saved is
 // lost, and never on a document of the other route.
 import type { MoneyResult } from "../core/index.js";
 import type { ConsentRecord, ConsentRepository, RepositoryError } from "../store/index.js";
@@ -24,7 +24,7 @@ import { EMPTY, type StoredConsent } from "./stored-document.js";
 /** Builds the changed document. "conflict": another command has acted in the meantime, and nothing is saved. */
 export type Edit = (newest: StoredConsent) => StoredConsent | "conflict";
 /** The same for an SB1 bank. */
-export type AccessEdit = (newest: StoredAccess, now: Date) => StoredAccess;
+export type AccessEdit = (newest: StoredAccess, now: Date) => StoredAccess | "conflict";
 
 export type BankDocument = {
   /** The document of either route. */
@@ -33,6 +33,11 @@ export type BankDocument = {
   change(edit: Edit): Promise<MoneyResult<null, ChangeError>>;
   /** `change` for an SB1 bank. */
   changeAccess(edit: AccessEdit): Promise<MoneyResult<null, ChangeError>>;
+  /**
+   * Clears `unlinked` of an SB1 bank when it holds this refresh token. Else, also for a document of the other route,
+   * nothing is saved, which is no error.
+   */
+  clearUnlinked(refreshToken: string): Promise<MoneyResult<null, ChangeError>>;
   /** Replaces the newest document by the empty one, valid or not; only for `revoke --forget`. */
   replace(): Promise<MoneyResult<Replaced, "conflict" | "storage">>;
 };
@@ -106,6 +111,20 @@ export function bankDocument(
     changeAccess: (edit) =>
       changeOnRoute(accessToChange, (newest, at) => edit(dropExpiredAccess(newest, at), at)),
 
+    clearUnlinked: (refreshToken) =>
+      changeDocument(
+        consents,
+        bankId,
+        now,
+        accessToChange,
+        (newest, at): Edited<StoredAccess, null> => {
+          // Before expired entries are dropped: a login that has expired must not keep its token in the store.
+          if (newest === "other-route" || newest.unlinked?.refreshToken !== refreshToken)
+            return { save: null, value: null };
+          return { save: { ...dropExpiredAccess(newest, at), unlinked: null }, value: null };
+        },
+      ),
+
     async replace() {
       for (let tries = 0; tries < MAX_CHANGE_TRIES; tries += 1) {
         const record = await readRecord(consents, bankId);
@@ -135,12 +154,21 @@ export async function storedBankIds(
 
 // ---- Edits: each builds a new document ----
 
-export function addPossibleSession(newest: StoredConsent, instant: string): StoredConsent {
+/** The part of a document of either route that the next two change. */
+type WithPossible = { readonly mayBeOpen: readonly string[] };
+
+export function addPossibleSession<Document extends WithPossible>(
+  newest: Document,
+  instant: string,
+): Document {
   return { ...newest, mayBeOpen: [...newest.mayBeOpen, instant] };
 }
 
 /** Removes one entry with this instant, not all of them; none when it is already gone. */
-export function removePossibleSession(newest: StoredConsent, instant: string): StoredConsent {
+export function removePossibleSession<Document extends WithPossible>(
+  newest: Document,
+  instant: string,
+): Document {
   const at = newest.mayBeOpen.indexOf(instant);
   return { ...newest, mayBeOpen: newest.mayBeOpen.filter((_, i) => i !== at) };
 }
@@ -173,3 +201,46 @@ export const stopUsingAccess: AccessEdit = (newest, now) => ({
   unlinked: null,
   mayBeOpen: accessEnds(newest, now),
 });
+
+type Login = NonNullable<StoredAccess["unlinked"]>;
+export type AccessLinks = NonNullable<StoredAccess["current"]>["links"];
+
+/** Keeps a new login until its accounts are linked. Its end takes the place of `noted`, the entry of the exchange. */
+export const saveLogin =
+  (login: Login, noted: string): AccessEdit =>
+  (newest) => ({
+    ...addPossibleSession(removePossibleSession(newest, noted), login.validUntil),
+    unlinked: login,
+  });
+
+/** The same entries in the same order; null, for no access in use, equals only null. */
+function isSameLinks(a: AccessLinks | null, b: AccessLinks | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a.length !== b.length) return false;
+  return a.every(({ accountId, accountKey, matchKey }, i) => {
+    const other = b[i];
+    return (
+      accountId === other?.accountId &&
+      accountKey === other.accountKey &&
+      matchKey === other.matchKey
+    );
+  });
+}
+
+/** Makes a login that `saveLogin` kept the access in use. The end of the access before it goes to `mayBeOpen`. */
+export const startUsing =
+  (login: Login, id: string, links: AccessLinks, earlierLinks: AccessLinks | null): AccessEdit =>
+  (newest, now) => {
+    const { current, unlinked } = newest;
+    // Another command has saved or removed an access or a login. A refresh changes neither of the two.
+    const isOurs = unlinked?.refreshToken === login.refreshToken;
+    if (!isOurs || !isSameLinks(current?.links ?? null, earlierLinks)) return "conflict";
+    const { refreshToken, validUntil } = login;
+    return {
+      ...newest,
+      current: { id, refreshToken, validUntil, links },
+      refreshing: null,
+      unlinked: null,
+      mayBeOpen: accessEnds(removePossibleSession(newest, validUntil), now),
+    };
+  };
