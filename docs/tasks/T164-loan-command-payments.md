@@ -53,7 +53,7 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 5 steps of the plan. No test looked wrong and none was changed.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** commits "T164: read the imported day and the records of each account", "T164: make the lines of the payments on a loan", "T164: find and report the payments of each loan" and "T164: add the command payments".
 - **Done before, frozen now:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
   - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
