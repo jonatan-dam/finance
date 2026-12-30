@@ -49,18 +49,18 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done: stub, helpers and tests are written and proven.
-- Proof: 59 tests in 4 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 2 on 18 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Done:** the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
+- **Phase and state:** plan phase done: `docs/tasks/T176-plan.md` is ready for the plan gate (4 steps, one open question with a recommended answer).
+- Proof of the tests phase: 59 tests in 4 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 2 on 18 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Done:** the plan. Commit: `T176: hand-off plan`. Before it, in the tests phase: the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
   - `planner-web.cards.test.ts`: W140 to W145, with the examples S10 and S11 on the list page.
   - `planner-web.cards-compare.test.ts`: W146, W147 (example S12), and the escaping in W149.
   - `planner-web.cards-startup.test.ts`: W148 (example S13) and stderr in W149, with a synthetic store.
   - `planner-web.cards-properties.test.ts`: W150, and the types and the log in W149.
   - Already covered by approved tests: the exports of `index.ts` (`planner-web.exports.test.ts`), and that only `run.ts` imports `src/planner-baseline` (`planner-web.stored-properties.test.ts`); both W149.
-- **Next step:** the tests gate, and then the plan phase. The implement phase makes `cards` required in `types.ts` and changes the comment of `old_after_days` in `src/config/types.ts` (§ Card balances).
-- **Failing checks:** 57 of the 59 new tests fail on the stub, as they must until the code is there. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm public:check` pass. `pnpm format:check` was not run again: in an earlier
-  session its one error in the AI sandbox was "permission denied" on `.mcp.json`, a placeholder that is not in the repository.
-- **Files changed:** `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
+- **Next step:** the plan gate, and then the implement phase, from step 1 of the plan (`types.ts` and `run.ts` together).
+- **Failing checks:** 57 of the 59 card tests fail on the stub, as they must until the code is there. In the whole suite only 9 other tests fail, all B11 and B14 of `src/actual-sync`, known to fail in the AI sandbox only.
+  `pnpm typecheck` passes. The lint, format and other parts of `pnpm check` were not run in the plan phase.
+- **Files changed:** in the plan phase `docs/tasks/T176-plan.md`, this file and `docs/STATUS.md`; before it `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
   `src/planner-web/planner-web.cards-properties.test.ts`, `tests/helpers/planner-web-cards.ts`, `tests/helpers/planner-web-stored.ts`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
@@ -79,6 +79,9 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - S13 is still not run: this role may not write a script. It was followed by reading the code of the config, `src/reconcile` and `src/planner-baseline`. The tests phase runs it. [L]
 - The tests phase has run S13, and its lines hold as they are written. [V] (`pnpm test:prove`, 2026-12-30)
 - No new fact, config option, ADR, dependency, route, secret, port or host is needed. [V] (the part uses only what exists)
+
+Decided in the plan phase, in an unattended run; the choice is the recommended option:
+- Lines in two SPECs and one `CLAUDE.md` still say that this task is to be built. The implement phase may not write them, so the next spec phase of this module changes them (plan, § Open questions). [U]
 
 ## Before first use
 - With synthetic data only, look at the card balances on the list page and the compare page in a browser, also in a narrow window.
