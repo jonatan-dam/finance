@@ -61,12 +61,10 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done (round 2); the plan is ready for the plan gate.
-- **Repaired after round 1 (P2):** the step that changed `src/planner-baseline/SPEC.md` is out of the plan, because the coding role may not write a SPEC. T171 is named as the follow-up for its three lines. The last step now
-  compares with the commit of the tests phase, and its list of files has only files that the coding role may write.
-- **Done:** `docs/tasks/T170-plan.md`, 6 steps, one session of the implementer. Commit: "T170: hand-off plan". Before it: "T170: hand-off spec" and "T170: hand-off tests" (the interface stubs of § Public API, and tests for PB1 to PB12 and
-  every invariant).
-- The test files, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
+- **Phase and state:** implement phase done; ready for the review and the merge gate.
+- **Done:** all 6 steps of the plan, `buildBaseline` complete. Commits: "T170: months that count and comparison with a rule", "T170: place of each record, exact sums and monthly amounts", "T170: build the baseline".
+  Compared with the commit of the tests phase, only the six files under Files changed differ in `src` and `tests`.
+- The test files, not changed in this phase, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
   - `months`: PB1 (examples E1 and the edges of a whole month) and PB2 (the three reasons, and what is left without counted months).
   - `matching`: PB3 (which field, account numbers, texts, white space, fields without a value, several fields and several matchers).
   - `places`: PB4 (order of the rules, records in no amount), PB5 (transfers, loan payments) and PB6 (doubtful records).
@@ -77,12 +75,12 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
   - `exports`: the types and the signature of § Public API, by the type checker.
   - `properties`: one property test or more for each other invariant, with fixed seeds.
 - Helpers: `tests/helpers/stored-baseline.ts` (builders and the input of E2) and `tests/helpers/stored-baseline-worlds.ts` (generated inputs, and a reference for the place of a record).
-- Proof: 283 tests in 9 files pass with the throwaway implementation. Shown to fail: 269 on the stubs, 6 on 73 deliberate faults, 8 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- Proof of the tests phase: 283 tests in 9 files pass with the throwaway implementation. Shown to fail: 269 on the stubs, 6 on 73 deliberate faults, 8 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
   The proof also stops when no test notices a fault, so each of the 73 faults is noticed by at least one test.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/planner-baseline/months.ts`).
-- **Failing checks:** the new tests fail on the stubs, as they should before the implementation. The plan phase changed only text and ran no tests.
-- **Files changed:** plan phase: `docs/tasks/T170-plan.md`, `docs/STATUS.md`, this file. Tests phase: `src/planner-baseline/index.ts`, `src/planner-baseline/types.ts`, the nine test files and two helpers above.
-  Spec phase: `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`.
+- **Next step:** the review of the branch, then the merge gate. After the merge: T171.
+- **Failing checks:** `pnpm test`: 9 of 17105 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` stops at them here, so each of its parts was run on its own: types, lint,
+  format, tool tests, golden, fixtures, secrets and public check all pass, as do all tests of this module. To be confirmed outside the sandbox or in CI: B11 and B14.
+- **Files changed:** implement phase: `src/planner-baseline/months.ts`, `matchers.ts`, `places.ts`, `amounts.ts`, `build.ts` and `index.ts` there, `docs/STATUS.md`, this file.
 
 SPEC-QUESTION: Does `fits-several` also stand on an item when the only record that fits several rules is in a month that the amount does not use (an older month with `newest`, a special month, or a category month that `historyMonths` cuts off)? Recommended: yes, because the note is about which rule took a record, and § Which item a record belongs to names no such limit. No test decides it.
 
@@ -125,6 +123,12 @@ Decided in the plan phase, in an unattended run:
 - `src/config/SPEC.md` still calls applying the rules a follow-up task. It is outside the scope of this task and stays as it is. [U]
 - The implement phase leaves `src/planner-baseline/SPEC.md` as it is. The spec phase already corrected the lines that said that nothing is built. [V] (read in both files) Three places still say that T170 "builds" the part (the top
   of the file, § Acceptance criteria, and the entry in § Out of scope). Follow-up: T171 changes the same file after this task and puts them in the past tense. [U]
+
+Decided in the implement phase, in an unattended run:
+- `fits-several` also stands on an item when the only record that fits several rules is in a month that the amount does not use: the recommended answer to the first SPEC-QUESTION. No test decides it. [U]
+- `transfers.fitsRule` also counts a side with money in that would have been doubtful outside a pair: the recommended answer to the second SPEC-QUESTION. No test decides it. [U]
+- A booked record without a booking day gives a `TypeError` that names only `accounts`, also when no month is counted, because the booked records are read before the months. No test decides it. [U]
+- The steps of the plan were written in one go and committed in three commits, not one per step. No file outside the plan was changed. [V] (`git diff --stat`)
 
 ## Before first use
 - With the user's own data, outside this repository, once the page shows this baseline: check that each rule takes the records it should, and that a payee keeps the same name and account from month to month (also in the
