@@ -17,10 +17,21 @@ import {
 } from "./output.js";
 import { payments } from "./payments.js";
 import { show } from "./show.js";
-import { type ShowReady, startEnter, startShow, startWithdraw, type Step } from "./start.js";
+import {
+  type ShowReady,
+  startEnter,
+  startShow,
+  startWithdraw,
+  startYearEnd,
+  type Step,
+} from "./start.js";
 import type { LoanCommandIo } from "./types.js";
+import { yearEnd } from "./year-end.js";
 
-/** Shows the balances or the payments, or enters or withdraws one; resolves with the exit code. Never rejects. */
+/**
+ * Shows the balances or the payments, enters or withdraws a balance, or compares a year with the tax return
+ * (`year-end`); resolves with the exit code. Never rejects.
+ */
 export async function runLoanCommand(io: LoanCommandIo): Promise<ExitCode> {
   const out = safeWriter((line) => {
     io.out(line);
@@ -54,6 +65,11 @@ async function run(command: CommandRun): Promise<ExitCode> {
     case "withdraw":
       if (!io.interactive) return refused(command, [needsTerminalLine("withdraw")]);
       return perform(command, await startWithdraw(io, args.loanId), withdraw);
+    case "year-end":
+      if (!io.interactive) return refused(command, [needsTerminalLine("year-end")]);
+      return perform(command, await startYearEnd(io, args.year, args.loanIds), (_, ready) =>
+        yearEnd(command, ready, args.year),
+      );
   }
 }
 
