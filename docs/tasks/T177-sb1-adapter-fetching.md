@@ -57,8 +57,9 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; it waits for the tests gate.
-- **Done:** the types of § Types of fetching, a stub of `createSb1Reader`, and tests for SF1 to SF12 with the examples G1 to G9. Commit: `T177: hand-off tests`. The tests, all in `src/adapters/sb1`:
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T177-plan.md`, 6 steps. Commit: `T177: hand-off plan`. No code, test or SPEC changed.
+- **Done in the tests phase:** the types of § Types of fetching, a stub of `createSb1Reader`, and tests for SF1 to SF12 with the examples G1 to G9. Commit: `T177: hand-off tests`. The tests, all in `src/adapters/sb1`:
   - `sb1.reader.options.test.ts`: SF1 (G1, and the last accepted and first refused value of each option).
   - `sb1.reader.requests.test.ts`: SF2 (G2) and SF3 (G3, and the order token, window, link).
   - `sb1.reader.accounts.test.ts`: SF4 (G4, and the rules of each member) and SF5 (G5).
@@ -71,9 +72,11 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
   - `sb1.wiring.test.ts` (approved, changed as the SPEC says): SF12, the names that `index.ts` exports. Its tests on imports, `node:fs`, the global `fetch` and the fixtures cover the new files as they are.
 - Proof: 516 tests in 10 files pass with the throwaway implementation. Shown to fail: 504 on the stubs, 2 on 32 deliberate faults, 4 by the type check only. Not checked (names that existed before): 6. Slow
   (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail on the stub, as they should until the code is written. Types, lint, format, `fixtures:check`, `public:check` and `secrets:scan` pass.
-- **Files changed:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the ten test files above, `tests/helpers/sb1-reader.ts`, `fixtures/adapters/sb1/fetching.json`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
+- **Failing checks:** `pnpm test`: 504 tests of `src/adapters/sb1` fail on the stub, as they should until the code is written, and the 9 tests of B11 and B14 in `src/actual-sync`, which fail in the AI sandbox only.
+  `pnpm typecheck` passes. The plan phase ran no other check.
+- **Files changed in the plan phase:** `docs/tasks/T177-plan.md`, `docs/STATUS.md`, this file.
+- **Files changed in the tests phase:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the ten test files above, `tests/helpers/sb1-reader.ts`, `fixtures/adapters/sb1/fetching.json`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: Is an encoded dot segment (`%2e%2e`) in the path of `accountsRequest` or `transactionsRequest` refused too? The SPEC names only `.` and `..`, but `URL` reads the encoded forms the same way. No test covers it. Recommended: refuse them, in any mix of capitals.
 - SPEC-QUESTION: May a `name` end with a space when the cut to 40 code points falls just after one? The SPEC trims before it cuts. No test covers it. Recommended: keep the order of the SPEC and allow it.
 
@@ -102,6 +105,12 @@ Decided in the tests phase, in an unattended run; each choice is the recommended
 - The accounts are expected in the order of the answer, as in G4; the SPEC does not say so in words. [U]
 - With `retryBackoffMs` of any value, `sleep` is called before each new request and waited for. [V] (read in § Requests and answers, Errors of a `GET`)
 - `rowLimit` without a value counts as a parameter `rowLimit` in `transactionsRequest`, so it is refused. [U]
+
+Decided in the plan phase, in an unattended run; each choice is the recommended option:
+- The text of a number in the balance comes from `JSON.parse` with a reviver and its `context.source`. No own parser and no dependency. [V] (tried on the Node of this repository on 2026-12-30)
+- A list of accounts that is nested some thousand levels deep gives "json" for the balance, because the reviver cannot read it. Nothing wrong is stored. [L]
+- `token-request.ts` and `token-answer.ts` get the word `export` on what the reader reuses (the check of a token, `retry-after`, the statuses). Their behaviour does not change, so LT1 to LT12 stay as they are. [U]
+- Both SPEC-QUESTIONs above are in the plan's Open questions, with the same recommended answers. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, as § Open questions of fetching says; only the rule is reported, never the data. Nothing is fetched while the fact
