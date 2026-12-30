@@ -808,6 +808,16 @@ With the code of this part, all in `src/planner-baseline/planner-baseline.import
 
 The test that no source file uses a clock, randomness, the process or the console holds unchanged, and so do PB1 to PB12 and all their other tests.
 
+### Text of other modules that changes
+
+One line, amended in the spec phase of T173. No code, criterion or test of that module changes:
+
+| Text | Why it is wrong then | Amendment |
+|---|---|---|
+| `src/reconcile/SPEC.md` § Rules from the config: "No other module reads the sign of a stored balance today." | `readBaselineData` applies `rules.sign` to the balance of a card (§ Reading, RD6) | it names this module as the one other reader, with the reason |
+
+`src/core/SPEC.md` § Adapter output types, "Sign of a balance", stays: a reader that needs the sign uses the setting, and this module does so, through `readStoredBalances`.
+
 ### Open questions of the second part
 
 - [U] Whether a balance that a bank gives for a card is right as it is shown, with the sign that the profile says. Not blocking: it is never in the plan. It is checked with the user's own data, outside this

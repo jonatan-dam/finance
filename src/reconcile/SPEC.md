@@ -205,7 +205,9 @@ partial sum, cannot be used for `records(k)` as it is: the order of the records 
 
 Nothing is guessed from a bank, a balance type code or the kind of the account. A stored balance has the sign that the bank
 delivered (`src/core/SPEC.md` §Adapter output types, "Sign of a balance"; `src/adapters/enable-banking/SPEC.md` A24), and
-only `sign` says how to read it. No other module reads the sign of a stored balance today.
+only `sign` says how to read it. One other module reads the sign of a stored balance: `src/planner-baseline` (T173) takes
+`sign` from the rules that `readStoredBalances` gives, for the balance of a card that it only passes on to be shown
+(`src/planner-baseline/SPEC.md` § Reading).
 
 #### Reading the stored data
 
