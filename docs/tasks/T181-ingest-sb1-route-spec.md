@@ -76,7 +76,7 @@ off: a draft without approval in the same file, for a spec task of its own (see 
       comment on `FetchBatch.window` in `src/core/types.ts` is that of `src/core/SPEC.md`, and nothing else in that file changes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, repaired after rounds 1 and 2 of the spec gate; waits for that gate again.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** S6 of round 2 is repaired; the criteria and the behaviour are the same. § Incomplete answer has a new part, "What it means for the readers": the two causes (days before the first complete window,
   and a balance of an incomplete answer) and a table with each approved rule that they affect, the effect and what holds. The bullet on the imported day, the reason in the table of approved tests
   and the line in the draft now agree with it. Each affected rule says it at its own place, with the mark T182. A follow-up spec task is named for a rule without settings.
