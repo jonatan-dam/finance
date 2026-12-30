@@ -49,18 +49,20 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done: `docs/tasks/T176-plan.md` is ready for the plan gate (4 steps, one open question with a recommended answer).
+- **Phase and state:** implement phase done: all 4 steps of `docs/tasks/T176-plan.md` are built, with no deviation.
 - Proof of the tests phase: 59 tests in 4 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 2 on 18 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Done:** the plan. Commit: `T176: hand-off plan`. Before it, in the tests phase: the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
+- **Done:** the code. Commits: `T176: show the card balances in the source block` and `T176: name the card balance in the comment of old_after_days`. Before it, the plan (`T176: hand-off plan`), and in the tests phase: the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
   - `planner-web.cards.test.ts`: W140 to W145, with the examples S10 and S11 on the list page.
   - `planner-web.cards-compare.test.ts`: W146, W147 (example S12), and the escaping in W149.
   - `planner-web.cards-startup.test.ts`: W148 (example S13) and stderr in W149, with a synthetic store.
   - `planner-web.cards-properties.test.ts`: W150, and the types and the log in W149.
   - Already covered by approved tests: the exports of `index.ts` (`planner-web.exports.test.ts`), and that only `run.ts` imports `src/planner-baseline` (`planner-web.stored-properties.test.ts`); both W149.
-- **Next step:** the plan gate, and then the implement phase, from step 1 of the plan (`types.ts` and `run.ts` together).
-- **Failing checks:** 57 of the 59 card tests fail on the stub, as they must until the code is there. In the whole suite only 9 other tests fail, all B11 and B14 of `src/actual-sync`, known to fail in the AI sandbox only.
-  `pnpm typecheck` passes. The lint, format and other parts of `pnpm check` were not run in the plan phase.
-- **Files changed:** in the plan phase `docs/tasks/T176-plan.md`, this file and `docs/STATUS.md`; before it `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
+- **Next step:** the review of the branch. After the merge, the next spec phase of this module brings the lines up to date that still say that this task is to be built: `src/planner-web/SPEC.md` § Card balances (first line, and the paragraph on
+  `cards?:`), `src/planner-web/CLAUDE.md` (card balances) and `src/planner-baseline/SPEC.md` § Out of scope.
+- **Failing checks:** in the AI sandbox `pnpm check` as one command cannot pass, so its parts were run one by one. All 59 card tests pass. `pnpm test`: 9 tests fail, all B11 and B14 of `src/actual-sync`, known to fail in the sandbox only.
+  `pnpm format:check`: one error, on a placeholder that the sandbox puts in the root folder and git does not have; `biome ci` on `src`, `tests`, `docs`, `data`, `config`, `fixtures`, `scripts` and `package.json` passes.
+  Types, lint, tools tests, golden, fixtures, secrets and public check pass.
+- **Files changed:** in the implement phase `src/planner-web/types.ts`, `src/planner-web/run.ts`, `src/planner-web/sources.ts`, `src/config/types.ts`, this file and `docs/STATUS.md`; before it `docs/tasks/T176-plan.md`, `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
   `src/planner-web/planner-web.cards-properties.test.ts`, `tests/helpers/planner-web-cards.ts`, `tests/helpers/planner-web-stored.ts`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
