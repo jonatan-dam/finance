@@ -46,7 +46,7 @@ gets; both specs then say that this is done. Documentation only: no rule, criter
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 7 steps of the plan, in one commit: "T188: write the runbook for the SB1 personal client".
 - **Next step:** review of the branch.
 - **Failing checks:** `pnpm test`: 9 tests of B11 and B14, which `docs/STATUS.md` lists as failing in the AI sandbox only. The other steps of `pnpm check` were run one by one and passed; `biome ci` also printed a permission message about a sandbox placeholder file and ended with code 0.
