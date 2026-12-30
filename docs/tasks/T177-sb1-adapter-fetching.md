@@ -57,8 +57,9 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
       and the global `fetch` hold for the new files. No request is a `POST`. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done in the plan phase:** `docs/tasks/T177-plan.md`, 6 steps. Commit: `T177: hand-off plan`. No code, test or SPEC changed.
+- **Phase and state:** implement phase done; all 6 steps of `docs/tasks/T177-plan.md` are built, and all 971 tests of `src/adapters/sb1` pass. No approved test, fixture or golden file changed.
+- **Done in the implement phase:** the options (`T177: check the options of the reader`), one `GET` (`T177: send one GET with its retries`), the list and the balance (`T177: read a list of accounts and
+  the balance to store`), the reader (`T177: createSb1Reader`), and the comment in the config types (`T177: say that max_pages has no effect`).
 - **Done in the tests phase:** the types of § Types of fetching, a stub of `createSb1Reader`, and tests for SF1 to SF12 with the examples G1 to G9. Commit: `T177: hand-off tests`. The tests, all in `src/adapters/sb1`:
   - `sb1.reader.options.test.ts`: SF1 (G1, and the last accepted and first refused value of each option).
   - `sb1.reader.requests.test.ts`: SF2 (G2) and SF3 (G3, and the order token, window, link).
@@ -72,10 +73,11 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
   - `sb1.wiring.test.ts` (approved, changed as the SPEC says): SF12, the names that `index.ts` exports. Its tests on imports, `node:fs`, the global `fetch` and the fixtures cover the new files as they are.
 - Proof: 516 tests in 10 files pass with the throwaway implementation. Shown to fail: 504 on the stubs, 2 on 32 deliberate faults, 4 by the type check only. Not checked (names that existed before): 6. Slow
   (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
-- **Failing checks:** `pnpm test`: 504 tests of `src/adapters/sb1` fail on the stub, as they should until the code is written, and the 9 tests of B11 and B14 in `src/actual-sync`, which fail in the AI sandbox only.
-  `pnpm typecheck` passes. The plan phase ran no other check.
-- **Files changed in the plan phase:** `docs/tasks/T177-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security pass, then the merge gate.
+- **Failing checks:** `pnpm check` stops at `pnpm test` in the AI sandbox: 9 tests of B11 and B14 in `src/actual-sync`, known to fail there only; the other 18153 tests pass. The parts after it were run by
+  themselves and pass: `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`.
+- **Files changed in the implement phase:** in `src/adapters/sb1`: `reader-options.ts`, `get-request.ts`, `accounts-answer.ts` and `reader.ts` (new), `json.ts`, `index.ts`, and `token-request.ts` and
+  `token-answer.ts` (only the word `export`); `src/config/types.ts` (one comment), `docs/STATUS.md`, this file.
 - **Files changed in the tests phase:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the ten test files above, `tests/helpers/sb1-reader.ts`, `fixtures/adapters/sb1/fetching.json`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: Is an encoded dot segment (`%2e%2e`) in the path of `accountsRequest` or `transactionsRequest` refused too? The SPEC names only `.` and `..`, but `URL` reads the encoded forms the same way. No test covers it. Recommended: refuse them, in any mix of capitals.
 - SPEC-QUESTION: May a `name` end with a space when the cut to 40 code points falls just after one? The SPEC trims before it cuts. No test covers it. Recommended: keep the order of the SPEC and allow it.
@@ -111,6 +113,11 @@ Decided in the plan phase, in an unattended run; each choice is the recommended 
 - A list of accounts that is nested some thousand levels deep gives "json" for the balance, because the reviver cannot read it. Nothing wrong is stored. [L]
 - `token-request.ts` and `token-answer.ts` get the word `export` on what the reader reuses (the check of a token, `retry-after`, the statuses). Their behaviour does not change, so LT1 to LT12 stay as they are. [U]
 - Both SPEC-QUESTIONs above are in the plan's Open questions, with the same recommended answers. [U]
+
+Decided in the implement phase, in an unattended run:
+- An encoded dot segment (`%2e`, in any mix of capitals) in the path of a request is refused, and a `name` may end with a space after the cut to 40, as the plan recommends. Both are built and untested. [U]
+- A day of the window is checked by comparing its whole UTC time text, not the first characters of it as the plan describes: the number for that cut has the same value as a fact in `data/`, which an
+  approved test refuses. The rule is the same. [L]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, as § Open questions of fetching says; only the rule is reported, never the data. Nothing is fetched while the fact
