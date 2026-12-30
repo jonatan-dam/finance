@@ -58,7 +58,8 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
   - Already covered by approved tests: the exports of `index.ts` (`planner-web.exports.test.ts`), and that only `run.ts` imports `src/planner-baseline` (`planner-web.stored-properties.test.ts`); both W149.
 - **Next step:** run `pnpm test:prove` in the background (it can take many minutes; what it needs is ready in `.scratch/`) and correct what it names. When it prints `Proof: ...`, add that line here, run `pnpm typecheck` and
   `pnpm fixtures:check`, commit, and end as done.
-- **Failing checks:** `pnpm test:prove` was `NOT PROVEN` for that lint error, which is corrected since. The new tests fail on the stub, as they must. `pnpm format:check` has one error in the AI sandbox, "permission denied" on `.mcp.json`, a
+- **Failing checks:** `pnpm test:prove` was `NOT PROVEN` for that lint error, which is corrected since. Which new tests fail on the stub is not known yet: the proof
+  reports that only at its end. `pnpm format:check` has one error in the AI sandbox, "permission denied" on `.mcp.json`, a
   placeholder that is not in the repository. `pnpm typecheck` and `pnpm fixtures:check` pass.
 - **Files changed:** `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
   `src/planner-web/planner-web.cards-properties.test.ts`, `tests/helpers/planner-web-cards.ts`, `tests/helpers/planner-web-stored.ts`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
