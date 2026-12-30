@@ -49,8 +49,9 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
       the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the stub of `checkLoanYear`, the eight types and the tests below (commit "T165: hand-off tests"). YE1 to YE28 give the stated values with the divisions of the existing functions.
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T165-plan.md`, 6 steps and one open question with a recommended answer (commit "T165: hand-off plan"). No code, test or SPEC was changed.
+- **Done in the tests phase:** the stub of `checkLoanYear`, the eight types and the tests below (commit "T165: hand-off tests"). YE1 to YE28 give the stated values with the divisions of the existing functions.
   - `src/loans/year-end-check.exports.test.ts`: YC1, the eight types and the signature.
   - `src/loans/year-end-check.compare.test.ts`: YC2 to YC4 (YE1 to YE7), other refused figures, the largest figure, and a sum outside the safe range.
   - `src/loans/year-end-check.debt.test.ts`: YC5 (YE8 to YE11), records on the edges of the range, records of another loan, an extra payment after the balance, and a balance of 0.
@@ -59,9 +60,9 @@ YE1 to YE28 and the T153 invariants are in `src/loans/SPEC.md` (§ Synthetic exa
   - `src/loans/year-end-check.properties.test.ts`: YC12, every T153 invariant.
   - `src/loans/amortisation.exports.test.ts` and `src/loans/monthly-balances.exports.test.ts`: YC1, the two approved tests, changed only as the SPEC states.
 - Proof: 107 tests in 8 files pass with the throwaway implementation. Shown to fail: 79 on the stubs, 2 on 18 deliberate faults, 9 by the type check only. Not checked (names that existed before): 17. Slow (1 to 2 s, each with a time limit of 60 s): three property tests.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** the new tests fail on the stub, as they should. `pnpm typecheck`, lint of `src/loans` and `tests/helpers`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass.
-- **Files changed:** `src/loans/index.ts`, `src/loans/types.ts`, the eight test files above, `tests/helpers/year-end-check.ts`, `tests/helpers/year-end-check-cases.ts`, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test src/loans`: 79 of 1433 tests fail on the stub, as they should. `pnpm format:check` fails in the AI sandbox only, on a placeholder file. `pnpm typecheck` and `pnpm lint` pass. The whole `pnpm check` was not run in the plan phase.
+- **Files changed:** plan phase: `docs/tasks/T165-plan.md`, `docs/STATUS.md`, this file. Tests phase: `src/loans/index.ts`, `src/loans/types.ts`, the eight test files above, `tests/helpers/year-end-check.ts`, `tests/helpers/year-end-check-cases.ts`.
 
 SPEC-QUESTION: A balance of 0 from an earlier year counts for 31 December. § The debt counts in `recordsAfter` every record after `balance.day`, but the comment on the type says "records after that day in the year". Do records between that balance and 1 January count? Recommended: yes, as § The debt says. No test decides it.
 
@@ -88,3 +89,8 @@ Decided in the tests phase, in an unattended run:
 - YE1 to YE28 were run with the existing functions for the balances, divisions, totals and missing payments, and none differs. [V] (the test files above)
 - The property tests use the loans, records and balances of LP12. About half of the loans get other balances and payments: paid regularly around the year, or paid off before it. Without them, too few groups have an estimate for every loan. [U]
 - Each loan of a generated group has a rate series of its own, because `checkLoanYear` takes one index of facts for the whole group. [U]
+
+Decided in the plan phase, in an unattended run:
+- The rules for the periods and the rate of a period are shared with `divideLoanPayments`, through functions that `index.ts` does not export, and are not written twice. The behaviour of the division does not change. [U]
+- The first payment of a group is looked up among the estimates of all years, because a group can begin in the year before. [L] (read in `payment-division.ts`: after a payment that is not estimated, no later one of the group is)
+- `recordsAfter` counts every record after `balance.day` up to 31 December, also those before 1 January, as § The debt says. This is the recommended answer to the SPEC-QUESTION above. [U]
