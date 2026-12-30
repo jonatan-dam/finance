@@ -1,7 +1,7 @@
 // Public API of src/adapters/sb1 (SPEC.md § Adapter interface): login, tokens and HTTP client; the reader
 // (SPEC.md § Types of fetching); and the parser and profiles (SPEC.md § Types of parsing and profiles).
 
-import type { BankConfig, BankProfile } from "../../config/index.js";
+import type { BankProfile } from "../../config/index.js";
 import type {
   AccountBalance,
   ParsedTransactions,
@@ -10,7 +10,6 @@ import type {
   Sb1ParseError,
   Sb1ParseRules,
   Sb1Result,
-  Sb1SetupError,
 } from "./types.js";
 
 export type {
@@ -50,19 +49,11 @@ export { createClient } from "./client.js";
 export { SB1_BALANCE_TYPES, SB1_FIELDS, SB1_UNSTABLE_FIELDS } from "./fields.js";
 export { createHttpClient, MAX_RESPONSE_BYTES } from "./http-client.js";
 export { createSb1Login } from "./login.js";
+export { checkBank } from "./profiles.js";
 export { createSb1Reader } from "./reader.js";
 
 // ---- Stubs of T180: not implemented yet ----
 /* eslint-disable @typescript-eslint/no-unused-vars -- a stub does not read its arguments */
-
-/** The bank's own profile, or this route's default for `profile: null`; or the first setup error (SPEC.md § Profiles). */
-export function checkBank(
-  bank: BankConfig,
-  profiles: Readonly<Record<string, BankProfile>>,
-  refreshTokenDays: number,
-): Sb1Result<BankProfile, Sb1SetupError> {
-  throw new Error("not implemented");
-}
 
 /** Builds a batch from a stored answer. Of the profile it reads only `amount_sign`. Never throws. */
 export function parseTransactions(
