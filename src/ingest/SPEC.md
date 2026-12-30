@@ -1339,6 +1339,10 @@ outcome does not say `incomplete`.
 - **Next window.** When `importedTo` is not null, `fetchWindow` counts from it, so the next fetch asks for the same first day again, up to its own day. The next
   complete answer moves `importedTo` to the end of its window. Items that are stored already are not stored again, because equal items of one day are numbered from 0 (§Keys): the
   complete answer adds only what was missing.
+- **Look-alikes with different texts.** Items of one day with the same `dedup_fields` can still differ in another field, such as the description. They are numbered in the
+  order of their fingerprints (§Keys). When an incomplete answer has only the later one in that order, that one gets the number 0. In the complete answer the number 0 is the
+  other one: the stored record keeps the text it has and gets an event `booked-changed`, and number 1 is added. Both records then have the text of the same item. The
+  number of records is right, and so is each amount when `amount` is one of the `dedup_fields`. This is step 2.1 of §Pending to booked, and T182 does not change it.
 - **First import.** `importedTo` stays null, so each later fetch goes `firstFetchDays` back from its own day. On the same day that is the same window. On a later
   day it starts as many days later. The days that fall off at the beginning are then not asked for again, and can lack items [L]. When a fetch is
   more than `firstFetchDays` + 1 days after the one before it, the days between the two windows are not asked for at all (PX7). The user of the app can prevent both: while `importedTo` is
@@ -1411,11 +1415,13 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
       conflicts, has the same outcome and leaves the same stored data as without the reasons: `failed`, no key `incomplete`, and the pointer stays. After one
       conflict it is imported as in PA2.
 - [ ] PA7 **Leftover.** When the process ends between the raw commit and the import of an incomplete answer, the next run imports it without a request: `retried` has
-      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null.
+      the reasons, `importedTo` stays, and the pointer is null. In the run after that, `retried` is null. This is also tested with a stored window that ends after
+      `importedTo` (PX8, the second crash), because only there would a day that moves be seen.
 - [ ] PA8 **Next window.** The clock is not put back here. In a run, the fetch after an incomplete answer has the same `from` as the one before it when `importedTo` is
       not null, also after several of them on different days, and `to` is its own day. When `importedTo` is null, `from` is `firstFetchDays` before the day of the fetch.
 - [ ] PA9 **Complete after incomplete.** A complete answer with the items of the incomplete ones and more adds only the missing ones and moves `importedTo` to its
-      `window.to`, also with look-alikes on one day (PX4). The balance of each response is saved for its own day.
+      `window.to`, also with look-alikes on one day (PX4). An item is missing when its `bookedKey` is not stored; look-alikes with different texts follow the rule of
+      that name in "What follows". The balance of each response is saved for its own day.
 - [ ] PA10 **Late response.** A late incomplete response is stored and not imported. When the newer response was incomplete and the late one is complete, the late one is
       not imported either, and `importedTo` stays. When it is not null, the next fetch covers the days of both; when it is null, the next fetch has the `from` of PA8.
 - [ ] PA11 **Secrecy.** With markers in the amounts, texts, ids and raw response of an incomplete answer, no outcome holds one. Of the parser's result only the
@@ -1446,7 +1452,8 @@ Notes that change no behaviour are at each rule in the table of "What it means f
 - For any sequence of answers, each stored and then imported: `importedTo` is the latest `window.to` of the complete ones, or null when there is none.
 - An incomplete answer never gives an event `pending-vanished`.
 - For any set of booked items inside a window, and any sequence of incomplete answers that each hold some of them, followed by a complete one with all of them: the
-  stored booked records have the same `bookedKey`s, each with the same amount, as after the complete answer alone. This holds with `amount` in `dedup_fields`.
+  stored booked records have the same `bookedKey`s, each with the same amount, as after the complete answer alone. Both start from an empty store. This holds with
+  `amount` in `dedup_fields`. No other field of the records is compared, because a record keeps the text of its first import ("Look-alikes with different texts").
 - When the same incomplete answer is imported twice on one day, as two responses, the second import has inserted, updated and events 0 and changes no record.
 - For any sequence of complete answers, the stored data and the outcomes are those from before T182.
 
@@ -1464,7 +1471,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 | PX5 first import | the shared state of I1, reasons `["errors"]` | inserted 1, `incomplete` `["errors"]`; `importedTo` null; progress `{ kind: "never-imported", lastTried: "2026-03-10", triedOnOtherDay: false }` |
 | PX6 windows | X1; then the route answers with reasons at 03-11 06:05 and at 03-12 06:05, and without at 03-13 06:05 | all three fetches ask for 02-28 to their own day; `importedTo` stays 2026-03-10 until the third is imported, and is then 2026-03-13 |
 | PX7 first windows | empty store; the route answers with reasons at 03-10 06:05 and 16:00 | windows from 2025-12-10 for both; the fetch of 03-11 06:05 starts at 2025-12-11. With `firstFetchDays` 1 and answers with reasons at 03-10 06:05 and 03-13 06:05, the windows are 03-09 to 03-10 and 03-12 to 03-13: no fetch asks for 03-11, and `importedTo` is null |
-| PX8 crash | as X5, where the response of 16:00 also has the reasons `["errors", "skipped"]` | at 16:15 `retried` has inserted 1 and `incomplete` `["errors", "skipped"]`, balance `saved`, fetch `not-due`; `importedTo` 2026-03-10; at 16:30 `retried` is null |
+| PX8 crash | as X5, where the response of 16:00 also has the reasons `["errors", "skipped"]` | at 16:15 `retried` has inserted 1 and `incomplete` `["errors", "skipped"]`, balance `saved`, fetch `not-due`; `importedTo` 2026-03-10; at 16:30 `retried` is null. A second crash, on its own: the same, but the run that ends is that of 03-11 06:05, so the window is 02-28 to 03-11. At 03-11 06:20 `retried` and the fetch are as above, the balance is that of 03-11, and `importedTo` is still 2026-03-10 (without the reasons 2026-03-11); at 06:35 `retried` is null |
 
 ### Out of scope of an incomplete answer
 

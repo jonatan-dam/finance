@@ -129,7 +129,7 @@ export type FetchState = {
   readonly pausedUntil: string | null;
   /** The consent id for which the bank said that the consent has expired. */
   readonly expiredConsent: string | null;
-  /** The latest `window.to` of an imported transactions response. */
+  /** The latest `window.to` of an imported transactions response that was complete (§ Incomplete answer, T182). */
   readonly importedTo: IsoDate | null;
   /** Stored raw responses, ascending by number, with the day of the attempt. */
   readonly raws: readonly { readonly number: number; readonly day: IsoDate }[];
@@ -192,12 +192,22 @@ export type BankRoute = {
     readonly transactions: MoneyResult<RawTransactionPages, RouteError>;
     readonly balances: MoneyResult<string, RouteError>;
   }>;
-  /** `leftOut` counts the items whose status is neither booked nor pending. The error is a kind name. */
+  /**
+   * `leftOut` counts the items that the parser could not use. `incomplete` says why the answer does not count as complete
+   * (§ Incomplete answer, T182): kind names, never text from a bank; absent or empty for a complete answer. The error is a kind name.
+   */
   parseTransactions(
     accountId: string,
     raw: RawTransactionPages,
     rawRef: string,
-  ): MoneyResult<{ readonly batch: FetchBatch; readonly leftOut: number }, string>;
+  ): MoneyResult<
+    {
+      readonly batch: FetchBatch;
+      readonly leftOut: number;
+      readonly incomplete?: readonly string[];
+    },
+    string
+  >;
   parseBalance(accountId: string, raw: string, rawRef: string): MoneyResult<AccountBalance, string>;
   readonly rules: IngestRules;
 };
@@ -208,12 +218,14 @@ export type BankRoute = {
 export type ImportOutcome = {
   readonly transactions:
     | { readonly kind: "none" }
+    /** `incomplete` is there only when the answer was not complete; it is then not empty (§ Incomplete answer, T182). */
     | {
         readonly kind: "imported";
         readonly inserted: number;
         readonly updated: number;
         readonly events: number;
         readonly leftOut: number;
+        readonly incomplete?: readonly string[];
       }
     | { readonly kind: "failed"; readonly code: string };
   readonly balance:
@@ -282,7 +294,7 @@ export type ImportRunError =
 export type StoredImportProgress =
   /** Transactions are imported up to this day. */
   | { readonly kind: "imported"; readonly to: IsoDate }
-  /** Tried, but no transactions were ever imported. `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  /** Tried, but no complete answer with transactions was ever imported (T182). `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
   | {
       readonly kind: "never-imported";
       readonly lastTried: IsoDate;
