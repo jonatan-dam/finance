@@ -1,5 +1,6 @@
 // T186 import command, SB1 route: problems of one SB1 bank (src/import-command/SPEC.md § One SB1 bank, steps 1 to 4;
-// criteria IB4 to IB7). `command` checks after each run that the stored access changes only with a request for the bank.
+// criteria IB4 to IB7; run.sb1.two-banks.test.ts has the cases with a second SB1 bank). `command` checks after each run
+// that the stored access changes only with a request for the bank.
 import { afterEach, describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { SB1_UNSTABLE_FIELDS } from "../adapters/sb1/index.js";
@@ -15,7 +16,6 @@ import {
 } from "../../tests/helpers/consent-give.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
-  type AccessDoc,
   docA,
   NEEDED_KEYS,
   READER_NEEDED_KEYS,
@@ -35,7 +35,6 @@ import {
   N1,
   type Ran,
   rows,
-  saveConsent,
   skipped,
 } from "../../tests/helpers/import-command.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -57,7 +56,6 @@ import {
   sb1World,
   type Sb1World,
   withoutSb1Settings,
-  withSb1Bank,
 } from "../../tests/helpers/import-command-sb1.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import type { JsonObject } from "../../tests/helpers/json.js";
@@ -87,19 +85,6 @@ async function expectProblem(
   expect(rows(w.setup).bank_consents).toEqual(before);
   return ran;
 }
-
-/** A second SB1 bank with one account, whose stored access uses the tokens of the fake bank. */
-const withBankD = withSb1Bank("bank-d", ["acc-006"]);
-async function putAccessD(w: Sb1World): Promise<void> {
-  const links = [{ accountId: "acc-006", accountKey: "K-1", matchKey: null }];
-  const document: AccessDoc = docA({ id: "d".repeat(32), links });
-  await saveConsent(w.setup, "bank-d", document);
-}
-const bankKeyOf =
-  (id: string, key: string): Edit =>
-  (doc) => {
-    bankOf(doc, id).bank_key = key;
-  };
 
 describe("IB4 problems of step 2", () => {
   it("without adapters.sb1", async () => {
@@ -141,23 +126,8 @@ describe("IB4 problems of step 2", () => {
     },
   );
 
-  it("without the bank_key that the facts ask for; an SB1 bank that has one is imported", async () => {
-    const w = await sb1World({
-      config: [withBankD, bankKeyOf("bank-d", "bank-x")],
-      facts: PARAMETER,
-    });
-    await putAccessD(w);
-    putSecret(w.setup, "bank-d", "synthetic-client\nSECRET-SYNTH");
-    const before = rows(w.setup).bank_consents;
-    const ran = await run(w);
-    expect(ran).toMatchObject({
-      code: 2,
-      out: [done("acc-006", 1), ...PROBLEMS, ...N1],
-      err: ["bank-a: bank_key is not set", ...SB1_CALLS.slice(0, 3), ...N1_CALLS],
-    });
-    const kept = before.filter((row) => !row.includes("bank-d"));
-    expect(kept).toHaveLength(2);
-    expect(rows(w.setup).bank_consents).toEqual(expect.arrayContaining(kept));
+  it("without the bank_key that the facts ask for", async () => {
+    await expectProblem(await sb1World({ facts: PARAMETER }), ["bank-a: bank_key is not set"]);
   });
 
   it("a missing secret and an invalid stored document beside it give no line", async () => {
@@ -219,22 +189,6 @@ describe("IB5 problems of steps 3 and 4", () => {
     const w = await sb1World({ document: null });
     removeSecret(w);
     await expectProblem(w, [MISSING]);
-  });
-
-  it("two SB1 banks with the same missing secret each have their line, in config order", async () => {
-    const sameSecret: Edit = (doc) => {
-      bankOf(doc, "bank-d").credentials_ref = "secret:bank-a";
-    };
-    const w = await sb1World({ config: [withBankD, sameSecret] });
-    await putAccessD(w);
-    removeSecret(w);
-    const ran = await run(w);
-    expect(ran).toMatchObject({
-      code: 2,
-      out: [skipped("acc-006", "bank-problem"), ...PROBLEMS, ...N1],
-      err: [MISSING.replace("bank-a", "bank-d"), MISSING, ...N1_CALLS],
-    });
-    expect(ran.requests.filter(isSb1Request)).toEqual([]);
   });
 });
 

@@ -34,6 +34,7 @@ import {
   isSb1Request,
   type Over,
   type Ran,
+  rows,
   saveConsent,
   skipped,
   world,
@@ -211,8 +212,8 @@ export class Sb1Bank {
   names: { access: string; refresh: string } = { access: "AT-", refresh: "RT-" };
   /** Other fields of the answer to a refresh. */
   more: JsonObject = {};
-  readonly answers: Record<string, string> = { "K-1": itemsText([COFFEE_SB1]) };
-  readonly balances: Record<string, string> = { "K-1": "1200.00", "K-2": "0.00" };
+  answers: Record<string, string> = { "K-1": itemsText([COFFEE_SB1]) };
+  balances: Record<string, string> = { "K-1": "1200.00", "K-2": "0.00" };
   readonly requests: HttpRequest[] = [];
   on: Sb1Special = () => undefined;
   private refreshes = 1;
@@ -293,6 +294,82 @@ export const run = (w: Sb1World, now: Date = at("06:05"), o: Over = {}): Promise
 
 export const accessDoc = (w: World, bankId: string = SB1_BANK): UsedAccessDoc =>
   stored(w.setup, bankId).doc as unknown as UsedAccessDoc;
+/** The row of a bank in `bank_consents`, byte for byte, also when the store cannot open it. */
+export const consentRowOf = (w: World, bankId: string = SB1_BANK): string => {
+  const found = rows(w.setup).bank_consents.filter((r) => r.startsWith(`["${bankId}",`));
+  expect(found, `the stored consent of ${bankId}`).toHaveLength(1);
+  return found[0] ?? "";
+};
+
+// ---- Two SB1 banks ----
+
+export const OTHER_BANK = "bank-d";
+export const OTHER_ACCOUNT = "acc-006";
+export const OTHER_CLIENT = { id: "synthetic-client-2", secret: "SECRET-SYNTH-2" } as const;
+/** The place of `bank-d` and of its account in the config; `bank-a` always comes before `bank-b`. */
+export type Place = "first" | "last";
+/** `bank-d` has a `bank_key`, so it also works when the facts ask for one. */
+const withOtherBank =
+  (place: Place): Edit =>
+  (doc) => {
+    withSb1Bank(OTHER_BANK, [OTHER_ACCOUNT])(doc);
+    bankOf(doc, OTHER_BANK).bank_key = "bank-x";
+    if (place === "first") return;
+    for (const list of [doc.banks, doc.accounts] as JsonObject[][]) list.push(...list.splice(0, 1));
+  };
+/** What the store holds for `bank-d`. */
+export const otherDoc = (current: Partial<UsedAccessDoc["current"]> = {}): UsedAccessDoc =>
+  docA({
+    id: "d".repeat(32),
+    refreshToken: "RT-901",
+    links: [{ accountId: OTHER_ACCOUNT, accountKey: "K-6", matchKey: null }],
+    ...current,
+  });
+
+export type PairWorld = Sb1World & { readonly other: Sb1Bank };
+/**
+ * The setup of the examples and a second SB1 bank that works: `bank-d` with its own client, tokens, account and answers
+ * (one booked item of -60.00, the balance 600.00). Both banks have the same addresses, because they share the facts.
+ */
+export async function pairWorld(
+  place: Place,
+  { otherDocument, ...o }: Sb1WorldOptions & { readonly otherDocument?: object | null } = {},
+): Promise<PairWorld> {
+  const w = await sb1World({ ...o, config: [withOtherBank(place), ...(o.config ?? [])] });
+  putSecret(w.setup, OTHER_BANK, clientText(OTHER_CLIENT.id, OTHER_CLIENT.secret));
+  const document = otherDocument === undefined ? otherDoc() : otherDocument;
+  if (document !== null) await saveConsent(w.setup, OTHER_BANK, document as Json);
+  const other = new Sb1Bank();
+  other.valid = "RT-901";
+  other.names = { access: "AT-90", refresh: "RT-90" };
+  other.answers = { "K-6": itemsText([{ ...COFFEE_SB1, id: '"SYN-SIX"', amount: "-60.00" }]) };
+  other.balances = { "K-6": "600.00" };
+  return { ...w, other };
+}
+/**
+ * `run` with two SB1 banks. A refresh is answered by the bank that knows the client id and the secret, and a `GET` by the
+ * bank that gave the access token, so a request with the client or a token of the other bank never works.
+ */
+export function runPair(w: PairWorld, now?: Date): Promise<Ran> {
+  const clients = [
+    { bank: w.bank, id: CLIENT_ID, secret: CLIENT_SECRET },
+    { bank: w.other, ...OTHER_CLIENT },
+  ];
+  const askedBank = (req: HttpRequest): Sb1Bank | undefined => {
+    const form = formOf(req);
+    return clients.find(({ bank, id, secret }) =>
+      opOf(req) === "refresh-tokens"
+        ? form.get("client_id") === id && form.get("client_secret") === secret
+        : bank.access !== "" && headerOf(req, "authorization") === `Bearer ${bank.access}`,
+    )?.bank;
+  };
+  return run(w, now, {
+    http: (req) => {
+      if (!isSb1Request(req)) return w.agg.answer(req);
+      return askedBank(req)?.answer(req) ?? Promise.resolve(reply(401, { error: "synthetic" }));
+    },
+  });
+}
 
 /**
  * An earlier run that stored both answers for `acc-001` on the evening before and ended before the import. `text` is

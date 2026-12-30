@@ -63,16 +63,24 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase and tests phase done; ready for the tests gate.
+- **Phase and state:** spec phase and tests phase done; the tests gate said no once (T1, T3 and T4), and all three are repaired. Ready for the tests gate again.
+- **Repaired after the first tests gate** (last commit "T186: hand-off tests"):
+  - T1: the new `run.sb1.two-banks.test.ts` has two SB1 banks with different client ids, secrets, tokens and accounts. IB3: each `POST` has the client and the refresh token of its own bank, and each `GET` the token of that refresh.
+    IB4 and IB5: with a `bank_key`, secret or stored document of one bank that is wrong, the other SB1 bank and the aggregator bank are imported completely, with the bank without the problem first and last in the config.
+    IB9: the lines about a new login of two banks. The two tests with a second SB1 bank moved here from `run.sb1.problems.test.ts`.
+  - T1, the invariant: the first property test of `run.sb1.properties.test.ts` also compares a second SB1 bank: its lines, whole requests, stored data and stored access.
+  - T3: the clocks there are also set back, or give one reading that is no valid date. The problems of the aggregator bank are now all of § One bank, and those of the SB1 bank include the overlap and a refused secret.
+  - T4: the test of the daily limit counts for each account and each limit apart. The count showed that limit 1 was never tried, because the command refused a config with more fetches per day than the limit; now it is.
 - **Done** (commits "T186: hand-off tests"). New test files in `src/import-command`:
   - `run.sb1.examples.test.ts`: IX1 to IX12 (IB12, and the examples that IB3 to IB10 name).
   - `run.sb1.import.test.ts`: IB2, IB3, and IB8 for whole commands with the fact on pending items.
-  - `run.sb1.problems.test.ts`: IB4 to IB7.
+  - `run.sb1.problems.test.ts`: IB4 to IB7. `run.sb1.two-banks.test.ts`: IB3, IB4, IB5 and IB9 with two SB1 banks.
   - `run.sb1.codes.test.ts`: IB9 and IB10. `output.sb1.test.ts`: IB8 and IB9 for `accountLine` and `needsAttention`.
   - `run.sb1.secrets.test.ts`: IB11.
   - `run.sb1.properties.test.ts`: § Invariants of the SB1 route (IB12). `entry.sb1.test.ts`: IX13 to IX15 (IB12).
   - `tests/helpers/import-command-sb1.ts`: the setup of the examples, and a fake bank that takes each refresh token once and only its last access token.
-- Proof: 305 tests in 16 files pass with the throwaway implementation. Shown to fail: 117 on the stubs, 92 on 14 deliberate faults, 0 by the type check only. Not checked (names that existed before): 96. Slow (over 1 s):
+- Proof of the files changed in this round: 56 tests in 3 files pass with the throwaway implementation. Shown to fail: 56 on the stubs, 0 on 6 deliberate faults, 0 by the type check only. Not checked: 0.
+- Proof of the whole branch against `main`: 321 tests in 17 files pass with the throwaway implementation. Shown to fail: 133 on the stubs, 92 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 96. Slow (over 1 s):
   five, each with a time limit of its own or in a file that had it before: IX15, IE11 with 1 MiB of lines, the two property tests of `run.properties.test.ts`, and the first one of `run.sb1.properties.test.ts`.
 - From the session before, and one repair: the interface stub (`randomBytes`), and every row of the second table of § Approved text and tests that change:
   - `import-command.exports.test.ts`: IB1 (the fields, each required; the allowed imports with `src/adapters/sb1` and `node:crypto`; the six names of `src/consent-command`).
@@ -84,7 +92,7 @@ Not in this task:
   - The repair: in `run.output.test.ts` a helper of IC10 looked for the line of `acc-005` at a fixed place, which is wrong when `bank-a` comes first; it now takes the last line.
 - **Next step:** the tests gate, then the plan phase.
 - **Failing checks:** the new tests fail without the code, as they should. `pnpm typecheck`, `pnpm fixtures:check` and `pnpm test:prove` pass; the last one also runs lint and all other tests, and found no failure that the
-  base commit does not have. `pnpm check` and `pnpm format:check` were not run in this session.
+  base commit does not have. `pnpm format:check` passes too. `pnpm check` was not run as a whole.
 - **Files changed:** `src/import-command/types.ts`, the test files above, `tests/helpers/import-command.ts`, `tests/helpers/import-command-sb1.ts`, `docs/STATUS.md`, this file. In the spec phase: the SPEC files of
   six modules and `src/import-command/CLAUDE.md`.
 
@@ -104,6 +112,8 @@ Decided in the tests phase:
 - `randomBytes` is optional in the interface stub only, because the type check must pass while `main.ts` does not give it yet, as with `dataDir` in T102. The type test compares `Required<ImportCommandIo>`, and a test that
   reads the source refuses an optional field, so the implementation makes it required. [U]
 - `access-conflict`, `access-not-saved` and `access-storage` are tested with `accountLine` and `needsAttention` only, as IB9 allows. The other codes of the table also occur in whole commands. [U]
+- A missing `adapters.sb1` or a fact that is not usable is shared by every SB1 bank, so no SB1 bank is then without the problem. For these the tests compare the aggregator bank only, and require that no SB1 bank gets a
+  request. The `bank_key`, the secret, the stored document, the profile and its match window belong to one bank, and are tested beside an SB1 bank that works. [U]
 - An event for a pending item that is gone is tested with `events 1` and any count of `updated`, because the SPEC promises only the event. [U]
 
 ## Before first use
