@@ -53,8 +53,8 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
       `out`, and its text is in no line. After each form the import data and the loan balances are stored unchanged, and the store file is closed. Property tests (fast-check) check every T152 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done, third round; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T164-plan.md`, 5 steps (commits "T164: hand-off plan"). The second round repaired P3: unclear records with the same `<why>` share one line, as LY7 says, and the open question is only which loans that line names. The third round repairs P2: the plan no longer asks the coding role for a throwaway test, which it may not write; the example is now for the code review. The task can be built as specified; no test looks wrong.
+- **Phase and state:** implement phase done; all 5 steps of the plan. No test looked wrong and none was changed.
+- **Done:** commits "T164: read the imported day and the records of each account", "T164: make the lines of the payments on a loan", "T164: find and report the payments of each loan" and "T164: add the command payments".
 - **Done before, frozen now:** the tests for LY1 to LY12 and the T152 invariants (commit "T164: hand-off tests"). V1 to V9 give exactly the stated lines and codes with the functions of `src/loans`; none differs. No stub was needed: the public API does not change.
   - `src/loan-command/payments.start.test.ts`: LY2 (arguments, terminal) and LY3 (start, both forms, the first of two failures).
   - `src/loan-command/payments.lines.test.ts`: LY4 to LY7, LY9 and LY10, with V1 to V8 in both forms.
@@ -65,10 +65,9 @@ V1 to V9 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12
   - `src/loan-command/loan-command.exports.test.ts` (approved, changed only as T152 states): LY1.
   - `tests/helpers/loan-command.ts` (approved, only `USAGE` changed as T152 states) and `tests/helpers/loan-payments.ts` (new): records, import states and the examples.
 - Proof: 96 tests in 7 files pass with the throwaway implementation. Shown to fail: 90 on the stubs, 1 on 13 deliberate faults, 0 by the type check only. Not checked (names that existed before): 5. Slow (over 1 s): the property test on the order of the records (1.3 s; its limit is 120 s).
-- **Next step:** the implement phase, from step 1 of the plan.
-- **Failing checks:** `pnpm test`: 109 tests in `src/loan-command` fail until `payments` is built, as intended (the new tests, LC1/LY1, LC2 and the usage test of LE4). 9 more fail in `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only. `pnpm typecheck` and `pnpm lint` pass. `pnpm check` was not run as a whole.
-- **Files changed:** `docs/tasks/T164-plan.md`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: two unclear records of a loan have the same `<why>`, but only one has another loan as a candidate too. They share one line (LY7). Which loans does it name after `also`? Recommended: every other candidate of any record in the group, each once, in the order of the candidates. No test decides this.
+- **Next step:** the code review. It also reads the grouping of unclear records in `payment-lines.ts` against the example in the plan's Risks, which no test covers.
+- **Failing checks:** 9 tests of `src/actual-sync` (B11 and B14), a known failure of the AI sandbox only. `pnpm check` cannot finish as one command in the sandbox (`format:check` stops at an unreadable placeholder file, `.mcp.json`), so each part was run on its own: types, lint, tools tests, golden, fixtures, secrets and `public:check` pass; formatting passes on the project's folders and `package.json`, not on the other files in the root; `pnpm test`, in three shards, passes but for those 9; all 482 tests of `src/loan-command` pass.
+- **Files changed:** `src/loan-command/payment-accounts.ts`, `src/loan-command/payment-lines.ts`, `src/loan-command/payments.ts` (new), `src/loan-command/arguments.ts`, `src/loan-command/command.ts`, `src/loan-command/output.ts`, `src/loan-command/start.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T152), so the spec phase only copies LY1 to LY12 and corrects what no longer fits the code. [U]
@@ -95,6 +94,9 @@ Decided in the plan phase, in an unattended run:
 - No test is added for that case: the approved tests are frozen and the coding role may write none. The code review checks it against the example in the plan's Risks; a test of it is a follow-up. [U]
 - The totals of the years are computed in both forms, although plain `payments` does not print them, because both forms must give the same exit code (V7). [V] (`src/loan-command/SPEC.md` § Start of `payments`, § Synthetic examples)
 - The start of `show` is used for `payments` as it is, and three new files hold the reading, the calls and the lines. [U]
+
+Decided in the implement phase, in an unattended run:
+- The open question of the plan is built as it recommends: a shared unclear line names every other candidate of any of its records, each once, by loan id. [U] No other deviation or choice.
 
 ## Before first use
 - With the user's own data, outside this repository: check that the payments on each configured loan are recognised, above all with a `kid` rule, and that no other record is shown as one. Never by an AI session.
