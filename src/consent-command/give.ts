@@ -1,6 +1,6 @@
 // `give` (SPEC.md § Give and renew, T074, T075), first or a renewal. The order of saves and requests is the point of
 // this file (ADR 0020): every session that may be open at the aggregator is in the store before the next step, first
-// in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`.
+// in `mayBeOpen`, then in `toEnd`, and only when it is linked as `current`. An SB1 bank goes to give-sb1.ts (T178).
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type {
   ConsentSession,
@@ -19,6 +19,7 @@ import {
   loadOrReport,
   showStatus,
 } from "./bank-run.js";
+import { giveAccess } from "./give-sb1.js";
 import { CONSENT_ID_BYTES, STATE_BYTES } from "./limits.js";
 import { askForLinks, sortAccounts, type StoredLinks } from "./linking.js";
 import {
@@ -32,7 +33,7 @@ import {
   UNEXPECTED,
 } from "./output.js";
 import { randomText } from "./random-text.js";
-import type { GiveReady } from "./start.js";
+import type { GiveConsentReady, GiveReady } from "./start.js";
 import {
   addPossibleSession,
   removePossibleSession,
@@ -51,14 +52,19 @@ type Progress = {
 };
 
 type Run = Pick<CommandRun, "io" | "out" | "err"> & {
-  readonly ready: GiveReady;
+  readonly ready: GiveConsentReady;
   readonly bank: BankRun;
   readonly adapter: EnableBankingAdapter;
   readonly progress: Progress;
 };
 
-/** Steps 1 to 11. Never rejects; the caller closes the store. */
+/** Never rejects; the caller closes the store. */
 export async function give(command: CommandRun, ready: GiveReady): Promise<0 | 1 | 2> {
+  return ready.route === "sb1" ? giveAccess(command, ready) : giveConsent(command, ready);
+}
+
+/** Steps 1 to 11 for an aggregator bank. */
+async function giveConsent(command: CommandRun, ready: GiveConsentReady): Promise<0 | 1 | 2> {
   const { io, out, err } = command;
   const run: Run = {
     io,
