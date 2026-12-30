@@ -1628,7 +1628,7 @@ there too (the shape of `ResolvedRate` of `src/loans`), because this module does
 ```ts
 /** Why there is no baseline although the file was fine. `id` is an id from the config or the baseline file. */
 export type StoredBaselineProblem =
-  // Taken from the draft of `readBaselineData`
+  // `BaselineDataError`, the error of `readBaselineData`
   | {
       readonly kind: "storage" | "stored-invalid";
       readonly part: "imported-day" | "records" | "loan-balances" | "card-balance";
@@ -1662,9 +1662,8 @@ export type StoredBaselineSource = (
 //   readonly stored?: StoredBaselineSource;
 ```
 
-**From the draft.** `readBaselineData`, `baselineDebts` and the kinds and parts of the read error are only in
-`src/planner-baseline/SPEC.md` § Draft: reading and debts. If the spec task that completes the draft changes
-one of them, it also brings this section in line. Nothing else here depends on the draft.
+`readBaselineData`, `baselineDebts` and the kinds and parts of the read error are those of
+`src/planner-baseline/SPEC.md` § Reading and debts (T171).
 
 #### Startup and reading (T132)
 
@@ -3065,8 +3064,6 @@ the port is part of the private instance setup (ADR 0010).
 - T132: how long it takes to read all stored records for each page and each live update [U]. The store's SPEC expects
   ten years to be fast enough [L], but it is not measured. Not blocking: a slow answer shows "Updating…". It is measured with
   a synthetic store in the code task; if it is too slow, a cache needs a task of its own.
-- T132: whether the draft of reading and debts keeps the names and errors used here [U]. § Port and types says what is taken
-  from it, and that its spec task brings this section in line.
 - T132: whether 45 days is a good default for "old" [U: decision]. It is a config option.
 - T039: whether a module script on a page under this CSP also needs a `nonce` or hash [L: no;
   `script-src 'self'` allows same-origin module scripts and their static imports]. The manual check
