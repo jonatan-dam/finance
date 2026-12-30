@@ -110,7 +110,7 @@ export type PlannerWebConfig = {
   readonly access_link_file?: string;
   /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172, § Stored baseline option). */
   readonly stored_baseline?: {
-    /** A loan balance, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    /** A loan balance, a card balance on the planner page, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
     readonly old_after_days: number;
   };
 };
@@ -1211,7 +1211,7 @@ export type PlannerWebConfig = {
   // ...every field of PlannerWebConfig above, unchanged...
   /** Present: the page is to build its baseline from stored data and the baseline file; absent when the input has none (T172). */
   readonly stored_baseline?: {
-    /** A loan balance, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
+    /** A loan balance, a card balance on the planner page, or the newest month used, more days old than this is marked as old; integer 1–3650; 45 when absent. */
     readonly old_after_days: number;
   };
 };
@@ -2870,7 +2870,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `planner_web.baseline_path_ref` | `secret:<name>` | required with the section | Reference to the baseline file's path (T014) | `"secret:planner-baseline-path"` |
 | `planner_web.access_link_file` | absolute path | absent | Private file for the access link, used when stdout is not a terminal (T032, `src/planner-web/SPEC.md` § Startup) | `"/run/example-app/access-link"` |
 | `planner_web.stored_baseline` | object, also `{}` | absent (the page uses the baseline file alone) | Present: the page is to build its baseline from stored data together with the baseline file; needs `planner_baseline` (T172; read by the page since T174, `src/planner-web/SPEC.md` § Baseline from stored data) | `{"old_after_days": 60}` |
-| `planner_web.stored_baseline.old_after_days` | integer 1–3650 | `45` within the object | The page marks a loan balance, or the newest month used, that is more days old than this (T172) | `60` |
+| `planner_web.stored_baseline.old_after_days` | integer 1–3650 | `45` within the object | The page marks a loan balance, a card balance (T175) or the newest month used that is more days old than this (T172) | `60` |
 | `accounts[].actual` | object | absent (the account is not pushed) | Maps the account to an account in Actual (T060, `src/actual-sync/SPEC.md` § Config options) | see below |
 | `accounts[].actual.account_id` | non-empty string, different for every account | required within `actual` | Id of the account in Actual, which the user has created there (T060) | `"synthetic-actual-account-1"` |
 | `accounts[].actual.start_date` | `YYYY-MM-DD` | required within `actual` | First day that is pushed; the starting balance in Actual covers everything before it (T060) | `"2026-03-01"` |
