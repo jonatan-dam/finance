@@ -60,17 +60,21 @@ From `src/planner-baseline/SPEC.md` § Reading and debts. Examples E4 to E7 and 
       § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done again after round 2 of the spec gate; waits for round 3.
-- **Repaired after round 2:** the contract of `readStoredBalances` in `src/push-command/SPEC.md` said that it is called before the records are read. The order now holds for a caller that compares the two, and the SPEC names this,
-  the same comment in `src/reconcile/check-actual.ts` and the list of callers in `src/reconcile/SPEC.md` in § Text of other modules that changes. RD1 to RD12 are unchanged.
-- **Repaired after round 1:** the line of `src/reconcile/SPEC.md` § Rules from the config about who reads the sign of a balance.
-- **Done:** § Reading and debts was checked against the code and fits it, so RD1 to RD12 are copied here unchanged. § Errors and wrong use has the two corrections from T170. The lines that said that this part is not built
-  yet are changed, in the SPEC and in `src/planner-baseline/CLAUDE.md`, whose § Imports is one list now. Commit: `T173: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: RD1 to RD12, E4 to E7, a test for each invariant of the second part, a test for each of the two corrections, and the amendments named in § Approved tests that change. The implement phase also
-  changes the one comment in `src/reconcile/check-actual.ts`, word for word as in `src/push-command/SPEC.md` § Balance in Actual.
-- **Failing checks:** in the first spec session (the two repairs changed text only, and the full tests were not run again) `pnpm test`: 9 of 17193 tests, all B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm check` stops at them here, so the parts after them were run on their own:
-  all pass, as do types, lint and format.
-- **Files changed:** `src/planner-baseline/SPEC.md`, `src/planner-baseline/CLAUDE.md`, `src/reconcile/SPEC.md`, `src/push-command/SPEC.md`, `docs/tasks/T173-baseline-reading-debts.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** interface stubs (`index.ts`, `types.ts`) and the tests below. Commit: `T173: hand-off tests`. All test files are in `src/planner-baseline/`:
+  - `planner-baseline.reading.test.ts`: RD1 to RD4, RD6 with E4, and the invariants about the reading (only reads, never rejects, all or nothing, a card balance is only in `cards`).
+  - `planner-baseline.reading-store.test.ts` (a real store): RD5, RD12 with E7, and that a read leaves the stored data as it was.
+  - `planner-baseline.debts.test.ts`: RD7, RD8 and RD10 with E5, RD9 with E6, RD11.
+  - `planner-baseline.debts.properties.test.ts`: the invariants about the debts.
+  - `planner-baseline.reading.exports.test.ts`: RD12, the types and signatures (by the type checker).
+  - `planner-baseline.wrong-records.test.ts`: the two corrections of § Errors and wrong use. The code exists, so they pass already.
+  - `planner-baseline.imports.test.ts` (approved file): RD12, exports and imports; only the five tests of § Approved tests that change are amended, with new names where the old one was wrong, and the heading texts around them.
+- `Proof: 197 tests in 7 files pass with the throwaway implementation. Shown to fail: 180 on the stubs, 14 on 30 deliberate faults, 2 by the type check only. Not checked (names that existed before): 1. Slow (over 1 s): none.`
+- **Next step:** the tests gate, then the plan and the implementation of `readBaselineData` and `baselineDebts`. The implement phase also changes the one comment in `src/reconcile/check-actual.ts`, word for word as in
+  `src/push-command/SPEC.md` § Balance in Actual, and removes the lint exception for the stubs from `src/planner-baseline/index.ts`.
+- **Failing checks:** `pnpm test`: 189 of 17384 tests. 180 are the new tests that wait for the code, and 9 are B11 and B14 of `src/actual-sync`, which fail in the AI sandbox only (`docs/STATUS.md`). `pnpm format:check` reports one internal error on a
+  placeholder file of the sandbox and nothing on a file of the repository. Types, lint, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `src/planner-baseline/index.ts`, `src/planner-baseline/types.ts`, the seven test files above, `tests/helpers/baseline-data.ts`, `docs/tasks/T173-baseline-reading-debts.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T171), so the spec phase copies RD1 to RD12 and corrects only what no longer fits the code. [U]
@@ -92,6 +96,12 @@ Decided in the spec phase, in an unattended run:
 - `src/planner-web/SPEC.md` and its `CLAUDE.md` still say "not built yet" about the page; T174 changes that. [U]
 - 12 criteria, not split: T171 decided this. [U]
 - No ADR and no config option is needed. [U]
+
+Decided in the tests phase, in an unattended run:
+- Examples E4 to E7 were run as tests in the proof, and every expected value of the SPEC held. The SPEC still says "not run [L]", because this role may not change it. Recommended: the implement phase changes that sentence. [U]
+- The tests of the two corrections are in a file of their own, so that no approved file but `planner-baseline.imports.test.ts` changes. [U]
+- The import test keeps its old strictness: a type from `src/loans`, `src/reconcile` or `src/ingest` needs `import type`, not `import { type … }`. [U]
+- Not tested: an exception of the schedule functions that is no `RangeError` (§ Debts from the loans, line 5). No input was found that gives one there. That what `scheduleInputFromConfig` throws propagates is tested. [U]
 
 Decided after round 1 of the spec gate, in an unattended run:
 - `src/reconcile/SPEC.md` § Rules from the config said that no other module reads the sign of a stored balance. RD6 makes that wrong, so the line now names `src/planner-baseline`, and the SPEC lists it in § Text of other modules
