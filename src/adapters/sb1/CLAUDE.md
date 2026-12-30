@@ -3,7 +3,7 @@
 Purpose: Reads accounts, balances and transactions through SpareBank 1's Personlig klient API.
 Read SPEC.md first. Public API: `src/adapters/sb1/index.ts` (nothing else is imported from outside).
 Login, tokens and HTTP client: built by T135 (LT1 to LT12). § Fetching (spec T160, SF1 to SF12): built by T177, `createSb1Reader`.
-§ Parsing and profiles (spec T179, SP1 to SP11): `parseTransactions`, `parseBalance`, `checkBank`. Its code is a follow-up task.
+§ Parsing and profiles (spec T179, SP1 to SP11): `parseTransactions`, `parseBalance`, `checkBank`. Built by T180.
 
 ## Invariants
 - Read-only: never calls a transfer or payment endpoint, even though one is documented [V]. The closed list of requests: POST to the token address, GET for the list of accounts, GET for the transactions of one account.

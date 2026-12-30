@@ -1,8 +1,8 @@
 # Adapter: SpareBank 1 Personlig klient: specification
 
 T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching
-(SF1 to SF12), built by T177. T179 specifies the third part, § Parsing and profiles (SP1 to SP11), whose code is a follow-up task (§ Out of scope). The second
-and the third part have their own types, criteria, invariants and examples.
+(SF1 to SF12), built by T177. T179 specifies the third part, § Parsing and profiles (SP1 to SP11), built by T180. The second and the
+third part have their own types, criteria, invariants and examples.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -411,7 +411,7 @@ Follow-up tasks, in the order in which they must be built:
 - Built by T177: fetching. `createSb1Reader`, SF1 to SF12, and the comment on `max_pages` in `src/config/types.ts` (§ Acceptance criteria of
   fetching, Other text that this section makes wrong). `give` needs its list of accounts, so `give` can be built after it
   (`src/consent-command/SPEC.md` § Out of scope of § Login on the SB1 route). The function that builds `Sb1ReaderOptions` from facts and config belongs to the task of `give`.
-- Follow-up task: SB1 adapter: parsing and profiles. The code of § Parsing and profiles: `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
+- Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
 - Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`, then its code. It settles:
   - incomplete answers: the batch is imported, `importedTo` stays where it is, and the outcome of the run says so (§ Incomplete answers). `BankRoute` and
     `importStored` have no place for that today, so this changes approved text and tests of `src/ingest`. The promise of `FetchBatch.window` in
@@ -590,6 +590,7 @@ list. Every other value counts, also a text, because the examples of the API sho
   and are judged only when they are parsed (§ Incomplete answers). So nothing that arrived is lost.
 - Balance: the list of accounts is asked for. The body gives "json" or "shape" as in `listAccounts`, except that only the entries whose `key` is the account key
   are looked at: none gives `account-not-listed`, two or more give "shape". `errors` do not matter here when the account is there, and neither does its `owner`.
+  A body that is JSON but nested too deeply to be read gives "json" for the balance too.
 - After `access-refused` for the transactions the balance gets the same error without a request. After any other error the balance is still asked for.
 
 **Errors of a `GET`.** Each answer is mapped in this order: a transport failure gives `network`; 2xx is read as above; 429 gives `rate-limited`, with
@@ -760,8 +761,7 @@ None of these holds up building fetching. The user of the app checks them by han
 
 ## Parsing and profiles
 
-Specified in T179, from the design that T160 left; built by the follow-up task "SB1 adapter: parsing and profiles" (§ Out of scope). The first anchor above is an old
-name that a task file uses.
+Specified in T179, from the design that T160 left; built by T180. The first anchor above is an old name that a task file uses.
 
 `parseTransactions` and `parseBalance` turn the texts of § What is stored into the shared types of `src/core/SPEC.md` § Adapter output types. `checkBank` gives the
 profile of a bank. All three are pure: they send nothing, read no clock and store nothing.
