@@ -294,7 +294,7 @@ export type ImportRunError =
 export type StoredImportProgress =
   /** Transactions are imported up to this day. */
   | { readonly kind: "imported"; readonly to: IsoDate }
-  /** Tried, but no complete answer with transactions was ever imported (T182).`triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
+  /** Tried, but no complete answer with transactions was ever imported (T182). `triedOnOtherDay`: there was also an attempt on another day than `lastTried`. */
   | {
       readonly kind: "never-imported";
       readonly lastTried: IsoDate;
