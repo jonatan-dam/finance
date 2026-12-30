@@ -28,10 +28,35 @@ Not in this task:
 - The lines about `payments` and `year-end` in `docs/runbooks/monthly-loan-balances.md` (T168 and T169).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+X1 to X10 are in § Synthetic examples of `src/loan-command/SPEC.md`. LC1 to LC12, LE1 to LE12 and LY1 to LY12 still hold, as amended there.
+
+- [ ] LR1 (amends LC1 and LY1) `src/loan-command/index.ts` exports no new name. The module's source files import only what § Imports and disk allows with the changes of § Payments and § Year-end check: of `src/loans` only the eight named functions and types. No new dependency.
+      The test-writer changes the approved tests of "Approved tests that change (T166)" below, only as stated there.
+- [ ] LR2 (amends the usage message of LC2 and LY2) Each of these `args` gives 1, the new usage line and nothing on `out`, with and without a terminal and with `FINANCE_CONFIG` unset: `["year-end"]`, `["year-end", "2030"]`, `["year-end", "loan-y"]`, `["year-end", "loan-y", "2030"]`, `["year-end", "30", "loan-y"]`,
+      `["year-end", "02030", "loan-y"]`, `["year-end", "0000", "loan-y"]`, `["year-end", "२०३०", "loan-y"]`, `["year-end", "2030", ""]`, `["year-end", "2030", "-x"]`, `["year-end", "2030", "loan-y", "loan-y"]`, `["year-end", "2030", "loan-y", "--show-amounts"]`, `["Year-end", "2030", "loan-y"]`, and
+      `["year-end", <marker>, "loan-y"]`, whose marker is in no line. With `interactive` false, `year-end 2030 loan-y` gives 1 and `year-end needs a terminal`, also with both environment variables unset, and no store file has been made.
+- [ ] LR3 Start: X9 gives the stated refusals. An unset `FINANCE_CONFIG`, a config that is not valid, a missing facts file, an unset `FINANCE_SECRETS_DIR`, another key than that of the existing store, and a stored balance of a loan in the group that is not valid or cannot be opened each give 1, their message and nothing on
+      `out`, and `ask` is not called. When two steps would fail, the message is that of the first; with two loans whose balances cannot be read, it names the first in the arguments. A balance that is not valid of a loan outside the group changes nothing.
+- [ ] LR4 Comparison: X1 and X2 give exactly the stated prompts, lines and code 0: both differences 0; and two loans in the order of the arguments, not of the config, with one difference above 0 and one below.
+- [ ] LR5 A figure that is not there: X3 gives the stated lines and code 0. With only the first or only the second answer empty, the other comparison is as in X1. An answer of only spaces counts as empty. The answers `0` and `0` give `tax return 0.00 kr` and the app's amounts as differences.
+- [ ] LR6 Ending: `1.234`, `-100` and `kr 100` at either question give the message for the amount three times, then `nothing was compared`, nothing on `out` and code 2; two unusable answers and then a usable one go on. Null from `ask` at each question, and `stopped()` true before and after each question, also after the last answer, give
+      `nothing was compared`, nothing on `out` and code 2. A `stopped()` that turns true after it was read as false after the last answer changes nothing.
+- [ ] LR7 Gaps: X4 and X7 give the stated lines and code 0: each of the five gaps, in the order of the table, `with gaps` in the comparison, and an interest that is unknown with its gaps. X7 with the record y0 has the gap `no payment for` with the 12 payment days of 2030 in one line.
+- [ ] LR8 Unknown amounts: X5 and X6 give the stated lines and codes 0 and 2. X6 is the same with an imported day that is not valid, with a record that cannot be opened, and with an exception from the store. Without `loan-y` in the arguments, X6 has code 0 and only the lines of `loan-c` and its group.
+- [ ] LR9 Fees, rates and later records: X8 gives the stated lines and code 0. X1 with the last balance on 2030-12-20 and the December payment on 2030-12-22 has `loan-y: debt 12000.00 kr, balance on 2030-12-20, later records up to 31 December 1`.
+- [ ] LR10 Calls, with the store and the functions of `src/ingest` and `src/loans` observed: `list` is called once for each loan in the group and for no other; each account that a configured loan names is read once, first its imported day and then its records; `ask` is first called after the last read; `checkLoanYear` is called once,
+      after the last answer. A record without a KID, which also fits a configured loan outside the group in part, is in `unclear records` of the loan in the group; a record that fits only the loan outside the group completely is not. A sum outside the safe range (X9) gives its one line and code 2.
+- [ ] LR11 Privacy and failures: with distinctive markers in the record ids, the descriptions, every value of `fields`, the account ids, the nicknames, the lenders and the three matchers, no marker is in a line on `out` or `err` in X1 to X9 and with an unexpected error. An answer with a marker, which is not usable, is in no line on `out` or `err`. In X1 with the debt typed as `12 345,60`, no line holds that text, `12345.60` is on `out` only in `tax return 12345.60 kr`, and it is not on `err`. An exception from `now`, `ask` or
+      `stopped`, and a `TypeError` from a function of `src/loans`, give `unexpected error`, 1 and nothing on `out`, and their text is in no line. An exception from `out` changes neither the code nor the other lines. After every run each row of the store is unchanged, and the store file is closed.
+- [ ] LR12 Whole command and properties: the terminal copy gives X10. SIGTERM at each of its two prompts gives code 2, `nothing was compared` as the only line on stderr, and a stdout that ends with that prompt and one line break. The repository's own `main.ts`, started with pipes, gives `year-end needs a terminal`, code 1 and an empty stdout.
+      Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec phase done; the spec gate is next.
+- **Done:** § Year-end check (T166) checked against the merged code of T164 and T165; no rule had to change. LR1 to LR12 copied into this file. The two loan specs and the module's `CLAUDE.md` say that T167 builds the command. Commit "T167: hand-off spec".
+- **Next step:** the spec gate, then the tests phase. It runs X1 to X10 with the functions of `src/loans` and stops if one differs, and changes the approved tests and the helper only as "Approved tests that change (T166)" states.
+- **Failing checks:** none known. No test was run, because only text changed. A read-only script to compute the examples was refused by the write guard, so they were only followed by hand.
+- **Files changed:** `src/loan-command/SPEC.md`, `src/loan-command/CLAUDE.md`, `src/loans/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The section is approved (T166), so the spec phase only copies LR1 to LR12 and corrects what no longer fits the code. [U]
@@ -40,6 +65,11 @@ Not started.
 - What the tax return holds is not confirmed: the facts `tax.return.loan_figures`, `tax.return.loan_interest_basis` and `tax.return.joint_loans` are [?]. It does not hold up the code, because no line claims anything about it. [V] (`src/loan-command/SPEC.md` § Questions of `year-end`)
 - 12 criteria, not split: the questions, the reading and the lines cannot be used without each other (decided in T166). [U]
 - The risk is money: the command shows debt, interest and differences. The privacy rules of the module hold too. [U]
+
+Decided in the spec phase, in an unattended run:
+- § Year-end check fits the code that was merged since: the signature, results and errors of `checkLoanYear`, the reading in `src/loan-command/payment-accounts.ts` and `payments.ts`, the questions of `enter`, and the approved tests and helper that the section names. [V] (read in the code and the tests) No rule, criterion, invariant or example was changed.
+- X1 to X10, X7 with the record y0 and the second case of LR9 were followed by hand through the code of `src/loans`, and no difference was found. They were still not run, so they stay [L] until the tests phase. [L]
+- Only wording changed in the two specs and the module's `CLAUDE.md`: they now say that T167 builds the command, and § Out of scope no longer lists it as a follow-up. The two chores for the runbook stay there (T168 and T169). [U]
 
 ## Before first use
 - With the user's own data, outside this repository: compare one year with the tax return, for each pair of figures that it shows, and check that the named loans are the right group (also in the task file of T153). Never by an AI session.
