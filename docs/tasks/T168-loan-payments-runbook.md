@@ -33,9 +33,15 @@ read its lines, and what to do with an unclear record or a missing payment day. 
 - [ ] Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan, done. `docs/tasks/T168-plan.md` is ready for the plan gate: 3 steps, no open questions.
+- **Done:** the plan, with the full text for the new part of the runbook (commit "T168: hand-off plan").
+- **Next step:** implement, step 1 of the plan.
+- **Failing checks:** none (the plan changes no code; `pnpm check` was not run).
+- **Files changed:** `docs/tasks/T168-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
+- T167 was merged before this task, so `year-end` now has code and the runbook's sentence that no command compares the year yet is out of date. It stays, as the criterion says; T169 replaces it. [V] (`docs/STATUS.md`)
+- The new part also says that a payment day is called missing only about half a month later, and that a removed rule can give another loan's payments to this one. [V] (`src/loans/SPEC.md` § Missing payments, § How a matcher compares)
 - The command and its lines are those of T164, which is merged. [V] (`docs/STATUS.md`, `src/loan-command/SPEC.md` § Payments)
 - Once a month, after an import, is a proposal for when to run it: the SPEC leaves the time to the runbook. [U]
 - The runbook recommends the form with amounts, because a record can only be found at the bank by its day and amount. [U]
