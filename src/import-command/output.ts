@@ -1,8 +1,10 @@
-// Every line of the import command (SPEC.md § Output, § Messages), and what an outcome means for the exit code. No
-// other file builds a line. Lines hold ids from the config, counts, kinds and codes only. A function for a problem
-// takes its kind and never the error itself, because some errors hold text from outside.
+// Every line of the import command (SPEC.md § Output, § Messages, § Lines and exit codes of the SB1 route), and what an
+// outcome means for the exit code. No other file builds a line. Lines hold ids from the config, counts, kinds and codes
+// only. A function for a problem takes its kind and never the error itself, because some errors hold text from outside.
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import type { EbError, EbLogEntry } from "../adapters/enable-banking/index.js";
+// eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
+import type { Sb1LogEntry, Sb1SetupError } from "../adapters/sb1/index.js";
 import type {
   AccountOutcome,
   FetchOutcome,
@@ -43,15 +45,23 @@ function fetchText(fetch: FetchOutcome, bankProblem: boolean): string {
   }
 }
 
+/** Why the answer was not complete, as kind names; empty for a complete one. */
+function incompleteReasons(part: ImportOutcome["transactions"]): readonly string[] {
+  return part.kind === "imported" ? (part.incomplete ?? []) : [];
+}
+
 function transactionsText(part: ImportOutcome["transactions"]): string {
   switch (part.kind) {
     case "none":
       return "none";
-    case "imported":
+    case "imported": {
+      const reasons = incompleteReasons(part);
       return (
         `inserted ${String(part.inserted)} updated ${String(part.updated)} ` +
-        `events ${String(part.events)} left out ${String(part.leftOut)}`
+        `events ${String(part.events)} left out ${String(part.leftOut)}` +
+        (reasons.length === 0 ? "" : ` incomplete ${reasons.join(" ")}`)
       );
+    }
     case "failed":
       return `failed ${part.code}`;
   }
@@ -63,7 +73,7 @@ function partsText({ transactions, balance }: ImportOutcome): string {
   return `transactions ${transactionsText(transactions)}, balance ${balanceText}`;
 }
 
-/** The line of one account (§Output). `bankProblem`: its bank had a problem in step 2 or 3 of §One bank. Pure. */
+/** The line of one account (§Output). `bankProblem`: its bank had a problem in step 2 or 3 of §One bank, or in step 2, 3 or 4 of §One SB1 bank. Pure. */
 export function accountLine(outcome: AccountOutcome, bankProblem: boolean): string {
   const { accountId, fetch, retried, imported } = outcome;
   const leftoverText = retried === null ? "" : `; leftover: ${partsText(retried)}`;
@@ -71,9 +81,8 @@ export function accountLine(outcome: AccountOutcome, bankProblem: boolean): stri
   return `${accountId}: ${fetchText(fetch, bankProblem)}${leftoverText}${importText}`;
 }
 
-/** The line of an account that is not in the run (§ Accounts without a route). */
-export const withoutRouteLine = (accountId: string, reason: "no-route" | "bank-problem"): string =>
-  `${accountId}: skipped, ${reason}`;
+/** The line of an account that is not in the run, because its bank was left out (§ Accounts that are not in the run). */
+export const notInRunLine = (accountId: string): string => `${accountId}: skipped, bank-problem`;
 
 // ---- Exit code (§ Exit codes) ----
 
@@ -96,25 +105,30 @@ function fetchNeedsAttention(fetch: FetchOutcome): boolean {
   }
 }
 
-const hasFailedPart = (outcome: ImportOutcome | null): boolean =>
-  outcome !== null && (outcome.transactions.kind === "failed" || outcome.balance.kind === "failed");
+/** A part failed, or transactions can be missing because the answer was not complete. */
+const importNeedsAttention = (outcome: ImportOutcome | null): boolean =>
+  outcome !== null &&
+  (outcome.transactions.kind === "failed" ||
+    outcome.balance.kind === "failed" ||
+    incompleteReasons(outcome.transactions).length > 0);
 
 /** Whether the outcome gives exit code 2 (§Exit codes). Pure. */
 export function needsAttention(outcome: AccountOutcome): boolean {
   return (
     fetchNeedsAttention(outcome.fetch) ||
-    hasFailedPart(outcome.retried) ||
-    hasFailedPart(outcome.imported)
+    importNeedsAttention(outcome.retried) ||
+    importNeedsAttention(outcome.imported)
   );
 }
 
 // ---- While the command runs (§ Output, on `err`) ----
 
-/** One line of the adapter's log. */
-export const callLine = ({ op, status, attempt }: EbLogEntry): string =>
+/** One line of the log of either adapter. */
+export const callLine = ({ op, status, attempt }: EbLogEntry | Sb1LogEntry): string =>
   `call ${op}, status ${status === null ? "-" : String(status)}, attempt ${String(attempt)}`;
 
-export const setupLine = (bankId: string, kind: EbError["kind"]): string => `${bankId}: ${kind}`;
+export const setupLine = (bankId: string, kind: EbError["kind"] | Sb1SetupError["kind"]): string =>
+  `${bankId}: ${kind}`;
 export const credentialsLine = (bankId: string, kind: string): string =>
   `${bankId}: the credentials cannot be used: ${kind}`;
 export const unreadableLine = (bankId: string, kind: "storage" | "stored-invalid"): string =>
@@ -129,8 +143,9 @@ export const FACTS_UNREADABLE = "facts: cannot be read";
 export const STOPPED_BEFORE = "stopped by a signal before the run";
 export const UNEXPECTED = "unexpected error";
 
-export const factLine = (id: string, problem: "unknown" | "invalid"): string =>
-  `fact ${id}: ${problem}`;
+type FactProblem = "unknown" | "invalid";
+
+export const factLine = (id: string, problem: FactProblem): string => `fact ${id}: ${problem}`;
 export const storeLine = (kind: string): string => `store: ${kind}`;
 
 export function runErrorLine(error: ImportRunError): string {
@@ -141,3 +156,19 @@ export function runErrorLine(error: ImportRunError): string {
       return `sync.times has ${String(error.times)} times, but the daily limit is ${String(error.maxPerDay)}`;
   }
 }
+
+// ---- An SB1 bank (§ Lines and exit codes of the SB1 route) ----
+
+export const overlapLine = (bankId: string, needed: number): string =>
+  `${bankId}: ingest.fetch.overlap_days must be at least ${String(needed)} on this route, ` +
+  "and not below ingest.pending_match_window_days or the profile's pending_match.window_days";
+export const noSettingsLine = (bankId: string): string => `${bankId}: adapters.sb1 is not set`;
+export const noBankKeyLine = (bankId: string): string => `${bankId}: bank_key is not set`;
+export const bankFactLine = (bankId: string, factId: string, problem: FactProblem): string =>
+  `${bankId}: ${factLine(factId, problem)}`;
+
+export const newLoginLine = (bankId: string): string =>
+  `${bankId}: a new login is needed: finance:consent give ${bankId}`;
+/** When the stored document cannot be used, so that it has to go first. */
+export const forgetAndLoginLine = (bankId: string): string =>
+  `${bankId}: a new login is needed: finance:consent revoke --forget ${bankId}, then give ${bankId}`;

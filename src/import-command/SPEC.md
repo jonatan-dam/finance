@@ -15,8 +15,9 @@ The command comes in two parts, each specified, tested and merged on its own:
 2. The entry file `main.ts`, the `package.json` script and how to start the command (§Entry file). T081 specifies and builds
    them.
 
-Below, "a bank on the route" is a configured bank with `adapter: "enable-banking"`. Banks with the adapter `sb1` are specified in
-§ Banks on the SB1 route (T185) and not built yet; that section lists what it changes in the others.
+Below, an "aggregator bank" is a configured bank with `adapter: "enable-banking"`, and an "SB1 bank" one with the adapter `sb1`. Both
+adapters have a route, and one run imports both kinds. What differs for an SB1 bank is in § Banks on the SB1 route (specified in T185,
+built by T186).
 
 ## Public API (TypeScript signatures)
 
@@ -48,6 +49,8 @@ export type ImportCommandIo = {
   readonly now: () => Date;
   readonly sleep: (ms: number) => Promise<void>;
   readonly http: HttpClient;
+  /** Cryptographically secure random bytes; only the refresh of an SB1 bank uses them. */
+  readonly randomBytes: (count: number) => Uint8Array;
 };
 
 /** Runs one import over every configured bank; resolves with the exit code. Never rejects. */
@@ -58,7 +61,7 @@ Internal (T080), in `src/import-command/output.ts`. They are not exported from `
 import them, because some outcomes, such as `busy`, cannot be brought about at will through `io`:
 
 ```ts
-/** The line of one account (§Output). `bankProblem`: its bank had a problem in step 2 or 3 of §One bank. Pure. */
+/** The line of one account (§Output). `bankProblem`: its bank had a problem in step 2 or 3 of §One bank, or in step 2, 3 or 4 of §One SB1 bank. Pure. */
 export function accountLine(outcome: AccountOutcome, bankProblem: boolean): string;
 
 /** Whether the outcome gives exit code 2 (§Exit codes). Pure. */
@@ -73,25 +76,26 @@ Opening the store can create or migrate its file.
 
 1. **Arguments.** The command takes none. Any argument is refused without being repeated, because it could be a pasted secret.
 2. **Config**: `configPathFromEnv(env)`, then `loadConfig`. Then `ingest.fetch` must be there.
-3. **Nothing to import.** When no configured account belongs to a bank on the route, the command reads no fact and no secret,
-   opens no store and sends no request. It prints the lines of §Accounts without a route, or `no account is configured` when
-   there is no account at all, and ends with the exit code of §Exit codes.
-4. **Facts**: `loadFacts(factsPath)`, then `aggregatorOptions` (`src/consent-command/SPEC.md` §Start of a command), then the
-   two facts of §Input of the run, in the order given there.
+3. **Nothing to import.** When no account is configured, the command reads no fact and no secret, opens no store and sends no
+   request. It prints `no account is configured` and ends with exit code 0.
+4. **Facts**: `loadFacts(factsPath)`; then, when an aggregator bank has an account, `aggregatorOptions`
+   (`src/consent-command/SPEC.md` §Start of a command); then the two facts of §Input of the run, in the order given there. The facts
+   that only an SB1 bank needs are used in step 7 (§ Which banks, facts and secrets).
 5. **Secrets**: `openSecrets(env, repoDir)`, then `store.path_ref` as a path and `store.key_ref` as a key of 32 bytes.
 6. **Store**: `openStore`. The key is overwritten with zeros once `openStore` has returned. From here on the store is closed
    before the command resolves, whatever happens.
-7. **Banks** (§One bank), in config order. A problem of one bank is not a refusal.
+7. **Banks** (§One bank, § One SB1 bank), in config order, whatever their route. A problem of one bank is not a refusal.
 8. **Stop before the run.** When `stopped()` is true, the command is refused.
 9. **Run**: `runImport`, called once. `limit-above-fact` and `too-many-sync-times` are refusals.
-10. **Accounts without a route**: their lines, then the exit code.
+10. **After the run**: the lines about a new login (§ Lines and exit codes of the SB1 route), those of §Accounts that are not in the
+    run, then the exit code.
 
 <a id="one-bank"></a>
 
 #### One bank
 
-A bank on the route that has no configured account is left out: none of its secrets is read, and it has no line. For every
-other bank on the route, in this order:
+This part is about aggregator banks; § One SB1 bank has the steps for the others. An aggregator bank that has no configured account is
+left out: none of its secrets is read, and it has no line. For every other aggregator bank, in this order:
 
 1. **Profile**: `checkBank(bank, profiles)`. An error is a problem of the bank, and the bank is **left out** of the run:
    without valid rules nothing of it can be parsed. Steps 2 and 3 are not done.
@@ -114,7 +118,7 @@ its own line. The adapter gets `http`, `now` and `sleep` from `io`, and its log 
 
 | Field of `ImportRunInput` | From |
 |---|---|
-| `banks` | the banks of §One bank that are not left out, in config order. `accounts` holds the configured accounts of the bank in config order; `linked` is true when `links` has the account |
+| `banks` | the banks of §One bank and of § One SB1 bank that are not left out, in config order. `accounts` holds the configured accounts of the bank in config order; `linked` is true when `links` has the account |
 | `times`, `timezone` | config `sync.times`, `sync.timezone` |
 | `factMaxPerDay` | fact `enable_banking.background_fetches_per_day` |
 | `configMaxPerDay` | config `sync.max_fetches_per_day`, or null when it is absent |
@@ -127,12 +131,11 @@ its own line. The adapter gets `http`, `now` and `sleep` from `io`, and its log 
   `unknown`. There is no default in code for either.
 - `ImportDeps` are `store.imports`, `io.now`, `io.stopped` and a `report` that writes the account's line at once.
 
-#### Accounts without a route
+#### Accounts that are not in the run
 
-They are the configured accounts of every bank on another route, and of every bank that §One bank left out. Each gets one
-line, in config order of the accounts, after the lines of the run: `skipped, no-route` for a bank on another route, and
-`skipped, bank-problem` for a bank that was left out. No request is sent for them. This command does not make the
-route for the SB1 adapter yet; § Banks on the SB1 route changes this part once it is built.
+They are the configured accounts of every bank that was left out: by step 1 of §One bank, or by step 1 of § One SB1 bank. Each gets the
+line `skipped, bank-problem`, in config order of the accounts, after the lines of the run. No request is sent for them. Before T186
+this part was called "Accounts without a route".
 
 #### Stop signal
 
@@ -148,11 +151,14 @@ route for the SB1 adapter yet; § Banks on the SB1 route changes this part once 
   retries. With the synthetic values 50, 2, 10000 and 1000 this is 51 × 32000 = 1632000 ms, about 27 minutes. That is
   the case where every try but the last one of each page runs into its time limit; a normal fetch takes seconds [L].
 
+  That is the time for an account at an aggregator bank. § Stop signal on the SB1 route has the one for an account at an SB1 bank. The
+  longest time of the command is the higher of the two.
+
 #### Output
 
-Every line of `out` and `err` is one of the forms below. `<account>` and `<bank>` are ids from the config, `<n>` is a decimal
-integer, and `<reason>`, `<kind>` and `<code>` are values of the types in `src/ingest`, `src/adapters/enable-banking`,
-`src/secret-refs`, `src/consent-command` and `src/store`. Nothing else is printed: no amount, balance, date, description,
+Every line of `out` and `err` is one of the forms below, or for an SB1 bank one of § Lines and exit codes of the SB1 route. `<account>`
+and `<bank>` are ids from the config, `<n>` is a decimal integer, and `<reason>`, `<kind>` and `<code>` are values of the types in
+`src/ingest`, `src/adapters/enable-banking`, `src/adapters/sb1`, `src/secret-refs`, `src/consent-command` and `src/store`. Nothing else is printed: no amount, balance, date, description,
 record id, consent id, `uid`, session id, address, token or secret, and no text from a bank. The one path is that of the
 config file, in the lines of `formatConfigIssues`.
 
@@ -171,23 +177,26 @@ On `out`: one line per configured account, unless the command was refused or end
 | `attempted` | `fetched, transactions <ok, kind or code>, balance <ok, kind or code>` |
 | `error` | `error, <code>` |
 
-- `<reason>` is a `SkipReason`, or `bank-problem` or `no-route`. For an account of a bank with a problem in step 2 or 3 of
-  §One bank, `bank-problem` is written in place of `no-consent`: the consent can be fine, and the line about the bank tells
-  the cause.
+- `<reason>` is a `SkipReason`, or `bank-problem`. For an account of a bank with a problem in step 2 or 3 of §One bank, or in step
+  2, 3 or 4 of § One SB1 bank, `bank-problem` is written in place of `no-consent`: the consent can be fine, and the line about the
+  bank tells the cause.
 - `<leftover>` is empty when `retried` is null; else `; leftover: <parts>`.
 - `<import>` is empty when `imported` is null; else `; import: <parts>`.
 - `<parts>` is `transactions <t>, balance <b>`. `<t>` is `none`, `inserted <n> updated <n> events <n> left out <n>`, or
-  `failed <code>`. `<b>` is `none`, `saved` or `failed <code>`.
+  `failed <code>`. `<b>` is `none`, `saved` or `failed <code>`. After an answer that is not complete, ` incomplete` and its reasons
+  follow the counts (§ Lines and exit codes of the SB1 route, Incomplete answers).
 
 On `err`, each line starts with `finance import: `:
 
 | When | Rest of the line |
 |---|---|
-| each request (the adapter's log) | `call <op>, status <n or ->, attempt <n>` |
+| each request (the log of the bank's adapter) | `call <op>, status <n or ->, attempt <n>` |
 | step 1 of §One bank | `<bank>: <kind>` |
 | step 2 of §One bank | `<bank>: the credentials cannot be used: <kind>`, with the kind of the secret's error or `invalid-credentials` |
 | step 3 of §One bank | `<bank>: the stored consent cannot be read: <storage or stored-invalid>` |
+| steps 1 to 4 of § One SB1 bank | the forms of § Lines and exit codes of the SB1 route |
 | an account got `stopped` | `stopped by a signal` |
+| an SB1 bank needs a new login | the two forms of § Lines and exit codes of the SB1 route |
 | refusals and exceptions | the messages of §Messages |
 
 #### Messages
@@ -211,13 +220,14 @@ After `finance import: `. A message of several lines is one call of `err` per li
 
 - **0**: every configured account was imported or had nothing to do. For each account all of this holds: the fetch is
   `skipped` with `not-due`, `daily-limit`, `paused` or `busy`, or `attempted` with `ok` for both parts; and neither
-  `retried` nor `imported` has a `failed` part. Also 0 when no account is configured.
+  `retried` nor `imported` has a `failed` part or a reason in `incomplete`. Also 0 when no account is configured.
 - **1**: refused (§Order of a command). No request was sent.
-- **2**: everything else. So also: a `no-route` or `bank-problem`, `no-consent`, `consent-expired`, `not-linked`, `clock`,
-  `stopped`, an `error`, a fetch of which one part failed, a failed import, and a failed import of a leftover response.
+- **2**: everything else. So also: a `bank-problem`, `no-consent`, `consent-expired`, `not-linked`, `clock`, `stopped`, an
+  `error`, a fetch of which one part failed, a failed import, a failed import of a leftover response, and an answer that is not
+  complete.
 
-Counts never change the code: neither events nor items that were left out. After a rate limit, the run that got it gives 2,
-and the later ones that only wait give 0.
+Counts never change the code: neither events nor items that were left out. On the SB1 route an answer with an item that was left out is
+also not complete, and that is what gives 2. After a rate limit, the run that got it gives 2, and the later ones that only wait give 0.
 
 #### Failures
 
@@ -230,26 +240,29 @@ and the later ones that only wait give 0.
 - An exception from closing the store is ignored: the exit code tells what was done.
 - The command has no lock of its own. Two commands at the same time are safe (`busy`), and so is a command that is ended by
   force: an attempt that was saved counts, so its sync time is then not fetched again, and a response that was stored is
-  imported by the next run (`src/ingest/SPEC.md` §Order of a run).
+  imported by the next run (`src/ingest/SPEC.md` §Order of a run). That is about the imported data. Ended by force during a refresh,
+  an SB1 bank can need a new login (§ Stop signal on the SB1 route).
 
 #### Input from outside
 
 | Input | Missing, malformed or too large |
 |---|---|
 | Arguments, config, facts, secrets, store file | refused (§Messages); the limits are those of `src/config`, `src/facts`, `src/secret-refs` and `src/store` |
-| Profile, credentials, stored consent | a problem of that bank only (§One bank) |
+| Profile, credentials, stored consent | a problem of that bank only (§One bank, § One SB1 bank) |
+| A setting or fact that only an SB1 bank needs | a problem of that bank only (§ One SB1 bank) |
 | Stored state, raw responses, records | an outcome of that account (`src/ingest/SPEC.md` §Order of a run) |
 | Answers of the aggregator | an outcome of that account; a body above `MAX_RESPONSE_BYTES` is a `network` error (`src/adapters/enable-banking/SPEC.md`) |
+| Answers of an SB1 bank | an outcome of that account (§ Lines and exit codes of the SB1 route, Codes of the route) |
 
 #### Imports and disk
 
 `src/import-command` imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store`,
-`src/adapters/enable-banking`, `src/ingest` and `src/consent-command`. From the last one it uses only `readBankConsent` and
-`aggregatorOptions`. It imports no package and no `node:` built-in, and adds no dependency. Only the file
+`src/adapters/enable-banking`, `src/adapters/sb1`, `src/ingest` and `src/consent-command`. From the last one it uses only the six
+names of § Imports for the SB1 route. It imports no package and no `node:` built-in, and adds no dependency. Only the file
 `src/import-command/start.ts` imports `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
 
 The one exception is the entry file `main.ts` (T081). It imports only this module's index file, the index file of
-`src/adapters/enable-banking`, `node:module` and `node:path`. It is the only file of the module that uses the global `process`,
+`src/adapters/enable-banking`, `node:module`, `node:path` and `node:crypto`. It is the only file of the module that uses the global `process`,
 `import.meta`, the global `fetch`, the real clock and a timer.
 
 <a id="entry-file"></a>
@@ -289,7 +302,7 @@ It does these steps in order:
    2026-12-26].
 3. **Signals.** After the first SIGINT, SIGTERM or SIGHUP, `stopped()` is true for good. The handlers are never removed, so
    every later one of these signals is ignored: the account that has started is finished and its answer is stored (§Stop
-   signal). Only SIGKILL, or another signal without a handler, ends the command at once; that is safe (§Failures).
+   signal). Only SIGKILL, or another signal without a handler, ends the command at once; §Failures says what that can cost.
 4. **Load** `src/import-command/index.ts` and `src/adapters/enable-banking/index.ts`. They are loaded only now, so a signal
    while they load counts as a stop before the run. As in `src/push-command/main.ts`, a relative `.js` specifier is retried as
    `.ts`. When loading fails, it writes `finance import: unexpected error` and ends with exit code 1, without the error's text.
@@ -306,6 +319,7 @@ It does these steps in order:
    | `now` | the current time |
    | `sleep` | resolves after that many milliseconds, by a timer |
    | `http` | `createHttpClient(globalThis.fetch)` |
+   | `randomBytes` | `randomBytes` of `node:crypto` |
 
 6. **End** with its result as the exit code. Steps 1 and 4 end in the same way. The command first waits until both outputs have
    taken everything that was written, or have failed, and then ends the process at once with `process.exit`. This differs from
@@ -314,8 +328,8 @@ It does these steps in order:
    26.13.1 on 2026-12-26]. The longest time of §Stop signal would then not hold. By now the store is closed and nothing else is
    left to finish.
 
-The base URL comes from the facts file only. No config option, argument or variable of the app names another one, and the
-command opens no listening port.
+The base URL of the aggregator and the addresses of an SB1 bank come from the facts file only. No config option, argument or
+variable of the app names another one, and the command opens no listening port.
 
 <a id="starting-the-command"></a>
 
@@ -341,7 +355,8 @@ variables of §Entry file, step 1:
 - After exit code 1 or 2 it is not started again at once, but at the next planned time. A new start does not repeat a fetch
   that failed: that account is not due before its next sync time.
 - After its stop signal, a service manager waits longer than the longest time of §Stop signal before it sends SIGKILL. Ending
-  it earlier is safe, but the answer that was on its way is lost, and that attempt counts for the day.
+  it earlier is safe for the imported data, but the answer that was on its way is lost, and that attempt counts for the day. During a
+  refresh for an SB1 bank it can also cost the login, so that `give` is needed again (§ Stop signal on the SB1 route).
 
 <a id="check-by-hand"></a>
 
@@ -372,40 +387,43 @@ If a step fails, a new task repairs it before first use.
 
 Tests use temporary directories for the config, the secrets, the store and a synthetic facts file, RSA keys made by the test,
 a fixed clock, a real store, and a fake `HttpClient` that plays the aggregator. The real adapter runs on top of it. The
-consents are saved with `consents.save`. No test uses the internet, a real key or the instance config.
+consents are saved with `consents.save`. No test uses the internet, a real key or the instance config. IC1 to IC3, IC5 to IC7, IC9, IE1,
+IE3, IE11 and N7 are amended by T186 (§ Approved text and tests that change).
 
 - [ ] IC1 `src/import-command/index.ts` exports exactly `runImportCommand` and the type `ImportCommandIo`. The module imports
       only what §Imports and disk allows, `start.ts` is its only file that imports `src/secret-refs`, and `package.json` has
       no new dependency. The test-writer adds `src/import-command/start.ts` to the list of importers in the approved test of
       SR1 (`src/secret-refs/secret-refs.boundaries.test.ts`), its title included. Amended by T081: the entry file `main.ts`
-      and its script are the exception (IE1).
+      and its script are the exception (IE1). Amended by T186: the lists have the additions of § Imports for the SB1 route (IB1).
 - [ ] IC2 Each of these gives 1 with its message of §Messages, nothing on `out`, no request and no changed row of the import
       data or `bank_consents`: an argument; an unset `FINANCE_CONFIG`; a config that is not valid; a config without
-      `ingest.fetch`; a facts file that is missing; each of the eight facts of step 4 with the value "unknown", left out of
-      the file, and with a value or unit of the wrong form in a file that `loadFacts` accepts; each of the two facts of
+      `ingest.fetch`; a facts file that is missing; with an account at an aggregator bank, each of the eight facts of step 4 with the
+      value "unknown", left out of the file, and with a value or unit of the wrong form in a file that `loadFacts` accepts (with
+      accounts only at SB1 banks IB2 says which facts count); each of the two facts of
       §Input of the run with the value 0; an unset
       `FINANCE_SECRETS_DIR`; a missing store path and store key; a wrong store key; a `sync.max_fetches_per_day` above the
       fact; and more `sync.times` than the daily limit. With two causes, the first one in the order of §Order of a command is
       reported.
-- [ ] IC3 With accounts only at a bank on another route, the command prints `skipped, no-route` for each and gives 2. Without
-      any account it prints `no account is configured` and gives 0. Both hold with `FINANCE_SECRETS_DIR` unset, without
-      `adapters.enable_banking` and with a `factsPath` that does not exist; no store file is made and no request is sent. (The
-      first sentence changes with § Banks on the SB1 route.)
+- [ ] IC3 Without any account the command prints `no account is configured` and gives 0. This holds with `FINANCE_SECRETS_DIR`
+      unset, without `adapters.enable_banking` and with a `factsPath` that does not exist; no store file is made and no request is
+      sent. With accounts only at an SB1 bank the command goes on (IB2), so without a facts file it is refused with `facts: cannot be
+      read`.
 - [ ] IC4 The run uses the values of §Input of the run. The first request of an account without data has `date_from` =
       today − `first_fetch_days` and `date_to` = today in `sync.timezone`, and a later one starts `overlap_days` before the
       end of the last imported window. An account is due at a time of `sync.times` and not one minute before. With four
       `sync.times`, `sync.max_fetches_per_day` 4 and the fact at 4 the command runs; without `sync.max_fetches_per_day` the
       fact is the limit. After a rate limit without a time, the account is `paused` for the minutes of the fact. A raw
       response older than `raw_retention_days` is gone after a command.
-- [ ] IC5 Every request is a `GET` under the base URL of the facts, for the `uid` of a linked account. With two banks that have
+- [ ] IC5 (aggregator banks; IB3 is about SB1 banks) Every request is a `GET` under the base URL of the facts, for the `uid` of a linked account. With two banks that have
       different credentials, each request's token has the `kid` of its own bank. Two banks with the same `credentials_ref` are
       both imported. Retries, pages and time limits are those of `adapters.enable_banking`: with `max_retries` 1, a 503 is
       followed by `sleep(retry_backoff_ms)` and one more request.
 - [ ] IC6 After N1, `storedRecords` has the records of the answers, and each balance is saved for the day. A second command at
-      once sends no request and changes no record. The rows of `bank_consents` are unchanged by every command. A renewed
+      once sends no request and changes no record. The row of an aggregator bank in `bank_consents` is unchanged by every command;
+      that of an SB1 bank changes only at a refresh (IB3). A renewed
       consent (a new id and new uids for the same accounts) is used by the next command.
 - [ ] IC7 For each of these, the bank's line of §Output is written, its accounts get `skipped, bank-problem`, no request is
-      sent for it, another bank on the route is imported as usual, and the result is 2: a `dedup_fields` entry that
+      sent for it, another aggregator bank is imported as usual, and the result is 2: a `dedup_fields` entry that
       `checkBank` refuses; a missing credentials file; credentials without a key; a stored consent that is not valid
       (`stored-invalid`); a stored consent that the store cannot open, because its row was changed (`storage`). With both wrong
       credentials and an invalid stored consent, both lines are written, the credentials first. When two banks name the same
@@ -413,10 +431,10 @@ consents are saved with `consents.save`. No test uses the internet, a real key o
 - [ ] IC8 A response left over from an earlier run is imported, and shows as `leftover`, when the bank has a problem with its
       credentials or its stored consent. With a problem of `checkBank` it stays in the store unchanged, and the first command
       after the repair of the config imports it.
-- [ ] IC9 Every line of `out` and `err` has a form of §Output or §Messages. The accounts of the run come first, in the order of
-      banks and accounts in the config, each line written before the first request of the next account; then come the accounts
-      without a route (with § Banks on the SB1 route: those of the banks that were left out). When the command is neither refused nor ended by an exception, each configured account has exactly one
-      line. With markers in amounts, descriptions, the `uid`s, the consent id, the session id, the credentials, the error
+- [ ] IC9 Every line of `out` and `err` has a form of §Output, §Messages or § Lines and exit codes of the SB1 route (IB6, IB11). The
+      accounts of the run come first, in the order of banks and accounts in the config, each line written before the first request of
+      the next account; then come the accounts of the banks that were left out. When the command is neither refused nor ended by an
+      exception, each configured account has exactly one line. With markers in amounts, descriptions, the `uid`s, the consent id, the session id, the credentials, the error
       texts of the answers, the arguments, the institution and every path but that of the config file, no line holds a marker.
 - [ ] IC10 The exit code follows §Exit codes: 0 for each of `not-due`, `daily-limit`, `paused`, `busy` and a complete import,
       alone and together, also with events and with items left out; 2 for each other reason, for `error`, for one failed part
@@ -444,18 +462,18 @@ connection, so requests are counted by their `call` lines there [L, both tried o
 `createHttpClient`]. The account gets `network` for that part in both cases.
 
 - [ ] IE1 (amends IC1) `src/import-command/main.ts` exists, exports nothing and is imported by no file. It imports only what
-      §Imports and disk names for it. Every other file of the module still meets IC1, and `index.ts` exports no new name.
+      §Imports and disk names for it, since T186 also `node:crypto`. Every other file of the module still meets IC1, and `index.ts` exports no new name.
       `package.json` has the script `finance:import` with exactly `node --disable-sigusr1 src/import-command/main.ts`, no other
       changed script and no new dependency.
 - [ ] IE2 Started without `--disable-sigusr1`, also with the flag only in `NODE_OPTIONS` or only after the program file, the
       command gives 1, an empty stdout and on stderr only `finance import: start Node.js with --disable-sigusr1`. This also
       holds with an argument, without `FINANCE_CONFIG`, and in a directory that holds no file of the app but `main.ts`.
-- [ ] IE3 The repository's own `main.ts`: a config without any account gives 0 and `no account is configured`; one with
-      accounts only at a bank on another route gives 2 and `skipped, no-route` for each; an argument and an unset
-      `FINANCE_CONFIG` each give 1 with the message of §Messages. With accounts at a bank on the route and a secrets directory
+- [ ] IE3 The repository's own `main.ts`: a config without any account gives 0 and `no account is configured`; an argument and an
+      unset `FINANCE_CONFIG` each give 1 with the message of §Messages. With accounts at an aggregator bank and a secrets directory
       inside the repository, the command gives 1 and only the message of `formatSecretError` for that directory, so it has found
-      the repository's own facts file and all eight facts have the right form. No case has a `call` line. (The case with
-      accounts only at another route changes with § Banks on the SB1 route.)
+      the repository's own facts file and all eight facts have the right form. With accounts only at an SB1 bank and the same
+      secrets directory the result is the same, so the two facts of §Input of the run have the right form there too. No case has a
+      `call` line.
 - [ ] IE4 A copy with the closing server gives E4: exit code 2, and the server got one connection for each `call` line. A second
       start at once gives E5: exit code 0 and no connection. A copy without `data/facts.json` gives 1 and `facts: cannot be
       read`, also when the working directory has a valid `data/facts.json`.
@@ -479,8 +497,8 @@ connection, so requests are counted by their `call` lines there [L, both tried o
 - [ ] IE11 In a copy whose module index file is a stand-in for `runImportCommand`, the stand-in gets exactly the fields of
       `ImportCommandIo`: `args` are the arguments given; `env` has a variable set by the test; `repoDir` is the directory of the
       copy, and `factsPath` its `data/facts.json`; `now()` lies between the start and the end of the child process; `sleep(300)`
-      takes at least 300 ms (less a few for the timer's rounding); `stopped()` is false before a SIGTERM and true after it; and
-      `http` gives the status and body of a plain HTTP server of the test on localhost. The results 0, 1 and 2 each become the
+      takes at least 300 ms (less a few for the timer's rounding); `randomBytes` is that of IB12; `stopped()` is false before a SIGTERM
+      and true after it; and `http` gives the status and body of a plain HTTP server of the test on localhost. The results 0, 1 and 2 each become the
       exit code. When the stand-in writes 1 MiB of lines to `out` and `err` just before its result and leaves a timer of 60 s
       open, every line arrives and the process is gone within 5 s after the last one.
 - [ ] IE12 The examples E1 to E7 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
@@ -508,15 +526,17 @@ Property tests with generated configs, stored consents, answers of the fake `Htt
   `no account is configured`).
 - For any sequence of commands, also with stops and answers that fail, each account has at most as many attempts per local day
   as the daily limit. No store call fails in these tests, so an attempt is one line with `fetched`.
-- Every request is a `GET` whose URL starts with the base URL and holds the `uid` of an account that is linked in the consent
-  of its bank. No request is sent for an account whose line is `skipped`.
+- Every request for an aggregator bank is a `GET` whose URL starts with the base URL and holds the `uid` of an account that is linked
+  in the consent of its bank (§ Invariants of the SB1 route has those of an SB1 bank). No request is sent for an account whose line
+  is `skipped`.
 - A problem of one bank changes no line of another bank's accounts.
 - No line holds a marker from an amount, a text, an id of the aggregator, a secret, an argument or an answer.
 
 For the entry file (checked by IE2 to IE11, IE13 and IE14, not by property tests, because every case starts a process):
 
 - The exit code is always 0, 1 or 2, unless the process is ended by SIGKILL or another signal that it does not handle.
-- Every line that the app writes has a form of §Output or §Messages, or is one of the two lines of §Entry file, step 1.
+- Every line that the app writes has a form of §Output, §Messages or § Lines and exit codes of the SB1 route, or is one of the two lines
+  of §Entry file, step 1.
 - Without `--disable-sigusr1` in `process.execArgv`, or with `NODE_TLS_REJECT_UNAUTHORIZED` or `NODE_DEBUG` set, nothing of the
   config, the secrets, the store or the facts is read, and no request is sent.
 
@@ -525,7 +545,7 @@ For the entry file (checked by IE2 to IE11, IE13 and IE14, not by property tests
 Every file and fixture carries `"_synthetic": true` where it has a place for it. All values are invented. Setup, unless
 stated:
 
-- Config: `bank-b` on the route with the accounts `acc-003` and `acc-004`; `sync.times` `["06:00", "16:00"]`, `sync.timezone`
+- Config: the aggregator bank `bank-b` with the accounts `acc-003` and `acc-004`; `sync.times` `["06:00", "16:00"]`, `sync.timezone`
   `"Europe/Oslo"`, no `sync.max_fetches_per_day`; `ingest.fetch` with overlap 10, first fetch 90 and retention 30; the profile
   has `balance_type` `"ITAV"` and the dedup fields of `config/example.json`; `max_retries` 0, `max_pages` 50.
 - Facts file: the six facts of `aggregatorOptions`, `enable_banking.background_fetches_per_day` 4 and
@@ -542,8 +562,8 @@ stated:
 | N3 rate limit | N1, then 16:00, both requests for `acc-003` get 429 without a time; then 16:15 | 16:00: `acc-003: fetched, transactions rate-limited, balance rate-limited`; `acc-004: fetched, …` as in N1. 16:15: `acc-003: skipped, paused`; `acc-004: skipped, not-due` | nothing else | 2; then 0 |
 | N4 no consent | 06:05, no stored consent | `acc-003: skipped, no-consent`; `acc-004: skipped, no-consent` | nothing; no request | 2 |
 | N5 consent ended | 06:05, the first request gets 401 with the code `EXPIRED_SESSION` | `acc-003: fetched, transactions consent-expired, balance consent-expired`; `acc-004: skipped, consent-expired` | nothing else; one request | 2 |
-| N6 one bank's credentials | 06:05; the secret of `bank-b` is `not a key`; `bank-c`, also on the route, has `acc-005` with its own secret, a consent and the answers of `acc-004` | `acc-003: skipped, bank-problem`; `acc-004: skipped, bank-problem`; `acc-005: fetched, …` as `acc-004` in N1 | `bank-b: the credentials cannot be used: invalid-credentials` | 2 |
-| N7 no route (changes with § Banks on the SB1 route) | 06:05; the config begins with `bank-a`, adapter `sb1`, with `acc-001` | the two lines of N1, then `acc-001: skipped, no-route` | nothing else | 2 |
+| N6 one bank's credentials | 06:05; the secret of `bank-b` is `not a key`; `bank-c`, also an aggregator bank, has `acc-005` with its own secret, a consent and the answers of `acc-004` | `acc-003: skipped, bank-problem`; `acc-004: skipped, bank-problem`; `acc-005: fetched, …` as `acc-004` in N1 | `bank-b: the credentials cannot be used: invalid-credentials` | 2 |
+| N7 an SB1 bank without settings | 06:05; the config begins with `bank-a`, adapter `sb1`, with `acc-001`, and has no `adapters.sb1` | `acc-001: skipped, bank-problem`, then the two lines of N1 | `bank-a: adapters.sb1 is not set` | 2 |
 | N8 failed import | 06:05, the item of `acc-003` is in `EUR`; then 06:20 | 06:05: `acc-003: fetched, transactions ok, balance ok; import: transactions failed unsupported-currency, balance saved`; `acc-004` as in N1. 06:20: `acc-003: skipped, not-due; leftover: transactions failed unsupported-currency, balance none`; `acc-004: skipped, not-due` | nothing else | 2; then 2 |
 | N9 stop | 06:05; the signal comes during the first request for `acc-003` | `acc-003` as in N1; `acc-004: skipped, stopped` | `stopped by a signal`; two requests | 2 |
 | N10 limits | `sync.max_fetches_per_day` 5; then 1 | nothing | `sync.max_fetches_per_day is above the fact enable_banking.background_fetches_per_day`; then `sync.times has 2 times, but the daily limit is 1` | 1; then 1 |
@@ -575,23 +595,24 @@ Lines on stderr are shown without `finance import: `.
 
 ## Config options
 
-No new config option and no argument, also not in T081. The command reads these existing fields (`src/config/SPEC.md`); all
-values are synthetic:
+No new config option and no argument, also not in T081 or T186. The command reads these existing fields (`src/config/SPEC.md`); all
+values are synthetic. § Config options of the SB1 route has those that only an SB1 bank needs:
 
 | Name | Type | Default | Use here | Example |
 |---|---|---|---|---|
-| `banks[]`, `profiles`, `accounts[]` | lists, object | required | the banks on the route, their rules, `credentials_ref` and accounts | see `config/example.json` |
+| `banks[]`, `profiles`, `accounts[]` | lists, object | required | the banks of both routes, their rules, `credentials_ref` and accounts | see `config/example.json` |
 | `ingest.fetch` | object | absent: the command refuses to start | windows and retention | `{ "overlap_days": 10, "first_fetch_days": 90, "raw_retention_days": 30 }` |
 | `ingest.pending_*` | integers | required | matching rules, passed to the route | `5` |
 | `sync.times`, `sync.timezone` | `HH:MM[]`, zone | required | when an account is due | `["06:00", "16:00"]`, `"Europe/Oslo"` |
 | `sync.max_fetches_per_day` | integer ≥ 1 | the fact `enable_banking.background_fetches_per_day` | lowers the daily limit | `2` |
-| `adapters.enable_banking` | object | required with a bank on the route | retries, pages and time limits | see `config/example.json` |
+| `adapters.enable_banking` | object | required with an aggregator bank | retries, pages and time limits | see `config/example.json` |
 | `store.path_ref`, `store.key_ref` | secret references | required | the store | `"secret:store-path"` |
 
 Facts, by id: the six of `aggregatorOptions` (`enable_banking.api.base_url`, `.jwt_issuer`, `.jwt_audience`,
 `.jwt_max_lifetime_seconds`, `.rate_limited_codes`, `.consent_expired_codes`), `enable_banking.background_fetches_per_day` and
 `enable_banking.rate_limit_pause`. All eight have a value [V]. When a later check sets one to unknown, the command refuses to
-start until it is known.
+start until it is known; for one of the six, only when an aggregator bank has an account. The facts that only an SB1 bank needs are in
+§ Which banks, facts and secrets.
 
 The store's busy timeout and `maxScenarioBytes` are technical constants that the plan chooses, as in the other commands.
 
@@ -602,8 +623,7 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 - The check of the two variables in the push command and the planner page (T082 covers this command and the consent command).
 - An upper limit for `retry_backoff_ms` and `request_timeout_ms`. A timer of Node.js above 2147483647 ms, about 24 days, ends
   after 1 ms [L, tried on 26.13.1 on 2026-12-26]; the config accepts such a value.
-- Banks on the SB1 route: specified in § Banks on the SB1 route (T185), which names the follow-up task that builds them. Until
-  then their accounts are `no-route`.
+- For SB1 banks: what § Out of scope of this section, at the end of § Banks on the SB1 route, leaves out.
 - Any change to the due rule, the order of a run, the import of a stored response or the aggregator route (`src/ingest`).
 - Fetching on demand, importing one bank only, and a preview: the command takes no arguments.
 - Service, timer or other installation files, and a schedule inside the app.
@@ -619,9 +639,6 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
 
 ## Open questions
 
-- An instance with an account at a bank without a route gets exit code 2 from every run, so its exit code cannot show a new
-  problem; the lines still do. A config option to accept such accounts could change that [U]. § Banks on the SB1 route
-  removes the case once it is built.
 - What counts against a bank's daily limit is unknown [?] (fact `enable_banking.access_limit_unit`). While it is, the command
   counts attempts, as `src/ingest/SPEC.md` §When a fetch is due says; when a bank is stricter, its accounts get
   `rate-limited` and then `paused`.
@@ -633,25 +650,25 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
   shows that the real client sends the requests, IE11 that it gives an answer back, IC6 that answers are imported, and H1 that
   it works together [U].
 - When someone starts the command by hand, a second Ctrl+C does nothing until the account in progress is finished, which can
-  take as long as §Stop signal says. SIGKILL is safe but loses the answer. Ending at the second signal would be possible; it is
-  not done, so that an answer is not lost and all commands behave the same [U].
+  take as long as §Stop signal says. SIGKILL is safe for the imported data, but loses the answer. During a refresh for an SB1 bank it
+  can also cost the refresh token, so that a new login is needed (§ Stop signal on the SB1 route). Ending at the second signal would be
+  possible; it is not done, so that neither is lost and all commands behave the same [U].
 
 <a id="sb1-banks"></a>
 
 ## Banks on the SB1 route
 
-Specified in T185, not built yet. One follow-up task builds all of it (§ Out of scope of this section). Until then the sections above describe the command as it is.
-From then on they hold with what is said here; § Approved text and tests that change lists each place.
+Specified in T185 and built by T186. The sections above hold for both routes, together with what is said here; § Approved text and tests that change lists each place that T186 changed.
 
 A configured bank with the adapter `sb1` is an "SB1 bank" here, and one with `enable-banking` an "aggregator bank". One run imports both kinds. For an aggregator bank
-nothing changes: its lines, exit codes, requests, facts and secrets stay as they are. The parts come from `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md` § Login on the
+nothing changed: its lines, exit codes, requests, facts and secrets are those from before T186. The parts come from `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md` § Login on the
 SB1 route and `src/ingest/SPEC.md` § SB1 route; their rules are not repeated here. ADR 0019 and ADR 0024 hold as they are.
 
 ### Types for the SB1 route
 
 ```ts
 export type ImportCommandIo = {
-  // … the fields of § Import command, unchanged, and one more:
+  // … the fields from before T186, unchanged, and one more:
   /** Cryptographically secure random bytes; only the refresh of an SB1 bank uses them. */
   readonly randomBytes: (count: number) => Uint8Array;
 };
@@ -663,15 +680,15 @@ export type ImportCommandIo = {
 
 ### Which banks, facts and secrets
 
-A command has the steps of § Order of a command, with these differences:
+A command has the steps of § Order of a command. For the two routes together:
 
-- **Step 3** ends the command only when no account is configured at all. The config allows two adapters, and both have a route now, so the reason `no-route` no longer exists.
+- **Step 3** ends the command only when no account is configured at all. The config allows two adapters, and both have a route, so there is no reason `no-route`.
 - **Step 4** reads only what the banks that have an account need:
 
 | Facts | Read when | When one is unknown or invalid |
 |---|---|---|
 | the file itself, `enable_banking.background_fetches_per_day`, `enable_banking.rate_limit_pause` | any account is configured | the command is refused; they hold for the run of every bank (`src/ingest/SPEC.md` § SB1 route, Quota) |
-| the six of `aggregatorOptions` | an aggregator bank has an account | the command is refused, as now |
+| the six of `aggregatorOptions` | an aggregator bank has an account | the command is refused, as before T186 |
 | those of `sb1LoginOptions` and `sb1ReaderOptions` | an SB1 bank has an account; used in step 7 | a problem of that bank only |
 | `sb1.personal_client.pending_transactions` | the same | no problem: `pendingComplete` is then false |
 
@@ -679,7 +696,7 @@ A command has the steps of § Order of a command, with these differences:
 
 | Accounts at | Then |
 |---|---|
-| aggregator banks only | as now; nothing of an SB1 bank is read, also when one is configured without an account |
+| aggregator banks only | as before T186; nothing of an SB1 bank is read, also when one is configured without an account |
 | SB1 banks only | `adapters.enable_banking` may be absent, and the six facts of `aggregatorOptions` may be unknown |
 | both | all of it; a problem of a bank on one route changes nothing for the other |
 | none | `no account is configured` and 0; no facts, secrets or store |
@@ -721,11 +738,11 @@ All forms of § Output hold for both routes. For an SB1 bank these come on `err`
 
 | When | Rest of the line |
 |---|---|
-| step 1, `checkBank` | `<bank>: <kind>`, as now |
+| step 1, `checkBank` | `<bank>: <kind>`, as for an aggregator bank |
 | step 1, the overlap | `<bank>: ingest.fetch.overlap_days must be at least <n> on this route, and not below ingest.pending_match_window_days or the profile's pending_match.window_days`, with `needed` of the route as `<n>` |
 | step 2 | `<bank>: adapters.sb1 is not set`; `<bank>: fact <id>: <unknown or invalid>`; `<bank>: bank_key is not set` |
-| step 3 | `<bank>: the credentials cannot be used: <kind>`, as now |
-| step 4 | `<bank>: the stored consent cannot be read: <storage or stored-invalid>`, as now |
+| step 3 | `<bank>: the credentials cannot be used: <kind>`, as for an aggregator bank |
+| step 4 | `<bank>: the stored consent cannot be read: <storage or stored-invalid>`, as for an aggregator bank |
 | a new login is needed | `<bank>: a new login is needed: finance:consent give <bank>` |
 | the same, when the stored document cannot be used | `<bank>: a new login is needed: finance:consent revoke --forget <bank>, then give <bank>` |
 
@@ -823,7 +840,8 @@ Not a test: the user of the app tries an import with their own access **before f
 
 ### Approved text and tests that change
 
-The code task changes these: the text when it brings the sections above up to date, the tests in its tests phase. No check gets weaker for an aggregator bank.
+T186 changes these: the text in its spec phase, which is done, and the tests in its tests phase. No check gets weaker for an aggregator bank. The first table names the text as
+it was before T186.
 
 | Text | Change |
 |---|---|
@@ -833,6 +851,7 @@ The code task changes these: the text when it brings the sections above up to da
 | § Accounts without a route | only the banks that were left out, no `no-route`; its new title is "Accounts that are not in the run" |
 | § Output, § Exit codes | `no-route` goes; the forms of § Lines and exit codes of the SB1 route come in |
 | § Stop signal, § Starting the command | the time of § Stop signal on the SB1 route, and what ending by force can cost |
+| § Failures (a command that is ended by force); § Entry file, step 3; § Open questions (the one on a second Ctrl+C, "SIGKILL is safe") | ending by force is safe for the imported data only: during a refresh it can cost the refresh token of an SB1 bank, so that a new login is needed (§ Stop signal on the SB1 route) |
 | IC1, IE1, IE11 | the lists of imports, names and fields (IB1, IB12) |
 | IC2 | its facts of `aggregatorOptions` refuse only with an account at an aggregator bank |
 | IC3 | accounts only at an SB1 bank no longer end the command; the part without any account stays |
@@ -923,8 +942,6 @@ No new option and no argument. These existing ones count here (types and default
 
 ### Out of scope of this section
 
-- Follow-up task: Import command: import the banks on the SB1 route. IB1 to IB12, with § Approved text and tests that change. It is one task: the entry file gets one field, and without it the program
-  does not compile, so it cannot be merged on its own.
 - The balance check on this route, credit cards, and the runbook with the checks by hand: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - An answer that never becomes complete, and the first day from which the records are complete: the follow-up tasks in `src/ingest/SPEC.md` § Out of scope of an incomplete answer.
 - Any change to the route, the order of a run, the adapter or the consent command.
@@ -937,7 +954,7 @@ No new option and no argument. These existing ones count here (types and default
 None holds up the code.
 
 - The login scope and the row limit are unknown [?] (facts `sb1.personal_client.api.login_scope` and `sb1.personal_client.api.row_limit`). Until both are known, an SB1 bank with an account gives exit code 2 at
-  every start, as `no-route` does now. The user of the app can leave such a bank out of the config until then [U].
+  every start, so its exit code cannot show a new problem; the lines still do. The user of the app can leave such a bank out of the config until then [U].
 - Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before first use.
 - An account that stays `account-not-listed` or `client-error` may need a new link with `give` [?]. The command cannot tell that from a fault that passes, so it gives no line about it; the alert for an
   import that stops covers it [U].

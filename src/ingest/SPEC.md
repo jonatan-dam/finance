@@ -1437,7 +1437,7 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
 |---|---|
 | `src/ingest/route.test.ts` (keys of the parse result), `import-stored.*.test.ts`, `import-run.*.test.ts` (whole outcomes) | their routes give no reasons, so both results have the keys they had |
 | `src/ingest/dedup.boundaries.test.ts`, `dedup.amounts.test.ts`, `imported-day.test.ts` (lists of exports) | no new name |
-| `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. In T182 the line of an account does not show `incomplete`, and no route that the command makes gives it; § Banks on the SB1 route of `src/import-command/SPEC.md` (T185) changes both |
+| `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. In T182 the line of an account does not show `incomplete`, and no route that the command makes gives it; T186 changes both, by § Banks on the SB1 route of `src/import-command/SPEC.md` |
 | `src/alerts`, `src/check-command`, `src/reconcile`, `src/push-command`, `src/loan-command`, `src/loans`, `src/planner-baseline` | neither their code nor the form of what they read changes, and no test there has an incomplete answer. That is about the tests only: after an incomplete answer some of their rules can give a wrong result, and "What it means for the readers" names each one |
 
 The helpers `fakePages`, `fakeBatch` and `fakeRoute` in `tests/helpers/import-stored.ts`, and those in `tests/helpers/import-run.ts`, may take reasons as an option.
@@ -1477,7 +1477,7 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 ### Out of scope of an incomplete answer
 
-- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: `src/import-command/SPEC.md` § Banks on the SB1 route (T185, not built yet).
+- Showing `incomplete` in the line of the import command, and whether it gives exit code 2: `src/import-command/SPEC.md` § Banks on the SB1 route (specified in T185, built by T186).
 - The first route that gives an incomplete answer: § SB1 route, specified in T183 and built by T184.
 - Follow-up task: Ingest: an answer that never becomes complete (spec). How the user of the app can accept an item that can never be read, so that the imported day moves
   on. It has to say what is accepted, for how long, and how the missing amount stays visible. Recommended: after the first imports show whether it happens [U].
@@ -1498,8 +1498,8 @@ The setup is that of the examples of `importStored` and `runImport` (§ Syntheti
 
 ## SB1 route
 
-Specified in T183, from the design that T181 left; built by T184 (SX1 to SX12). It is the first route that gives an incomplete answer. No command makes this
-route before the import command does (`src/import-command/SPEC.md` § Banks on the SB1 route, specified in T185, not built yet).
+Specified in T183, from the design that T181 left; built by T184 (SX1 to SX12). It is the first route that gives an incomplete answer. The import command
+is the only one that makes this route (`src/import-command/SPEC.md` § Banks on the SB1 route, specified in T185, built by T186).
 
 `createSb1Route` makes the `BankRoute` of one bank with the adapter `sb1`, from the reader and
 the parsers of `src/adapters/sb1/SPEC.md`. The rules of the run (§ Schedule) do not change, and the decisions of ADR 0019 and ADR 0024 hold as they are.
@@ -1792,7 +1792,8 @@ None is new. These existing ones count here; the values are synthetic.
 
 ### Out of scope of the SB1 route
 
-- The import command for banks on this route (specified in T185, not built yet), the balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
+- The import command for banks on this route: `src/import-command/SPEC.md` § Banks on the SB1 route (specified in T185, built by T186).
+- The balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - For the task of the balance check: what a first import that was not complete does to the check is settled in § Incomplete answer, What it means for the readers.
 - A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
 - Waiting for another process that refreshes, and getting a new token before the old one has ended.

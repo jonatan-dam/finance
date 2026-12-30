@@ -14,7 +14,6 @@ import { tempDir } from "../../tests/helpers/files.js";
 import {
   type Edit,
   NO_ACCOUNT,
-  skipped,
   UNEXPECTED,
   withBankA,
 } from "../../tests/helpers/import-command.js";
@@ -148,18 +147,16 @@ describe("IE3 the repository's own main.ts, started from another working directo
     });
   });
 
-  it("accounts only at a bank on another route give 2 and `skipped, no-route` for each", async () => {
+  it("with accounts only at an SB1 bank, a secrets directory inside the repository gives 1 and only its message, so the two facts of the run are of the right form there too", async () => {
     const secondAtBankA: Edit = (doc) => {
       const accounts = doc.accounts as JsonObject[];
       accounts.push({ ...clone(accounts[0] as JsonObject), id: "acc-002" });
     };
     const setup = setUpEntry(withBankA, withoutBankB, secondAtBankA);
-    expect(await runImportEntry(setup)).toEqual({
-      code: 2,
-      signal: null,
-      out: outText(skipped("acc-001", "no-route"), skipped("acc-002", "no-route")),
-      err: "",
-    });
+    const env = { ...setup.env, FINANCE_SECRETS_DIR: repoPath("fixtures") };
+    expect(await runImportEntry(setup, { env })).toEqual(
+      refusedWith("secrets directory: must be outside this repository"),
+    );
   });
 
   it("E3 an argument gives 1 with its message, which does not repeat it", async () => {
