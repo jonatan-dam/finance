@@ -650,8 +650,9 @@ The store's busy timeout and `maxScenarioBytes` are technical constants that the
   shows that the real client sends the requests, IE11 that it gives an answer back, IC6 that answers are imported, and H1 that
   it works together [U].
 - When someone starts the command by hand, a second Ctrl+C does nothing until the account in progress is finished, which can
-  take as long as §Stop signal says. SIGKILL is safe but loses the answer. Ending at the second signal would be possible; it is
-  not done, so that an answer is not lost and all commands behave the same [U].
+  take as long as §Stop signal says. SIGKILL is safe for the imported data, but loses the answer. During a refresh for an SB1 bank it
+  can also cost the refresh token, so that a new login is needed (§ Stop signal on the SB1 route). Ending at the second signal would be
+  possible; it is not done, so that neither is lost and all commands behave the same [U].
 
 <a id="sb1-banks"></a>
 
@@ -850,6 +851,7 @@ it was before T186.
 | § Accounts without a route | only the banks that were left out, no `no-route`; its new title is "Accounts that are not in the run" |
 | § Output, § Exit codes | `no-route` goes; the forms of § Lines and exit codes of the SB1 route come in |
 | § Stop signal, § Starting the command | the time of § Stop signal on the SB1 route, and what ending by force can cost |
+| § Failures (a command that is ended by force); § Entry file, step 3; § Open questions (the one on a second Ctrl+C, "SIGKILL is safe") | ending by force is safe for the imported data only: during a refresh it can cost the refresh token of an SB1 bank, so that a new login is needed (§ Stop signal on the SB1 route) |
 | IC1, IE1, IE11 | the lists of imports, names and fields (IB1, IB12) |
 | IC2 | its facts of `aggregatorOptions` refuse only with an account at an aggregator bank |
 | IC3 | accounts only at an SB1 bank no longer end the command; the part without any account stays |

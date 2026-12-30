@@ -63,9 +63,12 @@ Not in this task:
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Phase and state:** spec phase done, with the repair after round 1 of the spec gate (S6); it waits for the spec gate.
+- **Repair:** `src/import-command/SPEC.md` § Open questions said that SIGKILL is safe. It now says so for the imported data only, and points to § Stop signal on the SB1 route. The first table of § Approved text and
+  tests that change has a new row for it, which also names § Failures and § Entry file, step 3: both were corrected before but not listed. A search of the SPECs, CLAUDE.md files and ADRs for the same claim in
+  other words found no other place.
 - **Done:** the approved section was compared with the code that it uses (first session); it fits, and no rule or criterion of it changed. Each text in the first table of § Approved text and tests that change
-  is brought up to date, as are the `Follow-up task:` lines and the notes "not built yet". IB1 to IB12 are copied above. Both commits: "T186: hand-off spec".
+  is brought up to date, as are the `Follow-up task:` lines and the notes "not built yet". IB1 to IB12 are copied above. All commits: "T186: hand-off spec".
 - **Next step:** after the spec gate, the tests phase: the second table of § Approved text and tests that change, then new tests for IB1 to IB12. Comments in `run.banks.test.ts` and `run.output.test.ts` name the old
   title "Accounts without a route"; the SPEC names the old title at the new one, so the first file needs no change.
 - **Failing checks:** none. `pnpm check:fast` (types pass; no test file is affected by text), `pnpm public:check` and `pnpm secrets:scan` pass. The full `pnpm check` was not run.
