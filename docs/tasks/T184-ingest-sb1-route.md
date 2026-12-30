@@ -57,8 +57,9 @@ section. SX7 is more precise than in T183.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate. Before it: spec phase ("T184: hand-off spec") and tests phase ("T184: hand-off tests") done.
-- **Done in the plan phase:** `docs/tasks/T184-plan.md`, 3 steps. Commit: "T184: hand-off plan". It lists the SPEC-QUESTION of the tests phase under "Open questions", with the recommended answer.
+- **Phase and state:** implement phase done, all 3 steps of the plan. Before it: spec, tests and plan phases ("T184: hand-off spec", "T184: hand-off tests", "T184: hand-off plan").
+- **Done in the implement phase:** `createSb1Route` in `src/ingest/sb1-route.ts`; `src/ingest/index.ts` exports it in place of the stub. Commits: "T184: SB1 route, wiring, overlap and parsing"
+  and "T184: SB1 route, fetching an account". No test, helper, fixture or SPEC changed.
 - **Done in the tests phase:** the interface stub of `createSb1Route` and its three types, and the tests below. Commit: "T184: hand-off tests". All are in `src/ingest`:
   - `sb1-route.wiring.test.ts`: SX1 (types, wiring errors, fit with the types of the consent command), SX2 with RX1.
   - `sb1-route.request.test.ts`: SX3, SX4, SX6.
@@ -69,12 +70,11 @@ section. SX7 is more precise than in T183.
   - `sb1-route.properties.test.ts`: SX12, the other invariants.
   - `dedup.boundaries.test.ts` (D23), `dedup.amounts.test.ts` (D28), `imported-day.test.ts` (F42): only the lists that the SPEC names, with their titles and comments (SX1).
 - Proof: 296 tests in 10 files pass with the throwaway implementation. Shown to fail: 155 on the stubs, 3 on 28 deliberate faults, 3 by the type check only. Not checked (names that existed before): 135. Slow (over 1 s): none.
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan (`src/ingest/sb1-route.ts`, and the re-export in `src/ingest/index.ts` in place of the stub).
-- **Failing checks:** `pnpm test src/ingest`: 150 of the new tests, in the 7 files `sb1-route.*.test.ts`, fail on the stub, as they must; the other 1146 tests of the module pass. `pnpm typecheck` passes. The plan phase ran
-  nothing else. From the tests phase: all other tests were run in the proof, which found no failure that the base commit does not have. `pnpm format:check` was not run on
-  the root, where the sandbox puts placeholder files; the same check passes on `src`, `docs`, `data`, `config`, `tests`, `scripts` and `fixtures`. Types, lint, `test:tools`, `test:golden`, `fixtures:check`,
-  `secrets:scan` and `public:check` pass.
-- **Files changed:** in the plan phase `docs/tasks/T184-plan.md`, `docs/STATUS.md` and this file; in the tests phase `src/ingest/index.ts`, `src/ingest/types.ts`, the ten test files above, `tests/helpers/sb1-route.ts`, `fixtures/ingest/sb1-route.json`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the security pass of the branch, then the merge gate.
+- **Failing checks:** `pnpm check` was not run as one command, because its format step stops on placeholder files that the sandbox puts in the root; its parts were run one by one. `pnpm test`: 18778 pass and 9 fail,
+  the tests of B11 and B14 in `src/actual-sync` that the plan names as failing in the sandbox only; this branch changes nothing in that module or in the dependencies. The ingest module passes completely (1301
+  tests). Types, lint, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass, and so does the format check on `src`, `docs`, `data`, `config`, `tests`, `scripts` and `fixtures`.
+- **Files changed:** in the implement phase `src/ingest/sb1-route.ts`, `src/ingest/index.ts`, `docs/STATUS.md` and this file; in the plan phase `docs/tasks/T184-plan.md`; in the tests phase `src/ingest/index.ts`, `src/ingest/types.ts`, the ten test files above, `tests/helpers/sb1-route.ts`, `fixtures/ingest/sb1-route.json`, `docs/STATUS.md`, this file.
 
 SPEC-QUESTION: When the first answer has `access-refused` for the transactions and `rate-limited` for the balance, does the route still ask for a second token (step 4) or stop at once ("Stopped")? And does that rate limit
 count for later accounts? Recommended: step 4 holds, only the second answer counts, and the rate limit of the first is not remembered. No test covers this case; the property tests accept both readings.
@@ -102,4 +102,5 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - Tests phase: `overlapDays` of `Infinity` and of one above the safe integers are tested as `RangeError` too, because § Types of the SB1 route says "not a safe integer". [U]
 - Plan phase: the SPEC-QUESTION above is built as recommended. [U] The reader of the adapter never gives that answer: after a refusal of the transactions it does not ask for the balance, and gives the refusal for both
   parts. [V] (`src/adapters/sb1/reader.ts`, read on 2026-12-30)
+- Implement phase: built as the plan says, without a deviation. The SPEC-QUESTION above is built as recommended: the second answer alone counts. [U]
 - No new fact, config option or ADR. The checks by hand about the bank's API are under "Before first use" in the task file of T183; this task adds none. [U]
