@@ -1,9 +1,10 @@
-// Reading the accounts that the loans name (SPEC.md § Reading for `payments`, steps 1 and 2): the imported day and the
-// stored records of each, and the days that the records cover.
+// Reading the accounts that the loans name (SPEC.md § Reading for `payments`, steps 1 to 3): the imported day and the
+// stored records of each, the days that the records cover, and the search for payments in all of them. `payments` and
+// `year-end` share it.
 import type { LoanConfig } from "../config/index.js";
 import type { IsoDate, MoneyResult } from "../core/index.js";
 import { type IngestRecord, storedImportedTo, storedRecords } from "../ingest/index.js";
-import type { LoanDays } from "../loans/index.js";
+import { findLoanPayments, type LoanDays, type LoanPaymentMatches } from "../loans/index.js";
 import type { Store } from "../store/index.js";
 import type { ReadFailure } from "./balances.js";
 
@@ -28,6 +29,33 @@ export async function readAccounts(
     accounts.set(detection.from_account, await readAccount(store, detection.from_account));
   }
   return accounts;
+}
+
+export function accountOf(
+  accounts: ReadonlyMap<string, AccountRead>,
+  loan: LoanConfig,
+): AccountRead {
+  const account = accounts.get(loan.detection.from_account);
+  if (account === undefined) throw new Error("the account of a loan was not read");
+  return account;
+}
+
+/**
+ * One search for all loans whose account was read. A loan whose balances cannot be read takes part too: without it, a
+ * record that fits two loans would be given to the other one.
+ */
+export function findPayments(
+  loans: readonly LoanConfig[],
+  accounts: ReadonlyMap<string, AccountRead>,
+): LoanPaymentMatches {
+  const known = loans.filter((loan) => {
+    const account = accountOf(accounts, loan);
+    return account.ok && account.value !== null;
+  });
+  const records = [...accounts.values()].flatMap((account) =>
+    account.ok && account.value !== null ? account.value.records : [],
+  );
+  return findLoanPayments(known, records);
 }
 
 /**
