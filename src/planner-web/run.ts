@@ -36,7 +36,7 @@ import {
 import { fail, ok } from "./rules.js";
 import { startServer } from "./server.js";
 import { settingsFromConfig } from "./settings.js";
-import type { AbsentItem, StoredBaselineSource } from "./types.js";
+import type { AbsentItem, CardBalance, ShownCard, StoredBaselineSource } from "./types.js";
 
 /** Everything the composition root takes from the process; injected so tests need no real one. */
 export type RunIo = {
@@ -177,6 +177,13 @@ function absentLabel(
   return found.label;
 }
 
+/** The card with the `nickname` and `on_budget` of its account. */
+function shownCard({ accounts }: InstanceConfig, card: CardBalance): ShownCard {
+  const account = accounts.find(({ id }) => id === card.accountId);
+  if (account === undefined) throw new Error("a card balance is not in the config");
+  return { ...card, label: account.nickname, onBudget: account.on_budget };
+}
+
 /** The baseline from stored data (SPEC § Baseline from stored data, Startup and reading). Only reads the store. */
 function storedSource(
   store: Store,
@@ -198,7 +205,8 @@ function storedSource(
       ...item,
       label: absentLabel(config, item),
     }));
-    return ok({ ...built.value, absent, age: { days, oldBefore } });
+    const cards = data.value.cards.map((card) => shownCard(config, card));
+    return ok({ ...built.value, absent, age: { days, oldBefore }, cards });
   };
 }
 

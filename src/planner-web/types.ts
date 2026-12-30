@@ -161,11 +161,8 @@ export type StoredBaselineView = {
   readonly rest: BaselineRest | null;
   /** `days` is `old_after_days`. A day before `oldBefore` (`YYYY-MM-DD`, today minus `days`) is old. */
   readonly age: { readonly days: number; readonly oldBefore: string };
-  /**
-   * (T175) One per configured credit card, in config order; empty without one. For show only, never in `plan` (§ Card balances).
-   * Optional only in this interface stub: the implement phase of T176 makes it required.
-   */
-  readonly cards?: readonly ShownCard[];
+  /** (T175) One per configured credit card, in config order; empty without one. For show only, never in `plan` (§ Card balances). */
+  readonly cards: readonly ShownCard[];
 };
 
 /** Builds the baseline from the stored data and the parsed baseline file. Only reads. */
