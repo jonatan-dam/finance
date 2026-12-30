@@ -130,6 +130,13 @@ Decided in the implement phase, in an unattended run:
 - A booked record without a booking day gives a `TypeError` that names only `accounts`, also when no month is counted, because the booked records are read before the months. No test decides it. [U]
 - The steps of the plan were written in one go and committed in three commits, not one per step. No file outside the plan was changed. [V] (`git diff --stat`)
 
+## Follow-ups
+Follow-up task: Planner baseline SPEC: a booked record without a booking day gives a `TypeError`. `src/planner-baseline/SPEC.md` § Errors and wrong use does not list it and says that records are not checked again
+(`bookedRecords` in `src/planner-baseline/months.ts` throws it, also when no month is counted).
+
+Follow-up task: Planner baseline SPEC: `findLoanPayments` and `matchTransfers` are called only when months are counted. § Errors and wrong use says without a condition that what they throw propagates
+(`src/planner-baseline/build.ts`).
+
 ## Before first use
 - With the user's own data, outside this repository, once the page shows this baseline: check that each rule takes the records it should, and that a payee keeps the same name and account from month to month (also in the
   task file of T130).
