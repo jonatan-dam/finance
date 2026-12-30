@@ -61,7 +61,7 @@ E1 to E3 and the invariants are in `src/planner-baseline/SPEC.md` (§ Synthetic 
       The module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; ready for the review and the merge gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 6 steps of the plan, `buildBaseline` complete. Commits: "T170: months that count and comparison with a rule", "T170: place of each record, exact sums and monthly amounts", "T170: build the baseline".
   Compared with the commit of the tests phase, only the six files under Files changed differ in `src` and `tests`.
 - The test files, not changed in this phase, all `src/planner-baseline/planner-baseline.<name>.test.ts`:
