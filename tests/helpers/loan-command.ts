@@ -5,7 +5,8 @@
 // `run` runs one command with prepared answers. Whatever the test is about, it checks after every run what holds for all of
 // them (§ Invariants): the code is 0, 1 or 2; the store file is closed; every entry that was stored is still there,
 // unchanged; one entry is added with code 0 of `enter` and `withdraw`, after a `yes` that came after the summary, and none
-// otherwise; code 1 means one or more lines on stderr; `show` asks nothing and does not use the clock or the stop signal;
+// otherwise; code 1 means one or more lines on stderr; `show` and `payments` ask nothing and do not use the clock or the stop
+// signal; `year-end` may ask and read the stop signal, reads the clock at most once and adds nothing (T167);
 // and no line holds a marker, nor a line on stderr a digit but those of a loan id and of the fixed example.
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -23,7 +24,7 @@ export type { Setup } from "./consent-give.js";
 export const PREFIX = "finance loans: ";
 export const AMOUNTS = "--show-amounts";
 export const USAGE =
-  "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan>";
+  "usage: show [--show-amounts] | payments [--show-amounts] | enter <loan> | withdraw <loan> | year-end <year> <loan> ...";
 export const UNEXPECTED = "unexpected error";
 export const NOW = "2030-04-05T12:00:00Z";
 
@@ -266,7 +267,8 @@ export async function run(setup: Setup, args: readonly string[], o: RunOptions =
     expect(last?.out.length, "lines of the summary").toBeGreaterThan(0);
   }
   for (const at of moments) expect(at.entries, "stored before the answer").toEqual(before);
-  if (changes) expect(used.now, "how often the clock was read").toBeLessThanOrEqual(1);
+  if (changes || args[0] === "year-end")
+    expect(used.now, "how often the clock was read").toBeLessThanOrEqual(1);
   else expect([moments.length, used.now, used.stopped]).toEqual([0, 0, 0]);
   if (code === 1) expect(err.length).toBeGreaterThan(0);
 

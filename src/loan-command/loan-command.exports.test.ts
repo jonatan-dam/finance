@@ -1,5 +1,5 @@
-// T146, T164 loan command: exports and imports (src/loan-command/SPEC.md § Public API, § Imports and disk, § Payments;
-// criteria LC1 and LY1).
+// T146, T164, T167 loan command: exports and imports (src/loan-command/SPEC.md § Public API, § Imports and disk, § Payments,
+// § Year-end check; criteria LC1, LY1 and LR1).
 // Checked over the module's source files, tests excluded. "No new dependency" is not a test here: no change in src/ could
 // make it fail. The dependencies are pinned by B15 (src/actual-sync/create-client.dependency.test.ts).
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -108,6 +108,7 @@ describe("LC1 imports", () => {
       "../facts/index.js": ["loadFacts"],
       "../store/index.js": ["openStore"],
       "../loans/index.js": [
+        "checkLoanYear",
         "compareLoanBalances",
         "createLoanBalance",
         "divideLoanPayments",
