@@ -1,0 +1,107 @@
+{
+  "_synthetic": true,
+  "description": "Examples Q14 to Q16 of src/reconcile/SPEC.md (Synthetic examples on the SB1 route, `compareWithActual`). Every value is invented; amounts in øre. The form is that of sb1-lag-examples.json. `cleared` is what Actual has at that stage, startDate is 2026-03-01, and `balanceCheck` is the result of `compareBalances` where the SPEC names it. The parts of Q14 have a letter.",
+  "source": "src/reconcile/SPEC.md, Synthetic examples on the SB1 route (T187)",
+  "examples": [
+    {
+      "name": "Q14a performed before startDate, booked after it: the bank's balance as starting balance",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-02-28", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "cleared": 100000,
+          "expected": {
+            "kind": "mismatch",
+            "day": "2026-03-02",
+            "difference": -12000
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q14b performed before startDate, booked after it: the item included in the starting balance",
+      "balances": [100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-02-28", -12000]],
+      "stages": [
+        {
+          "after": 1,
+          "cleared": 88000,
+          "expected": {
+            "kind": "unconfirmed",
+            "day": "2026-03-01",
+            "difference": 12000
+          }
+        },
+        {
+          "after": 2,
+          "cleared": 88000,
+          "expected": {
+            "kind": "equal",
+            "day": "2026-03-02",
+            "difference": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q15 lags in a row",
+      "balances": [100000, 88000, 85000, 85000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000], [4, "2026-03-03", -3000]],
+      "stages": [
+        {
+          "after": 2,
+          "cleared": 100000,
+          "expected": {
+            "kind": "unconfirmed",
+            "day": "2026-03-02",
+            "difference": -12000
+          }
+        },
+        {
+          "after": 3,
+          "cleared": 88000,
+          "expected": {
+            "kind": "mismatch",
+            "day": "2026-03-03",
+            "difference": -3000
+          }
+        },
+        {
+          "after": 4,
+          "cleared": 85000,
+          "expected": {
+            "kind": "equal",
+            "day": "2026-03-04",
+            "difference": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q16 a limit in the balance",
+      "balances": [150000, 138000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "cleared": 88000,
+          "expected": {
+            "kind": "mismatch",
+            "day": "2026-03-02",
+            "difference": 50000
+          },
+          "balanceCheck": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    }
+  ]
+}

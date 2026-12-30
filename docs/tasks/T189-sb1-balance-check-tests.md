@@ -44,7 +44,21 @@ item unless stated, and "own profile" is the synthetic one of § Settings. Q1 to
 - [ ] BV9 **Invariants.** Property tests check every invariant below.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** tests, done.
+- **Done:** tests for BV1 to BV9 (commit "T189: hand-off tests"). Every test passes on the present code, so no repair task is needed. No code, SPEC, approved test or existing fixture changed.
+- **Next step:** the tests gate.
+- **Failing checks:** none. `pnpm typecheck`, `pnpm fixtures:check`, `pnpm public:check` and `pnpm secrets:scan` pass; lint and all other tests ran as part of the proof. `pnpm format:check` reports only a placeholder file of the AI sandbox that it cannot read.
+
+Files changed, besides this file and `docs/STATUS.md`:
+
+- `src/reconcile/sb1-route.examples.test.ts`: BV1 (Q1 to Q13, one test per stage) and BV2 (Q14 to Q16, one test per stage, and the balance check of Q16).
+- `src/reconcile/sb1-route.properties.test.ts`: BV3 (both rules on days) and BV9 (one property for each of the four invariants).
+- `src/reconcile/sb1-route.settings.test.ts`: BV4 (rows 1 to 5 of § Settings, both names of the balance, no store call for the rows that give `unknown`).
+- `src/reconcile/sb1-route.commands.test.ts`: BV5 to BV8 (the import command and then the check command on one store).
+- Helpers: `tests/helpers/reconcile-sb1.ts` (examples, own profile) and `tests/helpers/sb1-balance-chain.ts` (one account at a fake SB1 bank, one import a day).
+- Fixtures: `fixtures/reconcile/sb1-lag-examples.json` (Q1 to Q13) and `fixtures/reconcile/sb1-push-examples.json` (Q14 to Q16). Q11, Q12 and Q14 have more than one case, so their parts have a letter.
+
+Proof: 71 tests in 4 files pass on the existing code. Shown to fail: 0 on the stubs, 71 on 26 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
 
 ## Decisions and assumptions (with labels)
 - The criteria describe what the present code does, so the tests should pass on the code as it is. `pnpm test:prove` then needs a deliberate fault for each new test file. [U]
@@ -61,3 +75,5 @@ Not started.
   on which the user of the app decides. Credit cards wait for the fact `sb1.personal_client.api.card_transactions` [?]. [V] (read there)
 - The warning before a new login is decided for this route by the functions that exist (`readBankConsent`, `consentAlerts`). Sending it belongs to roadmap G5 (T161 to T163, then the alert command), so no task here repeats it. [L]
 - No new dependency, config option, fact, outside host or listening port. [U]
+- The tests of BV5 to BV8 are in `src/reconcile`, beside the other tests of the section, and reach the commands only through `tests/helpers/`. [U]
+- The fixtures give the whole result of a stage. What a row of the SPEC does not name (days, counts, the state of a gap) follows from §Which balances are used and §Gaps. [U]
