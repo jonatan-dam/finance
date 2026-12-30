@@ -47,19 +47,13 @@ export type {
 } from "./types.js";
 
 export { createClient } from "./client.js";
+export { SB1_BALANCE_TYPES, SB1_FIELDS, SB1_UNSTABLE_FIELDS } from "./fields.js";
 export { createHttpClient, MAX_RESPONSE_BYTES } from "./http-client.js";
 export { createSb1Login } from "./login.js";
 export { createSb1Reader } from "./reader.js";
 
 // ---- Stubs of T180: not implemented yet ----
 /* eslint-disable @typescript-eslint/no-unused-vars -- a stub does not read its arguments */
-
-/** The keys of `FetchedTransaction.fields` on this route, in this order (SPEC.md § Parsing, Fields). */
-export const SB1_FIELDS: readonly string[] = [];
-/** Ids of the API that are not in `fields`, and that a profile may not name: "transaction_id" and "non_unique_id", in this order. */
-export const SB1_UNSTABLE_FIELDS: readonly string[] = [];
-/** Balances that a profile can name: "balance" and "availableBalance", in this order; the names of the API. */
-export const SB1_BALANCE_TYPES: readonly string[] = [];
 
 /** The bank's own profile, or this route's default for `profile: null`; or the first setup error (SPEC.md § Profiles). */
 export function checkBank(
