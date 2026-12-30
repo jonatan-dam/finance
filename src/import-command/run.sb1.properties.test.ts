@@ -387,8 +387,7 @@ describe("the invariants of the SB1 route", () => {
             const attempts = { "acc-001": 0, "acc-002": 0 };
             // Each command has its own sync time, so an account is due whenever the limit allows it.
             for (const hour of ["06", "09", "12", "15", "18"]) {
-              const sync = { times: [`${hour}:00`], max_fetches_per_day: limit };
-              reconfigure(w, withoutBankB, syncOf(sync));
+              reconfigure(w, withoutBankB, syncOf({ times: [`${hour}:00`] }));
               const ran = await run(w, at(`${hour}:05`));
               expect(ran.code, "a refusal would never make an attempt").not.toBe(1);
               for (const id of ids)

@@ -70,7 +70,7 @@ Not in this task:
     IB9: the lines about a new login of two banks. The two tests with a second SB1 bank moved here from `run.sb1.problems.test.ts`.
   - T1, the invariant: the first property test of `run.sb1.properties.test.ts` also compares a second SB1 bank: its lines, whole requests, stored data and stored access.
   - T3: the clocks there are also set back, or give one reading that is no valid date. The problems of the aggregator bank are now all of § One bank, and those of the SB1 bank include the overlap and a refused secret.
-  - T4: the test of the daily limit counts for each account and each limit apart. The count showed that limit 1 was never tried, because the command refused a config with more fetches per day than the limit; now it is.
+  - T4: the test of the daily limit counts for each account and each limit apart. Each of the six must be reached, and no command may be a refusal.
 - **Done** (commits "T186: hand-off tests"). New test files in `src/import-command`:
   - `run.sb1.examples.test.ts`: IX1 to IX12 (IB12, and the examples that IB3 to IB10 name).
   - `run.sb1.import.test.ts`: IB2, IB3, and IB8 for whole commands with the fact on pending items.
