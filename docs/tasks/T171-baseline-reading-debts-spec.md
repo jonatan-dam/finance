@@ -62,7 +62,7 @@ From `src/planner-baseline/SPEC.md` § Reading and debts. One follow-up task bui
       § Public API and § Public API of the second part, and the module imports only what `src/planner-baseline/CLAUDE.md` allows.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/planner-baseline/SPEC.md` § Reading and debts replaces the draft: types, order of the reads, failures, an import at the same time, card balances, debts, wrong use, privacy, RD1 to RD12, invariants,
   examples E4 to E7, and the approved tests that the code changes. The lines that said T170 "builds" the first part are in the past tense, and § Out of scope names the code as a follow-up task.
   `src/planner-baseline/CLAUDE.md` has the new invariants and imports. `src/planner-web/SPEC.md` no longer calls the part a draft. Commit: `T171: hand-off spec`.
