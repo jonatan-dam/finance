@@ -61,7 +61,7 @@ For the follow-up task that builds `year-end`. X1 to X10 are in § Synthetic exa
       Property tests (fast-check) check every T166 invariant below.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits at the spec gate, round 2.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/loan-command/SPEC.md` § Year-end check with LR1 to LR12, invariants, examples X1 to X10, the approved tests that change, § Out of scope and § Open questions; the rules in the module's `CLAUDE.md`; the entry in `src/loans/SPEC.md` § Out of scope. Commit "T166: hand-off spec".
 - **Repaired after round 1 of the spec gate** (second commit with the same subject):
   - S5 and S6, typed text: § Privacy and the last invariant for `main.ts` now name the exception for the typed year and figures, and "Privacy of `year-end`" says what of the typed text is shown. LR11 checks it.
