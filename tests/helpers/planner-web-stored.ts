@@ -47,6 +47,7 @@ export const viewOf = (
   ...result,
   absent: result.absent.map((item) => ({ ...item, label: labelIn(config, item.id) })),
   age,
+  cards: [],
 });
 
 /** View V, or the view of E2 with a change of E3. */
@@ -117,6 +118,7 @@ export function viewOfPlan(plan: Plan): StoredBaselineView {
     historyMonths: 3,
     rest: null,
     age: AGE_V,
+    cards: [],
   };
 }
 
@@ -235,8 +237,10 @@ export type SourceBlock = {
   readonly rows: readonly SourceRow[];
   /** The lines of "Not in the baseline" and then those of the stored money that is in no item. */
   readonly lines: readonly string[];
-  /** The paragraphs after the first. */
+  /** The paragraphs after the first, without that of the card balances. */
   readonly after: readonly string[];
+  /** The text of each `data-card` (T175). */
+  readonly cards: readonly string[];
 };
 
 export const withAttribute = (root: HtmlElement, name: string): HtmlElement[] =>
@@ -249,7 +253,11 @@ export function sourceBlock(root: HtmlElement): SourceBlock {
   const [element, ...more] = withAttribute(root, "data-baseline-sources");
   if (element === undefined || more.length > 0)
     throw new Error(`${element === undefined ? "no" : "more than one"} source block on the page`);
-  const [months = "", ...after] = texts(elements(element, "p"));
+  const ofCards = new Set(
+    withAttribute(element, "data-baseline-cards").flatMap((part) => elements(part)),
+  );
+  const outsideCards = (tag: string) => elements(element, tag).filter((e) => !ofCards.has(e));
+  const [months = "", ...after] = texts(outsideCards("p"));
   const cellsOf = (row: HtmlElement) =>
     elements(row).filter(({ tag }) => tag === "td" || tag === "th");
   const [header] = elements(element, "tr");
@@ -261,8 +269,9 @@ export function sourceBlock(root: HtmlElement): SourceBlock {
       row.attrs.get("data-item") ?? "",
       ...texts(cellsOf(row)),
     ]),
-    lines: texts(elements(element, "li")),
+    lines: texts(outsideCards("li")),
     after,
+    cards: texts(withAttribute(element, "data-card")),
   };
 }
 

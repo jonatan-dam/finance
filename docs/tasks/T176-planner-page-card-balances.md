@@ -49,14 +49,19 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** the part of T175 was compared with the code of T173 and T174. One gap, in the order of the work: how the required field `cards` passes the type check in the tests phase. It is closed in § Card balances and W149; the criteria
-  are copied here. Commit: `T176: hand-off spec`.
-- **Next step:** the spec gate, then the tests phase: `types.ts` with `cards?:` in the stub, the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names, and tests for W140 to W150. The test that `cards` is
-  required can use `typeErrors` of `tests/helpers/type-check.ts`.
-- **Failing checks:** `pnpm format:check`: one error, "permission denied" on `.mcp.json`, a placeholder of the AI sandbox that is not in the repository; no other finding. `public:check` and `fixtures:check` pass. Types, lint and tests were
-  not run: only Markdown files changed.
-- **Files changed:** `src/planner-web/SPEC.md`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
+- **Phase and state:** tests phase in progress: stub, helpers and tests are written, but not proven yet. In the first run of the proof the tests of the changed files passed and lint found one error in a test. That is corrected, and the proof was not run again, so no fault has been tried yet.
+- **Done:** the types `CardBalance` and `ShownCard`, and `cards?:` in the stub; the two changes to `tests/helpers/planner-web-stored.ts` that § Card balances names; the tests below. Commit: `T176: hand-off tests`.
+  - `planner-web.cards.test.ts`: W140 to W145, with the examples S10 and S11 on the list page.
+  - `planner-web.cards-compare.test.ts`: W146, W147 (example S12), and the escaping in W149.
+  - `planner-web.cards-startup.test.ts`: W148 (example S13) and stderr in W149, with a synthetic store.
+  - `planner-web.cards-properties.test.ts`: W150, and the types and the log in W149.
+  - Already covered by approved tests: the exports of `index.ts` (`planner-web.exports.test.ts`), and that only `run.ts` imports `src/planner-baseline` (`planner-web.stored-properties.test.ts`); both W149.
+- **Next step:** run `pnpm test:prove` in the background (it can take many minutes; what it needs is ready in `.scratch/`) and correct what it names. When it prints `Proof: ...`, add that line here, run `pnpm typecheck` and
+  `pnpm fixtures:check`, commit, and end as done.
+- **Failing checks:** `pnpm test:prove` was `NOT PROVEN` for that lint error, which is corrected since. The new tests fail on the stub, as they must. `pnpm format:check` has one error in the AI sandbox, "permission denied" on `.mcp.json`, a
+  placeholder that is not in the repository. `pnpm typecheck` and `pnpm fixtures:check` pass.
+- **Files changed:** `src/planner-web/types.ts`, `src/planner-web/planner-web.cards.test.ts`, `src/planner-web/planner-web.cards-compare.test.ts`, `src/planner-web/planner-web.cards-startup.test.ts`,
+  `src/planner-web/planner-web.cards-properties.test.ts`, `tests/helpers/planner-web-cards.ts`, `tests/helpers/planner-web-stored.ts`, `docs/tasks/T176-planner-page-card-balances.md`, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from the part of T175 and writes no new rules, unless that part has a gap. [U]

@@ -120,6 +120,23 @@ export type BaselineRest = {
   })[];
 };
 
+/** What the bank says is owed on a card. `day` is the day on which it was fetched. `owed` below 0: the bank owes the user of the app. */
+export type CardBalance =
+  | {
+      readonly kind: "balance";
+      readonly accountId: string;
+      readonly day: IsoDate;
+      readonly owed: Money;
+    }
+  | {
+      readonly kind: "unknown";
+      readonly accountId: string;
+      readonly reason: "not-configured" | "balance-includes-pending" | "no-balance";
+    };
+
+/** A card balance as the page shows it. `label` is the `nickname` of the account, `onBudget` its `on_budget`. */
+export type ShownCard = CardBalance & { readonly label: string; readonly onBudget: boolean };
+
 /** Why there is no baseline although the file was fine. `id` is an id from the config or the baseline file. */
 export type StoredBaselineProblem =
   // `BaselineDataError`, the error of `readBaselineData`
@@ -144,6 +161,11 @@ export type StoredBaselineView = {
   readonly rest: BaselineRest | null;
   /** `days` is `old_after_days`. A day before `oldBefore` (`YYYY-MM-DD`, today minus `days`) is old. */
   readonly age: { readonly days: number; readonly oldBefore: string };
+  /**
+   * (T175) One per configured credit card, in config order; empty without one. For show only, never in `plan` (§ Card balances).
+   * Optional only in this interface stub: the implement phase of T176 makes it required.
+   */
+  readonly cards?: readonly ShownCard[];
 };
 
 /** Builds the baseline from the stored data and the parsed baseline file. Only reads. */
