@@ -56,8 +56,15 @@ the criteria.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits at the tests gate.
-- **Done in the tests phase:** the types of § Types of parsing and profiles, stubs of the three functions and the three constants (the constants are empty lists), and tests for SP1 to SP11 with the
+- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Done in the plan phase:** `docs/tasks/T180-plan.md`, 6 steps, with one open question (the SPEC-QUESTION below) and its recommended answer. Commit: `T180: hand-off plan`.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** on the stubs 276 tests of `src/adapters/sb1` fail, as they must, and 975 pass; `pnpm typecheck` passes. The rest of `pnpm check` was not run in the plan phase, because only text changed.
+- **Files changed in the plan phase:** `docs/tasks/T180-plan.md`, `docs/STATUS.md`, this file.
+- SPEC-QUESTION: What does `checkBank` give for a profile with `pending_has_stable_id` true and no `stable_id_field`? The table of § Profiles says "only `false`", but none of the six steps refuses it. No test covers it. Recommended: no check of its own, because the config already refuses such a profile.
+
+Earlier, in the tests phase:
+- **Done:** the types of § Types of parsing and profiles, stubs of the three functions and the three constants (the constants are empty lists), and tests for SP1 to SP11 with the
   examples P1 to P9 and every invariant. Commit: `T180: hand-off tests`. The tests, all in `src/adapters/sb1`:
   - `sb1.parse.shape.test.ts`: SP1 (P1, the ends of `rowLimit`, any texts, and the texts that the reader of T177 makes).
   - `sb1.parse.items.test.ts`: SP2 (P2), SP3 (P3, and the ends of the range of `Money`) and SP4 (P4).
@@ -72,12 +79,10 @@ the criteria.
   - `sb1.wiring.test.ts` (approved, changed as the SPEC says): SP11, the names that `index.ts` exports. Its tests on imports, `node:fs`, the global `fetch` and the fixtures cover the new files as they are.
 - Proof: 280 tests in 11 files pass with the throwaway implementation. Shown to fail: 268 on the stubs, 2 on 28 deliberate faults, 4 by the type check only. Not checked (names that existed before): 6.
   Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** on the stubs the new tests fail, as they must. The proof ran all tests of the repository and found no failure that the base commit does not have too (known: B11 and B14 in
+- **Checks in the tests phase:** on the stubs the new tests fail, as they must. The proof ran all tests of the repository and found no failure that the base commit does not have too (known: B11 and B14 in
   `src/actual-sync`, in the AI sandbox only). `pnpm typecheck`, `lint`, `fixtures:check`, `public:check` and `secrets:scan` pass. `pnpm format:check` finds nothing to format, but reports a file
   that the AI sandbox puts in the folder.
 - **Files changed in the tests phase:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the eleven test files above, `tests/helpers/sb1-parse.ts`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: What does `checkBank` give for a profile with `pending_has_stable_id` true and no `stable_id_field`? The table of § Profiles says "only `false`", but none of the six steps refuses it. No test covers it. Recommended: no check of its own, because the config already refuses such a profile.
 
 Earlier, in the spec phase:
 - **Done:** the criteria SP1 to SP11 are copied here, unchanged. The SPEC says in § Fetching that a list of accounts that is JSON but nested too deeply gives "json" for the balance, and the lines that
@@ -110,6 +115,11 @@ Decided in the tests phase, in an unattended run:
   number matters. [U]
 - The set `TECHNICAL` in `sb1.invariants.test.ts` is unchanged: the SPEC lets it grow only if `data/` has one of the three years as a value, and none was found. [L] (searched on 2026-12-30)
 - Cases beyond the examples follow from the text of § Parsing and § Profiles, for example a year of five digits, `rowLimit` `1e2`, and `currencyAmount` beside an empty `currencyCode`. [U]
+
+Decided in the plan phase, in an unattended run:
+- The parser uses the reader for number texts of T177, and `isObject` becomes false for a `JsonNumber`. No behaviour of the login or the reader changes. [V] (all uses in the module read on 2026-12-30)
+- The range of the days is a pattern on the finished day, so no year stands as a number in the code and `TECHNICAL` does not grow. [V] (tried on Node.js 26.13.1 on 2026-12-30)
+- `checkBank` gets no check of its own for `pending_has_stable_id` without a `stable_id_field`. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, before the first import: the points of § Open questions of parsing, the sign of money out first. Only the rule is reported,
