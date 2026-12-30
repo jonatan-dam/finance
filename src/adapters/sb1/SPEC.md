@@ -414,9 +414,8 @@ Follow-up tasks, in the order in which they must be built:
 - Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
 - Specified in T181 and built by T182: `src/ingest/SPEC.md` § Incomplete answer. The batch is imported, `importedTo` stays where it is, and the outcome of the run
   says so (§ Incomplete answers).
-- Specified in T183: `src/ingest/SPEC.md` § SB1 route, a `BankRoute` on `Sb1Reader`. It settles the quota (with the table of § Requests and answers, Number of requests), which
+- Specified in T183 and built by T184: `src/ingest/SPEC.md` § SB1 route, a `BankRoute` on `Sb1Reader`. It settles the quota (with the table of § Requests and answers, Number of requests), which
   `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
-- Follow-up task: Ingest: route for the SB1 adapter (T184). The code of that section.
 - Follow-up task: Import command: banks on the SB1 route (spec T185, then code). Until then their accounts are `no-route`. That task
   makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
   tests in that module that expect `no-route` for a bank with the adapter `sb1`.
