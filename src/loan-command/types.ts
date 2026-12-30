@@ -12,7 +12,7 @@ export type LoanCommandIo = {
   readonly factsPath: string;
   /** Whether stdout is a terminal. `show` prints amounts and days only when it is. */
   readonly stdoutIsTerminal: boolean;
-  /** Whether stdin and stdout are both a terminal. `enter` and `withdraw` need it. */
+  /** Whether stdin and stdout are both a terminal. `enter`, `withdraw` and `year-end` need it. */
   readonly interactive: boolean;
   /** Writes one line to stdout. */
   readonly out: (line: string) => void;
