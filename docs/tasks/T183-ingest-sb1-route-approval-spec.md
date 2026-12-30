@@ -66,7 +66,7 @@ From `src/ingest/SPEC.md` § SB1 route, which has the full rules, the tables and
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § SB1 route in `src/ingest/SPEC.md` is no longer a draft: types, overlap, access token, errors, consent id, quota, SX1 to SX12, RX1 to RX9 and the approved tests that T184 may
   change. The lines about it in the other SPECs and in `src/ingest/CLAUDE.md` follow. Commit: "T183: hand-off spec".
 - **Next step:** the spec gate; after the merge T184 (code), and T185 (spec of the import command).
