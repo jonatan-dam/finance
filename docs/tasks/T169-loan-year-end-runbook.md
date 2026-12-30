@@ -37,7 +37,7 @@ changes.
 - [ ] The new text holds no real amount, lender, account number, date of a person or path of a machine. Only the files in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 4 steps of `docs/tasks/T169-plan.md`, with the text of the plan (commit "T169: runbook describes the year-end check").
 - **Next step:** review and merge gate.
 - **Failing checks:** `pnpm check` stops at `test`, where only B11 and B14 fail (9 tests), which fail in the AI sandbox only. `typecheck`, `lint` and `format:check` run before it and passed; `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` were run by themselves and pass.
