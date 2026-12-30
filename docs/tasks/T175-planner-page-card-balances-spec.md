@@ -63,7 +63,7 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Card balances. View V and
 - [ ] W150 Property tests (fast-check) check both invariants marked T175 in § Invariants, over lists of 0 to 6 cards of every kind.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done, after a repair for round 1 of the spec gate; waits for the spec gate (round 2).
+- **Phase and state:** merge gate: status written as merged
 - **Repaired (S5 and S6):** in `src/planner-web/SPEC.md` the table of display forms, the rule on signs and "All amounts are `formatMoney`" have the exception for a card balance. The same search found two more places, also
   amended: "What is old", and the note, where "a balance" could be read as that of a card. All of them, and the invariant on money values, are named in the list "Existing rules and approved tests that change".
   Commit: `T175: hand-off spec`.
