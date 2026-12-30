@@ -76,10 +76,14 @@ From `src/import-command/SPEC.md` § Banks on the SB1 route, for the code task. 
       request outside the machine. Every example passes as a test, property tests check the invariants below, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** spec phase done; repaired after round 1 of the spec gate, waits for round 2.
+- **Repaired:** the gate named three places that were missing from § Approved text and tests that change. The list of names in `src/consent-command/SPEC.md` § Imports and disk and the open question on
+  `never tried` in `src/check-command/SPEC.md` are amended and in the table; IC9 is in the table with a pointer at the rule. A new search, with more wordings, also found: § Input of the run, § Input from
+  outside and the comment on `accountLine` (import command); § Out of scope of the check command and of the alerts; two notes in `src/ingest/SPEC.md`; one more rule in `src/import-command/CLAUDE.md`.
+  No behaviour and no criterion changed.
 - **Done:** `src/import-command/SPEC.md` § Banks on the SB1 route (anchor `sb1-banks`), IB1 to IB12 and IX1 to IX15, with the table of approved text and tests that change. Pointers at the rules that
   change, and in the specs that named this task. No code. Commit: `T185: hand-off spec`.
-- **Next step:** the spec gate; after the merge a new task for the code, "Import command: import the banks on the SB1 route".
+- **Next step:** round 2 of the spec gate; after the merge a new task for the code, "Import command: import the banks on the SB1 route".
 - **Failing checks:** none. `pnpm check:fast` (no test is affected), `pnpm public:check` and `pnpm secrets:scan` pass. `pnpm format:check` stops only at `.mcp.json`, a file that the AI sandbox puts there
   and that is not in the repository. The full `pnpm check` was not run in this session.
 - **Files changed:** `src/import-command/SPEC.md`, `src/import-command/CLAUDE.md`, `src/ingest/SPEC.md`, `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/check-command/SPEC.md`,
@@ -107,6 +111,8 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 - An incomplete answer is shown after the counts, as `incomplete` and the reasons, with exit code 2. [U]
 - The longest time after a stop signal is 124 s with the example config, less than the 1632 s of the other route, so `TimeoutStopSec=30min` stays and no follow-up is needed. [L] (worked out from the specs)
 - The text that becomes wrong stays until the code task, with a pointer, because it describes the command as it is now. H9 of the check command is amended now, because its new wording holds before and after. [U]
+- After round 1 of the spec gate: text of other modules is amended now where one wording holds before and after the code (§ Imports and disk of the consent command, the open question on `never tried`, two notes in the
+  ingest SPEC). The rest stays in the table for the code task. [U]
 - A fact that the aggregator needs still refuses the whole command, also for SB1 banks: the task keeps the aggregator's behaviour as it is. [U]
 - No new fact, config option or ADR. [U]
 

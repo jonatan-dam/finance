@@ -415,7 +415,7 @@ consents are saved with `consents.save`. No test uses the internet, a real key o
       after the repair of the config imports it.
 - [ ] IC9 Every line of `out` and `err` has a form of §Output or §Messages. The accounts of the run come first, in the order of
       banks and accounts in the config, each line written before the first request of the next account; then come the accounts
-      without a route. When the command is neither refused nor ended by an exception, each configured account has exactly one
+      without a route (with § Banks on the SB1 route: those of the banks that were left out). When the command is neither refused nor ended by an exception, each configured account has exactly one
       line. With markers in amounts, descriptions, the `uid`s, the consent id, the session id, the credentials, the error
       texts of the answers, the arguments, the institution and every path but that of the config file, no line holds a marker.
 - [ ] IC10 The exit code follows §Exit codes: 0 for each of `not-due`, `daily-limit`, `paused`, `busy` and a complete import,
@@ -827,7 +827,8 @@ The code task changes these: the text when it brings the sections above up to da
 
 | Text | Change |
 |---|---|
-| § Purpose, "a bank on the route"; § Order of a command, steps 3, 4 and 10 | both adapters have a route; § Which banks, facts and secrets |
+| § Purpose, "a bank on the route"; § Order of a command, steps 3, 4 and 10; § Input of the run, row `banks` | both adapters have a route, and the banks come from § One bank and § One SB1 bank; § Which banks, facts and secrets |
+| the comment on `accountLine` (`bankProblem`) in § Import command; § Input from outside | also steps 2 to 4 of § One SB1 bank. A fact, setting, secret or stored access that only an SB1 bank needs is a problem of that bank; its answers give an outcome of the account |
 | `ImportCommandIo` in § Import command; § Imports and disk; § Entry file, step 5 | the new field; the lists of allowed imports and names |
 | § Accounts without a route | only the banks that were left out, no `no-route`; its new title is "Accounts that are not in the run" |
 | § Output, § Exit codes | `no-route` goes; the forms of § Lines and exit codes of the SB1 route come in |
@@ -835,12 +836,16 @@ The code task changes these: the text when it brings the sections above up to da
 | IC1, IE1, IE11 | the lists of imports, names and fields (IB1, IB12) |
 | IC2 | its facts of `aggregatorOptions` refuse only with an account at an aggregator bank |
 | IC3 | accounts only at an SB1 bank no longer end the command; the part without any account stays |
+| IC9 | "then come the accounts without a route" becomes "then come the accounts of the banks that were left out"; a line can also have a form of this section (IB6, IB11) |
 | IC5, IC6, and the invariants on `GET` requests and on the `uid` | for aggregator banks. An SB1 bank has the `POST` too, and its row of `bank_consents` changes at a refresh |
 | IE3 | the case with accounts only at another route goes. In its place: with accounts only at an SB1 bank, a secrets directory inside the repository gives 1 and only the message for that directory. So the two run facts of the repository have the right form, and the command still ends before the store is opened |
 | N7 | `bank-a` has no `adapters.sb1`: stdout `acc-001: skipped, bank-problem` and then the two lines of N1, because the bank is now in the run and first in the config; stderr `bank-a: adapters.sb1 is not set`; exit code 2 |
 | § Config options, § Out of scope, § Open questions (the first one) | the fields and facts of this section; the lines about the missing route go |
-| `src/import-command/CLAUDE.md` | "only read, through `readBankConsent`"; "an unknown fact is a refusal"; the lists of imports and names |
-| `src/check-command/SPEC.md` §Output, Imports, and CP6; `src/alerts/SPEC.md` §Import that fails or stops | they speak of an account at a bank without a route. No bank is one any more; an SB1 account that was never fetched stays `never tried`. No code and no result changes |
+| `src/import-command/CLAUDE.md` | "also one without a route"; "only read, through `readBankConsent`"; "an unknown fact is a refusal"; the lists of imports and names |
+| `src/check-command/SPEC.md` §Output, Imports, CP6, and § Out of scope ("whether its bank has a route"); `src/alerts/SPEC.md` §Import that fails or stops (the comment on `AccountImport`, and step 1 of "What the alert command does with it") and § Out of scope ("an account at a bank without a route") | they speak of a bank with or without a route, and the first names § Accounts without a route by its title. No bank is without one any more; an SB1 account that was never fetched stays `never tried`. No code and no result changes; the comment in `src/alerts/types.ts` stays true |
+| `src/check-command/SPEC.md` § Open questions, `never tried` | amended in T185: the import command tells why nothing was fetched, which holds before and after |
+| `src/consent-command/SPEC.md` § Imports and disk | amended in T185: the six names that this module may use from then on. CC1 and its test stay: they check what the consent command imports and exports, and it exports all six already |
+| `src/ingest/SPEC.md` § Open questions (where a run gets consent and links), and the row on `output.test.ts` in § Incomplete answer | amended in T185: `readSb1Consent` for an SB1 bank; the line of an account shows `incomplete` |
 | `src/check-command/SPEC.md` § Check by hand, H9 | amended in T185: `never tried` is about an SB1 bank without a stored access, which holds before and after |
 
 | Test | Change |
@@ -853,7 +858,7 @@ The code task changes these: the text when it brings the sections above up to da
 | `run.properties.test.ts` | `no-route` leaves the list of cases that must occur. Its SB1 bank has no `adapters.sb1`, so its accounts are `bank-problem` |
 | `entry.start.test.ts` | the case of IE3 |
 | `entry.stand-in.test.ts` | the list of fields of IE11 |
-| `tests/helpers/import-command.ts` | `command` passes `randomBytes`; the forms of lines; the stored consent of an aggregator bank still never changes, and that of an SB1 bank only in a command that gave `http` a request for it. `withBankA` stays as it is |
+| `tests/helpers/import-command.ts` | `command` passes `randomBytes`; the forms of lines; the stored consent of an aggregator bank still never changes, and that of an SB1 bank only in a command that gave `http` a request for it. `withBankA` stays as it is, but for its comment ("on another route") |
 
 ### Invariants of the SB1 route
 

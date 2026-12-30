@@ -640,7 +640,9 @@ Details (T077):
 The module imports only the index files of `src/core`, `src/config`, `src/facts`, `src/secret-refs`, `src/store` and
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. Only `main.ts` also
 imports the index file of `src/terminal` (T149). The import command (`src/import-command`) may import this module's
-`index.ts` for `readBankConsent` and `aggregatorOptions`. The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
+`index.ts` for `readBankConsent` and `aggregatorOptions`; from the task on that builds § Banks on the SB1 route of
+`src/import-command/SPEC.md` (T185), for exactly six names: these two, `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions`
+and `sb1ReaderOptions`. The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
 `readBankConsent` only. Nothing else imports it. From T155 on, the module may also import `src/adapters/sb1/index.ts`, for
 § Login on the SB1 route; `main.ts` does not.
 
@@ -1999,6 +2001,7 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
   `Sb1AccessError` to its own outcomes. Specified in T183 (`src/ingest/SPEC.md` § SB1 route). T182 (§ Incomplete answer there) is built before it.
 - Follow-up task: Import command: import the banks on the SB1 route (adapter). Specified in T185 (`src/import-command/SPEC.md` § Banks on the SB1 route). It uses `readSb1Consent`,
   `refreshSb1Access`, `sb1LoginOptions` and `sb1ReaderOptions`, and changes the lines in its SPEC and `CLAUDE.md` that allow only two names of this module.
+  § Imports and disk of this SPEC names the six already (T185).
 - Follow-up task: Runbook for the SB1 personal client (adapter), with the checks by hand of these commands and how the access is ended at the bank.
 
 Not planned here:

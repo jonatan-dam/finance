@@ -929,7 +929,8 @@ Not part of the command:
   §Balance that does not match) [U]. Only its line shows it.
 - A terminal can keep what it shows, for example in its scroll-back or in a recording. The options cannot prevent that; the check
   for a terminal only keeps amounts and days out of files and pipes [U].
-- `never tried` does not say whether the bank of the account has a route in the app [U]. The import command does.
+- `never tried` does not say why nothing was fetched for the account, for example that its bank has a problem or no consent [U]. The
+  account's line in the import command does (amended in T185).
 - `--show-imports` shows up to which day an account is imported, but not whether that is too long ago, nor that a stored response still
   waits for its import [U]. The user of the app compares the day with today's.
 - A state that is not valid, of an account without balance check settings, is seen only with `--show-imports`; without it the exit code

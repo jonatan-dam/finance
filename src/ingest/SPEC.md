@@ -1285,7 +1285,8 @@ Dedup and pending to booked (T004, T019, T024):
   window uses local days. Just after local midnight, `to` can be one day ahead of UTC. Whether a bank refuses that is
   unknown [?]; the overlap covers the missing hours either way (T064).
 - Settled in T070 [U: decision, owner]: a renewal links the new uids to the same account ids, and the run gets each bank's
-  consent and links from `readBankConsent` (`src/consent-command/SPEC.md`). The run depends only on account ids (T064).
+  consent and links from `readBankConsent` (`src/consent-command/SPEC.md`), or from `readSb1Consent` for a bank on the SB1
+  route (T183, T185). The run depends only on account ids (T064).
 - Settled in T068 [U: decision, owner]: the route's method is named `fetchAccount`, because the approved boundary test
   (D18) refuses the text `fetch(` in every ingest source. That check stays as it is.
 - Settled in T068 [U: decision, owner]: a response that arrives after a newer one was stored is kept but not imported
@@ -1436,7 +1437,7 @@ The tests use a stand-in for a route and a real store in a temporary directory. 
 |---|---|
 | `src/ingest/route.test.ts` (keys of the parse result), `import-stored.*.test.ts`, `import-run.*.test.ts` (whole outcomes) | their routes give no reasons, so both results have the keys they had |
 | `src/ingest/dedup.boundaries.test.ts`, `dedup.amounts.test.ts`, `imported-day.test.ts` (lists of exports) | no new name |
-| `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. The line of an account does not show `incomplete` yet, and no route that the command makes gives it |
+| `src/import-command/output.test.ts` and `src/import-command/output.ts` | they compile unchanged. In T182 the line of an account does not show `incomplete`, and no route that the command makes gives it; § Banks on the SB1 route of `src/import-command/SPEC.md` (T185) changes both |
 | `src/alerts`, `src/check-command`, `src/reconcile`, `src/push-command`, `src/loan-command`, `src/loans`, `src/planner-baseline` | neither their code nor the form of what they read changes, and no test there has an incomplete answer. That is about the tests only: after an incomplete answer some of their rules can give a wrong result, and "What it means for the readers" names each one |
 
 The helpers `fakePages`, `fakeBatch` and `fakeRoute` in `tests/helpers/import-stored.ts`, and those in `tests/helpers/import-run.ts`, may take reasons as an option.
