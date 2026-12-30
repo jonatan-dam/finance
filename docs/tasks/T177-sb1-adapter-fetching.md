@@ -81,6 +81,7 @@ From `src/adapters/sb1/SPEC.md` § Acceptance criteria of fetching. The examples
 - **Files changed in the tests phase:** `src/adapters/sb1/index.ts`, `src/adapters/sb1/types.ts`, the ten test files above, `tests/helpers/sb1-reader.ts`, `fixtures/adapters/sb1/fetching.json`, `docs/STATUS.md`, this file.
 - SPEC-QUESTION: Is an encoded dot segment (`%2e%2e`) in the path of `accountsRequest` or `transactionsRequest` refused too? The SPEC names only `.` and `..`, but `URL` reads the encoded forms the same way. No test covers it. Recommended: refuse them, in any mix of capitals.
 - SPEC-QUESTION: May a `name` end with a space when the cut to 40 code points falls just after one? The SPEC trims before it cuts. No test covers it. Recommended: keep the order of the SPEC and allow it.
+Follow-up task: SB1 adapter: bring the SPEC or the code in line on a balance answer that is valid JSON but nested too deeply to read (the code gives "json"; `src/adapters/sb1/SPEC.md` § Fetching gives "json" only for a body that is not JSON). Recommended: say it in the SPEC.
 
 ## Decisions and assumptions (with labels)
 - The section is approved and has 12 criteria, SF1 to SF12. The spec phase copies them and does not add any. [V] (read in `src/adapters/sb1/SPEC.md`)
