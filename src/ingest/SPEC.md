@@ -1187,8 +1187,8 @@ Schedule (T064). T064 is a spec only; each follow-up task is tested and merged o
 - Reading the day up to which an account is imported, for the balance check: T088 (§Imported day), and how far its import
   has come: T105 (§Import progress). Not part of them: any other part of the fetch state for other modules, and a change to
   the state, its checks or the rules of an import.
-- A route for the SB1 adapter. Of that adapter the login and fetching are specified (`src/adapters/sb1/SPEC.md`, T133 and T160), and parsing
-  is only a draft; its § Out of scope has the order of the follow-up tasks, the route among them. An answer on that route can be incomplete: its items are imported, but `importedTo`
+- A route for the SB1 adapter. Of that adapter the login, fetching and parsing are specified (`src/adapters/sb1/SPEC.md`, T133, T160 and T179);
+  its § Out of scope has the order of the follow-up tasks, the route among them. An answer on that route can be incomplete: its items are imported, but `importedTo`
   must then stay where it is. `BankRoute` and §Import of a stored response have no rule for that yet; the spec of the route adds it.
 - An event or alert for a failed run, an expiring consent or a stored event (alerts), and the balance check
   (`src/reconcile/SPEC.md` §Balance check, T085). An account whose import fails or stops for too long gets an alert by
@@ -1215,9 +1215,9 @@ Dedup and pending to booked (T004, T019, T024):
 
 ## Open questions
 
-- Which source fields are stable enough for dedup per route [?] (T005; `src/adapters/sb1/SPEC.md` § Profiles, T160). The aggregator route has
-  no default profile. For the SB1 route a draft there proposes day and amount, because no id and no text is known to be stable; a follow-up
-  spec task settles it before the first import on that route.
+- Which source fields are stable enough for dedup per route [?] (T005; `src/adapters/sb1/SPEC.md` § Profiles, T179). The aggregator route has
+  no default profile. The default profile of the SB1 route has day and amount, because no id and no text is known to be stable there; the user of
+  the app checks by hand what is still unknown, before the first import on that route.
 - Resolved [V] (fact `enable_banking.pending_id_stable_on_booking`, checked 2026-12-10): on the
   aggregator route, `entry_reference` stays the same from pending to booked, and is set on pending
   items, only when the bank keeps its id; otherwise pending items carry no `entry_reference`.

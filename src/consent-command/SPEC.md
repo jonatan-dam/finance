@@ -1990,7 +1990,7 @@ Follow-up tasks, in the order in which they must be built. Those marked (adapter
 - Follow-up task: SB1 adapter: fetching (spec) (T160) (adapter).
 - Follow-up task: SB1 adapter: fetching (T177) (adapter). Its list of accounts is what `give` needs.
 - Follow-up task: Consent command: give on the SB1 route (T178). SL10 to SL12 and SL14 to SL16, with § Options of the reader and § Details of give.
-- Follow-up task: SB1 adapter: parsing and profiles (spec) (adapter). `give` does not wait for it.
+- Follow-up task: SB1 adapter: parsing and profiles (spec) (T179) (adapter). `give` does not wait for it.
 - Follow-up task: SB1 adapter: parsing and profiles (adapter).
 - Follow-up task: Ingest: route for the SB1 adapter (spec, then code) (adapter). It takes the consent, the links and a function that gives the access token, and maps
   `Sb1AccessError` to its own outcomes.
