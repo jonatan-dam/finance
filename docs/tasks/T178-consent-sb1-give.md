@@ -67,7 +67,7 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - [ ] The property tests of § Invariants of this section with the command `give` in the sequences, among them the four that T178 adds.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase in progress: all tests but the property tests are written; not proven yet.
+- **Phase and state:** tests phase done: all tests are written and proven.
 - **Tests written:**
   - `sb1-reader-options.test.ts`: SL14 (Q1 to Q8).
   - `sb1-give.examples.test.ts`: SL10 (W1, W2, W9, W10, W12, W15, the address, the pastes, the questions, the saves).
@@ -77,18 +77,18 @@ of the reader and § Details of give (T178). The full text of each criterion is 
   - Changed as the SPEC's table says: `consent-command.exports.test.ts` (CC1), `give.refusals.test.ts` (CC2: `bank-a` left the list),
     `sb1-commands.test.ts` (the block "SL13 give for an SB1 bank" is gone), and the helpers `consent-give.ts`, `consent-sb1.ts` and
     `consent-sb1-commands.ts`; new helper `consent-sb1-give.ts`, which has the examples as data.
-- **Next step (tests phase):** 1. write `sb1-give.properties.test.ts`: § Invariants of this section with `give` in the sequences, among them the
-  four that T178 adds; `sb1-commands.properties.test.ts` stays as it is and is the pattern. 2. Run `pnpm test:prove` until it prints `Proof:`
-  and add that line here. 3. Bring `docs/STATUS.md` up to date (it still says that the spec gate is next).
-- **Failing checks (tests phase):** `pnpm test:prove` gives no `Proof:` line yet. In its last run before this hand-off every new test passed, and
-  lint then stopped it; whether each test can also fail has not been shown yet.
-- **Before this phase:** the spec phase, below.
-- **Done:** `T178: hand-off spec`: the five open points of the goal are settled in § The commands for an SB1 bank, § Options of the reader and § Details of give (T178); SL10 to SL13 brought up to date, SL14 to SL16, the
-  examples Q1 to Q8, W9 to W17, R20, R21 and F16 to F18 added, W1 to W3 corrected.
-- **Next step:** the tests phase, with the approved tests and helpers that § Existing rules and tests that change gives to "Give (T178)".
-- **Failing checks:** none found. `pnpm public:check` passes. `pnpm format:check` only reports an unreadable `.mcp.json`, a placeholder of the sandbox that is not in the repository. No tests were run: only
-  documents changed.
-- **Files changed:** `src/consent-command/SPEC.md`, `src/consent-command/CLAUDE.md`, `src/adapters/sb1/SPEC.md`, `docs/STATUS.md`, this file.
+  - `sb1-give.properties.test.ts`: § Invariants of this section with `give` in the sequences of two processes, among them the four that T178 adds,
+    when any one request or save fails. `sb1-give.ends.properties.test.ts`: the same after a stop, an exception or a process that ends. What
+    holds is checked in the new helper `tests/helpers/consent-sb1-sequences.ts`. `sb1-commands.properties.test.ts` stays as it is.
+- **Proof:** 287 tests in 10 files pass with the throwaway implementation. Shown to fail: 127 on the stubs, 23 on 8 deliberate faults, 0 by the
+  type check only. Not checked (names that existed before): 137. Slow (over 1 s): the two property tests (7.3 s and 5.3 s), each with a time
+  limit of its own.
+- **Done:** `T178: hand-off spec` (the five open points of the goal are settled in the SPEC), `T178: hand-off tests` (twice).
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** none. `pnpm test:prove`, `pnpm typecheck` and `pnpm fixtures:check` pass. `sb1ReaderOptions` and `give` for an SB1 bank are not
+  built yet, so on the stub alone the new tests fail, as they should.
+- **Files changed in this phase:** the test files and helpers above, `fixtures/consent-command/sb1.json`, `src/consent-command/index.ts`,
+  `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - No missing fact holds up building: the tests use synthetic facts, invented tokens and a fake bank. While `sb1.personal_client.api.login_scope` is unknown, `sb1LoginOptions` refuses, so with the real
@@ -113,6 +113,12 @@ of the reader and § Details of give (T178). The full text of each criterion is 
 - Spec phase: a stop signal that came during the exchange is read before the list of accounts is asked for, so no request is sent whose answer would not be used. [U]
 - Spec phase: the row limit in a fact is a text of 1 to 9 digits, because its placeholder has the unit `text`. [U]
 - Spec phase: `sb1-commands.test.ts` and `consent-command.exports.test.ts` join the approved tests that change, because they say that `give` refuses the bank and which names are exported. [V] (read in both)
+- Tests phase: in the property tests the clock moves by at most 11 minutes at a time while a `give` that has asked a question is running. The note before
+  the exchange has one day to spare, so a clock that jumps by days during an exchange is outside what the SPEC promises. [U]
+- Tests phase: the fake bank of the property tests ends the earlier logins at a new one, or does not, because that is unknown (fact
+  `sb1.personal_client.api.new_login_effect`). [U]
+- Tests phase: a refresh token that is saved in step 4 of `give` after a `revoke` counts as "the next login" in the invariant about `revoke`: the login
+  was then saved after it, and step 6 gives a conflict. [U]
 
 ## Before first use
 - Only by the user of the app, on the production machine and outside this repository, once the scope and the row limit are known facts: a first login, a renewal, and whether the accounts keep their keys
