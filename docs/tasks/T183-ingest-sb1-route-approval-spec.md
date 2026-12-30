@@ -99,3 +99,6 @@ Decided in the spec phase, in an unattended run; each choice is the recommended 
 
 ## Before first use
 - By the user of the app, outside this repository: read in the agreement for the API whether automatic calls without the user are allowed. Only the rule is reported.
+- By the user of the app, outside this repository: in the developer portal or at the first calls, check whether a 429 has a `retry-after` header and whether the token address has a quota of its own. Only the rule is
+  reported.
+- By the user of the app, outside this repository: find out whether the quota is counted for each client. Only the rule is reported.
