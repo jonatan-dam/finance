@@ -56,12 +56,18 @@ the criteria.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done in the plan phase:** `docs/tasks/T180-plan.md`, 6 steps, with one open question (the SPEC-QUESTION below) and its recommended answer. Commit: `T180: hand-off plan`.
-- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
-- **Failing checks:** on the stubs 276 tests of `src/adapters/sb1` fail, as they must, and 975 pass; `pnpm typecheck` passes. The rest of `pnpm check` was not run in the plan phase, because only text changed.
-- **Files changed in the plan phase:** `docs/tasks/T180-plan.md`, `docs/STATUS.md`, this file.
-- SPEC-QUESTION: What does `checkBank` give for a profile with `pending_has_stable_id` true and no `stable_id_field`? The table of § Profiles says "only `false`", but none of the six steps refuses it. No test covers it. Recommended: no check of its own, because the config already refuses such a profile.
+- **Phase and state:** implement phase done; all 6 steps of the plan are built.
+- **Done:** the three functions and the three constants, for SP1 to SP11. Commits: `T180: shared readers for the parser`, `T180: names of the fields and the day of an instant`, `T180: the profile of a bank`,
+  `T180: the balance of a stored answer`, `T180: the transactions of a stored answer`.
+- **Next step:** the review of the branch.
+- **Failing checks:** `pnpm check` as one command was not run, because in the AI sandbox it stops at the known failures; its parts were run by themselves. `pnpm test src/actual-sync`: 9 tests of B11 and B14 fail,
+  known to fail in the AI sandbox only (1123 pass). `pnpm format:check` finds nothing to format, but reports `.mcp.json`, which the sandbox puts in the folder. Everything else passes: all 1251 tests of
+  `src/adapters/sb1`, the 17451 tests outside `src/actual-sync`, `typecheck`, `lint`, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check`.
+- **Files changed:** in `src/adapters/sb1`: `accounts-answer.ts`, `day.ts`, `fields.ts`, `index.ts`, `json.ts`, `parse.ts`, `profiles.ts`; `docs/STATUS.md`, this file.
+- SPEC-QUESTION: What does `checkBank` give for a profile with `pending_has_stable_id` true and no `stable_id_field`? The table of § Profiles says "only `false`", but none of the six steps refuses it. Built as the plan recommends and untested: no check of its own, so the profile comes back unchanged, because the config already refuses such a profile.
+
+Earlier, in the plan phase:
+- **Done:** `docs/tasks/T180-plan.md`, 6 steps. Commit: `T180: hand-off plan`.
 
 Earlier, in the tests phase:
 - **Done:** the types of § Types of parsing and profiles, stubs of the three functions and the three constants (the constants are empty lists), and tests for SP1 to SP11 with the
@@ -120,6 +126,9 @@ Decided in the plan phase, in an unattended run:
 - The parser uses the reader for number texts of T177, and `isObject` becomes false for a `JsonNumber`. No behaviour of the login or the reader changes. [V] (all uses in the module read on 2026-12-30)
 - The range of the days is a pattern on the finished day, so no year stands as a number in the code and `TECHNICAL` does not grow. [V] (tried on Node.js 26.13.1 on 2026-12-30)
 - `checkBank` gets no check of its own for `pending_has_stable_id` without a `stable_id_field`. [U]
+
+Decided in the implement phase, in an unattended run:
+- The plan was followed without a deviation in behaviour. The name of the default balance, "balance", is one constant in `profiles.ts` that `parse.ts` uses too. [V] (read in the code)
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository, before the first import: the points of § Open questions of parsing, the sign of money out first. Only the rule is reported,
