@@ -74,7 +74,7 @@ From `src/planner-web/SPEC.md` § Acceptance criteria, Baseline from stored data
       line. `wire.ts`, `client-files.ts`, `config/example.json` and `package.json` are unchanged.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 7 steps of the plan are finished. W128 to W139 and the four invariants are met.
+- **Phase and state:** merge gate: status written as merged
 - **Done (implement phase):**
   - `T174: work out the current day in day.ts`
   - `T174: load the stored baseline and show its sources on the list page`
