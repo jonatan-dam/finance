@@ -414,11 +414,10 @@ Follow-up tasks, in the order in which they must be built:
 - Built by T180: parsing and profiles. `parseTransactions`, `parseBalance` and `checkBank`, SP1 to SP11.
 - Specified in T181 and built by T182: `src/ingest/SPEC.md` § Incomplete answer. The batch is imported, `importedTo` stays where it is, and the outcome of the run
   says so (§ Incomplete answers).
-- Follow-up task: Ingest: route for the SB1 adapter (spec). `BankRoute` on `Sb1Reader`. It checks the draft of T181 (`src/ingest/SPEC.md` § Draft: SB1 route) and settles:
-  - the quota: how many fetches a day `sb1.personal_client.api.request_limits` allows, with the table of § Requests and answers, Number of requests;
-  - which `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
-- Follow-up task: Ingest: route for the SB1 adapter. The code of that spec, after T182.
-- Follow-up task: Import command: banks on the SB1 route. Until then their accounts are `no-route`. That task
+- Specified in T183: `src/ingest/SPEC.md` § SB1 route, a `BankRoute` on `Sb1Reader`. It settles the quota (with the table of § Requests and answers, Number of requests), which
+  `overlap_days` the route needs (§ The day of a transaction), and what it does after `access-refused`.
+- Follow-up task: Ingest: route for the SB1 adapter (T184). The code of that section.
+- Follow-up task: Import command: banks on the SB1 route (spec T185, then code). Until then their accounts are `no-route`. That task
   makes approved results wrong, and its spec and tests phases change them: § Accounts without a route, IC3, IE3 and N7 of `src/import-command/SPEC.md`, and the
   tests in that module that expect `no-route` for a bank with the adapter `sb1`.
 - Follow-up task: Balance check for accounts on the SB1 route. Which balance and which sign its profile names, the default, and what it does with an item that the
@@ -648,7 +647,7 @@ invented options and answers.
 | `api.accounts_request`, `api.transactions_request` [V] | `accountsRequest`, `transactionsRequest` | a request as below | nothing is fetched |
 | `api.row_limit` [?] | `rowLimit` | an integer ≥ 1 | nothing is fetched, because a cut list could not be noticed |
 | `api.account_id_stable` [?] | `accountKeyStable` | true only for `yes` | false; no refusal |
-| `api.request_limits` [L] | how often the route in `src/ingest` may fetch | description | for that task |
+| `api.request_limits` [L] | how often the route in `src/ingest` may fetch (`src/ingest/SPEC.md` § SB1 route, Quota) | description | no option; no refusal |
 
 The options `maxRetries`, `retryBackoffMs` and `requestTimeoutMs` are the fields of `adapters.sb1` in the config. The fact `api.balance_request` is no longer used.
 
@@ -1083,7 +1082,7 @@ midnight at the start of 2026-03-02 in Norway. In P2 to P5 each value is put in 
 
 - Accounts in another currency than NOK, purchases whose amount may be in another currency, and currency conversion.
 - Credit cards (§ Out of scope, follow-up task).
-- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer; the route is a follow-up task), and with `balance_check` (the balance
+- What a caller does with an incomplete answer and a skipped item (`src/ingest/SPEC.md` § Incomplete answer and § SB1 route), and with `balance_check` (the balance
   check, § Out of scope).
 - Checking an amount against the range of ingest (`src/ingest/SPEC.md` § Amounts), which ingest does itself.
 
