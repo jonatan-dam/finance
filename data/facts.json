@@ -1632,17 +1632,22 @@
     },
     {
       "id": "sb1.personal_client.api.login_scope",
-      "value": "unknown",
+      "value": "none",
       "unit": "text",
       "applies_from": null,
       "applies_to": null,
-      "status": "unknown",
-      "label": "?",
-      "source": null,
-      "checked_on": null,
+      "status": "current",
+      "label": "L",
+      "source": {
+        "title": "SB1 developer portal: guide Create a customer client",
+        "url": "https://developer.sparebank1.no/#/documentation/gettingstarted",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). Both official tutorials log in without a scope (read 2026-12-28), but they do not say that no scope exists, so it is not known whether read-only access can be asked for. The developer portal (read 2026-12-29) logs in without a scope and names none on any page that was read, and its FAQ says that the tokens can be used to transfer money. The owner decided on 2026-12-29 to keep this unknown, so no login starts."
+      "notes": "The value of the scope parameter of the login that gives only read access to accounts and transactions, or exactly 'none' when the login takes no scope; no other text (T133, option scope). 'none' does not mean read-only: the FAQ of the portal says that the tokens can be used to transfer money. This is an accepted risk since 2026-12-31; only the adapter is read-only, not the token. L because the guide has no date and no page says outright that no scope exists: the portal (read by hand 2026-12-31) and both official tutorials (read 2026-12-31, the Python one last changed 2024-03-26) log in without one."
     },
     {
       "id": "sb1.personal_client.api.bank_parameter",
@@ -2021,7 +2026,7 @@
       "checked_on": "2026-12-29",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
+      "notes": "The agreement that a user accepts when creating a client was read by hand on 2026-12-31: it does not mention automatic calls, so it neither allows nor forbids them, and it says that documented limits must not be circumvented. The 60 requests are from the FAQ, last read 2026-12-29. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
       "id": "sb1.personal_client.api.row_limit",
@@ -2031,11 +2036,16 @@
       "applies_to": null,
       "status": "unknown",
       "label": "?",
-      "source": null,
-      "checked_on": null,
+      "source": {
+        "title": "SB1 developer portal: API page Transactions, version 1",
+        "url": "https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422",
+        "publisher": "SB1",
+        "published": null
+      },
+      "checked_on": "2026-12-31",
       "next_check": "2027-01-29",
       "trigger": null,
-      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) gives the type integer (int64) and no default or maximum, so the portal may not state one either; a request after the first login may be the only way to find it."
+      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal (read by hand 2026-12-31) says only 'Maximum number of transactions returned', type integer (int64), and states no default and no maximum. So the documentation does not answer this; an answer of the API after a login, or a written answer from the publisher, may be the only way to find it."
     },
     {
       "id": "sb1.personal_client.api.card_transactions",

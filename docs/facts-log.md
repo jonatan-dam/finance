@@ -1548,6 +1548,29 @@ https://github.com/SpareBank1/sb1-personal-client-python-tutorial) say nothing o
 - To read next: the parts that the portal's page Transactions folds in (the parameter rowLimit, the fields nonUniqueId and
   creditCardIdentifiers, the list of errors) and the fields of an account on the page Accounts, copied by the user of the
   app as on 2026-12-29. What they do not state can only be seen in an answer after the first login.
+
+## 2026-12-31 — reverify sb1.personal_client.api.login_scope sb1.personal_client.api.row_limit sb1.personal_client.api.request_limits
+Checked 2026-12-31 by a reverify-facts session with web access. The session could not read the developer portal
+(https://developer.sparebank1.no/ gave only its title). The portal and the agreement were read by hand on 2026-12-31, and
+the session was given what they say. Only text in quotation marks is a quote. The session itself read the READMEs of the
+two official tutorials, through a fetch tool that gives short quotes.
+- sb1.personal_client.api.login_scope: "unknown"/? -> "none"/L, status current. next_check 2027-01-29 (no trigger).
+  Source: https://developer.sparebank1.no/#/documentation/gettingstarted (SB1, undated), read by hand: the login has no
+  scope. The session read the same in https://github.com/SpareBank1/sb1-personal-client-python-tutorial (newest commit
+  8090f6b, 2024-03-26), whose login address has only response_type, client_id, redirect_uri, finInst and state. Quote:
+  "?response_type=code&client_id=' + client_id + '&redirect_uri=' + redirect_uri". The README of
+  https://github.com/SpareBank1/sb1-open-api-tutorial has the same five parameters and no scope.
+  L and not V: the guide has no date, and no page says outright that no scope exists. The decision of 2026-12-29 to keep
+  this unknown is replaced: that the tokens can also be used to transfer money is now an accepted risk. "none" does not
+  make the token read-only; only the adapter is.
+- sb1.personal_client.api.row_limit: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-31, next_check
+  2027-01-29 (no trigger). Source: https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422 (SB1, page date
+  not noted on 2026-12-31), read by hand. Quote: "Maximum number of transactions returned", type integer (int64). No
+  default and no maximum is stated.
+- sb1.personal_client.api.request_limits: value and L kept, status current. The agreement (SB1, date not noted), read by
+  hand, does not mention automatic calls, and says that documented limits must not be circumvented (not a quote).
+  So whether automatic calls are allowed is still not stated. The 60 requests each hour were not checked again, so
+  checked_on stays 2026-12-29 and next_check 2027-01-29.
 ## 2026-12-29 — reverify tax.yearly_tax.* tax.interest_deduction.{timing,loan_fees,joint_loans} tax.holiday_pay.base (T157 placeholders)
 Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
 quotes and summaries. For a law, the source date is that of the latest amending act shown on the page. "ABC R-12" is

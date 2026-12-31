@@ -141,8 +141,8 @@ account, path or real value.
 
 | Step | Date | Result |
 |---|---|---|
-| H1 the command in a terminal: one line for each account, without amounts | | |
-| H2 with `--show-amounts` in a terminal: days and differences too | | |
-| H3 with `--show-amounts` to a file and through a pipe: refused | | |
+| H1 the command in a terminal: one line for each account, without amounts | 2026-12-31 | ok |
+| H2 with `--show-amounts` in a terminal: days and differences too | 2026-12-31 | ok |
+| H3 with `--show-amounts` to a file and through a pipe: refused | 2026-12-31 | ok |
 | H4 a start by the scheduler, with the exit code it reports | | |
-| H5 the output of H1, H3 and H4 holds no amount, day or personal detail | | |
+| H5 the output of H1, H3 and H4 holds no amount, day or personal detail | 2026-12-31 | ok for H1 and H3; the scheduler's log (H4) not seen yet |
