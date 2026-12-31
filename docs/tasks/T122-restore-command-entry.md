@@ -101,9 +101,9 @@ data only. Generic results only: `ok`, or what went wrong. Never a path, host, k
 
 | Step | Date | Result |
 |---|---|---|
-| R1 what the check command and the consent command show of the test store, and a new backup | | |
-| R2 a restore while the test store is still there: `already-exists`, exit code 2, the test store unchanged | | |
-| R3 the test store moved away, then `pnpm finance:restore` with the name: the 12 lines, exit code 0 | | |
-| R4 the new store has mode `-rw-------` and the size of the first line, and there is no temporary file | | |
-| R5 the two commands of R1 show the same as before | | |
-| R6 the output of R2 and R3 holds no path, key or financial data | | |
+| R1 what the check command and the consent command show of the test store, and a new backup | 2026-12-31 | ok |
+| R2 a restore while the test store is still there: `already-exists`, exit code 2, the test store unchanged | 2026-12-31 | ok |
+| R3 the test store moved away, then `pnpm finance:restore` with the name: the 12 lines, exit code 0 | 2026-12-31 | ok, with the 14 lines the SPEC now gives |
+| R4 the new store has mode `-rw-------` and the size of the first line, and there is no temporary file | 2026-12-31 | ok |
+| R5 the two commands of R1 show the same as before | 2026-12-31 | ok |
+| R6 the output of R2 and R3 holds no path, key or financial data | 2026-12-31 | ok |

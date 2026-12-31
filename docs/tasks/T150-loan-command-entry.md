@@ -112,10 +112,10 @@ The check by hand H1 to H7 of `src/loan-command/SPEC.md` § Check by hand, by th
 
 | # | Result | Date |
 |---|---|---|
-| H1 | | |
-| H2 | | |
-| H3 | | |
-| H4 | | |
-| H5 | | |
-| H6 | | |
-| H7 | | |
+| H1 | ok | 2026-12-31 |
+| H2 | ok | 2026-12-31 |
+| H3 | ok | 2026-12-31 |
+| H4 | ok | 2026-12-31 |
+| H5 | ok | 2026-12-31 |
+| H6 | ok | 2026-12-31 |
+| H7 | ok | 2026-12-31 |
