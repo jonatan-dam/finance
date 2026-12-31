@@ -106,7 +106,7 @@ Done by the user of the app, never by an AI session or a test. It does not hold 
 
 | Step | Date | Result |
 |---|---|---|
-| H8 the line of the tax card, without and with `--show-amounts` in a terminal, with invented interest amounts | | |
+| H8 the line of the tax card, without and with `--show-amounts` in a terminal, with invented interest amounts | 2026-12-31 | ok |
 
 ## Decisions and assumptions (with labels)
 - The risk is money, because the command prints amounts of interest and tax. [U]
