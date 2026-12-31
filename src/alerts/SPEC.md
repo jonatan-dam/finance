@@ -372,6 +372,8 @@ For each account, in the order of the input, the first rule that applies:
 - **Rule 7.** One failed fetch is no alert, because the next sync time often repairs it. An account without purchases is no alert either:
   the imported day also moves on when the bank answers without any new transaction. A day far after today means that the clock was wrong;
   the import can then be stopped until that day (`src/ingest/SPEC.md` §When a fetch is due).
+- **Answers that are not complete** (T182, `src/ingest/SPEC.md` § Incomplete answer) do not move the imported day, although what they hold is imported. When no
+  complete answer comes, rule 5 or 7 gives the alert; `never-imported` then means that no complete answer was ever imported.
 - **Rule 8** is the only way in which the condition ends: the import works again. If it stops later, that is a new alert.
 - A pause after a rate limit, the daily limit and an account that the current consent does not cover have no rule of their own.
 - Only transactions count. When only the balance of an account cannot be fetched or saved, there is no alert.
@@ -418,9 +420,9 @@ consent, no clock and not `alerts.import_max_age_days`.
 
 **What the alert command does with it.** This adds to §What runs the alerts:
 
-1. After step 3 there and before it reads `now`, it reads the import progress of every configured account of a bank on a route that the
-   import command can use, in config order. An account at a bank without a route is left out: that is a known gap in the app, which the
-   import command names in every run.
+1. After step 3 there and before it reads `now`, it reads the import progress of every configured account, in config order. Since
+   T186 the import command has a route for every configured bank, so no account is left out because of its route. A bank on the SB1 route
+   without a login has no consent, so rule 1 applies to its accounts; the import command names them in every run.
 2. `consentEnd` is `validUntil` of the consent from step 3, null for a bank without a consent, or `"unreadable"` when that consent could not
    be read.
 3. The error `stored-invalid` becomes the kind of that name. For any other error, and for a call that rejects, the account is left out, with
@@ -727,7 +729,7 @@ Not planned here:
 
 - Alerts for stored events, for problems of a push, and for a stored consent that cannot be read. The last one also stops the import, so
   §Import that fails or stops reports its effect.
-- An alert for one failed fetch or import, for an account of which only the balance fails, or for an account at a bank without a route.
+- An alert for one failed fetch or import, for an account of which only the balance fails, or for an account at a bank without a consent.
 - Storing the outcome of an import run, or the day of the first attempt.
 - A page that shows alerts (ADR 0013), and a list of past alerts.
 - Reminders: an alert that nobody acts on is not sent again, except for the next warning day and the end of a consent.

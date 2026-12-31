@@ -39,12 +39,12 @@ const ATTEMPT = 1;
 const DIGITS_PATTERN = /^\d+$/;
 
 /** HTTP status classes (RFC 9110 § 15): unit boundaries, not limits. */
-const STATUS_CLASS = 100;
-const SUCCESS_CLASS = 2;
+export const STATUS_CLASS = 100;
+export const SUCCESS_CLASS = 2;
 const CLIENT_ERROR_CLASS = 4;
-const SERVER_ERROR_CLASS = 5;
+export const SERVER_ERROR_CLASS = 5;
 /** RFC 6585: Too Many Requests. */
-const TOO_MANY_REQUESTS = 429;
+export const TOO_MANY_REQUESTS = 429;
 
 /** RFC 6749 § 5.2. An error takes its code from this list, never from the answer. */
 const OAUTH_ERROR_CODES: readonly OAuthErrorCode[] = [
@@ -88,7 +88,7 @@ function buildRequest(ctx: TokenRequestContext, req: TokenRequest): HttpRequest 
 }
 
 /** The `retry-after` header as a non-negative integer of seconds, else null. */
-function retryAfter(headers: HttpResponse["headers"]): number | null {
+export function retryAfter(headers: HttpResponse["headers"]): number | null {
   const value = get(headers, "retry-after");
   if (typeof value !== "string" || !DIGITS_PATTERN.test(value)) return null;
   const seconds = Number(value);

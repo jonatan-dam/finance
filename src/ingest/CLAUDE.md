@@ -25,6 +25,14 @@ Read SPEC.md first. Public API: `src/ingest/index.ts` (nothing else is imported 
 - `importStored` is internal: only this module and its tests import it, from `import-stored.ts` (T068).
 - `runImport` keeps the order of SPEC §Order of a run (T069): the attempt is committed before the request, the raw
   response before any parser, and a leftover response is imported before old ones are deleted.
+- An answer that is not complete is imported, but it never moves `importedTo` and no item vanishes because of it; the outcome gives the
+  reasons as kind names (SPEC § Incomplete answer, PA1 to PA12; specified in T181, built by T182). The SB1 route is the first to give one.
+- Other modules cannot see that an answer was not complete. Which of their rules that affects, and what the user of the app sets then, is in the
+  same section, "What it means for the readers"; a change to either side changes that table too.
+- SPEC § SB1 route (SX1 to SX12; specified in T183, built by T184): `createSb1Route` asks for an access token only when a request is about to be
+  sent, and at most once more for an account when the bank refuses it. The token stays in memory, for one run, and is never in an error, a message or
+  anything stored. A refused token is `failed`, never `consent-expired`: that would block a valid access until a new login. After an error of the
+  access, a second refusal or a rate limit the route sends nothing more in that run. It never imports the consent command; the access comes in as a function.
 - Fetch frequency never exceeds the configured limit; the default limit comes from facts.
 - Money is integer øre; never a float for money.
 - No rate, limit or tax literal in code; read it from data/ by fact id.

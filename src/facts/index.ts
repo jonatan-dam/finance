@@ -17,6 +17,8 @@ export type {
   FactValueError,
   Label,
   PendingChange,
+  PinnedTables,
+  PinnedTablesError,
   RunFactsDueOptions,
   TaxBracket,
   TaxValue,
@@ -49,6 +51,10 @@ export {
 // ---- Tax-year files ----
 
 export { known, loadTaxYear, parseTaxYear, taxYear } from "./tax-year.js";
+
+// ---- Pinned tables ----
+
+export { pinnedTables } from "./pinned-tables.js";
 
 // ---- facts:due ----
 

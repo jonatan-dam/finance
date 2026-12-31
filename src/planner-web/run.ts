@@ -8,7 +8,8 @@ import {
   loadConfig,
 } from "../config/index.js";
 import type { MoneyResult } from "../core/index.js";
-import { allFacts, type FactsData, formatFactsIssues, loadData } from "../facts/index.js";
+import { type FactsData, formatFactsIssues, loadData, pinnedTables } from "../facts/index.js";
+import { baselineDebts, buildBaseline, readBaselineData } from "../planner-baseline/index.js";
 import { formatSecretError, openSecrets } from "../secret-refs/index.js";
 import {
   type AccessLinkFile,
@@ -16,7 +17,7 @@ import {
   createBaselineSource,
   loadWithholdingTables,
   openStore,
-  type PinnedTablesSource,
+  type Store,
 } from "../store/index.js";
 import {
   parseWithholdingTables,
@@ -24,6 +25,7 @@ import {
   withholdingRules,
   type WithholdingTables,
 } from "../tax/index.js";
+import { dayIn, daysBefore } from "./day.js";
 import { createPlannerWeb } from "./handler.js";
 import {
   MAX_BASELINE_BYTES,
@@ -34,6 +36,7 @@ import {
 import { fail, ok } from "./rules.js";
 import { startServer } from "./server.js";
 import { settingsFromConfig } from "./settings.js";
+import type { AbsentItem, CardBalance, ShownCard, StoredBaselineSource } from "./types.js";
 
 /** Everything the composition root takes from the process; injected so tests need no real one. */
 export type RunIo = {
@@ -124,50 +127,16 @@ function createLinkSender(destination: AccessLinkFile, err: Err): LinkSender {
   };
 }
 
-const DECIMAL_DIGITS = /^[0-9]+$/;
-
-/** The source pinned in `tax.text_tables.<year>.*`; null when a fact is missing, unknown or malformed. */
-function pinnedSource(data: FactsData, year: number): PinnedTablesSource | null {
-  const known = new Map(
-    allFacts(data.facts)
-      .filter(({ status }) => status !== "unknown")
-      .map(({ id, value }) => [id, value]),
-  );
-  const pinned = (name: string): string | undefined =>
-    known.get(`tax.text_tables.${String(year)}.${name}`);
-  const size = (name: string): number | undefined => {
-    const digits = pinned(name);
-    return digits !== undefined && DECIMAL_DIGITS.test(digits) ? Number(digits) : undefined;
-  };
-  // The fact's text goes on after the address.
-  const url = pinned("url")?.split(/\s/, 1)[0];
-  const zipSha256 = pinned("zip_sha256");
-  const zipBytes = size("zip_bytes");
-  const entryName = pinned("entry_name");
-  const entrySha256 = pinned("entry_sha256");
-  const entryBytes = size("entry_bytes");
-  if (
-    url === undefined ||
-    zipSha256 === undefined ||
-    zipBytes === undefined ||
-    entryName === undefined ||
-    entrySha256 === undefined ||
-    entryBytes === undefined
-  )
-    return null;
-  return { year, url, zipSha256, zipBytes, entryName, entrySha256, entryBytes };
-}
-
 /** The tables in `dir`, or the reason why there are none. Never downloads them. */
 async function loadTables(
   data: FactsData,
   year: number,
   dir: string,
 ): Promise<MoneyResult<WithholdingTables, string>> {
-  const source = pinnedSource(data, year);
-  if (source === null) return fail("no-pinned-values");
+  const pinned = pinnedTables(data.facts, year);
+  if (!pinned.ok) return fail(pinned.error.kind);
   // Only the kind goes on: the errors of store also carry a path.
-  const text = await loadWithholdingTables(dir, source);
+  const text = await loadWithholdingTables(dir, pinned.value);
   if (!text.ok) return fail(text.error.kind);
   const tables = parseWithholdingTables(text.value, year);
   return tables.ok ? tables : fail(tables.error.kind);
@@ -190,6 +159,55 @@ async function buildRules(
   if (rules.ok) return rules.value;
   report(err, `warning: withholding rules not available (${rules.error.kind})`);
   return null;
+}
+
+/** The label of the rule, or the nickname of the loan. An id is unique only within its own list. */
+function absentLabel(
+  { loans, planner_baseline: rules }: InstanceConfig,
+  { list, id }: AbsentItem,
+): string {
+  const lists = {
+    incomes: rules?.incomes,
+    debts: loans.map((loan) => ({ id: loan.id, label: loan.nickname })),
+    fixedCosts: rules?.fixed_costs,
+    categories: rules?.categories,
+  };
+  const found = lists[list]?.find((entry) => entry.id === id);
+  if (found === undefined) throw new Error("an absent item is not in the config");
+  return found.label;
+}
+
+/** The card with the `nickname` and `on_budget` of its account. */
+function shownCard({ accounts }: InstanceConfig, card: CardBalance): ShownCard {
+  const account = accounts.find(({ id }) => id === card.accountId);
+  if (account === undefined) throw new Error("a card balance is not in the config");
+  return { ...card, label: account.nickname, onBudget: account.on_budget };
+}
+
+/** The baseline from stored data (SPEC § Baseline from stored data, Startup and reading). Only reads the store. */
+function storedSource(
+  store: Store,
+  config: InstanceConfig,
+  { facts }: FactsData,
+  days: number,
+  now: () => number,
+): StoredBaselineSource {
+  return async (manual) => {
+    const today = dayIn(now(), config.sync.timezone);
+    const oldBefore = daysBefore(today, days);
+    const data = await readBaselineData(store, config);
+    if (!data.ok) return data;
+    const { accounts, loans } = data.value;
+    const debts = baselineDebts(config.loans, loans, facts, today);
+    const built = buildBaseline({ config, accounts, debts, manual, today });
+    if (!built.ok) return built;
+    const absent = built.value.absent.map((item) => ({
+      ...item,
+      label: absentLabel(config, item),
+    }));
+    const cards = data.value.cards.map((card) => shownCard(config, card));
+    return ok({ ...built.value, absent, age: { days, oldBefore }, cards });
+  };
 }
 
 /** The steps of § Startup, in order. Pushes a closer for each thing it opens; the caller runs them. */
@@ -255,9 +273,13 @@ async function serve(io: RunIo, closers: Closer[]): Promise<0 | 1> {
   closers.push(() => {
     links.close();
   });
+  const option = config.planner_web?.stored_baseline;
   const web = createPlannerWeb({
     scenarios: store.scenarios,
     baseline: createBaselineSource({ path: baselinePath.value, maxBytes: MAX_BASELINE_BYTES }),
+    ...(option === undefined
+      ? {}
+      : { stored: storedSource(store, config, data.value, option.old_after_days, io.now) }),
     context: { data: data.value, withholdingRules: rules },
     options: page.options,
     settings: page.settings,

@@ -1,0 +1,20 @@
+{
+  "_synthetic": true,
+  "description": "Shared setup of the synthetic examples G1 to G9 in src/adapters/sb1/SPEC.md. Every address, key, token, number and amount is invented; the row limit is not that of the fact.",
+  "source": "src/adapters/sb1/SPEC.md, Synthetic examples of fetching, setup",
+  "options": {
+    "baseUrl": "https://api.example",
+    "accept": "application/json",
+    "accountsRequest": "/syn/accounts?all=true",
+    "transactionsRequest": "/syn/transactions?account={account}&from={from}&to={to}",
+    "rowLimit": 3,
+    "accountKeyStable": false,
+    "maxRetries": 2,
+    "retryBackoffMs": 1000,
+    "requestTimeoutMs": 10000
+  },
+  "accessToken": "AT-1",
+  "link": { "accountId": "acc-001", "accountKey": "key/1=" },
+  "window": { "from": "2026-03-01", "to": "2026-03-31" },
+  "entry": "{\"key\":\"key/1=\",\"name\":\"Example Account\",\"accountNumber\":\"0000.00.01234\",\"owner\":{\"name\":\"HOLDER-SYNTH\"},\"currencyCode\":\"NOK\",\"balance\":1500.00,\"availableBalance\":-20.5}"
+}

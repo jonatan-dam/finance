@@ -1,20 +1,19 @@
 // `runImportCommand` (SPEC.md § Import command): the steps in the order of § Order of a command, the exit code, and
 // what happens after an exception. Everything from the process is injected.
-import type { InstanceConfig } from "../config/index.js";
 import { runImport } from "../ingest/index.js";
 import type { Store } from "../store/index.js";
-import { prepareBanks, routeBanks } from "./banks.js";
+import { prepareBanks } from "./banks.js";
 import {
   accountLine,
   ERR_PREFIX,
   needsAttention,
   NO_ACCOUNT,
+  notInRunLine,
   runErrorLine,
   safeWriter,
   STOPPED,
   STOPPED_BEFORE,
   UNEXPECTED,
-  withoutRouteLine,
   type WriteLine,
 } from "./output.js";
 import { type Configured, openAll, type Ready, readConfig } from "./start.js";
@@ -63,7 +62,11 @@ async function run(command: Command): Promise<ExitCode> {
   const configured = readConfig(command.io);
   if (!configured.ok) return refused(command, configured.error);
   const { config } = configured.value;
-  if (routeBanks(config).length === 0) return nothingToImport(command, config);
+  // Step 3: nothing to import. Every adapter that the config allows has a route.
+  if (config.accounts.length === 0) {
+    command.out(NO_ACCOUNT);
+    return 0;
+  }
 
   const ready = await openAll(command.io, config);
   if (!ready.ok) return refused(command, ready.error);
@@ -74,16 +77,6 @@ async function run(command: Command): Promise<ExitCode> {
   }
 }
 
-/** Step 3: no account belongs to a bank on the route. */
-function nothingToImport(command: Command, { accounts }: InstanceConfig): 0 | 2 {
-  if (accounts.length === 0) {
-    command.out(NO_ACCOUNT);
-    return 0;
-  }
-  for (const { id } of accounts) writeAccount(command, withoutRouteLine(id, "no-route"));
-  return 2;
-}
-
 /** Steps 7 to 10. */
 async function importAll(
   command: Command,
@@ -91,7 +84,7 @@ async function importAll(
   ready: Ready,
 ): Promise<ExitCode> {
   const { io, err } = command;
-  const { banks, problemAccounts, leftOut } = await prepareBanks({
+  const { banks, problemAccounts, loginLines } = await prepareBanks({
     io,
     http: (req) => {
       // Before the call: a request counts as sent once it is given to `http`.
@@ -100,6 +93,7 @@ async function importAll(
     },
     err,
     config,
+    fetch,
     ready,
   });
   if (io.stopped()) return refused(command, [STOPPED_BEFORE]);
@@ -129,12 +123,12 @@ async function importAll(
   if (outcomes.some((o) => o.fetch.kind === "skipped" && o.fetch.reason === "stopped"))
     err(STOPPED);
 
-  // Step 10: the accounts of banks on another route, and of banks that were left out.
+  // Step 10: the lines about a new login, then the accounts of the banks that were left out.
+  for (const line of loginLines(outcomes)) err(line);
   const inRun = new Set(outcomes.map((outcome) => outcome.accountId));
-  const withoutRoute = config.accounts.filter((account) => !inRun.has(account.id));
-  for (const { id, bank } of withoutRoute)
-    writeAccount(command, withoutRouteLine(id, leftOut.has(bank) ? "bank-problem" : "no-route"));
-  return withoutRoute.length > 0 || outcomes.some(needsAttention) ? 2 : 0;
+  const notInRun = config.accounts.filter((account) => !inRun.has(account.id));
+  for (const { id } of notInRun) writeAccount(command, notInRunLine(id));
+  return notInRun.length > 0 || outcomes.some(needsAttention) ? 2 : 0;
 }
 
 function closeQuietly(store: Store): void {

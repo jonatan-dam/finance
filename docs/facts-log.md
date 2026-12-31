@@ -1450,6 +1450,104 @@ which were V before. Ids below are without `sb1.personal_client.`.
   them is in the notes of the entries. login_scope: the owner decided to keep it unknown, because the tokens can also
   be used to transfer money and no page names a scope that only reads.
 
+## 2026-12-29 — reverify tax.return.loan_figures tax.return.loan_interest_basis tax.return.joint_loans (T153 placeholders)
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries. "Guidance" is Skatteetaten's guidance to lenders on reporting deposits, loans and interest
+(undated, so L at most):
+https://www.skatteetaten.no/en/business-and-organisation/reporting-and-industries/third-part-data/bank-finans-og-forsikring/innskudd-utlan-og-renter-mv/rettledning/
+- tax.return.loan_figures: "unknown"/? -> each loan account separately, whole kroner to the nearest, balance with due and
+  unpaid interest (full text in the entry)/L, status current. next_check 2027-03-31.
+  Source: Guidance (Skatteetaten, undated). Quotes: 3.1.3 "Ved rapportering må hver enkelt konto rapporteres for seg.";
+  3.1.15 "Beløp skal avrundes til nærmeste hele krone etter vanlige avrundingsregler." and "Dersom en beløpspost er under
+  50 øre, oppgis kr 0."; 4 "Lånesaldo som skal rapporteres utgjør totalt utestående beløp inklusiv forfalte, men ikke
+  betalte renteterminer."
+  Also https://lovdata.no/dokument/SF/forskrift/2016-11-23-1360/KAPITTEL_6-2-2 (Lovdata, § 7-3-4, latest amendment listed
+  in force 2026-01-01): "Alle beløp skal oppgis i hele norske kroner."
+  Not settled: whether the tax return shows each account or a sum for each lender, and whether the balance of a loan holds
+  interest that is not yet due. On the second, Skatte-ABC G-5-5.1
+  (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-G-5, 2026-06-26)
+  lists as not deductible debt: "renter av gjeld så lenge renteterminen ikke er forfalt til betaling".
+  Not readable: the schema of the tax return and the page that documents it (the session's permissions refused both
+  fetches), and the PDF of the file format for lenders (no text could be read).
+- tax.return.loan_interest_basis: "unknown"/? -> interest accrued in the year, with exceptions, and with some fees (full
+  text in the entry)/L, status current. next_check 2027-03-31.
+  Source: Guidance (Skatteetaten, undated). Quotes: 3.1.16, to report "Renter som har påløpt i løpet av året", not to
+  report "Renter som er betalt, men ikke påløpt eller forfalt"; 3.1.17 "Slike rentebetalinger skal derfor rapporteres for
+  det året de påløper"; 4 "Siden rentene har påløpt, men ikke forfalt, skal A få fradrag."; 3.1.18 "Renter og
+  fradragsberettigede kostnader som likestilles med renter rapporteres samlet." (Termingebyr and Etableringsgebyr are
+  listed as reported, Purregebyr and Fakturagebyr as not reported).
+  Also Skatte-ABC R-12-3.2.3
+  (https://oppslag.rettskilder.skatteetaten.no/rettskilder2/type/handboker/skatte-abc/gjeldende/skatteabc-R-12/skatteabc-R-12.037/skatteabc-R-12.077,
+  2026-01-07), on interest that is due and not paid: "Rentene kommer først til fradrag det året de betales."
+  Not settled: interest that was added to the debt.
+- tax.return.joint_loans: "unknown"/? -> divided equally between the co-borrowers/V, status current. next_check
+  2027-03-31.
+  Source: https://www.skatteetaten.no/en/press/nyhetsrommet/na-kommer-de-forste-skattemeldingene--28-millioner-ligger-an-til-fa-penger-til-gode/
+  (Skatteetaten, 2025-03-13). Quote: "Lån og renter fordeles likt mellom medlåntakere i skattemeldingen."
+  Still the rule on Skatteetaten's current page
+  https://www.skatteetaten.no/en/person/taxes/get-the-taxes-right/bank-and-loans/loans-and-interest-on-loans/division/
+  (undated): "Loans you share with others are divided equally between you."; "The interest is also divided equally." The
+  exceptions in the notes of the entry are from this page.
+  Also § 7-3-4 fifth paragraph (Lovdata, as above): "Har et lån flere låntakere, skal beløp oppgis for den enkelte
+  låntaker i samsvar med deres ansvarsforhold."
+- tax.return.loan_figures: not confirmed by a second check; the old value stays.
+- tax.return.loan_interest_basis: not confirmed by a second check; the old value stays.
+- tax.return.joint_loans: not confirmed by a second check; the old value stays.
+## 2026-12-29 — reverify tax.text_tables.reuse_terms
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary.
+- tax.text_tables.reuse_terms: "unknown"/? -> "unknown"/?, status unknown. checked_on 2026-12-29, next_check 2027-03-29
+  (no trigger). The source was reached but is silent: no terms for the table file were found.
+  Source: https://www.skatteetaten.no/en/rates/deduction-tables-in-text-format/ and
+  https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, both undated). No sentence on licence,
+  copyright, reuse or open data. The nearest text is on the use of the tables: "kan benyttes av arbeidsgivere ved test av
+  skattetrekk i lønnssystem". It does not say that other use is not allowed.
+  Also read, nothing on reuse terms: https://www.skatteetaten.no/om-skatteetaten/sikkerhet/,
+  https://www.skatteetaten.no/samarbeidspartnere/, https://www.skatteetaten.no/deling/ and
+  https://www.skatteetaten.no/en/deling/inntekt-skatt-og-avgift/intro/finne-data/ (Skatteetaten, undated);
+  https://github.com/Skatteetaten/trekktabell (Skatteetaten), where no licence file or licence text was seen in the file
+  list, which may have been cut short.
+  General law, which does not name the file, so no label rests on it:
+  - https://lovdata.no/lov/2006-05-19-16/§7 (offentleglova, Lovdata, last amended LOV-2026-05-29-20 from 2026-07-01).
+    Quotes: "Informasjon som det er gitt tilgang til etter lova her eller anna lovgiving"; "kan brukast til eitkvart
+    formål"; "dersom ikkje anna lovgiving eller retten til ein tredjeperson er til hinder for det".
+  - https://lovdata.no/lov/2018-06-15-40/§14 (åndsverkloven, Lovdata, last amended LOV-2024-12-13-76 from 2025-01-01).
+    Quotes: "Lover, forskrifter, rettsavgjørelser og andre vedtak av offentlig myndighet er uten vern etter denne loven.";
+    "Det samme gjelder forslag, utredninger, uttalelser og lignende"; "som gjelder offentlig myndighetsutøvelse, og er
+    avgitt av offentlig myndighet,". § 24 on databases lists § 14 among the provisions that apply correspondingly.
+  - https://lovdata.no/dokument/LTI/lov/2026-06-19-36 (dataforvaltningsloven, Lovdata, 2026-06-19), in force "Kongen
+    bestemmer"; no commencement date was found. Quotes: § 5 "kan brukes til ethvert formål"; § 13 "Det kan bare stilles
+    vilkår for viderebruk" when they are "nedfelt i en åpen standardlisens".
+  That the table file is covered by these rules, and so can be reused freely, is an inference [U].
+  Not read: the search page of https://data.norge.no/ (the session's permissions refused the fetch). Two web searches
+  found no entry there for the tables; a search summary gives the licence NLOD for another Skatteetaten dataset, which
+  says nothing about this file. A written answer from Skatteetaten would settle the question.
+
+## 2026-12-29 — reverify sb1.personal_client.api.row_limit sb1.personal_client.api.card_transactions sb1.personal_client.api.non_unique_id (T160 placeholders)
+Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries, so statements that something is absent rest on its summary. No primary source could be read:
+https://developer.sparebank1.no/ and its page Transactions
+(https://developer.sparebank1.no/#/api/9858DA06FBC842699E8E73B280DAF422) gave only their title. The READMEs of the two
+tutorials of SpareBank 1 (https://github.com/SpareBank1/sb1-open-api-tutorial and
+https://github.com/SpareBank1/sb1-personal-client-python-tutorial) say nothing on the three questions.
+- sb1.personal_client.api.row_limit: unreachable (portal gives only its title); "unknown"/? -> "unknown"/?, status unknown.
+- sb1.personal_client.api.card_transactions: unreachable (as above); "unknown"/? -> "unknown"/?, status unknown.
+- sb1.personal_client.api.non_unique_id: unreachable (as above); "unknown"/? -> "unknown"/?, status unknown.
+- For all three: checked_on left empty, next_check 2027-01-29 (no trigger).
+- Leads, not a primary source and not used for a value or label: a third-party project has files that it calls the OpenAPI
+  specs of the bank, https://github.com/magnusrodseth/sparebank1-cli/tree/main/docs/api (catalog.json: Transactions
+  version 1, lastModified 2026-05-29). The portal's page is newer (2026-12-17). Quotes from transactions_d1e1ab4d...json:
+  - rowLimit: "Maximum number of transactions returned", integer, int64; no default or maximum was seen.
+  - nonUniqueId: "Can not be used alone as an ID for the transaction". Nothing on whether it stays the same.
+  - Credit cards: accountKey is "Keys to the accounts you want to get transactions from" (a list); CREDIT_ACCOUNTS_FAILED
+    is "Could not retrieve transactions for some credit card accounts"; CreditCardIdentifiersDTO is "Identifiers used to
+    build transaction details URL for credit card transactions." So the request seems to cover cards [U], but no text says
+    that the key from the list of accounts is the one to send.
+  - Four of the six files for Accounts were read. They have no schema for an account, so the field that tells a credit
+    card from a pension agreement was not found.
+- To read next: the parts that the portal's page Transactions folds in (the parameter rowLimit, the fields nonUniqueId and
+  creditCardIdentifiers, the list of errors) and the fields of an account on the page Accounts, copied by the user of the
+  app as on 2026-12-29. What they do not state can only be seen in an answer after the first login.
 ## 2026-12-29 — reverify tax.yearly_tax.* tax.interest_deduction.{timing,loan_fees,joint_loans} tax.holiday_pay.base (T157 placeholders)
 Checked 2026-12-29 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
 quotes and summaries. For a law, the source date is that of the latest amending act shown on the page. "ABC R-12" is

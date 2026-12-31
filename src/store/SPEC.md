@@ -2223,8 +2223,8 @@ by pull request after a fact check). The caller passes them as `PinnedTablesSour
 | `tax.text_tables.<year>.entry_sha256` | `entrySha256` | text |
 | `tax.text_tables.<year>.entry_bytes` | `entryBytes` | text (a decimal integer) |
 
-`timeoutMs` and `maxRedirects` are arguments. The later task that adds the fetch command chooses
-where their values come from.
+`timeoutMs` and `maxRedirects` are arguments. The tables command passes constants of its own
+(`src/tables-command/SPEC.md` § Order of a command).
 
 T015 adds no config option. Every value is an argument that the composition root (planner-web's
 `run.ts`, T032) passes in. The references are resolved with `src/secret-refs`, and the constants are in
@@ -2269,10 +2269,10 @@ T137 adds no config option and no argument of `openStore`. Funds are entered by 
 ## Out of scope
 
 - Wiring at startup: reading the facts into a `PinnedTablesSource`, calling
-  `loadWithholdingTables`, `parseWithholdingTables` and `withholdingRules`. This belongs to the task
-  that adds the app's entry point (the composition root).
-- A command or schedule that runs `fetchWithholdingTables`, and the values of `timeoutMs` and
-  `maxRedirects`. This belongs to a later CLI or maintenance task.
+  `loadWithholdingTables`, `parseWithholdingTables` and `withholdingRules`. The planner page does this at
+  startup (T032). From T159 on, `pinnedTables` of `src/facts` reads the facts.
+- A command that runs `fetchWithholdingTables`, and the values of `timeoutMs` and `maxRedirects`:
+  `src/tables-command/SPEC.md` (specified by T158, built by T159). A schedule for it is not planned.
 - Automatic fetching at startup; retries; resuming a partial download.
 - Choosing which income years to fetch or load (the caller passes one year per call).
 - Removing the files of old years.
@@ -2416,7 +2416,8 @@ T076 (wrong input):
   on them. The golden-test pin in `tests/golden/sources.json` is for tests only, and its values are
   not copied here by hand.
 - The value of fact `tax.text_tables.2026.url` is the URL followed by a description. The composition
-  root takes the text before the first white space (T032, `src/planner-web/SPEC.md` § Startup).
+  root takes the text before the first white space (T032, `src/planner-web/SPEC.md` § Startup). From T159
+  on, `pinnedTables` does that (`src/facts/SPEC.md` § Pinned tables).
 - A `bytes` unit for facts, so the sizes are typed when read, is a possible `src/facts` schema change
   [U]. Until then the sizes use unit `text`, and the caller parses them as decimal integers.
 - Whether Skatteetaten redirects the download URL [?]. Same-host redirects are allowed, so a move to

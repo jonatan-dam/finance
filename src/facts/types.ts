@@ -156,6 +156,22 @@ export type TaxYear = {
 export type TaxYearError = { readonly kind: "missing-year"; readonly year: number };
 export type TaxValueError = { readonly kind: "unknown-value"; readonly path: string };
 
+// ---- Pinned tables ----
+
+/** The pinned description of one income year's table file. The same fields as `PinnedTablesSource` of `src/store`, which facts may not import. */
+export type PinnedTables = {
+  readonly year: number;
+  readonly url: string;
+  readonly zipSha256: string;
+  readonly zipBytes: number;
+  readonly entryName: string;
+  readonly entrySha256: string;
+  readonly entryBytes: number;
+};
+
+/** `id` is the first fact, in the order of SPEC § Pinned tables, that is missing, unknown or malformed. */
+export type PinnedTablesError = { readonly kind: "no-pinned-values"; readonly id: string };
+
 // ---- facts:due ----
 
 export type DueItem =

@@ -33,9 +33,10 @@ import {
 import { scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
 import { lendingKey, type Pair, pairs } from "./sides.js";
+import { needsALook, sourceBlock, SOURCES_HEADING } from "./sources.js";
 import { baselineEvent, calculated, type PageState } from "./state.js";
 import { summaryBand } from "./summary.js";
-import type { PlannerWebDeps, RouteName, ScenarioRecord } from "./types.js";
+import type { PlannerWebDeps, RouteName, ScenarioRecord, StoredBaselineView } from "./types.js";
 import type { WireCell } from "./wire.js";
 
 /** A refused write that shows the compare page again: its form gets the typed text back. */
@@ -402,6 +403,18 @@ function nameForms(
 <p><a href="${scenarioPath(id, "/delete")}">Delete this scenario</a></p>`;
 }
 
+/** Says that the baseline has stored data in it, and whether its sources need a look (T132). */
+function baselineNote(view: StoredBaselineView): Html {
+  const look = needsALook(view)
+    ? ` Some of it is old, missing or in doubt. See "${SOURCES_HEADING}" below.`
+    : "";
+  return html`
+<p class="note" data-baseline-note>The baseline is built from stored data and the baseline file.${look}</p>`;
+}
+
+const sourcesSection = (view: StoredBaselineView): Html => html`
+<section><h2>${SOURCES_HEADING}</h2>${collapsible("Sources of the baseline", sourceBlock(view))}</section>`;
+
 /** The scenario next to the baseline, with every form that works in this state. */
 export function comparePage(
   deps: PlannerWebDeps,
@@ -430,12 +443,14 @@ ${budgetBars(evaluation)}`;
     } else top = problemLines([describePlannerProblem(evaluated.error)]);
     edits = editsForm(csrf, record, scenario, plan, evaluation, typedIn("edits"));
   } else top = baselineProblem(baseline.error);
-  const body = html`<p class="note">${DISCLAIMER}</p>
+  // Also with a planner error: the sources can say why an item is gone.
+  const view = baseline.ok ? baseline.view : null;
+  const body = html`<p class="note">${DISCLAIMER}</p>${view === null ? NOTHING : baselineNote(view)}
 ${errorList(refused?.errors ?? null)}
 ${top}
 ${changeList(csrf, record, scenario, changed?.ok === true)}
 ${edits}
-${rest}
+${rest}${view === null ? NOTHING : sourcesSection(view)}
 ${nameForms(csrf, record, scenario, typedIn)}
 <p><a href="/">All scenarios</a></p>${evaluation === null ? NOTHING : LIVE_BAR}`;
   return pageReply(

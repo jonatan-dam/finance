@@ -590,20 +590,6 @@ describe("SL9 revoke --forget", () => {
   });
 });
 
-describe("SL13 give for an SB1 bank", () => {
-  it("is refused with the message of step 3, without a question, a request or a change", async () => {
-    const w = await sb1World();
-    const rows = rowsOf(w);
-    const ran = await runSb1(w, ["give", SB1_BANK]);
-    expect(ran.err).toEqual(["the bank is not in the config, or does not use the aggregator"]);
-    expect(ran.out).toEqual([]);
-    expect(ran.asked).toEqual([]);
-    expect(ran.calls).toEqual([]);
-    expect(rowsOf(w)).toEqual(rows);
-    expect(ran.code).toBe(1);
-  });
-});
-
 describe("CC15 no bank uses the aggregator", () => {
   const NO_BANK = "no bank uses the aggregator";
 

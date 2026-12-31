@@ -6,6 +6,7 @@ import { describeBaselineProblem } from "./describe.js";
 import { document, type Html, html, NOTHING } from "./html.js";
 import { scenarioPath } from "./routes.js";
 import type { FieldError } from "./rules.js";
+import { sourceBlock, SOURCES_HEADING } from "./sources.js";
 import { baselineEvent, type BaselineProblem, type BaselineState } from "./state.js";
 import type { LogEvent, ScenarioRecord } from "./types.js";
 
@@ -131,6 +132,15 @@ export type Listed = { readonly record: ScenarioRecord; readonly scenario: Scena
 
 const compareText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
+/** The state of the baseline and, with stored data, where each number comes from (T132). */
+function baselineSections(baseline: BaselineState): Html {
+  const section = (content: Html): Html => html`<section><h2>Baseline</h2>${content}</section>`;
+  if (!baseline.ok) return section(baselineProblem(baseline.error));
+  if (baseline.view === null) return section(html`<p>Baseline loaded</p>`);
+  return html`${section(html`<p>Baseline loaded from stored data and the baseline file</p>`)}
+<section><h2>${SOURCES_HEADING}</h2>${sourceBlock(baseline.view)}</section>`;
+}
+
 /** Every scenario by name and then id; the unreadable ones after them, by id. */
 export function listPage(
   csrf: string,
@@ -150,7 +160,7 @@ export function listPage(
     .map((id) => html`<li>${UNREADABLE} ${id} ${deleteLink(id)}</li>`);
   const create = html`${textField("name", "Name", refused?.name ?? "")}<button>Create</button>`;
   const body = html`${errorList(refused?.errors ?? null)}
-<section><h2>Baseline</h2>${baseline.ok ? html`<p>Baseline loaded</p>` : baselineProblem(baseline.error)}</section>
+${baselineSections(baseline)}
 <section><h2>Scenarios</h2><ul>${[...readable, ...unreadable]}</ul></section>
 <section><h2>New scenario</h2>${postForm("/scenarios", csrf, null, create)}</section>`;
   const status = refused === null ? 200 : 422;

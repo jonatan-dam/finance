@@ -1,7 +1,7 @@
 # Loans: specification
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
-Year-end check: not specified.
+Year-end check: specified by T153, built by T165.
 
 ## Purpose
 
@@ -1284,7 +1284,8 @@ records with this loan among their candidates.
   as in § Comparison rules.
 - **A calendar year**: 1 January to 31 December. For the year-end check, `interest` is an estimate of all interest paid
   in the year only when `undivided`, `returned` and `unclear` are 0 and `missingLoanPayments` gives no day of that year. The
-  caller shows whichever of these is not so next to the amount.
+  caller shows whichever of these is not so next to the amount. § Year-end check also looks at the payment days between the balance
+  that the estimate starts from and the year.
 
 #### How the stored records reach these functions
 
@@ -1295,7 +1296,9 @@ leaves those loans out and says so, and never shows them as loans without a paym
 record belongs only to loans that name its account.
 
 For `missingLoanPayments`, `days` starts at the earliest booking date among the account's booked records and ends at its
-imported day (`storedImportedTo`). Without either, the caller does not call it.
+imported day (`storedImportedTo`). Without either, the caller does not call it. After a first import that was not complete, the first of these
+days can lack records (T182, `src/ingest/SPEC.md` § Incomplete answer, What it means for the readers). A payment that was made then can be in the list, because
+rule 1 of § Missing payments holds for its day although nobody could see it. The caller cannot tell: a known limit.
 
 **Nothing is stored.** The results are computed again from the records each time. A changed rule, a late record or a new balance
 entry therefore changes older results too, and no stored data needs a repair.
@@ -1331,9 +1334,248 @@ matchers in `notFound`. Amounts and dates are shown only at a terminal and on re
   as principal, so the estimate of the interest paid is then too low.
 - A fee that is not paid during a `full` holiday is not reported as a missing payment.
 
+<a id="year-end-check"></a>
+
 ### Year-end check
 
-TBD (spec phase)
+Specified in T153, built by T165. One pure function compares two amounts that the app has with the two figures that the user of the
+app reads in the pre-filled tax return: the debt at the end of a year, and the interest of that year. The app's debt is the entered
+balance. Its interest is **an estimate** (§ Payment detection). The check is for information: it changes no balance, no record and
+no config value, and it does not say which side is right.
+
+```ts
+import type { IsoDate, Money, MoneyResult } from "../core/index.js";
+import type { LoanConfig } from "../config/index.js";
+import type { FactIndex } from "../facts/index.js";
+
+/** What the tax return shows for the checked loans together; each ≥ 0, or null when the user does not have it. */
+export type LoanYearFigures = { readonly debt: Money | null; readonly interest: Money | null };
+
+/** What the stored records say about one loan, or why they say nothing. */
+export type LoanYearPayments =
+  | {
+      readonly kind: "read";
+      readonly divisions: readonly LoanPaymentDivision[]; // all of divideLoanPayments, of every year
+      readonly unclear: readonly UnclearLoanRecord[];
+      readonly days: LoanDays | null; // the days that the records cover; null when there are none
+    }
+  | { readonly kind: "unknown"; readonly reason: "not-imported" | "not-readable" };
+
+/** One of the loans that the figures are for. */
+export type LoanYearInput = {
+  readonly loan: LoanConfig;
+  readonly balances: readonly LoanBalance[];
+  readonly payments: LoanYearPayments;
+};
+
+/** Why the figures are refused. It holds no value that was entered. */
+export type LoanYearInputError = { readonly kind: "invalid-input"; readonly field: "debt" | "interest" };
+
+/** One reason why the estimated interest of a loan can be wrong by more than the estimate itself. */
+export type LoanYearGap =
+  | { readonly kind: "not-covered"; readonly days: LoanDays | null; readonly needed: LoanDays }
+  | { readonly kind: "missing"; readonly days: readonly IsoDate[] } // payment days without a payment
+  | { readonly kind: "unclear"; readonly records: number }          // > 0
+  | { readonly kind: "undivided"; readonly amount: Money }          // > 0
+  | { readonly kind: "returned"; readonly amount: Money };          // > 0
+
+/** The debt of one loan on 31 December. */
+export type LoanYearDebt =
+  | {
+      readonly kind: "entered";
+      readonly loanId: string;
+      readonly balance: LoanBalance;         // its `day` can be before 31 December
+      readonly recordsAfter: number | null;  // records after that day in the year; null when payments are unknown
+    }
+  | { readonly kind: "unknown"; readonly loanId: string; readonly reason: "no-balance" }
+  | {
+      readonly kind: "unknown";
+      readonly loanId: string;
+      readonly reason: "payment-after";
+      readonly newest: LoanBalance;          // the balance that does not count
+    };
+
+/** The interest that was paid on one loan in the year. */
+export type LoanYearInterest =
+  | {
+      readonly kind: "estimated";
+      readonly loanId: string;
+      readonly interest: Money;
+      readonly fee: Money;                      // the fees in the same payments; not in `interest`
+      readonly gaps: readonly LoanYearGap[];    // empty: no known reason for doubt
+      readonly rates: readonly ResolvedRate[];  // the rates behind the estimate, with their labels
+    }
+  | { readonly kind: "unknown"; readonly loanId: string; readonly reason: "not-imported" | "not-readable" }
+  | {
+      readonly kind: "unknown";
+      readonly loanId: string;
+      readonly reason: "no-estimate";
+      readonly gaps: readonly LoanYearGap[];    // at least one
+    };
+
+/** The app's amounts next to the figures. Every difference is app − tax return. */
+export type LoanYearCheck = {
+  readonly year: number;
+  readonly amountsOf: "whole-loans"; // no share of a loan is known: a figure can be for only a part of it
+  readonly debt: {
+    readonly loans: readonly LoanYearDebt[];
+    readonly total: Money | null;
+    readonly figure: Money | null;
+    readonly difference: Money | null;
+  };
+  readonly interest: {
+    readonly loans: readonly LoanYearInterest[];
+    readonly estimate: Money | null;
+    readonly complete: boolean;      // every loan is estimated, without a gap; still an estimate
+    readonly figure: Money | null;
+    readonly difference: Money | null;
+  };
+};
+
+/** Compare the debt at the end of `year` and the interest of `year` on `loans` together with one pair of figures. */
+export function checkLoanYear(
+  year: number,
+  loans: readonly LoanYearInput[],
+  figures: LoanYearFigures,
+  facts: FactIndex,
+): MoneyResult<LoanYearCheck, LoanYearInputError>;
+```
+
+`balances` is the list that `readLoanBalances` returned for the loan. `divisions` is the whole result of `divideLoanPayments` for
+the same loan and balances. `unclear` is the whole list of one `findLoanPayments` result. `days` are the covered days of § How the
+stored records reach these functions. The caller reads all of it. A loan whose stored balances cannot be read has no valid
+input, so the caller makes no check of a group with such a loan, and says so.
+
+#### The figures
+
+- **Which ones**: the debt at the end of the year, and the interest of the year. A figure is a Money ≥ 0; a debt is a positive
+  number whatever sign is shown. A figure in whole kroner is passed as that amount in øre: the function does not round, and
+  does not know that a figure was rounded.
+- **Only one, or none**: the other one is null. The app's own amount is in the result all the same, with `figure` and
+  `difference` null. A figure that is not there is never 0.
+- **Refused**: a `debt` that is neither null nor a Money ≥ 0 gives `invalid-input` `debt`; then the same for `interest`.
+- **Typed at each check and not stored.** The tax return stays the place where the figures are kept. A stored copy would need a table
+  and a migration, and would be out of date when the tax return is corrected.
+- What each figure holds and how it is rounded is not known (facts `tax.return.loan_figures`, `tax.return.loan_interest_basis` and
+  `tax.return.joint_loans`, all [?]). No rule of this section depends on them.
+
+#### One figure for several loans
+
+The tax return shows the figures for each lender [L], and the config has loans. `loans` is the group of loans that one pair of figures is for,
+and **the caller names the group**. The amounts of its loans are added up and compared once. With two loans at one lender the group has both; with one loan it has
+one. The config has no field for the lender, and the code never guesses a group from a name, an account or a rule. A wrong group
+shows as a large difference, about the size of the loan that is missing or too many.
+
+The lists `debt.loans` and `interest.loans` have one element per loan, in the order of `loans`. When the amount of one loan is unknown, the sum is null, and
+so is the difference: a sum without that loan would look like a real difference.
+
+#### The debt
+
+For each loan, `yearEndLoanBalance(loan, balances, year)`:
+
+- A balance: `entered`. `recordsAfter` is the number of payments and returns of the loan and of unclear records with the loan among their
+  candidates, dated after `balance.day` and up to 31 December. `yearEndLoanBalance` knows only the planned payments, so a number
+  above 0 says that the debt may have changed after the balance was entered. The balance counts all the same.
+- Null: `unknown`. The reason is `no-balance` when no balance is dated on or before 31 December, and else `payment-after`: a planned
+  payment or extra payment lies between the newest balance and the end of the year.
+
+The debt is never taken from the forecast, from `balanceAfter` of a division, or from a balance dated in January. The user of the app
+enters the balance of 31 December, which is possible at any later time.
+
+#### The interest
+
+For a loan with `read` payments, `interest` and `fee` are those of `totalLoanPayments` for 1 January to 31 December. **The day of the payment
+decides the year**, not its due day. The gaps are in this order, and each kind is there at most once:
+
+| Gap | When |
+|---|---|
+| `not-covered` | `days` is null or does not hold all of the needed days (below) |
+| `missing` | `missingLoanPayments` for `days` gives a needed payment day (below); its `days` are all of those. With `days` null it is not called |
+| `unclear` | `unclear` of the totals is above 0 |
+| `undivided` | `undivided` of the totals is above 0 |
+| `returned` | `returned` of the totals is above 0 |
+
+**Needed payment days.** The estimate of a payment in January can start from a balance of the autumn before. A December payment that no record
+shows then leaves its interest to January, and the year gets a month too much. So these planned payment days (§ Due day) are needed:
+
+1. those in the year;
+2. those before the year and after the earliest `from.day` of the loan's `estimated` divisions that are dated in the year.
+
+The **needed days** are the shortest range that holds 1 January of the year, 1 January of the next year, and every day whose due day is a needed payment day. For the
+first planned payment of a `term` loan the days before that payment day do not count, as in § Missing payments. On the last imported day itself
+more records can still come, so 31 December alone is not enough. A day after 9999-12-31 is left out.
+
+**Unknown instead of incomplete.** The interest is `unknown`:
+
+- with `not-imported` or `not-readable`, passed on from the input;
+- with `no-estimate`, when none of the loan's divisions dated in the year is `estimated` and there is at least one gap. The sum would be 0, and that 0 would
+  say nothing.
+
+In every other case it is `estimated`, with its gaps. So 0 is given only for a year whose records are complete and hold no payment, for example after
+the loan was paid off, or when a payment was estimated and held no interest.
+
+`complete` is true when every loan is `estimated` with no gap. A difference is given for an incomplete estimate too, and the caller shows the gaps next to
+it. `complete` never means that the interest is exact.
+
+**Rates.** `rates` are the yearly rates behind the estimate, each as `resolveLoanRate` gives it, so a rate from a fact has its id and label. For each `from` that an
+`estimated` division dated in the year has, the periods run from the first one of that group (§ Division rules, "Periods") to that of the last such division. Each period's rate day is that of
+§ Division rules, "Rate". The list holds the rates found on these days, by `from.day` and then by period, and each fact once, at its first place; a loan with a config rate has one element. A day
+without a rate, or with one below 0, is skipped: its period was already paid or had a balance of 0, else the payment would not be estimated. For the same reason the list can hold
+a rate that added nothing, and it never lacks one that did. Without an `estimated` division in the year it is empty.
+
+#### The differences
+
+`difference` is **app − tax return**: `total − figure` for the debt, and `estimate − figure` for the interest. Above 0: the app has more than the tax return. This is the
+sign of § Comparison rules, where the entered balance also comes first. It is null when either side is null.
+
+**No difference is called large.** `balance_tolerance_ore` is for one balance against a forecast of about a month, and nothing says how large a normal
+difference over a year is. A limit would be a guess, so the caller shows the amount and calls it neither large nor fine.
+
+What is not known about the tax return, and how it would show. The section claims none of these:
+
+| If the tax return | the difference is |
+|---|---|
+| counts interest for the period that it is for, and not by the day of payment [?] | for the interest: what had run at the start of the year since the payment before, minus the same at the end of the year. Up to about one month's interest; below 0 in a loan's first year, and mostly small and above 0 when the debt falls |
+| counts fees as interest [?] | for the interest: lower by the fees, which `fee` gives for each loan |
+| counts interest that was added to the debt in a `full` holiday [?] | for the interest: lower by that interest, because the app counts only what was paid |
+| counts interest that has run and is not paid as debt [?] | for the debt: lower by up to about one month's interest |
+| shows whole kroner [?] | off by less than one krone for each figure that was rounded |
+| shows only the user's part of a shared loan [?] | above 0 by about the same share of the debt and of the interest |
+
+Several rows can hold at once, and a row can hold only in part, for example for some fees only, or only for interest that is not yet due [?]. The difference is then the sum of these parts.
+
+Interest by day at the lender [L] gives a small difference of either sign (§ Known limits of the comparison).
+
+#### A shared loan
+
+The config has no field for a share, and this version adds none: how the tax return divides a shared loan is not known [?], so a computed part would claim a rule. The app's
+amounts are always those of the whole loans as they were entered and paid from the account. Every result says this with `amountsOf`, and the caller always shows it, also
+when the difference is 0.
+
+#### Thrown errors of the year-end check
+
+`TypeError`, with a message that holds no value: `year` is not an integer from 1 to 9999; `loans` is not an array or is empty; two of the loans have the same id;
+`balances` as in § Comparison rules; `divisions` or `unclear` is not an array, or `days` is not valid, as in § Thrown errors of payment detection. These checks come before
+everything else, for all loans, so they throw also when a figure would be refused. A division of another loan is ignored. A sum outside the safe range throws core's `RangeError`.
+
+No clock is read, so a year that is not over is no error: it has a `not-covered` gap. The caller, which has a clock, refuses it before it asks for figures.
+
+#### Privacy of the year-end check
+
+The function logs nothing and stores nothing; the result is computed again each time. The result and the figures are financial data. Amounts and days are shown only at a terminal and on request. The figures
+are typed at a question and never put in an argument, a file or a log. A loan's id, the kinds and reasons, and the numbers of records and days may be shown without that. Neither a result nor an
+error holds a record id, an account, a text of a record or a detection rule.
+
+#### Known limits of the year-end check
+
+- The limits of § Known limits of payment detection hold for the interest. The last payment of a loan is often `undivided`, so the year in which a loan ends often has that gap.
+- An unclear record or a return before the year adds no gap of its own. An unclear payment then leaves its payment day missing, which is a gap when that day is needed. After a return the payments
+  of the year are `undivided` until the next entered balance.
+- A payment day without a payment is a gap also when it was really not paid. The estimate is then right.
+- The covered days start at the first booked record (§ How the stored records reach these functions), so the year in which an account was first imported often has a `not-covered` gap.
+  When that import was not complete, this gap can be absent although records of the first days are missing (T182, the same section). A planned payment is then in the gap `missing`, but a missing
+  extra payment or return gives no gap, so `complete` can be true.
+- A loan that was not in the config, or whose id was changed in the year, has only the part that the config of today finds.
 
 ## Acceptance criteria
 
@@ -1708,6 +1950,39 @@ approved test fails, it stops and reports it.
 The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match. The import and source checks of
 A16 stay as they are. They read no test file, so a test may import the type `IngestRecord` from `src/ingest/index.ts` to check `LoanPaymentRecord`.
 
+### Year-end check (T153)
+
+T153 wrote no code; T165 builds the function and meets these criteria. YE1 to YE28 are in § Synthetic examples. In the examples the divisions come from
+`divideLoanPayments`, and not from hand-made objects.
+
+- [ ] YC1 Exports and imports (adds to the list of LP1): `src/loans/index.ts` also exports `checkLoanYear` and the eight types of § Year-end check with exactly those
+      signatures, and nothing else. Imports stay as in N10, and the rest of A16 (no `Date`, no `Math.random`, no floating point on money, no rate literal) holds for the new code. The
+      tests phase changes two approved tests, only as stated in "Approved tests that change (T153)" below.
+- [ ] YC2 Comparison: YE1 to YE4 give the stated amounts and differences, app − tax return, with both figures, one and none. The whole result of YE1 deep-equals the stated object.
+- [ ] YC3 Figures that are refused: YE5 gives the stated errors, `debt` before `interest`. An error has no key but `kind` and `field`.
+- [ ] YC4 Several loans: YE6 and YE7 give the stated sums and lists in the order of `loans`. One loan with an unknown amount makes that sum and its difference null, and
+      leaves the other amount and the elements of the other loans as they are.
+- [ ] YC5 Debt: YE8 to YE11 give the stated debt: no balance, only one in January, a payment after the newest balance, and a record after the balance that counts.
+- [ ] YC6 Gaps: YE12 to YE16 give the stated interest and gaps, in the order of the table, and `complete` false.
+- [ ] YC7 Needed days: YE17 to YE22 give the stated `not-covered` and `missing` gaps or none: the last and the first needed day, `days` null, and a payment day before the year.
+- [ ] YC8 Unknown and 0: YE23 to YE26 give the stated reasons, or an interest of 0 without a gap.
+- [ ] YC9 The day of the payment decides: YE27 gives the stated interest for both years.
+- [ ] YC10 Fee and rates: YE28 gives the stated `fee`, and `rates` with ids and labels in that order. A loan with a config rate has one element (YE1), and a loan with no `estimated` division in the
+      year has none (YE26).
+- [ ] YC11 Wrong arguments and privacy: each `TypeError` of "Thrown errors of the year-end check" is thrown, with a message that holds none of the values, also with a figure that would be refused. With
+      distinctive markers in the record ids, the account ids, the nicknames and the three matchers, no marker is in a message or in a result.
+- [ ] YC12 Properties: the function changes no argument and accepts frozen ones. Property tests (fast-check) check every T153 invariant below over the generated loans, records and balances of LP12, with 1 to 3 loans in
+      the group, years before, in and after the records, and figures that are null or from 0 to 10¹² øre.
+
+**Approved tests that change (T153).** The tests phase of T165 changes only these two, and only as stated. If any other approved test fails, it stops and reports it.
+
+| Approved test | Change |
+|---|---|
+| `src/loans/amortisation.exports.test.ts`, "the runtime exports are exactly the six functions and DEFAULT_LOAN_CONVENTIONS" | its list `SPEC_FUNCTIONS` also holds `checkLoanYear` |
+| `src/loans/monthly-balances.exports.test.ts`, "exports exactly the 21 runtime names and the 34 types" | the expected names also hold `checkLoanYear` and the eight types `LoanYearFigures`, `LoanYearPayments`, `LoanYearInput`, `LoanYearInputError`, `LoanYearGap`, `LoanYearDebt`, `LoanYearInterest` and `LoanYearCheck`: 22 runtime names and 42 types |
+
+The titles of these two tests and of their `describe` blocks, and comments in the two files, may change to match.
+
 ## Invariants
 
 - Rates come from config (fixed) or facts (e.g. a published floating rate), never from code literals.
@@ -1881,6 +2156,18 @@ Payment detection (T129), for every loan that config accepts and every valid arg
 - `missingLoanPayments` gives planned payment days inside `days` that rise strictly, and none is the `dueDay` of a payment.
 - `paid` = `fee + interest + principal + undivided`. The totals of two ranges that follow each other add up to those of the
   whole range.
+- Pure and deterministic: no clock, no I/O, and no argument is mutated.
+
+Year-end check (T153), for every group of loans that config accepts and every valid argument:
+- Both lists have one element per loan, in the order of `loans`. Another order of `loans` gives the same elements in that order, and the same sums and differences.
+- `total` is null exactly when a loan's debt is `unknown`, and else the sum of the balances. `estimate` is null exactly when a loan's interest is `unknown`, and else the sum of the loans' `interest`.
+- A `difference` is null exactly when its sum or its figure is null; else sum − figure, exactly. The figures change nothing in the result but `figure` and `difference`.
+- An `entered` balance is what `yearEndLoanBalance` gives. A balance dated after 31 December of the year changes nothing in the result.
+- The `interest` and `fee` of an `estimated` loan are those of `totalLoanPayments` for the year. The estimates of all years add up to the total of the whole time, for a loan that is `estimated` in each of them.
+- `complete` is true exactly when no loan is `unknown` and no loan has a gap. A loan without an `estimated` division in the year is `estimated`, with 0, only without a gap.
+- Each kind of gap is there at most once, in the order of the table. Every day of a `missing` gap is a planned payment day without a payment, on or before 31 December.
+- `needed` holds 1 January of the year. Making `days` longer at either end never adds a `not-covered` gap.
+- `amountsOf` is always `"whole-loans"`.
 - Pure and deterministic: no clock, no I/O, and no argument is mutated.
 
 ## Synthetic examples
@@ -2332,6 +2619,93 @@ unless stated. The due day is 2030-02-20 for the days 2030-02-05 to 2030-03-06, 
 | PT5 | none; none; the year 2030 | every amount and `unclear` 0 |
 | PT6 | PS1, and the same two divisions with `loanId` `loan-b` in `payment` and `from`; none; the year 2030 | as PS1 alone: `paid` 223 000, `interest` 23 000, `principal` 200 000, the others 0 |
 
+Year-end check (T153). **Loan Y** is Loan C with id `loan-y`, `principal_ore` 2 400 000 and `term_months` 24, so each planned payment has 100 000 principal. Its rate is 12 %, 1 % a month.
+Its balances are 2030-01-10: 2 400 000, 2030-07-31: 1 700 000 and 2030-12-31: 1 200 000. Its payments are on the 20th of each month of 2030: 124 000, 123 000, 122 000 and so on, down to 113 000
+in December. The interest in them is 24 000, 23 000, …, 13 000, together 222 000. `unclear` is empty, `days` is 2030-01-01 to 2031-01-04, and `year` is 2030. The day 2031-01-04 is the last one whose due day is 2030-12-20.
+Each row changes only what it names. A figure pair is written `debt / interest`, with `-` for null. "Gaps none" means `[]`.
+
+Comparison:
+
+| # | Loans, figures | Expected |
+|---|---|---|
+| YE1 | Loan Y; 1 200 000 / 222 000 | the object below: both differences 0 |
+| YE2 | Loan Y; 1 195 000 / 225 000 | debt `difference` 5 000; interest `difference` −3 000 |
+| YE3 | Loan Y; 1 200 000 / -; then - / 222 000 | debt 0, and interest `estimate` 222 000 with `figure` and `difference` null; then debt `total` 1 200 000 with `figure` and `difference` null, and interest 0 |
+| YE4 | Loan Y; - / -; then 0 / 0 | both sums as in YE1, every `figure` and `difference` null; then differences 1 200 000 and 222 000 |
+| YE5 | Loan Y; −1 / 0; 0 / −1; −1 / −1; 0.5 / 0; 0 / NaN | `invalid-input` with `debt`; `interest`; `debt`; `debt`; `interest` |
+
+```ts
+// YE1, the value of the `ok` result
+{
+  year: 2030,
+  amountsOf: "whole-loans",
+  debt: {
+    loans: [{ kind: "entered", loanId: "loan-y",
+              balance: { loanId: "loan-y", day: "2030-12-31", balance: 1200000 }, recordsAfter: 0 }],
+    total: 1200000, figure: 1200000, difference: 0,
+  },
+  interest: {
+    loans: [{ kind: "estimated", loanId: "loan-y", interest: 222000, fee: 0, gaps: [],
+              rates: [{ source: "config", annualRate: parsePercent("12") }] }],
+    estimate: 222000, complete: true, figure: 222000, difference: 0,
+  },
+}
+```
+
+Several loans. Loan C has id `loan-c`, balances 2030-01-10: 1 200 000 and 2030-12-31: 3 000, and payments on the 20th of each month of 2030: 112 000, 111 000, …, 101 000 (interest 12 000, …, 1 000, together 78 000).
+
+| # | Loans, figures | Expected |
+|---|---|---|
+| YE6 | Loan Y and Loan C; 1 203 000 / 300 000; then the same in the other order | `total` 1 203 000, `estimate` 300 000, both differences 0, `complete` true; the lists in the order of `loans` |
+| YE7 | as YE6, Loan C with payments `unknown` `not-readable`; then as YE6, Loan C without the balance of 2030-12-31 | debt as in YE6 with `recordsAfter` null for `loan-c`; `estimate` and its `difference` null, `complete` false, the element of `loan-y` as in YE1. Then `loan-c` is `unknown` `payment-after` with `newest` 2030-01-10; `total` and its `difference` null; interest as in YE6 |
+
+Debt of Loan Y (the divisions are made again from the changed balances):
+
+| # | Balances | Expected element |
+|---|---|---|
+| YE8 | none; then only 2031-01-02: 1 200 000 | each: `unknown`, `no-balance` |
+| YE9 | the last one on 2030-12-19: 1 300 000 | `unknown`, `payment-after`, `newest` that balance |
+| YE10 | the last one on 2030-12-20: 1 200 000; the December payment is on 2030-12-22 | `entered` with that balance, `recordsAfter` 1 |
+| YE11 | the last one on 2030-12-20: 1 200 000; also a return of 5 000 on 2030-12-28, and unclear records with the candidate `loan-y` on 2030-12-31 and 2031-01-01 | `entered`, `recordsAfter` 2 |
+
+Gaps of Loan Y, interest figure 222 000:
+
+| # | Change | `interest` | Gaps | `difference` |
+|---|---|---|---|---|
+| YE12 | no payment in June (July then has 38 000 interest) | 223 000 | `missing` [2030-06-20] | 1 000 |
+| YE13 | as YE12, and unclear records with the candidate `loan-y` on 2030-06-20 and 2029-12-31 | 223 000 | `missing` [2030-06-20]; `unclear` 1 | 1 000 |
+| YE14 | without the balance of 2030-01-10 | 75 000 | `undivided` 847 000 | −147 000 |
+| YE15 | also a return of 113 000 on 2030-12-28 | 222 000 | `returned` 113 000 | 0 |
+| YE16 | YE13, YE14 and YE15 together, with `days` from 2030-01-02 | 75 000 | `not-covered`; `missing` [2030-06-20]; `unclear` 1; `undivided` 728 000; `returned` 113 000 | −147 000 |
+
+Needed days. In YE21 and YE22 the year is 2031, and Loan Y has only the balances 2030-11-30: 100 000 and 2031-01-31: 0. Its needed days are 2030-12-06 to 2032-01-04, because the due day of 2030-12-06 is
+2030-12-20 and that of the day before is 2030-11-20.
+
+| # | Change | Expected |
+|---|---|---|
+| YE17 | `days.to` 2031-01-03; then `days.from` 2030-01-02; then `days` null | each: `interest` 222 000 with one gap, `not-covered` with these `days` and `needed` 2030-01-01 to 2031-01-04 |
+| YE18 | no payment in December, `days.to` 2031-01-03 | 209 000; `not-covered` only |
+| YE19 | no payment in December, `days.to` 2031-01-04 | 209 000; `missing` [2030-12-20] only |
+| YE20 | `days` 2029-06-01 to 2032-06-30 | as YE1, gaps none |
+| YE21 | one payment, 2031-01-20: 102 000; `days` 2030-12-07 to 2032-01-04; then from 2030-12-06 | `interest` 2 000 (two months); `not-covered` only; then `missing` [2030-12-20] only |
+| YE22 | payments 2030-12-20: 11 000 and 2031-01-20: 90 900; `days` 2030-12-06 to 2032-01-04 | `interest` 900, gaps none |
+
+Unknown, and 0:
+
+| # | Change | Expected |
+|---|---|---|
+| YE23 | payments `unknown` with `not-imported`; with `not-readable` | `unknown` with that reason; `estimate` null; the debt as in YE1 with `recordsAfter` null |
+| YE24 | no payments | `unknown`, `no-estimate`, gaps `missing` with the 12 payment days of 2030 |
+| YE25 | only the balance of 2030-12-31 | `unknown`, `no-estimate`, gaps `undivided` 1 422 000 |
+| YE26 | only the balance 2029-12-31: 0, and no payments | `estimated`, `interest` 0, `fee` 0, gaps none, `rates` `[]`; debt 0 from the balance of 2029-12-31, `recordsAfter` 0 |
+
+The day of the payment, the fee and the rates:
+
+| # | Input | Expected |
+|---|---|---|
+| YE27 | Loan Y with the December payment on 2031-01-02 and the last balance 2030-12-31: 1 300 000; then the year 2031 with `days` 2030-01-01 to 2032-01-04 and also the balance 2031-01-10: 0 | 2030: `interest` 209 000, gaps none. 2031: `interest` 13 000, gaps none |
+| YE28 | V10's loan with the payments of PS9 and the balances 2030-05-31: 1 000 000 and 2030-08-31: 0; `days` 2029-12-31 to 2031-01-01; then from 2030-01-01 | `interest` 7 952, `fee` 15 000, `rates` p1 (4 %, `V`) and p2 (5 %, `L`); gaps `missing` with the 15th of January to May. Then also `not-covered` with `needed` 2029-12-31 to 2031-01-01, and `missing` with February to May |
+
 ## Config options
 
 Owner values live in the private instance config; the values below are synthetic. The instance-config
@@ -2399,6 +2773,9 @@ at least one of the three matchers, and the options for the balance, the rate, t
 | `loans[].detection.payee_account` | text | absent | The lender's account number, in either form | `"SYNTHETIC-PAYEE-ACCOUNT"` |
 | `loans[].detection.kid` | text | absent | The payment reference of the loan, looked for in the bank's text | `"SYNTHETIC-KID"` |
 | `loans[].detection.payee_name_contains` | text | absent | A part of the lender's name | `"EXAMPLE LENDER"` |
+
+T153 adds no config option, and none for a lender or a share (§ One figure for several loans, § A shared loan). `checkLoanYear` reads the options that `yearEndLoanBalance`, `missingLoanPayments` and
+`resolveLoanRate` read. The figures of the tax return are arguments, for example `{ debt: 1200000, interest: 222000 }`, and never config.
 
 ## Out of scope
 
@@ -2492,7 +2869,7 @@ Monthly balances (T127). Later pieces, in the order in which they must be built:
 - The parts of that command, in the order of its § Out of scope: the function (T146), the entry file and the script (T150), and the
   chore that brings `docs/runbooks/monthly-loan-balances.md` in line with § What the runbook leaves open: done by T151.
 - Loans: recognise loan payments in the stored records: specified by T129, built by T147 (§ Payment detection).
-- Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `yearEndLoanBalance`.
+- Specified by T153, built by T165: Loans: year-end check against the pre-filled tax return (§ Year-end check). Its later pieces are in the list of T153 below.
 
 Not planned:
 - Deleting or rewriting a stored entry, and entries of a loan that is no longer in the config.
@@ -2504,14 +2881,13 @@ Not planned:
 
 Payment detection (T129). Later pieces, in the order in which they must be built:
 - Built by T147: Loans: find, divide and add up the payments on a loan (the four functions, LP1 to LP12).
-- Specified by T152, not built yet: Loan command: show the payments, what is unclear and what is missing
+- Specified by T152, built by T164: Loan command: show the payments, what is unclear and what is missing
   (`src/loan-command/SPEC.md` § Payments, LY1 to LY12). It reads the records as in § How the stored records reach these functions.
-- Follow-up task: Loans: year-end check against the pre-filled tax return (spec). It uses `totalLoanPayments` and
-  `yearEndLoanBalance`.
 - Follow-up task: Enable Banking adapter: deliver the payment reference in a field of its own, and compare `kid` with it. Only
   if the aggregator has such a field (fact `enable_banking.api.transaction_payment_reference`) and a bank fills it.
 
-The spec of the adapter `sb1` (roadmap G10) should give the other party's account and name the field names that § Which records are read uses.
+The spec of the adapter `sb1` (`src/adapters/sb1/SPEC.md` § Parsing, T179) gives the other party's name and account under the field names that § Which records
+are read uses.
 
 Not planned:
 - Any change to a record, to the budget in Actual, or to how transfers are matched, and finding loans that are not in the config.
@@ -2519,6 +2895,18 @@ Not planned:
 - Comparing amounts with the planned payment or with `extra_payments`, and an option for how late a payment may be.
 - Payments on one loan from several accounts, or a rule that changed at some date.
 - An alert for a missing payment.
+
+Year-end check (T153). Later pieces, in the order in which they must be built:
+- Built by T165: Loans: compare a year's debt and interest with the pre-filled tax return (the function `checkLoanYear`, YC1 to YC12).
+- Specified by T166, built by T167: Loan command: ask for the figures of the tax return and show the year-end check (`src/loan-command/SPEC.md` § Year-end check, LR1 to LR12). The step in the runbook was done by T169.
+
+Not planned:
+- Storing the figures or the result, and reading the tax return from a file or from Skatteetaten. Filing or correcting a tax return.
+- A config field for the lender or for a share of a loan. A share can come once the fact `tax.return.joint_loans` is known and the user of the app needs it.
+- A limit above which a difference is called large, and saying which side is right or why they differ.
+- Interest by period instead of by day of payment, as long as the fact `tax.return.loan_interest_basis` is unknown.
+- A forecast of the debt on 31 December, and a balance from January for the year before.
+- The tax effect of the interest and the projection of the year's tax (roadmap G11).
 
 ## Open questions
 
@@ -2611,10 +2999,17 @@ Payment detection (T129), none of them blocking:
 - In which order a lender takes fee, interest and principal from a payment that is too small, and whether unpaid interest bears
   interest [?]. The estimate takes the fee first and adds no interest; the next entered balance puts it right.
 - Whether the year's interest in the pre-filled tax return follows the day of payment or the period that the interest is for [?]. The
-  totals use the booking date; the spec of the year-end check decides how to compare.
+  totals use the booking date, and so does the year-end check (§ The differences says how the other answer would show).
+
+Year-end check (T153), none of them blocking. The first three are for `pnpm task facts <id>`:
+- What the pre-filled tax return shows for a loan [?] (fact `tax.return.loan_figures`): one pair of figures for each lender or for each loan, whole kroner or øre, and whether the debt
+  includes interest that has run and is not paid. That it shows both figures for each lender is [L] (`docs/research/public-summary.md` § 3).
+- Whether its interest follows the day of payment or the period, and whether it holds fees and interest that was added to the debt [?] (fact `tax.return.loan_interest_basis`).
+- How it divides a loan that two people share [?] (fact `tax.return.joint_loans`).
+- How large a normal difference is after a full year [?]. The user of the app sees it, outside this repository. If a limit is wanted later, it is a config option.
+- Whether the gap for days before the year is shown too often in the first year after an account was linked [U]. It is kept, because without it a month too much interest would look complete.
 
 Not yet assigned to a section:
 - Day-count convention for daily interest accrual [L for one lender, ? otherwise].
 - How to handle rate changes in the middle of a payment period [?]. (T035: the whole period uses the
   rate at its start; see the T035 open questions.)
-- Format of the year-end figures from the pre-filled tax return [?].

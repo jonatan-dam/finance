@@ -127,13 +127,16 @@ export function answer(
     readonly balance?: number;
     readonly transactions?: Part;
     readonly balances?: Part;
+    /** The reasons of the route why the answer is not complete (T182). */
+    readonly incomplete?: readonly string[];
   } = {},
 ): Answer {
   const { transactions = "ok", balances = "ok" } = o;
+  const reasons = o.incomplete === undefined ? {} : { incomplete: o.incomplete };
   return {
     transactions:
       transactions === "ok"
-        ? { ok: true, value: fakePages(o.items ?? [COFFEE], window) }
+        ? { ok: true, value: fakePages(o.items ?? [COFFEE], window, reasons) }
         : { ok: false, error: transactions },
     balances:
       balances === "ok"

@@ -75,7 +75,8 @@ describe("IC1 exports", () => {
     expectTypeOf(importCommand.runImportCommand).toEqualTypeOf<
       (io: ImportCommandIo) => Promise<0 | 1 | 2>
     >();
-    expectTypeOf<ImportCommandIo>().toEqualTypeOf<{
+    // `Required`, because the interface stub of T186 leaves randomBytes optional; the test after this one refuses that.
+    expectTypeOf<Required<ImportCommandIo>>().toEqualTypeOf<{
       readonly args: readonly string[];
       readonly env: Readonly<Record<string, string | undefined>>;
       readonly repoDir: string;
@@ -86,7 +87,24 @@ describe("IC1 exports", () => {
       readonly now: () => Date;
       readonly sleep: (ms: number) => Promise<void>;
       readonly http: HttpClient;
+      readonly randomBytes: (count: number) => Uint8Array;
     }>();
+  });
+
+  it("IB1 ImportCommandIo has exactly the fields of the SPEC, each required, randomBytes included", () => {
+    const fields = sources
+      .flatMap(({ text }) => [...parse(text).statements])
+      .filter((s) => ts.isTypeAliasDeclaration(s))
+      .filter(({ name }) => name.text === "ImportCommandIo")
+      .flatMap(({ type }) =>
+        ts.isTypeLiteralNode(type) ? type.members.filter((m) => ts.isPropertySignature(m)) : [],
+      );
+    expect(fields.map(({ name }) => name.getText()).sort()).toEqual([
+      ...["args", "env", "err", "factsPath", "http", "now", "out", "randomBytes", "repoDir"],
+      ...["sleep", "stopped"],
+    ]);
+    const optional = fields.filter(({ questionToken }) => questionToken !== undefined);
+    expect(optional.map(({ name }) => name.getText())).toEqual([]);
   });
 });
 
@@ -98,12 +116,13 @@ const ALLOWED = [
   "../secret-refs/index.js",
   "../store/index.js",
   "../adapters/enable-banking/index.js",
+  "../adapters/sb1/index.js",
   "../ingest/index.js",
   "../consent-command/index.js",
 ];
 
 describe("IC1 imports", () => {
-  it("every import is the module's own file or one of the eight index files: no package and no node: built-in", () => {
+  it("every import is the module's own file or one of the nine index files: no package and no node: built-in", () => {
     expect(sources.map(({ file }) => file)).toContain(INDEX);
     for (const { file, text } of sources) {
       const refused = importSpecifiers(text).filter(
@@ -134,9 +153,12 @@ describe("IC1 imports", () => {
     expect(importers).toEqual([START]);
   });
 
-  it("of src/consent-command, exactly readBankConsent and aggregatorOptions are used", () => {
+  it("IB1 of src/consent-command, exactly the six names of the SPEC are used", () => {
     const names = sources.flatMap(({ text }) => namesFrom(text, "../consent-command/index.js"));
-    expect([...new Set(names)].sort()).toEqual(["aggregatorOptions", "readBankConsent"]);
+    expect([...new Set(names)].sort()).toEqual([
+      ...["aggregatorOptions", "readBankConsent", "readSb1Consent", "refreshSb1Access"],
+      ...["sb1LoginOptions", "sb1ReaderOptions"],
+    ]);
   });
 });
 
@@ -152,10 +174,10 @@ describe("IE1 the entry file main.ts", () => {
     expect(exportedNames(mainText())).toEqual([]);
   });
 
-  it("imports only the module's index file, the adapter's index file, node:module and node:path", () => {
+  it("imports only the module's index file, the adapter's index file, node:module, node:path and node:crypto", () => {
     const text = mainText();
     const allowed =
-      /^(?:\.\/index\.(?:js|ts)|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:module|node:path)$/;
+      /^(?:\.\/index\.(?:js|ts)|\.\.\/adapters\/enable-banking\/index\.(?:js|ts)|node:module|node:path|node:crypto)$/;
     expect(importSpecifiers(text).filter((spec) => !allowed.test(spec))).toEqual([]);
     expect(hasComputedImport(text)).toBe(false);
     // Nor a built-in without an import.

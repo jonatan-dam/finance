@@ -8,6 +8,7 @@ import {
   type Sb1LogEntry,
   type Sb1Login,
   type Sb1LoginOptions,
+  type Sb1ReaderOptions,
 } from "../../src/adapters/sb1/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/config
 import type { BankConfig, Sb1Config } from "../../src/config/index.js";
@@ -60,13 +61,25 @@ export const NEEDED_KEYS = [
 export const OPTIONAL_KEYS = ["refresh_rolls_forward", "api.refresh_end_field"] as const;
 export type NeededKey = (typeof NEEDED_KEYS)[number];
 export type FactKey = NeededKey | (typeof OPTIONAL_KEYS)[number];
-export const sb1FactId = (key: FactKey): string => `sb1.personal_client.${key}`;
+/** The six facts of § Options of the reader (T178), in the order of the table. The first five are needed. */
+export const READER_NEEDED_KEYS = [
+  "api.base_url",
+  "api.accept_header",
+  "api.accounts_request",
+  "api.transactions_request",
+  "api.row_limit",
+] as const;
+export const STABLE_KEY = "api.account_id_stable";
+export type ReaderKey = (typeof READER_NEEDED_KEYS)[number] | typeof STABLE_KEY;
+export const sb1FactId = (key: FactKey | ReaderKey): string => `sb1.personal_client.${key}`;
 
 type ValueAndUnit = { readonly value: string; readonly unit: FactUnit };
 const FIXTURE = readJson("fixtures/consent-command/sb1.json") as unknown as {
   readonly document: UsedAccessDoc;
   readonly facts: Readonly<Record<FactKey, ValueAndUnit>>;
   readonly options: Sb1LoginOptions;
+  readonly readerFacts: Readonly<Record<ReaderKey, ValueAndUnit>>;
+  readonly readerOptions: Sb1ReaderOptions;
 };
 
 export const SB1_BANK = "bank-a";
@@ -115,17 +128,33 @@ export const revokedAccess = (...mayBeOpen: string[]): AccessDoc => ({
 export type FactChange = string | ValueAndUnit | null;
 export type FactChanges = Partial<Record<FactKey, FactChange>>;
 
-/** The entries of the setup's facts with `changes`, for a facts file. "unknown" makes an unknown fact. */
-export function sb1FactList(changes: FactChanges = {}): JsonObject[] {
-  return [...NEEDED_KEYS, ...OPTIONAL_KEYS].flatMap((key): JsonObject[] => {
-    const change = changes[key] === undefined ? FIXTURE.facts[key] : changes[key];
+function factList<K extends FactKey | ReaderKey>(
+  setup: Readonly<Record<K, ValueAndUnit>>,
+  keys: readonly K[],
+  changes: { readonly [key in K]?: FactChange },
+): JsonObject[] {
+  return keys.flatMap((key): JsonObject[] => {
+    const change: FactChange | undefined = changes[key];
     if (change === null) return [];
     const { value, unit } =
-      typeof change === "string" ? { value: change, unit: FIXTURE.facts[key].unit } : change;
+      typeof change === "string"
+        ? { value: change, unit: setup[key].unit }
+        : (change ?? setup[key]);
     const id = sb1FactId(key);
     return [value === "unknown" ? unknownFact(id, unit) : fact(id, { value, unit })];
   });
 }
+
+/** The entries of the setup's facts with `changes`, for a facts file. "unknown" makes an unknown fact. */
+export const sb1FactList = (changes: FactChanges = {}): JsonObject[] =>
+  factList<FactKey>(FIXTURE.facts, [...NEEDED_KEYS, ...OPTIONAL_KEYS], changes);
+
+/** The same for the facts of the reader (T178). */
+export type ReaderFactChanges = Partial<Record<ReaderKey, FactChange>>;
+export const readerFactList = (changes: ReaderFactChanges = {}): JsonObject[] =>
+  factList<ReaderKey>(FIXTURE.readerFacts, [...READER_NEEDED_KEYS, STABLE_KEY], changes);
+export const readerFactsWith = (changes: ReaderFactChanges = {}): FactIndex =>
+  valueOf(parseFacts(docOf(readerFactList(changes)), "synthetic-facts.json"));
 
 /** The same entries through `parseFacts`. */
 export const sb1FactsWith = (changes: FactChanges = {}): FactIndex =>
@@ -133,6 +162,8 @@ export const sb1FactsWith = (changes: FactChanges = {}): FactIndex =>
 
 /** The options of P1; also those of the refresh examples. */
 export const OPTIONS: Sb1LoginOptions = FIXTURE.options;
+/** The options of Q1 (T178). */
+export const READER_OPTIONS: Sb1ReaderOptions = FIXTURE.readerOptions;
 
 export const SB1_CONFIG: Sb1Config = {
   redirect_url: "https://app.example/consent/callback",

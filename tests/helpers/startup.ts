@@ -41,7 +41,7 @@ type ExitCode = 0 | 1;
 type Run<Io> = (io: Io) => Promise<ExitCode>;
 
 /** A function of a file that the implementation adds; "not implemented" while there is no such file. */
-async function load(file: string, name: string): Promise<unknown> {
+export async function load(file: string, name: string): Promise<unknown> {
   const path = requireFile(file);
   const module = (await import(/* @vite-ignore */ pathToFileURL(path).href)) as Record<
     string,
@@ -441,6 +441,7 @@ export async function start(setup: Setup, over: Partial<RunIo> = {}): Promise<Ru
         ...over,
         ...captured,
         stopped: over.stopped ?? captured.stopped,
+        now: over.now ?? captured.now,
         randomBytes: over.randomBytes ?? captured.randomBytes,
       }),
     over,
@@ -553,11 +554,13 @@ function send(
   target: string,
   cookie: string | null,
   body = "",
+  moreHeaders: readonly string[] = [],
 ): Promise<RawResponse> {
   const lines = [
     `${method} ${target} HTTP/1.1`,
     `Host: 127.0.0.1:${String(port)}`,
     "Connection: close",
+    ...moreHeaders,
     ...(cookie === null ? [] : [`Cookie: ${cookie}`]),
     ...(method === "POST"
       ? [`Content-Type: ${FORM_TYPE}`, `Content-Length: ${String(Buffer.byteLength(body))}`]
@@ -578,6 +581,14 @@ export const post = (
   target: string,
   fields: Fields,
 ): Promise<RawResponse> => send(port, "POST", target, cookie, encodeFields({ csrf, ...fields }));
+
+/** A POST to one of the JSON routes, which read the CSRF token from a header. */
+export const postPreview = (
+  { port, cookie, csrf }: Visitor,
+  target: string,
+  fields: Fields,
+): Promise<RawResponse> =>
+  send(port, "POST", target, cookie, encodeFields(fields), [`X-Csrf-Token: ${csrf}`]);
 
 export const headerOf = (response: RawResponse, name: string): string | undefined =>
   response.headers.find(([key]) => key === name)?.[1];

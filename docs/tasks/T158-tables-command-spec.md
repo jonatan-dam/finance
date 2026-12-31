@@ -38,10 +38,36 @@ Not in this task:
 - The projection itself (T157).
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+The full text is in `src/tables-command/SPEC.md` § Acceptance criteria. This task has no code; T159, which builds the function, meets the criteria.
+
+- [ ] WT1 Exports, imports, no global `process`, `fetch`, timer or clock, and no new dependency.
+- [ ] WT2 `pinnedTables` in `src/facts` with its examples; the planner page uses it, and the approved tests of W43 pass unchanged.
+- [ ] WT3 Every argument is refused with 1 and never repeated, before the config is read.
+- [ ] WT4 No config, a config that is not valid, and a config without `store.tables_dir` are refused with 1, with either kind of tax card.
+- [ ] WT5 A tables directory that is the repository or lies inside it is refused before the facts; one beside or above it is not.
+- [ ] WT6 A facts file that cannot be read, and a pinned value that is missing, unknown or malformed, are refused with 1; the first cause is reported.
+- [ ] WT7 A download gives 0, one line and one new file, which `loadWithholdingTables` reads and `parseWithholdingTables` parses.
+- [ ] WT8 A valid file gives 0 without a request; a stored file that is not valid is downloaded again.
+- [ ] WT9 The fixed line for every kind of `TablesError`, with `more` for a size that is not a safe integer.
+- [ ] WT10 Each error that can be brought about gives 2 with its line, and the tables directory is unchanged.
+- [ ] WT11 `fetchWithholdingTables` is called once with exactly the stated arguments; the command never rejects; no line holds a marker or a checksum.
+- [ ] WT12 The examples E1 to E12 and a property test for each invariant.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** the SPEC and `CLAUDE.md` of `src/tables-command` (WT1 to WT12, invariants, examples E1 to E12); § Pinned tables in `src/facts/SPEC.md`; matching
+  references in the specs of `src/planner-web`, `src/store` and `src/tax`. Commit: `T158: hand-off spec`.
+- **Next step:** the spec gate. After the merge T159 builds the function and `pinnedTables`, and moves the planner page to it. The entry file with its script has no
+  task yet: the last `Follow-up task:` line in `src/tables-command/SPEC.md` § Out of scope.
+- **Failing checks:** none. Run: `pnpm check:fast` (types pass, no test is affected), `lint`, `format:check`, `fixtures:check`, `secrets:scan` and
+  `public:check`. The full test suite and the golden tests were not run: only text changed.
+- **Files changed:** `src/tables-command/SPEC.md`, `src/tables-command/CLAUDE.md`, `src/facts/SPEC.md`, `src/facts/CLAUDE.md`, `src/planner-web/SPEC.md`,
+  `src/store/SPEC.md`, `src/tax/SPEC.md`, `docs/STATUS.md`, this file.
+
+## Before first use
+- Once the entry file of the tables command exists, its check by hand. The follow-up task for the entry file writes the steps.
+
+Follow-up task: Tables command: entry file, script and check by hand
 
 ## Decisions and assumptions (with labels)
 - "One command downloads the withholding tables with a pinned checksum" is part of the goal, and the approved § Withholding tables describes the download from the
@@ -60,3 +86,21 @@ Not started.
 - The reuse terms of the tables are unknown [?] (fact `tax.text_tables.reuse_terms`). Each user of the app downloads the file from the publisher into a private directory,
   and it is never committed or passed on.
 - The risk is security: the command makes a network call and writes a file. [U]
+
+Decided in the spec phase, without an interview:
+- The proposed answers above are used, with the refinements that follow. [U]
+- The one place that reads the pinned values is `pinnedTables` in `src/facts`. The command and the page both import that module already, and approved tests fix
+  the exact list of exports of `src/tax`, so a place there would change them. [V] (read in `src/tax/withholding.exports.test.ts`)
+- The page uses `pinnedTables` too, with the same rules and messages, so the two can never disagree about the same facts. T159 makes the change. [U]
+- The error of `pinnedTables` names the first fact that is missing, unknown or malformed, and the command shows that id. Fact ids are public. [U]
+- A value that can be read but is wrong, such as an address with `http:`, is left to `src/store`: `invalid-source`, exit code 2, without a request. [U]
+- The order of the refusals is arguments, config, no directory, directory in the repository, facts, pinned values. [U]
+- The kind of tax card has no effect: an income in the planner's baseline can have a table card of its own. A user of the app who needs no tables leaves
+  `store.tables_dir` out. [U]
+- A tables directory inside the repository is refused, because the reuse terms are unknown and `.gitignore` names no such file. The comparison is that of the
+  backup command, as text; a symbolic link is not seen. [U]
+- The time limit is 120 seconds for the whole download, and at most 3 redirects are followed, on the same host only. Both are constants of the module. [U]
+- Facts that cannot be read give the fixed line of the loan command, without the path of the file. [U]
+- A checksum is never printed, and `<actual>` of a size is `more` when a header gives a number that is not a safe integer. [U]
+- 12 criteria, so no split: the function and the entry file are already separate tasks. [U]
+- No ADR, no new fact and no new config option. [U]

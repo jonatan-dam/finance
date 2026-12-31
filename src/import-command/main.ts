@@ -2,6 +2,7 @@
 // Node's native type stripping without a build step. Only Node's own modules are imported statically: the rest of
 // the app is loaded after the start checks, the signal handlers and the resolve hook are in place.
 
+import { randomBytes } from "node:crypto";
 import { registerHooks } from "node:module";
 import { join } from "node:path";
 
@@ -105,6 +106,7 @@ async function main(): Promise<0 | 1 | 2> {
         setTimeout(resolve, ms);
       }),
     http: loaded.createHttpClient(globalThis.fetch),
+    randomBytes: (count) => randomBytes(count),
   });
 }
 

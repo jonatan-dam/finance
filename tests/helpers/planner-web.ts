@@ -31,6 +31,8 @@ import {
   type WebRequest,
   type WebResponse,
 } from "../../src/planner-web/index.js";
+// eslint-disable-next-line no-restricted-imports -- index.ts does not export the types of the stored baseline (T132)
+import type { StoredBaselineSource } from "../../src/planner-web/types.js";
 import { control, elements, formsTo, type HtmlElement, parsePage, textContent } from "./html.js";
 import { readJson } from "./json.js";
 import type { ResultResponse } from "./planner-web-client.js";
@@ -223,6 +225,8 @@ export type HarnessOver = {
   readonly context?: PlannerContext;
   readonly options?: PlannerOptions;
   readonly baseline?: unknown;
+  /** The stored part of the baseline (T132). Left out, the file is the whole baseline. */
+  readonly stored?: StoredBaselineSource;
 };
 
 /** A started handler on baseline B with the SPEC's settings, the clock at 0 and no scenarios. */
@@ -255,6 +259,7 @@ export function setUpUnstarted(over: HarnessOver = {}): Harness {
         ? Promise.reject(answer)
         : Promise.resolve(structuredClone(answer));
     },
+    ...(over.stored === undefined ? {} : { stored: over.stored }),
     context,
     options,
     settings,

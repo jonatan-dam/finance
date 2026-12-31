@@ -286,7 +286,7 @@ describe("invariants of a sequence of commands", () => {
     );
     for (const key of [
       ...["code 0", "code 1", "code 2", "fetched", "two attempts on one day"],
-      ...["stopped", "bank-problem", "no-route", "no-consent", "not-linked"].map(
+      ...["stopped", "bank-problem", "no-consent", "not-linked"].map(
         (reason) => `skipped, ${reason}`,
       ),
       ...["consent-expired", "paused", "not-due"].map((reason) => `skipped, ${reason}`),

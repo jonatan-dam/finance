@@ -50,8 +50,24 @@ function said({ out, ...rest }: Outcome): unknown[] {
 describe("IE11 what the entry file gives runImportCommand", { timeout: GENEROUS_MS }, () => {
   it("exactly the fields of ImportCommandIo", async () => {
     const { command } = await startStandIn("say(Object.keys(io).sort()); return 0;");
-    const FIELDS = ["args", "env", "err", "factsPath", "http", "now", "out", "repoDir"];
-    expect(said(await command.outcome)).toEqual([[...FIELDS, "sleep", "stopped"]]);
+    const FIELDS = ["args", "env", "err", "factsPath", "http", "now", "out"];
+    expect(said(await command.outcome)).toEqual([
+      [...FIELDS, "randomBytes", "repoDir", "sleep", "stopped"],
+    ]);
+  });
+
+  it("IB12 randomBytes gives 16 bytes for 16, and another value at the next call", async () => {
+    const { command } = await startStandIn(`
+      for (let i = 0; i < 2; i += 1) {
+        const bytes = io.randomBytes(16);
+        say([bytes instanceof Uint8Array, Buffer.from(bytes).toString("hex")]);
+      }
+      return 0;
+    `);
+    const calls = said(await command.outcome) as [boolean, string][];
+    expect(calls.map(([isBytes]) => isBytes)).toEqual([true, true]);
+    for (const [, hex] of calls) expect(hex).toMatch(/^[0-9a-f]{32}$/);
+    expect(calls[0]?.[1]).not.toBe(calls[1]?.[1]);
   });
 
   it("args are the arguments given, and env has a variable set by the test", async () => {

@@ -1098,10 +1098,10 @@
         "publisher": "Skatteetaten",
         "published": null
       },
-      "checked_on": "2026-12-05",
-      "next_check": null,
+      "checked_on": "2026-12-29",
+      "next_check": "2027-03-29",
       "trigger": null,
-      "notes": "Do not commit the file; fetch it with a checksum."
+      "notes": "Do not commit the file; fetch it with a checksum. Checked 2026-12-29: the publisher's table pages (Norwegian and English) state no licence or reuse terms, and none were found on its other pages that were read or in its trekktabell repository on GitHub. General law, not terms for this file: offentleglova § 7 lets information that the public has a right to access be used for any purpose, unless other law or a third party's right prevents it; åndsverkloven § 14 leaves decisions and some other texts of public authorities without copyright, and § 24 applies § 14 to databases. That these cover the table file is an inference [U]. Dataforvaltningsloven (LOV-2026-06-19-36, § 5 and § 13) has new rules on reuse and licences; no commencement date was found."
     },
     {
       "id": "tax.random_work_income_deduction",
@@ -2024,6 +2024,48 @@
       "notes": "The agreement that a user accepts when creating a client was not read. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
+      "id": "sb1.personal_client.api.row_limit",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160 (option rowLimit). Only digits: a value of the parameter rowLimit of the Transactions API that the API accepts and really applies, so that a longer list comes back with exactly that many items. The largest such value is best. Also of use: the default of rowLimit, and what happens above the largest value. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) gives the type integer (int64) and no default or maximum, so the portal may not state one either; a request after the first login may be the only way to find it."
+    },
+    {
+      "id": "sb1.personal_client.api.card_transactions",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. Whether the key of a credit card from the list of accounts works in the request for transactions, and which field tells a credit card from a pension agreement. The page Accounts says that these keys do not work in the other requests of the Accounts API. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) has creditCardIdentifiers on a transaction and an error for credit card accounts whose transactions could not be retrieved, so the request seems to cover cards; it does not say that the key from the list of accounts is the one to send. The field that tells the kinds apart was not found."
+    },
+    {
+      "id": "sb1.personal_client.api.non_unique_id",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T160. What the field nonUniqueId of a transaction is, whether it stays the same when a list is fetched again, after a new login and when a pending item is booked, and when two items can have the same one. The portal could not be read on 2026-12-29. A third-party copy of the bank's specification (May 2026) says only that it can not be used alone as an ID for the transaction; it does not say whether it stays the same."
+    },
+    {
       "id": "enable_banking.api.base_url",
       "value": "https://api.enablebanking.com (https://api.tilisy.com is deprecated)",
       "unit": "text",
@@ -2567,6 +2609,48 @@
       "next_check": "2027-03-13",
       "trigger": null,
       "notes": "Stability index of the built-in node:sqlite module in the Node.js version pinned in package.json engines (>=26.13.1 <27) (T015, store scenarios). Read 2026-12-12 [V]: v26.13.1 and v26.15.0 (latest v26, 2026-12-07) docs both say 'Stability: 1.2 - Release candidate' (history: v25.7.0 'SQLite is now a release candidate.'; v23.4.0/v22.13.0 'no longer behind --experimental-sqlite but still experimental'), so no flag is needed. Release candidate is a stage of Stability 1 - Experimental; the docs say only that experimental features 'may also emit a warning'; whether loading node:sqlite emits an ExperimentalWarning in 26.x is not stated [?]. The constructor has a 'timeout' option (busy timeout in ms, default 0; added v24.0.0/v22.16.0); PRAGMA busy_timeout and BEGIN IMMEDIATE through exec() are not mentioned in the docs [?]. DEP0210 (v26.11.0, documentation-only): 'DatabaseSync' class renamed to 'Database'; 'DatabaseSync' is kept as a deprecated alias. published = release date of v26.13.1 in nodejs.org/dist/index.json (the docs page itself is undated). Primary source: the Node.js API documentation for that version."
+    },
+    {
+      "id": "tax.return.loan_figures",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). What the pre-filled tax return shows for a loan: whether debt at the end of the year and interest of the year are given for each lender or for each loan, whether they are in whole kroner and how they are rounded, and whether the debt includes interest that has run and is not paid."
+    },
+    {
+      "id": "tax.return.loan_interest_basis",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). Whether the year's interest that a lender reports for the pre-filled tax return follows the day of payment, the due day or the period that the interest is for, and whether it includes fees and interest that was added to the debt."
+    },
+    {
+      "id": "tax.return.joint_loans",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2026-12-29",
+      "trigger": null,
+      "notes": "Placeholder from T153 (year-end check of loans). How the debt and the interest of a loan with two borrowers are divided between them in the pre-filled tax returns."
     },
     {
       "id": "tax.yearly_tax.standard_deduction_rule",

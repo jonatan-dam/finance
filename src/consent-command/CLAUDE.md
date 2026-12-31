@@ -20,7 +20,9 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - `revoke` takes the consent out of use before its first request. `revoke --forget` sends no request.
 - No rate, limit or tax literal in code; read it from data/ by fact id. An unknown fact is a refusal, never a default.
 - Banks with the adapter `sb1` (SPEC § Login on the SB1 route, T134, ADR 0024). T155 builds reading and refreshing, T156 `status`,
-  `status --check`, `revoke` and `revoke --forget`; `give` still refuses these banks:
+  `status --check`, `revoke` and `revoke --forget`, T178 `give`:
+  - `give` reads every fact, also those of the reader, before it prints an address. It saves a note in `mayBeOpen` before the exchange, and the
+    refresh token in `unlinked` with its end in `mayBeOpen` before it asks for the accounts. `current` changes only once they are linked.
   - The refresh token is only in the sealed document of the bank. An access token is never stored, and never in a line or an error.
   - One refresh at a time per bank: a claim is saved first. A new refresh token is saved before the access token is given out, and
     replaces only the token that was sent for it.
