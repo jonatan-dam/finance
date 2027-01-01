@@ -2,7 +2,9 @@
 
 T133 specifies the first part: login, tokens and HTTP client (LT1 to LT12), built by T135. T160 specifies the second part, § Fetching
 (SF1 to SF12), built by T177. T179 specifies the third part, § Parsing and profiles (SP1 to SP11), built by T180. The second and the
-third part have their own types, criteria, invariants and examples.
+third part have their own types, criteria, invariants and examples. T190 specifies § Cut lists, which is not built yet. From its code task on, it replaces
+every rule about `rowLimit`, `row-limit` and the fact `api.row_limit` in the parts before it. The fact `api.login_scope` is `none` [L] since 2026-12-31: where
+this file still calls it unknown, that is out of date, and it no longer stops a login.
 
 Labels: [V] primary source, [L] likely, [U] unverified, [?] unknown.
 
@@ -734,7 +736,7 @@ access token `AT-1`, link `{accountId: "acc-001", accountKey: "key/1="}`, window
 - Parsing, profiles, the day of a transaction and the sign of an amount (§ Parsing and profiles).
 - Credit cards and pension agreements, until the fact `sb1.personal_client.api.card_transactions` is checked (§ Out of scope, follow-up task).
 - Asking for the details of a transaction, for its booking date or anything else: one request for each item, against the quota.
-- Dividing a window whose list may have been cut. It would first have to be known that both days of a window are included [?]. Until then such an answer is incomplete.
+- Dividing a window whose list may have been cut: a follow-up of § Cut lists (T190). Until that is built such an answer is incomplete.
 - Asking for the list of accounts once for several accounts. It would save requests; the route in `src/ingest` can ask for it when the quota turns out too small.
 - History before the first window, the export to CSV, and loans.
 
@@ -1097,3 +1099,261 @@ None of these holds up building this part. They are checked by hand like those o
   incomplete while the window covers it.
 - Which values `bookingStatus` has besides `PENDING` [V] and `BOOKED` [L] is unknown [?]. An item with another one is skipped, and the answer is then incomplete.
 - Whether a large amount can come as a number with an exponent [?]. The item would be skipped, never read as a wrong amount.
+
+<a id="cut-lists"></a>
+
+## Cut lists
+
+Specified in T190. Not built yet: § Out of scope of cut lists names the code task, and what is left for later. This section says how the app finds out whether a list of transactions was cut, without
+the fact `sb1.personal_client.api.row_limit`, for which the documentation gives no value [?]. From the code task on, it replaces what the sections above say about `rowLimit` and `row-limit` (the table
+"Approved text that changes"). Until then those sections describe the code.
+
+**The rule above all others: a list never counts as complete when that was not shown.** Not shown means incomplete (`src/ingest/SPEC.md` § Incomplete answer): what arrived is
+imported, and the imported day stays.
+
+### What "shown" means
+
+No request can show completeness without an assumption. These count here. None is documented [U]:
+
+- **A1 One limit.** The server has one limit *L* of at least 1 item, the same for every request for transactions in one run of the import for one bank, whatever the account and the days.
+- **A2 Cut by number only.** An answer without errors holds every item that the server has for the request at that moment, or exactly *L* of them when there are more. Which ones is not assumed.
+
+A list with *n* items is **whole** when *n* < *M*, where *M* is a number of items that one answer has held, or 1 when that is higher. Proof: by A1 and A2 no answer has more than *L* items, so
+*n* < *M* ≤ *L*, and a cut list has exactly *L*. Items that arrive or disappear between two requests change nothing in this, because each answer is judged by its own number.
+
+What this cannot show: a limit that differs between requests or accounts, a cut by something else than the number (such as an age or a size), and a history that does not go back far enough. The
+balance check can show a missing item later. It is never a reason to call a list complete.
+
+### Assessment
+
+| Way | Verdict | Why |
+|---|---|---|
+| Ask again for the two ends of the list, and look for a new item | not used | A new item shows a cut, or only that an item arrived. No new item shows nothing. With *L* = 3: ten items on one day (each request can give the same three); items on days 1, 5, 9 and 20 where the list has 1, 9 and 20 (the middle is never asked for); a server that ignores the days (the same list three times) |
+| Ask for a **longer period** | used | One request. An answer with more items than the first list shows that the first list is whole. That list is one answer of one moment: nothing is joined, and no item can move out of sight. It holds even when the longer answer itself is cut or its days are read in another way, because only its number counts |
+| A longer answer for **another account** | used only for a *close* list (below) | It needs A1 for all accounts, the weakest part of it. So it counts only where dividing can never help |
+| Divide the window in two parts that are both whole | left to a follow-up | Right for each part. But the parts are asked for at different moments: an item that moves from the later part to the earlier one between the two requests can be in neither. So it needs more rules (§ Out of scope of cut lists, notes). And a list of one item, or of one day, can never be divided so |
+
+**Close.** A list is *close* when it has at least one item, every item has a readable day (§ Parsing, Dates), and the last of these days is at most 2 days after the first. Parts of a window have to overlap
+by two days (same notes), so one part would always hold all these items, and dividing could not help.
+
+**Whole, in full.** A list with *n* items is whole when *n* < *M*, where *M* is the higher of 1 and the number of the longer period; or when it is close and *n* is below `others`, the highest number in an
+answer for another account of the bank in the same run. So an empty list without errors is always whole (A1).
+
+**An answer with errors is not judged.** A2 says nothing about it, and it is incomplete anyway, with the reason `errors`. So it costs no extra request and never has the reason `not-shown`.
+
+### Requests
+
+`fetchAccount` uses `transactionsRequest` **without a parameter `rowLimit`**, because no value is known to work. It sends:
+
+1. **The first list**, for the window, with its retries as in § Requests and answers.
+2. **The balance**, as before. It comes before the extra request, so that a fault in that one cannot cost the balance.
+3. **The longer period**, from 366 days before `from`, to `to`: only when the first list has a list `transactions`, has no errors and is not whole yet, and the balance did not give `access-refused` or `rate-limited`.
+
+The longer period is the only extra request. It is sent **once**, without a retry, and it takes the place of a retry that the first list did not need: one call sends at most `maxRetries` + 1 requests for
+transactions, the extra one included, or 2 when `maxRetries` is 0. So when the first list came only with the last retry, no extra request is sent, and the list stays not shown until a later fetch. With
+`maxRetries` 1, one retry is enough for that; with 2 or more there is room for one retry and the extra request.
+
+**Faults in the extra request**: an error, or an answer that is not JSON, has no list `transactions` or has errors. That answer is not stored, and `longer` is null. The first list and the balance are kept, and the
+list stays not shown. `requests.stoppedBy` has the error, which is `invalid-response` for an answer that is not JSON or has no list. It is null for an answer with errors, and for a `client-error`, because the
+bank may refuse so long a period [?].
+
+**Quota.** The limit is the one above, for each call. Nothing has to be counted over the accounts, because the most that a round can send does not rise. With *r* = `maxRetries` and *n* accounts:
+
+| Round, requests for transactions | Before | Now |
+|---|---|---|
+| without a fault | *n* | at most 2 × *n* |
+| at most, when no token is refused | *n* × (*r* + 1) | the same; 2 × *n* when *r* is 0 |
+| at most, when tokens are refused | *n* × 2 × (*r* + 1) | the same; 3 × *n* when *r* is 0, because a call whose first list is refused sends nothing extra |
+
+So 5 accounts with `max_retries` 2 still send at most 30, two such rounds within an hour at most the 60 that the bank normally allows [L], and every later account keeps its first list with all its retries. When the
+quota is used up all the same, for example by another client, the extra request gets 429 and its list stays not shown. The next account then gets a 429 for its first list, and the route stops, as before.
+
+**Time.** An extra request takes the place of a retry and has no wait before it. So the longest time after a stop signal (`src/import-command/SPEC.md` § Stop signal on the SB1 route) stays as it is, 124000 ms with the
+values of the example; with `max_retries` 0 it is one `request_timeout_ms` longer. `TimeoutStopSec=` in `src/deployment/SPEC.md` still fits.
+
+### What is stored for a cut list
+
+`pages` still has exactly one text, and the parser sees nothing else. It replaces the form with `rowLimit` of § What is stored:
+
+`{"longer":<n>,"others":<n>,"lists":[{"as":"first","from":"<day>","to":"<day>","answer":<body exactly as received>}]}`, without white space outside the body.
+
+- `longer` is the number of items in the answer for the longer period, or `null`. That answer is not stored, because its other days are not imported. `others` is `othersMost`, or `null`.
+- `lists` has exactly one entry: the first list, with the days of the window. It is a list, and the entry has `as`, so that dividing can add entries later and a text stored before that stays valid.
+- **A text of the old form** gives "shape". None can exist: nothing was ever fetched while the row limit was unknown. So nothing is converted or deleted.
+
+### What the parser gives
+
+- **Shape.** Any other form gives "shape": `longer` or `others` that is not null or an integer ≥ 0 written in digits; `lists` with no entry or more than one; another `as`; a day that is not a real date, or a
+  `from` after `to`; days that are not those of `raw.window`; an `answer` that is not an object with a list `transactions` of objects.
+- **Completeness is worked out again** from the text, by the rules above. The parser does not trust that the reader was right.
+- **The batch and `skipped`** come from the first list only, as in § Parsing. So nothing of it is lost, no item counts twice, and no two lists are compared.
+- **Reasons.** `not-shown` replaces `row-limit`: the list may have been cut. `errors` and `skipped` stay. The line of the import then has ` incomplete not-shown`. An answer with errors never has `not-shown`, so
+  not all three reasons can come together any more: `errors` or `not-shown`, and with either also `skipped`.
+
+### Types of cut lists
+
+```ts
+/** Replaces the type in § Types of parsing and profiles. */
+export type Sb1Incomplete = "errors" | "not-shown" | "skipped";
+
+/** What one call of `fetchAccount` sent for transactions. It holds numbers and an error only. */
+export type Sb1RequestCount = {
+  /** Requests for transactions, every try included. */
+  readonly sent: number;
+  /** The highest number of items in one answer without errors, the longer period included; null without such an answer. */
+  readonly most: number | null;
+  /** The error of the extra request (§ Requests, Faults), or null. */
+  readonly stoppedBy: Sb1ReadError | null;
+};
+
+/** `fetchAccount` takes this beside `accessToken`, `link` and `window`. */
+type ExtraMemberOfTheRequest = {
+  /** The highest `most` of another account of the bank in this run. Absent or null: none. An integer >= 0, else RangeError. */
+  readonly othersMost?: number | null;
+};
+```
+
+`AccountFetch` also has `readonly requests: Sb1RequestCount`, which is `{ sent: 0, most: null, stoppedBy: null }` after a refusal before a request. `Sb1ReaderOptions` no longer has `rowLimit`. The code of the route in
+`src/ingest` does not change in the code task: it does not pass `othersMost` and does not use `requests` (§ Out of scope of cut lists).
+
+### Acceptance criteria of cut lists
+
+Tests use the stand-ins of § Acceptance criteria of fetching, and a fake server with a limit, a history, an order in which it cuts, and changes between requests. All values are invented.
+
+- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. An `othersMost` of −1, 1.5 or `NaN` gives `RangeError` without a request.
+- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`.
+- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; and when the first list needed as many requests as one call may send (C7).
+- [ ] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
+- [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
+- [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
+- [ ] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
+- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options (Q5 and Q6, as changed below), `give` shows an address, and the import sends its requests. Each of the four facts that are still needed gives an error as before (SL14, as changed below).
+- [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
+- [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
+
+**Approved tests that change.** The tests phase of the code task changes only these, titles and comments included. The checks of the row limit itself go with that option. No other
+check gets weaker: an account with items that gave a complete line before still gives one, because the fake bank now has older items. The one exception is the case with `max_retries` 1 and a 503, named below.
+
+The fake bank `Sb1Bank` of `tests/helpers/import-command-sb1.ts` answers a request for transactions over more than 366 days with a list that has more items than that of the window, unless a test sets another answer. So an
+account with items is complete, and it costs one request and one line `call transactions, status 200, attempt 1` more, after its balance. An account with an empty list, such as `acc-002`, or whose answer has errors costs none.
+
+| Tests | Change |
+|---|---|
+| `src/adapters/sb1`: `sb1.reader.options`, `.types`, `.requests`, `.stored`, `.errors`, `.properties`, `.secrets`; `sb1.parse.types`, `.shape`, `.batch`, `.properties`, `.secrets` | no option and no parameter `rowLimit`; the new stored text, reason and member `requests`; the new bound on the requests for transactions. An answer with errors has no reason `not-shown` |
+| `src/adapters/sb1/sb1.wiring.test.ts`; `sb1.invariants.test.ts` | the list of names with types has `Sb1RequestCount` (CL9); `TECHNICAL` may grow by 366 |
+| `src/consent-command/sb1-reader-options.test.ts` | Q1: no row limit in the options or in the title. Q5 and Q6: the options of Q1, and no error. "Takes a row limit of 1 and one of 9 digits" goes, and the row limit leaves the list of wrong forms and the property on any texts. "Each fact" and "no error holds a part of the value" go over the four needed facts. "With two failing facts" counts 6 pairs, not 10 (SL14) |
+| `src/consent-command/sb1-give.failures.test.ts` | nothing in the file itself. Its W14 comes from `tests/helpers/consent-sb1-give.ts`, which uses `api.base_url` |
+| `src/import-command/run.sb1.examples.test.ts` | IX1, IX5 and "the same setup without bank-b": the new call line; IX1 also the list of requests. IX3: only the scope is unknown. IX4: the result of IX1. IX6: its calls are those without the new line, because the answer has errors. IX12: the new call line and four requests |
+| `src/import-command/run.sb1.import.test.ts` | IB2 and IB3: the new call line, also where a second refresh comes between the accounts; the list of requests and periods, where `K-1` is also asked for from 2024-12-09. With `max_retries` 1 and one 503, `acc-001` is now `incomplete not-shown` and the code is 2 (C7). IB8, "each reason of a real answer": one answer with `errors skipped`, and one with `not-shown skipped` whose longer period has no more items |
+| `src/import-command/run.sb1.codes.test.ts` | the new call line in the cases on `account-not-listed`, `not-linked`, `access-stored-invalid`, `consent-expired` for a part, and the end that passes after a refresh, where `SB1_CALLS.slice(0, 3)` becomes the first four. Every line with `done(` and every exit code stays |
+| `src/import-command/run.sb1.two-banks.test.ts` | `OTHER_CALLS` and `expectOtherImported`: one more request for `bank-d`. In the first test five `GET`s for `bank-a`, and ten requests in all. The lines on stdout and the exit codes stay |
+| `src/import-command/run.sb1.problems.test.ts` | the row limit leaves the list of wrong forms and the count in the comment; the case "with two causes" uses `api.base_url`; the new call line |
+| `src/import-command/run.sb1.properties.test.ts` | "fact of the reader" uses `api.base_url`; `bank-d` gets four requests |
+| `src/import-command/output.sb1.test.ts` | the name `not-shown`. Its list with all three reasons stays, because that function takes any list |
+| `src/ingest/sb1-route.parse.test.ts`, `sb1-route.secrets.test.ts` | the new text and reason; "every reason at once" becomes one answer with `errors skipped` and one with `not-shown skipped` |
+| the other `src/ingest/sb1-route.*.test.ts` | only where they write a stored text or a whole answer of the reader themselves: the days in the text, and `requests` |
+| `tests/helpers/import-command-sb1.ts` | the fake bank as above; the facts without the row limit; `SB1_CALLS` with the new line for `acc-001`; `leaveResponse` with the days of its own window in the stored text, and `longer` 100, so that IX11 stays complete |
+| `tests/helpers/consent-sb1.ts` | `api.row_limit` leaves `READER_NEEDED_KEYS`, which then has four facts, and the comment that counts them. A test can still add that fact to a facts file, for Q5, Q6, IX4 and CL8 |
+| `tests/helpers`: `sb1-reader.ts`, `sb1-parse.ts` (`stored` takes `longer`, `others` and the days), `sb1-route.ts`, `consent-sb1-give.ts`, `import-command.ts` (the reasons in the form of a line); `fixtures/adapters/sb1/fetching.json`, `fixtures/consent-command/sb1.json` | the new options, facts, text, reason and member |
+
+**These stay as they are**, and have to pass after the code task:
+
+- The tests of T189, `src/reconcile/sb1-route.*.test.ts`, with BV1 to BV9 of `src/reconcile/SPEC.md`. `sb1-route.commands.test.ts` (BV5 to BV8) runs the real import through `tests/helpers/sb1-balance-chain.ts`, and expects
+  complete lines and balances of later days that are compared. Both still hold: that helper, which stays too, sets only the answer for the window, and `Sb1Bank` answers for the longer period. In BV7 the answer of the
+  third day has errors, so its line still ends in ` incomplete errors`, without a second reason. When one of these tests fails, the code task stops and reports it.
+- The other tests of `src/adapters/sb1` and `src/consent-command`: they use an empty list, another part of the answer, or facts and options without looking at the row limit. Only the helpers and fixtures below them change.
+- `src/import-command/run.sb1.secrets.test.ts`: "a complete import" still gives 0, by the fake bank. `entry.sb1.test.ts`: it sends no request for transactions.
+- `src/ingest/incomplete-answer.*.test.ts`, and PX4 in `src/ingest/SPEC.md`: they use `row-limit` as an invented reason of a stand-in route.
+
+No import list changes: the modules import what they import today.
+
+**Approved text that changes.** The code task makes each of these wrong:
+
+| Place | What holds instead |
+|---|---|
+| § Types of fetching, § Requests and answers, § What is stored, § Incomplete answers, § Facts and options of the reader, SF1, SF2, SF6, the setup of the examples, G1, G2, G6 | no `rowLimit` and no `&rowLimit=`; the new text of `pages`. The text of G6 is `{"longer":null,"others":null,"lists":[{"as":"first","from":"2026-03-01","to":"2026-03-31","answer":` + body + `}]}` |
+| § Requests and answers, `fetchAccount`: "First the transactions, then the balance", and "Nothing else in it is checked" | the longer period can come after the balance. To decide on it, the reader looks at the errors of the first list, and at the number and the days of its items. That changes neither the stored body nor which result it gives: the answer is still judged when it is parsed |
+| SF2, G2, SF11 | the two requests of G2 are those for an empty list (CL3). An extra request has its own log entry, with `op` "transactions" and `attempt` 1 (CL9) |
+| § Requests and answers, Number of requests; the comment on `fetchAccount` ("Two requests, plus retries"); SF10; the last two invariants of fetching | for transactions at most the higher of `maxRetries` + 1 and 2, the extra request included. The body is stored unchanged in the text above, without a row limit |
+| LT12, SF12 and SP11, the lists of names | they are read together with CL9 |
+| § Open questions of fetching, the row limit | this section |
+| § Types of parsing and profiles (`Sb1Incomplete`), § What the parser says of an incomplete answer, § Parsing (Shape), SP1, SP7, the first invariant of parsing, the setup of its examples, P1, P7 | `not-shown` in place of `row-limit`, and the shape above. In P1 to P7 the stored text has `longer` 100 and `others` null. In P7 "`rowLimit` 2" becomes `longer` 2. Its last row becomes two: with errors and an item with the status `X` `["errors","skipped"]`, and without errors, with that item and `longer` 1, `["not-shown","skipped"]` |
+| `src/adapters/sb1/CLAUDE.md`, the three lines that name the row limit | what is stored with the answer, when an answer is never complete, and which facts arrive through options |
+| `src/consent-command/SPEC.md` § Options of the reader: the row `rowLimit`, and "Nothing can be fetched while the row limit is unknown" | both go |
+| the same file, the setup of Q1 to Q8, Q1, Q5 and Q6 | the setup has no `row_limit`, and Q1 gives the four values of the facts without `rowLimit`. Q5: `row_limit` is added as "unknown": as Q1. Q6: it is added as `0`, `03` or `1.5`: as Q1 |
+| the same file, SL14: "each of the first five facts" | each of the first **four** facts. The fifth in the table is then `account_id_stable`, which is never an error (Q3). The rest of SL14 stays |
+| the same file, W14 | the same with `api.base_url` "unknown" |
+| the same file, its open questions: "Of the first five in § Options of the reader only `api.row_limit` is [?]. It stops `give` too" | none of the four needed facts is unknown, and none stops `give` |
+| `src/import-command/SPEC.md` § One SB1 bank, With the facts of today; § Lines and exit codes of the SB1 route, the reasons; its open questions | the fact is not read; `not-shown` in place of `row-limit` |
+| the same file, IB4: "IX3 and IX4 give the named lines" | only IX3 is a problem of step 2; IX4 is a usual import. The needed facts of the reader are four |
+| the same file, "Not a test" below IB12: "once the two facts are known" | the condition goes: the login scope has a value, and the row limit is not needed. The try before first use stays |
+| `src/import-command/SPEC.md` § Stop signal on the SB1 route | the formula holds for `max_retries` of at least 1. With 0 one `request_timeout_ms` is added |
+| `src/import-command/SPEC.md` § Synthetic examples of the SB1 route: the setup, "SB1 calls", IX1, IX3 to IX6, IX11, IX12 | the facts have no row limit, and the bank has more, older items of `acc-001`, which are never imported. "SB1 calls" has one more `call transactions, status 200, attempt 1` after the first pair, and IX12 shows the first four lines. IX6 has the calls without that line. IX3 has only the scope unknown. In IX4 the row limit is unknown, and the result is that of IX1. In IX11 the stored answer has `longer` 100, and the result stays |
+| `src/ingest/SPEC.md` § Quota (the table), § What is stored, and what is shown, § Parsing on the SB1 route, § Notes for the import command (the longest time), the setup of the examples of the SB1 route, RX3 | the numbers of § Requests above; the new text; `not-shown` in place of `row-limit`, in RX3 with `longer` 1 |
+| `src/reconcile/SPEC.md` § Acceptance criteria on the SB1 route, the setup of BV5 to BV8 | nothing in BV5 to BV8. The setup gets what T190 has noted there: the bank also has older items |
+| `docs/runbooks/sb1-personal-client.md`: the status line ("while two facts are unknown"), the needed facts and the text below them, the reasons, and the question about the row limit | the login scope has a value, and the row limit is not needed. `not-shown` is explained: a quiet account can have it for long, and a `max_retries` of at least 2 leaves room for a retry and the extra request |
+
+The fact `sb1.personal_client.api.row_limit` stays in `data/facts.json` as a record that the documentation has no value. No code reads it then, and a later facts session can take away its `next_check`.
+
+### Invariants of cut lists
+
+- For any items, any limit of at least 1, any order in which the fake server cuts, and any items that arrive, disappear or move between the requests: a list that counts as complete has every item of the window
+  that the server held when it gave that list. This also holds for a server that ignores the days.
+- An answer with errors, or a list that is not whole, never has an empty `incomplete`.
+- For any answers, one call sends at most one extra request, and at most the higher of `maxRetries` + 1 and 2 requests for transactions in all.
+- The batch has exactly the readable items of the first list, whatever the longer period gave.
+
+### Synthetic examples of cut lists
+
+Setup of § Synthetic examples of fetching without `rowLimit`, and `othersMost` null. The fake server gives at most 3 items. Days are in March 2026, and each item has another amount. "Requests" are those for transactions.
+
+| # | Server | Expected |
+|---|---|---|
+| C1 empty | no item | complete, 1 request, `most` 0 |
+| C2 ordinary | items on 5 and 12, and two in January | complete with 2 items, 2 requests, `longer` 3, `most` 3 |
+| C3 one day | ten items on 9 | `["not-shown"]` with 3 items, 2 requests, `longer` 3 |
+| C4 the middle | items on 1, 5, 9 and 20; the first list has 1, 9 and 20 | `["not-shown"]` with 3 items, 2 requests, `longer` 3 |
+| C5 days ignored | items on 1, 5, 9, 20 and 25; every request gives 1, 9 and 20 | `["not-shown"]` with 3 items, 2 requests, `longer` 3 |
+| C6 quiet | one item on 9, and none before; `othersMost` null / 3 / 1 | `["not-shown"]`, 2 requests / complete, 1 request / `["not-shown"]`, 2 requests |
+| C7 retries | that of C2; the first list comes at once, with `maxRetries` 0 / after one 503, with 1 / after one 503, with 2 / after two 503, with 2 | complete, 2 requests / `["not-shown"]`, 2 requests / complete, 3 requests / `["not-shown"]`, 3 requests; `longer` is null for the second and the last |
+| C8 errors | one item on 9, in an answer with `"errors":["E"]` | `["errors"]` with 1 item, 1 request, `longer` null, `most` null |
+
+### Config options of cut lists
+
+None is new, and none changes.
+
+### Out of scope of cut lists
+
+This section is the first part of the work, and it can be merged on its own: what it lacks makes a list `not-shown`, never complete. The rest is specified later, in this order:
+
+- Follow-up task: SB1 adapter: lists of transactions without the row limit. It builds this section, CL1 to CL10, in `src/adapters/sb1` and `src/consent-command`; the runbook is in its `paths`.
+- Follow-up task: Ingest: tell the SB1 reader how long the answers for other accounts were (spec). Until it is built the route passes no `othersMost`, so an account with few items, and none older, stays `not-shown`.
+- Follow-up task: SB1 adapter: divide the window of a cut list, within the quota (spec). Until it is built, a list that no longer period and no other account shows to be whole stays `not-shown`.
+
+**Notes for these two specs.** Found while this section was written. They are not approved rules, and each spec checks them again [U]:
+
+- *Other accounts.* `othersMost` is the highest `most` of the other accounts in the same run. The first account of a run has none, so the order of the accounts matters. When `stoppedBy` is `rate-limited`, the route can stop
+  at once and save the one request that tells it now.
+- *Quota.* Dividing needs more requests than unused retries leave, so it needs one number for all accounts of the bank. The route can count, because it knows all links. The number can come from the placeholder fact
+  `sb1.personal_client.api.requests_per_hour` [?], which has only digits; while it is unknown no window is divided, and nothing is refused. With at most half of it for one run, two runs within an hour fit. Every later
+  account has to keep its first list with all retries. Each request for a part adds at most `request_timeout_ms` to the time after a stop signal.
+- *Parts.* Two parts have to overlap by two days. Each of these is then inside one of the parts and not at its edge, so a server that leaves out the first or last day of a period [?] leaves out no day between them. The
+  shortest period that can be divided so has 4 days.
+- *A move between two requests.* It is not enough that all parts are whole. Say that the earlier part is asked for, then an item moves from day 20 to day 3, and then the later part is asked for: the item is in neither.
+  Asking again for every part except the last, and comparing the two answers, can show it. A comparison can use only the day and the signed amount: the id may change over sessions [V], and status and texts can change
+  when an item is booked.
+- *Joining.* For each day and amount, the items of the one list that has most of them: an item in two parts then counts once, look-alikes keep their number, and nothing of the first list is lost.
+
+Not planned: looking for the row limit by requests to the bank; sending `rowLimit`; keeping the highest number of an earlier run, which would need a new stored field; asking for the list of accounts once for several
+accounts; an item that can never be read (`src/ingest/SPEC.md` § Out of scope of an incomplete answer).
+
+### Open questions of cut lists
+
+None holds up the code.
+
+- Whether A1 and A2 hold at the bank [U], above all whether all accounts have one limit. The user of the app compares one month of a busy account with the bank by hand.
+- Whether the API takes a period of more than a year [?]. If not, no list with items is shown to be whole until a follow-up is built.
+- `sb1.personal_client.api.requests_per_hour` [?]: the digits of the limit in `sb1.personal_client.api.request_limits`, by `pnpm task facts sb1.personal_client.api.requests_per_hour`. Only the follow-up about dividing needs it.
+- An account with a close list and no older items stays incomplete until a later item arrives, or until the follow-up about other accounts is built and a busier account comes before it [U: accepted]. The alert "import
+  stopped" can follow although nothing is missing.
+

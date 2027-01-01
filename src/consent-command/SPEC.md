@@ -1437,6 +1437,9 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 
 ### Options of the reader
 
+**T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, `rowLimit` and its fact are gone from this section and from Q1, Q5, Q6 and W14, and an unknown row limit
+stops nothing. SL14 is then about the first four facts, because the fifth is `account_id_stable`. The table "Approved text that changes" there says what holds in each place. Since 2026-12-31 `api.login_scope` has the value `none` [L], so the row limit is the only unknown fact that stops `give` today.
+
 `sb1ReaderOptions` (T178) reads these facts in this order and reports the first one that fails, with its id only. "Unknown" and "invalid" are as for
 `sb1LoginOptions`. The ids start with `sb1.personal_client.`, and each has the unit `text`; another unit gives `fact-invalid`. The value "unknown" is
 looked at before the unit.

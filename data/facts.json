@@ -2029,6 +2029,20 @@
       "notes": "The agreement that a user accepts when creating a client was read by hand on 2026-12-31: it does not mention automatic calls, so it neither allows nor forbids them, and it says that documented limits must not be circumvented. The 60 requests are from the FAQ, last read 2026-12-29. L because the FAQ has no date (T133, needed by the import route)."
     },
     {
+      "id": "sb1.personal_client.api.requests_per_hour",
+      "value": "unknown",
+      "unit": "text",
+      "applies_from": null,
+      "applies_to": null,
+      "status": "unknown",
+      "label": "?",
+      "source": null,
+      "checked_on": null,
+      "next_check": "2027-01-29",
+      "trigger": null,
+      "notes": "Placeholder from T190. Only digits: the number of requests that the bank normally allows each hour for each API. The same limit as in the text of sb1.personal_client.api.request_limits, from the same source and with the same label, in a form that code can read."
+    },
+    {
       "id": "sb1.personal_client.api.row_limit",
       "value": "unknown",
       "unit": "text",

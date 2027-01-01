@@ -1656,6 +1656,10 @@ later. The route uses the new id in its next call of `access`; the run does not 
 
 ### Quota
 
+**T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, the reason `row-limit` is `not-shown`, and the stored text has another form (§ Parsing on the SB1 route, RX3). The reader can then
+send one extra request for transactions in place of a retry that was not needed. So the first row of the table is at most 2 × *n* for the Transactions API, and the other rows stay as they are for *r* of at least 1. With
+*r* = 0 they are 2 × *n* and 3 × *n*. The code of the route does not change.
+
 The API allows a number of requests an hour for each of its APIs [L] (fact `sb1.personal_client.api.request_limits`). The fact names no limit a day. In one round each of
 the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retries` it sends (`src/adapters/sb1/SPEC.md` § Requests and answers, Number of requests):
 
