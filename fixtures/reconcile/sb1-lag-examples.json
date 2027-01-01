@@ -1,0 +1,704 @@
+{
+  "_synthetic": true,
+  "description": "Examples Q1 to Q13 of src/reconcile/SPEC.md (Synthetic examples on the SB1 route, `compareBalances`). Every value is invented; amounts in øre. Balance n is the nth amount in `balances`: number n, day 2026-03-0n, type \"balance\" and no reference date. A record is [number, booking date, amount]. A stage has the first `after` balances and the records with a number up to `after`; `importedTo` is the day of balance `after` unless the stage says otherwise. A key that is absent has the default: tolerance 0, sign owed_negative and from null. The parts of Q11 and Q12 have a letter.",
+  "source": "src/reconcile/SPEC.md, Synthetic examples on the SB1 route (T187)",
+  "examples": [
+    {
+      "name": "Q1 performed days before",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-02-27", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q2 records one fetch ahead",
+      "balances": [100000, 100000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": 12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q3 balance one fetch ahead",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q4 balance two fetches ahead",
+      "balances": [100000, 88000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [4, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": true
+              }
+            ]
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-04",
+            "compared": 4,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q5 lags in a row",
+      "balances": [100000, 88000, 85000, 85000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000], [4, "2026-03-03", -3000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -3000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": true
+              },
+              {
+                "from": "2026-03-02",
+                "to": "2026-03-03",
+                "difference": 9000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-04",
+            "compared": 4,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q6 lags in a row with equal amounts",
+      "balances": [100000, 90000, 80000, 80000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -10000], [4, "2026-03-03", -10000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -10000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -10000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -10000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -10000,
+                "confirmed": true
+              }
+            ]
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-04",
+            "compared": 4,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q7 one gap, solved in two parts",
+      "balances": [100000, 85000, 85000, 85000],
+      "records": [[1, "2026-02-20", -5000], [3, "2026-03-02", -12000], [4, "2026-03-02", -3000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -15000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -15000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -3000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -15000,
+                "confirmed": true
+              },
+              {
+                "from": "2026-03-02",
+                "to": "2026-03-03",
+                "difference": 12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-04",
+            "compared": 4,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q8 the first balance lacks an item that is listed",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [1, "2026-03-01", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -12000,
+                "confirmed": true
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "from": "2026-03-02",
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-02",
+            "to": "2026-03-03",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q9 the first balance has an item that is not listed",
+      "balances": [88000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-01", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": 12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 12000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": 12000,
+                "confirmed": true
+              }
+            ]
+          }
+        },
+        {
+          "after": 3,
+          "from": "2026-03-02",
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-02",
+            "to": "2026-03-03",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q10 one item stored twice",
+      "balances": [100000, 88000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-01", -12000], [3, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "unconfirmed",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 12000,
+            "gaps": [
+              {
+                "from": "2026-03-02",
+                "to": "2026-03-03",
+                "difference": 12000,
+                "confirmed": false
+              }
+            ]
+          }
+        },
+        {
+          "after": 4,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-04",
+            "compared": 4,
+            "newerNotCompared": 0,
+            "difference": 12000,
+            "gaps": [
+              {
+                "from": "2026-03-02",
+                "to": "2026-03-03",
+                "difference": 12000,
+                "confirmed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q11a signs: owed_positive for a balance that is owed_negative",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "sign": "owed_positive",
+      "stages": [
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 24000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": 24000,
+                "confirmed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q11b signs: the amounts of the records turned round",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", 5000], [2, "2026-03-02", 12000]],
+      "sign": "owed_negative",
+      "stages": [
+        {
+          "after": 3,
+          "expected": {
+            "kind": "mismatch",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": -24000,
+            "gaps": [
+              {
+                "from": "2026-03-01",
+                "to": "2026-03-02",
+                "difference": -24000,
+                "confirmed": true
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q11c signs: both wrong",
+      "balances": [100000, 88000, 88000],
+      "records": [[1, "2026-02-20", 5000], [2, "2026-03-02", 12000]],
+      "sign": "owed_positive",
+      "stages": [
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q12a no booked item in the first answer: performed on the first day",
+      "balances": [100000, 88000, 88000],
+      "records": [[2, "2026-03-01", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "unknown",
+            "reason": "too-few-balances"
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-02",
+            "to": "2026-03-03",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q12b no booked item in the first answer: performed after it",
+      "balances": [100000, 88000, 88000],
+      "records": [[2, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        },
+        {
+          "after": 3,
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-03",
+            "compared": 3,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    },
+    {
+      "name": "Q13 incomplete answers",
+      "balances": [100000, 88000, 83000, 83000],
+      "records": [[1, "2026-02-20", -5000], [2, "2026-03-02", -12000]],
+      "stages": [
+        {
+          "after": 2,
+          "importedTo": "2026-03-02",
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 0,
+            "difference": 0,
+            "gaps": []
+          }
+        },
+        {
+          "after": 3,
+          "importedTo": "2026-03-02",
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 1,
+            "difference": 0,
+            "gaps": []
+          }
+        },
+        {
+          "after": 4,
+          "importedTo": "2026-03-02",
+          "expected": {
+            "kind": "equal",
+            "from": "2026-03-01",
+            "to": "2026-03-02",
+            "compared": 2,
+            "newerNotCompared": 2,
+            "difference": 0,
+            "gaps": []
+          }
+        }
+      ]
+    }
+  ]
+}
