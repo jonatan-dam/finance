@@ -1,6 +1,8 @@
 // T184 ingest: the invariants of the SB1 route (src/ingest/SPEC.md § Invariants of the SB1 route; acceptance criterion
 // SX12). The invariant on `incomplete` and `leftOut` is in sb1-route.parse.test.ts. fast-check with the fixed seed of
 // tests/helpers/sb1-route.ts. All data is synthetic.
+// T204: also the first three of § Invariants of other accounts (OM10), so an answer can have a number and an error of
+// the extra request. The last two are in sb1-route.others-properties.test.ts.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -11,6 +13,7 @@ import { ACC } from "../../tests/helpers/ingest.js";
 import { expectSeen } from "../../tests/helpers/sb1-parse.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  ACC_3,
   ACCESS_ERRORS,
   type AccessResult,
   arrived,
@@ -29,6 +32,7 @@ import {
   SB1,
   sb1Route,
   START,
+  THREE_LINKS,
 } from "../../tests/helpers/sb1-route.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { freshStore, installGuards, okOf } from "../../tests/helpers/scenarios.js";
@@ -50,6 +54,7 @@ type ReaderPlan =
       readonly kind: "answer";
       readonly transactions?: Sb1ReadError;
       readonly balance?: Sb1ReadError;
+      readonly requests: { readonly most: number | null; readonly stoppedBy: Sb1ReadError | null };
     }
   | { readonly kind: "rejects" | "throws" };
 
@@ -80,20 +85,53 @@ const partError: fc.Arbitrary<Sb1ReadError | undefined> = fc.oneof(
   { weight: 1, arbitrary: fc.constantFrom(limitedBy(null), limitedBy(60)) },
   { weight: 1, arbitrary: fc.constantFrom(...Object.values(GOES_ON)) },
 );
+/** `requests.most` of an answer whose transactions arrived; null for one with errors or without a list. */
+const mostArb = fc.oneof(
+  { weight: 1, arbitrary: fc.constant(null) },
+  { weight: 6, arbitrary: fc.constantFrom(0, 1, 2, 3, 100, Number.MAX_SAFE_INTEGER) },
+);
+/** `requests.stoppedBy` of an answer for which the extra request was sent. */
+const stoppedByArb: fc.Arbitrary<Sb1ReadError | null> = fc.oneof(
+  { weight: 6, arbitrary: fc.constant(null) },
+  { weight: 3, arbitrary: fc.constant(REFUSED) },
+  { weight: 1, arbitrary: fc.constantFrom(limitedBy(null), limitedBy(60)) },
+  { weight: 1, arbitrary: fc.constantFrom(...Object.values(GOES_ON)) },
+);
+/**
+ * What the reader can say of its requests: no number without transactions, and an extra request only for a list with
+ * items, and not after a balance that was refused or limited.
+ */
+function requestsFor(
+  transactions: Sb1ReadError | undefined,
+  balance: Sb1ReadError | undefined,
+  most: number | null,
+  stoppedBy: Sb1ReadError | null,
+) {
+  if (transactions !== undefined) return { most: null, stoppedBy: null };
+  const isExtraSent =
+    most !== null &&
+    most > 0 &&
+    balance?.kind !== "access-refused" &&
+    balance?.kind !== "rate-limited";
+  return { most, stoppedBy: isExtraSent ? stoppedBy : null };
+}
 const readerPlan: fc.Arbitrary<ReaderPlan> = fc.oneof(
   {
     weight: 12,
-    arbitrary: fc.tuple(partError, partError).map(([transactions, balance]) => ({
-      kind: "answer" as const,
-      ...(transactions === undefined ? {} : { transactions }),
-      ...(balance === undefined ? {} : { balance }),
-    })),
+    arbitrary: fc
+      .tuple(partError, partError, mostArb, stoppedByArb)
+      .map(([transactions, balance, most, stoppedBy]) => ({
+        kind: "answer" as const,
+        ...(transactions === undefined ? {} : { transactions }),
+        ...(balance === undefined ? {} : { balance }),
+        requests: requestsFor(transactions, balance, most, stoppedBy),
+      })),
   },
   { weight: 1, arbitrary: fc.record({ kind: fc.constantFrom("rejects", "throws") }) },
 );
 /** One `fetchAccount`: the account, how far the clock goes before it, and whether the clock then throws. */
 const step = fc.record({
-  accountId: fc.constantFrom(ACC, ACC, ACC_2, ACC_2, NO_LINK),
+  accountId: fc.constantFrom(ACC, ACC, ACC_2, ACC_2, ACC_3, ACC_3, NO_LINK),
   minutes: fc.integer({ min: 0, max: 6 }),
   clockThrows: fc.integer({ min: 0, max: 9 }).map((n) => n === 0),
 });
@@ -107,18 +145,26 @@ const scenario = fc.record({
 });
 type Scenario = typeof scenario extends fc.Arbitrary<infer T> ? T : never;
 
+/** Whether the extra request of an answer got an error of this kind. */
+const isExtra = (plan: ReaderPlan | undefined, kind: Sb1ReadError["kind"]) =>
+  plan?.kind === "answer" && plan.requests.stoppedBy?.kind === kind;
 const isRefusal = (plan: ReaderPlan | undefined) =>
-  plan?.kind === "answer" &&
-  (plan.transactions?.kind === "access-refused" || plan.balance?.kind === "access-refused");
+  isExtra(plan, "access-refused") ||
+  (plan?.kind === "answer" &&
+    (plan.transactions?.kind === "access-refused" || plan.balance?.kind === "access-refused"));
 const isSecondRefusal = (plan: ReaderPlan | undefined) =>
   plan?.kind === "answer" && plan.transactions?.kind === "access-refused";
 const isLimited = (plan: ReaderPlan | undefined) =>
-  plan?.kind === "answer" &&
-  (plan.transactions?.kind === "rate-limited" || plan.balance?.kind === "rate-limited");
+  isExtra(plan, "rate-limited") ||
+  (plan?.kind === "answer" &&
+    (plan.transactions?.kind === "rate-limited" || plan.balance?.kind === "rate-limited"));
 
 /** Runs the steps of a scenario on one route; gives what each step called and gave. */
 async function play({ consentId, steps, access, reader }: Scenario) {
   let at = START;
+  /** The end of each token, and for each request whether the token of the request before it had not ended yet. */
+  const ends = new Map<string, number>();
+  const couldReuse: boolean[] = [];
   const fail = (): never => {
     throw new Error("synthetic");
   };
@@ -128,6 +174,7 @@ async function play({ consentId, steps, access, reader }: Scenario) {
       if (plan === undefined) return expect.fail("more calls of access than two for each account");
       switch (plan.kind) {
         case "grant":
+          ends.set(`AT-${String(n)}`, minutesAfter(at, plan.minutes).getTime());
           return grant(`AT-${String(n)}`, minutesAfter(at, plan.minutes), plan.id);
         case "error":
           return noAccess(ACCESS_ERRORS[plan.name]?.error ?? { kind: "busy" });
@@ -139,13 +186,15 @@ async function play({ consentId, steps, access, reader }: Scenario) {
           return brokenToken(minutesAfter(at, 5));
       }
     },
-    reader: (request, n) => {
+    reader: (request, n, clock) => {
+      const end = ends.get(stand.requests[n - 2]?.accessToken ?? "") ?? NaN;
+      couldReuse.push(clock.at !== null && clock.at.getTime() < end);
       const plan = reader[n - 1];
       if (plan === undefined) return expect.fail("more requests than two for each account");
       if (plan.kind === "answer") return arrived(request, plan);
       return plan.kind === "rejects" ? Promise.reject(new Error("synthetic")) : fail();
     },
-    input: { consentId },
+    input: { consentId, links: THREE_LINKS },
   });
   const played = [];
   for (const { accountId, minutes, clockThrows } of steps) {
@@ -163,7 +212,7 @@ async function play({ consentId, steps, access, reader }: Scenario) {
       readerCalls: readerAfter - readerBefore,
     });
   }
-  return { played, tokens: stand.tokens() };
+  return { played, tokens: stand.tokens(), requests: stand.requests, couldReuse };
 }
 
 const usable = (plan: AccessPlan | undefined) => plan === undefined || plan.kind === "grant";
@@ -175,6 +224,8 @@ describe("invariants of one route, for any answers of access and of the reader",
       secondTry: 0,
       refusedTwice: 0,
       limited: 0,
+      limitedAtExtra: 0,
+      secondRefusedAtExtra: 0,
       afterStop: 0,
       unlinked: 0,
     };
@@ -199,6 +250,10 @@ describe("invariants of one route, for any answers of access and of the reader",
             stoppedBy = "refusedTwice";
           else if (isLimited(p.reader.at(-1))) stoppedBy = "limited";
           if (stoppedBy !== null) seen[stoppedBy] += 1;
+          if (isExtra(p.reader.at(-1), "rate-limited")) seen.limitedAtExtra += 1;
+          // Nothing is asked for a third time after it: the two checks at the top have counted the calls.
+          if (p.readerCalls === 2 && isExtra(p.reader.at(-1), "access-refused"))
+            seen.secondRefusedAtExtra += 1;
         }
       }),
     );
@@ -206,10 +261,17 @@ describe("invariants of one route, for any answers of access and of the reader",
   });
 
   it("the reader only gets a token that access gave, and never one that the bank has refused", async () => {
-    const seen = { transactionsRefused: 0, balanceRefused: 0, usedAgain: 0 };
+    const seen = {
+      transactionsRefused: 0,
+      balanceRefused: 0,
+      extraRefused: 0,
+      // A route that did not forget the refused token would have sent it again.
+      extraRefusedAndNotEnded: 0,
+      usedAgain: 0,
+    };
     await fc.assert(
       fc.asyncProperty(scenario, async (s) => {
-        const { tokens } = await play(s);
+        const { tokens, couldReuse } = await play(s);
         const granted = s.access.flatMap((plan, i) =>
           plan.kind === "grant" ? [`AT-${String(i + 1)}`] : [],
         );
@@ -218,10 +280,53 @@ describe("invariants of one route, for any answers of access and of the reader",
           expect(granted).toContain(token);
           expect(refused).not.toContain(token);
           if (tokens.slice(0, i).includes(token)) seen.usedAgain += 1;
+          if (isExtra(s.reader[i - 1], "access-refused") && couldReuse[i] === true)
+            seen.extraRefusedAndNotEnded += 1;
           const plan = s.reader[i];
           if (!isRefusal(plan)) continue;
           refused.add(token);
-          seen[isSecondRefusal(plan) ? "transactionsRefused" : "balanceRefused"] += 1;
+          if (isExtra(plan, "access-refused")) seen.extraRefused += 1;
+          else seen[isSecondRefusal(plan) ? "transactionsRefused" : "balanceRefused"] += 1;
+        }
+      }),
+      // Few scenarios ask again while a token that was refused at the extra request has not ended.
+      { numRuns: 2_000 },
+    );
+    expectSeen(seen);
+  });
+
+  it("OM10 othersMost is the highest number that an earlier answer gave for another account, or null without one", async () => {
+    const seen = {
+      null: 0,
+      zero: 0,
+      ownIsHigher: 0,
+      notTheLastOne: 0,
+      secondCall: 0,
+      besideExtraError: 0,
+    };
+    await fc.assert(
+      fc.asyncProperty(scenario, async (s) => {
+        const { requests } = await play(s);
+        /** The numbers of the answers until now, in order. */
+        const given: { readonly accountId: string; readonly most: number }[] = [];
+        for (const [i, { link, othersMost }] of requests.entries()) {
+          const { accountId } = link;
+          const others = given.filter((g) => g.accountId !== accountId).map((g) => g.most);
+          const highest = others.length === 0 ? null : Math.max(...others);
+          expect(othersMost).toBe(highest);
+
+          if (highest === null) seen.null += 1;
+          else {
+            if (highest === 0) seen.zero += 1;
+            if (given.some((g) => g.accountId === accountId && g.most > highest))
+              seen.ownIsHigher += 1;
+            if (others.at(-1) !== highest) seen.notTheLastOne += 1;
+            if (isSecondRefusal(s.reader[i - 1])) seen.secondCall += 1;
+          }
+          const plan = s.reader[i];
+          if (plan?.kind !== "answer" || plan.requests.most === null) continue;
+          given.push({ accountId, most: plan.requests.most });
+          if (plan.requests.stoppedBy !== null) seen.besideExtraError += 1;
         }
       }),
     );

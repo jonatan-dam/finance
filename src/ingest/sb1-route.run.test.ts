@@ -75,7 +75,13 @@ describe("SX11 the access token in a run", () => {
     expect(first.consentIds).toEqual(["c1"]);
     const window = { from: "2025-12-10", to: DAY };
     expect(first.requests).toStrictEqual(
-      SB1.links.map((link) => ({ accessToken: "AT-1", link, window })),
+      SB1.links.map((link, i) => ({
+        accessToken: "AT-1",
+        link,
+        window,
+        // 100 is the number of every answer of the stand-in.
+        othersMost: i === 0 ? null : 100,
+      })),
     );
     for (const [i, accountId] of [ACC, ACC_2].entries()) {
       const { state, balances } = await holds(imports, accountId);

@@ -51,12 +51,27 @@ From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. It waits for the spec gate.
-- **Done:** the section of T203 was read against the code of the reader and the route, the fake bank and the approved tests of the route. No gap was found, so no rule, criterion, invariant or example changed. The text that said that this
-  part is not built yet is gone from the three SPECs and `src/ingest/CLAUDE.md`. OM1 to OM10 are copied above ("T204: hand-off spec").
-- **Next step:** the spec gate, then the tests phase: OM1 to OM10, OX1 to OX8, the five invariants, and only the approved tests and helpers in the first table of § Approved text and tests that change for other accounts.
-- **Failing checks:** none. `pnpm check:fast` (type check; no test file is affected), `pnpm public:check` and `pnpm secrets:scan` pass. The full test suite was not run, because no code changed.
-- **Files changed:** `src/ingest/SPEC.md`, `src/ingest/CLAUDE.md`, `src/adapters/sb1/SPEC.md`, `src/import-command/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests, done. It waits for the tests gate.
+- **Done:** tests for OM1 to OM10, OX1 to OX8 and the five invariants ("T204: hand-off tests"). The spec phase before it found no gap in the section ("T204: hand-off spec").
+
+Proof: 107 tests in 7 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 28 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 22. Slow (over 1 s): none.
+
+- **New tests:**
+  - `src/ingest/sb1-route.others.test.ts`: OM1 to OM7 with OX1 to OX4, and the parser of OM8 with OX6.
+  - `src/ingest/sb1-route.others-run.test.ts`: OM5 in a run (OX5), the leftover of OM8, the secrecy of OM10, and the stored text of a later account.
+  - `src/ingest/sb1-route.others-properties.test.ts`: OM10, the last two invariants, with the real reader and parser on a fake bank.
+  - `src/import-command/run.sb1.others.test.ts`: OM9 with OX7 and OX8.
+- **Changed tests**, all in the first table of § Approved text and tests that change for other accounts:
+  - `src/ingest/sb1-route.request.test.ts` (SX3) and `src/ingest/sb1-route.run.test.ts` (RX4): the lists of requests have `othersMost`.
+  - `src/ingest/sb1-route.properties.test.ts`: an answer can have a number and a `stoppedBy`, and there is a third account. The checks on refused tokens and on the stop count the extra request (the second and third invariant). One test is
+    new: OM10, the first invariant. The test on refused tokens has 2000 runs in place of 200, and counts that a token that was refused at the extra request had not ended yet: with 200 runs it did not notice a route that sends it again.
+  - `tests/helpers/sb1-route.ts`: the option `requests` of an answer, and the third link. The other helpers of the table did not need a change.
+- **Stubs:** none. No signature, exported name or fixture changes.
+- **Next step:** the tests gate, then the plan phase, from the SPEC section and these tests.
+- **Failing checks:** `pnpm test` fails until the code is there: the new tests, and the changed ones of SX3, RX4 and the properties, as meant. In the proof, lint and all other tests hold. `pnpm typecheck`, `pnpm fixtures:check` and
+  `biome ci src tests fixtures` pass. `pnpm format:check` for the whole tree fails in the AI sandbox; the cause was not looked at.
+- **For an unattended session:** the guard takes `=>` in a shell here-document for a write, and a script of one's own in `.scratch/` is not allowed to run. Use the Write and Edit tools, and `pnpm test:prove` to run the tests with the code.
+- **Files changed:** the seven test files above, `tests/helpers/sb1-route.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are OM1 to OM10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
@@ -70,6 +85,11 @@ Decided in the spec phase, which ran unattended:
 - The SPECs now describe the route as built by T204, as T201 did for its section. Until the code of this task is there, that text is ahead of the code on this branch only. [U]
 - The two lines `Follow-up task:` in § Out of scope of the SB1 route are replaced, because T204 and T205 have task files. [U]
 - The two rules of T201 that `docs/STATUS.md` keeps for a later spec phase of `src/adapters/sb1/SPEC.md` are not added here: they are outside the goal of this task. T206 is the next task that changes that SPEC. [U]
+
+Decided in the tests phase, which ran unattended:
+
+- In the property tests with the stand-in, an answer has a `stoppedBy` only where the reader can give one: the transactions arrived with at least one item, and the balance was not refused or limited. Its kind can be any, as in the table. [U]
+- The third link is in the helper and not in `fixtures/ingest/sb1-route.json`, because the section says that no fixture changes. [U]
 
 ## Before first use
 - By the user of the app, with their own access and outside this repository: the comparison of one month with the bank in `docs/runbooks/sb1-personal-client.md` § Checks by hand, also for an account with few items.
