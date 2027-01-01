@@ -54,7 +54,7 @@ Not in this task:
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All steps of `docs/tasks/T194-plan.md` are built.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the commit "T194: runbook for the alert mail and corrections in four runbooks".
 - **Next step:** the merge gate, with its reviews.
 - **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` lists as failing in the AI sandbox only. Its other parts pass, the later ones run one by one.
