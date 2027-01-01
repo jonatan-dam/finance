@@ -210,10 +210,14 @@ function accountFetcher(
     if (answer === null) return bothParts(failed("unexpected"));
     if (answer.most !== null)
       numbers.set(accountId, Math.max(answer.most, numbers.get(accountId) ?? answer.most));
-    if (isRefused(answer.balance)) held = null;
+    const { balance, stoppedBy } = answer;
+    if (isRefused(balance) || stoppedBy?.kind === "access-refused") held = null;
     const result = resultOf(answer);
-    // What arrived beside a rate limit is kept; only later accounts get the error.
-    stopped = rateLimitOf(result.transactions) ?? rateLimitOf(result.balances);
+    // What arrived beside a rate limit, that of the extra request too, is kept; only later accounts get the error.
+    stopped =
+      rateLimitOf(result.transactions) ??
+      rateLimitOf(result.balances) ??
+      (stoppedBy?.kind === "rate-limited" ? readError(stoppedBy) : null);
     return result;
   };
 }
