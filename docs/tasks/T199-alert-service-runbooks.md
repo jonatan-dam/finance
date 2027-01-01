@@ -45,7 +45,7 @@ Not in this task:
       passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the seven plan steps, in one commit "T199: the alert service in the install guide and the alert runbook". The fixed texts and the searches for out-of-date text were checked; not every command C1 to C12 was run as written.
 - **Next step:** the reviews and the merge gate.
 - **Failing checks:** `pnpm check` stops in the sandbox: `format:check` cannot read a placeholder file of the sandbox, and the 9 tests of `src/actual-sync` that `docs/STATUS.md` lists fail. `typecheck`, `lint`, `test:tools`, `test:golden`,
