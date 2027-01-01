@@ -46,9 +46,26 @@ command, `src/config/SPEC.md` and `src/secret-refs/SPEC.md`. Documentation only:
       example of one. `pnpm public:check` passes.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan phase done; `docs/tasks/T126-plan.md` is ready for the plan gate.
+- **Done:** the plan, in 6 steps, with no open question. Commit `T126: hand-off plan`.
+- **Next step:** the plan gate, then step 1 of the plan.
+- **Failing checks:** none known; only `pnpm public:check` was run, because this phase changes only documents.
+- **Files changed:** `docs/tasks/T126-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+Decided in the plan phase:
+
+- The guide starts each command by hand as the user `finance` with `node` directly, as its `pnpm` script does, and names the script beside it. Whether `pnpm`
+  runs a script for a user who cannot write in the repository was not tried [?]: the planner role may not write a test directory. [U]
+- The repository belongs to the administrator's own login. The config and the secrets belong to root with the group `finance` (0750 and 0640), so the services
+  can read but not change them. The store and the backups belong to `finance` (0700). [U]
+- `src/config/SPEC.md` has no rule for the mode of the config file, so 0640 is a choice of the plan. [U]
+- For a first push by hand the guide makes `/run/finance-push` itself, because its service makes it only when it starts. [U]
+- The packages are installed as in CI, with the development packages, because an install without them was not tried. [U]
+- Follow-up outside this task's paths: `docs/runbooks/enable-banking-app.md` still says that its adapter is not built. [V] (read on 2027-01-01)
+
+Decided when the task was written:
+
 - The guide is a runbook, because the steps are done by a person on the machine where the app runs (`docs/runbooks/README.md`). [U]
 - It is written after the service files, so that it can name them and their placeholders as they are. [U]
 - A step about systemd or Linux that nobody has tried on a machine gets the label [L] in the guide. [U]
