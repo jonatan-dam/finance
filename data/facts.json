@@ -2038,7 +2038,7 @@
       "label": "?",
       "source": null,
       "checked_on": null,
-      "next_check": "2027-01-01",
+      "next_check": "2027-01-29",
       "trigger": null,
       "notes": "Placeholder from T190. Only digits: the number of requests that the bank normally allows each hour for each API. The same limit as in the text of sb1.personal_client.api.request_limits, from the same source and with the same label, in a form that code can read."
     },

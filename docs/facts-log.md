@@ -1657,3 +1657,20 @@ quotes and summaries, so statements that something is absent rest on its summary
   Also read: https://www.skatteetaten.no/satser/trekktabeller-i-tekstformat/ (Skatteetaten, undated). Quote:
   "Trekktabellene for 2027 er lagt ut samlet i én tekstfil som inneholder alle tabellene." The zip URL is the one
   logged on 2026-12-16, and no correction notice was seen. The zip was not downloaded.
+
+## 2027-01-01 — reverify sb1.personal_client.api.requests_per_hour (T190 placeholder)
+Checked 2027-01-01 by a reverify-facts session with web access. Pages were read through a fetch tool that gives short
+quotes and summaries.
+- sb1.personal_client.api.requests_per_hour: unreachable (the portal gives only its title); "unknown"/? -> "unknown"/?,
+  status unknown. checked_on left empty, next_check 2027-01-29 (no trigger), the same day as api.request_limits.
+  Tried: https://developer.sparebank1.no/, https://developer.sparebank1.no/#/documentation/faq (a guessed address) and
+  https://developer.sparebank1.no/#/documentation/gettingstarted (SpareBank 1, undated). The READMEs of
+  https://github.com/SpareBank1/sb1-open-api-tutorial and
+  https://github.com/SpareBank1/sb1-personal-client-python-tutorial name no limit.
+  Known from before, not read today: the FAQ (undated), in the copy of 2026-12-29 above: "Normally this quota is 60 API
+  requests each hour." On that quote api.request_limits has its value and its L. It was not copied to this entry,
+  because a label is raised only on a dated source that is read the same day.
+  Leads, seen only in a search summary and not used: a third-party project also names 60 calls an hour. The page
+  https://psd2.soa.sparebank1.no/developer/docs/documentation/ gives limits for licensed third parties, which seems to
+  be another API.
+- sb1.personal_client.api.request_limits: not changed, not checked again.
