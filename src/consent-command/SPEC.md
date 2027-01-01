@@ -641,7 +641,7 @@ The module imports only the index files of `src/core`, `src/config`, `src/facts`
 `src/adapters/enable-banking`, no package, and no `node:` built-in except in the entry file `main.ts`. Only `main.ts` also
 imports the index file of `src/terminal` (T149). The import command (`src/import-command`) may import this module's
 `index.ts` for exactly six names: `readBankConsent`, `aggregatorOptions`, `readSb1Consent`, `refreshSb1Access`, `sb1LoginOptions`
-and `sb1ReaderOptions` (`src/import-command/SPEC.md` § Imports for the SB1 route; the last four since T186). The alert command (`src/alert-command`, not built yet; `src/alerts/SPEC.md` §What runs the alerts) may import it for
+and `sb1ReaderOptions` (`src/import-command/SPEC.md` § Imports for the SB1 route; the last four since T186). The alert command (`src/alert-command`, built by T192; `src/alert-command/SPEC.md` §Imports and disk) may import it for
 `readBankConsent` only. Nothing else imports it. From T155 on, the module may also import `src/adapters/sb1/index.ts`, for
 § Login on the SB1 route; `main.ts` does not.
 

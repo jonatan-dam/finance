@@ -199,8 +199,8 @@ holds for "import stopped".
 
 #### What runs the alerts
 
-A separate small command in its own module `src/alert-command`, as for the balance check. It gets its own spec, with the exact lines,
-messages and entry file. These are the requirements for it:
+A separate small command in its own module `src/alert-command`, as for the balance check. Its own spec, `src/alert-command/SPEC.md` (T191), has the
+one order of all steps, the exact lines and the messages. These are the requirements for it:
 
 1. It reads the config and the secrets and opens the store, as `src/check-command` does. A failure there is exit code 1.
 2. It reads the list of sent keys. If that fails, it sends nothing and gives exit code 2.
@@ -1150,11 +1150,11 @@ Later work, in the order in which it must be built:
 - T161: Alerts: send a message by e-mail (spec), §Sending by e-mail.
 - T162: Config: the settings of the mail server and the reference to its secret, `alerts.mail_server`, by §Config options.
 - T163: Alerts: send a message by e-mail (EM1 to EM12).
-- Follow-up task: Alert command (spec), by §What runs the alerts, with the additions of the later sections, each under "What the alert command
-  does with it".
-- Follow-up task: Alert command: the function that runs the alerts. It is the second user of `readBankConsent` and gets a line in the list
+- T191: Alert command (spec), by §What runs the alerts, with the additions of the later sections, each under "What the alert command
+  does with it" (`src/alert-command/SPEC.md`).
+- T192: Alert command: the function that runs the alerts. It is the second user of `readBankConsent` and gets a line in the list
   of files that may import `src/secret-refs` (`src/secret-refs/SPEC.md` SR1).
-- Follow-up task: Alert command: entry file and script.
+- T193: Alert command: entry file and script.
 - T112: Docs: the runbook `docs/runbooks/consent-renewal.md`. It starts with `pnpm finance:consent status`.
 
 The tasks from the store onwards do not need the tax-card gap or the import alert, so each of these can also be built later. If the alert

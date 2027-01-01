@@ -35,7 +35,7 @@ Read SPEC.md first. Public API: `src/alerts/index.ts` (nothing else is imported 
   and only they use `setTimeout`. `connect`, random bytes and `now` come in as arguments. No package.
 - Must not import: `facts`, `adapters/sb1`, `adapters/enable-banking`, `ingest`, `loans`, `actual-sync`; never another module's internal files.
 - `reconcile` and `tax` never import this module. The command that reads config, secrets, consents and store and calls this module is
-  `src/alert-command` (not built yet; SPEC §What runs the alerts).
+  `src/alert-command` (specified in T191, built by T192; SPEC §What runs the alerts).
 - Network I/O to the configured alert channel only (I/O boundary: ADR 0003).
 
 Test only this module: `pnpm test -- src/alerts`

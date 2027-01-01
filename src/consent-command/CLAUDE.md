@@ -40,7 +40,7 @@ Read SPEC.md first. Public API: `src/consent-command/index.ts` (nothing else is 
 - No package. No `node:` built-in, except `node:module`, `node:path` and `node:crypto` in the entry file `main.ts`.
 - Only `main.ts` uses the global `process`, `import.meta`, the global `fetch` and the real clock. Of the app it imports only
   `index.ts`, `src/terminal/index.ts` and the adapter's index file.
-- Only the import command (`src/import-command`) and the alert command (`src/alert-command`, not built yet; only `readBankConsent`)
+- Only the import command (`src/import-command`) and the alert command (`src/alert-command`, built by T192; only `readBankConsent`)
   may import this module, through `index.ts`. Nothing imports `main.ts`.
 
 ## Entry file `main.ts` (SPEC §Entry file, T078)
