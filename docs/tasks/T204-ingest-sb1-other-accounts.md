@@ -51,10 +51,14 @@ From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. It waits for the tests gate.
-- **Done:** tests for OM1 to OM10, OX1 to OX8 and the five invariants ("T204: hand-off tests"). The spec phase before it found no gap in the section ("T204: hand-off spec").
+- **Phase and state:** plan, done. `docs/tasks/T204-plan.md` is ready for the plan gate: three steps, all in `src/ingest/sb1-route.ts`, and no open questions.
+- **Done:** the plan ("T204: hand-off plan"). Before it: the tests for OM1 to OM10, OX1 to OX8 and the five invariants ("T204: hand-off tests"), and the spec phase, which found no gap ("T204: hand-off spec").
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
+- **Failing checks:** `pnpm test` has 66 failures: the 57 tests that wait for the code of this task, and the 9 tests of B11 and B14 in `src/actual-sync` that fail in the AI sandbox only. The type check, lint and format were not run
+  in the plan phase, which changed documents only.
+- **Files changed in the plan phase:** `docs/tasks/T204-plan.md`, `docs/STATUS.md`, this file.
 
-Proof: 107 tests in 7 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 28 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 22. Slow (over 1 s): none.
+From the tests phase. Proof: 107 tests in 7 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 28 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 22. Slow (over 1 s): none.
 
 - **New tests:**
   - `src/ingest/sb1-route.others.test.ts`: OM1 to OM7 with OX1 to OX4, and the parser of OM8 with OX6.
@@ -67,11 +71,10 @@ Proof: 107 tests in 7 files pass with the throwaway implementation. Shown to fai
     new: OM10, the first invariant. The test on refused tokens has 2000 runs in place of 200, and counts that a token that was refused at the extra request had not ended yet: with 200 runs it did not notice a route that sends it again.
   - `tests/helpers/sb1-route.ts`: the option `requests` of an answer, and the third link. The other helpers of the table did not need a change.
 - **Stubs:** none. No signature, exported name or fixture changes.
-- **Next step:** the tests gate, then the plan phase, from the SPEC section and these tests.
-- **Failing checks:** `pnpm test` fails until the code is there: the new tests, and the changed ones of SX3, RX4 and the properties, as meant. In the proof, lint and all other tests hold. `pnpm typecheck`, `pnpm fixtures:check` and
-  `biome ci src tests fixtures` pass. `pnpm format:check` for the whole tree fails in the AI sandbox; the cause was not looked at.
+- **Checks of the tests phase:** in the proof, lint and all other tests hold. `pnpm typecheck`, `pnpm fixtures:check` and `biome ci src tests fixtures` pass. `pnpm format:check` for the whole tree fails in the AI sandbox; the
+  cause was not looked at.
 - **For an unattended session:** the guard takes `=>` in a shell here-document for a write, and a script of one's own in `.scratch/` is not allowed to run. Use the Write and Edit tools, and `pnpm test:prove` to run the tests with the code.
-- **Files changed:** the seven test files above, `tests/helpers/sb1-route.ts`, `docs/STATUS.md`, this file.
+- **Files changed in the tests phase:** the seven test files above, `tests/helpers/sb1-route.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The criteria are OM1 to OM10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
