@@ -73,8 +73,8 @@ X17 to X24 are in its § Synthetic examples. AC1 to AC12 still hold. No approved
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T193-plan.md`, 5 steps: one new file `src/alert-command/main.ts` and one script in `package.json`. Commit: "T193: hand-off plan".
+- **Phase and state:** implement phase done, all 5 steps of the plan, without a deviation; ready for the reviews.
+- **Done:** "T193: add the entry file of the alert command" and "T193: add the script finance:alert". The diff of `package.json` against `main` is one added line; the lockfile, tests, helpers, fixtures and SPEC did not change in this phase.
 - **Approved tests, frozen** (commit "T193: hand-off tests"): 80 tests in 6 files for AE1 to AE12 and X17 to X24, their helper and their fixture `fixtures/alert-command/entry-examples.json`.
   - `src/alert-command/entry.imports.test.ts`: AE1 (exports nothing, exactly the allowed imports and values, no timer or `fetch`, imported by no file). That `index.ts` has no new name and that the other files still meet AC1 is in the
     unchanged `alert-command.exports.test.ts`.
@@ -88,9 +88,10 @@ X17 to X24 are in its § Synthetic examples. AC1 to AC12 still hold. No approved
   (about 4 s each), AE9 (1.2 s) and the slow reader of AE12 (1.5 s); all have a time limit of their own.
 - How to read the proof: `main.ts` cannot be a stub, so before it exists every test fails with "not implemented". The stronger evidence is that each of the 16 faults is noticed by at least one test; the line counts 0 there only because
   it leaves out tests that the stubs already prove.
-- **Next step:** the plan gate, then the implement phase: step 1 of `docs/tasks/T193-plan.md`.
-- **Failing checks:** `pnpm test -- src/alert-command/entry`: all 80 tests fail until `src/alert-command/main.ts` exists. The other 209 tests of the module and `pnpm typecheck` pass.
-- **Files changed:** `docs/tasks/T193-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the code review and the security review. The check by hand (H1 to H8, § Before first use) is still open and belongs to the user of the app.
+- **Failing checks:** in the AI sandbox `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, the known sandbox limit; the other 19868 pass, among them all 289 of this module. The parts of `check`
+  were therefore run one by one, and all others pass: types, lint, format, `test:tools` (474), `test:golden` (11), `fixtures:check`, `secrets:scan`, `public:check`. Not run as one command outside the sandbox.
+- **Files changed:** `src/alert-command/main.ts`, `package.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the script is `finance:alert`, because `src/deployment/SPEC.md` already plans the service `finance-alert.service`. [U]
