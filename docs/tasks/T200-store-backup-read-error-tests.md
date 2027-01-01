@@ -36,7 +36,7 @@ bytes. The store holds a synthetic document that fills several pages of its own,
 - [ ] **No trace.** What a test does to bring about the error cannot reach another test or file: descriptors that it closes are those of a process of its own, and nothing that it changes stays after it. Nothing is printed.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done. A way to make one page unreadable was found, and the existing code does what BU13 and BU14 say.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** four tests and their helpers (commit "T200: hand-off tests").
   - `src/store/backup.read-error.test.ts`: BU13 a page in use, BU13 afterwards, BU13 after the check, BU14 a free page. Each also covers "The read error is real", "The function itself" and "No trace".
   - `tests/helpers/store-read-error.ts`: the stores, the page numbers from the bytes of the file, and the start of the other process.
