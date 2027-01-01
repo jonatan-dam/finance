@@ -44,6 +44,7 @@ function isTransactionsRequest(text: string): boolean {
     // Joined with a space, which a request cannot hold, so that the parts never form a new placeholder.
     rest = parts.join(" ");
   }
+  // No value of `rowLimit` is known to work, so none is ever sent (SPEC.md § Cut lists, Requests).
   return !BRACE_PATTERN.test(rest) && !new URLSearchParams(query).has("rowLimit");
 }
 
@@ -66,7 +67,7 @@ export function checkedReaderOptions(options: Sb1ReaderOptions): Sb1ReaderOption
   if (!isTransactionsRequest(copy.transactionsRequest)) {
     throw new RangeError("transactionsRequest in the reader options is not usable");
   }
-  if (!isIntegerFrom(1, copy.rowLimit) || !isIntegerFrom(1, copy.requestTimeoutMs)) {
+  if (!isIntegerFrom(1, copy.requestTimeoutMs)) {
     throw new RangeError("a number in the reader options is not an integer of 1 or more");
   }
   if (!isIntegerFrom(0, copy.maxRetries) || !isIntegerFrom(0, copy.retryBackoffMs)) {

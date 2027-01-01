@@ -36,6 +36,20 @@ function refusal(
   return null;
 }
 
+/**
+ * The text to store (SPEC.md § What is stored for a cut list), with the body as it was received. Nothing has to be
+ * escaped: `isDay` has checked the days, and the body has been read as JSON.
+ */
+function pageOf(
+  body: string,
+  { from, to }: RawTransactions["window"],
+  longer: number | null,
+  others: number | null,
+): string {
+  const numbers = `"longer":${String(longer)},"others":${String(others)}`;
+  return `{${numbers},"lists":[{"as":"first","from":"${from}","to":"${to}","answer":${body}}]}`;
+}
+
 /** Throws `RangeError` for options that are not usable (SPEC.md § Facts and options of the reader). */
 export function createSb1Reader(
   deps: {
@@ -47,7 +61,6 @@ export function createSb1Reader(
 ): Sb1Reader {
   const checked = checkedReaderOptions(options);
   const { baseUrl, accountsRequest, transactionsRequest, accountKeyStable } = checked;
-  const rowLimit = String(checked.rowLimit);
   const ctx: GetContext = {
     http: deps.http,
     sleep: deps.sleep,
@@ -63,7 +76,7 @@ export function createSb1Reader(
       PLACEHOLDER_PATTERN,
       (_match, name: keyof typeof values) => encodeURIComponent(values[name]),
     );
-    return `${baseUrl}${request}&rowLimit=${rowLimit}`;
+    return `${baseUrl}${request}`;
   }
 
   return {
@@ -88,7 +101,7 @@ export function createSb1Reader(
         if (!answer.ok) return answer;
         // Only whether it is JSON; the text is stored as received, whatever else is in it.
         if (!parseJson(answer.value).ok) return invalidResponse("json");
-        const page = `{"rowLimit":${rowLimit},"answer":${answer.value}}`;
+        const page = pageOf(answer.value, { from, to }, null, null);
         return { ok: true, value: { accountId, window: { from, to }, pages: [page] } };
       };
 

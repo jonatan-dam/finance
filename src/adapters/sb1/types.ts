@@ -197,8 +197,6 @@ export type Sb1ReaderOptions = {
   readonly accountsRequest: string;
   /** Path and query of the request for transactions, with `{account}`, `{from}` and `{to}` where the values go. */
   readonly transactionsRequest: string;
-  /** Stub of T201: the code task removes this option. */
-  readonly rowLimit: number;
   /** True only when it is known that an account's key stays the same after a refresh and after a new login. */
   readonly accountKeyStable: boolean;
   readonly maxRetries: number;
