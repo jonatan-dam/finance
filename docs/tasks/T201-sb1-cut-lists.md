@@ -42,11 +42,15 @@ Not in this task:
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T201-plan.md` has 6 steps and is ready for the plan gate.
-- **Done:** the plan ("T201: hand-off plan"). No code, test or SPEC changed.
-- **Next step:** the plan gate, then step 1 of the plan: the shared rules in `src/adapters/sb1/day.ts` and the new `cut-list.ts`.
-- **Failing checks:** on the stubs 961 tests in 39 files of the five modules fail, as meant until the code is there (`pnpm exec vitest run`, one module at a time). `pnpm typecheck` passes. The other parts of `pnpm check` were not run in this phase.
-- **Files changed in the plan phase:** `docs/tasks/T201-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement, in progress. Steps 1 to 5 of the plan are done; step 6 (the full check) is left.
+- **Done:** "T201: shared rules for days and whole lists", "T201: parser reads the new stored form and says not-shown", "T201: getBody also gives the number of requests", "T201: reader and facts without the row limit, new stored text",
+  "T201: one request for a longer period shows that a list is whole".
+- **Next step:** step 6 of the plan: run every part of `pnpm check` one by one (also the whole of `pnpm test` and `pnpm lint`), check with `git diff 4e18761 --stat` that no test, helper, fixture, SPEC or `CLAUDE.md` changed, and search `src` for the row
+  limit. Then tick the acceptance criteria and bring `docs/STATUS.md` up to date: it still says "plan gate next" for this task, because this session ran out of turns.
+- **Failing checks:** none known, but the full `pnpm check` was not run. These pass: `pnpm typecheck`; ESLint for `src/adapters/sb1` and `src/ingest/sb1-route.ts`; Biome for `src/adapters/sb1`, `src/ingest` and `src/consent-command`; all 1441 tests of
+  `src/adapters/sb1`; 362 tests of the SB1 route in `src/ingest`, `src/import-command` and `src/reconcile`; 140 tests of the reader options and `give` in `src/consent-command` (run before step 5).
+- **For an unattended session:** the turn budget counts every tool call, also those that run at the same time. Shell variables such as `$D` and `PIPESTATUS`, and redirects to files, are refused.
+- **Files changed in the implement phase:** in `src/adapters/sb1`: `cut-list.ts` (new), `day.ts`, `parse.ts`, `get-request.ts`, `reader-options.ts`, `reader.ts`, `types.ts`; `src/consent-command/sb1-reader-options.ts`; `src/ingest/sb1-route.ts` (types only); this file.
 
 SPEC-QUESTION: What does the reader do with a first list that is JSON, but nested so deeply that the days of its items cannot be read? Recommended: judge it by its errors and its number, and call it not close. At most one request is
   spent for nothing, because the parser refuses that text with "json". No test has this case.
