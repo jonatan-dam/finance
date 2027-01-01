@@ -44,7 +44,10 @@ sees the exit code or the signal of the command itself. No file starts `restore-
 (`src/backup-command/SPEC.md` § Starting a restore).
 
 **Form.** Each line is a comment that starts with `#`, an empty line, a section such as `[Unit]`, or `Key=value`. No line goes on on the next one.
-The directives of each file are exactly those of § Synthetic examples. Their order within a section, the comments and the text of
+The key ends at the first `=`. The value is the rest of the line and may be empty, as in `CapabilityBoundingSet=`. No line starts or ends with a space
+or a tab, there is no space around the first `=`, and a comment has a line of its own. Lines end with a line feed only, also the last one. A
+section occurs at most once in a file, and every directive is in a section.
+The directives of each file, names and values, are exactly those of § Synthetic examples. Their order within a section, the comments and the text of
 `Description=` are free.
 
 ### Order and failures
@@ -203,21 +206,31 @@ What the user of the app fills in, in the copies only. Each one stands for an ab
 The files are built by T125. Its tests read them as text and need no systemd. "The finance units" are the seven files. A directive in a drop-in of a
 machine is not seen by any test.
 
+How the tests read the files:
+
+- A test fails when the directory or one of the seven files is missing. It never skips a file or passes over an empty list.
+- The expected directives are written in the tests, copied from § Synthetic examples. The tests do not read this SPEC, so a change of the SPEC alone
+  never changes what they ask.
+- "Directive" includes `Description=`; "file" includes the comments.
+- **Order** for DP3 and the invariants: a unit comes after each one in its `After=`, and before each one in its `Before=`. The target also comes after
+  each one in its `Wants=`, and the unit in the `Unit=` of a timer comes after the timer. Units that are not finance units are left out.
+- **Times** for DP9 are written in the files as a whole number and `min`, which is 60000 ms each.
+
 - [ ] DP1 **Files and form.** `src/deployment/systemd/` holds exactly the seven files of § Files. Every line has one of the forms of § Files, and no line ends
-      with `\`. Without `Description=`, the directives of each section are exactly those of § Synthetic examples, as a set in which each occurs as often as
-      there. Every file has one `Description=` in `[Unit]`, which is not empty.
+      with `\`. Without `Description=`, the directives of each section, names and values, are exactly those of § Synthetic examples, as a set in which each
+      occurs as often as there. Every file has one `Description=` in `[Unit]`, which is not empty.
 - [ ] DP2 **Program.** Each service has exactly one `ExecStart=`. It is `__NODE__ --disable-sigusr1 __REPOSITORY__/<entry>`, with `<entry>` from the table of
       § Files. The file `<entry>` exists in the repository. After `__NODE__ ` becomes `node ` and `__REPOSITORY__/` is removed, the value equals the script
       `finance:import`, `finance:push`, `finance:check` or `finance:backup` of `package.json`. No directive of any file holds `restore` or `pnpm`.
 - [ ] DP3 **Order.** `finance.target` has in `Wants=` exactly the import, the push and the check. Of the finance units, the import has none in `After=`, the push
-      the import, the check the import and the push, and the backup all three. The graph of `Wants=`, `After=` and `Unit=` between the finance
-      units, with each `Before=` turned around, has no circle in its order.
+      the import, the check the import and the push, and the backup all three. The order between the finance units, as defined above, has no
+      circle.
 - [ ] DP4 **Failures.** Each service has `Type=oneshot` and `Restart=no`. No file has `Requires=`, `Requisite=`, `BindsTo=`, `PartOf=`, `Upholds=`, `Conflicts=`,
       `OnFailure=`, `OnSuccess=`, `RemainAfterExit=`, `SuccessExitStatus=`, `RestartForceExitStatus=`, a `Condition…=` or an `Assert…=`, and no `Exec…=` but the
       one of DP2.
 - [ ] DP5 **Times.** `finance.timer` has `OnCalendar=*-*-* *:05:00` and `Unit=finance.target`; `finance-backup.timer` has `OnCalendar=*-*-* 03:35:00` and
-      `Unit=finance-backup.service`. Each has exactly one `OnCalendar=`, `Persistent=true`, and no other directive that sets a time. The target has
-      `StopWhenUnneeded=yes`.
+      `Unit=finance-backup.service`. Each has exactly one `OnCalendar=`, `Persistent=true`, and no fourth directive in `[Timer]`, so no other one that sets
+      a time. The target has `StopWhenUnneeded=yes`.
 - [ ] DP6 **Turning on.** Exactly the two timers have a section `[Install]`, with only `WantedBy=timers.target`. No file but `finance-backup.timer` names
       `finance-backup.service` in a directive.
 - [ ] DP7 **User and environment.** Each service has `User=finance`, `Group=finance`, exactly the two `Environment=` directives of § Synthetic examples, and an
@@ -227,7 +240,7 @@ machine is not seen by any test.
       `FileDescriptorStoreMax=` or `TTYPath=`, and there is no `.socket` file.
 - [ ] DP9 **Time to stop.** Each service has `TimeoutStartSec=infinity`. `TimeoutStopSec=` of the import is more than
       `(max_pages + 1) × ((max_retries + 1) × request_timeout_ms + max_retries × retry_backoff_ms)` ms, and that of the push more than `step_timeout_ms`, both with
-      the values that the test reads from `config/example.json`. The push has `KillMode=mixed`. No service has `SendSIGKILL=`, `KillSignal=` or another
+      the values that the test reads from `adapters.enable_banking` and `actual` of `config/example.json`. The push has `KillMode=mixed`. No service has `SendSIGKILL=`, `KillSignal=` or another
       `KillMode=`.
 - [ ] DP10 **Files that a command may write.** Each service has `ProtectSystem=strict`, `ProtectHome=yes`, `NoNewPrivileges=yes`, an empty `CapabilityBoundingSet=`,
       `UMask=0077` and `LimitCORE=0`. `ReadWritePaths=` is exactly `-__STORE_DIR__` for the import, the push and the check, and `-__BACKUP_DIR__` for the backup. Only
@@ -242,7 +255,8 @@ machine is not seen by any test.
 
 ## Invariants
 
-Property tests over all files, and over generated paths of the allowed characters (§ Placeholders):
+Property tests over all files, and over generated paths: `/` and then one or more of the allowed characters (§ Placeholders), without `__`, because a
+path such as `/__NODE__` would itself look like a placeholder:
 
 - For any such paths, filling in the placeholders gives files of the same form, with the same names of directives in the same order, without a
   placeholder, and with three words in each `ExecStart=`.
@@ -482,4 +496,6 @@ Not part of this module:
 - Nothing tells the user of the app that a service failed or that a timer is off [U]. Until the alert command is started by a service, they look
   themselves (T126).
 - Whether an hour is the best distance between two sequences shows in use [U]. It can be changed in a drop-in.
+- DP9 counts only the aggregator, the one route that the import command has. The task that gives it another route also checks the longest time of that
+  route against `TimeoutStopSec=` of the import, and adds it to DP9 [U].
 - Whether `LimitCORE=0` also holds for a program of the machine that collects crash reports depends on that program [L].
