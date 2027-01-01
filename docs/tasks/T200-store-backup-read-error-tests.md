@@ -36,7 +36,15 @@ bytes. The store holds a synthetic document that fills several pages of its own,
 - [ ] **No trace.** What a test does to bring about the error cannot reach another test or file: descriptors that it closes are those of a process of its own, and nothing that it changes stays after it. Nothing is printed.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** tests phase done. A way to make one page unreadable was found, and the existing code does what BU13 and BU14 say.
+- **Done:** four tests and their helpers (commit "T200: hand-off tests").
+  - `src/store/backup.read-error.test.ts`: BU13 a page in use, BU13 afterwards, BU13 after the check, BU14 a free page. Each also covers "The read error is real", "The function itself" and "No trace".
+  - `tests/helpers/store-read-error.ts`: the stores, the page numbers from the bytes of the file, and the start of the other process.
+  - `tests/helpers/store-read-error-child.ts`: the other process, which makes the read error and calls `writeStoreBackup` through `src/store/index.ts`.
+- Proof: 4 tests in 1 files pass on the existing code. Shown to fail: 0 on the stubs, 4 on 5 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate. There is no code to write. The next spec phase of `src/store` corrects the two lines of the SPEC that the last decision below names.
+- **Failing checks:** none of this task. Inside the AI sandbox only: B11 and B14 in `src/actual-sync` (9 tests, known, `docs/STATUS.md` § Known limits), and `pnpm format:check` on a placeholder file of the sandbox that is not in the repository.
+- **Files changed:** `src/store/backup.read-error.test.ts`, `tests/helpers/store-read-error.ts`, `tests/helpers/store-read-error-child.ts`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - It belongs to the goal: a backup is of use only when a fault in reading the store is noticed, and § Out of scope of the SPEC names this task. The other parts of "Done when" have their code, tests and guide. [U]
@@ -53,4 +61,13 @@ Not started.
   comment. [U]
 - When no way is found, the tests phase does not weaken a criterion. It writes here what it tried and the line "OWNER: BU13 and BU14 cannot be tested without a change to the code; keep them as a check by hand? Recommended: yes", and ends
   as blocked. The SPEC allows that outcome (§ Open questions). [U]
+- A way was found (tests phase). `dbstat` is in the pinned Node.js, and reading it leaves exactly the last page of a long document out of the cache. SQLite's descriptor is then replaced by one of a directory with the same number: every
+  read gives an error, and SQLite closes it with the connection, so no other file can get that number in between. [V] (local runs, 2027-01-01)
+- The long document is a raw response. For the rows of that table the integrity check takes the pages of a document from the cache, and its report names only the page meant. In a table `WITHOUT ROWID` it read them from the file again,
+  also when they were in the cache, and ended with an I/O error, so there the error would not be in one page only. [V] (local runs, 2027-01-01) For such a document the result is `store-unreadable` too, through that error. [L]
+- BU14: the store has exactly two free pages, one with the list and one other. The check reads the first and not the second, so only the second is unreadable. The copy holds zeros there and is otherwise byte for byte the store. [V]
+  (local runs, 2027-01-01)
+- BU13 after the check: from the copy on, no page can be read from the file, which is more than the criterion asks. The document is larger than SQLite's default page cache, so the test fails when the code does not enlarge the cache. [V]
+  (a deliberate fault in the proof)
+- The tests run on Linux only, because they need `/proc/self/fd`; elsewhere they are skipped. CI runs on Linux. [V] (read in `.github/workflows`, 2027-01-01)
 - When a way is found, the line in § Open questions of the SPEC that calls it unknown, and the `Follow-up task:` line, are out of date. This task may not change them; the next spec phase of the module does. [U]
