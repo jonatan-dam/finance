@@ -1,7 +1,7 @@
 # Runbook: Enable Banking restricted-mode app
 
 For users of the app who reach their bank through the Enable Banking PSD2 aggregator. Status: draft;
-the adapter is not built yet.
+the app can give a consent and import on this route.
 
 ## Facts
 
@@ -33,5 +33,6 @@ session ids. The key is created on the production machine and never leaves it.
 
 ## After setup
 
-- The consent end date is stored by the app; alerts warn before it expires (see `consent-renewal.md`).
+- The consent end date is stored by the app. An alert before it expires comes only when the mail settings are made and
+  `pnpm finance:alert` is started (see [alert-mail.md](alert-mail.md); renewing: `consent-renewal.md`).
 - If the key may be exposed, revoke the application in the control panel and start again.

@@ -41,8 +41,9 @@ large change in loans or rates.
 
 ## Alert
 
-No command sends alerts yet, so do this check by hand. Once one does, the alert for the gap comes
-again only after one of the three entered values changes.
+An alert for the gap comes only when the mail settings are made and `pnpm finance:alert` is started
+([alert-mail.md](alert-mail.md)); without that, do this check by hand. The alert comes again only after one of the three
+entered values changes.
 
 ## Never do this on the development machine
 
