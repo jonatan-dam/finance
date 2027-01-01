@@ -276,8 +276,10 @@ than this.
 
 | Module | Values used |
 |---|---|
-| `src/core`, `src/config`, `src/store` | what the start needs, as in `src/check-command` |
-| `src/secret-refs` | only in the file `src/alert-command/start.ts` (`src/secret-refs/SPEC.md` SR1) |
+| `src/core` | none, only types |
+| `src/config` | `configPathFromEnv`, `loadConfig`, `formatConfigIssues` |
+| `src/store` | `openStore` |
+| `src/secret-refs` | `openSecrets`, `formatSecretError`, only in the file `src/alert-command/start.ts` (`src/secret-refs/SPEC.md` SR1) |
 | `src/consent-command` | `readBankConsent` |
 | `src/ingest` | `storedImportProgress` |
 | `src/reconcile` | `checkBalances` |
