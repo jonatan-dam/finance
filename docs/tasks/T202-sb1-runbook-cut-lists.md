@@ -35,7 +35,7 @@ Not in this task:
       sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. Ready for the merge gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** steps 1 to 5 of the plan (commit "T202: SB1 runbook without the row limit, and the reason not-shown").
 - **Next step:** the merge gate.
 - **Failing checks:** `pnpm check`: 9 tests fail, all in the B11 and B14 files (`src/actual-sync`), which `docs/STATUS.md` lists as failing in the AI sandbox only. The parts after `test` were run one by one and pass.
