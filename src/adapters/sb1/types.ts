@@ -224,8 +224,8 @@ export type Sb1Reader = {
 
 // ---- Parsing and profiles (SPEC.md § Types of parsing and profiles) ----
 
-/** Why an answer does not count as complete. Stub of T201: the code task removes "row-limit". */
-export type Sb1Incomplete = "errors" | "not-shown" | "row-limit" | "skipped";
+/** Why an answer does not count as complete. "not-shown": the list may have been cut (§ Cut lists). */
+export type Sb1Incomplete = "errors" | "not-shown" | "skipped";
 
 /** An item that was left out because it cannot be read with certainty. `index` counts from 0. */
 export type SkippedItem = {
