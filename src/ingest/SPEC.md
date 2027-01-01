@@ -1549,7 +1549,7 @@ export function createSb1Route(input: {
 - **Wiring errors.** `createSb1Route` throws `RangeError` when two links have the same account id or the same account key, since one account would then be imported
   twice, and when `overlapDays` is not a safe integer or is below 0. The message holds no value.
 - `rules` is `ingestRules(profile, ingest)`.
-- The route keeps the access token, the id of the consent and the reason why it stopped in memory, for one run. It is made anew for each run, and its
+- The route keeps the access token, the id of the consent, the reason why it stopped and one number for each account (§ Numbers of other accounts, T203) in memory, for one run. It is made anew for each run, and its
   `fetchAccount` is called for one account at a time, as the run does.
 
 <a id="sb1-overlap"></a>
@@ -1583,7 +1583,7 @@ says about the time.) So:
 2. **Access token.** The one that the route holds is used while `now()` is before its `accessTokenUntil`. Without one, or when it has ended (an invalid `Date` and a
    `now()` that throws count as ended), `access` is called once with the id of the consent. A token that was just received is used without this check. From then on
    the id is the one in the result. An `accessToken()` that throws counts as an `access` that throws.
-3. **Request.** `reader.fetchAccount` is called with the token, the link and the window.
+3. **Request.** `reader.fetchAccount` is called with the token, the link, the window and `othersMost`, the longest answer for another account (§ Numbers of other accounts, T203).
 4. **When the bank refuses the token**, the route forgets it.
    - `access-refused` for the transactions: `access` is called once more, and with the new token `reader.fetchAccount` is called once more. That second answer
      counts. When it is `access-refused` for the transactions too, both parts are `failed` with `access-refused`, and the route forgets this token as well and stops. The
@@ -1591,6 +1591,7 @@ says about the time.) So:
    - `access-refused` for the balance only, in the first or in the second answer, for example because the token ended between the two requests: the result of the transactions
      is kept, and the balance is `failed` with `access-refused`. Nothing is asked for again, because that would send the request for the transactions twice. The route does not
      stop because of it, and the next account gets a new token.
+   - `access-refused` for the extra request only (`requests.stoppedBy`): both parts are kept, nothing is asked for again, and the next account gets a new token (§ Numbers of other accounts, T203).
 5. **Result.** `transactions` is `{ window, pages }` and `balances` is the body, as the reader gave them, or the errors of the two tables below. The account id in the
    answer of the reader is left out.
 
@@ -1598,7 +1599,7 @@ So a token is asked for only when a request is about to be sent: not when the ro
 token serves all accounts of the bank until it ends. A run in which no account of the bank is due costs no refresh. The refresh is a request to the bank too. It comes after
 the attempt is saved, because the run saves that before it calls `fetchAccount` (ADR 0019).
 
-**Stopped.** After an error of `access`, after a second refusal and after a rate limit, the route asks for no token and sends no request for the rest of the run. Each
+**Stopped.** After an error of `access`, after a second refusal and after a rate limit, also one of the extra request (T203), the route asks for no token and sends no request for the rest of the run. Each
 later account of the bank that has a link gets the same error for both parts (step 1 has the order); after a rate limit the run therefore pauses each of them too. Trying again would only cost another refresh, or
 another request against a limit that is reached. What arrived beside the error is kept: a balance next to transactions that are `rate-limited` is stored.
 
@@ -1616,7 +1617,7 @@ another request against a limit that is reached. What arrived beside the error i
 | `refresh-failed` with another cause | `failed`, `access-refresh-failed` | not known yet; only a later `consent-expired` means yes | at the next sync time |
 | `access` rejects or throws | `failed`, `unexpected`; the error is not looked at | no | at the next sync time |
 
-**Errors of the reader** (`Sb1ReadError`), for each part on its own:
+**Errors of the reader** (`Sb1ReadError`), for each part on its own. The error of the extra request belongs to no part; its table is in § Numbers of other accounts (T203):
 
 | Error | Part | New login | Route |
 |---|---|---|---|
@@ -1666,7 +1667,7 @@ the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retri
 | at most, when tokens are refused | *n* × 2 × (*r* + 1); 3 × *n* when *r* is 0 | *n* × (*r* + 1) |
 
 The reader can send one extra request for the transactions of an account, for a longer period, in place of a retry that was not needed (`src/adapters/sb1/SPEC.md` § Cut lists, Requests, which
-also has the reason for each number).
+also has the reason for each number). The table also holds when the route passes the numbers of other accounts (§ Numbers of other accounts, Quota with the numbers; T203).
 
 - **Fetches a day.** `ImportRunInput.factMaxPerDay` and `configMaxPerDay` hold for this route too: one limit for all banks, from the fact
   `enable_banking.background_fetches_per_day` and from `sync.max_fetches_per_day`. The quota of this route allows more, and the lower of the two counts. A higher limit for this
@@ -1676,7 +1677,7 @@ also has the reason for each number).
   limited once more and is paused again; nothing is lost.
 - **Within an hour.** The quota is kept when the last row, times the number of rounds in any hour, is not above the number in the fact. With 5 accounts and `max_retries` 2 that row is
   30. Sync times at least an hour apart give each round the whole quota [U: advice]. The code does not check this, because the fact is a text with the label [L]. If the
-  quota is used up all the same, the first 429 stops the route for that run.
+  quota is used up all the same, the first 429 stops the route for that run, also when it answers the extra request (T203).
 - The Accounts API also gets the requests of `give` for the list of accounts. Whether the quota is counted for each client is not stated [?]. When several banks of the config use the same
   client, it is safest to take *n* as the accounts of all of them.
 - Whether calls without the user are allowed at all is not stated [?] (same fact). The user of the app reads the agreement before the first use.
@@ -1684,7 +1685,7 @@ also has the reason for each number).
 ### What is stored, and what is shown
 
 - The run stores the texts of the reader unchanged (`src/adapters/sb1/SPEC.md` § What is stored): the answer with the transactions, the days of its window and the two
-  numbers that can show that its list is whole (§ What is stored for a cut list there), and the three members of the balance. Beside them it stores the window and the day of the attempt.
+  numbers that can show that its list is whole (§ What is stored for a cut list there; `others` counts items of another account of the bank, T203), and the three members of the balance. Beside them it stores the window and the day of the attempt.
 - **Not stored** by the route or the run: the access token and the account key. The consent id is stored only as `expiredConsent`.
 - An outcome, an error and a message hold kinds, codes, reasons and counts only: no token, account key, consent id, amount, or text from the bank or of a thrown error.
   The answer with the transactions can name other people; it is only in the sealed raw response, and what is read from it in the sealed records.
@@ -1697,6 +1698,180 @@ also has the reason for each number).
 - `parseBalance` is the adapter's `parseBalance` with the profile.
 - The error of both is the `kind` alone.
 - Neither needs a link, a token or a consent, so a response from before a new login can still be imported.
+
+<a id="sb1-others"></a>
+
+### Numbers of other accounts
+
+Specified in T203. The code task in § Out of scope of the SB1 route builds it (OM1 to OM10). Until then the route passes no `othersMost` and does not use `requests`, and what has the mark T203 elsewhere in
+§ SB1 route does not hold yet.
+
+The reader can show that a *close* list is whole when another account of the bank got a longer answer in the same run (`src/adapters/sb1/SPEC.md` § Cut lists, Assessment). Only the route sees all accounts
+of a run, so it passes that number on. It also uses what the reader says about its extra request.
+
+No signature in "Types of the SB1 route" changes, and `index.ts` exports no new name. The call of the reader becomes:
+
+```ts
+/** What the route passes in every call of the reader (T203). Internal; `othersMost` is always there. */
+type RouteRequest = {
+  readonly accessToken: string;
+  readonly link: AccountLink;
+  readonly window: { readonly from: IsoDate; readonly to: IsoDate };
+  /** The highest number of items in one answer for another account of this bank in this run; null without one. */
+  readonly othersMost: number | null;
+};
+```
+
+#### Which number is passed
+
+- **The number of an account** is the `requests.most` of its answer, which counts the longer period too. When a refused token leads to a second call for the account, the second answer counts, as it does
+  for everything else. The first one has no list, so its `most` is null. When the route is asked for an account more than once, which a run never does, the account's highest number counts.
+- **`othersMost`** is the highest number of the accounts other than the one that is asked for, and null when none of them has a number. 0 is a number too.
+- **Never its own.** The number of an account is never passed for that account. Both calls of one account get the same `othersMost`.
+- **No number** comes from an account that was not asked for, whose reader rejected or threw, or whose `most` is null (its transactions failed, or the answer had errors or no list).
+- **Other errors do not matter.** The number counts also when the balance failed, and when `stoppedBy` has an error: `most` is then that of the first list.
+- **For one run and one bank.** The numbers are in the memory of the route, which is made anew for each bank and each run. Nothing of an earlier run, of a leftover or of another bank is used.
+
+#### The order of the accounts
+
+Accounts are handled in the order of the config (§ Order of a run). So the first account of a bank never gets a number, and a later one gets only those of the accounts before it. This stays `not-shown`:
+
+- a close list without older items, when no account before it had an answer with more items; so also that of the only account of a bank;
+- a list that is not close and has no older items: no number of another account counts for it, whatever the order. It waits for the follow-up about dividing a window.
+
+Such an account can stay so at every fetch, because the first day of its window does not move while `importedTo` is not null. **The order of a run does not change**, and the route does not repair this. The ways to do it in code:
+
+| Way | Why not |
+|---|---|
+| Ask for the quiet account again at the end of the run | a second attempt, and more requests for the same days, against § Order of a run and § Quota |
+| Keep its answer back until the other accounts have answered | the run stores an answer before anything else happens (§ Order of a run, step 6). When the process ends in between, the answer would be lost |
+| Import it later with the numbers of the run | a stored answer is judged by its own text, so that a leftover gives the same (§ How a route says it) |
+| Sort the accounts by the number of an earlier run | needs a new stored field |
+
+What helps is the config: the user of the app puts the account with the most transactions first among the accounts of the bank in `accounts`. Stored data is found by account id, so moving an account in the list loses nothing.
+The runbook gets this advice in a task of its own (§ Out of scope of the SB1 route).
+
+#### The error of the extra request
+
+`requests.stoppedBy`, of the answer that counts, is the error of the request for the longer period. That request comes last, after the first list and the balance. **Whatever the error is, both parts of this account stay as
+they are**, and nothing is asked for again: the list is `not-shown` until a later fetch. The error is in no outcome. What it means for the next account:
+
+| `stoppedBy` | Route | Next account | Why |
+|---|---|---|---|
+| `access-refused` | forgets the token and goes on | `access` is called first | The bank has refused this token. Sent again, it would cost a refused request and then the same refresh |
+| `rate-limited` | stops (§ Fetching an account, Stopped) | `rate-limited` with the same `retryAfterSeconds` for both parts, without a call; the run then pauses it | The rule for every other 429 on this route. The next first list would be one more request against a limit that is reached |
+| `network`, `server-error`, `invalid-response`, and any other kind | goes on | asked for with the same token | Its first list has retries of its own |
+| null | goes on | the same | Nothing failed, or it says nothing about the next request (a `client-error`, or an answer with errors) |
+
+- **The account itself is not paused** after `rate-limited`, because both its parts are as they arrived. It is due at the next sync time. When the limit still holds then, it gets a 429 of its own and is paused; nothing is lost [U: accepted].
+- **The price of stopping**: the next account does not get its balance in this run, which it would have got beside a 429 of its own. The accounts after that one are not asked for in either case [U: accepted].
+- **If the bank refused only the long period**, which nothing suggests [?]: with 429, every later account would be paused at each run. That is seen: each has `rate-limited` in its line, the exit code is 2, and the alert "import
+  stopped" follows. With 401, each later account would cost one refresh of its own, which is within the bounds of § Quota.
+- **More than one error that stops**: the transactions come first, then the balance, then the extra request. The reader sends no extra request after a 429 for one of the two parts.
+
+#### Quota with the numbers
+
+The table in § Quota holds: a number can only save the extra request. Examples with 5 accounts and `max_retries` 2, each as before / after the code task. Every list needs the longer period, unless the row says something else:
+
+| Case | Transactions API | Accounts API | Calls of `access` |
+|---|---|---|---|
+| no fault; the lists of the last four are close and shorter than an answer for the first | 10 / 6 | 5 / 5 | 1 / 1 |
+| the extra request of the first account gets 429, and so does every later request for transactions | 3 / 2 | 2 / 1 | 1 / 1 |
+| the extra request of the first account gets 401, and the next token works | 11 / 10 | 5 / 5 | 2 / 2 |
+| at most, when tokens are refused | 30 / 30 | 15 / 15 | 10 / 10 |
+
+The list of accounts is not asked for more often. One account still costs at most 2 calls of `access` and the requests of § Quota, so the longest time after a stop signal does not change.
+
+#### Leftovers, and what is stored and shown
+
+- **A leftover** needs nothing from the run that imports it. `others` is in its text, put there by the reader at the time of the request, and the parser judges by that text alone. The parsers of the route never look at the
+  numbers of the run. An answer that was stored with `others` null stays `not-shown`; only a new answer can be complete.
+- **Stored**: no new field. The sealed raw response already has `others`, which can now be a number: a count of items of another account of the same bank, and nothing else of that account.
+- **Shown**: no number and no `stoppedBy`. Neither is in an outcome, an error, a message, a line or the stored fetch state, and printing the route does not show them.
+
+#### If the accounts do not have one limit
+
+All this rests on the assumption A1 of the adapter: one limit for every request of a run for one bank, whatever the account [U]. If accounts had limits of their own, a cut list could count as complete because another account
+got a longer answer. That can happen only to a close list (all items within three days in a row), because no other list is judged by `others`. Items could then be missing for good, and only the balance check or a comparison
+by hand would show it.
+
+#### Acceptance criteria of other accounts
+
+The code task builds these. The tests are set up like those of SX1 to SX12. "Number" is `requests.most` of an answer of the stand-in.
+
+- [ ] OM1 **Request.** Every call of the reader has exactly the keys `accessToken`, `link`, `window` and `othersMost`. OX1 gives the named values. An account never gets its own number, also when it is asked for again on the same
+      route: after the numbers 100 for `acc-001` and 2 for `acc-002`, a second request for `acc-001` has `othersMost` 2.
+- [ ] OM2 **What counts.** OX2 gives the named values. After a reader that rejects or throws, the next account gets the `othersMost` that it would have got without that account. A number counts beside each error of the balance
+      and beside each `stoppedBy` after which the route goes on.
+- [ ] OM3 **Second call.** OX3 gives the named values: both calls of an account have the same `othersMost`, and the number of the second answer counts for later accounts.
+- [ ] OM4 **Extra request refused.** OX4 gives the named result and calls. When the answer with this `stoppedBy` is the second one of the account, both parts are kept too, nothing is asked for a third time, the route does not
+      stop, and the next account gets a new token.
+- [ ] OM5 **Extra request limited.** OX5 gives the named outcomes, calls and `pausedUntil`. With `retryAfterSeconds` null, both parts of a later account are `rate-limited` with null. A later account without a link still gets
+      `invalid-response`.
+- [ ] OM6 **Other errors of it.** For each other kind of `Sb1ReadError` as `stoppedBy`, and for null, both parts are as they arrived, and the next account is asked for with the same token.
+- [ ] OM7 **One run, one bank.** A new route passes null for its first account, whatever numbers earlier routes got. Two routes that are used in turns never pass each other's numbers.
+- [ ] OM8 **Leftover.** For each text of OX6, `parseTransactions` gives the same on a new route, on one that has numbers, and on one that has stopped. In a run, a leftover with the second text of OX6 is imported as complete, without a
+      call, and `importedTo` is then the last day of its window.
+- [ ] OM9 **In the import command.** With the real reader and the fake bank of `src/import-command/SPEC.md` § Banks on the SB1 route, OX7 and OX8 give the named lines, requests, stored numbers and exit codes.
+- [ ] OM10 **Secrecy, examples and invariants.** With the number 987654321 in each answer, and with each kind of error as `stoppedBy`, no error, outcome or stored fetch state holds that number, and neither does `JSON.stringify` or
+      `util.inspect` (with `showHidden` and unlimited depth) of the route. No outcome of the account whose `stoppedBy` has the error names it. Every example passes as a test, property tests check the invariants below, and every fixture
+      carries `"_synthetic": true`.
+
+#### Invariants of other accounts
+
+- For any order of calls and any answers, `othersMost` is the highest number that an earlier answer of the same route gave for another account, or null when there is none.
+- For any answers, `stoppedBy` included, the reader never gets a token that the bank has refused, as long as each call of `access` gives another token.
+- For any answers, `stoppedBy` included, one `fetchAccount` calls `access` at most twice and the reader at most twice, and neither after the route has stopped.
+- With the real reader and parser, and a fake bank with one limit for all accounts: for any items, any order of the accounts, and any items that arrive or disappear between the requests, a list that counts as complete has every
+  item of its window that the bank held when it gave that list.
+- The same with a limit of its own for each account: a list that counts as complete and lacks such an item is close.
+
+#### Synthetic examples of other accounts
+
+The setup is that of § Synthetic examples of the SB1 route, with a third link, `acc-003` to `key-3`. Unless a row says something else, the accounts are asked for in the order of their ids, both parts arrive, and `stoppedBy` is null.
+"Calls" are those of `access` / of the reader.
+
+| # | Input | Expected |
+|---|---|---|
+| OX1 numbers | the numbers 3, 100 and 7 | `othersMost` null, 3 and 100 |
+| OX2 what counts | (a) the numbers null, 0 and 5; (b) 4 beside a balance with `network`, then null because the transactions are `server-error`, then 1 | (a) null, null and 0; (b) null, 4 and 4 |
+| OX3 second call | (a) `AT-1` is refused for the transactions of `acc-001`, and the answer to `AT-2` has the number 4; (b) `acc-001` has 100, `AT-1` is refused for the transactions of `acc-002`, and the answer to `AT-2` has 2 | (a) null and null for `acc-001`, then 4 for `acc-002`; (b) null, then 100 and 100 for `acc-002`, then 100 for `acc-003` |
+| OX4 extra refused | `acc-001` has `stoppedBy` `access-refused` and the number 1 | both parts of `acc-001` as they arrived, calls 1 / 1; `acc-002` is asked for with `AT-2` and `othersMost` 1, calls 2 / 2 |
+| OX5 extra limited | a run with `acc-001` and `acc-002`, both due at 03-10 06:05; the stored text of `acc-001` has one item, `longer` null and `others` null, and `stoppedBy` is `rate-limited` with 1800 seconds; then runs at 06:20 and 16:00, whose answers are complete | at 06:05 `acc-001`: `ok`, `ok`, `imported` with inserted 1 and `incomplete` `["not-shown"]`, balance `saved`, `pausedUntil` null; `acc-002`: `rate-limited` for both parts, and `pausedUntil` 30 minutes after the time of that result; calls 1 / 1. At 06:20 `acc-001` is `not-due` and `acc-002` `paused`, with no call. At 16:00 both are fetched |
+| OX6 stored text | one item, `longer` null, and `others` null / 3 / 1 | `incomplete` `["not-shown"]` / no key `incomplete` / `["not-shown"]` |
+| OX7 quiet account second | the setup of IX1 in `src/import-command/SPEC.md` without `bank-b`, at 06:05. The answer for the longer period of `acc-001` has 100 items. `acc-002` has one booked item of 2026-03-08, −20.00, and no older one, so its longer period has one item too | the lines of both accounts are complete, with inserted 1; the calls are the six SB1 calls of IX1, so no longer period for `acc-002`; its stored text has `longer` null and `others` 100; exit code 0 |
+| OX8 quiet account first | the same, with `acc-002` before `acc-001` in the config | the line of `acc-002` comes first and has ` incomplete not-shown` after `left out 0`; that of `acc-001` is complete; seven calls, with a longer period for both; the stored text of `acc-002` has `longer` 1 and `others` null, and that of `acc-001` `longer` 100 and `others` 1; exit code 2 |
+
+#### Config options of other accounts
+
+None is new, and none changes its form. The order of the entries in `accounts` gets a meaning that it did not have (The order of the accounts, above).
+
+#### Approved text and tests that change for other accounts
+
+The tests phase of the code task changes only these approved tests, helpers included:
+
+| Test or helper | Change |
+|---|---|
+| `src/ingest/sb1-route.request.test.ts`, SX3 | the two lists of requests also have `othersMost`: null in the first test, and null and then 100 in the second. 100 is the number in every answer of the stand-in |
+| `src/ingest/sb1-route.run.test.ts`, RX4 | the list of requests: `othersMost` null for `acc-001` and 100 for `acc-002` |
+| `src/ingest/sb1-route.properties.test.ts` | the answers of the stand-in can also have a number and a `stoppedBy`, and the checks on refused tokens and on the stop count the extra request. No check gets weaker |
+| `tests/helpers/sb1-route.ts`, `sb1-cut-lists.ts`, `sb1-reader.ts`, `import-command-sb1.ts` | new options only, such as the `requests` of an answer, and more accounts at the fake bank. Without them they do what they do now |
+
+**These stay as they are** and have to pass:
+
+- the other tests of the route: their answers have no `stoppedBy`, and they do not compare the whole request;
+- the tests in `src/import-command`, in which at most one account of each SB1 bank has items: an empty list is whole without a number. The code of that module does not change either;
+- `src/reconcile/sb1-route.*.test.ts`, whose bank has one account, and everything in `src/adapters/sb1`.
+
+No import list and no fixture changes.
+
+**Approved text that changes.** T203 has changed all of it but the runbook. The mark T203 is where a rule holds only from the code task on:
+
+- in § SB1 route: what is in memory (Types of the SB1 route); steps 3 and 4, Stopped, and Errors of the reader (Fetching an account); § Quota; § What is stored, and what is shown; SX3, SX5, SX8; the second invariant;
+- in `src/adapters/sb1/SPEC.md` § Cut lists: the quota, the types, what is out of scope with its notes, and the last open question;
+- in `src/import-command/SPEC.md`: "Lists of transactions" in § One SB1 bank, and the first open question of the SB1 route;
+- `src/ingest/CLAUDE.md`. The code task takes "not built yet" out of it;
+- `docs/runbooks/sb1-personal-client.md`, § The first import: in a task of its own.
 
 ### Notes for the import command
 
@@ -1721,18 +1896,18 @@ store in a temporary directory. All tokens, ids and answers are invented.
       exports the function `createSb1Route` and the types `Sb1RouteAccess`, `Sb1RouteAccessError` and `Sb1RouteError`, with the signatures in "Types of the SB1 route", and no other new name.
       The boundary test of D18 passes without a change to its source checks.
 - [ ] SX2 **Overlap.** The cases of RX1 give a route or `overlap-too-short` with the named `needed`. A route has `rules` equal to `ingestRules(profile, ingest)`.
-- [ ] SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account and the window, and gives exactly `{ window, pages }` and the body. The result holds neither the
+- [ ] SX3 **Request.** `fetchAccount` calls the reader once, with the token, the link of the account, the window and `othersMost` (OM1, T203), and gives exactly `{ window, pages }` and the body. The result holds neither the
       account id nor the account key. Without a link both parts are `failed` with `invalid-response`, and with `consentId` null `consent-expired`; neither `access` nor the reader is called.
 - [ ] SX4 **When a token is asked for.** Making the route, `parseTransactions` and `parseBalance` never call `access`. Several accounts in a row share one call. At `accessTokenUntil` exactly and
       after it the next account gets a new token; one millisecond before it does not. An invalid `accessTokenUntil` and a `now()` that throws give a new token for each account. A token that
       has ended when it arrives is still used for the request that it was asked for.
-- [ ] SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one.
+- [ ] SX5 **Refused token.** Each case of RX2 gives the named result, with the named calls of `access` and of the reader, for the account and for the next one. OM4 has the refused extra request (T203).
 - [ ] SX6 **Consent id.** The first call of `access` has `consentId`, and each later one the id of the access that was given last.
 - [ ] SX7 **No access.** Each error of the table "Errors of `access`", and one that rejects or throws, gives the named error for both parts, for the first token and for the one after a refusal; an
       `accessToken()` that throws does the same as an `access` that throws. The reader is not called after it. For every later account that has a link both parts have the same error, without a call of
       `access` or of the reader; one without a link still gets `invalid-response`.
 - [ ] SX8 **Errors of the reader.** Each `Sb1ReadError` gives the named error for its part, and the other part is kept. After `rate-limited` in one part or in both, later accounts get `rate-limited`
-      with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token. `fetchAccount` never rejects.
+      with the remembered seconds for both parts, and nothing is called. After each error in a row "goes on", the next account is asked for with the same token. `fetchAccount` never rejects. OM5 and OM6 have the errors of the extra request (T203).
 - [ ] SX9 **Parsing.** The answers of RX3 give the named results. `batch` equals the adapter's, an error is the kind alone, and the keys are `batch` and `leftOut`, with `incomplete` only when
       there is a reason. The same holds for an account without a link, with `consentId` null and after the route has stopped.
 - [ ] SX10 **Secrecy.** With markers as access token, account key and consent id, in every text of an answer, and in an error that `access`, the reader or `now` throws: no error of `fetchAccount` or of
@@ -1755,7 +1930,7 @@ From that task on, the list of F48 is read together with SX1: its ten functions 
 ### Invariants of the SB1 route
 
 - For any answers, one `fetchAccount` calls `access` at most twice and the reader at most twice. After the route has stopped, it calls neither.
-- The reader only ever gets a token that `access` gave to this route in this run, and never one that the bank has refused in it, as long as
+- The reader only ever gets a token that `access` gave to this route in this run, and never one that the bank has refused in it (also for the extra request, T203), as long as
   each call of `access` gives another token.
 - For any answers, a part is `consent-expired` only when `consentId` is null or `access` said `no-consent` or `consent-expired`.
 - For any sequence of runs, refreshes and logins in which a login and a refresh that moves the end give a new id, and in which `access` says `no-consent` and `consent-expired` only of an access
@@ -1796,6 +1971,11 @@ None is new. These existing ones count here; the values are synthetic.
 ### Out of scope of the SB1 route
 
 - The import command for banks on this route: `src/import-command/SPEC.md` § Banks on the SB1 route (specified in T185, built by T186).
+- Follow-up task: Ingest: tell the SB1 reader how long the answers for other accounts were. It builds § Numbers of other accounts, OM1 to OM10, in `src/ingest/sb1-route.ts`. The tests of OM9 are in `src/import-command`, whose code does
+  not change.
+- Follow-up task: Docs: the order of the accounts in the SB1 runbook. After the code task: the account with the most transactions comes first among those of its bank in `accounts`; which accounts can still stay `not-shown`; and that a
+  429 to the extra request pauses the later accounts.
+- Changing the order of a run, asking for an account twice in one run, and keeping a number for a later run (§ Numbers of other accounts, The order of the accounts).
 - The balance check, credit cards and the runbook: the follow-up tasks in `src/adapters/sb1/SPEC.md` § Out of scope.
 - For the task of the balance check: what a first import that was not complete does to the check is settled in § Incomplete answer, What it means for the readers.
 - A daily limit or a pause for each route, counting requests in the code, and waiting for the quota.
@@ -1810,5 +1990,8 @@ None holds up the code. Those about the bank are checked by hand by the user of 
 - Whether automatic calls without the user are allowed [?] (fact `sb1.personal_client.api.request_limits`). To be settled before the first use.
 - How long a purchase takes to be listed and booked [?] (`src/adapters/sb1/SPEC.md` § Open questions of parsing). When it is longer than the match window, both settings have to be higher.
 - Whether a 429 has a `retry-after` header, and whether the token address has a quota of its own [?]. The rules hold in both cases.
+- Whether all accounts of the bank have one limit for a list [U] (A1 in `src/adapters/sb1/SPEC.md` § Cut lists). If not, a close list can count as complete although it was cut (§ Numbers of other accounts). The comparison by
+  hand that is asked for there can show it.
+- Whether the bank answers the long period alone with 429 or 401 [?]. The rules hold, but a 429 would pause every later account at each run (§ Numbers of other accounts, The error of the extra request).
 - Whether the quota is counted for each client [?] (same fact). Only the advice in § Quota depends on it.
 - Whether an account that stays `account-not-listed` or gives `client-error` at every fetch should be told apart from a fault that passes [U]. The alert for an import that stops covers it.

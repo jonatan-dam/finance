@@ -1176,6 +1176,7 @@ bank may refuse so long a period [?].
 
 So 5 accounts with `max_retries` 2 still send at most 30, two such rounds within an hour at most the 60 that the bank normally allows [L], and every later account keeps its first list with all its retries. When the
 quota is used up all the same, for example by another client, the extra request gets 429 and its list stays not shown. The next account then gets a 429 for its first list, and the route stops, as before.
+Once the code task of T203 is built, the route stops already after the 429 to the extra request (`src/ingest/SPEC.md` § Numbers of other accounts).
 
 **Time.** An extra request takes the place of a retry and has no wait before it. So the longest time after a stop signal (`src/import-command/SPEC.md` § Stop signal on the SB1 route) stays as it is, 124000 ms with the
 values of the example; with `max_retries` 0 it is one `request_timeout_ms` longer. `TimeoutStopSec=` in `src/deployment/SPEC.md` still fits.
@@ -1224,6 +1225,7 @@ type ExtraMemberOfTheRequest = {
 
 `AccountFetch` also has `readonly requests: Sb1RequestCount`, which is `{ sent: 0, most: null, stoppedBy: null }` after a refusal before a request. `Sb1ReaderOptions` no longer has `rowLimit`. A wrong
 `othersMost` is a mistake in the caller: `fetchAccount` rejects with the `RangeError`, whose text holds no value of the call, before its other checks. The code of the route in `src/ingest` does not change in the code task: it does not pass `othersMost` and does not use `requests` (§ Out of scope of cut lists).
+What it does with both later is in `src/ingest/SPEC.md` § Numbers of other accounts (specified in T203).
 
 ### Acceptance criteria of cut lists
 
@@ -1336,13 +1338,12 @@ None is new, and none changes.
 This section is the first part of the work, and it can be merged on its own: what it lacks makes a list `not-shown`, never complete. The rest is specified later, in this order:
 
 - T201 builds this section, CL1 to CL10, in `src/adapters/sb1` and `src/consent-command`. T202 changes the runbook, because a feature task may not write it.
-- T203 (spec): Ingest: tell the SB1 reader how long the answers for other accounts were. Until it is built the route passes no `othersMost`, so an account with few items, and none older, stays `not-shown`.
+- T203 has specified how the route tells the reader how long the answers for other accounts were: `src/ingest/SPEC.md` § Numbers of other accounts. The code task is in § Out of scope of the SB1 route there. Until it is built the route
+  passes no `othersMost`, so an account with few items, and none older, stays `not-shown`. Afterwards that holds for a close list that no busier account comes before, and for a list that is not close.
 - Follow-up task: SB1 adapter: divide the window of a cut list, within the quota (spec). Until it is built, a list that no longer period and no other account shows to be whole stays `not-shown`.
 
-**Notes for these two specs.** Found while this section was written. They are not approved rules, and each spec checks them again [U]:
+**Notes for the spec about dividing.** T203 has settled the earlier note about other accounts. These were found while this section was written. They are not approved rules, and that spec checks them again [U]:
 
-- *Other accounts.* `othersMost` is the highest `most` of the other accounts in the same run. The first account of a run has none, so the order of the accounts matters. When `stoppedBy` is `rate-limited`, the route can stop
-  at once and save the one request that tells it now.
 - *Quota.* Dividing needs more requests than unused retries leave, so it needs one number for all accounts of the bank. The route can count, because it knows all links. The number can come from the placeholder fact
   `sb1.personal_client.api.requests_per_hour` [?], which has only digits; while it is unknown no window is divided, and nothing is refused. With at most half of it for one run, two runs within an hour fit. Every later
   account has to keep its first list with all retries. Each request for a part adds at most `request_timeout_ms` to the time after a stop signal.
@@ -1363,6 +1364,6 @@ None holds up the code.
 - Whether A1 and A2 hold at the bank [U], above all whether all accounts have one limit. The user of the app compares one month of a busy account with the bank by hand.
 - Whether the API takes a period of more than a year [?]. If not, no list with items is shown to be whole until a follow-up is built.
 - `sb1.personal_client.api.requests_per_hour` [?]: the digits of the limit in `sb1.personal_client.api.request_limits`, by `pnpm task facts sb1.personal_client.api.requests_per_hour`. Only the follow-up about dividing needs it.
-- An account with a close list and no older items stays incomplete until a later item arrives, or until the follow-up about other accounts is built and a busier account comes before it [U: accepted]. The alert "import
-  stopped" can follow although nothing is missing.
+- An account with a close list and no older items stays incomplete until the code task of T203 is built and a busier account of the bank comes before it in the config (`src/ingest/SPEC.md` § Numbers of other accounts) [U: accepted].
+  A list that a later item makes not close, without older items, waits for the follow-up about dividing. The alert "import stopped" can follow although nothing is missing.
 
