@@ -30,22 +30,26 @@ Not in this task:
 - Any request to the bank.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. With an `othersMost` of −1, 1.5 or `NaN`, `fetchAccount` rejects with a `RangeError` and sends nothing, also with an empty token.
+- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`.
+- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; a `from` before `0001-01-01`; and when the first list needed as many requests as one call may send (C7).
+- [ ] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
+- [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
+- [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
+- [ ] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
+- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options (Q5 and Q6, as changed below), `give` shows an address, and the import sends its requests. Each of the four facts that are still needed gives an error as before (SL14, as changed below).
+- [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
+- [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, in progress (stopped at the turn budget). Not ready for the spec gate.
-- **Done:** the table "Approved text that changes" is carried out in `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md` and `src/reconcile/SPEC.md`. § Cut lists names T201, T202 and T203, and has the two gaps below.
-- **Left to do**, by the rows of that table, with the sentence above the table ("has changed them all") true only then:
-  - `src/import-command/SPEC.md`: § One SB1 bank (the points "With the facts of today" and "T190"); the reasons in § Lines and exit codes; § Stop signal (with `max_retries` 0 one `request_timeout_ms` more); IB4; "Not a test" below IB12;
-    the setup of the examples, "SB1 calls", IX1, IX3 to IX6, IX11, IX12; the open question about the login scope and the row limit.
-  - `src/ingest/SPEC.md`: § Quota (the T190 note goes into the table: 2 × *n* without a fault; with *r* = 0 also 2 × *n* and 3 × *n*); § What is stored, and what is shown; § Parsing on the SB1 route; the longest time in § Notes for the import
-    command; the setup of the examples; RX3 (`longer` 1, `not-shown`). PX4 keeps `row-limit`.
-  - This file: copy CL1 to CL10 from the SPEC, as they are now (CL1 and CL3 changed).
-  - `docs/STATUS.md`: current task, next task 1 and the two lines on the SB1 route that say that the row limit is waited for.
-  - Then search all SPECs and `CLAUDE.md` files for `row.?limit`, `rowLimit` and `T190`, read the diff once, and run `pnpm check`.
-- **Failing checks:** none known; `pnpm check` was not run in this session.
-- **Next step:** a fresh spec session does "Left to do".
-- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** spec, done. Ready for the spec gate.
+- **Done:** every row of the table "Approved text that changes" is carried out, except the runbook in the last row (T202). The first session ("T201: hand-off spec") changed the SPECs of `src/adapters/sb1`, `src/consent-command` and
+  `src/reconcile`. This one ("T201: hand-off spec, second part") changed those of `src/import-command` and `src/ingest`, copied CL1 to CL10 above, and corrected `docs/STATUS.md`. A search of all SPECs and `CLAUDE.md` files finds the
+  row limit only where it is meant: as a fact that is not read, as a parameter that is refused, as the old form, and in PX4.
+- **Next step:** the spec gate. Then the tests phase changes the tests, helpers and fixtures in the table "Approved tests that change" and writes those for CL1 to CL10.
+- **Failing checks:** `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as failing in the AI sandbox only; the other 19968 pass. Types, lint and format pass. The steps
+  after it were run one by one and pass: `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan`, `public:check`.
+- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - Gap closed: a wrong `othersMost` makes `fetchAccount` reject with a `RangeError` before its other checks, and the error holds no value of the call. The section said only "gives `RangeError`". [U]
@@ -54,6 +58,8 @@ Not in this task:
 - The criteria are CL1 to CL10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
 - The SPEC says that the runbook is in the `paths` of this task. Only a chore can have paths, so the runbook is T202, and the spec phase corrects that line. [V] (rules for new task files, read on 2027-01-01)
 - The section names tests of T189 as tests that stay. When one of them fails, this task stops and reports it, as the section says. [V] (read there on 2027-01-01)
+- `src/import-command/SPEC.md` has a new open question in place of the one about the two facts: an account that stays `not-shown` gives exit code 2 at every fetch. That follows from the approved rules, so it is accepted and no new rule. [U]
+- The time in DP9 of `src/deployment/SPEC.md` is unchanged, because its test reads the example config, where `max_retries` is 2. Only with 0 is one `request_timeout_ms` added. [V] (read there on 2027-01-01)
 - The server's single limit for all requests, and a cut by number only (A1 and A2), stay assumptions. No test can show them for the bank. [U]
 - The risk is security, because the task changes requests to the bank and the form of stored answers. The rules for money hold too. [U]
 - No new dependency, outside host, config option or stored field is expected. [L]
