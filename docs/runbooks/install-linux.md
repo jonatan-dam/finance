@@ -108,6 +108,9 @@ The fields are described in [src/config/SPEC.md](../../src/config/SPEC.md#config
 - `ingest.fetch`: without it the import refuses.
 - `accounts[].actual`: without it nothing is pushed.
 - `backup`: without it there is no backup.
+- `alerts.mail_server`: without it the alert command refuses ([how to fill it in](alert-mail.md#the-config)),
+  and no alert is sent. Take the example out of your copy until the check by hand of the alert command is done
+  (§ Before a timer is turned on). `alerts.to` is an example too: replace it.
 - `adapters.enable_banking`, `adapters.sb1` and `actual.step_timeout_ms`: high values can need a longer
   `TimeoutStopSec=` (see below).
 
@@ -122,12 +125,13 @@ A reference `secret:<name>` in the config is the file `<name>` in `__SECRETS_DIR
 | `actual.budget_ref` | push | which budget on the Actual server |
 | `actual.api_key_ref` | push | the API key of the Actual server |
 | `actual.encryption_password_ref` | push | the password of the budget; only for an encrypted budget, else take the field out |
-| `store.path_ref` | all four | the absolute path of the store, a file directly in `__STORE_DIR__` |
-| `store.key_ref` | all four | the store key |
+| `store.path_ref` | all five | the absolute path of the store, a file directly in `__STORE_DIR__` |
+| `store.key_ref` | all five | the store key |
 | `backup.key_ref` | backup | the backup key |
+| `alerts.mail_server.password_ref` | alert command | see [alert-mail.md § The secret](alert-mail.md#the-secret) |
 
-"All four" are the import, the push, the check and the backup. The consent command also reads `credentials_ref` and
-the two `store` secrets.
+"All five" are the import, the push, the check, the alert command and the backup.
+The consent command also reads `credentials_ref` and the two `store` secrets.
 
 **The two keys.** Each is 32 random bytes as 64 hex digits. Make each with a command of its own, so that they differ.
 Here the names are `store-key` and `backup-key`; use the names in your config.
@@ -167,8 +171,11 @@ Do these in order.
 1. **The checks by hand**, with a test store, a test config and synthetic data, never the instance config:
    [consent](../../src/consent-command/SPEC.md#check-by-hand), [import](../../src/import-command/SPEC.md#check-by-hand),
    [push](../../src/push-command/SPEC.md#check-by-hand), [check](../../src/check-command/SPEC.md#check-by-hand),
+   [alert command](../../src/alert-command/SPEC.md#check-by-hand),
    [backup](../../src/backup-command/SPEC.md#check-by-hand) and
    [restore](../../src/backup-command/SPEC.md#check-by-hand-restore). Repeat step H8 of the push check on this machine.
+   The check of the alert command uses a mail server and a mailbox of your own and sends real mail with invented
+   contents; what it needs is in [alert-mail.md](alert-mail.md#check-by-hand-before-first-use).
 2. **The access to each bank.** For `enable-banking`, register the app as in
    [enable-banking-app.md](enable-banking-app.md#steps-production-machine). For `sb1`, read
    [sb1-personal-client.md](sb1-personal-client.md#before-you-start) first: it says what has to be known before a login.
@@ -181,7 +188,11 @@ Do these in order.
 5. **The push**, first with the argument `--preview`, then without: `src/push-command/main.ts`
    ([starting it](../../src/push-command/SPEC.md#starting-the-command)). It needs `/run/finance-push`.
 6. **The check**, once: `src/check-command/main.ts` ([starting it](../../src/check-command/SPEC.md#starting-the-command)).
-7. **The backup**, once: `src/backup-command/main.ts` ([starting it](../../src/backup-command/SPEC.md#starting-the-command)).
+7. **The alert command**, once: `src/alert-command/main.ts`
+   ([starting it](../../src/alert-command/SPEC.md#starting-the-command)). First make the mail settings and the secret of
+   the instance. With the instance config this step can send a real mail. `alerts: none new` is a good result too, but
+   does not show that the mail settings work. Without mail settings, leave this step out.
+8. **The backup**, once: `src/backup-command/main.ts` ([starting it](../../src/backup-command/SPEC.md#starting-the-command)).
 
 ## The services and timers
 
@@ -191,9 +202,10 @@ a bank, so that a new login is needed ([why](../../src/import-command/SPEC.md#st
 config, test secrets, test store and test backups have directories of their own, with the owners and modes of
 § Directories, for example `/etc/example-app-test/` and `/var/lib/example-app-test/`. In the test config,
 `backup.dir` is the test backup directory, and the secret of `store.path_ref` names the test store. Step 4 brings in the
-instance paths.
+instance paths. The test config also has the mail settings of the alert check, and the test secrets directory has the
+test password; the settings are taken out for H11 only. H12 sends one real mail.
 
-1. Copy the seven files, and fill in the placeholders in the copies only. Never edit the files of the repository. The
+1. Copy the eight files, and fill in the placeholders in the copies only. Never edit the files of the repository. The
    `sed` command takes your own paths on the right side of each rule.
 
    ```sh
@@ -221,18 +233,19 @@ instance paths.
    ```
 
 3. With the test paths in the copies, do the
-   [check by hand of the files](../../src/deployment/SPEC.md#check-by-hand) (H1 to H10). Then remove what the test left:
+   [check by hand of the files](../../src/deployment/SPEC.md#check-by-hand) (H1 to H12, with H10 last). Then remove what the test left:
    turn off both timers, stop the services and remove every drop-in of these units.
 
    ```sh
    sudo systemctl disable --now finance.timer finance-backup.timer
-   sudo systemctl stop finance-import.service finance-push.service finance-check.service finance-backup.service
+   sudo systemctl stop finance-import.service finance-push.service finance-check.service finance-alert.service finance-backup.service
    sudo rm -rf /etc/systemd/system/finance*.d
    sudo systemctl daemon-reload
    systemctl list-timers 'finance*'
    ```
 
-   The last command must list no timer. Do this also when a step failed, and go on only when every step is `ok`.
+   The last command must list no timer. Then remove the test secret with the mail password. Do all this also when a step
+   failed, and go on only when every step is `ok`.
 
 4. Do steps 1 and 2 again, now with the instance paths. The `sudo install` of step 1 puts the placeholders back, so
    never leave it out: `sed` alone changes nothing in a copy that is filled in. Then look at the paths:
@@ -242,13 +255,15 @@ instance paths.
    ```
 
    Every path must be an instance path, and no test path may be left. Only then run the sequence once and look at the
-   result (§ Daily use):
+   result (§ Daily use). The target runs the import, the push, the check and,
+   as the last one, the alert command, which with the instance config can send a real mail:
 
    ```sh
    sudo systemctl start finance.target
    ```
 
-5. Turn on the timer for the import, the push and the check:
+5. Turn on the timer for the import, the push, the check and the alert command, in this order. The alert command has no
+   timer of its own:
 
    ```sh
    sudo systemctl enable --now finance.timer
@@ -264,6 +279,13 @@ instance paths.
    ```
 
    Turn the timer on only when the list shows a new file.
+
+**Without mail settings**, `finance-alert.service` ends with exit code 1 at every start and is shown as failed until its
+next start. Its line in the journal is
+`finance alert: alerts.mail_server is not in the config`.
+Nothing is sent, and the import, the push, the check and the backup run as before. It ends with the mail settings; no
+file changes and nothing is turned on for it
+([why](../../src/deployment/SPEC.md#without-mail-settings)).
 
 **Another time.** Run `sudo systemctl edit finance.timer` and write this drop-in, with your own time. The empty line
 removes the old time. For the backup, edit `finance-backup.timer`.
@@ -288,21 +310,26 @@ sudo journalctl -u finance-import.service
 ```
 
 `list-timers` shows when each timer last ran and when it runs next. `show` gives the exit code and time of the last run
-of a service; after a restart of the machine only the journal knows older runs. Do the same for the push, the check and
-the backup.
+of a service; after a restart of the machine only the journal knows older runs. Do the same for the push, the check, the
+alert command and the backup.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | done, or nothing to do |
-| 1 | refused before the work, or for some commands an unexpected error |
-| 2 | something needs attention; for the backup: none was written |
+| 1 | refused before the work, or for some commands an unexpected error; for the alert command also a wrong clock, and nothing was sent |
+| 2 | something needs attention; for the backup: none was written; for the alert command: alerts can have been sent all the same |
 
 The exact rules: [import](../../src/import-command/SPEC.md#exit-codes), [push](../../src/push-command/SPEC.md#exit-codes),
-[check](../../src/check-command/SPEC.md#exit-codes), [backup](../../src/backup-command/SPEC.md#exit-codes). For the
-backup, every code but 0 means that there is no new backup. Codes such as 203 and 217 come from systemd itself.
+[check](../../src/check-command/SPEC.md#exit-codes), [alert command](../../src/alert-command/SPEC.md#exit-codes),
+[backup](../../src/backup-command/SPEC.md#exit-codes). For the backup, every code but 0 means that there is no new
+backup. For the alert command, 0 does not mean that all is well, only that there was nothing new to tell or that it was
+sent. Codes such as 203 and 217 come from systemd itself.
 
-**No command sends alerts yet.** Look at the results yourself, and at the end of each consent (`status`). Copying backups
-to another place, and deleting old ones, is left to you.
+An alert comes by mail when the mail settings are made, `finance.timer` is on and one of the four conditions holds
+([what a mail says](alert-mail.md#what-a-mail-says)), once for each alert.
+**Nobody is told when a service fails or a timer is off**, so still
+look at the results yourself now and then, and at the end of each consent (`status`). Copying backups to another place,
+and deleting old ones, is left to you.
 
 ## Update the app
 
@@ -333,6 +360,22 @@ to another place, and deleting old ones, is left to you.
 4. Compare with the old version, which `git rev-parse HEAD` named: `git diff <old-version> -- package.json
    src/deployment/systemd config/example.json`. Change Node.js, `pnpm`, the copies in `/etc/systemd/system/` and your
    config when needed, then run `sudo systemctl daemon-reload`.
+
+   **An installation without `finance-alert.service`** needs more than the one new file, because `finance.target` and
+   `finance-backup.service` changed too. Do this instead of item 5:
+
+   - Note your own drop-ins, which are the directories `/etc/systemd/system/finance*.d`, because item 3 of § The
+     services and timers removes them.
+   - Do the [check by hand of the alert command](alert-mail.md#check-by-hand-before-first-use).
+   - Copy all eight files again with the placeholders filled in, first with the test paths, and do H1 to H12: items 1
+     to 3 of § The services and timers. Then once more with the instance paths: item 4, without the start of
+     `finance.target`.
+   - Put your own drop-ins back, and run `sudo systemctl daemon-reload`.
+   - Make the mail settings of the instance: [the config](alert-mail.md#the-config) and
+     [the secret](alert-mail.md#the-secret).
+   - Only then start the timers: first `finance.target` once, as in item 4, then items 5 and 6 of that section, because
+     item 3 turned the timers off. The backup of item 2 here stays the way back.
+
 5. Run `sudo systemctl start finance-check.service`, look at the result, and start the timers again:
 
    ```sh
@@ -344,12 +387,12 @@ back then needs the old version and the backup of step 2.
 
 ## Restore
 
-A restore is started only by a person, never by a timer or a service. Before it, stop both timers, all four services and
+A restore is started only by a person, never by a timer or a service. Before it, stop both timers, all five services and
 the planner page:
 
 ```sh
 sudo systemctl stop finance.timer finance-backup.timer
-sudo systemctl stop finance-import.service finance-push.service finance-check.service finance-backup.service
+sudo systemctl stop finance-import.service finance-push.service finance-check.service finance-alert.service finance-backup.service
 ```
 
 Then follow [src/backup-command/SPEC.md § Starting a restore](../../src/backup-command/SPEC.md#starting-a-restore).
@@ -366,4 +409,6 @@ Do not start a command again and again; the next planned time tries again.
 | a secret or the secrets directory is refused | its owner and mode (§ Directories, § The secrets) |
 | `directory-missing` from the backup | `__BACKUP_DIR__`, `backup.dir`, and whether the disk is mounted |
 | the push finds no work directory | `actual.work_dir`; for a push by hand, make `/run/finance-push` |
+| `finance-alert.service` shown as failed with 1 or 2 | its line in the journal, and [reading the result](alert-mail.md#reading-the-result) |
+| `login-refused` in that line | stop `finance.timer` until the password is right ([more](alert-mail.md#why-a-message-was-not-sent)) |
 | a service seems stopped by one of its limits | do not loosen the file; report it in generic words, without paths or data |
