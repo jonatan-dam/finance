@@ -33,9 +33,24 @@ Not in this task:
 (filled at the spec gate)
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, in progress (stopped at the turn budget). Not ready for the spec gate.
+- **Done:** the table "Approved text that changes" is carried out in `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md` and `src/reconcile/SPEC.md`. § Cut lists names T201, T202 and T203, and has the two gaps below.
+- **Left to do**, by the rows of that table, with the sentence above the table ("has changed them all") true only then:
+  - `src/import-command/SPEC.md`: § One SB1 bank (the points "With the facts of today" and "T190"); the reasons in § Lines and exit codes; § Stop signal (with `max_retries` 0 one `request_timeout_ms` more); IB4; "Not a test" below IB12;
+    the setup of the examples, "SB1 calls", IX1, IX3 to IX6, IX11, IX12; the open question about the login scope and the row limit.
+  - `src/ingest/SPEC.md`: § Quota (the T190 note goes into the table: 2 × *n* without a fault; with *r* = 0 also 2 × *n* and 3 × *n*); § What is stored, and what is shown; § Parsing on the SB1 route; the longest time in § Notes for the import
+    command; the setup of the examples; RX3 (`longer` 1, `not-shown`). PX4 keeps `row-limit`.
+  - This file: copy CL1 to CL10 from the SPEC, as they are now (CL1 and CL3 changed).
+  - `docs/STATUS.md`: current task, next task 1 and the two lines on the SB1 route that say that the row limit is waited for.
+  - Then search all SPECs and `CLAUDE.md` files for `row.?limit`, `rowLimit` and `T190`, read the diff once, and run `pnpm check`.
+- **Failing checks:** none known; `pnpm check` was not run in this session.
+- **Next step:** a fresh spec session does "Left to do".
+- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- Gap closed: a wrong `othersMost` makes `fetchAccount` reject with a `RangeError` before its other checks, and the error holds no value of the call. The section said only "gives `RangeError`". [U]
+- Gap closed: no longer period is asked for when `from` is before `0001-01-01`, because the day 366 days earlier could not be written as `YYYY-MM-DD`. The list then stays `not-shown`. [U]
+- `longer` and `others` are safe integers, as the row limit was in the old form. [U]
 - The criteria are CL1 to CL10 of the section. The spec phase writes no new rule, unless the section has a gap. [U]
 - The SPEC says that the runbook is in the `paths` of this task. Only a chore can have paths, so the runbook is T202, and the spec phase corrects that line. [V] (rules for new task files, read on 2027-01-01)
 - The section names tests of T189 as tests that stay. When one of them fails, this task stops and reports it, as the section says. [V] (read there on 2027-01-01)
