@@ -1437,7 +1437,7 @@ While one of the first eight is unknown, no login and no refresh is possible, an
 
 ### Options of the reader
 
-**T190:** from the first code task of `src/adapters/sb1/SPEC.md` § Cut lists on, `rowLimit` and its fact are gone from this section and from Q1, Q5, Q6 and W14, and an unknown row limit
+**T190:** from the code task of `src/adapters/sb1/SPEC.md` § Cut lists on, `rowLimit` and its fact are gone from this section and from Q1, Q5, Q6 and W14, and an unknown row limit
 stops nothing. Since 2026-12-31 `api.login_scope` has the value `none` [L], so the row limit is the only unknown fact that stops `give` today.
 
 `sb1ReaderOptions` (T178) reads these facts in this order and reports the first one that fails, with its id only. "Unknown" and "invalid" are as for
