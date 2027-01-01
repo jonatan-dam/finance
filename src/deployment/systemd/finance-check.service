@@ -7,7 +7,7 @@ RequiresMountsFor=__STORE_DIR__
 [Service]
 ExecStart=__NODE__ --disable-sigusr1 __REPOSITORY__/src/check-command/main.ts
 
-# The same in all four services.
+# The same in every service.
 Type=oneshot
 Restart=no
 TimeoutStartSec=infinity

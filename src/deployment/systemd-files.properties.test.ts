@@ -1,9 +1,10 @@
-// T125 deployment: the invariants of the systemd files (src/deployment/SPEC.md § Invariants), over the seven files as
-// they are, over generated paths for the placeholders and over orders of reading. fast-check runs with a fixed seed.
+// T125, T198 deployment: the invariants of the systemd files (src/deployment/SPEC.md § Invariants), over the eight files
+// as they are, over generated paths for the placeholders and over orders of reading. fast-check runs with a fixed seed.
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
+  ALERT,
   BACKUP,
   BACKUP_TIMER,
   CHECK,
@@ -96,8 +97,8 @@ function sortedByAfter(
   return sorted;
 }
 
-describe("invariant: the order of the three services", () => {
-  it("is import, push, check, in whatever order Wants= and the files are read", () => {
+describe("invariant: the order of the four services", () => {
+  it("is import, push, check, alert command, in whatever order Wants= and the files are read", () => {
     const afterOf = new Map(FILES.map((file) => [file, wordsOf(file, "After")]));
     const wants = wordsOf(TARGET, "Wants");
     fc.assert(
@@ -109,8 +110,8 @@ describe("invariant: the order of the three services", () => {
             files.map((file) => [file, afterOf.get(file) ?? []]),
           );
           const read = files.filter((file) => wanted.includes(file));
-          expect(sortedByAfter(wanted, after)).toEqual([IMPORT, PUSH, CHECK]);
-          expect(sortedByAfter(read, after)).toEqual([IMPORT, PUSH, CHECK]);
+          expect(sortedByAfter(wanted, after)).toEqual([IMPORT, PUSH, CHECK, ALERT]);
+          expect(sortedByAfter(read, after)).toEqual([IMPORT, PUSH, CHECK, ALERT]);
         },
       ),
       SEED,
@@ -130,11 +131,11 @@ function reachedFrom(from: FileName): string[] {
 }
 
 describe("invariant: what a timer reaches by Unit= and Wants=", () => {
-  it("finance.timer reaches the import, the push and the check, and never the backup", () => {
-    expect(reachedFrom(TIMER)).toEqual([CHECK, IMPORT, PUSH, TARGET].sort());
+  it("finance.timer reaches the import, the push, the check and the alert command, and never the backup", () => {
+    expect(reachedFrom(TIMER)).toEqual([ALERT, CHECK, IMPORT, PUSH, TARGET].sort());
   });
 
-  it("finance-backup.timer reaches the backup, and never the import, the push or the check", () => {
+  it("finance-backup.timer reaches the backup, and never the import, the push, the check or the alert command", () => {
     expect(reachedFrom(BACKUP_TIMER)).toEqual([BACKUP]);
   });
 });

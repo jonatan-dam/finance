@@ -9,14 +9,15 @@ export const SYSTEMD_DIR = "src/deployment/systemd";
 export const IMPORT = "finance-import.service";
 export const PUSH = "finance-push.service";
 export const CHECK = "finance-check.service";
+export const ALERT = "finance-alert.service";
 export const BACKUP = "finance-backup.service";
 export const TARGET = "finance.target";
 export const TIMER = "finance.timer";
 export const BACKUP_TIMER = "finance-backup.timer";
 
-export const SERVICES = [IMPORT, PUSH, CHECK, BACKUP] as const;
+export const SERVICES = [IMPORT, PUSH, CHECK, ALERT, BACKUP] as const;
 export const TIMERS = [TIMER, BACKUP_TIMER] as const;
-/** The seven files of § Files. */
+/** The eight files of § Files. */
 export const FILES = [...TIMERS, TARGET, ...SERVICES] as const;
 export type FileName = (typeof FILES)[number];
 
@@ -114,7 +115,7 @@ export const wordsOf = (file: FileName, key: string): string[] =>
     .flatMap((value) => value.split(/[ \t]+/))
     .filter((word) => word !== "");
 
-/** Each directive of the seven files that `matches`, as "file: Key=value". */
+/** Each directive of the eight files that `matches`, as "file: Key=value". */
 export const directivesWhere = (matches: (d: Directive) => boolean): string[] =>
   FILES.flatMap((file) =>
     unitOf(file)
