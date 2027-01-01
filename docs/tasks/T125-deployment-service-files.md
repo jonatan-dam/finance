@@ -63,7 +63,7 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All 3 steps of the plan are finished.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the seven files of the SPEC, in the commits `T125: add the four service files` and `T125: add the target and the two timers`. The 138 tests of
   `src/deployment` pass. The four services were compared: only the lines that the SPEC gives to one service differ.
 - **Next step:** the code review and the security review of the branch, then the merge gate. The check by hand H1 to H10 comes before first use.
