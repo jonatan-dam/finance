@@ -73,12 +73,23 @@ X17 to X24 are in its § Synthetic examples. AC1 to AC12 still hold. No approved
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
-- **Done:** the section "Entry file" with its steps, how the command is started, the check by hand, the criteria AE1 to AE12 and the examples X17 to X24. Commit: "T193: hand-off spec".
-- **Next step:** the spec gate, then the tests phase. The closest model for the tests is T081 (`tests/helpers/import-entry.ts`, `src/import-command/entry.*.test.ts`), with `tests/helpers/certificates.ts` for the test authority and
-  `tests/helpers/alert-command.ts` for the stored data. The start file of the SPEC is new: try it first with a small program.
-- **Failing checks:** none; only Markdown files changed, and `pnpm check` was not run.
-- **Files changed:** `src/alert-command/SPEC.md`, `src/alert-command/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; it waits for the tests gate.
+- **Done:** 80 tests in 6 new files for AE1 to AE12 and X17 to X24, their helper and their fixture. Commit: "T193: hand-off tests".
+  - `src/alert-command/entry.imports.test.ts`: AE1 (exports nothing, exactly the allowed imports and values, no timer or `fetch`, imported by no file). That `index.ts` has no new name and that the other files still meet AC1 is in the
+    unchanged `alert-command.exports.test.ts`.
+  - `src/alert-command/entry.start.test.ts`: AE2, AE3, AE4, AE11.
+  - `src/alert-command/entry.server.test.ts`: AE5, AE6, AE10.
+  - `src/alert-command/entry.signals.test.ts`: AE7, AE8 (12 moments), AE9.
+  - `src/alert-command/entry.stand-in.test.ts`: AE12, what the function gets and how the process ends.
+  - `src/alert-command/entry.examples.test.ts`: AE12, the examples X17 to X24 from `fixtures/alert-command/entry-examples.json`.
+  - `tests/helpers/alert-entry.ts`: the setup, the accepting server, the start file, the copy and the stand-in.
+- Proof: 80 tests in 6 files pass with the throwaway implementation. Shown to fail: 80 on the stubs, 0 on 16 deliberate faults, 0 by the type check only. Not checked (names that existed before): 0. Slow (over 1 s): both tests of AE8
+  (about 4 s each), AE9 (1.2 s) and the slow reader of AE12 (1.5 s); all have a time limit of their own.
+- How to read the proof: `main.ts` cannot be a stub, so before it exists every test fails with "not implemented". The stronger evidence is that each of the 16 faults is noticed by at least one test; the line counts 0 there only because
+  it leaves out tests that the stubs already prove.
+- **Next step:** the tests gate, then the plan phase.
+- **Failing checks:** `pnpm test -- src/alert-command/entry`: all 80 tests fail until `src/alert-command/main.ts` exists. `pnpm typecheck`, `pnpm lint` and `pnpm fixtures:check` pass.
+- **Files changed:** the six test files, the helper and the fixture above, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The name of the script is `finance:alert`, because `src/deployment/SPEC.md` already plans the service `finance-alert.service`. [U]
@@ -100,6 +111,14 @@ Decided in the spec phase, without an interview (unattended run):
 - The line in `src/deployment/SPEC.md` that says the alert command does not exist yet stays for the follow-up task that adds its service. [U]
 - Exactly 12 criteria, so the task is not split. No new fact, config option, dependency or ADR. [V] (read in this repository)
 - For the reviews: the `package.json` part of AE1 has no proven test, as in T081 and T094, so the review checks the script by reading it. [L]
+
+Decided in the tests phase:
+- Every start of the program in the tests gets the start file, also where the command must end before the store is opened, so that a missing check can never reach another machine. [U]
+- The start file works as the SPEC says: the lookup and, where asked for, `connect` are replaced before `main.ts` is loaded. Tried on Node.js 26.13.1 on 2027-01-01. [L]
+- AE5, the host name of the machine: the test compares the whole conversation with one made only from the setup, and looks for the host name in the two parts that vary. A plain search would fail on a machine whose name is a word of the
+  fixed text. [U]
+- AE6, X23: the port without a listener is the local port of a connection that the test keeps open, so that no other program can get it in the meantime. [U]
+- AE9: with `--disable-sigusr1`, Node.js 26.13.1 did not call even a `SIGUSR1` handler of the program itself (tried on 2027-01-01). So the test shows an inspector with a program without the flag, as the SPEC asks. [L]
 
 ## Before first use
 Done by the user of the app, never by an AI session or a test. It does not hold back the merge. Only `ok` or the failure word is reported, never an address, host or other real value.
