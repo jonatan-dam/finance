@@ -615,7 +615,8 @@ local or memory-backed file system, is outside the repository, or has a `*` in i
 no file but the config file, and `openWorkFolder` (T052) and the client (§ Library process) check these at
 run time. Config does not compare `start_date` with today (it reads no clock), with another account, or
 with a loan. There is no rule between `encryption_password_ref` and the other `*_ref` fields; it may name
-the same secret. An `account_id` is not compared with the app's own account ids. Whether the id exists in
+the same secret. The one exception, since T162, is `alerts.mail_server.password_ref`, which must name another
+secret (§ Alert mail server). An `account_id` is not compared with the app's own account ids. Whether the id exists in
 the budget, or the account there is closed, is found at run time (`resolvePushTargets`).
 
 <a id="ingest-fetch-options"></a>
@@ -951,8 +952,8 @@ A misspelled key gives two issues: one at the unknown key and one at the missing
 
 **No other rule.** These combinations load:
 - `dir` equal to `store.tables_dir` or `actual.work_dir`, or a directory inside or above one of them.
-- `key_ref` equal to any reference other than `store.key_ref`. As with `actual.api_key_ref` and `actual.budget_ref`, config does
-  not ask what the other secrets are for.
+- `key_ref` equal to any reference other than `store.key_ref` and, since T162, `alerts.mail_server.password_ref` (§ Alert mail
+  server). As with `actual.api_key_ref` and `actual.budget_ref`, config does not ask what the other secrets are for.
 
 <a id="baseline-rules"></a>
 
@@ -1321,6 +1322,14 @@ store or a login of a bank would be sent there. So `password_ref` must differ fr
 `backup.key_ref` and `planner_web.baseline_path_ref`. The references are compared as strings, and only valid ones: a `password_ref` that is not
 valid gives its own issue and no second one. Equal to one or to several of them, it gives one issue. The rule applies also when other fields
 have problems. Config does not see what is in a secret, so two names whose files hold the same text load.
+
+**Older rules that this limits.** Each of them says so at its own place since T162:
+- `actual.encryption_password_ref` (T060) and `backup.key_ref` (T117) may name the secret of another field as before, but not the one that
+  `password_ref` names. The issue is at `password_ref`.
+- Two T117 invariants, on the names of the two keys and on `store.path_ref`, hold as long as `password_ref` is not equal to a reference in them.
+
+Without `mail_server` all of them hold as before. Their approved tests use no `mail_server`, so none of them changes. Between two references
+of which neither is `password_ref`, T162 adds no rule: `actual.api_key_ref` and `actual.budget_ref` may still name one secret (T020).
 
 **All or nothing.** A missing field is an issue at that field. `null` and `{}` are rejected, and are never read as "no mail server".
 
@@ -2628,11 +2637,13 @@ Property-test invariants (T117; generators as in BK11):
 - The section is returned exactly as in the input: present with the same values, or absent.
 - For any two secret names `m` and `n`, a valid config with `store.key_ref` set to `secret:<m>` and `backup.key_ref` to
   `secret:<n>` is valid exactly when `m` and `n` differ. When they are equal, there is exactly one issue, at `backup.key_ref`.
+  (Since T162: in a config without `alerts.mail_server`, or whose `password_ref` there is neither `secret:<m>` nor `secret:<n>`.)
 - For any JSON value that is not a `SecretRef` set as `key_ref` of a valid `backup`, there is exactly one issue, at that field.
   The same holds for `dir` and any JSON value that breaks its rule.
 - Removing `backup` from a valid config keeps it valid and changes nothing else in the returned config.
 - Validity does not depend on how `backup` relates to `store.path_ref`, `store.tables_dir` or `actual.work_dir`: changing one of
-  these to another value that is valid by its own rule adds or removes no issue.
+  these to another value that is valid by its own rule adds or removes no issue. (Since T162: as long as `store.path_ref` is not equal
+  to `alerts.mail_server.password_ref`, before or after the change.)
 
 Property-test invariants (T131; generators as in BL12):
 - In every `ok` config, `planner_baseline` is absent, or `planner` and `reconcile` are present and the section has a valid `from` and
@@ -3074,7 +3085,7 @@ values in `config/example.json`. Owner values live in the private instance confi
 | `reconcile.transfer_match_days` | integer 0–31 | required within `reconcile` | Most days between the booking dates of the two sides of a transfer. A higher value finds slower transfers, and more records that only look like one (T091) | `3` |
 | `backup` | object | absent (no backup is set up) | Settings of store backups (T117, `src/store/SPEC.md` § Backup) | see below |
 | `backup.dir` | absolute path without `..` | required within `backup` | Directory for the encrypted backups. It must exist when a backup is written, and the app never creates it. Choose one outside this repository; on another disk than the store, a backup also survives the loss of that disk (T117) | `"/var/lib/example-app/backups"` |
-| `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
+| `backup.key_ref` | `secret:<name>`, another name than `store.key_ref` and `alerts.mail_server.password_ref` (T162) | required within `backup` | Reference to the backup key, a secret of its own. A restore needs this key and the store key, so keep both in another place than the backups (T117) | `"secret:backup-key"` |
 | `planner_baseline` | object | absent (no baseline is built from stored data; the file by hand is used); required when `planner_web.stored_baseline` is present (T172) | Rules for the baseline from stored data; needs `planner` and `reconcile` (T131, `src/planner-baseline/SPEC.md` § Config options) | see `config/example.json` |
 | `planner_baseline.from` | `YYYY-MM-DD` | required within the section | First day from which the records of all on-budget accounts are complete. The app cannot tell when it is too early (T131) | `"2026-01-01"` |
 | `planner_baseline.incomes` | list of rules | `[]` | Rules for net incomes. In each list the first rule that fits wins, so put a narrow rule before a wide one (T131) | see `config/example.json` |
@@ -3218,7 +3229,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   - Checks of `dir` on the file system: whether it exists, its mode, and whether it is outside this repository. Config reads no file
     but the config file.
   - Comparing the content of the two secrets, which `src/store` does (`same-key`), and comparing `key_ref` with other references
-    than `store.key_ref`.
+    than `store.key_ref`. (T162 compares it with `alerts.mail_server.password_ref`, § Alert mail server.)
   - A schedule, a number of backups to keep, a second directory or a remote address.
   - A change to the fields of `store`.
 - T131 leaves these out:
@@ -3257,7 +3268,7 @@ values in `config/example.json`. Owner values live in the private instance confi
   - A setting for STARTTLS, plain text, an unchecked certificate, another certificate authority, a sending without a login, a time limit or a
     second server.
   - A check that the host exists, that the port speaks TLS, or that the server accepts the sender. Config uses no network.
-  - Comparing the content of the secrets, and a rule like "a secret of its own" for other references.
+  - Comparing the content of the secrets, and a new rule between two references of which neither is `password_ref`.
   - A change to `alerts.channel`, `alerts.to` or the other fields of `alerts`. So `alerts.to` stays less strict than `from`.
 
 ## Open questions

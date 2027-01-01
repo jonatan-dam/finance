@@ -85,9 +85,13 @@ issues at some paths means these and no others, all `invalid-schema`.
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
+- **Phase and state:** spec phase done again after round 1 of the spec gate; waits for the spec gate.
 - **Done:** `src/config/SPEC.md` § Alert mail server with its rules, MS1 to MS12, invariants, examples, config options, out of scope and open
-  questions; the matching lines in `src/alerts/SPEC.md` § Config options; one invariant in `src/config/CLAUDE.md`. Commit: "T162: hand-off spec".
+  questions; the matching lines in `src/alerts/SPEC.md` § Config options; one invariant in `src/config/CLAUDE.md`. Repaired after the gate (S5,
+  S6): the older rules that "a secret of its own" limits now have an exception for T162 at their own place, and the new section names them
+  under "Older rules that this limits". They are the rule of `actual.encryption_password_ref` (T060), and for `backup` (T117) the list of
+  combinations that load, two invariants, one line of Out of scope and the row in Config options. MS1 to MS12 are unchanged. Both commits:
+  "T162: hand-off spec".
 - **Next step:** the spec gate, then the tests phase from MS1 to MS12 and the T162 invariants.
 - **Failing checks:** none known. Only text changed, so the tests were not run.
 - **Files changed:** `src/config/SPEC.md`, `src/config/CLAUDE.md`, `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
@@ -105,6 +109,9 @@ issues at some paths means these and no others, all `invalid-schema`.
 Decided in the spec phase, without an interview:
 - The alerts SPEC did not say whether `password_ref` may name the secret of another field. The stricter reading is taken: it must differ from every other reference in the
   config, because this secret is sent to an outside server. The rule is now also in `src/alerts/SPEC.md` § Config options. [U]
+- The rule is kept, and the older T060 and T117 rules that it limits get an exception, instead of leaving those two fields out of it: a backup
+  key or a budget password sent to a mail server is what the rule is there to prevent. No config that loads today is rejected, because none has
+  `mail_server`. [U]
 - The rules of `src/alerts/SPEC.md` § Input are followed exactly and not made stricter: dots may be anywhere before the `@` of `from`, and only the last label of a host must
   not be all digits. [U]
 - The type is exported as `MailServerConfig`, because `src/alerts` has a type `MailServer` without the reference. Whether the one fits the other is for T163 to check, since
