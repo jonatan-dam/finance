@@ -17,6 +17,7 @@
     "finance:push": "node --disable-sigusr1 src/push-command/main.ts",
     "finance:import": "node --disable-sigusr1 src/import-command/main.ts",
     "finance:check": "node --disable-sigusr1 src/check-command/main.ts",
+    "finance:alert": "node --disable-sigusr1 src/alert-command/main.ts",
     "finance:consent": "node --disable-sigusr1 src/consent-command/main.ts",
     "finance:backup": "node --disable-sigusr1 src/backup-command/main.ts",
     "finance:restore": "node --disable-sigusr1 src/backup-command/restore-main.ts",
