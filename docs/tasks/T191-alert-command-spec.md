@@ -57,7 +57,7 @@ The full text is in `src/alert-command/SPEC.md` § Acceptance criteria. This tas
 - [ ] AC12 No other row changes; no store file; no bank and no account; the examples X1 to X16.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waiting for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** the SPEC and `CLAUDE.md` of `src/alert-command` (AC1 to AC12, invariants, examples X1 to X16); the amendment of SR1 for `src/alert-command/start.ts`; matching
   references in `src/alerts` and `src/consent-command`. Commit: "T191: hand-off spec".
 - **Next step:** the spec gate, then T192 (the function) and T193 (the entry file).
