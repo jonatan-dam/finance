@@ -78,7 +78,7 @@ T198 builds and tests these; this task changes their text only. DP4 to DP8 and D
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done; waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/deployment/SPEC.md` has `finance-alert.service` (E8) as the last one of `finance.target`, § Alerts without mail settings, the backup after the alert
   command, both routes of the import in DP9, § Approved tests that change, and H11 and H12 of the check by hand. `src/deployment/CLAUDE.md` and the two lines on
   the service in `src/alert-command/SPEC.md` follow it. Commit "T197: hand-off spec".
