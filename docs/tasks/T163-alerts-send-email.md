@@ -57,15 +57,28 @@ approved test file changes, `src/alerts/alert-conditions.exports.test.ts`, as th
       base64 are in nothing that is written to the server.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; waits for the spec gate.
-- **Done:** § Sending by e-mail of `src/alerts/SPEC.md` was checked against its criteria, examples, the code of the module and the approved tests that read all source files.
-  Seven small gaps are closed (see Decisions), and EM1 to EM12 are copied here. Commit: "T163: hand-off spec".
-- **Next step:** the spec gate, then the tests phase: the exports test, a helper under `tests/helpers/` that makes certificates at run time, a server that follows a script, and
-  stubs in `src/alerts/mail-*.ts`.
-- **Failing checks:** none known. Only `pnpm public:check` was run, because only text changed.
-- **Not checked:** that `MailConnection` and `MailIo` fit `connect` and `randomBytes` of Node.js; the SPEC labels it [L]. The type check of the tests phase shows it, when the
-  test of EM5 passes the real ones.
-- **Files changed:** `src/alerts/SPEC.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** tests phase done; waits for the tests gate.
+- **Done:** tests for EM1 to EM12 and the five property tests of the SPEC, two test helpers, and stubs. Commit: "T163: hand-off tests". All in `src/alerts/`:
+  - `alert-conditions.exports.test.ts` (approved file, changed as the SPEC says): EM1. Exports, types, the imports of `mail-*.ts`, and timers only there.
+  - `send-mail.input.test.ts`: EM2. V1 to V10 with the last accepted and first refused value of each limit, input that throws when read, and changes after the call.
+  - `send-mail.connection.test.ts`: EM3 and EM4. The seven options, one call of `connect`, and nothing written before the check.
+  - `send-mail.tls.test.ts`: EM5. A real TLS server on the loopback address, with certificates made in memory.
+  - `send-mail.conversation.test.ts`: EM6 and EM7. C1 to C3 byte for byte, M1 to M4, names of days and months, UTC.
+  - `send-mail.answers.test.ts`: EM8 and EM9. F1 to F13, every code from 200 to 599 at every step, N1 to N10, and the limit of bytes.
+  - `send-mail.ends.test.ts`: EM10 and EM11. Broken and silent connections at every point, the goodbye, and what is left after every result.
+  - `send-mail.secrecy.test.ts`: EM12. Markers in every value, answer and error, for every result.
+  - `send-mail.properties.test.ts`: the five invariants of § Invariants › Sending by e-mail.
+- Proof: 231 tests in 9 files pass with the throwaway implementation. Shown to fail: 223 on the stubs, 6 on 55 deliberate faults, 2 by the type check only. Not checked
+  (names that existed before): 0. Slow (over 1 s): none.
+- **Next step:** the tests gate, then the plan phase. The stubs hold the types in `types.ts` and the function in `index.ts`, because this phase may write no other source file.
+  EM1 allows `node:tls` and `node:stream` only in `mail-*.ts`, so the implementation moves the types and the function to such files and `index.ts` re-exports them. Until then
+  the import tests of EM1 fail on purpose.
+- **Failing checks:** `pnpm test` fails on the stubs, as intended in this phase. `pnpm typecheck`, `pnpm lint`, `pnpm fixtures:check` and `pnpm secrets:scan` pass.
+  `pnpm format:check` found nothing to fix, but reports that it may not read a file that the sandbox puts in the root folder; that file is not in the repository.
+- **Files changed:** the nine test files above, `src/alerts/index.ts`, `src/alerts/types.ts`, `tests/helpers/mail.ts`, `tests/helpers/certificates.ts`, `docs/STATUS.md`, this file.
+
+SPEC-QUESTION: In steps 1 to 6, one piece holds a complete answer that refuses and then more bytes. Is the result `protocol` or the reason of the step? Recommended: `protocol`, as the rule on more bytes in the same piece has only step 7 as its exception. Not tested.
+SPEC-QUESTION: When more than 65_536 bytes arrive before `secureConnect`, does the result `protocol` come at once or after the check of the certificate? Recommended: after the check, as the bytes are looked at only then. The tests accept both, and require `protocol` and that nothing is written.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from § Sending by e-mail and does not write new rules, unless that section has a gap. [U]
@@ -86,6 +99,13 @@ Decided in the spec phase, without an interview. Each closes a gap in which a te
 - No other approved test needs a change: those that read all files of `src` look for other names and imports. [L] (read, not run)
 - ADR 0025 is proposed, not accepted. This task builds what it and the merged section say, as T155 did for ADR 0024, and changes no accepted ADR. [U]
 - 12 acceptance criteria, so no split. No new fact and no new setting. [U]
+
+Decided in the tests phase:
+- `connect` and `randomBytes` of Node.js fit `MailIo`: the type check passes with the real ones in the test of EM5. [V] (run on 2027-01-01, Node.js 26.13.1)
+- No other approved test needs a change: all of them hold in the proof run. [V] (run on 2027-01-01)
+- The certificates of the tests have fixed days of validity (2020 to 2049, the expired one until 2021), so that the tests do not depend on the day. [U]
+- An `end`, `error` or `close` is given to the function as the event alone, so each is tested by itself. [U]
+- The exports test also refuses `AbortSignal`, `crypto` and `Math.random` in `mail-*.ts`, for "no other timer, clock or random source" in the SPEC. [U]
 
 ## Before first use
 - With a mail server and a mailbox of their own, the user of the app does the checks H1 to H5 of `src/alerts/SPEC.md` § Check by hand. It can only be done once the alert command can be
