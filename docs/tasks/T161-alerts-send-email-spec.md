@@ -71,7 +71,7 @@ built by T163.
       nothing is written to `console`, stdout or stderr. Outside the login of step 3 the password and its base64 are in nothing that is written to the server.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; the section waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/alerts/SPEC.md` § Sending by e-mail with EM1 to EM12, its invariants and examples, the settings `alerts.mail_server` for T162 in § Config options, and § Out of
   scope and § Open questions brought up to date; ADR 0025 (proposed); the rules and imports in `src/alerts/CLAUDE.md`. Commit: "T161: hand-off spec".
 - **Next step:** the spec gate. After the merge: T162 (config), then T163 (code).
