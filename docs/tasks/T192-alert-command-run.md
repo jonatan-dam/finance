@@ -75,7 +75,9 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
       X1 to X16 pass as tests, and every fixture carries `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
+- **Phase and state:** implement phase done; ready for the reviews and the merge gate.
+- **Done in the implement phase:** all 6 steps of the plan, without deviation in the code. Commits: "T192: lines and start of the alert command", "T192: read, decide, send and save
+  the alerts". No test, helper, fixture, SPEC, `CLAUDE.md` or `package.json` was changed.
 - **Done in the plan phase:** `docs/tasks/T192-plan.md`, 6 steps, no open questions. Commit: "T192: hand-off plan".
 - **Done in the tests phase:** stubs of `index.ts` and `types.ts`, and the tests below. Commit: "T192: tests for the alert command". In `src/alert-command/`:
   - `alert-command.exports.test.ts`: AC1 (exports, types, imports and the values used, no process, timer, `fetch` or clock).
@@ -92,10 +94,12 @@ From `src/alert-command/SPEC.md` § Acceptance criteria, Alert command, which al
   existed before): 5. Slow (over 1 s): none.
 - **Not covered by a test:** that `package.json` has no new dependency (no change in `src/` could make it fail; B15 pins the dependencies); that an exception from closing the store is
   ignored (`io` cannot bring it about); that the store key is overwritten (the SPEC leaves it to the review).
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan. Steps 1 to 5 belong in one session, because the tests need the whole function.
-- **Failing checks:** `pnpm exec vitest run src/alert-command src/secret-refs`: 205 tests fail until the implementation is there, the test of SR1 included. `pnpm typecheck` passes. Lint and
-  `pnpm fixtures:check` passed in the tests phase and were not run again in the plan phase.
-- **Files changed in the plan phase:** `docs/tasks/T192-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the reviews. Both read `start.ts` (the key is overwritten in `finally`) and `command.ts` (an exception from closing is ignored), which no test covers.
+- **Failing checks:** in the AI sandbox only. `pnpm check` was run in parts. All tests of this task pass. Of the whole suite (19797 tests in three shards) 9 fail, all in B11 and B14 of
+  `src/actual-sync`, as the plan foresaw; this task does not touch that module. `pnpm format:check` stops on `.mcp.json`, an empty placeholder of the sandbox; Biome passes on the
+  folders `src`, `tests`, `scripts`, `config`, `data`, `fixtures` and `docs`. Types, lint, `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+  The whole `pnpm check` has to be run once outside the sandbox.
+- **Files changed in the implement phase:** in `src/alert-command/`: `output.ts`, `limits.ts`, `start.ts`, `read.ts`, `run.ts`, `command.ts`, `index.ts`; `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase takes the criteria from the section of T191 and does not write new rules, unless that section has a gap. [U]
