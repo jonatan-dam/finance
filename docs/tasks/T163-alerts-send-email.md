@@ -57,7 +57,7 @@ approved test file changes, `src/alerts/alert-conditions.exports.test.ts`, as th
       base64 are in nothing that is written to the server.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 7 steps of `docs/tasks/T163-plan.md` are built, without a deviation.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** commits "T163: move the mail types to their own file", "T163: check the input before sending", "T163: build the message",
   "T163: read the answers and follow the conversation" and "T163: send over a checked TLS connection". All 517 tests in `src/alerts` pass, EM1 to EM12 among them. No test was changed.
 - **Done in the tests phase:** tests for EM1 to EM12 and the five property tests of the SPEC, two test helpers, and stubs. Commit: "T163: hand-off tests". All in `src/alerts/`:
