@@ -34,12 +34,22 @@ Not in this task:
 - [ ] Only the file in `paths:`, `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** steps 1 to 5 of the plan, in "T205: runbook says how the order of the accounts matters". The texts of C1 to C4 are in the runbook, the two old texts of C3 are gone, and the heading of C5 stays.
+- **Next step:** the review and the merge gate.
+- **Failing checks:** `pnpm check` stops at `format:check` on a placeholder file of the sandbox; of the parts run after it, `test` fails only in B11 and B14 (9 tests, the known sandbox failures). `test:tools`, `test:golden`, `fixtures:check`, `secrets:scan` and `public:check` pass.
+- **Files changed:** `docs/runbooks/sb1-personal-client.md`, `docs/tasks/T205-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T204, so that the runbook never promises what the app cannot do yet. [U]
 - The SPECs are followed as they are when this task runs. When a SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The risk is security, as for T202: the text is about an access that the bank does not limit to reading. The task changes text only. [U]
+
+Decided in the plan phase, which ran unattended:
+
+- The advice on the order is an item of the numbered list, before the first `pnpm finance:import`, so that it is followed in time. When it helps and when not is in the text on `not-shown` below the list. [U]
+- The task file and the SPEC do not differ. [V] (read on 2027-01-01)
+- An item missing at an account with few items is described as a sign that the accounts can have limits of their own. The stop of the schedule, which the runbook already asks for, holds for it too. [U]
 
 ## Before first use
 - The checks by hand in `docs/runbooks/sb1-personal-client.md` § Checks by hand, by the user of the app.

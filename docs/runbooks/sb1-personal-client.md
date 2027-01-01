@@ -84,8 +84,13 @@ Do this before the import is scheduled.
 2. Write a profile of the bank's own now, without `balance_check`: the values of the default profile in
    `dedup_fields`, `amount_sign` and `booking_date_field`, and `balance_type`. Changing the first three after the
    first import can store items twice (`src/reconcile/SPEC.md` § Settings, under § Balance check on the SB1 route).
-3. Run `pnpm finance:import`.
-4. Run it again at once: each account of the bank says `skipped, not-due`, and this route gives exit code 0.
+3. In `accounts` of the config, put the account with the most transactions first among the accounts of its bank.
+   The app compares a list only with the answers for accounts that came before it in the same run; the text on
+   `not-shown` below says when this helps.
+   Moving an account in the list loses nothing, because stored data is found by account id. The order counts within
+   one bank only.
+4. Run `pnpm finance:import`.
+5. Run it again at once: each account of the bank says `skipped, not-due`, and this route gives exit code 0.
 
 `incomplete` after the counts of an account means that transactions can be missing. The reasons are:
 
@@ -98,12 +103,25 @@ the exit code is 2, and a later fetch tries again. When the first complete answe
 import, set what `src/ingest/SPEC.md` § Incomplete answer, "What it means for the readers", says.
 
 `not-shown` does not say that an item is known to be missing. To show that a list is whole, the app can ask once more,
-for a longer period. When that answer has more items than the first list, the first list is whole. This rests on an
-assumption: the bank has one limit for all lists of a run [U]. An empty list without errors counts as whole.
+for a longer period. When that answer has more items than the first list, the first list is whole. A list
+with all its items within three days in a row is also whole when an earlier account of the bank got an answer with
+more items in the same run. This helps no other list. Both ways rest on an assumption:
+the bank has one limit for all lists of a run, whatever the account [U]. If this is wrong, a list with all its items
+within three days in a row can count as complete although it was cut. An empty list without errors counts as whole.
 
-An account with few items and none older can have `not-shown` for long. Each such fetch gives exit code 2, and the
+Some accounts can still stay `not-shown`, when the longer period has no more items than the list:
+
+- the only account of a bank;
+- one that no busier account of the bank comes before;
+- one whose items are spread over more than three days in a row, whatever the order.
+
+Each such fetch gives exit code 2, and the
 alert "import stopped" can follow although nothing is missing (when alerts are set up, [alert-mail.md](alert-mail.md)).
 This holds for `not-shown` only; look into `errors`, `skipped` and any other line.
+
+When the bank answers the extra request with 429 (too many requests), the account itself keeps what arrived, with
+`not-shown`. The later accounts of the bank that would have been asked for
+are not asked for in that run and show `rate-limited`. They are tried again after the pause, at a later sync time.
 
 The extra request takes the place of a retry that was not needed. So an `adapters.sb1.max_retries` of at least 2
 leaves room for one retry and the extra request. With 1, one retry is enough to leave the list `not-shown`.
@@ -217,8 +235,9 @@ The ids in brackets start with `sb1.personal_client.`.
 - The trial of § The balance check (`api.balance_fields`).
 - Compare one month of a busy account with the bank, where the line of the account had no `incomplete`: is an item
   missing? After the first push the items can be seen in Actual; no command of the app lists them. A missing item means
-  that the assumption about the limit does not hold [U]: stop the schedule, and report the rule only. One month without
-  a gap does not prove the assumption.
+  that the assumption about the limit does not hold [U]. Do the same for an account with few items whose line had no
+  `incomplete`: an item missing there can mean that the accounts have limits of their own [U]. In both cases, stop the
+  schedule, and report the rule only. One month without a gap does not prove the assumption.
 - Only if it happens: `rate-limited` (`api.request_limits`), and whether `busy` after a crash lasts too long; it lasts
   at most 11 minutes [U].
 
