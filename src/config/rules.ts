@@ -428,7 +428,40 @@ export function checkRules(input: unknown, file: string): ConfigIssue[] {
     }
   }
 
+  // The mail password is a secret of its own (T162), because it is sent to a server outside the app. An
+  // invalid reference is left to the schema. The message never shows a reference.
+  if (isObj(alerts) && isObj(alerts.mail_server)) {
+    const ref = alerts.mail_server.password_ref;
+    if (
+      typeof ref === "string" &&
+      SECRET_REF_PATTERN.test(ref) &&
+      otherSecretRefs(input).includes(ref)
+    ) {
+      add(
+        "invalid-schema",
+        "alerts.mail_server.password_ref",
+        "password_ref must name a secret that no other field names",
+      );
+    }
+  }
+
   return issues;
+}
+
+/**
+ * Every secret reference in the config except `alerts.mail_server.password_ref`, as written (T162). A new
+ * `*_ref` field must be added here; without it, its secret could be sent to the mail server.
+ */
+function otherSecretRefs(root: Obj): unknown[] {
+  const refs = items(root, "banks").map(([, bank]) => bank.credentials_ref);
+  const { actual, store, backup, planner_web: plannerWeb } = root;
+  if (isObj(actual)) {
+    refs.push(actual.budget_ref, actual.api_key_ref, actual.encryption_password_ref);
+  }
+  if (isObj(store)) refs.push(store.path_ref, store.key_ref);
+  if (isObj(backup)) refs.push(backup.key_ref);
+  if (isObj(plannerWeb)) refs.push(plannerWeb.baseline_path_ref);
+  return refs;
 }
 
 function checkUnique(

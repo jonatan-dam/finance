@@ -159,7 +159,14 @@
     "consent_warn_days": [14, 3],
     "import_max_age_days": 5,
     "balance_mismatch_tolerance_ore": 0,
-    "tax_card_gap_ore": 200000
+    "tax_card_gap_ore": 200000,
+    "mail_server": {
+      "host": "mail.example.com",
+      "port": 465,
+      "user": "app-user",
+      "from": "finance@example.com",
+      "password_ref": "secret:mail-password"
+    }
   },
   "actual": {
     "server_url": "https://actual.example",

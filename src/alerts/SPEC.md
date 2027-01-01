@@ -1082,9 +1082,9 @@ The balance of at least one account could not be checked. To see which: pnpm fin
 
 ## Config options
 
-Options are documented generically; owner values live in the private instance config. All of these are in `src/config`, except
-`alerts.mail_server`, which T162 adds; T106 added `alerts.import_max_age_days` for §Import that fails or stops (`src/config/SPEC.md`
-§Import age). The command reads:
+Options are documented generically; owner values live in the private instance config. All of these are in `src/config`: T162 adds
+`alerts.mail_server` (`src/config/SPEC.md` §Alert mail server), and T106 added `alerts.import_max_age_days` for §Import that fails or stops
+(`src/config/SPEC.md` §Import age). The command reads:
 
 | Name | Type | Default | Description | Synthetic example |
 |---|---|---|---|---|
@@ -1117,6 +1117,8 @@ Options are documented generically; owner values live in the private instance co
   key that looks like one, such as `secure`, `starttls` or `reject_unauthorized`, is rejected as unknown.
 - A password in the config itself is rejected: `password` is an unknown key, and `password_ref` accepts only `secret:<name>`.
 - There is no rule between `from`, `user` and `alerts.to`; they may be equal.
+- `password_ref` names a secret of its own: no other reference in the config has the same name, so that no key of the app is sent to the server
+  by mistake (added in T162, `src/config/SPEC.md` §Alert mail server).
 
 `src/config` fills in the default of `alerts.import_max_age_days`, so an instance config without it still loads and the alert is on. No value
 turns it off, so nothing has to say that it is off. With 3 days, a bank that does not answer from Saturday to Monday gives no alert.

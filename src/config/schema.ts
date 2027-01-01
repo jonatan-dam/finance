@@ -482,6 +482,71 @@ const MAX_IMPORT_AGE_DAYS = 3650;
 /** `alerts.import_max_age_days` when absent (SPEC § Import age, T106): a setting of the app, not a public fact. */
 const DEFAULT_IMPORT_MAX_AGE_DAYS = 3;
 
+/**
+ * Limits of `alerts.mail_server` (SPEC § Alert mail server, T162): technical limits of the app and the
+ * protocols, not rates, limits or tax values. The patterns cover the whole string, so no line break can
+ * reach the mail protocol.
+ */
+const MIN_TCP_PORT = 1;
+const MAX_MAIL_ADDRESS_LENGTH = 254;
+/** User name for the login: 1 to 254 characters from U+0021 to U+007E. */
+const MAIL_USER_PATTERN = /^[!-~]{1,254}$/;
+/** The part of a sender address before the `@`; dots may be anywhere. */
+const MAIL_LOCAL_PART_PATTERN = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}$/;
+
+/**
+ * Mail host name (SPEC, T162): at least two lower-case labels, the last not only digits. Stricter than
+ * isAllowedHostEntry, which also allows one label, a port and an IPv4 address.
+ */
+function isMailHostName(s: string): boolean {
+  if (s.length > MAX_HOST_LENGTH) return false;
+  const labels = s.split(".");
+  return (
+    labels.length >= 2 &&
+    labels.every((l) => LABEL_PATTERN.test(l)) &&
+    !ALL_DIGITS_PATTERN.test(labels.at(-1) ?? "")
+  );
+}
+
+/** Sender address (SPEC, T162): a plain address, with no display name, quotes or white space. */
+function isSenderAddress(s: string): boolean {
+  if (s.length > MAX_MAIL_ADDRESS_LENGTH) return false;
+  const parts = s.split("@");
+  if (parts.length !== 2) return false;
+  const [local = "", domain = ""] = parts;
+  // Only ASCII letters: toLowerCase on the whole text would turn U+212A into an allowed "k".
+  const lowerCaseDomain = domain.replace(/[A-Z]/g, (c) => c.toLowerCase());
+  return MAIL_LOCAL_PART_PATTERN.test(local) && isMailHostName(lowerCaseDomain);
+}
+
+/** A string with one rule and one message, so a wrong value gives one issue whatever is wrong. */
+const mailText = (isAllowed: (s: string) => boolean, message: string) =>
+  z.string({ error: message }).refine(isAllowed, { error: message });
+
+/**
+ * The mail submission server for alerts (T162); every field is required and none has a default. That
+ * password_ref names a secret of its own is checked in rules.ts.
+ */
+const mailServer = z.strictObject(
+  {
+    host: mailText(
+      isMailHostName,
+      "host must be a lower-case DNS name with at least two labels, and no port or IP address",
+    ),
+    port: int(MIN_TCP_PORT, MAX_TCP_PORT, "port must be an integer from 1 to 65535"),
+    user: mailText(
+      (s) => MAIL_USER_PATTERN.test(s),
+      "user must be 1 to 254 ASCII characters with no white space or control character",
+    ),
+    from: mailText(
+      isSenderAddress,
+      "from must be a plain e-mail address in ASCII characters, with no display name",
+    ),
+    password_ref: secretRef,
+  },
+  { error: "mail_server must be an object with host, port, user, from and password_ref" },
+);
+
 const alerts = z.strictObject({
   channel: z.literal("email", { error: "channel must be email" }),
   to: z.email({ error: "to must be a valid e-mail address" }),
@@ -498,6 +563,8 @@ const alerts = z.strictObject({
     MAX_IMPORT_AGE_DAYS,
     "import_max_age_days must be an integer from 1 to 3650",
   ).default(DEFAULT_IMPORT_MAX_AGE_DAYS),
+  // No default: null and {} are rejected, never read as "no mail server" (T162).
+  mail_server: mailServer.exactOptional(),
 });
 
 /**

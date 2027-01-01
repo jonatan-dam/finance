@@ -28,6 +28,7 @@ export type {
   LoanConfig,
   LoanDetection,
   LoanRate,
+  MailServerConfig,
   PaymentHolidayConfig,
   PendingMatchOverride,
   PlannerBaselineConfig,
