@@ -35,7 +35,7 @@ Written before T195. Where the section of T195 says something else, the section 
 - [ ] **After every result** of these tests the connection is closed and no timer is left, and the result has no field but `kind` and `reason`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** tests for EM13 to EM18 (commit "T196: hand-off tests"). Every test passes on the present code, so no repair task is needed. No code, SPEC, approved test, helper or existing fixture changed.
 - **Next step:** the tests gate.
 - **Failing checks:** none from this task. `pnpm test` fails in this session on 9 tests of B11 and B14 (`src/actual-sync/create-client.offline-budget.test.ts` and `create-client.download.test.ts`), also when these two files run
