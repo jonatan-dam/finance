@@ -78,17 +78,18 @@ For the follow-up task that builds `projectTax`. Q1 to Q31 are in § Synthetic e
 - [ ] TP12 Property tests (fast-check) check every projection invariant of `src/tax/SPEC.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** merge gate: status written as merged
-- **Done:** `src/tax/SPEC.md` § Projection with TP1 to TP12, invariants, examples Q1 to Q31, config options, § Out of scope and § Open questions; the rules in the
+- **Phase and state:** spec phase done again, after round 1 of the merge gate (M2). Ready for the gate.
+- **Repaired after round 1 of the merge gate (M2):** the table in § Config options of `src/tax/SPEC.md` missed `loanOf` in `tests/helpers/stored-baseline.ts`. It now has four files and seven objects,
+  and says what the other typed loans are copies of. The config follow-up task also corrects two sentences in `src/loans/SPEC.md` (T153). TP1 to TP12 are unchanged. Commit "T157: hand-off spec".
+- **Done before:** `src/tax/SPEC.md` § Projection with TP1 to TP12, invariants, examples Q1 to Q31, config options, § Out of scope and § Open questions; the rules in the
   module's `CLAUDE.md`; nine placeholder facts in `data/facts.json`. Commit "T157: hand-off spec".
-- **Repaired after round 1 of the spec gate (S6):** § Config options of `src/tax/SPEC.md` now names the three approved test files that the two new config keys make wrong, with the line that each
-  object gets, and the one list of defaults in `src/config/SPEC.md`. § Projection (T157) and § Out of scope point to it. The criteria TP1 to TP12 are unchanged.
-- **Not compared:** the specs that were merged to `main` after this branch started (T153, T158 and T159). Reading that difference was refused in this session. T153 changes `src/loans/SPEC.md` too, so
-  check after the update of the branch that both use the same words for the user's own share of a loan.
-- **Next step:** the spec gate. After the merge, have the facts checked: `pnpm task facts <id>` for `tax.yearly_tax.standard_deduction_rule`, `tax.yearly_tax.ordinary_income_rule`,
+- **Repaired after round 1 of the spec gate (S6):** § Config options of `src/tax/SPEC.md` names the approved test files that the two new config keys make wrong, with the line that each
+  object gets, and the one list of defaults in `src/config/SPEC.md`. § Projection (T157) and § Out of scope point to it.
+- **Compared with T153 in this session:** only what `src/loans/SPEC.md` says about a shared loan. T158 and T159 were not compared with this section.
+- **Next step:** the gate. After the merge, have the facts checked: `pnpm task facts <id>` for `tax.yearly_tax.standard_deduction_rule`, `tax.yearly_tax.ordinary_income_rule`,
   `tax.yearly_tax.national_insurance_rule` and `tax.yearly_tax.bracket_tax_rule`, which the function waits for. Then `tax.yearly_tax.rounding`, `tax.interest_deduction.timing`,
   `tax.interest_deduction.loan_fees`, `tax.interest_deduction.joint_loans` and `tax.holiday_pay.base`. The follow-up tasks are in § Out of scope, in their order; the config fields can be built at once.
-- **Failing checks:** in the first spec session only B11 and B14 of `src/actual-sync` (9 tests), which are known to fail inside the AI sandbox. The repair changed text only, and the tests were not run again.
+- **Failing checks:** in the first spec session only B11 and B14 of `src/actual-sync` (9 tests), which are known to fail inside the AI sandbox. The two repairs changed text only, and the tests were not run again.
 - **Not computed:** the examples Q1 to Q31 were worked out by hand, because this role may not write a script [L]. The tests phase of the follow-up task confirms them and stops if one differs.
 - **Files changed:** `src/tax/SPEC.md`, `src/tax/CLAUDE.md`, `data/facts.json`, `docs/STATUS.md`, this file.
 
@@ -123,6 +124,9 @@ Decided in the spec phase, in an unattended run:
 - Union fees, commuting and IPS are left out of the first version and named in the result. The 2027 limit for union fees is unknown too. [U]
 - For 2027 the withholding stays unknown until two facts for that year exist, also with a percentage card. [V] (read in `src/tax/rules.ts`) No change here, because § Withholding is not in this task.
 - 12 criteria in one follow-up task: the tax and the withholding share the inputs, the reasons and the result. [U]
-- The two config keys are always present in the types, as with T099 and T142, and not optional. So six objects in three approved test files get one line each, in the config follow-up task;
-  § Config options names them. [V] (searched for every use of `TaxConfig` and `LoanConfig` in the tests and helpers; not type checked, because this role writes no code)
+- The two config keys are always present in the types, as with T099 and T142, and not optional. So seven objects in four approved test files get one line each, in the config follow-up task;
+  § Config options names them. [V] (searched for every object that sets the required keys `balance_tolerance_ore` or `card_interest_ore`, and read what every other typed loan is copied from; not type
+  checked, because this role writes no code)
+- The year-end check of loans (T153) keeps the amounts of the whole loans and does not use the new share. Only the two sentences of `src/loans/SPEC.md` that say that the config has no such field
+  change, in the config follow-up task. [U]
 - No ADR: nothing here changes an accepted decision, host, port, secret or dependency. [V]

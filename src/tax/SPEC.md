@@ -1110,19 +1110,23 @@ Projection (T157). None of these fields exists yet; a follow-up task adds them t
 - In the amounts, null means unknown and 0 is a known amount. They are required in the object, so that a forgotten or misspelled one is an error of the config and not a guess.
 - The two defaults are null, so a config from before stays valid. The loader always returns both keys: `TaxConfig` gets
   `projection: TaxProjectionConfig | null`, and `LoanConfig` gets `own_interest_percent: Rate | null`. `src/config` exports the new type.
-- What the two keys make wrong, for the config task. Both keys are required in the types, so three approved test files stop type checking, as with T099 (TI1)
-  and T142 (BT1) in `src/config/SPEC.md`. In its tests phase each of these objects gets one line, and nothing else in the three files changes:
+- What the two keys make wrong, for the config task. Both keys are required in the types, so four approved test files stop type checking, as with T099 (TI1)
+  and T142 (BT1) in `src/config/SPEC.md`. In its tests phase each of these seven objects gets one line, and nothing else in the four files changes:
 
   | File | Objects | Line |
   |---|---|---|
   | `src/tax/withholding.card.test.ts` | what the helpers `tableTax` and `percentTax` return | `projection: null,` |
   | `tests/helpers/schedule-from-config.ts` | `LOAN_F` and `LOAN_Q` | `own_interest_percent: null,` |
   | `tests/helpers/schedule-input.ts` | `LOAN_S` and `LOAN_P` | `own_interest_percent: null,` |
+  | `tests/helpers/stored-baseline.ts` | what the helper `loanOf` returns | `own_interest_percent: null,` |
 
-  The other typed loans in the tests are copies of these four, `tests/helpers/tax-card-gap.ts` uses only four fields that exist, and all other configs go through the loader.
-  So no other approved test, helper or fixture changes, and `fixtures/config/valid.json` stays without the new fields. If another approved test fails, the phase
+  These five loans are the only typed ones that are written out in full. Elsewhere `balance_tolerance_ore`, which the type requires, is set only on a copy or in the input of the loader.
+  The other typed loans in the tests spread one of the five or come from the loader (`LOAN_1` and `LOAN_2` of `tests/helpers/baseline-data.ts` are made by `loanOf`).
+  `tests/helpers/tax-card-gap.ts` uses only four tax fields that exist, and all other tax sections go through the loader. So no other approved test, helper or fixture changes, and `fixtures/config/valid.json` stays without the new fields. If another approved test fails, the phase
   stops and reports it. In `src/config/SPEC.md`, the defaults listed for the synthetic loan example (§ Synthetic examples) get `own_interest_percent = null`.
   No import list changes: `src/tax` may already import `src/config`.
+- The config task also corrects two places in `src/loans/SPEC.md` that the new field makes out of date: § A shared loan ("The config has no field for a share") and the line under
+  "Not planned" about a config field for a share. The year-end check does not use the field: its amounts stay those of the whole loans, with `amountsOf`.
 - No other rule: `as_of` is not compared with the clock or the income year, and `Mh` may be above `M`.
 - The amounts belong to `tax.income_year`, as those of the tax-card gap do. The app cannot see that they are from the year before, but it shows `as_of`.
 - Used from existing options: `tax.income_year`, `tax.finnmark_zone`, `tax.holiday_pay_rate`, `tax.expected_interest_ore` and those of the card.
@@ -1166,7 +1170,7 @@ Not planned here for the tax-card gap:
 Projection. Later work, in the order in which it must be built:
 
 - Follow-up task: Config: the amounts for the tax projection and the own share of a loan's interest (by § Config options, which also
-  lists the three approved test files that get a line)
+  lists the four approved test files that get a line, and the two places in `src/loans/SPEC.md` to correct)
 - Follow-up task: Tax: project the tax and the withholding of a year (TP1 to TP12). It needs the config fields, and the first four facts of
   § Rules that are not in data yet, checked.
 - Follow-up task: Read the loan interest of a year for the tax projection (spec, then code). By § Loan interest of the year. The spec decides which module it belongs
