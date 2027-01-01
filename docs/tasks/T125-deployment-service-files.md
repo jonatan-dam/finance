@@ -63,21 +63,13 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, done. The tests are written and proven; the runner repeats the proof before the tests gate.
-- **Done:** the tests, in the commit `T125: hand-off tests`:
-  - `src/deployment/systemd-files.test.ts`: DP1 to DP12, one `describe` for each criterion.
-  - `src/deployment/systemd-files.properties.test.ts`: the three invariants that § Invariants gives to property tests: filling in the placeholders,
-    the order of the three services, and what each timer reaches.
-  - `tests/helpers/deployment.ts`: reads and parses the files for both; no test of its own.
-- Proof: 138 tests in 2 files pass with the throwaway implementation. Shown to fail: 138 on the stubs, 0 on 70 deliberate faults, 0 by the type check
-  only. Not checked (names that existed before): 0. Slow (over 1 s): none. ("On the stubs" is here: without the files. The 0 counts only tests
-  that the stubs had not shown to fail. A test noticed each of the 70 faults.)
-- The third session changed no test. `.scratch/` was gone, so it wrote the proof files again from the SPEC and ran the proof, with the result above.
-- **Next step:** the tests gate, then the plan phase for the seven files in `src/deployment/systemd/`.
-- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 new tests fail until the seven files exist, as intended. In the third session `pnpm typecheck`,
-  `pnpm lint`, `pnpm fixtures:check`, `pnpm secrets:scan` and `pnpm public:check` pass, and so does the format check of the three test files; the format check of
-  the whole repository was not run.
-- **Files changed:** the three files above, `docs/STATUS.md`, this file; in the second and third session only the last two.
+- **Phase and state:** plan, done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T125-plan.md` (3 steps, no open questions), in the commit `T125: hand-off plan`. Before it, in `T125: hand-off tests`, the
+  approved tests: `src/deployment/systemd-files.test.ts`, `src/deployment/systemd-files.properties.test.ts` and `tests/helpers/deployment.ts`.
+- **Next step:** the plan gate, then the implement phase: step 1 of the plan, the four service files in `src/deployment/systemd/`.
+- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 tests of `src/deployment` fail until the seven files exist, as intended. `pnpm typecheck` and
+  `pnpm lint` pass. The other parts of `pnpm check` were not run in this session, which changed only text in `docs/`.
+- **Files changed:** `docs/tasks/T125-plan.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T124 and adds only what is missing for a test. [U]
@@ -86,6 +78,12 @@ Not in this task:
 - The tests read the files and need no systemd, because the machine that runs the checks may not have it. A check with systemd's own tool is
   part of the check by hand. [U]
 - One test makes sure that no file starts the restore program, because only a person may do that. [U]
+
+Decided in the plan phase:
+
+- The 31 common lines are written out in each of the four services. A shared drop-in would be an eighth file, which DP1 refuses. [U]
+- The implement phase runs `pnpm vitest run src/deployment` after each step, because `pnpm check:fast` can pass without these tests: they read the
+  files from disk and do not import them. [L]
 
 Decided in the tests phase:
 
