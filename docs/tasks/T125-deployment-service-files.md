@@ -63,24 +63,21 @@ Not in this task:
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests, blocked. The tests are written and proven, but the runner refuses the proof, because it started before #315 and has the older
-  check in memory. Only a new start of the runner solves that; see the OWNER line under Decisions.
+- **Phase and state:** tests, done. The tests are written and proven; the runner repeats the proof before the tests gate.
 - **Done:** the tests, in the commit `T125: hand-off tests`:
   - `src/deployment/systemd-files.test.ts`: DP1 to DP12, one `describe` for each criterion.
   - `src/deployment/systemd-files.properties.test.ts`: the three invariants that § Invariants gives to property tests: filling in the placeholders,
     the order of the three services, and what each timer reaches.
   - `tests/helpers/deployment.ts`: reads and parses the files for both; no test of its own.
-- Proof: 138 tests in 2 files pass with the throwaway implementation. Shown to fail: 138 on the stubs, 0 on 61 deliberate faults, 0 by the type check
+- Proof: 138 tests in 2 files pass with the throwaway implementation. Shown to fail: 138 on the stubs, 0 on 70 deliberate faults, 0 by the type check
   only. Not checked (names that existed before): 0. Slow (over 1 s): none. ("On the stubs" is here: without the files. The 0 counts only tests
-  that the stubs had not shown to fail. A test noticed each of the 61 faults.)
-- The second session changed no test. It ran `pnpm test:prove` again, with the result above, and looked for the cause of the refusal.
-- **Next step:** the owner answers the OWNER line. Then a fresh session of the tests phase runs `pnpm test:prove`. If it passes, the tests need no change and the
-  session ends as done; then come the tests gate and the plan phase for the seven files in `src/deployment/systemd/`. The runner deletes `.scratch/` when it starts
-  another phase, also one of another task; if it is gone, that session first writes the proof files again from the SPEC.
-- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 new tests fail until the seven files exist, as intended. `pnpm typecheck` and
-  `pnpm fixtures:check` pass in the second session; `pnpm lint` and `pnpm public:check` passed in the first. `pnpm format:check` gave one error in the first
-  session, for a file that the sandbox puts in the directory and that is not in the repository; it named no file of this task.
-- **Files changed:** the three files above, `docs/STATUS.md`, this file; in the second session only the last two.
+  that the stubs had not shown to fail. A test noticed each of the 70 faults.)
+- The third session changed no test. `.scratch/` was gone, so it wrote the proof files again from the SPEC and ran the proof, with the result above.
+- **Next step:** the tests gate, then the plan phase for the seven files in `src/deployment/systemd/`.
+- **Failing checks:** `pnpm test`, and so `pnpm check`: the 138 new tests fail until the seven files exist, as intended. In the third session `pnpm typecheck`,
+  `pnpm lint`, `pnpm fixtures:check`, `pnpm secrets:scan` and `pnpm public:check` pass, and so does the format check of the three test files; the format check of
+  the whole repository was not run.
+- **Files changed:** the three files above, `docs/STATUS.md`, this file; in the second and third session only the last two.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T124 and adds only what is missing for a test. [U]
@@ -98,8 +95,11 @@ Decided in the tests phase:
 - For "each `/` belongs to a path that starts with a placeholder" (DP12), a path is an unbroken run of the characters that a path may hold,
   without a leading `-`. `Description=` is a directive, so a text such as `import/push` there is refused. [U]
 
-OWNER: Will you stop the task runner that is running now, start it as a new process, and unblock T125? It started before #315 and still has the older check in memory, so it refuses the proof of the tests, which passes with the script of this branch. Recommended: yes. First `pnpm task stop` and wait until it has ended, then `pnpm task unblock T125`, then `pnpm task auto` again. Unblocking while the old process goes on does not solve it. No file has to change.
-
+- The question to the owner of 2026-12-29, to restart the task runner and unblock this task, is closed here, because the runner has started the tests phase again. That
+  the runner itself is a new process was not checked. If it refuses the proof once more with the same reason, the remedy is the same: `pnpm task stop`, wait until it
+  has ended, `pnpm task unblock T125`, then `pnpm task auto`. [U]
+- `main` is ahead of this branch and has the SB1 route in the import command (T186). Its changes leave DP1 to DP12, `config/example.json`, `package.json` and the proof script
+  as they are here. Its SPEC gives that route 124 s after a stop signal, so `TimeoutStopSec=30min` still fits. Compared with the local `main` on 2027-01-01. [V]
 - Why the question: the runner said that `.scratch/impl` may hold implementation files only and named the seven files of the SPEC. `isCode` in
   `scripts/prove-tests.mjs` accepts those paths since #315, and `pnpm test:prove` in this branch passes with the same files. Run on 2026-12-29. [V]
 - The cause: `scripts/task.mjs` loads that script once, when the runner starts. The lock file of the runner gives 2026-12-28 17:46 UTC as its start, and #315 is
