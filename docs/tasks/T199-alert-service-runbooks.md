@@ -45,13 +45,25 @@ Not in this task:
       passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan: done, ready for the plan gate
+- **Done:** `docs/tasks/T199-plan.md` (7 steps, no open question). The two runbooks are not changed yet.
+- **Next step:** the plan gate, then the implement phase from step 1 of the plan.
+- **Failing checks:** none known from this phase, which changes no code. `docs/STATUS.md` § Known limits names the tests that fail in the AI sandbox only.
+- **Files changed:** `docs/tasks/T199-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - One task for both runbooks, because they link to each other and would contradict each other in between. [U]
 - The risk is security, because the text tells how a secret is handled and what a service may do. The task changes text only. [U]
 - The SPECs are followed as they are when this task runs. When a SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The two gaps in the install guide are also named in the task file of T194, under Follow-ups. [V] (read there on 2027-01-01)
+
+Decided in the plan phase:
+- The guide advises to take the example `alerts.mail_server` out of the instance config until the check by hand of the alert command is done. Until then the alert command refuses and contacts nobody. [U]
+- Someone with the older files repeats the steps for the services with the test paths first, because the new service needs its check by hand too, and copies all eight files: `finance.target` and `finance-backup.service` changed as well. [U]
+- The alert runbook now says to keep the test secret with the mail password until the check of the services is done, because H12 of `src/deployment/SPEC.md` needs it. Before, it said to remove it after the first check. [U]
+- After a refused login the runbook names `finance.timer`, and as the other way taking `alerts.mail_server` out of the config, which keeps the imports running. [V] (both read in `src/deployment/SPEC.md` § Alerts without mail settings on
+  2027-01-01)
+- The guide does not offer to leave `finance-alert.service` out of the copies for someone who wants no alerts, because the SPEC says that this was not tried. [U]
 
 ## Before first use
 - The user of the app follows the changed steps once on a test machine or in a virtual machine with a test config and synthetic data, and notes every step that is missing or wrong, in generic words.
