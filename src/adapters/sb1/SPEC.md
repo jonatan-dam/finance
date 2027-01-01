@@ -1227,12 +1227,12 @@ Tests use the stand-ins of § Acceptance criteria of fetching, and a fake server
 - [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
 - [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
 - [ ] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
-- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options, `give` shows an address, and the import sends its requests.
+- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options (Q5 and Q6, as changed below), `give` shows an address, and the import sends its requests. Each of the four facts that are still needed gives an error as before (SL14, as changed below).
 - [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
-**Approved tests that change.** The tests phase of the code task changes only these, titles and comments included. No check gets weaker: an account with items that gave a complete line before still gives one, because the
-fake bank now has older items. The one exception is the case with `max_retries` 1 and a 503, named below.
+**Approved tests that change.** The tests phase of the code task changes only these, titles and comments included. The checks of the row limit itself go with that option. No other
+check gets weaker: an account with items that gave a complete line before still gives one, because the fake bank now has older items. The one exception is the case with `max_retries` 1 and a 503, named below.
 
 The fake bank `Sb1Bank` of `tests/helpers/import-command-sb1.ts` answers a request for transactions over more than 366 days with a list that has more items than that of the window, unless a test sets another answer. So an
 account with items is complete, and it costs one request and one line `call transactions, status 200, attempt 1` more, after its balance. An account with an empty list, such as `acc-002`, or whose answer has errors costs none.
@@ -1241,7 +1241,8 @@ account with items is complete, and it costs one request and one line `call tran
 |---|---|
 | `src/adapters/sb1`: `sb1.reader.options`, `.types`, `.requests`, `.stored`, `.errors`, `.properties`, `.secrets`; `sb1.parse.types`, `.shape`, `.batch`, `.properties`, `.secrets` | no option and no parameter `rowLimit`; the new stored text, reason and member `requests`; the new bound on the requests for transactions. An answer with errors has no reason `not-shown` |
 | `src/adapters/sb1/sb1.wiring.test.ts`; `sb1.invariants.test.ts` | the list of names with types has `Sb1RequestCount` (CL9); `TECHNICAL` may grow by 366 |
-| `src/consent-command`: `sb1-reader-options.test.ts` (Q1, Q5, Q6, the forms and the property); `sb1-give.failures.test.ts` (W14, through its helper) | `row_limit` is not read; W14 uses `api.base_url` |
+| `src/consent-command/sb1-reader-options.test.ts` | Q1: no row limit in the options or in the title. Q5 and Q6: the options of Q1, and no error. "Takes a row limit of 1 and one of 9 digits" goes, and the row limit leaves the list of wrong forms and the property on any texts. "Each fact" and "no error holds a part of the value" go over the four needed facts. "With two failing facts" counts 6 pairs, not 10 (SL14) |
+| `src/consent-command/sb1-give.failures.test.ts` | nothing in the file itself. Its W14 comes from `tests/helpers/consent-sb1-give.ts`, which uses `api.base_url` |
 | `src/import-command/run.sb1.examples.test.ts` | IX1, IX5 and "the same setup without bank-b": the new call line; IX1 also the list of requests. IX3: only the scope is unknown. IX4: the result of IX1. IX6: its calls are those without the new line, because the answer has errors. IX12: the new call line and four requests |
 | `src/import-command/run.sb1.import.test.ts` | IB2 and IB3: the new call line, also where a second refresh comes between the accounts; the list of requests and periods, where `K-1` is also asked for from 2024-12-09. With `max_retries` 1 and one 503, `acc-001` is now `incomplete not-shown` and the code is 2 (C7). IB8, "each reason of a real answer": one answer with `errors skipped`, and one with `not-shown skipped` whose longer period has no more items |
 | `src/import-command/run.sb1.codes.test.ts` | the new call line in the cases on `account-not-listed`, `not-linked`, `access-stored-invalid`, `consent-expired` for a part, and the end that passes after a refresh, where `SB1_CALLS.slice(0, 3)` becomes the first four. Every line with `done(` and every exit code stays |
@@ -1251,14 +1252,16 @@ account with items is complete, and it costs one request and one line `call tran
 | `src/import-command/output.sb1.test.ts` | the name `not-shown`. Its list with all three reasons stays, because that function takes any list |
 | `src/ingest/sb1-route.parse.test.ts`, `sb1-route.secrets.test.ts` | the new text and reason; "every reason at once" becomes one answer with `errors skipped` and one with `not-shown skipped` |
 | the other `src/ingest/sb1-route.*.test.ts` | only where they write a stored text or a whole answer of the reader themselves: the days in the text, and `requests` |
-| `tests/helpers/import-command-sb1.ts` | the fake bank as above; the facts without the row limit; `SB1_CALLS` with the new line for `acc-001`; `leaveResponse` with the days of its own window in the stored text |
-| `tests/helpers`: `sb1-reader.ts`, `sb1-parse.ts` (`stored` takes `longer`, `others` and the days), `sb1-route.ts`, `consent-sb1.ts`, `consent-sb1-give.ts`, `import-command.ts` (the reasons in the form of a line); `fixtures/adapters/sb1/fetching.json`, `fixtures/consent-command/sb1.json` | the new options, facts, text, reason and member |
+| `tests/helpers/import-command-sb1.ts` | the fake bank as above; the facts without the row limit; `SB1_CALLS` with the new line for `acc-001`; `leaveResponse` with the days of its own window in the stored text, and `longer` 100, so that IX11 stays complete |
+| `tests/helpers/consent-sb1.ts` | `api.row_limit` leaves `READER_NEEDED_KEYS`, which then has four facts, and the comment that counts them. A test can still add that fact to a facts file, for Q5, Q6, IX4 and CL8 |
+| `tests/helpers`: `sb1-reader.ts`, `sb1-parse.ts` (`stored` takes `longer`, `others` and the days), `sb1-route.ts`, `consent-sb1-give.ts`, `import-command.ts` (the reasons in the form of a line); `fixtures/adapters/sb1/fetching.json`, `fixtures/consent-command/sb1.json` | the new options, facts, text, reason and member |
 
 **These stay as they are**, and have to pass after the code task:
 
 - The tests of T189, `src/reconcile/sb1-route.*.test.ts`, with BV1 to BV9 of `src/reconcile/SPEC.md`. `sb1-route.commands.test.ts` (BV5 to BV8) runs the real import through `tests/helpers/sb1-balance-chain.ts`, and expects
   complete lines and balances of later days that are compared. Both still hold: that helper, which stays too, sets only the answer for the window, and `Sb1Bank` answers for the longer period. In BV7 the answer of the
   third day has errors, so its line still ends in ` incomplete errors`, without a second reason. When one of these tests fails, the code task stops and reports it.
+- The other tests of `src/adapters/sb1` and `src/consent-command`: they use an empty list, another part of the answer, or facts and options without looking at the row limit. Only the helpers and fixtures below them change.
 - `src/import-command/run.sb1.secrets.test.ts`: "a complete import" still gives 0, by the fake bank. `entry.sb1.test.ts`: it sends no request for transactions.
 - `src/ingest/incomplete-answer.*.test.ts`, and PX4 in `src/ingest/SPEC.md`: they use `row-limit` as an invented reason of a stand-in route.
 
@@ -1269,18 +1272,26 @@ No import list changes: the modules import what they import today.
 | Place | What holds instead |
 |---|---|
 | § Types of fetching, § Requests and answers, § What is stored, § Incomplete answers, § Facts and options of the reader, SF1, SF2, SF6, the setup of the examples, G1, G2, G6 | no `rowLimit` and no `&rowLimit=`; the new text of `pages`. The text of G6 is `{"longer":null,"others":null,"lists":[{"as":"first","from":"2026-03-01","to":"2026-03-31","answer":` + body + `}]}` |
+| § Requests and answers, `fetchAccount`: "First the transactions, then the balance", and "Nothing else in it is checked" | the longer period can come after the balance. To decide on it, the reader looks at the errors of the first list, and at the number and the days of its items. That changes neither the stored body nor which result it gives: the answer is still judged when it is parsed |
+| SF2, G2, SF11 | the two requests of G2 are those for an empty list (CL3). An extra request has its own log entry, with `op` "transactions" and `attempt` 1 (CL9) |
 | § Requests and answers, Number of requests; the comment on `fetchAccount` ("Two requests, plus retries"); SF10; the last two invariants of fetching | for transactions at most the higher of `maxRetries` + 1 and 2, the extra request included. The body is stored unchanged in the text above, without a row limit |
 | LT12, SF12 and SP11, the lists of names | they are read together with CL9 |
 | § Open questions of fetching, the row limit | this section |
 | § Types of parsing and profiles (`Sb1Incomplete`), § What the parser says of an incomplete answer, § Parsing (Shape), SP1, SP7, the first invariant of parsing, the setup of its examples, P1, P7 | `not-shown` in place of `row-limit`, and the shape above. In P1 to P7 the stored text has `longer` 100 and `others` null. In P7 "`rowLimit` 2" becomes `longer` 2. Its last row becomes two: with errors and an item with the status `X` `["errors","skipped"]`, and without errors, with that item and `longer` 1, `["not-shown","skipped"]` |
 | `src/adapters/sb1/CLAUDE.md`, the three lines that name the row limit | what is stored with the answer, when an answer is never complete, and which facts arrive through options |
-| `src/consent-command/SPEC.md` § Options of the reader, the setup of its examples, Q1, Q5, Q6, W14, and its open questions | no `rowLimit`; W14 is the same with `api.base_url` "unknown" |
+| `src/consent-command/SPEC.md` § Options of the reader: the row `rowLimit`, and "Nothing can be fetched while the row limit is unknown" | both go |
+| the same file, the setup of Q1 to Q8, Q1, Q5 and Q6 | the setup has no `row_limit`, and Q1 gives the four values of the facts without `rowLimit`. Q5: `row_limit` is added as "unknown": as Q1. Q6: it is added as `0`, `03` or `1.5`: as Q1 |
+| the same file, SL14: "each of the first five facts" | each of the first **four** facts. The fifth in the table is then `account_id_stable`, which is never an error (Q3). The rest of SL14 stays |
+| the same file, W14 | the same with `api.base_url` "unknown" |
+| the same file, its open questions: "Of the first five in § Options of the reader only `api.row_limit` is [?]. It stops `give` too" | none of the four needed facts is unknown, and none stops `give` |
 | `src/import-command/SPEC.md` § One SB1 bank, With the facts of today; § Lines and exit codes of the SB1 route, the reasons; its open questions | the fact is not read; `not-shown` in place of `row-limit` |
+| the same file, IB4: "IX3 and IX4 give the named lines" | only IX3 is a problem of step 2; IX4 is a usual import. The needed facts of the reader are four |
+| the same file, "Not a test" below IB12: "once the two facts are known" | the condition goes: the login scope has a value, and the row limit is not needed. The try before first use stays |
 | `src/import-command/SPEC.md` § Stop signal on the SB1 route | the formula holds for `max_retries` of at least 1. With 0 one `request_timeout_ms` is added |
-| `src/import-command/SPEC.md` § Synthetic examples of the SB1 route: the setup, "SB1 calls", IX1, IX3 to IX6, IX12 | the facts have no row limit, and the bank has more, older items of `acc-001`, which are never imported. "SB1 calls" has one more `call transactions, status 200, attempt 1` after the first pair, and IX12 shows the first four lines. IX6 has the calls without that line. IX3 has only the scope unknown. In IX4 the row limit is unknown, and the result is that of IX1 |
+| `src/import-command/SPEC.md` § Synthetic examples of the SB1 route: the setup, "SB1 calls", IX1, IX3 to IX6, IX11, IX12 | the facts have no row limit, and the bank has more, older items of `acc-001`, which are never imported. "SB1 calls" has one more `call transactions, status 200, attempt 1` after the first pair, and IX12 shows the first four lines. IX6 has the calls without that line. IX3 has only the scope unknown. In IX4 the row limit is unknown, and the result is that of IX1. In IX11 the stored answer has `longer` 100, and the result stays |
 | `src/ingest/SPEC.md` § Quota (the table), § What is stored, and what is shown, § Parsing on the SB1 route, § Notes for the import command (the longest time), the setup of the examples of the SB1 route, RX3 | the numbers of § Requests above; the new text; `not-shown` in place of `row-limit`, in RX3 with `longer` 1 |
 | `src/reconcile/SPEC.md` § Acceptance criteria on the SB1 route, the setup of BV5 to BV8 | nothing in BV5 to BV8. The setup gets what T190 has noted there: the bank also has older items |
-| `docs/runbooks/sb1-personal-client.md`: the needed facts and the text below them, the reasons, and the question about the row limit | the login scope has a value, and the row limit is not needed. `not-shown` is explained: a quiet account can have it for long, and a `max_retries` of at least 2 leaves room for a retry and the extra request |
+| `docs/runbooks/sb1-personal-client.md`: the status line ("while two facts are unknown"), the needed facts and the text below them, the reasons, and the question about the row limit | the login scope has a value, and the row limit is not needed. `not-shown` is explained: a quiet account can have it for long, and a `max_retries` of at least 2 leaves room for a retry and the extra request |
 
 The fact `sb1.personal_client.api.row_limit` stays in `data/facts.json` as a record that the documentation has no value. No code reads it then, and a later facts session can take away its `next_check`.
 
