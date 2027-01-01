@@ -51,12 +51,13 @@ From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts.
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan, done. `docs/tasks/T204-plan.md` is ready for the plan gate: three steps, all in `src/ingest/sb1-route.ts`, and no open questions.
-- **Done:** the plan ("T204: hand-off plan"). Before it: the tests for OM1 to OM10, OX1 to OX8 and the five invariants ("T204: hand-off tests"), and the spec phase, which found no gap ("T204: hand-off spec").
-- **Next step:** the plan gate, then the implement phase: step 1 of the plan.
-- **Failing checks:** `pnpm test` has 66 failures: the 57 tests that wait for the code of this task, and the 9 tests of B11 and B14 in `src/actual-sync` that fail in the AI sandbox only. The type check, lint and format were not run
-  in the plan phase, which changed documents only.
-- **Files changed in the plan phase:** `docs/tasks/T204-plan.md`, `docs/STATUS.md`, this file.
+- **Phase and state:** implement, done. The three steps of `docs/tasks/T204-plan.md` are built, without a deviation.
+- **Done:** "T204: pass the longest answer for other accounts to the SB1 reader" (step 1) and "T204: act on the error of the extra request in the SB1 route" (step 2). Step 3 was the full check.
+- **Next step:** the code review and the security pass of the branch.
+- **Failing checks:** the parts of `pnpm check` were run one by one, because it stops at its first failure. All pass, except two that fail in the AI sandbox:
+  - `pnpm test`: the 9 known tests of B11 and B14 in `src/actual-sync`. All 347 tests of `src/ingest/sb1-route` and `src/import-command/run.sb1` pass.
+  - `pnpm format:check`: the only error is that `.mcp.json`, a placeholder of the sandbox that is not in the repository, cannot be read. `biome ci src tests fixtures` passes.
+- **Files changed in the implement phase:** `src/ingest/sb1-route.ts`, `docs/STATUS.md`, this file.
 
 From the tests phase. Proof: 107 tests in 7 files pass with the throwaway implementation. Shown to fail: 57 on the stubs, 28 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 22. Slow (over 1 s): none.
 
