@@ -74,10 +74,45 @@ Not in this task:
 - The login, its scope and the tokens.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-(filled at the spec gate)
+**First code task: the adapter without the row limit**
+
+- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. `maxRequests` or `othersMost` of −1, 1.5 or `NaN` gives `RangeError` without a request.
+- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`. Without `maxRequests` it sends only the first two.
+- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; and when `sent` has reached `maxRequests`, retries included.
+- [ ] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
+- [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
+- [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
+- [ ] CL7 **Parser, complete or not.** C1 to C3, C5 and C6 give the named `incomplete`. A single list has `not-shown` exactly when it is not whole. `pendingComplete` is false for every incomplete answer.
+- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options, `give` shows an address, and the import sends its requests.
+- [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
+- [ ] CL10 **Invariants.** Property tests check the first four invariants below. Every fixture carries `"_synthetic": true`.
+
+**Second code task: the quota in the route and the import**
+
+- [ ] CQ1 **Share.** `maxRequests` is that of § Quota of cut lists for C8, with retries in `sent`, for a second call after a refused token, with an account without a link, and for `perHour` null, 0 and 1.
+- [ ] CQ2 **Other accounts.** `othersMost` is null for the first account and then the highest `most` of the others, also after an account that failed. A new route starts with null.
+- [ ] CQ3 **After `stoppedBy`.** `rate-limited` gives every later linked account `rate-limited` with its seconds, without a call; `access-refused` gives one new call of `access` for the next account; each other error changes nothing. The account itself keeps both parts.
+- [ ] CQ4 **Bound.** For any answers no extra request is sent when the sum of `sent` is *B* or more, and the sum is never above the bound of "How many".
+- [ ] CQ5 **Fact.** Only the unit `text` and a value `^[1-9][0-9]{0,4}$` of `api.requests_per_hour` give a number. Else `perHour` is null, the bank is not refused, and no line is written about it.
+- [ ] CQ6 **In a run.** After an import of C2 `importedTo` is the end of the window. After one of C3 it stays, the line has ` incomplete not-shown`, and the exit code is 2. With a busier account before it, the account of C6 is complete.
+- [ ] CQ7 **Wiring.** A number in `quota` that is not an integer ≥ 0 gives `RangeError`. SX10 holds with the new members. No new name is exported.
+
+**Third code task: dividing a window**
+
+- [ ] CD1 **Parts.** C4 sends exactly the named requests in that order. A period of 4 days gives two of 3 days; one of 3 days is not divided.
+- [ ] CD2 **Not divided**: a close first list, and a list with fewer than 3 requests left.
+- [ ] CD3 **When it ends.** At a part that is not whole and is close or too short, at `maxRequests`, and at a fault. What arrived before is stored with its `as`. The second round is sent only when all parts are whole and enough requests are left for all of it.
+- [ ] CD4 **Complete.** The parser gives C4 as complete, and `not-shown` when in that text a part is missing, a part is not whole, an `again` is missing, two parts overlap by only one day, or two answers for one period differ in a day and amount.
+- [ ] CD5 **Joined.** An item in two lists is in the batch once, look-alikes of one day as often as in the list that has most. `skipped` is as in § What the parser gives.
+- [ ] CD6 **Changes between the requests.** C7 gives the named result. An item that arrives on the last day after the first list leaves the window complete.
+- [ ] CD7 **Invariants.** Property tests check all invariants below, with a fake server that moves, adds and removes items within A3.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** spec, done; waits for its gate.
+- **Done:** § Cut lists in the SPEC of the SB1 adapter, notes in three other SPECs that point to it, and one placeholder fact. Commit "T190: hand-off spec".
+- **Next step:** the spec gate. Then `pnpm task new` for the three follow-up tasks in § Out of scope of cut lists, in that order, and `pnpm task facts sb1.personal_client.api.requests_per_hour`.
+- **Failing checks:** the whole test suite has 9 failures, all in B11 and B14 of `src/actual-sync`, which fail inside the AI sandbox only (`docs/STATUS.md` § Known limits). `pnpm public:check` passes. `pnpm check` as a whole was not run.
+- **Files changed:** `src/adapters/sb1/SPEC.md`, `src/consent-command/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `data/facts.json`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The first assessment and the recommended rule were reasoned out when this task was written, and not tried. The spec phase checks both. [U]
@@ -89,7 +124,19 @@ Not started.
 - The risk is security, as for the earlier specs of this module: the change is about requests to the bank and stored answers. The rules for money hold too. [U]
 - It does not wait for T189, which adds tests only. If T189 is merged first, the spec also names the tests of T189 that change. [U]
 - No new dependency, outside host, listening port or config option is expected. If the spec phase finds that a decision of the owner is needed, it stops with an `OWNER:` line. [U]
+- A longer period is asked for first, and the window is divided only when that shows nothing: one request instead of two, and its proof needs no joined parts. [U]
+- The recommended rule was not enough by itself: an item that moves to an earlier day between two requests is in neither part. So the undivided parts are asked for again. [U]
+- A longer answer for another account counts only for a list whose items are at most two days apart, which no division can show. Without it a quiet account could stay incomplete for months. It assumes one limit for all accounts. [U]
+- An empty list without errors is complete, because a limit is at least 1. `rowLimit` is no longer sent. [U]
+- The reason `row-limit` becomes `not-shown`. A stored text of the old form gives "shape"; none can exist, so nothing stored is deleted or converted. [U]
+- An extra request is never tried again, and the balance is asked for before it. [U]
+- Extra requests use at most half the hourly quota in one run, so two runs within an hour fit. The route counts, and nothing new is stored. [U]
+- The number comes from the new placeholder fact `sb1.personal_client.api.requests_per_hour` [?]. While it is unknown nothing is refused, and no extra request is sent. [U]
+- The fact `row_limit` stays as a record that no code reads. [U]
+- 24 criteria, divided over three code tasks (10, 7 and 7). Each can be merged on its own: what a part lacks makes a list incomplete, never complete. [U]
+- The rules and examples were worked out by hand and not run. The property tests of the code tasks check them. [U]
 
 ## Before first use
+- By the user of the app, once this is built: one month of a busy account compared with the bank by hand, to see that no item is missing from a list that counted as complete.
 - By the user of the app, with their own access and outside this repository, once this is built: whether the list of an account with few items and that of one with many both become complete within a day or two, and whether the
   bank ever answers `rate-limited`. Only the rule is reported, never the data.

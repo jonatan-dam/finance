@@ -1656,6 +1656,9 @@ later. The route uses the new id in its next call of `access`; the run does not 
 
 ### Quota
 
+**T190:** `src/adapters/sb1/SPEC.md` § Cut lists, Quota of cut lists, adds extra requests, and a number for each run that the route counts (second code task there). From its first code task on, the reason
+`row-limit` is `not-shown`, and the stored text has another form (§ Parsing on the SB1 route, RX3).
+
 The API allows a number of requests an hour for each of its APIs [L] (fact `sb1.personal_client.api.request_limits`). The fact names no limit a day. In one round each of
 the *n* accounts of the bank is fetched once. With *r* = `adapters.sb1.max_retries` it sends (`src/adapters/sb1/SPEC.md` § Requests and answers, Number of requests):
 
