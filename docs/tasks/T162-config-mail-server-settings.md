@@ -85,8 +85,9 @@ issues at some paths means these and no others, all `invalid-schema`.
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** tests phase done; waits for the tests gate.
-- **Done:** the type `MailServerConfig` and the optional field `alerts.mail_server` as interface stubs, and three new test files (commit
+- **Phase and state:** plan phase done; `docs/tasks/T162-plan.md` is ready for the plan gate.
+- **Done in the plan phase:** the plan, with 4 steps and no open questions (commit "T162: hand-off plan").
+- **Done in the tests phase:** the type `MailServerConfig` and the optional field `alerts.mail_server` as interface stubs, and three new test files (commit
   "T162: hand-off tests"):
   - `src/config/config.mail-server.test.ts`: MS2 to MS11, one test per value of the lists (the two longest `host` and `from` values are tested
     together with the first refused one), and from the SPEC text also one issue when `password_ref` equals two other references, and
@@ -96,10 +97,12 @@ issues at some paths means these and no others, all `invalid-schema`.
   - MS1 has no test of its own: no approved test, helper or fixture changed, and the proof runs all other tests too.
   - Proof: 228 tests in 3 files pass with the throwaway implementation. Shown to fail: 214 on the stubs, 14 on 29 deliberate faults, 0 by the
     type check only. Not checked (names that existed before): 0. Slow (over 1 s): none.
-- **Next step:** the tests gate, then the plan phase.
-- **Failing checks:** `pnpm test`: the new tests fail until the rules are built, and two of them until `config/example.json` has the object
-  (MS2). Type check, lint, format and `pnpm fixtures:check` pass.
-- **Files changed:** `src/config/types.ts`, `src/config/index.ts`, the three test files above, `docs/STATUS.md`, this file.
+- **Next step:** the plan gate, then the implement phase, from step 1 of the plan.
+- **Failing checks:** `pnpm test`: 214 of the new tests fail until the rules are built, two of them until `config/example.json` has the object
+  (MS2). Also B11 and B14 (9 tests), which fail inside the AI sandbox only. The type check passes. Lint and the other checks were not run in
+  the plan phase, because no code changed.
+- **Files changed:** in the plan phase `docs/tasks/T162-plan.md`, `docs/STATUS.md` and this file; before it `src/config/types.ts`,
+  `src/config/index.ts` and the three test files above.
 
 ## Decisions and assumptions (with labels)
 - The names, types, rules and defaults come from `src/alerts/SPEC.md` § Config options (T161) and are not chosen again here. If that section leaves one open, the spec phase picks
@@ -130,3 +133,8 @@ Decided in the spec phase, without an interview:
 Decided in the tests phase:
 - Only ASCII letters may be upper case after the `@` of `from`. The property tests therefore also try U+212A, which becomes a `k` in lower case;
   the SPEC allows only ASCII letters there, but no example in MS7 shows this case. [U]
+
+Decided in the plan phase:
+- The mail host name gets a check of its own in `schema.ts`. The check for `planner_web.allowed_hosts` is not reused or changed, because it
+  allows one label, a port and an IPv4 address. [U]
+- The rule "a secret of its own" is a check in `rules.ts`, beside the one for the backup key, so it also runs when other fields have problems. [U]
