@@ -86,7 +86,7 @@ Not in this task:
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, repaired after the gate said no in rounds 1 and 2 (both S6); waits for its gate again.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** § Cut lists in the SPEC of the SB1 adapter (CL1 to CL10), notes in four other SPECs that point to it, and one placeholder fact. The last session changed only the two tables of what changes, CL8 and two of the notes ("T190: hand-off spec").
 - **The repair of S6, round 2:** SL14, its test of 10 pairs and "once the two facts are known" were not named. They are now, each with what holds instead. The row limit, the old reason, the needed facts, the number of requests and the users of
   the SB1 helpers were then searched for again, also in other words, in the SPECs, CLAUDE.md files, runbooks, ADRs, tests, helpers and fixtures. That added IB4, IX11, SF2, G2, SF11, the text on what the reader checks in an answer, the status line of
