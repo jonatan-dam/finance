@@ -45,12 +45,12 @@ Not in this task:
       passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan: done, ready for the plan gate (round 2)
-- **Done:** `docs/tasks/T199-plan.md` (7 steps, no open question). Round 1 of the gate asked for a named command for each criterion. Each of the 12 now has one (C1 to C12 in the plan), with what it must find or no longer find, and the
-  reading beside it. The two runbooks are not changed yet.
-- **Next step:** the plan gate, then the implement phase from step 1 of the plan. Run each search of the plan by itself: a longer chain of commands was refused in this session.
-- **Failing checks:** none known from this phase, which changes no code. `docs/STATUS.md` § Known limits names the tests that fail in the AI sandbox only.
-- **Files changed:** `docs/tasks/T199-plan.md`, this file, `docs/STATUS.md`.
+- **Phase and state:** implement: done
+- **Done:** the seven plan steps, in one commit "T199: the alert service in the install guide and the alert runbook". The fixed texts and the searches for out-of-date text were checked; not every command C1 to C12 was run as written.
+- **Next step:** the reviews and the merge gate.
+- **Failing checks:** `pnpm check` stops in the sandbox: `format:check` cannot read a placeholder file of the sandbox, and the 9 tests of `src/actual-sync` that `docs/STATUS.md` lists fail. `typecheck`, `lint`, `test:tools`, `test:golden`,
+  `fixtures:check`, `secrets:scan` and `public:check` pass; the other 19964 tests pass.
+- **Files changed:** `docs/runbooks/install-linux.md`, `docs/runbooks/alert-mail.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - One task for both runbooks, because they link to each other and would contradict each other in between. [U]
