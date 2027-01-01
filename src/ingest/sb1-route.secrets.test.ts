@@ -9,7 +9,7 @@ import { ACC_2 } from "../../tests/helpers/import-run.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import { ACC } from "../../tests/helpers/ingest.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
-import { item, stored } from "../../tests/helpers/sb1-parse.js";
+import { item, stored, storedAnswer } from "../../tests/helpers/sb1-parse.js";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
 import {
   ACCESS_ERRORS,
@@ -164,7 +164,7 @@ describe("SX10 no error of the parsers holds a marker", () => {
     const { route } = markedRoute();
     const window = SB1.window;
     const results = [
-      ...[MARK, `{"rowLimit":100,"answer":{"transactions":${TEXT}}}`, `[${TEXT}]`].map((page) =>
+      ...[MARK, storedAnswer(`{"transactions":${TEXT}}`), `[${TEXT}]`].map((page) =>
         route.parseTransactions(ACC, { window, pages: [page] }, MARK),
       ),
       ...[

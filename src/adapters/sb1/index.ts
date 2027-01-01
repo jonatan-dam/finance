@@ -27,6 +27,7 @@ export type {
   Sb1Reader,
   Sb1ReaderOptions,
   Sb1ReadError,
+  Sb1RequestCount,
   Sb1Result,
   Sb1SetupError,
   Sb1TransportError,

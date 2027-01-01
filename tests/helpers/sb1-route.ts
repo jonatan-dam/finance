@@ -10,6 +10,7 @@ import type {
   AccountLink,
   Sb1Reader,
   Sb1ReadError,
+  Sb1RequestCount,
 } from "../../src/adapters/sb1/index.js";
 // eslint-disable-next-line no-restricted-imports -- test helpers use the public API of src/config
 import type { IngestConfig } from "../../src/config/index.js";
@@ -60,8 +61,21 @@ export const minutesAfter = (at: Date, minutes: number): Date =>
 /** The JSON text of `date` for a transaction of `day`: midnight in Norway, in winter. */
 export const dateOf = (day: string): string => String(winter(day, "00:00").getTime());
 
+/** `stored` of sb1-parse.ts, with the days of this window; that of the setup unless told otherwise. */
+export const storedFor = (
+  items: Parameters<typeof stored>[0],
+  parts: Parameters<typeof stored>[1] = {},
+  window: Window = SB1.window,
+): string =>
+  stored(items, { from: JSON.stringify(window.from), to: JSON.stringify(window.to), ...parts });
+
 /** The stored text of the `n`th answer of the reader: one item, with an amount of its own. */
-export const textOf = (n: number): string => stored([item({ amount: `-${String(n)}.00` })]);
+export const textOf = (n: number, window: Window = SB1.window): string =>
+  storedFor([item({ amount: `-${String(n)}.00` })], {}, window);
+
+/** What the reader says of its requests when one answer with one item, and one for a longer period, arrived. */
+const REQUESTS: Sb1RequestCount = { sent: 2, most: 100, stoppedBy: null };
+const NO_ANSWER: Sb1RequestCount = { sent: 1, most: null, stoppedBy: null };
 
 // ---- Stand-in for `access` ----
 
@@ -105,13 +119,18 @@ export const arrived = (
       o.transactions === undefined
         ? {
             ok: true,
-            value: { accountId, window: request.window, pages: [o.text ?? textOf(1)] },
+            value: {
+              accountId,
+              window: request.window,
+              pages: [o.text ?? textOf(1, request.window)],
+            },
           }
         : { ok: false, error: o.transactions },
     balance:
       o.balance === undefined
         ? { ok: true, value: { accountId, body: o.body ?? SB1.balance } }
         : { ok: false, error: o.balance },
+    requests: o.transactions === undefined ? REQUESTS : NO_ANSWER,
   };
 };
 
@@ -147,7 +166,8 @@ export function sb1Input(setup: Setup = {}) {
     ((n: number) =>
       grant(`AT-${String(n)}`, minutesAfter(clock.at ?? start, SB1.accessMinutes), SB1.consentId));
   const reader =
-    setup.reader ?? ((request: ReaderRequest, n: number) => arrived(request, { text: textOf(n) }));
+    setup.reader ??
+    ((request: ReaderRequest, n: number) => arrived(request, { text: textOf(n, request.window) }));
   const input: RouteInput = {
     // Neither is async: a stand-in that throws then throws, and does not reject.
     access: (consentId) => {

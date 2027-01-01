@@ -27,7 +27,10 @@ describe("SP11 types of parsing and profiles", () => {
   });
 
   it("the parsed transactions and the rules", () => {
-    expectTypeOf<Sb1Incomplete>().toEqualTypeOf<"errors" | "row-limit" | "skipped">();
+    // The stub still has "row-limit"; that it goes is a test of sb1.cut-lists.types.test.ts.
+    expectTypeOf<Exclude<Sb1Incomplete, "row-limit">>().toEqualTypeOf<
+      "errors" | "not-shown" | "skipped"
+    >();
     expectTypeOf<SkippedItem>().toEqualTypeOf<{
       readonly index: number;
       readonly reason: "status" | "amount" | "currency" | "date";

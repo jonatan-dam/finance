@@ -1,13 +1,12 @@
 {
   "_synthetic": true,
-  "description": "Shared setup of the synthetic examples G1 to G9 in src/adapters/sb1/SPEC.md. Every address, key, token, number and amount is invented; the row limit is not that of the fact.",
+  "description": "Shared setup of the synthetic examples G1 to G9 in src/adapters/sb1/SPEC.md. Every address, key, token, number and amount is invented.",
   "source": "src/adapters/sb1/SPEC.md, Synthetic examples of fetching, setup",
   "options": {
     "baseUrl": "https://api.example",
     "accept": "application/json",
     "accountsRequest": "/syn/accounts?all=true",
     "transactionsRequest": "/syn/transactions?account={account}&from={from}&to={to}",
-    "rowLimit": 3,
     "accountKeyStable": false,
     "maxRetries": 2,
     "retryBackoffMs": 1000,

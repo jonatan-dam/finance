@@ -94,7 +94,7 @@ describe("SX11 the access token in a run", () => {
       ]);
       expect(okOf(await imports.raw(accountId, 1))).toStrictEqual({
         day: DAY,
-        transactions: { window, pages: [textOf(i + 1)] },
+        transactions: { window, pages: [textOf(i + 1, window)] },
         balances: SB1.balance,
       });
     }
@@ -146,7 +146,7 @@ describe("SX11 the access token in a run", () => {
       // The answer takes five minutes, so AT-1 has ended when acc-002 starts.
       reader: (request, n, clock) => {
         clock.at = minutesAfter(MORNING, 5);
-        return arrived(request, { text: textOf(n) });
+        return arrived(request, { text: textOf(n, request.window) });
       },
     });
     expect(outcomes).toStrictEqual([

@@ -18,6 +18,7 @@ import type {
   Sb1Reader,
   Sb1ReaderOptions,
   Sb1ReadError,
+  Sb1RequestCount,
   Sb1Result,
 } from "../../src/adapters/sb1/index.js";
 import { readJson } from "./json.js";
@@ -52,6 +53,21 @@ export const accountsBody = (...entries: readonly string[]): string =>
 
 export const GOOD_ACCOUNTS = accountsBody(READER.entry);
 export const GOOD_TRANSACTIONS = '{"transactions":[]}';
+
+/** The text that is stored for the body of a first list (SPEC.md § What is stored for a cut list). */
+export const storedPage = (
+  body: string,
+  {
+    longer = null,
+    others = null,
+    window = READER.window,
+  }: {
+    readonly longer?: number | null;
+    readonly others?: number | null;
+    readonly window?: RawTransactions["window"];
+  } = {},
+): string =>
+  `{"longer":${String(longer)},"others":${String(others)},"lists":[{"as":"first","from":"${window.from}","to":"${window.to}","answer":${body}}]}`;
 
 // ---- A reader on the stand-in ----
 
@@ -178,7 +194,7 @@ export const PARTS: readonly Part[] = [
     value: {
       accountId: "acc-001",
       window: { from: "2026-03-01", to: "2026-03-31" },
-      pages: ['{"rowLimit":3,"answer":{"transactions":[]}}'],
+      pages: [storedPage(GOOD_TRANSACTIONS)],
     },
     run: async (answers, options = {}, over = {}) => {
       const h = readerHarness({ transactions: answers, options });
@@ -199,6 +215,12 @@ export const PARTS: readonly Part[] = [
     },
   },
 ];
+
+/** What a call reports of its requests for transactions; fails the test when it reports nothing. */
+export function requestsOf(result: AccountFetch): Sb1RequestCount {
+  if (result.requests === undefined) throw new Error("expected the member requests");
+  return result.requests;
+}
 
 /** The good answer of an address. */
 export const goodAnswer = (address: Address): Reply =>

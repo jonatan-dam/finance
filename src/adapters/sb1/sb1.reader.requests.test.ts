@@ -21,7 +21,7 @@ const get = (url: string): HttpRequest => ({
 });
 const ACCOUNTS = get("https://api.example/syn/accounts?all=true");
 const TRANSACTIONS = get(
-  "https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31&rowLimit=3",
+  "https://api.example/syn/transactions?account=key%2F1%3D&from=2026-03-01&to=2026-03-31",
 );
 
 const link = (accountKey: string) => ({ ...READER.link, accountKey });
@@ -46,7 +46,6 @@ describe("SF2 requests", () => {
         accept: "application/vnd.syn.v1+json; charset=utf-8",
         accountsRequest: "/v9/list",
         transactionsRequest: "/v9/items?to={to}&x=1&key={account}&since={from}",
-        rowLimit: 750,
         requestTimeoutMs: 2500,
       },
     });
@@ -61,7 +60,7 @@ describe("SF2 requests", () => {
       timeoutMs: 2500,
     };
     const items =
-      "https://other.example:8443/v9/items?to=2026-03-31&x=1&key=key%2F1%3D&since=2026-03-01&rowLimit=750";
+      "https://other.example:8443/v9/items?to=2026-03-31&x=1&key=key%2F1%3D&since=2026-03-01";
     expect(h.requests).toStrictEqual([
       { ...common, url: items },
       { ...common, url: "https://other.example:8443/v9/list" },
@@ -84,7 +83,6 @@ describe("SF2 requests", () => {
       ["account", accountKey],
       ["from", "2026-03-01"],
       ["to", "2026-03-31"],
-      ["rowLimit", "3"],
     ]);
     expect(url.hash).toBe("");
   });
@@ -175,7 +173,7 @@ describe("SF3 refused before a request: the window", () => {
     const h = readerHarness();
     await fetchAccount(h, { window: { from, to } });
     expect(h.requests[0]?.url).toBe(
-      `https://api.example/syn/transactions?account=key%2F1%3D&from=${from}&to=${to}&rowLimit=3`,
+      `https://api.example/syn/transactions?account=key%2F1%3D&from=${from}&to=${to}`,
     );
   });
 });

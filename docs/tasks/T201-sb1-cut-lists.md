@@ -42,7 +42,23 @@ Not in this task:
 - [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec, done. Ready for the spec gate, round 2.
+- **Phase and state:** tests, in progress (partial). About a third is written; nothing is proven yet, and `.scratch/` does not exist.
+- **Done in the tests phase:** the interface stubs; `sb1.cut-lists.types.test.ts` (new: CL1 and CL9, the types); `sb1.parse.shape` (SP1, CL6), `.batch` and `.properties` (SP7, CL7), `.secrets` (SP11), `.types`; `sb1.reader.types`
+  and `.requests` (SF2, SF3); `src/ingest/sb1-route.parse` (SX9). Helpers: `storedPage` and `requestsOf` in `sb1-reader.ts`; `storedAnswer` and `stored` with `longer`, `others`, `as`, `from`, `to` in `sb1-parse.ts`;
+  `storedFor`, `textOf(n, window)` and `requests` in `sb1-route.ts`.
+- **Next step for the tests phase, in this order:**
+  1. `src/ingest/sb1-route`: `.secrets` and `.run` (two calls of `stored`) still use the days of the adapter's window; use `storedFor` with the window of the request. `.request` has one `textOf(1)` with another window.
+  2. `src/adapters/sb1`: `sb1.reader.options` (the cases `rowLimit` 0 and 1.5 and the entry in `LEAST` go), `.stored` (use `storedPage`; `longer` for bodies with items), `.errors` (the results get `requests`), `.properties`
+     (no row limit, new bound on the requests), `.secrets` (log entry of the extra request); `sb1.wiring` (`Sb1RequestCount` in the list of names). `sb1.invariants` needs no change: `data/` has no 366.
+  3. A new `sb1.cut-lists.*.test.ts` with a fake server (limit, history, order of cutting, changes between requests): CL1 to CL5, CL7 with C1 to C8, CL9, and the four invariants of CL10. Close lists and `others` are not tested yet.
+  4. `src/consent-command/sb1-reader-options`, its helpers and fixture, and CL8; then `src/import-command` with its helpers, all by the table "Approved tests that change".
+  5. The throwaway implementation, the faults, and `pnpm test:prove`.
+- **Failing checks in the tests phase:** tests of `src/adapters/sb1` and `src/ingest` fail on the stubs, as meant for the new text; it was not checked for each one that the reason is right. `pnpm typecheck`, lint of the changed files and
+  `pnpm fixtures:check` pass. The other parts of `pnpm check` were not run.
+- **Files changed in the tests phase:** `src/adapters/sb1/types.ts` and `index.ts`, `fixtures/adapters/sb1/fetching.json`, `tests/helpers/sb1-reader.ts`, `sb1-parse.ts`, `sb1-route.ts`, and the test files named under Done, with
+  `src/ingest/sb1-route.run.test.ts` and `sb1-route.secrets.test.ts`.
+- **For an unattended session:** a shell command that changes folder and then reads a file is denied. Use paths from the root of the repository, without `cd`, and the Edit tool for changes.
+- **State of the spec phase, for reference:** done.
 - **Repair after round 1 (S8):** "Decisions and assumptions" now names every approved criterion that was changed or loosened, each with its reason. No SPEC changed in this session ("T201: hand-off spec, reasons for loosened criteria").
 - **Done:** every row of the table "Approved text that changes" is carried out, except the runbook in the last row (T202). The first session ("T201: hand-off spec") changed the SPECs of `src/adapters/sb1`, `src/consent-command` and
   `src/reconcile`. The second ("T201: hand-off spec, second part") changed those of `src/import-command` and `src/ingest`, copied CL1 to CL10 above, and corrected `docs/STATUS.md`. A search of all SPECs and `CLAUDE.md` files finds the
@@ -53,6 +69,8 @@ Not in this task:
 - **Files changed:** `src/adapters/sb1/SPEC.md`, `src/adapters/sb1/CLAUDE.md`, `src/consent-command/SPEC.md`, `src/reconcile/SPEC.md`, `src/import-command/SPEC.md`, `src/ingest/SPEC.md`, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
+- The stubs in `types.ts` are wider than the SPEC, because the code that the tests phase may not change has to compile: `rowLimit` and "row-limit" are still there, and `requests` is optional. The code task removes the first two and makes
+  the third required. `sb1.cut-lists.types.test.ts` reads the text of `types.ts` and fails until then. [U]
 - Gap closed: a wrong `othersMost` makes `fetchAccount` reject with a `RangeError` before its other checks, and the error holds no value of the call. The section said only "gives `RangeError`". [U]
 - Gap closed: no longer period is asked for when `from` is before `0001-01-01`, because the day 366 days earlier could not be written as `YYYY-MM-DD`. The list then stays `not-shown`. [U]
 - `longer` and `others` are safe integers, as the row limit was in the old form. [U]
