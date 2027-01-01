@@ -1,5 +1,5 @@
 # Copy this file as it is; it has no placeholders. See src/deployment/SPEC.md.
 [Unit]
 Description=Finance: import, then push, then check
-Wants=finance-import.service finance-push.service finance-check.service
+Wants=finance-import.service finance-push.service finance-check.service finance-alert.service
 StopWhenUnneeded=yes

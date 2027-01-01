@@ -1,7 +1,7 @@
 # Copy this file and fill in the placeholders in the copy only. See src/deployment/SPEC.md.
 [Unit]
 Description=Finance: encrypted backup of the store
-After=finance-import.service finance-push.service finance-check.service
+After=finance-import.service finance-push.service finance-check.service finance-alert.service
 RequiresMountsFor=__STORE_DIR__ __BACKUP_DIR__
 
 [Service]
