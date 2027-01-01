@@ -8,8 +8,9 @@
 
 ## When
 
-A consent ends soon or has ended. Renew before the end, so that no fetch is missed. No command sends
-the alert before the end yet, so look up the end with `pnpm finance:consent status`.
+A consent ends soon or has ended. Renew before the end, so that no fetch is missed. An alert before the
+end comes only when the mail settings are made and `pnpm finance:alert` is started ([alert-mail.md](alert-mail.md));
+the end is always shown by `pnpm finance:consent status`.
 For a bank with the adapter `sb1`, follow [sb1-personal-client.md](sb1-personal-client.md) § A new login instead.
 
 ## Never do this on the development machine

@@ -12,6 +12,7 @@ involve any of those happen on the production machine only.
 | [sb1-personal-client.md](sb1-personal-client.md) | Setting up SpareBank 1's Personlig klient API access, the login and the first import |
 | [enable-banking-app.md](enable-banking-app.md) | Setting up an Enable Banking restricted-mode app and linking accounts |
 | [consent-renewal.md](consent-renewal.md) | A consent ends soon or has ended |
+| [alert-mail.md](alert-mail.md) | Setting up the e-mails that warn the user of the app, and reading what the command says |
 | [monthly-loan-balances.md](monthly-loan-balances.md) | Once a month, for each loan; after the end of a year, to compare it with the pre-filled tax return |
 | [tax-golden-runs.md](tax-golden-runs.md) | Adding golden tests from Skatteetaten's tax calculator |
 | [tax-card-check.md](tax-card-check.md) | A new tax card is published |

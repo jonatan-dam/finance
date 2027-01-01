@@ -54,7 +54,13 @@ Not in this task:
       `docs/STATUS.md` and this task's files change, and `pnpm check` passes, apart from the tests that `docs/STATUS.md` lists as failing in the AI sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** the commit "T194: runbook for the alert mail and corrections in four runbooks".
+- **Next step:** the merge gate, with its reviews.
+- **Failing checks:** `pnpm check` stops at 9 tests of B11 and B14 in `src/actual-sync`, which `docs/STATUS.md` lists as failing in the AI sandbox only. Its other parts pass, the later ones run one by one.
+- **Files changed:** `docs/runbooks/alert-mail.md`, `enable-banking-app.md`, `consent-renewal.md`, `sb1-personal-client.md`, `tax-card-check.md` and `README.md` in `docs/runbooks/`, `src/alert-command/SPEC.md`, this file, `docs/STATUS.md`.
+- **Follow-ups outside `paths:`** (for the task that adds the service of the alert command, roadmap G7): `docs/runbooks/install-linux.md` § Daily use says that no command sends alerts, and its table in § The secrets lacks
+  `alerts.mail_server.password_ref`.
 
 ## Decisions and assumptions (with labels)
 - The name of the file is `alert-mail.md`. [U]
@@ -63,6 +69,12 @@ Not started.
 - The corrected sentences do not say that alerts come by themselves, because no service starts the command yet. [V] (read in `src/deployment/SPEC.md` § Out of scope on 2027-01-01)
 - The adapter for the aggregator exists and the import command uses it, so the status line of its runbook is out of date. [V] (read in `src/adapters/enable-banking/` and `src/import-command/SPEC.md` on 2027-01-01)
 - ADR 0025 still has the status "proposed". The runbook describes what is built and does not say that the ADR is accepted; accepting it is left to the owner. [V] (read there on 2027-01-01)
+
+Decided in the plan phase:
+- The runbook tells the user of the app to use a separate test secrets directory for the check by hand, because the instance's directory names the real store, and to remove the test secret with the mail password afterwards. [U]
+- After `login-refused` the runbook says to stop the scheduler until the password is right: each start tries once, but every planned start tries again while an alert is due [V] (read in `src/alert-command/SPEC.md` § Sending and saving),
+  and a provider can lock an account [L].
+- The new status line of `docs/runbooks/enable-banking-app.md` stays "draft" and says what the app can do on this route, not that someone has followed the runbook. [U]
 
 ## Before first use
 - The steps of `src/alert-command/SPEC.md` § Check by hand, by the user of the app, never by an AI session. The results go in the table of the task file of T193.

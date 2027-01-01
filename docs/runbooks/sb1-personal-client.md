@@ -117,8 +117,9 @@ stated which balance is the booked one, whether a balance includes pending items
 
 A new login is needed at the end that `pnpm finance:consent status` shows (`usable until …`, `expired on …`), or
 earlier when the bank refuses the access. Whether a refresh gives a new period is unknown [?] (fact
-`sb1.personal_client.refresh_rolls_forward`), so the app counts from the last login. No command sends the alert
-before the end yet, so look up the end with `status`.
+`sb1.personal_client.refresh_rolls_forward`), so the app counts from the last login. An alert before the end comes
+only when the mail settings are made and `pnpm finance:alert` is started ([alert-mail.md](alert-mail.md)); the end is
+always shown by `status`.
 
 The import asks for it with one of two lines:
 

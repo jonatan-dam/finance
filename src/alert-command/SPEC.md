@@ -631,8 +631,7 @@ Later work, in the order in which it must be built:
 
 - Follow-up task: Alert command: find, send and remember the alerts (T192, AC1 to AC12).
 - Follow-up task: Alert command: entry file and the script finance:alert (T193, AE1 to AE12).
-- Follow-up task: Docs: runbook for the mail settings of the alerts. It says how to fill in `alerts.mail_server`, make the secret, and read the lines
-  and exit codes, and it corrects what `docs/runbooks/enable-banking-app.md` says about alerts.
+- T194 (done): Docs: the runbook `docs/runbooks/alert-mail.md` for the mail settings of the alerts, and the corrections in four other runbooks.
 
 The service that starts the command has its line in `src/deployment/SPEC.md` §Out of scope.
 
