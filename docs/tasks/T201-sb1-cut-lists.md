@@ -42,7 +42,7 @@ Not in this task:
 - [x] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, done. All six steps of the plan are done, and CL1 to CL10 are met.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T201: shared rules for days and whole lists", "T201: parser reads the new stored form and says not-shown", "T201: getBody also gives the number of requests", "T201: reader and facts without the row limit, new stored text",
   "T201: one request for a longer period shows that a list is whole". The last session ran the full check and changed no code ("T201: hand-off implement, full check").
 - **Next step:** the merge gate: review and security pass.
