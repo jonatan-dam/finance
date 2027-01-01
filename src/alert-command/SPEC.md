@@ -378,7 +378,7 @@ file, step 1:
 - It can be ended at any time. A service manager needs no waiting time after its stop signal, and has no time limit for a run that is shorter than
   the longest time of §Stop signal and longest time.
 
-The service file is a task of its own (`src/deployment/SPEC.md` §Out of scope).
+The service file is specified in `src/deployment/SPEC.md` §Services and timers (T197) and built by T198.
 
 <a id="check-by-hand"></a>
 
@@ -633,7 +633,7 @@ Later work, in the order in which it must be built:
 - Follow-up task: Alert command: entry file and the script finance:alert (T193, AE1 to AE12).
 - T194 (done): Docs: the runbook `docs/runbooks/alert-mail.md` for the mail settings of the alerts, and the corrections in four other runbooks.
 
-The service that starts the command has its line in `src/deployment/SPEC.md` §Out of scope.
+The service that starts the command belongs to `src/deployment/SPEC.md`; its tasks are in §Out of scope there.
 
 Not part of the command:
 
