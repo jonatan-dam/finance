@@ -35,10 +35,19 @@ Not in this task:
       sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** merge gate: status written as merged
+- **Done:** steps 1 to 5 of the plan (commit "T202: SB1 runbook without the row limit, and the reason not-shown").
+- **Next step:** the merge gate.
+- **Failing checks:** `pnpm check`: 9 tests fail, all in the B11 and B14 files (`src/actual-sync`), which `docs/STATUS.md` lists as failing in the AI sandbox only. The parts after `test` were run one by one and pass.
+- **Files changed:** `docs/runbooks/sb1-personal-client.md`, this file, `docs/STATUS.md`.
+
+## Before first use
+- The checks by hand in `docs/runbooks/sb1-personal-client.md` § Checks by hand, by the user of the app.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T201, so that the runbook never promises what the app cannot do yet. [U]
 - The SPECs are followed as they are when this task runs. When a SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The risk is security, because the text is about a login and an access that the bank does not limit to reading. The task changes text only. [U]
 - The login scope has the value `none` with the label [L]. [V] (read in `data/facts.json` on 2027-01-01)
+- Difference: the table in `src/consent-command/SPEC.md` § Options of the login still shows that fact with [?]. The runbook uses [L], as the criteria say. The next spec phase of that module corrects the table. [V] (read on 2027-01-01)
+- The comparison of one month with the bank is listed after the first push, because no command of the app lists transactions; they can be seen in Actual. [U]

@@ -1,21 +1,26 @@
 # Runbook: SpareBank 1 Personlig klient
 
 For users of the app whose bank offers SpareBank 1's Personlig klient API (banks with the adapter `sb1`). Status: the
-app can log in, import and check on this route, but it starts no login while two facts are unknown.
+app can log in, import and check on this route. Do the checks by hand (§ Checks by hand) before first use.
 
 ## Before you start
 
-Two values have to be known as facts in `data/facts.json`:
+The login and the import read public facts from `data/facts.json`. The facts are listed in
+`src/consent-command/SPEC.md` § Options of the login and § Options of the reader. None of the needed facts is unknown
+(2027-01-01).
 
-| Fact | What it is | Needed |
-|---|---|---|
-| `sb1.personal_client.api.login_scope` [?] | a scope that only reads | before a login is possible |
-| `sb1.personal_client.api.row_limit` [?] | how many transactions one answer can hold | before anything is fetched |
+When a fact that only this route needs is unknown or has a wrong form:
 
-The login asks for both: without either, `give` refuses with `fact <id>: unknown` before it shows an address. The
-import then gives one line for the bank with the first unknown id, sends nothing for it and ends with exit code 2.
-This is meant. No scope that only reads is documented, and a list that was cut could not be noticed. No setting
-replaces a fact: it changes only in a facts task, with a dated public source.
+- `give` refuses with `fact <id>: <unknown or invalid>` before it shows an address, with exit code 1.
+- The import writes one line for the bank with the first such id and sends nothing for that bank. It shows the accounts
+  of the bank as `skipped, bank-problem` and ends with exit code 2. The other banks are imported.
+
+No setting replaces a fact: it changes only in a facts task, with a dated public source.
+
+The fact `sb1.personal_client.api.login_scope` is `none` [L]: the login takes no scope. This does not mean read-only:
+the access is not read-only at the bank; only the app is. The tokens can also be used to transfer money (§ Facts),
+and the app never calls Transfer. So protect the client secret and the store accordingly, and see
+§ If a token or the client secret may have leaked.
 
 ## Facts
 
@@ -51,6 +56,7 @@ Never paste the two values into a chat, an issue, a commit or a log.
 5. In the config, set `adapters.sb1` with `redirect_url` (the same text as in the portal), `max_retries`,
    `retry_backoff_ms`, `max_pages` and `request_timeout_ms`. Set `banks[].bank_key` for the bank: the login address
    has a parameter that names it [L] (fact `sb1.personal_client.api.bank_parameter`).
+   A `max_retries` of at least 2 is advised; § The first import says why.
 6. In a terminal, run `pnpm finance:consent give <bank>`.
 7. Open the shown address in a browser and log in with BankID.
 8. Paste the address of the page that the bank sends you back to. The paste is not shown. Paste it nowhere else.
@@ -81,11 +87,26 @@ Do this before the import is scheduled.
 3. Run `pnpm finance:import`.
 4. Run it again at once: each account of the bank says `skipped, not-due`, and this route gives exit code 0.
 
-`incomplete` after the counts of an account means that transactions can be missing. The reasons are `errors` (the bank
-reported errors), `row-limit` (the list may have been cut) and `skipped` (an item could not be read). What arrived is
-stored, the imported day does not move, the exit code is 2, and a later fetch tries again. When the first complete
-answer comes on a later day than the first import, set what `src/ingest/SPEC.md` § Incomplete answer, "What it means
-for the readers", says.
+`incomplete` after the counts of an account means that transactions can be missing. The reasons are:
+
+- `errors`: the bank reported errors.
+- `not-shown`: the list was not shown to be whole.
+- `skipped`: an item could not be read.
+
+`errors` and `not-shown` never come together. With each reason, what arrived is stored, the imported day does not move,
+the exit code is 2, and a later fetch tries again. When the first complete answer comes on a later day than the first
+import, set what `src/ingest/SPEC.md` § Incomplete answer, "What it means for the readers", says.
+
+`not-shown` does not say that an item is known to be missing. To show that a list is whole, the app can ask once more,
+for a longer period. When that answer has more items than the first list, the first list is whole. This rests on an
+assumption: the bank has one limit for all lists of a run [U]. An empty list without errors counts as whole.
+
+An account with few items and none older can have `not-shown` for long. Each such fetch gives exit code 2, and the
+alert "import stopped" can follow although nothing is missing (when alerts are set up, [alert-mail.md](alert-mail.md)).
+This holds for `not-shown` only; look into `errors`, `skipped` and any other line.
+
+The extra request takes the place of a retry that was not needed. So an `adapters.sb1.max_retries` of at least 2
+leaves room for one retry and the extra request. With 1, one retry is enough to leave the list `not-shown`.
 
 ## The balance check
 
@@ -149,6 +170,7 @@ Log in to the developer portal at once and delete the client [L: guide and FAQ o
 
 For the user of the app, with their own access. Only the rule is reported, never the data, and never in this
 repository. A fact changes only in a facts task, with a dated public source.
+Send no request by hand with a token.
 
 First the two main questions:
 
@@ -159,10 +181,6 @@ The ids in brackets start with `sb1.personal_client.`.
 
 ### Before the login
 
-- Is there a scope that only reads (`api.login_scope`)?
-- Which row limit does the API accept and really apply (`api.row_limit`)? A bank that cuts a list shorter without
-  saying so is not noticed. If this cannot be found before a login, it stays unknown; do not send requests by hand
-  with a token.
 - In the agreement: are automatic calls without the user allowed, and is the quota counted for each client
   (`api.request_limits`)?
 
@@ -197,6 +215,10 @@ The ids in brackets start with `sb1.personal_client.`.
   `overlap_days` and the match window.
 - Do answers always carry `errors` about credit cards only, so that each is `incomplete`?
 - The trial of § The balance check (`api.balance_fields`).
+- Compare one month of a busy account with the bank, where the line of the account had no `incomplete`: is an item
+  missing? After the first push the items can be seen in Actual; no command of the app lists them. A missing item means
+  that the assumption about the limit does not hold [U]: stop the schedule, and report the rule only. One month without
+  a gap does not prove the assumption.
 - Only if it happens: `rate-limited` (`api.request_limits`), and whether `busy` after a crash lasts too long; it lasts
   at most 11 minutes [U].
 
