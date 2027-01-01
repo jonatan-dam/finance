@@ -30,25 +30,25 @@ Not in this task:
 - Any request to the bank.
 
 ## Acceptance criteria (copied from the approved SPEC section)
-- [ ] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. With an `othersMost` of −1, 1.5 or `NaN`, `fetchAccount` rejects with a `RangeError` and sends nothing, also with an empty token.
-- [ ] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`.
-- [ ] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; a `from` before `0001-01-01`; and when the first list needed as many requests as one call may send (C7).
-- [ ] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
-- [ ] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
-- [ ] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
-- [ ] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
-- [ ] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options (Q5 and Q6, as changed below), `give` shows an address, and the import sends its requests. Each of the four facts that are still needed gives an error as before (SL14, as changed below).
-- [ ] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
-- [ ] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
+- [x] CL1 **Options and request.** `Sb1ReaderOptions` has no `rowLimit`, and no request has a parameter of that name; a `transactionsRequest` with one is still refused. With an `othersMost` of −1, 1.5 or `NaN`, `fetchAccount` rejects with a `RangeError` and sends nothing, also with an empty token.
+- [x] CL2 **Order.** `fetchAccount` sends the first list, the balance, and then at most the longer period, from 366 days before `from` to `to`.
+- [x] CL3 **No extra request** is sent for an empty list; a close list below `othersMost`; a list with errors; a body without a list `transactions`; a first list that failed; a balance with `access-refused` or `rate-limited`; a `from` before `0001-01-01`; and when the first list needed as many requests as one call may send (C7).
+- [x] CL4 **Faults.** For each error of a `GET`, and for an answer that is not JSON, has no list or has errors, the longer period is sent once, the first list and the balance stay as they were, `longer` is null, and `stoppedBy` is as in § Requests (null after a `client-error`).
+- [x] CL5 **Stored text.** `pages` has exactly the one text of § What is stored for a cut list, with the body unchanged. No item of the longer period is in the result. `requests` has the right numbers.
+- [x] CL6 **Parser, shape.** Each other form named in § What the parser gives, and a text of the old form, gives "shape". For any text the parser gives a result and never throws.
+- [x] CL7 **Parser, complete or not.** C1 to C8 give the named `incomplete`. An answer has `not-shown` exactly when it has no errors and its list is not whole. `pendingComplete` is false for every incomplete answer.
+- [x] CL8 **Facts.** With `api.row_limit` unknown, missing or of a wrong form, `sb1ReaderOptions` gives the options (Q5 and Q6, as changed below), `give` shows an address, and the import sends its requests. Each of the four facts that are still needed gives an error as before (SL14, as changed below).
+- [x] CL9 **Secrecy and wiring.** SF11 holds for the extra request, whose `op` is "transactions". `index.ts` also exports the type `Sb1RequestCount` and no other new name.
+- [x] CL10 **Invariants.** Property tests check all invariants below. Every fixture carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement, in progress. Steps 1 to 5 of the plan are done; step 6 (the full check) is left.
+- **Phase and state:** implement, done. All six steps of the plan are done, and CL1 to CL10 are met.
 - **Done:** "T201: shared rules for days and whole lists", "T201: parser reads the new stored form and says not-shown", "T201: getBody also gives the number of requests", "T201: reader and facts without the row limit, new stored text",
-  "T201: one request for a longer period shows that a list is whole".
-- **Next step:** step 6 of the plan: run every part of `pnpm check` one by one (also the whole of `pnpm test` and `pnpm lint`), check with `git diff 4e18761 --stat` that no test, helper, fixture, SPEC or `CLAUDE.md` changed, and search `src` for the row
-  limit. Then tick the acceptance criteria and bring `docs/STATUS.md` up to date: it still says "plan gate next" for this task, because this session ran out of turns.
-- **Failing checks:** none known, but the full `pnpm check` was not run. These pass: `pnpm typecheck`; ESLint for `src/adapters/sb1` and `src/ingest/sb1-route.ts`; Biome for `src/adapters/sb1`, `src/ingest` and `src/consent-command`; all 1441 tests of
-  `src/adapters/sb1`; 362 tests of the SB1 route in `src/ingest`, `src/import-command` and `src/reconcile`; 140 tests of the reader options and `give` in `src/consent-command` (run before step 5).
+  "T201: one request for a longer period shows that a list is whole". The last session ran the full check and changed no code ("T201: hand-off implement, full check").
+- **Next step:** the merge gate: review and security pass.
+- **Failing checks:** `pnpm check` stops at `pnpm test`: 9 tests of B11 and B14 in `src/actual-sync` fail, which `docs/STATUS.md` lists as failing in the AI sandbox only; the other 20162 pass. Types, lint and format pass. The steps after it were run
+  one by one and pass: `test:tools` (474), `test:golden` (11), `fixtures:check`, `secrets:scan`, `public:check`.
+- **Checked:** since the tests phase no test, helper, fixture, SPEC or `CLAUDE.md` changed. The row limit is in `src`, tests excluded, only where the two checks refuse the parameter.
 - **For an unattended session:** the turn budget counts every tool call, also those that run at the same time. Shell variables such as `$D` and `PIPESTATUS`, and redirects to files, are refused.
 - **Files changed in the implement phase:** in `src/adapters/sb1`: `cut-list.ts` (new), `day.ts`, `parse.ts`, `get-request.ts`, `reader-options.ts`, `reader.ts`, `types.ts`; `src/consent-command/sb1-reader-options.ts`; `src/ingest/sb1-route.ts` (types only); this file.
 
