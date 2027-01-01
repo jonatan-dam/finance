@@ -1,7 +1,10 @@
-// T098, T104, T108 alerts: exports, signatures and imports of the module (src/alerts/SPEC.md § Public API › Alert
-// conditions, § Privacy and imports, § Tax-card gap, § Import that fails or stops; acceptance criteria AL1, TA1 and
-// IA1). Read from the source files, checked by the type checker, or run with another time on the clock.
+// T098, T104, T108, T163 alerts: exports, signatures and imports of the module (src/alerts/SPEC.md § Public API › Alert
+// conditions, § Privacy and imports, § Tax-card gap, § Import that fails or stops, § Sending by e-mail; acceptance
+// criteria AL1, TA1, IA1 and EM1). Read from the source files, checked by the type checker, or run with another time on
+// the clock.
 import { readFileSync } from "node:fs";
+import type { Duplex } from "node:stream";
+import type { ConnectionOptions } from "node:tls";
 import ts from "typescript";
 import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 // eslint-disable-next-line no-restricted-imports -- shared test helpers, not another src module
@@ -21,16 +24,36 @@ import type {
   AccountImport,
   Alert,
   AlertConditions,
+  AlertMail,
   AlertMessage,
   AlertPlan,
   ConsentEnd,
   ImportProgress,
+  MailConnection,
+  MailFailure,
+  MailIo,
+  MailResult,
+  MailServer,
 } from "./index.js";
-import { balanceAlerts, consentAlerts, importAlerts, planAlerts, taxCardAlerts } from "./index.js";
+import {
+  balanceAlerts,
+  consentAlerts,
+  importAlerts,
+  planAlerts,
+  sendAlertMail,
+  taxCardAlerts,
+} from "./index.js";
 
 /** The files of other modules that the module may import: values only from src/core. */
 const CORE = "../core/index.js";
 const TYPES_ONLY = { reconcile: "../reconcile/index.js", tax: "../tax/index.js" } as const;
+/** The files that send by e-mail, and the built-ins that only they may import, with the values they may take. */
+const isMailFile = (file: string): boolean => /^src\/alerts\/mail-[a-z0-9-]+\.ts$/.test(file);
+const MAIL_BUILTINS = {
+  "node:tls": ["checkServerIdentity", "rootCertificates"],
+  "node:stream": [],
+} as const;
+const OWN_FILE = /^\.\/[a-z0-9-]+\.js$/;
 
 const sourceOf = (file: string, text: string) =>
   ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
@@ -65,20 +88,65 @@ function nodesOf(file: string, text: string): ts.Node[] {
   return nodes;
 }
 
-describe("AL1, TA1, IA1 src/alerts/index.ts exports the functions and types of § Public API", () => {
-  it("exports exactly the five functions and the seven types", () => {
+/** How often the files of the module import from `specifier`, and every value that they take from it. */
+function importsFrom(specifier: string): {
+  found: number;
+  values: { file: string; name: string }[];
+} {
+  const values: { file: string; name: string }[] = [];
+  let found = 0;
+  for (const { file, text } of moduleSources("alerts")) {
+    for (const node of nodesOf(file, text)) {
+      // A dynamic import gives the values of a module.
+      if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
+        values.push({ file, name: "import()" });
+      if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+      const from = node.moduleSpecifier;
+      if (from === undefined || !ts.isStringLiteral(from) || from.text !== specifier) continue;
+      found += 1;
+      const typeOnly = ts.isImportDeclaration(node)
+        ? node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
+        : node.isTypeOnly;
+      if (typeOnly) continue;
+      const named = ts.isImportDeclaration(node)
+        ? node.importClause?.namedBindings
+        : node.exportClause;
+      const hasDefault = ts.isImportDeclaration(node) && node.importClause?.name !== undefined;
+      if (
+        hasDefault ||
+        named === undefined ||
+        !(ts.isNamedImports(named) || ts.isNamedExports(named))
+      )
+        values.push({ file, name: "everything" });
+      else
+        for (const e of named.elements)
+          if (!e.isTypeOnly) values.push({ file, name: (e.propertyName ?? e.name).text });
+    }
+  }
+  return { found, values };
+}
+
+describe("AL1, TA1, IA1, EM1 src/alerts/index.ts exports the functions and types of § Public API", () => {
+  it("exports exactly the six functions and the thirteen types", () => {
     expect(exportedNames()).toEqual([
       "AccountImport",
       "Alert",
       "AlertConditions",
+      "AlertMail",
       "AlertMessage",
       "AlertPlan",
       "ConsentEnd",
       "ImportProgress",
+      "MailConnection",
+      "MailFailure",
+      "MailIo",
+      "MailResult",
+      "MailServer",
       "balanceAlerts",
       "consentAlerts",
       "importAlerts",
       "planAlerts",
+      "sendAlertMail",
       "taxCardAlerts",
     ]);
   });
@@ -138,20 +206,61 @@ describe("AL1, TA1, IA1 src/alerts/index.ts exports the functions and types of �
       readonly progress: ImportProgress;
     }>();
   });
+
+  it("EM1 sendAlertMail and its types are those of § Sending by e-mail (checked by the type checker)", () => {
+    expectTypeOf(sendAlertMail).toEqualTypeOf<
+      (mail: AlertMail, io: MailIo) => Promise<MailResult>
+    >();
+    expectTypeOf<MailServer>().toEqualTypeOf<{
+      readonly host: string;
+      readonly port: number;
+      readonly user: string;
+      readonly from: string;
+    }>();
+    expectTypeOf<AlertMail>().toEqualTypeOf<{
+      readonly message: AlertMessage;
+      readonly server: MailServer;
+      readonly to: string;
+      readonly password: string;
+      readonly now: Date;
+    }>();
+    expectTypeOf<MailConnection>().toEqualTypeOf<Duplex & { readonly authorized: boolean }>();
+    expectTypeOf<MailIo>().toEqualTypeOf<{
+      readonly connect: (options: ConnectionOptions) => MailConnection;
+      readonly randomBytes: (size: number) => Uint8Array;
+    }>();
+    expectTypeOf<MailFailure>().toEqualTypeOf<
+      | "invalid-input"
+      | "network"
+      | "tls"
+      | "timeout"
+      | "protocol"
+      | "server-refused"
+      | "no-login-method"
+      | "login-refused"
+      | "sender-refused"
+      | "recipient-refused"
+      | "message-refused"
+    >();
+    expectTypeOf<MailResult>().toEqualTypeOf<
+      { readonly kind: "sent" } | { readonly kind: "failed"; readonly reason: MailFailure }
+    >();
+  });
 });
 
-describe("AL1, TA1 the source files of src/alerts import only src/core and types of src/reconcile and src/tax", () => {
+describe("AL1, TA1, EM1 the source files of src/alerts import only src/core, types of src/reconcile and src/tax, and in mail-*.ts two built-ins", () => {
   const SOURCES = moduleSources("alerts");
 
-  it("only their own files and the index.ts of src/core, src/reconcile and src/tax: no package, no node: built-in", () => {
+  it("only their own files and the index.ts of src/core, src/reconcile and src/tax: no package, and a node: built-in only in mail-*.ts", () => {
     const specifiers = SOURCES.flatMap(({ file, text }) =>
       importSpecifiers(text).map((specifier) => ({ file, specifier })),
     );
-    const allowed: readonly string[] = [CORE, ...Object.values(TYPES_ONLY)];
+    const allowedIn = (file: string): readonly string[] =>
+      isMailFile(file) ? Object.keys(MAIL_BUILTINS) : [CORE, ...Object.values(TYPES_ONLY)];
     expect(specifiers.length).toBeGreaterThan(0);
     expect(
       specifiers.filter(
-        ({ specifier }) => !allowed.includes(specifier) && !/^\.\/[a-z0-9-]+\.js$/.test(specifier),
+        ({ file, specifier }) => !allowedIn(file).includes(specifier) && !OWN_FILE.test(specifier),
       ),
     ).toEqual([]);
     expect(SOURCES.filter(({ text }) => hasComputedImport(text)).map(({ file }) => file)).toEqual(
@@ -160,51 +269,33 @@ describe("AL1, TA1 the source files of src/alerts import only src/core and types
   });
 
   it.each(["reconcile", "tax"] as const)("from src/%s only types", (module) => {
-    const values: string[] = [];
-    let found = 0;
-    for (const { file, text } of SOURCES) {
-      for (const node of nodesOf(file, text)) {
-        // A dynamic import gives the values of a module.
-        if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword)
-          values.push(`${file}: import()`);
-        if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
-        const from = node.moduleSpecifier;
-        if (from === undefined || !ts.isStringLiteral(from) || from.text !== TYPES_ONLY[module])
-          continue;
-        found += 1;
-        const typeOnly = ts.isImportDeclaration(node)
-          ? node.importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
-          : node.isTypeOnly;
-        if (typeOnly) continue;
-        const named = ts.isImportDeclaration(node)
-          ? node.importClause?.namedBindings
-          : node.exportClause;
-        const hasDefault = ts.isImportDeclaration(node) && node.importClause?.name !== undefined;
-        if (
-          hasDefault ||
-          named === undefined ||
-          !(ts.isNamedImports(named) || ts.isNamedExports(named))
-        )
-          values.push(`${file}: everything`);
-        else
-          for (const e of named.elements)
-            if (!e.isTypeOnly) values.push(`${file}: ${(e.propertyName ?? e.name).text}`);
-      }
-    }
+    const { found, values } = importsFrom(TYPES_ONLY[module]);
     expect(found).toBeGreaterThan(0);
     expect(values).toEqual([]);
   });
+
+  it.each(["node:tls", "node:stream"] as const)(
+    "EM1 mail-*.ts import from %s, and of its values only those that the SPEC names",
+    (builtin) => {
+      const { found, values } = importsFrom(builtin);
+      expect(found).toBeGreaterThan(0);
+      const names = new Set(values.map(({ name }) => name));
+      expect([...names].sort()).toEqual(MAIL_BUILTINS[builtin]);
+      expect(values.filter(({ file }) => !isMailFile(file))).toEqual([]);
+    },
+  );
 });
 
-describe("AL1 the module uses no network, timer or clock", () => {
+describe("AL1, EM1 the module uses no network, timer or clock, except setTimeout and clearTimeout in mail-*.ts", () => {
+  const MAIL_TIMERS = new Set(["setTimeout", "clearTimeout"]);
   const FORBIDDEN = new Set([
+    ...MAIL_TIMERS,
     "process",
     "globalThis",
     "fetch",
     "XMLHttpRequest",
     "WebSocket",
     "EventSource",
-    "setTimeout",
     "setInterval",
     "setImmediate",
     "performance",
@@ -217,7 +308,8 @@ describe("AL1 the module uses no network, timer or clock", () => {
     expect(sources.map(({ file }) => file)).toContain("src/alerts/index.ts");
     for (const { file, text } of sources) {
       for (const node of nodesOf(file, text)) {
-        if (ts.isIdentifier(node) && FORBIDDEN.has(node.text)) uses.push(`${file}: ${node.text}`);
+        if (ts.isIdentifier(node) && FORBIDDEN.has(node.text))
+          if (!isMailFile(file) || !MAIL_TIMERS.has(node.text)) uses.push(`${file}: ${node.text}`);
         const isDate = (e: ts.Node): boolean => ts.isIdentifier(e) && e.text === "Date";
         if (ts.isNewExpression(node) && isDate(node.expression) && !node.arguments?.length)
           uses.push(`${file}: new Date()`);
@@ -230,6 +322,22 @@ describe("AL1 the module uses no network, timer or clock", () => {
           uses.push(`${file}: Date.now`);
       }
     }
+    expect(uses).toEqual([]);
+  });
+
+  it("EM1 mail-*.ts name no other timer and no source of random bytes", () => {
+    const mailFiles = moduleSources("alerts").filter(({ file }) => isMailFile(file));
+    expect(mailFiles.length).toBeGreaterThan(0);
+    const others = new Set(["AbortSignal", "crypto"]);
+    const isRandom = (node: ts.Node): boolean =>
+      ts.isPropertyAccessExpression(node) && node.getText() === "Math.random";
+    const uses = mailFiles.flatMap(({ file, text }) =>
+      nodesOf(file, text).flatMap((node) =>
+        (ts.isIdentifier(node) && others.has(node.text)) || isRandom(node)
+          ? [`${file}: ${node.getText()}`]
+          : [],
+      ),
+    );
     expect(uses).toEqual([]);
   });
 

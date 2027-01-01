@@ -493,14 +493,15 @@ A result has no other field. The first thing that decides the result counts; wha
 #### Input
 
 Everything is checked before `connect` is called. One broken rule gives `invalid-input`, and the server is not contacted. The same holds when
-reading the input or `randomBytes` throws.
+reading the input or `randomBytes` throws. All values are read before `connect` is called and never again, so what is sent is what was checked:
+a change of the arguments after the call has no effect.
 
 | Value | Rule |
 |---|---|
 | `server.host` | a DNS name in lower case: at least two labels of 1–63 characters from `[a-z0-9-]`, joined by dots, none starting or ending with `-`; at most 253 characters; the last label not only digits. So no IP address, `localhost`, port or trailing dot |
 | `server.port` | an integer from 1 to 65535 |
 | `server.user` | 1 to 254 characters from U+0021 to U+007E |
-| `password` | not empty, and no control character (U+0000–U+001F, U+007F). Other characters are sent as UTF-8, unchanged |
+| `password` | not empty, no control character (U+0000–U+001F, U+007F), and no half of a surrogate pair, which UTF-8 cannot hold. Other characters are sent as UTF-8, unchanged |
 | `server.user` and `password` | together at most 370 bytes in UTF-8, so that the line with the login stays within 512 bytes |
 | `server.from`, `to` | an **address**: 1 to 64 characters from `A–Z a–z 0–9` and ``. ! # $ % & ' * + / = ? ^ _ ` { \| } ~ -``, one `@`, and a DNS name by the rule for `host`, but in upper or lower case; at most 254 characters in all |
 | `message.subject` | 1 to 900 characters from U+0020 to U+007E |
@@ -522,11 +523,13 @@ this module pass. `src/config` checks `alerts.to` less strictly (it has no large
 | `servername` | `server.host` | the name that the certificate must have |
 | `rejectUnauthorized` | `true` | the environment variable `NODE_TLS_REJECT_UNAUTHORIZED` changes the default |
 | `checkServerIdentity` | the function of that name of `node:tls` | it compares the name; no replacement is ever passed |
-| `ca` | `rootCertificates` of `node:tls` | the default can be widened by the environment, options of Node.js and other code in the process [L] |
+| `ca` | an array with the entries of `rootCertificates` of `node:tls`, all of them, in their order, and no other | the default can be widened by the environment, options of Node.js and other code in the process [L] |
 | `minVersion` | `"TLSv1.2"` | the default can be lowered |
 
 - **Nothing is written before the event `secureConnect`.** Then `authorized` must be `true`, else the result is `tls` and still nothing is
   written. Node.js already refuses such a connection; this is a second check.
+- Bytes of the server that arrive before that event are kept and looked at only after the check, as the start of the greeting. They count for
+  `MAX_ANSWER_BYTES` as all others do.
 - There is no other mode. A server that starts without encryption, also one that offers STARTTLS, cannot answer the TLS greeting, so the
   result is `tls` or, when it stays silent, `timeout`. The app never sends `STARTTLS` and never tries another port or host.
 - Because of `ca`, the certificate must come from a public authority that Node.js knows. A server with its own authority is refused.
@@ -550,8 +553,8 @@ Each command ends with CRLF and is written only after the whole answer to the on
 
 - The name in `EHLO` is a constant, the same for everyone, so it never says anything about the machine. There is no fallback to `HELO`.
 - **Login methods.** In the answer to `EHLO`, a line after the first one whose text is `AUTH` and then method names, separated by spaces, lists
-  them. Upper and lower case do not matter. The app uses `PLAIN` when it is listed, else `LOGIN`, else the result is `no-login-method`. It
-  never sends a message without a login, and tries one method only.
+  them. Upper and lower case do not matter, and the methods of several such lines count together. The app uses `PLAIN` when it is listed, else
+  `LOGIN`, else the result is `no-login-method`. It never sends a message without a login, and tries one method only.
 - **`PLAIN`:** `AUTH PLAIN ` and the base64 of a NUL, the user, a NUL and the password. Accepted: 235.
 - **`LOGIN`:** `AUTH LOGIN`, accepted: 334; the base64 of the user, accepted: 334; the base64 of the password, accepted: 235. The texts of
   the 334 answers are not looked at.
@@ -559,7 +562,7 @@ Each command ends with CRLF and is written only after the whole answer to the on
 
 **Form of an answer.** One or more lines, each ending with CRLF: three digits, of which the first is 2 to 5, then `-` when more lines follow,
 or a space or nothing on the last line; after `-` or the space any text. All lines have the same code. It does not matter in which pieces the
-bytes arrive. These give `protocol`:
+bytes arrive: a line is looked at once its LF is there, and not before. These give `protocol`:
 
 - a line of another form, a line that ends with LF alone, or lines with different codes;
 - more bytes in the same piece after a complete answer, except after the answer to step 7;
@@ -571,7 +574,8 @@ Only when the complete answer to step 7 has the code 250. A connection that ends
 is `failed`, although the server may have taken the message. The alert then comes twice, as §What the app remembers allows.
 
 After that answer the result is fixed. The app writes `QUIT` and waits for the first of: any bytes, an end, an error, a close, or
-`GOODBYE_LIMIT_MS` (5_000). None of them is looked at. Then it closes the connection and gives `sent`.
+`GOODBYE_LIMIT_MS` (5_000). None of them is looked at. Then it closes the connection and gives `sent`. Bytes that came in the same piece as the
+answer to step 7 are ignored: the app still writes `QUIT`, and they do not end the wait.
 
 #### Limits
 
@@ -730,20 +734,21 @@ module, so its lists and their wording get `importAlerts`, `ImportProgress` and 
 
 ### Sending by e-mail (T161)
 
-Specified in T161, built in T163. One approved test file changes: `src/alerts/alert-conditions.exports.test.ts` lists every export and import of
-the module and refuses `node:` built-ins and timers. Its list of exports gets the names of EM1, and its checks of imports and timers allow
-the files `mail-*.ts` what EM1 allows. For all other files they stay as they are. No other approved test changes.
+Specified in T161, built in T163, whose spec phase closed some small gaps. One approved test file changes:
+`src/alerts/alert-conditions.exports.test.ts` lists every export and import of the module and refuses `node:` built-ins and timers. Its lists and
+their wording get the names of EM1, and its checks of imports and timers allow the files `mail-*.ts` what EM1 allows. For all other files they
+stay as they are. No other approved test changes.
 
 - [ ] EM1 `src/alerts/index.ts` exports the function `sendAlertMail` and the types `MailServer`, `AlertMail`, `MailConnection`, `MailIo`,
       `MailFailure` and `MailResult` next to the other names of this module. Only files named `src/alerts/mail-*.ts` import from `node:tls`
       (the values `rootCertificates` and `checkServerIdentity`, and types) and `node:stream` (types), and only they use `setTimeout` and
       `clearTimeout`. The rest of AL1 still holds, for them too, and there is no new dependency.
 - [ ] EM2 Each wrong input of V1 to V10 resolves to `invalid-input` without a call of `connect`, and each accepted one there reaches `sent` with
-      a server that accepts everything.
-- [ ] EM3 `connect` is called exactly once, with exactly the seven options of §Connection, `servername` equal to `host`. They are the same with
-      `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`.
-- [ ] EM4 Before `secureConnect` nothing is written, also when bytes of the server are there already. With `authorized` false the result is
-      `tls`, nothing is ever written, and the connection is closed.
+      a server that accepts everything. Changing the server, the lines or `now` after the call changes nothing that is written.
+- [ ] EM3 `connect` is called exactly once, with exactly the seven options of §Connection, `servername` equal to `host` and `ca` deep-equal to
+      `rootCertificates`. They are the same with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`.
+- [ ] EM4 Before `secureConnect` nothing is written, also when the greeting is there already; after it, that greeting counts and the result is
+      `sent`. With `authorized` false the result is `tls`, nothing is ever written, and the connection is closed.
 - [ ] EM5 With a real TLS server and certificates made at run time (§How the certificate check is tested): a known authority and the right name
       give `sent`. An unknown authority, another name, an expired certificate and a server that greets in plain text and offers STARTTLS each
       give `tls`, and the server gets no command. All of this also holds with `NODE_TLS_REJECT_UNAUTHORIZED` set to `0`.
@@ -752,7 +757,7 @@ the files `mail-*.ts` what EM1 allows. For all other files they stay as they are
 - [ ] EM7 The message of C1 has exactly the bytes of the example M1, and M2 to M4 give what is shown. `randomBytes` is called once, with 16.
 - [ ] EM8 Each case of F1 to F13 gives the reason shown, writes nothing more after the answer that decided it, and closes the connection. For
       each step, every code from 200 to 599 that is not accepted there gives the reason of that step.
-- [ ] EM9 Each case of N1 to N9 gives the result shown.
+- [ ] EM9 Each case of N1 to N10 gives the result shown.
 - [ ] EM10 An `error`, an `end` and a `close` each give `network` before `connect` and at every step from 1 to 7, and `tls` between `connect` and
       `secureConnect`. `connect` that throws gives `network`. A server that is silent at any of these points gives `timeout` after 60_000 ms and
       not before, also when it sends one byte of an answer every second.
@@ -1040,7 +1045,7 @@ The balance of at least one account could not be checked. To see which: pnpm fin
 | V1 | host | empty, `mail`, `localhost`, `Mail.example.com`, `mail.example.com.`, `mail..example.com`, `-a.example.com`, `192.0.2.10`, `mail.example.com:465`, a label of 64 characters, 254 characters | `mail.example.com`, `a-b.example`, a label of 63 characters |
 | V2 | port | 0, −1, 65536, 465.5, NaN | 1, 465, 65535 |
 | V3 | user | empty, `a b`, `a` + CRLF + `b`, `æ`, 255 characters | `app-user`, `finance@example.com`, 254 characters |
-| V4 | password | empty, `a` + LF, `a` + NUL + `b` | `a b`, `æøå` |
+| V4 | password | empty, `a` + LF, `a` + NUL + `b`, `a` + U+D800 | `a b`, `æøå` |
 | V5 | user and password | user of 8 characters with a password of 363 | the same user with a password of 362 |
 | V6 | `from`, and in the same way `to` | empty, `finance`, `@example.com`, `a@b@example.com`, `a b@example.com`, `<a@example.com>`, `a@example.com` + CRLF + `X: y`, `a@localhost`, 65 characters before the `@`, 255 characters | `a.b+c@example.com`, 64 characters before the `@` |
 | V7 | subject | empty, `a` + CRLF + `X: y`, `a` + LF, `æ`, 901 characters | 900 characters |
@@ -1077,8 +1082,9 @@ The balance of at least one account could not be checked. To see which: pnpm fin
 | N5 | the answer to `EHLO` is `250-mail.example.com`, `251 AUTH PLAIN` | `protocol` |
 | N6 | the greeting and `250 AUTH PLAIN` arrive in one piece | `protocol` |
 | N7 | `354 go on` and `250 taken` arrive in one piece | `protocol`, and the message is not written |
-| N8 | `250 taken` and `221 bye` arrive in one piece after the message | `sent` |
+| N8 | `250 taken` and `221 bye` arrive in one piece after the message, and then nothing | `sent` after 5_000 ms; `QUIT` is written |
 | N9 | the answers before the one to the message hold 65_536 bytes less the 11 of `250 taken`; then one byte more | `sent`; `protocol` |
+| N10 | the answer to `EHLO` is `250-mail.example.com`, `250-AUTH XOAUTH2`, `250 AUTH PLAIN` | `sent` |
 
 ## Config options
 
