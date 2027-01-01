@@ -78,7 +78,7 @@ For the follow-up task that builds `projectTax`. Q1 to Q31 are in § Synthetic e
 - [ ] TP12 Property tests (fast-check) check every projection invariant of `src/tax/SPEC.md`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done again, after round 1 of the merge gate (M2). Ready for the gate.
+- **Phase and state:** merge gate: status written as merged
 - **Repaired after round 1 of the merge gate (M2):** the table in § Config options of `src/tax/SPEC.md` missed `loanOf` in `tests/helpers/stored-baseline.ts`. It now has four files and seven objects,
   and says what the other typed loans are copies of. The config follow-up task also corrects two sentences in `src/loans/SPEC.md` (T153). TP1 to TP12 are unchanged. Commit "T157: hand-off spec".
 - **Done before:** `src/tax/SPEC.md` § Projection with TP1 to TP12, invariants, examples Q1 to Q31, config options, § Out of scope and § Open questions; the rules in the
