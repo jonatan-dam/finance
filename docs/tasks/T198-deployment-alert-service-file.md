@@ -65,17 +65,21 @@ How the tests read the files, and which approved tests and helpers change, is in
       `__` is left, and every `ExecStart=` has exactly three words, of which the first and the third start with `/`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** plan phase done; the plan is ready for the plan gate.
-- **Done:** `docs/tasks/T198-plan.md`: four steps, one new service file, six existing files that change, no open question. Commit "T198: hand-off plan".
+- **Phase and state:** implement phase done; all four steps of the plan are carried out. DP1 to DP12 are met: 162 of 162 tests in `src/deployment` pass.
+- **Done:** commits "T198: add the service file of the alert command", "T198: the sequence asks for the alert command and the backup waits for it" and
+  "T198: descriptions and comments name the alert command". The two diffs of step 4 show only the lines that the plan names.
 - Done in the tests phase, commit "T198: hand-off tests"; these tests are frozen now:
   - `src/deployment/systemd-files.test.ts`: DP1 to DP12 for the eight files. New: the rows of the alert command (DP1, DP2, DP3, DP10, DP11), the time of the SB1 route
     and "only the import and the push have a TimeoutStopSec=" (both DP9).
   - `src/deployment/systemd-files.properties.test.ts`: the three invariants, with the alert command as the last of four services (also DP3, DP6 and DP12).
   - `tests/helpers/deployment.ts`: the constant `ALERT`, and `SERVICES` with it; no test of its own.
 - Proof: 162 tests in 2 files pass with the throwaway implementation. Shown to fail: 44 on the stubs, 10 on 17 deliberate faults, 0 by the type check only. Not checked (names that existed before): 108. Slow (over 1 s): none.
-- **Next step:** the plan gate. Then the implement phase, from step 1 of the plan: `src/deployment/systemd/finance-alert.service`.
-- **Failing checks:** `pnpm vitest run src/deployment`: 44 of 162 tests fail until the plan is carried out, as intended. No other check was run in this phase.
-- **Files changed:** `docs/tasks/T198-plan.md`, `docs/STATUS.md`, this file.
+- **Next step:** the review and the merge gate. Then T199 (the runbooks).
+- **Failing checks:** the parts of `pnpm check` were run one by one. Typecheck, lint, tool tests (474), golden tests (11), fixtures, secrets and the public check pass.
+  Two parts fail in the AI sandbox, as § Risks of the plan expects: `format:check` cannot read a placeholder file of the sandbox (`.mcp.json`, not in the repository),
+  and 9 tests of B11 and B14 in `src/actual-sync` fail (19964 other tests pass). `pnpm check` as a whole was therefore not seen green here; run it outside the sandbox.
+- **Files changed:** `src/deployment/systemd/finance-alert.service` (new), `finance.target`, `finance.timer`, `finance-import.service`, `finance-push.service`,
+  `finance-check.service` and `finance-backup.service` in the same directory, `docs/STATUS.md`, this file.
 
 ## Decisions and assumptions (with labels)
 - The spec phase copies the criteria of T197 and adds only what is missing for a test. [U]
@@ -95,6 +99,8 @@ Decided in the spec phase, without an interview:
 - No limit, time or order differs from T197: the alert command writes only the directory of the store, and has the network for the mail server. [U]
 - Twelve criteria, as before, and one new file, so the task is not split. No new fact, config option or ADR. [U]
 - Plan phase: the new file has the layout of `finance-push.service`, and the changed texts are those of the examples in the SPEC. The runbooks stay as they are until T199. [U]
+- Implement phase: no deviation from the plan. The failures of B11 and B14 are taken as those of the sandbox, because this task changes no code and the
+  same tests are in `docs/STATUS.md` § Known limits. [L]
 
 ## Before first use
 - The check by hand of `src/deployment/SPEC.md` on a machine with systemd, now with the alert service, after the check by hand of `src/alert-command/SPEC.md`. It can also cover H7 of that check. Synthetic data only, by the user of the
