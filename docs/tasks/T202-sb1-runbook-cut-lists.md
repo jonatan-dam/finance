@@ -35,10 +35,16 @@ Not in this task:
       sandbox only.
 
 ## Progress / hand-off (written by /end-session)
-Not started.
+- **Phase and state:** plan, done. The plan is ready for the plan gate.
+- **Done:** `docs/tasks/T202-plan.md` with 5 steps (commit "T202: hand-off plan").
+- **Next step:** after the plan gate, step 1 of the plan: the status lines and § Before you start of the runbook.
+- **Failing checks:** none known; this phase changed documents only and did not run `pnpm check`.
+- **Files changed:** `docs/tasks/T202-plan.md`, this file, `docs/STATUS.md`.
 
 ## Decisions and assumptions (with labels)
 - A task of its own, because a feature task cannot write `docs/runbooks/`. It waits for T201, so that the runbook never promises what the app cannot do yet. [U]
 - The SPECs are followed as they are when this task runs. When a SPEC and this file differ, the SPEC holds, and the difference is recorded here. [U]
 - The risk is security, because the text is about a login and an access that the bank does not limit to reading. The task changes text only. [U]
 - The login scope has the value `none` with the label [L]. [V] (read in `data/facts.json` on 2027-01-01)
+- Difference: the table in `src/consent-command/SPEC.md` § Options of the login still shows that fact with [?]. The runbook uses [L], as the criteria say. The next spec phase of that module corrects the table. [V] (read on 2027-01-01)
+- The comparison of one month with the bank is listed after the first push, because no command of the app lists transactions; they can be seen in Actual. [U]
