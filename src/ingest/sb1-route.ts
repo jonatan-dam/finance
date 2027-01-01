@@ -7,6 +7,7 @@ import type {
   Sb1ParseRules,
   Sb1Reader,
   Sb1ReadError,
+  Sb1RequestCount,
 } from "../adapters/sb1/index.js";
 // eslint-disable-next-line no-restricted-imports -- the adapter's public API; the pattern stops one folder too early
 import { parseBalance, parseTransactions } from "../adapters/sb1/index.js";
@@ -24,8 +25,9 @@ import type {
 type Refused = { readonly ok: false; readonly error: RouteError };
 type AccountResult = Awaited<ReturnType<BankRoute["fetchAccount"]>>;
 type Window = Parameters<BankRoute["fetchAccount"]>[1];
-/** The two parts of an answer of the reader that the route uses. */
-type ReaderParts = Pick<AccountFetch, "transactions" | "balance">;
+/** What the route uses of an answer of the reader: the two parts, and two values of `requests` that stay in the route. */
+type ReaderParts = Pick<AccountFetch, "transactions" | "balance"> &
+  Pick<Sb1RequestCount, "most" | "stoppedBy">;
 
 /** Covers a first or last day of a window that the bank leaves out (SPEC § Overlap). */
 const MIN_OVERLAP_DAYS = 1;
@@ -67,7 +69,7 @@ function readError(error: Sb1ReadError): RouteError {
     : failed(error.kind);
 }
 
-const isRefused = (part: ReaderParts[keyof ReaderParts]): boolean =>
+const isRefused = (part: ReaderParts["transactions" | "balance"]): boolean =>
   !part.ok && part.error.kind === "access-refused";
 
 /** The two parts for the run, built anew, so that the account id is left out. */
@@ -90,6 +92,14 @@ function rateLimitOf(part: AccountResult["transactions" | "balances"]): RouteErr
   return !part.ok && part.error.kind === "rate-limited" ? part.error : null;
 }
 
+/** The highest number of the accounts other than this one; null without one. 0 is a number too. */
+function mostOfOthers(numbers: ReadonlyMap<string, number>, accountId: string): number | null {
+  let highest: number | null = null;
+  for (const [id, most] of numbers)
+    if (id !== accountId && (highest === null || most > highest)) highest = most;
+  return highest;
+}
+
 /** The links by account id. `RangeError` when two share an account id or a key: one account would come twice. */
 function linksByAccount(links: readonly AccountLink[]): ReadonlyMap<string, AccountLink> {
   const byAccount = new Map(links.map((link) => [link.accountId, link]));
@@ -101,8 +111,9 @@ function linksByAccount(links: readonly AccountLink[]): ReadonlyMap<string, Acco
 }
 
 /**
- * `fetchAccount` of the route (SPEC § Fetching an account). It never rejects. The token, the id of the consent and
- * the reason why the route stopped are in this closure only, never on an object that can be printed.
+ * `fetchAccount` of the route (SPEC § Fetching an account). It never rejects. The token, the id of the consent,
+ * the reason why the route stopped and the numbers of the accounts (SPEC § Numbers of other accounts) are in this
+ * closure only, never on an object that can be printed.
  */
 function accountFetcher(
   input: Pick<Parameters<typeof createSb1Route>[0], "reader" | "access" | "now">,
@@ -114,6 +125,8 @@ function accountFetcher(
   /** `until` is in milliseconds; `NaN` for an invalid end, which counts as ended. */
   let held: { readonly token: string; readonly until: number } | null = null;
   let stopped: RouteError | null = null;
+  /** The highest `most` of each account that has one, by account id. */
+  const numbers = new Map<string, number>();
 
   /** Asks for no token and sends nothing for the rest of the run. */
   function stop(error: RouteError): AccountResult {
@@ -153,10 +166,16 @@ function accountFetcher(
     accessToken: string,
     link: AccountLink,
     window: Window,
+    othersMost: number | null,
   ): Promise<ReaderParts | null> {
     try {
-      const { transactions, balance } = await reader.fetchAccount({ accessToken, link, window });
-      return { transactions, balance };
+      const { transactions, balance, requests } = await reader.fetchAccount({
+        accessToken,
+        link,
+        window,
+        othersMost,
+      });
+      return { transactions, balance, most: requests.most, stoppedBy: requests.stoppedBy };
     } catch {
       return null;
     }
@@ -168,19 +187,20 @@ function accountFetcher(
     if (stopped !== null) return bothParts(stopped);
     if (consentId === null) return bothParts({ kind: "consent-expired" });
 
+    const othersMost = mostOfOthers(numbers, accountId);
     let token = heldToken();
     if (token === null) {
       const fresh = await newToken(consentId);
       if (!fresh.ok) return stop(fresh.error);
       token = fresh.value;
     }
-    let answer = await request(token, link, window);
+    let answer = await request(token, link, window, othersMost);
 
     // One more try with a new token, written out and not a loop: every refresh is a request to the bank too.
     if (answer !== null && isRefused(answer.transactions)) {
       const fresh = await newToken(consentId);
       if (!fresh.ok) return stop(fresh.error);
-      answer = await request(fresh.value, link, window);
+      answer = await request(fresh.value, link, window, othersMost);
       if (answer !== null && isRefused(answer.transactions)) {
         held = null;
         return stop(failed("access-refused"));
@@ -188,6 +208,8 @@ function accountFetcher(
     }
 
     if (answer === null) return bothParts(failed("unexpected"));
+    if (answer.most !== null)
+      numbers.set(accountId, Math.max(answer.most, numbers.get(accountId) ?? answer.most));
     if (isRefused(answer.balance)) held = null;
     const result = resultOf(answer);
     // What arrived beside a rate limit is kept; only later accounts get the error.
