@@ -231,7 +231,7 @@ What the user of the app fills in, in the copies only. Each one stands for an ab
 
 ## Acceptance criteria
 
-T125 built the files but `finance-alert.service`, which T198 adds. The tests read them as text and need no systemd. "The finance units" are the eight files.
+T125 built seven of the files, and T198 adds the eighth, `finance-alert.service`. The tests read them as text and need no systemd. "The finance units" are the eight files.
 A directive in a drop-in of a machine is not seen by any test. T197 changed DP1, DP2, DP3, DP9, DP10 and DP11; the others are as T125 tested them, and
 where they say "each service" or "no file" they now count the new file too.
 
@@ -289,6 +289,9 @@ How the tests read the files:
 
 T198 changes these tests and helpers of T125, and no other approved one. No check gets weaker. A test that runs over `SERVICES` or `FILES` also covers the
 new file without a change of its own.
+
+With the example values the aggregator needs the longer time in DP9, so a `TimeoutStopSec=` that is too short for the SB1 route is too short for the aggregator as
+well, and both tests then fail. The test of the SB1 route counts by itself once the values of the config change. It already passes with the files of T125.
 
 | `tests/helpers/deployment.ts` | Change |
 |---|---|
@@ -560,7 +563,7 @@ Tasks of their own, in this order:
 
 - T125 (done): Deployment: service and timer files for import, push, check and backup.
 - T126 (done): Docs: install guide for Linux with systemd.
-- Follow-up task: Deployment: service file that starts the alert command (T198, DP1 to DP12 as they are since T197, and § Approved tests that change).
+- T198: Deployment: service file that starts the alert command (DP1 to DP12 as they are since T197, and § Approved tests that change).
 - Follow-up task: Docs: the alert service in the install guide and the alert runbook (T199). The guide also names the steps H1 to H12 of § Check by hand.
 
 Not part of this module:
