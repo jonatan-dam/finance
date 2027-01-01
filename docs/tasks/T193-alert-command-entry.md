@@ -73,7 +73,7 @@ X17 to X24 are in its § Synthetic examples. AC1 to AC12 still hold. No approved
       `"_synthetic": true` where it has a place for it.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done, all 5 steps of the plan, without a deviation; ready for the reviews.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** "T193: add the entry file of the alert command" and "T193: add the script finance:alert". The diff of `package.json` against `main` is one added line; the lockfile, tests, helpers, fixtures and SPEC did not change in this phase.
 - **Approved tests, frozen** (commit "T193: hand-off tests"): 80 tests in 6 files for AE1 to AE12 and X17 to X24, their helper and their fixture `fixtures/alert-command/entry-examples.json`.
   - `src/alert-command/entry.imports.test.ts`: AE1 (exports nothing, exactly the allowed imports and values, no timer or `fetch`, imported by no file). That `index.ts` has no new name and that the other files still meet AC1 is in the
