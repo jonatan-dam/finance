@@ -85,7 +85,7 @@ issues at some paths means these and no others, all `invalid-schema`.
       with one invalid field, integers inside, at and outside both limits of `port`, and strings near the edge of each rule.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement phase done; all 4 steps of `docs/tasks/T162-plan.md` are built, without deviations.
+- **Phase and state:** merge gate: status written as merged
 - **Done in the implement phase:** commits "T162: schema of the mail server object", "T162: the mail password is a secret of its own" and
   "T162: mail server in the example config". All 2554 tests in `src/config` pass. MS1: since the tests phase, only the three files below
   changed in `src`, `tests`, `fixtures` and `config`.
