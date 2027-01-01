@@ -46,7 +46,7 @@ command, `src/config/SPEC.md` and `src/secret-refs/SPEC.md`. Documentation only:
       example of one. `pnpm public:check` passes.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** implement: done, with both findings of the merge gate (round 1) repaired.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** all 6 steps of the plan (`T126: install guide for Linux with systemd`), then
   `T126: check the service files on test paths, then remove the test and fill in the instance paths`.
 - **Next step:** review and merge gate.
