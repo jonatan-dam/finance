@@ -59,7 +59,7 @@ From `src/ingest/SPEC.md` § SB1 route, Numbers of other accounts. The code task
       carries `"_synthetic": true`.
 
 ## Progress / hand-off (written by /end-session)
-- **Phase and state:** spec phase done; it waits for the spec gate.
+- **Phase and state:** merge gate: status written as merged
 - **Done:** `src/ingest/SPEC.md` § Numbers of other accounts (in § SB1 route): which number is passed, the order of the accounts, the error of the extra request, the quota, leftovers, what is stored and shown, OM1 to OM10, five
   invariants, OX1 to OX8, and the approved text and tests that change. The text that it makes wrong is changed in the three SPECs and in `src/ingest/CLAUDE.md` ("T203: hand-off spec").
 - **Next step:** the spec gate. After the merge, a task file for each of the two lines `Follow-up task:` at the top of § Out of scope of the SB1 route: first the code, then the runbook.
